@@ -4579,7 +4579,18 @@
             "feature": {
               "id": "evasion",
               "name": "Evasion",
-              "description": "When you're subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You don't benefit from this feature if you have the Incapacitated condition."
+              "description": "When you're subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You don't benefit from this feature if you have the Incapacitated condition.",
+              "effects": [
+                {
+                  "type": "evasion",
+                  "ability": "dex",
+                  "when": {
+                    "not": {
+                      "hasCondition": "incapacitated"
+                    }
+                  }
+                }
+              ]
             }
           }
         ]
@@ -6684,7 +6695,18 @@
             "feature": {
               "id": "evasion",
               "name": "Evasion",
-              "description": "When you're subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You can't use this feature if you have the Incapacitated condition."
+              "description": "When you're subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You can't use this feature if you have the Incapacitated condition.",
+              "effects": [
+                {
+                  "type": "evasion",
+                  "ability": "dex",
+                  "when": {
+                    "not": {
+                      "hasCondition": "incapacitated"
+                    }
+                  }
+                }
+              ]
             }
           },
           {
@@ -6907,7 +6929,18 @@
             "feature": {
               "id": "elusive",
               "name": "Elusive",
-              "description": "No attack roll can have Advantage against you unless you have the Incapacitated condition."
+              "description": "No attack roll can have Advantage against you unless you have the Incapacitated condition.",
+              "effects": [
+                {
+                  "type": "attacks_against",
+                  "mode": "no_advantage",
+                  "when": {
+                    "not": {
+                      "hasCondition": "incapacitated"
+                    }
+                  }
+                }
+              ]
             }
           }
         ]

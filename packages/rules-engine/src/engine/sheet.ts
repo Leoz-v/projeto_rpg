@@ -781,6 +781,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...bonuses([`damage.${weapon.attackKind}`], attackCtx),
       ...weaponBonuses('damage.weapon', instanceId, attackCtx),
     ];
+    // Savage Attacker: só com arma (o Ataque Desarmado não é arma).
+    const twice = unarmed ? undefined : effectsOf('damage_twice', attackCtx)[0];
     return {
       itemId: weapon.id,
       instanceId,
@@ -794,6 +796,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
         .filter(({ effect, refKey }) => effect.scope !== 'weapon' || refKey === `item:${instanceId}`)
         .map((e) => ({ dice: e.effect.dice, type: e.effect.damageType ?? weapon.damage.type, source: namedSource(e) })),
       riders: attackRiders(weapon, instanceId, ability, attackCtx),
+      ...(twice ? { damageTwice: { oncePerTurn: twice.effect.oncePerTurn === true, source: namedSource(twice) } } : {}),
       critRange: Math.min(CRITICAL_HIT, ...effectsOf('crit_range', attackCtx).map(({ effect }) => effect.min)),
       versatileDice: weapon.versatileDice,
       versatileDieMinimum: versatileCtx ? dieMinimum(versatileCtx) : undefined,
@@ -1077,6 +1080,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...(e.effect.note !== undefined ? { note: e.effect.note } : {}),
       source: namedSource(e),
     })),
+    evasion: [...new Set(effectsOf('evasion').map((e) => e.effect.ability))],
     proficiencies,
     weaponMasteries,
     attacks: attacks.map((a) => (a.riders.length > 0 ? { ...a, riders: a.riders.map(withRiderOptions) } : a)),

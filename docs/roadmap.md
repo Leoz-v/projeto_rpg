@@ -79,7 +79,11 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
      - ✅ 5a (partes `save` e `fail_damage`, alvos `many`, `endsOnDamage`, `PROTOCOL_VERSION = 47`): Breath Weapon das 10 ancestralidades, Divine Spark com dano, Turn Undead com Sear Undead, Abjure Foes e Intimidating Presence, com os alvos escolhidos no mapa e as condições que acabam com dano.
      - ✅ 5b1 (`onHit`, parte `note`, efeito `unarmed_damage`, efeito de combate `stunning`, `PROTOCOL_VERSION = 48`; ver `docs/decisions/0083-ataque-desarmado-e-caracteristicas-no-acerto.md`): Ataque Desarmado em toda ficha (Martial Arts com DES e o dado), Flurry of Blows, Stunning Strike, Open Hand Technique, Hurl Through Hell e o Caído do Eldritch Smite, usados pelo ataque no chat.
      - ✅ 5b2 (efeitos `rider_option` e `rider_option_limit`, parte `mark`, `PROTOCOL_VERSION = 49`, `<campanha>.db` v24; ver `docs/decisions/0085-cunning-strike-e-quivering-palm.md`): Cunning Strike, Improved Cunning Strike e Devious Strikes trocando dados do Sneak Attack antes de rolar (Poison só com o Poisoner's Kit), e o Quivering Palm, que marca no acerto e é encerrado pela ficha.
-   - Reações e mudanças na rolagem (Uncanny Dodge, Evasion, Indomitable): a redesenhar depois dos outros.
+   - Reações e mudanças na rolagem (PR 6, em quatro partes; ver `docs/decisions/0086-regras-passivas-na-rolagem.md`):
+     - ✅ 6a (efeitos `evasion` e `damage_twice`, `attacks_against` com `no_advantage`, `PROTOCOL_VERSION = 50`): Evasion do Monge, do Ladino e do Assassin, Elusive e Savage Attacker, automáticos.
+     - 6b: depois da própria falha (Indomitable, Stroke of Luck, Dark One's Own Luck), no fluxo da Bardic Inspiration.
+     - 6c: reações ao sofrer dano (Uncanny Dodge, Deflect Attacks e Deflect Energy, Stone's Endurance, Superior Hunter's Defense), por botão na proposta de dano, com uma reação por rodada controlada no combate; e cair a 0 PV (Relentless Rage, Relentless Endurance).
+     - 6d: na rolagem dos outros (Cutting Words, Countercharm, Improve Fate).
 
 ## Trilhas paralelas
 

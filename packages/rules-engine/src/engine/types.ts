@@ -105,6 +105,8 @@ export interface WeaponAttack {
   extraDamage: { dice: string; type: DamageType; source: SourceLabel }[];
   /** Dano extra que depende do alvo, do d20 ou de escolha (nota 0077). */
   riders: AttackRider[];
+  /** Os dados da arma rolados duas vezes no acerto, fica o maior (Savage Attacker; nota 0086). Não no Ataque Desarmado. */
+  damageTwice?: { oncePerTurn: boolean; source: SourceLabel } | undefined;
   /** Menor resultado do d20 que faz Acerto Crítico (20 sem efeitos `crit_range`). */
   critRange: number;
   /** Dano com duas mãos (propriedade Versatile). */
@@ -276,7 +278,7 @@ export interface Defenses {
 
 /** Vantagem ou Desvantagem de quem ataca a criatura (`attacks_against`; nota 0062). */
 export interface AttacksAgainst {
-  mode: 'advantage' | 'disadvantage';
+  mode: 'advantage' | 'disadvantage' | 'no_advantage';
   from?: readonly CreatureType[] | undefined;
   note?: string | undefined;
   source: SourceLabel;
@@ -316,6 +318,8 @@ export interface DerivedSheet {
   vision: VisionProfile;
   defenses: Defenses;
   attacksAgainst: AttacksAgainst[];
+  /** Salvaguardas em que vale a Evasion (sem dano no sucesso, metade na falha), já sem ela se Incapacitado (nota 0086). */
+  evasion: Ability[];
   proficiencies: {
     armor: string[];
     weapons: string[];

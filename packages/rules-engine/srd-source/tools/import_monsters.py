@@ -632,6 +632,9 @@ TRAIT_EFFECTS = {
                              r"^While in sunlight, the [\w -]+ has Disadvantage on ability checks and attack rolls\.$"),
     "Light Sensitivity": ([{"type": "disadvantage", "target": "attack.all", "note": "Na Luz Plena"}],
                           r"^While in Bright Light, the [\w -]+ has Disadvantage on attack rolls\.$"),
+    # Incapacitado, não vale: o Host confere ao rolar (nota 0086).
+    "Evasion": ([{"type": "evasion", "ability": "dex"}],
+                r"^If the [\w -]+ is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, "),
 }
 traits_curated = set()
 

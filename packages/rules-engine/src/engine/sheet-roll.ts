@@ -204,6 +204,8 @@ export interface DamageOptions {
   critical?: boolean | undefined;
   /** Arma Versatile empunhada com as duas mãos. */
   versatile?: boolean | undefined;
+  /** Os dados da arma rolados duas vezes, fica o maior (Savage Attacker; nota 0086). */
+  twice?: boolean | undefined;
 }
 
 export interface DamageGroup {
@@ -223,6 +225,8 @@ export interface WeaponDamageRoll {
   total: number;
   /** Mínimo por dado aplicado (Great Weapon Fighting), com a fonte. */
   dieMinimum?: { value: number; source: string } | undefined;
+  /** Com `twice`: os dois totais dos dados da arma, o que ficou primeiro. */
+  twice?: { kept: number; discarded: number } | undefined;
 }
 
 export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, rng: Rng): WeaponDamageRoll {
@@ -231,7 +235,10 @@ export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, r
   const minimum = versatile ? attack.versatileDieMinimum : attack.damage.dieMinimum;
   const dice = (expression: string): string => (options.critical ? criticalDice(expression) : expression);
 
-  const weapon = rollDice(dice(base), rng, { minimumDie: minimum?.value });
+  const first = rollDice(dice(base), rng, { minimumDie: minimum?.value });
+  const second = options.twice ? rollDice(dice(base), rng, { minimumDie: minimum?.value }) : undefined;
+  const weapon = second && second.total > first.total ? second : first;
+  const discarded = second ? (weapon === first ? second : first) : undefined;
   const groups: DamageGroup[] = [{ dice: dice(base), type: attack.damage.type, rolls: weapon.rolls, total: weapon.total }];
   for (const extra of attack.extraDamage) {
     const rolled = rollDice(dice(extra.dice), rng);
@@ -239,5 +246,11 @@ export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, r
   }
   const bonus = attack.damage.bonus.total;
   const total = Math.max(0, groups.reduce((sum, g) => sum + g.total, 0) + bonus);
-  return { groups, bonus, total, ...(minimum ? { dieMinimum: { value: minimum.value, source: minimum.source.name } } : {}) };
+  return {
+    groups,
+    bonus,
+    total,
+    ...(minimum ? { dieMinimum: { value: minimum.value, source: minimum.source.name } } : {}),
+    ...(discarded ? { twice: { kept: weapon.total, discarded: discarded.total } } : {}),
+  };
 }

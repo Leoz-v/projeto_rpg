@@ -406,14 +406,15 @@ Dado somado (ou subtraído) a um Teste d20, rolado a cada rolagem (nota 0060).
 
 ### 3.26 `attacks_against`
 
-Vantagem ou Desvantagem de quem ataca a criatura (nota 0062).
+Vantagem ou Desvantagem de quem ataca a criatura (nota 0062), ou nenhuma Vantagem (nota 0086).
 
 ```json
 { "type": "attacks_against", "mode": "advantage", "note": "se o atacante puder ver o alvo" }
 { "type": "attacks_against", "mode": "disadvantage", "from": ["fiend", "undead"] }
+{ "type": "attacks_against", "mode": "no_advantage", "when": { "not": { "hasCondition": "incapacitated" } } }
 ```
 
-- `mode`: `advantage` (Faerie Fire) ou `disadvantage` (Blur).
+- `mode`: `advantage` (Faerie Fire), `disadvantage` (Blur) ou `no_advantage` (Elusive): o ataque perde toda Vantagem, inclusive a declarada e a da ficha de quem ataca; as anuladas vão para o lembrete. A Desvantagem continua.
 - `from`: só vale para atacantes destes tipos de criatura. O tipo vem do bloco do monstro; um personagem é Humanoide. Sem o tipo (atacante fora do mapa ou sem bloco), vira lembrete.
 - `note`: ressalva do texto, publicada como lembrete no ataque. O efeito vale; quem ataca desfaz com a Vantagem ou a Desvantagem declarada.
 - Vale nos ataques com arma, de monstro e de magia contra o token.
@@ -534,6 +535,28 @@ Opções de um dano extra `choice` (3.29), escolhidas antes de rolar e pagas com
 - `requires`: um item que precisa estar no inventário (o Poisoner's Kit); sem ele, a opção não pode ser escolhida.
 - `rider_option_limit`: quantas opções por ataque; sem ele, uma. Vários: vale o maior (Improved Cunning Strike). Uma opção de mesmo `id` que vem depois substitui.
 - A ficha lista as opções no dano extra (`options`: `max` e a lista, com `available`).
+
+### 3.36 `evasion`
+
+Numa salvaguarda do atributo que dá metade do dano no sucesso, o sucesso não sofre dano e a falha sofre metade (Evasion; nota 0086).
+
+```json
+{ "type": "evasion", "ability": "dex", "when": { "not": { "hasCondition": "incapacitated" } } }
+```
+
+- Só muda as salvaguardas com `onSuccess: "half"`; as de "nada no sucesso" ficam como estão. O corte vem antes das defesas do alvo.
+- A ficha lista os atributos em `evasion`. Num traço de monstro (o Assassin), o Host confere o Incapacitado ao rolar.
+
+### 3.37 `damage_twice`
+
+No acerto com uma arma, os dados de dano dela são rolados duas vezes e fica o maior total (Savage Attacker; nota 0086).
+
+```json
+{ "type": "damage_twice", "oncePerTurn": true }
+```
+
+- Só os dados da arma (no crítico, os dobrados); o bônus e os danos extras não. Não vale no Ataque Desarmado, que não é arma.
+- `oncePerTurn`: no combate, uma vez por turno pelos usos do turno, como o dano extra (3.29); fora dele, sempre. Os dois totais vão nas notas do ataque.
 
 ### Efeitos numa arma
 

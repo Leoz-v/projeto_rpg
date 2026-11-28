@@ -101,6 +101,8 @@ export interface SaveInput {
   /** No sucesso: metade do dano (arredondada para baixo) ou nenhum. */
   onSuccess: 'half' | 'none';
   defenses: Defenses;
+  /** Evasion (nota 0086): com `onSuccess: "half"`, o sucesso não sofre dano e a falha sofre metade. */
+  evasion?: boolean | undefined;
 }
 
 export interface SaveResult {
@@ -123,7 +125,9 @@ export function resolveSave(input: SaveInput, rng: Rng): SaveResult {
 }
 
 /** O dano de uma salvaguarda já decidida (a Resistência Lendária troca a falha por sucesso). */
-export function saveDamage(input: Pick<SaveInput, 'damage' | 'onSuccess' | 'defenses'>, success: boolean, rng: Rng): DamageResult {
-  const incoming = input.damage.map((d) => ({ type: d.type, amount: success ? (input.onSuccess === 'half' ? Math.floor(d.amount / 2) : 0) : d.amount }));
+export function saveDamage(input: Pick<SaveInput, 'damage' | 'onSuccess' | 'defenses' | 'evasion'>, success: boolean, rng: Rng): DamageResult {
+  const evading = input.evasion === true && input.onSuccess === 'half';
+  const share = (amount: number): number => (success ? (evading || input.onSuccess === 'none' ? 0 : Math.floor(amount / 2)) : evading ? Math.floor(amount / 2) : amount);
+  const incoming = input.damage.map((d) => ({ type: d.type, amount: share(d.amount) }));
   return applyDamage(input.defenses, incoming, rng);
 }
