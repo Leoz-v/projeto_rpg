@@ -1387,7 +1387,51 @@
             "feature": {
               "id": "quivering_palm",
               "name": "Quivering Palm",
-              "description": "When you hit a creature with an Unarmed Strike, you can expend 4 Focus Points to start imperceptible vibrations, which last for a number of days equal to your Monk level. When you take the Attack action, you can forgo one attack to end them; the target must make a Constitution saving throw, taking 10d12 Force damage on a failed save or half as much on a success. Only one creature can be under this effect at a time."
+              "description": "When you hit a creature with an Unarmed Strike, you can expend 4 Focus Points to start imperceptible vibrations, which last for a number of days equal to your Monk level. When you take the Attack action, you can forgo one attack to end them; the target must make a Constitution saving throw, taking 10d12 Force damage on a failed save or half as much on a success. Only one creature can be under this effect at a time.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "quivering_palm",
+                  "name": "Quivering Palm",
+                  "cost": {
+                    "resource": "focus_points",
+                    "amount": 4
+                  },
+                  "onHit": {
+                    "attacks": "unarmed"
+                  },
+                  "duration": "Dias iguais ao seu nível de Monge",
+                  "note": "Só uma criatura com as vibrações de cada vez",
+                  "parts": [
+                    {
+                      "kind": "mark",
+                      "id": "quivering_palm"
+                    }
+                  ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "quivering_palm_end",
+                  "name": "Quivering Palm: encerrar",
+                  "action": "No lugar de um ataque da Ação de Ataque",
+                  "targets": "one",
+                  "marked": "quivering_palm",
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "con",
+                      "dc": {
+                        "ability": "wis"
+                      },
+                      "damage": {
+                        "dice": "10d12",
+                        "type": "force"
+                      },
+                      "onSuccess": "half"
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]

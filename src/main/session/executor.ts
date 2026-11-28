@@ -151,19 +151,10 @@ export class HostSession extends SessionContext {
    * mudança só; se um uso é recusado, nada acontece.
    */
   private multiattack(playerId: string, role: Role, data: IntentData<'attack.multi'>): PatchOp[] {
-    const before = this.current;
-    const all: PatchOp[] = requireMultiattack(this, playerId, role, data);
-    try {
-      this.current = applyPatch(this.current, all);
-      for (const step of data.steps) {
-        const ops = multiattackStep(this, playerId, role, data, step);
-        this.current = applyPatch(this.current, ops);
-        all.push(...ops);
-      }
-    } finally {
-      this.current = before;
-    }
-    return all;
+    return this.inSequence(
+      requireMultiattack(this, playerId, role, data),
+      data.steps.map((step) => () => multiattackStep(this, playerId, role, data, step)),
+    );
   }
 
   private commit(raw: PatchOp[]): StateChange {

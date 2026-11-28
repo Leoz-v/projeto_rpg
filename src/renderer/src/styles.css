@@ -2658,6 +2658,15 @@ button.fog-tool.active {
   flex-basis: 100%;
 }
 
+/* Opções trocadas por dados do dano extra (Cunning Strike), embaixo dele */
+.attack-riders .rider-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-left: 1.5rem;
+  flex-basis: 100%;
+}
+
 /* Cards de seleção de mapas no painel do mestre */
 
 .panel ul.map-cards {

@@ -38,6 +38,9 @@ export interface RollState {
   /** Dano extra marcado para o próximo ataque, com o tipo escolhido. */
   riders: ReadonlyMap<string, DamageType | undefined>;
   setRider: (id: string, on: boolean, damageType?: DamageType) => void;
+  /** Opções trocadas por dados de cada dano extra marcado (Cunning Strike; nota 0085). */
+  riderOptions: ReadonlyMap<string, readonly string[]>;
+  setRiderOption: (riderId: string, optionId: string, on: boolean) => void;
   error: string | null;
 }
 
@@ -47,6 +50,7 @@ export function useRoller(characterId: string): RollState {
   const [versatile, setVersatile] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [riders, setRiders] = useState<ReadonlyMap<string, DamageType | undefined>>(new Map());
+  const [riderOptions, setRiderOptions] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const visibility = secret ? ('gm' as const) : ('public' as const);
   const declaredFlags = {
@@ -60,12 +64,18 @@ export function useRoller(characterId: string): RollState {
         return;
       }
       // Só o que este ataque tem; sem tipo escolhido, vai o primeiro.
-      const chosen = available.filter((r) => r.mode === 'choice' && riders.has(r.id)).map((r) => ({ id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}) }));
+      const chosen = available
+        .filter((r) => r.mode === 'choice' && riders.has(r.id))
+        .map((r) => {
+          const options = (riderOptions.get(r.id) ?? []).filter((id) => r.options?.list.some((o) => o.id === id) === true);
+          return { id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}), ...(options.length > 0 ? { options: [...options] } : {}) };
+        });
       void sendIntent({ kind: 'attack.make', data: { attacker: { characterId, instanceId }, targetTokenId: targetId, ...declaredFlags, visibility, ...(chosen.length > 0 ? { riders: chosen } : {}) } }).then((refused) => {
         setError(refused);
         if (refused) return;
         setDeclared('normal');
         setRiders(new Map());
+        setRiderOptions(new Map());
       });
     },
     roll: (target) => {
@@ -93,7 +103,13 @@ export function useRoller(characterId: string): RollState {
     else next.delete(id);
     setRiders(next);
   };
-  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, error };
+  const setRiderOption = (riderId: string, optionId: string, on: boolean): void => {
+    const current = riderOptions.get(riderId) ?? [];
+    const next = new Map(riderOptions);
+    next.set(riderId, on ? [...current.filter((id) => id !== optionId), optionId] : current.filter((id) => id !== optionId));
+    setRiderOptions(next);
+  };
+  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, riderOptions, setRiderOption, error };
 }
 
 const DECLARED: readonly { value: Declared; label: string }[] = [
@@ -106,6 +122,35 @@ const DECLARED: readonly { value: Declared; label: string }[] = [
 export function choiceRiders(sheet: DerivedSheet): AttackRider[] {
   const all = sheet.attacks.flatMap((a) => a.riders.filter((r) => r.mode === 'choice'));
   return all.filter((r, j) => all.findIndex((x) => x.id === r.id) === j);
+}
+
+/** As opções de um dano extra marcado, cada uma pagando dados dele (Cunning Strike; nota 0085). O Host confere o custo. */
+function RiderOptions({ rider, state }: { rider: AttackRider; state: RollState }) {
+  const options = rider.options;
+  if (!options) return null;
+  const picked = state.riderOptions.get(rider.id) ?? [];
+  return (
+    <span className="rider-options" role="group" aria-label={`Opções de ${rider.name}`}>
+      {options.list.map((o) => {
+        const on = picked.includes(o.id);
+        const full = !on && picked.length >= options.max;
+        return (
+          <label key={o.id} className="check" title={o.available ? undefined : `Precisa de ${o.requires?.name ?? 'um item'} no inventário`}>
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={!o.available || full}
+              onChange={(e) => {
+                state.setRiderOption(rider.id, o.id, e.target.checked);
+              }}
+            />
+            {o.name} (−{o.dice} dado{o.dice > 1 ? 's' : ''})
+          </label>
+        );
+      })}
+      {options.max > 1 && <span className="hint">até {options.max}</span>}
+    </span>
+  );
 }
 
 /** Opções da próxima rolagem: Vantagem/Desvantagem declarada, secreta, duas mãos. */
@@ -200,6 +245,7 @@ export function RollToolbar({ state, hasVersatile, targets, riders }: { state: R
                   ))}
                 </select>
               )}
+              {state.riders.has(r.id) && r.options && <RiderOptions rider={r} state={state} />}
             </span>
           ))}
         </fieldset>

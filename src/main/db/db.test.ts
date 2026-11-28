@@ -179,6 +179,7 @@ describe('CampaignDb', () => {
         spellSlotsSpent: { byLevel: { '1': 1 }, pact: 0 },
         resourcesSpent: { rage: 1 },
         inspiration: null,
+        marks: { quivering_palm: { tokenId: TOKEN, targetName: 'Goblin 1' } },
       },
     },
     ...overrides,

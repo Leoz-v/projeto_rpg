@@ -23,6 +23,7 @@ const draft = (overrides: Partial<SessionCharacter> = {}): SessionCharacter => (
   spellSlotsSpent: { byLevel: {}, pact: 0 },
   resourcesSpent: {},
   inspiration: null,
+  marks: {},
   ...overrides,
 });
 

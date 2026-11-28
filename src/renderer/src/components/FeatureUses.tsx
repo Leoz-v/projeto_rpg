@@ -28,7 +28,9 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
           const resource = use.cost ? sheet.resources.find((r) => r.id === use.cost?.resourceId) : undefined;
           const left = resource ? availableUses(resource.max, character.resourcesSpent, resource.id) : undefined;
           const enough = left === undefined || left >= (use.cost?.amount ?? 0);
-          const simple = use.targets === 'self' && !isPool(use) && !needsWeapon(use);
+          // O alvo de quem age no marcado (Quivering Palm; nota 0085) já está decidido.
+          const mark = use.marked !== undefined ? character.marks[use.marked] : undefined;
+          const simple = use.marked !== undefined || (use.targets === 'self' && !isPool(use) && !needsWeapon(use));
           return (
             <li key={use.id} className={active ? 'active' : ''}>
               <span className="item-name" title={use.note}>
@@ -41,13 +43,14 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
                   </span>
                 )}
                 {active && <span className="tag">ativa</span>}
+                {use.marked !== undefined && <span className="hint"> · {mark ? `em ${mark.targetName}` : 'ninguém marcado'}</span>}
               </span>
               <span className="item-actions">
                 <button
                   type="button"
                   className="small"
                   aria-label={`Usar ${use.name}`}
-                  disabled={!enough || left === 0}
+                  disabled={!enough || left === 0 || (use.marked !== undefined && !mark)}
                   onClick={() => {
                     if (simple) run({ kind: 'feature.use', data: { characterId: character.id, featureId: use.id } });
                     else setOpenId(openId === use.id ? null : use.id);

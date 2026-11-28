@@ -536,6 +536,11 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
   }),
   /** Só um texto para a mesa, no registro do uso (Addle: sem Ataques de Oportunidade; nota 0083). */
   z.strictObject({ kind: z.literal('note'), text: z.string().min(1).max(200) }),
+  /**
+   * Marca o alvo com este id, um de cada vez: marcar outro substitui
+   * (Quivering Palm; nota 0085). Uma característica com `marked` age nele.
+   */
+  z.strictObject({ kind: z.literal('mark'), id: IdSchema }),
   /** Recupera todos os usos de outro recurso (Uncanny Metabolism). */
   z.strictObject({ kind: z.literal('regain'), resource: IdSchema }),
   /**
@@ -563,8 +568,14 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
     endsOnDamage: z.literal(true).optional(),
     /** Só criaturas destes tipos (Turn Undead); as outras ficam de fora, com nota. */
     onlyTypes: z.array(CreatureTypeSchema).min(1).optional(),
-    /** As condições duram até o início ou o fim do próximo turno de quem usou (Stunning Strike; nota 0083). */
-    until: UntilTurnSchema,
+    /**
+     * As condições duram até o início ou o fim do próximo turno de quem usou
+     * (Stunning Strike; nota 0083), ou até o fim do próximo turno do alvo
+     * (Obscure; nota 0085).
+     */
+    until: z.enum(['user_turn_start', 'user_turn_end', 'target_turn_end']).optional(),
+    /** Só alvos deste tamanho ou menores rolam; os maiores ficam de fora, com nota (Trip: Grande ou menor; nota 0085). */
+    maxSize: SizeSchema.optional(),
     /** O que a falha faz além das condições, para a mesa (Push: empurrado até 15 ft). */
     failNote: z.string().min(1).max(200).optional(),
     /** No sucesso, um efeito temporário no combate (Stunning Strike: Vantagem no próximo ataque contra o alvo). */
@@ -617,10 +628,32 @@ const FeatureUseSchema = z.strictObject({
       group: IdSchema.optional(),
     })
     .optional(),
+  /** O alvo é o que a parte `mark` deste id marcou, e a marca sai com o uso (encerrar o Quivering Palm; nota 0085). */
+  marked: IdSchema.optional(),
   parts: z.array(FeatureUsePartSchema).min(1).max(6),
   ...common,
 });
 export type FeatureUse = z.infer<typeof FeatureUseSchema>;
+
+/**
+ * Opção de um dano extra marcado (3.35, nota 0085): troca `dice` dados dele
+ * pelas partes, contra o alvo do ataque (Cunning Strike no Sneak Attack).
+ * `requires`: um item no inventário (o Poisoner's Kit do Poison).
+ */
+const RiderOptionSchema = z.strictObject({
+  type: z.literal('rider_option'),
+  rider: IdSchema,
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  dice: z.int().positive(),
+  requires: z.strictObject({ item: IdSchema }).optional(),
+  parts: z.array(FeatureUsePartSchema).min(1).max(6),
+  ...common,
+});
+export type RiderOption = z.infer<typeof RiderOptionSchema>;
+
+/** Quantas opções do dano extra cabem num ataque; sem este efeito, uma (Improved Cunning Strike: duas). Vale o maior. */
+const RiderOptionLimitSchema = z.strictObject({ type: z.literal('rider_option_limit'), rider: IdSchema, max: z.int().min(1).max(5), ...common });
 
 /** Parte a mais de uma característica de outra fonte (Restoring Touch em Lay On Hands). */
 const FeatureUseExtensionSchema = z.strictObject({ type: z.literal('feature_use_part'), use: IdSchema, part: FeatureUsePartSchema, ...common });
@@ -644,6 +677,6 @@ const SelfInspirationSchema = z.strictObject({
 });
 export type SelfInspiration = z.infer<typeof SelfInspirationSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema]);
+export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema]);
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectType = Effect['type'];

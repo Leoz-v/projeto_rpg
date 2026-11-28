@@ -1,7 +1,7 @@
 import { ABILITY_ROLL_SETS, AbilitySchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { ChatTextSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
 import { MapFogSchema, VisionFeetSchema } from './fog';
@@ -801,6 +801,9 @@ const RolledScoreSchema = z.int().min(3).max(18);
 export const InspirationDieSchema = z.strictObject({ dice: DiceSchema, name: LabelSchema, giverId: UuidSchema, giverName: NameSchema });
 export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 
+/** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
+export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
+
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   ownerId: UuidSchema,
@@ -828,6 +831,8 @@ export const SessionCharacterSchema = z.strictObject({
   resourcesSpent: ResourcesSpentSchema,
   /** Dado de inspiração guardado (Bardic Inspiration, nota 0079): um de cada vez. */
   inspiration: InspirationDieSchema.nullable().default(null),
+  /** Quem cada característica marcou, um por marca (Quivering Palm, nota 0085). */
+  marks: z.record(IdSchema, CharacterMarkSchema).default({}),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
@@ -884,7 +889,7 @@ export const PendingAttackSchema = z.strictObject({
   targetName: NameSchema,
   advantage: z.boolean().optional(),
   disadvantage: z.boolean().optional(),
-  riders: z.array(z.strictObject({ id: IdSchema, damageType: DamageTypeSchema.optional() })).max(10).optional(),
+  riders: z.array(ChosenRiderSchema).max(10).optional(),
   /** Segundo ataque do Cleave: o `attack_roll` de origem. */
   cleaveOf: UuidSchema.optional(),
   /** O d20 rolado e o que as regras do d20 fizeram. */

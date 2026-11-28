@@ -1,4 +1,4 @@
-import { applyDamage, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
+import { applyDamage, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
@@ -29,6 +29,8 @@ interface Using {
   failed: Token[];
   /** Efeitos temporários que começam no combate (o sucesso do Stunning Strike; nota 0083). */
   timed: TimedEffect[];
+  /** O ataque de onde veio uma opção do dano extra: o dano dele não encerra as condições que ela impõe (Knock Out; nota 0085). */
+  root?: string | undefined;
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
@@ -91,6 +93,13 @@ function untilUserTurn(ctx: SessionContext, character: SessionCharacter, until: 
   return { until: untilNextTurn(ctx, until === 'user_turn_start' ? 'turn_start' : 'turn_end', token.id) };
 }
 
+/** Até o fim do próximo turno do alvo (Obscure; nota 0085): com um alvo só, no combate. */
+function untilTargetTurn(ctx: SessionContext, targets: readonly Token[]): { until?: TurnExpiry; note?: string } {
+  const [target] = targets;
+  if (!target || targets.length > 1 || !ctx.current.combat?.combatants.some((c) => c.tokenId === target.id)) return { note: 'Fora do combate: a duração por turno fica com a mesa' };
+  return { until: untilNextTurn(ctx, 'turn_end', target.id) };
+}
+
 /**
  * Usa uma característica: gasta o recurso e aplica as partes. Cura, condições
  * e efeitos entram direto; um estado (Rage) vira ajuste ligado à
@@ -109,6 +118,7 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
   const hit = use.onHit ? hitOf(ctx, character, sheet, use, data, turn) : undefined;
   let targets: Token[];
   if (hit) targets = [hit.target];
+  else if (use.marked !== undefined) targets = [markedTarget(ctx, character, use, data)];
   else if (use.targets === 'many') {
     // Vários alvos, escolhidos no mapa (a área fica com quem usa; nota 0082).
     if (data.targetTokenId !== undefined) throw violation(`${use.name}: escolha os alvos na lista`);
@@ -146,8 +156,18 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
     const resource = sheet.resources.find((r) => r.id === use.cost?.resourceId);
     if (resource) notes.push(`${resource.name}: ${availableUses(resource.max, character.resourcesSpent, resource.id) - amount}/${resource.max}`);
   }
-  const base = ctx.entryBase(playerId);
+  // A marca sai com o uso (encerrar o Quivering Palm).
+  const marks = use.marked !== undefined ? Object.fromEntries(Object.entries(character.marks).filter(([id]) => id !== use.marked)) : undefined;
+  if (marks) ops.push({ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: marks });
   const using: Using = { playerId, character, use, data, target, targets, failed: [], timed: [] };
+  return [...applyFeature(ctx, using, { notes, ...(hit ? { attackOf: hit.entryId } : {}) }, ops), ...combatOps(ctx, playerId, using, turn)];
+}
+
+/** Registra o uso no chat e aplica as partes, na ordem: o registro, `before` (o gasto) e as partes. */
+function applyFeature(ctx: SessionContext, using: Using, entry: { notes: string[]; attackOf?: string | undefined }, before: PatchOp[] = []): PatchOp[] {
+  const { playerId, character, use } = using;
+  const base = ctx.entryBase(playerId);
+  const notes = [...entry.notes];
   const partOps = use.parts.flatMap((part, i) => {
     const done = usePart(ctx, using, part, { entryId: base.id, part: i });
     notes.push(...done.notes);
@@ -161,15 +181,39 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
       characterName: character.name,
       featureName: use.name,
       featureId: use.id,
-      ...(hit ? { attackOf: hit.entryId } : {}),
+      ...(entry.attackOf !== undefined ? { attackOf: entry.attackOf } : {}),
       ...(use.action !== undefined ? { action: use.action } : {}),
       ...(use.duration !== undefined ? { duration: use.duration } : {}),
       notes: [...notes, ...(use.note !== undefined ? [use.note] : [])].slice(0, 50),
     }),
-    ...ops,
+    ...before,
     ...partOps,
-    ...combatOps(ctx, playerId, using, turn),
   ];
+}
+
+/**
+ * Uma opção do dano extra que entrou no acerto (Cunning Strike; nota 0085):
+ * age no alvo do ataque como uma característica usada nele, já paga com os
+ * dados. O dano do próprio ataque não encerra o que ela impõe. Roda depois do
+ * ataque, a partir do estado que ele deixou (`inSequence`).
+ */
+export function useRiderOption(ctx: SessionContext, playerId: string, attack: { characterId: string; riderName: string; targetTokenId: string; entryId: string }, option: SheetRiderOption): PatchOp[] {
+  const character = ctx.current.characters[attack.characterId];
+  const target = ctx.current.tokens[attack.targetTokenId];
+  if (!character || !target) return [];
+  const use: SheetFeatureUse = { id: option.id, name: `${attack.riderName}: ${option.name}`.slice(0, 100), targets: 'one', forbidHeavyArmor: false, parts: option.parts, source: option.source };
+  const using: Using = { playerId, character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId };
+  return applyFeature(ctx, using, { notes: [`${String(option.dice)} dado(s) de ${attack.riderName}`], attackOf: attack.entryId });
+}
+
+/** O alvo marcado pela característica (Quivering Palm), que ainda precisa estar no mapa. */
+function markedTarget(ctx: SessionContext, character: SessionCharacter, use: SheetFeatureUse, data: IntentData<'feature.use'>): Token {
+  if (data.targetTokenId !== undefined || data.targetTokenIds !== undefined) throw violation(`${use.name}: o alvo é o marcado`);
+  const mark = use.marked !== undefined ? character.marks[use.marked] : undefined;
+  if (!mark) throw violation(`${use.name}: ninguém está marcado`);
+  const token = ctx.current.tokens[mark.tokenId];
+  if (!token) throw violation(`${use.name}: ${mark.targetName} não está mais no mapa`);
+  return token;
 }
 
 /** No combate: o uso anotado no turno (uma vez por turno, o Flurry of Blows) e os efeitos temporários que começam. */
@@ -210,6 +254,12 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
     }
     case 'note':
       return { ops: [], notes: [part.text] };
+    case 'mark':
+      // Um de cada vez: marcar outro substitui (Quivering Palm).
+      return {
+        ops: [{ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: { ...character.marks, [part.id]: { tokenId: target.id, targetName: target.name } } }],
+        notes: [`${target.name} está marcado`],
+      };
     case 'regain': {
       const spent = character.resourcesSpent[part.resource] ?? 0;
       if (spent === 0) return { ops: [], notes: [] };
@@ -239,22 +289,27 @@ function forceSave(ctx: SessionContext, using: Using, part: Extract<ResolvedFeat
   const label = use.name.slice(0, 100);
   const notes: string[] = [];
   const only = part.onlyTypes;
-  const rolling = only
-    ? using.targets.filter((t) => {
-        const type = creatureTypeOf(ctx, t);
-        if (type !== undefined && only.includes(type)) return true;
-        notes.push(`${t.name}: ${type === undefined ? 'tipo de criatura desconhecido' : 'não é do tipo que a característica afeta'}`);
-        return false;
-      })
-    : using.targets;
+  const max = part.maxSize;
+  const rolling = using.targets.filter((t) => {
+    // Grande demais (Trip: Grande ou menor; nota 0085).
+    if (max !== undefined && SIZES.indexOf(t.size) > SIZES.indexOf(max)) {
+      notes.push(`${t.name}: grande demais para ${use.name}`);
+      return false;
+    }
+    if (!only) return true;
+    const type = creatureTypeOf(ctx, t);
+    if (type !== undefined && only.includes(type)) return true;
+    notes.push(`${t.name}: ${type === undefined ? 'tipo de criatura desconhecido' : 'não é do tipo que a característica afeta'}`);
+    return false;
+  });
   using.failed = [];
   if (rolling.length === 0) return { ops: [], notes };
   const type = Array.isArray(part.damage?.type) ? data.damageType : part.damage?.type;
   const damage = part.damage && type !== undefined ? [{ dice: part.damage.dice, type }] : [];
-  const timing = untilUserTurn(ctx, character, part.until);
+  const timing = part.until === 'target_turn_end' ? untilTargetTurn(ctx, rolling) : untilUserTurn(ctx, character, part.until);
   if (timing.note !== undefined && part.conditions.length > 0) notes.push(timing.note);
-  const item =
-    part.conditions.length > 0 ? { label, conditions: part.conditions, ...(part.endsOnDamage ? { endsOnDamage: spellOf.entryId } : {}), ...(timing.until ? { until: timing.until } : {}) } : undefined;
+  const endsOnDamage = using.root ?? spellOf.entryId;
+  const item = part.conditions.length > 0 ? { label, conditions: part.conditions, ...(part.endsOnDamage ? { endsOnDamage } : {}), ...(timing.until ? { until: timing.until } : {}) } : undefined;
   if (part.failNote !== undefined) notes.push(`Na falha: ${part.failNote}`);
   const except = part.damage?.exceptTypes;
   const [first] = part.conditions;

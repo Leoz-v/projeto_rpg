@@ -7,6 +7,7 @@ import { tokenDamaged } from './monster-concentration';
 import { imposeFromAction } from './spell-effects';
 import { addPendingSave } from './legendary';
 import { canInspire, inspirableHolder, pendingAttack, pendingInspiration } from './inspiration';
+import { useRiderOption } from './features';
 import { changeCharges } from './item-charges';
 import { changeResource } from './resources';
 import { changeSpellSlot } from './spell-slots';
@@ -326,7 +327,8 @@ export function makeAttack(
   rollDamage = (critical, hit, natural) => {
     const rolled = baseDamage(critical, hit, natural);
     if (riders) onHitRiders = ridersOnHit(riders.riders, riders.chosen, { target: riderTarget, natural, used: riders.used });
-    const riderDamage = onHitRiders.applied.map((a) => ({ dice: a.rider.dice, type: a.type, source: a.rider.name }));
+    // Sem os dados trocados pelas opções (Cunning Strike; nota 0085); trocados todos, o dano extra não rola.
+    const riderDamage = onHitRiders.applied.flatMap((a) => (a.dice === '0' ? [] : [{ dice: a.dice, type: a.type, source: a.rider.name }]));
     return { ...rolled, groups: [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)] };
   };
   around.reminders.push(...extra.reminders);
@@ -440,7 +442,13 @@ export function makeAttack(
       ? [...started.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))), ctx.replaceCombat({ ...combat, effects, ...(usedNow.length > 0 ? { usedRiders: [...(riders?.currentUses ?? []), ...usedNow] } : {}) })]
       : [];
   const riderCosts = onHitRiders.applied.flatMap((a) => riders?.costs.get(a.rider.id) ?? []);
-  return [ctx.appendChat(entry), ...ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts];
+  // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).
+  const done = [ctx.appendChat(entry), ...ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts];
+  // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
+  const characterId = inspirable?.character.id;
+  if (characterId === undefined) return done;
+  const options = onHitRiders.applied.flatMap((a) => a.options.map((option) => () => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, option)));
+  return options.length > 0 ? ctx.inSequence(done, options) : done;
 }
 
 /**
