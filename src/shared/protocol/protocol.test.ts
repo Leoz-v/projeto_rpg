@@ -97,6 +97,7 @@ const state: SessionState = {
       spellSlotsSpent: { byLevel: {}, pact: 0 },
       resourcesSpent: {},
       inspiration: null,
+      marks: {},
     },
   },
 };

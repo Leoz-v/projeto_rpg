@@ -467,9 +467,11 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 ```
 
 - `cost`: usos do recurso (`amount`, padrão 1). `targets`: `self`, `one` ou `many` (vários alvos escolhidos no mapa, até `maxTargets`, um `BonusValue`, no mínimo 1; nota 0082). `forbidHeavyArmor`: não com armadura pesada. `action`, `duration` e `note` são texto para a mesa.
-- Partes, na ordem: `heal` (dados, `bonus` somados, `minimum`, `temporary`), `pool_heal` e `pool_restore` (a reserva gasta o que quem usa escolher), `restore` (condições que terminam), `condition` (com `until`), `regain` (todos os usos de outro recurso) e `buff` (estado em quem usou), `inspire` (o dado de inspiração que o alvo guarda; nota 0079), `save` e `fail_damage` (nota 0082) e `note` (um texto para a mesa no registro do uso; nota 0083). A `condition` aceita `maxSize` (só em alvos desse tamanho ou menores).
+- Partes, na ordem: `heal` (dados, `bonus` somados, `minimum`, `temporary`), `pool_heal` e `pool_restore` (a reserva gasta o que quem usa escolher), `restore` (condições que terminam), `condition` (com `until`), `regain` (todos os usos de outro recurso) e `buff` (estado em quem usou), `inspire` (o dado de inspiração que o alvo guarda; nota 0079), `save` e `fail_damage` (nota 0082), `note` (um texto para a mesa no registro do uso; nota 0083) e `mark` (nota 0085). A `condition` aceita `maxSize` (só em alvos desse tamanho ou menores).
 - `save`: salvaguarda de `ability` dos alvos. `dc`: `"spell"` (a CD de magia da classe da fonte) ou `{ "ability": "con" }` (8 + proficiência + o modificador). `damage` (`dice` ou `byLevel`, `bonus` somados, `type`: um tipo ou a lista à escolha de quem usa) é rolado uma vez para todos; `onSuccess`: `half` ou `none`. `conditions` entram na falha; com `endsOnDamage`, acabam quando o alvo sofre dano, menos o desta mesma característica. `onlyTypes`: só criaturas desses tipos rolam (as outras ficam de fora, com nota). Ex.: `{ "kind": "save", "ability": "wis", "dc": "spell", "conditions": ["frightened", "incapacitated"], "endsOnDamage": true, "onlyTypes": ["undead"] }` (Turn Undead).
 - Na `save` (nota 0083): `until` (`user_turn_start` ou `user_turn_end`) dá a duração por turno das condições; `failNote` é o que a falha faz além delas, para a mesa (empurrado); `successEffect: "stunning"` põe no sucesso a Vantagem no próximo ataque contra o alvo, até o início do próximo turno de quem usou (efeito do combate); `damage.exceptTypes` são os tipos de criatura que não sofrem o dano (Infernais no Hurl Through Hell).
+- Na `save` (nota 0085): `until: "target_turn_end"` dura até o fim do próximo turno do alvo (com um alvo só, no combate); `maxSize` deixa de fora os alvos maiores que esse tamanho, com nota (Trip: `large`).
+- `mark` (nota 0085): `{ "kind": "mark", "id": "quivering_palm" }` guarda o alvo no personagem, um por `id` (marcar outro substitui). Uma característica com `marked: "<id>"` age no marcado, sem escolher alvo, e a marca sai com o uso (encerrar o Quivering Palm). A duração em dias fica com a mesa.
 - `onHit` (nota 0083): a característica é usada a partir de um ataque do personagem que acertou, e o alvo é o do ataque. `attacks`: `any`, `unarmed` (Ataque Desarmado) ou `monk` (ele ou uma arma de Monge: corpo a corpo simples, ou marcial com Light). `oncePerTurn` (no combate). `rider`: só se esse dano extra entrou no ataque (Eldritch Smite). `afterUse`: só depois dessa característica no mesmo turno, no combate (Flurry of Blows). `group`: uma só do grupo por ataque (as técnicas da Open Hand).
 - `fail_damage`: dano nos que falharam na `save` anterior, rolado uma vez: `count` dados (`BonusValue`, como `{ "ability": "wis", "min": 1 }`) de `sides` faces, do `type` (Sear Undead).
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
@@ -516,6 +518,22 @@ O dado de dano do Ataque Desarmado no lugar do 1 (Martial Arts, nota 0083). Vár
 ```
 
 - Toda ficha tem o **Ataque Desarmado** entre os ataques (`instanceId: "unarmed"`, `itemId: "unarmed_strike"`): corpo a corpo, sempre proficiente, dano de 1 + FOR, contundente, sem maestria. É arma simples para os predicados (o `attack_ability` do Martial Arts deixa usar DES).
+
+### 3.35 `rider_option` e `rider_option_limit`
+
+Opções de um dano extra `choice` (3.29), escolhidas antes de rolar e pagas com dados dele (Cunning Strike no Sneak Attack; nota 0085).
+
+```json
+{ "type": "rider_option", "rider": "sneak_attack", "id": "trip", "name": "Trip", "dice": 1, "parts": [{ "kind": "save", "ability": "dex", "dc": { "ability": "dex" }, "conditions": ["prone"], "maxSize": "large" }] }
+{ "type": "rider_option", "rider": "sneak_attack", "id": "poison", "name": "Poison", "dice": 1, "requires": { "item": "poisoners_kit" }, "parts": [{ "kind": "save", "ability": "con", "dc": { "ability": "dex" }, "conditions": ["poisoned"] }] }
+{ "type": "rider_option_limit", "rider": "sneak_attack", "max": 2 }
+```
+
+- `rider`: o `id` do dano extra. `dice`: quantos dados dele a opção custa; a soma das escolhidas cabe nos dados que ele tem, e pode levar todos (sem dano extra).
+- `parts`: as partes do `feature_use` (3.30), com os números da fonte, contra o alvo do ataque, depois do dano. O dano do próprio ataque não encerra o que elas impõem com `endsOnDamage` (Knock Out).
+- `requires`: um item que precisa estar no inventário (o Poisoner's Kit); sem ele, a opção não pode ser escolhida.
+- `rider_option_limit`: quantas opções por ataque; sem ele, uma. Vários: vale o maior (Improved Cunning Strike). Uma opção de mesmo `id` que vem depois substitui.
+- A ficha lista as opções no dano extra (`options`: `max` e a lista, com `available`).
 
 ### Efeitos numa arma
 

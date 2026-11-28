@@ -18,9 +18,9 @@ import { resolveBuild, type SourcedEffect } from './build';
 import { type ConditionRoll, conditionDefenses, conditionSource, effectiveConditions, ownRollConditions, SPEED_ZERO_CONDITIONS } from './conditions';
 import { availableCharges, type ChargedItem, chargedItem, itemSpellCosts, itemSpellLevel } from './item-charges';
 import { scrollOf, scrollReading } from './scrolls';
-import type { AttackRider } from './attack-riders';
+import type { AttackRider, SheetRiderOption } from './attack-riders';
 import { addDice } from './spells';
-import { resolveFeatureUses } from './feature-uses';
+import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
 import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
 import { type MagicPart, resolveInventory } from './items';
@@ -1014,6 +1014,28 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     all.filter((e) => applies(e.effect) === true).map((e) => e.effect),
     currentConditions,
   );
+  const featureNumbers: FeatureNumbers = { bonus: bonusValue, scaleLevel, spellDc: (classId) => casterClasses.find((c) => c.classId === classId)?.saveDc.total };
+  /** As opções de cada dano extra (Cunning Strike; nota 0085): a de mesmo id que vem depois substitui; o limite é o maior. */
+  const withRiderOptions = (rider: AttackRider): AttackRider => {
+    const found = new Map<string, SheetRiderOption>();
+    for (const e of effectsOf('rider_option')) {
+      const { effect } = e;
+      if (effect.rider !== rider.id) continue;
+      const requires = effect.requires ? { itemId: effect.requires.item, name: find(compendium.items, effect.requires.item)?.name ?? effect.requires.item } : undefined;
+      found.set(effect.id, {
+        id: effect.id,
+        name: effect.name,
+        dice: effect.dice,
+        ...(requires ? { requires } : {}),
+        available: !requires || inventory.items.some((i) => i.itemId === requires.itemId),
+        parts: effect.parts.map((p) => resolveFeaturePart(p, e.classId, featureNumbers)),
+        source: namedSource(e),
+      });
+    }
+    if (found.size === 0) return rider;
+    const max = Math.max(1, ...effectsOf('rider_option_limit').flatMap((e) => (e.effect.rider === rider.id ? [e.effect.max] : [])));
+    return { ...rider, options: { max, list: [...found.values()] } };
+  };
   return {
     complete: build.pending.length === 0 && errors.length === 0,
     pending: build.pending,
@@ -1023,7 +1045,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     featureUses: resolveFeatureUses(
       effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
-      { bonus: bonusValue, scaleLevel, spellDc: (classId) => casterClasses.find((c) => c.classId === classId)?.saveDc.total },
+      featureNumbers,
     ),
     selfInspirations: resolveSelfInspirations(
       effectsOf('self_inspiration').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
@@ -1057,7 +1079,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     })),
     proficiencies,
     weaponMasteries,
-    attacks,
+    attacks: attacks.map((a) => (a.riders.length > 0 ? { ...a, riders: a.riders.map(withRiderOptions) } : a)),
     spellcasting: { classes: casterClasses, slots: spellSlots(casterLevel), pactSlots, granted, canCast: armorTrained, concentration: concentrationSpells, keepConcentration, castable, attackRoll: spellAttackRoll },
     feats: build.feats,
     features: build.features,

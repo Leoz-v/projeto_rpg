@@ -231,7 +231,6 @@ PARTIAL = {
     "item:oathbow#sworn_enemy": ("phase_4", "Inimigo jurado: Vantagem e sem cobertura contra ele (alvo marcado).", None),
     "feature:class:barbarian/brutal_strike#effects": ("phase_4", "Forceful Blow e Hamstring Blow: empurrar e reduzir o deslocamento do alvo.", None),
     "feature:class:warlock/lifedrinker#heal": ("phase_4", "Gasta um Dado de Vida para recuperar PV ao acertar.", None),
-    "feature:class:rogue/sneak_attack#cunning_strike": ("phase_4", "Cunning Strike e Devious Strikes trocam dados do Sneak Attack por efeitos.", None),
     "item:dragon_orb#control": ("gm", "Controlar o orbe, o chamado dos dragões e o Suggestion dele: o mestre conduz.", None),
     "item:ring_of_elemental_command#focus": ("phase_4", "Elemental Bane, Compulsion e as propriedades do plano ligado: dependem do plano e do alvo.", None),
     "item:ring_of_shooting_stars#spheres": ("phase_4", "Lightning Spheres e Shooting Stars: salvaguardas com cargas variáveis.", None),

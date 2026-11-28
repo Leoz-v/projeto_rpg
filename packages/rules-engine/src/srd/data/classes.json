@@ -6592,7 +6592,65 @@
             "feature": {
               "id": "cunning_strike",
               "name": "Cunning Strike",
-              "description": "When you deal Sneak Attack damage, you can add one Cunning Strike effect by forgoing Sneak Attack dice (save DC 8 + Dexterity modifier + Proficiency Bonus): Poison (1d6; requires a Poisoner's Kit; Constitution save or Poisoned for 1 minute, repeating the save at the end of each turn), Trip (1d6; a Large or smaller target makes a Dexterity save or has the Prone condition), Withdraw (1d6; immediately after the attack, move up to half your Speed without provoking Opportunity Attacks)."
+              "description": "When you deal Sneak Attack damage, you can add one Cunning Strike effect by forgoing Sneak Attack dice (save DC 8 + Dexterity modifier + Proficiency Bonus): Poison (1d6; requires a Poisoner's Kit; Constitution save or Poisoned for 1 minute, repeating the save at the end of each turn), Trip (1d6; a Large or smaller target makes a Dexterity save or has the Prone condition), Withdraw (1d6; immediately after the attack, move up to half your Speed without provoking Opportunity Attacks).",
+              "effects": [
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "poison",
+                  "name": "Poison",
+                  "dice": 1,
+                  "requires": {
+                    "item": "poisoners_kit"
+                  },
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "con",
+                      "dc": {
+                        "ability": "dex"
+                      },
+                      "conditions": [
+                        "poisoned"
+                      ],
+                      "failNote": "Envenenado por 1 minuto; repete a salvaguarda no fim de cada turno dele"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "trip",
+                  "name": "Trip",
+                  "dice": 1,
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "dex",
+                      "dc": {
+                        "ability": "dex"
+                      },
+                      "conditions": [
+                        "prone"
+                      ],
+                      "maxSize": "large"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "withdraw",
+                  "name": "Withdraw",
+                  "dice": 1,
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Logo depois do ataque, você se move até metade do seu Deslocamento sem provocar Ataques de Oportunidade"
+                    }
+                  ]
+                }
+              ]
             }
           },
           {
@@ -6693,7 +6751,14 @@
             "feature": {
               "id": "improved_cunning_strike",
               "name": "Improved Cunning Strike",
-              "description": "You can use up to two Cunning Strike effects when you deal Sneak Attack damage, paying the die cost for each effect."
+              "description": "You can use up to two Cunning Strike effects when you deal Sneak Attack damage, paying the die cost for each effect.",
+              "effects": [
+                {
+                  "type": "rider_option_limit",
+                  "rider": "sneak_attack",
+                  "max": 2
+                }
+              ]
             }
           }
         ]
@@ -6725,7 +6790,67 @@
             "feature": {
               "id": "devious_strikes",
               "name": "Devious Strikes",
-              "description": "New Cunning Strike options: Daze (2d6; Constitution save or on its next turn it can do only one of move, action, or Bonus Action), Knock Out (6d6; Constitution save or Unconscious for 1 minute or until it takes damage, repeating the save at the end of each turn), Obscure (3d6; Dexterity save or Blinded until the end of its next turn)."
+              "description": "New Cunning Strike options: Daze (2d6; Constitution save or on its next turn it can do only one of move, action, or Bonus Action), Knock Out (6d6; Constitution save or Unconscious for 1 minute or until it takes damage, repeating the save at the end of each turn), Obscure (3d6; Dexterity save or Blinded until the end of its next turn).",
+              "effects": [
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "daze",
+                  "name": "Daze",
+                  "dice": 2,
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "con",
+                      "dc": {
+                        "ability": "dex"
+                      },
+                      "failNote": "No próximo turno dele, só uma destas: mover-se, uma ação ou uma Ação Bônus"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "knock_out",
+                  "name": "Knock Out",
+                  "dice": 6,
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "con",
+                      "dc": {
+                        "ability": "dex"
+                      },
+                      "conditions": [
+                        "unconscious"
+                      ],
+                      "endsOnDamage": true,
+                      "failNote": "Inconsciente por 1 minuto ou até sofrer dano; repete a salvaguarda no fim de cada turno dele"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "sneak_attack",
+                  "id": "obscure",
+                  "name": "Obscure",
+                  "dice": 3,
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "dex",
+                      "dc": {
+                        "ability": "dex"
+                      },
+                      "conditions": [
+                        "blinded"
+                      ],
+                      "until": "target_turn_end"
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]

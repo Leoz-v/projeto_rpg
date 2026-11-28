@@ -78,7 +78,7 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
    - Características com salvaguarda (PR 5, em duas partes; ver `docs/decisions/0082-caracteristicas-com-salvaguarda.md`):
      - ✅ 5a (partes `save` e `fail_damage`, alvos `many`, `endsOnDamage`, `PROTOCOL_VERSION = 47`): Breath Weapon das 10 ancestralidades, Divine Spark com dano, Turn Undead com Sear Undead, Abjure Foes e Intimidating Presence, com os alvos escolhidos no mapa e as condições que acabam com dano.
      - ✅ 5b1 (`onHit`, parte `note`, efeito `unarmed_damage`, efeito de combate `stunning`, `PROTOCOL_VERSION = 48`; ver `docs/decisions/0083-ataque-desarmado-e-caracteristicas-no-acerto.md`): Ataque Desarmado em toda ficha (Martial Arts com DES e o dado), Flurry of Blows, Stunning Strike, Open Hand Technique, Hurl Through Hell e o Caído do Eldritch Smite, usados pelo ataque no chat.
-     - 5b2: Cunning Strike e Devious Strikes (trocam dados do Sneak Attack, escolhidos antes de rolar) e Quivering Palm.
+     - ✅ 5b2 (efeitos `rider_option` e `rider_option_limit`, parte `mark`, `PROTOCOL_VERSION = 49`, `<campanha>.db` v24; ver `docs/decisions/0085-cunning-strike-e-quivering-palm.md`): Cunning Strike, Improved Cunning Strike e Devious Strikes trocando dados do Sneak Attack antes de rolar (Poison só com o Poisoner's Kit), e o Quivering Palm, que marca no acerto e é encerrado pela ficha.
    - Reações e mudanças na rolagem (Uncanny Dodge, Evasion, Indomitable): a redesenhar depois dos outros.
 
 ## Trilhas paralelas

@@ -1,4 +1,4 @@
-import type { Ability, Condition, CreatureType, DamageType } from '../schemas/common';
+import type { Ability, Condition, CreatureType, DamageType, Size } from '../schemas/common';
 import type { BaseEffect, BonusValue, FeatureUse, FeatureUseExtension, FeatureUsePart } from '../schemas/effect';
 import type { Inventory } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
@@ -30,11 +30,13 @@ export type ResolvedFeaturePart =
       conditions: Exclude<Condition, 'exhaustion'>[];
       endsOnDamage: boolean;
       onlyTypes?: CreatureType[] | undefined;
-      until?: 'user_turn_start' | 'user_turn_end' | undefined;
+      until?: 'user_turn_start' | 'user_turn_end' | 'target_turn_end' | undefined;
+      maxSize?: Size | undefined;
       failNote?: string | undefined;
       successEffect?: 'stunning' | undefined;
     }
   | PartOf<'note'>
+  | PartOf<'mark'>
   | { kind: 'fail_damage'; dice: string; type: DamageType }
   | PartOf<'buff'>;
 
@@ -52,6 +54,8 @@ export interface SheetFeatureUse {
   note?: string | undefined;
   /** Usada a partir de um ataque que acertou (nota 0083). */
   onHit?: { attacks: 'any' | 'unarmed' | 'monk'; oncePerTurn: boolean; rider?: string | undefined; afterUse?: string | undefined; group?: string | undefined } | undefined;
+  /** O alvo é o marcado com este id, e a marca sai com o uso (nota 0085). */
+  marked?: string | undefined;
   parts: ResolvedFeaturePart[];
   source: SourceLabel;
 }
@@ -62,7 +66,7 @@ interface Sourced<T> {
   source: SourceLabel;
 }
 
-interface Numbers {
+export interface FeatureNumbers {
   bonus: (value: BonusValue, classId: string | undefined) => number;
   scaleLevel: (classId: string | undefined) => number;
   /** CD de magia da classe; `undefined` se ela não conjura. */
@@ -75,13 +79,14 @@ const atLevel = (dice: string | { byLevel: string[] }, level: number): string =>
  * Os efeitos com os números de agora: ficam num ajuste, que não sabe de que
  * classe vieram.
  */
-function concreteEffect(effect: BaseEffect, classId: string | undefined, numbers: Numbers): BaseEffect {
+function concreteEffect(effect: BaseEffect, classId: string | undefined, numbers: FeatureNumbers): BaseEffect {
   if (effect.type === 'attack_rider') return { ...effect, dice: atLevel(effect.dice, numbers.scaleLevel(classId)) };
   if (effect.type === 'flat_bonus') return { ...effect, value: numbers.bonus(effect.value, classId) };
   return effect;
 }
 
-function resolvePart(part: FeatureUsePart, classId: string | undefined, numbers: Numbers): ResolvedFeaturePart {
+/** Uma parte com os números do personagem (também as opções do dano extra; nota 0085). */
+export function resolveFeaturePart(part: FeatureUsePart, classId: string | undefined, numbers: FeatureNumbers): ResolvedFeaturePart {
   if (part.kind === 'heal') {
     const dice = atLevel(part.dice ?? '0', numbers.scaleLevel(classId));
     const bonus = part.bonus.reduce<number>((sum, b) => sum + numbers.bonus(b, classId), 0);
@@ -108,6 +113,7 @@ function resolvePart(part: FeatureUsePart, classId: string | undefined, numbers:
       endsOnDamage: part.endsOnDamage === true,
       ...(part.onlyTypes ? { onlyTypes: part.onlyTypes } : {}),
       ...(part.until !== undefined ? { until: part.until } : {}),
+      ...(part.maxSize !== undefined ? { maxSize: part.maxSize } : {}),
       ...(part.failNote !== undefined ? { failNote: part.failNote } : {}),
       ...(part.successEffect !== undefined ? { successEffect: part.successEffect } : {}),
     };
@@ -122,7 +128,7 @@ function resolvePart(part: FeatureUsePart, classId: string | undefined, numbers:
 }
 
 /** As características que o personagem pode usar; a de mesmo id que vem depois substitui, e as extensões somam partes. */
-export function resolveFeatureUses(uses: readonly Sourced<FeatureUse>[], extensions: readonly Sourced<FeatureUseExtension>[], numbers: Numbers): SheetFeatureUse[] {
+export function resolveFeatureUses(uses: readonly Sourced<FeatureUse>[], extensions: readonly Sourced<FeatureUseExtension>[], numbers: FeatureNumbers): SheetFeatureUse[] {
   const found = new Map<string, SheetFeatureUse>();
   for (const { effect, classId, source } of uses) {
     found.set(effect.id, {
@@ -146,13 +152,14 @@ export function resolveFeatureUses(uses: readonly Sourced<FeatureUse>[], extensi
             },
           }
         : {}),
-      parts: effect.parts.map((p) => resolvePart(p, classId, numbers)),
+      ...(effect.marked !== undefined ? { marked: effect.marked } : {}),
+      parts: effect.parts.map((p) => resolveFeaturePart(p, classId, numbers)),
       source,
     });
   }
   for (const { effect, classId } of extensions) {
     const use = found.get(effect.use);
-    if (use) found.set(effect.use, { ...use, parts: [...use.parts, resolvePart(effect.part, classId, numbers)] });
+    if (use) found.set(effect.use, { ...use, parts: [...use.parts, resolveFeaturePart(effect.part, classId, numbers)] });
   }
   return [...found.values()];
 }

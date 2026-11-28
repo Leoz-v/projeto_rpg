@@ -1,4 +1,4 @@
-import { AbilitySchema, ConditionSchema, IdSchema, SkillSchema } from 'rules-engine/schemas';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, IdSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_CELL_PX, MAX_MAP_CELLS } from './constants';
 
@@ -20,6 +20,9 @@ export const TokenElevationSchema = z.int().min(-1000).max(1000);
 
 /** Id de uma entrada do inventário (gerado pelo Host). */
 export const InstanceIdSchema = z.string().min(1).max(64);
+
+/** Dano extra marcado por quem ataca (nota 0077), com o tipo quando há escolha e as opções trocadas por dados (Cunning Strike, nota 0085). */
+export const ChosenRiderSchema = z.strictObject({ id: IdSchema, damageType: DamageTypeSchema.optional(), options: z.array(IdSchema).min(1).max(5).optional() });
 
 /** PV sofridos e temporários (os PV atuais são o máximo menos o dano; o máximo é derivado). */
 export const HitPointStateSchema = z.strictObject({ damage: z.int().nonnegative(), temp: z.int().nonnegative() });

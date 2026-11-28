@@ -1,6 +1,6 @@
 import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses } from 'rules-engine';
 import type { z } from 'zod';
-import { type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
 
 export type IntentResultPayload = z.infer<typeof IntentResultSchema>['payload'];
@@ -71,7 +71,8 @@ export const violation = (message: string): Rejection => new Rejection('rule_vio
 /**
  * Estado e auxiliares comuns do executor da sessão. A `HostSession` estende
  * esta classe; as áreas (mapa, personagens, PV, condições, combate, ataques)
- * são funções que recebem o contexto. Só a `HostSession` atribui `current`.
+ * são funções que recebem o contexto. Só a `HostSession` (e `inSequence`,
+ * que devolve o estado como estava) atribui `current`.
  */
 export class SessionContext {
   /** Estado completo (visão do mestre). */
@@ -80,6 +81,27 @@ export class SessionContext {
 
   constructor(readonly deps: SessionDeps) {
     this.vision = createSessionVisionResolver(deps);
+  }
+
+  /**
+   * Passos numa mudança só, cada um partindo do estado que os anteriores
+   * deixaram (Multiattack, nota 0066; as opções do Cunning Strike, nota 0085).
+   * O estado volta ao fim; se um passo é recusado, nada acontece.
+   */
+  inSequence(first: readonly PatchOp[], steps: readonly (() => PatchOp[])[]): PatchOp[] {
+    const before = this.current;
+    const all = [...first];
+    try {
+      this.current = applyPatch(this.current, all);
+      for (const step of steps) {
+        const ops = step();
+        this.current = applyPatch(this.current, ops);
+        all.push(...ops);
+      }
+    } finally {
+      this.current = before;
+    }
+    return all;
   }
 
   requireGm(role: Role): void {

@@ -1,4 +1,5 @@
 import type { Ability, CreatureType, DamageType } from '../schemas/common';
+import type { ResolvedFeaturePart } from './feature-uses';
 import type { SourceLabel } from './types';
 
 /**
@@ -28,13 +29,54 @@ export interface AttackRider {
   sneak: boolean;
   cost?: { kind: 'resource'; resourceId: string } | { kind: 'pact_slot' } | { kind: 'charges'; amount: number } | undefined;
   note?: string | undefined;
+  /** O que dá para trocar pelos dados dele, até `max` por ataque (Cunning Strike; nota 0085). */
+  options?: { max: number; list: SheetRiderOption[] } | undefined;
   source: SourceLabel;
 }
 
-/** O que quem ataca marcou. */
+/** Opção de um dano extra (efeito `rider_option`): troca `dice` dados pelas partes, contra o alvo do ataque. */
+export interface SheetRiderOption {
+  id: string;
+  name: string;
+  /** Quantos dados do dano extra custa. */
+  dice: number;
+  /** O item que precisa estar no inventário (o Poisoner's Kit do Poison). */
+  requires?: { itemId: string; name: string } | undefined;
+  /** Há o item exigido. */
+  available: boolean;
+  parts: ResolvedFeaturePart[];
+  source: SourceLabel;
+}
+
+/** O que quem ataca marcou, com as opções escolhidas antes de rolar. */
 export interface ChosenRider {
   id: string;
   damageType?: DamageType | undefined;
+  options?: string[] | undefined;
+}
+
+/** Os dados de um dano extra simples ("3d6"); `undefined` se não for só dados. */
+function diceCount(dice: string): { count: number; sides: number } | undefined {
+  const match = /^(\d+)d(\d+)$/.exec(dice);
+  return match ? { count: Number(match[1]), sides: Number(match[2]) } : undefined;
+}
+
+/** O que as opções escolhidas pedem: existir, caber no limite, ter o item e não custar mais dados do que há (pode gastar todos). */
+function optionProblems(rider: AttackRider, picked: readonly string[]): string[] {
+  if (picked.length === 0) return [];
+  const { options } = rider;
+  if (!options) return [`${rider.name} não tem opções`];
+  if (new Set(picked).size !== picked.length) return ['Opção repetida'];
+  if (picked.length > options.max) return [`${rider.name}: no máximo ${String(options.max)} opção(ões) por ataque`];
+  const chosen = picked.map((id) => options.list.find((o) => o.id === id));
+  const known = chosen.filter((o): o is SheetRiderOption => o !== undefined);
+  if (known.length !== chosen.length) return [`${rider.name} não tem essa opção`];
+  const missing = known.find((o) => !o.available);
+  if (missing) return [`${missing.name}: precisa de ${missing.requires?.name ?? 'um item'} no inventário`];
+  const cost = known.reduce((sum, o) => sum + o.dice, 0);
+  const dice = diceCount(rider.dice);
+  if (!dice || cost > dice.count) return [`${rider.name}: as opções custam ${String(cost)} dado(s), mais do que os ${rider.dice}`];
+  return [];
 }
 
 export interface RiderTarget {
@@ -51,13 +93,25 @@ export function chosenRiderProblems(riders: readonly AttackRider[], chosen: read
     if (!rider) return ['Este ataque não tem esse dano extra'];
     if (rider.oncePerTurn && used.has(rider.id)) return [`${rider.name}: só uma vez por turno`];
     if (rider.types.length > 1 && (c.damageType === undefined || !rider.types.includes(c.damageType))) return [`${rider.name}: escolha o tipo de dano`];
-    return [];
+    return optionProblems(rider, c.options ?? []);
   });
 }
 
 export interface AppliedRider {
   rider: AttackRider;
   type: DamageType;
+  /** Os dados que sobram depois das opções; `0` se foram todos. */
+  dice: string;
+  /** As opções escolhidas, que agem no alvo depois do dano (nota 0085). */
+  options: SheetRiderOption[];
+}
+
+/** Os dados que sobram depois de pagar as opções (conferidas antes de rolar). */
+function remainingDice(rider: AttackRider, options: readonly SheetRiderOption[]): string {
+  if (options.length === 0) return rider.dice;
+  const dice = diceCount(rider.dice);
+  const left = (dice?.count ?? 0) - options.reduce((sum, o) => sum + o.dice, 0);
+  return dice && left > 0 ? `${String(left)}d${String(dice.sides)}` : '0';
 }
 
 /** O que entra no acerto: os automáticos que valem contra o alvo e os marcados. Sem saber o alvo, o automático vira lembrete. */
@@ -83,7 +137,8 @@ export function ridersOnHit(
     if (rider.injured && injured !== true) continue;
     const damageType = pick?.damageType !== undefined && rider.types.includes(pick.damageType) ? pick.damageType : rider.types[0];
     if (damageType === undefined) continue;
-    applied.push({ rider, type: damageType });
+    const options = (pick?.options ?? []).flatMap((id) => rider.options?.list.find((o) => o.id === id) ?? []);
+    applied.push({ rider, type: damageType, dice: remainingDice(rider, options), options });
     if (rider.note !== undefined) reminders.push(`${rider.name}: ${rider.note}`);
   }
   return { applied, reminders };
