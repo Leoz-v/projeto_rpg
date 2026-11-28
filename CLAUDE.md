@@ -21,7 +21,7 @@ Este documento é **vivo**: a direção do projeto pode mudar e novas funcionali
 3. Regras de D&D vivem só no motor de regras (`packages/rules-engine`), isolado de UI, Electron e Node; o resto do app só orquestra e faz I/O.
 4. Conteúdo, regras e efeitos são dados declarativos e validados, interpretados por um único motor.
 5. Sem dependência de nuvem nem de módulos de terceiros.
-6. Conteúdo oficial só do SRD (licença CC-BY 4.0).
+6. O app só distribui conteúdo oficial do SRD (licença CC-BY 4.0). Outro conteúdo entra pelo usuário, à mão no editor de conteúdo, como homebrew da campanha dele (nota 0084).
 
 ## Problemas que o Projeto Precisa Resolver
 
@@ -120,7 +120,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 - **Base:** **SRD 5.2.1** (regras de D&D 2024, licença CC-BY 4.0). O compêndio do SRD vem embutido no app, com a atribuição exigida pela CC-BY 4.0 visível na tela "Sobre" (`components/About.tsx`) e no `NOTICE`.
 - **Licenças (nota 0046):** código sob **MIT** (`LICENSE`); o conteúdo do SRD (`srd/data/`, `srd-source/`) continua sob CC-BY 4.0. Textos para o público dizem "compatível com a 5ª edição / SRD 5.2.1": a licença do SRD não cobre as marcas da Wizards of the Coast.
-- **Nunca** incluir conteúdo de livros oficiais fora do SRD. Conteúdo adicional é homebrew criado pelo grupo.
+- **Nunca** incluir no app ou no repositório conteúdo de livros oficiais fora do SRD. Conteúdo adicional é homebrew que o usuário cria no app (inclusive de livros que tiver); as automações dele são dados declarativos, sem scripts (nota 0084).
 - **Modelagem específica de D&D 2024:**
   - Antecedentes (*Backgrounds*) concedem os aumentos de atributo (ASI) e um Talento de Origem (*Origin Feat*); Espécies não concedem ASI.
   - Armas declaram Maestrias (*Weapon Masteries*: *Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex*) como ganchos declarativos no schema.
@@ -158,7 +158,7 @@ O histórico completo (PRs, versões de protocolo e banco, notas) fica em `docs/
 - **Atual: Fase 9 — Ações dos personagens e itens** (nota 0074). Feitos: usar itens, cargas e magias de itens, pergaminhos, dano extra nos ataques, características que curam ou reforçam, Bardic Inspiration, características com salvaguarda (as ações e as do acerto, com o Ataque Desarmado; notas 0074 a 0080, 0082 e 0083). Próximos: Cunning Strike e Quivering Palm; reações e mudanças na rolagem (Uncanny Dodge, Evasion, Indomitable), a redesenhar depois.
 - ⏸️ **Adiado:** cópia offline do personagem com aprovação do mestre (nota 0034).
 - **Revisões:** `docs/revisao-2026-11.md` (a geral de novembro e a focada de 28/11/2026).
-- **Depois:** áreas de efeito no mapa (gabarito e alvos propostos pelo Host), os extras de conforto do mestre nos intervalos e os extras futuros listados em `docs/roadmap.md` (tela de compêndio, venenos e armadilhas, encontros, abrir campanha de arquivo, tokens a partir de imagem, vários inimigos de uma vez, colar ficha de monstro).
+- **Depois:** completar o SRD (o resto do backlog de automação, áreas de efeito no mapa com gabarito e alvos propostos pelo Host, montarias, veículos, venenos, armadilhas e encontros, conversores de texto em TypeScript) e, só então, o editor de conteúdo e automações (homebrew, nota 0084); os extras de conforto do mestre nos intervalos e os extras futuros listados em `docs/roadmap.md` (tela de compêndio, abrir campanha de arquivo, tokens a partir de imagem, vários inimigos de uma vez).
 
 ## Comandos
 

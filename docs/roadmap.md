@@ -116,8 +116,14 @@ Feitas por outros contribuidores ao lado das fases.
 
 ## Depois
 
-- **Áreas de efeito no mapa** (pedido de 28/11/2026, depois da Fase 9): a forma e o tamanho das áreas das magias e características do SRD nos dados, um gabarito que quem conjura posiciona no mapa e o Host propondo os alvos dentro, com override. O gabarito visual combina com o contribuidor das ferramentas de mapa (issue #59).
+- **Completar o SRD** (pedido de 28/11/2026, antes do editor): importar e automatizar tudo o que for possível, para o editor reutilizar os mesmos blocos e conversores:
+   - o restante da fila `phase_4` do backlog (`docs/automation-backlog.md`): características de classe e itens (Fase 9), ações e traços de monstro, e as reações e mudanças na rolagem;
+   - áreas de efeito no mapa (abaixo), porque magias, sopros e características dependem delas;
+   - o que ficou fora da importação: montarias, veículos e serviços (pp. 100–102), venenos, armadilhas e o cálculo de encontros (pp. 197–202);
+   - os conversores de texto da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
+- **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois de completar o SRD): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
+- **Áreas de efeito no mapa** (pedido de 28/11/2026, depois da Fase 9, parte de completar o SRD): a forma e o tamanho das áreas das magias e características do SRD nos dados, um gabarito que quem conjura posiciona no mapa e o Host propondo os alvos dentro, com override. O gabarito visual combina com o contribuidor das ferramentas de mapa (issue #59).
 
 **Nos intervalos:** os extras de conforto do mestre.
 
-*Extras futuros:* tela de compêndio (navegar e buscar monstros, magias, itens e o glossário de regras do SRD num lugar só), venenos, armadilhas e cálculo de encontros do SRD (pp. 197–202), exportar e abrir campanha de arquivo, criação de token a partir de imagem com recorte/moldura automáticos, spawn de vários inimigos de uma vez (a numeração Goblin 1, Goblin 2… já existe, um por vez), colar texto de ficha de monstro e converter para o schema.
+*Extras futuros:* tela de compêndio (navegar e buscar monstros, magias, itens e o glossário de regras do SRD num lugar só), exportar e abrir campanha de arquivo, criação de token a partir de imagem com recorte/moldura automáticos, spawn de vários inimigos de uma vez (a numeração Goblin 1, Goblin 2… já existe, um por vez) (colar texto de ficha de monstro entrou no editor de conteúdo).
