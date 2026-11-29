@@ -1053,6 +1053,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     selfInspirations: resolveSelfInspirations(
       effectsOf('self_inspiration').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       scaleLevel,
+      bonusValue,
     ),
     attunement: { used: attuned, limit: attunementLimit },
     level,

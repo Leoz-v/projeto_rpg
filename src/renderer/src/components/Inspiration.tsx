@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetSelfInspiration } from 'rules-engine';
-import { type InspirationRoll, inspirationRollOf } from 'rules-engine/inspiration';
+import { type InspirationRoll, inspirationRollOf, inspirationUseless, selfUseLabel } from 'rules-engine/inspiration';
 import { availableUses } from 'rules-engine/resources';
 import type { ChatEntry, IntentData, PendingAttack, PendingInspiration, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -17,11 +17,23 @@ interface Viewer {
 
 const controls = (character: SessionCharacter | undefined, viewer: Viewer): boolean => character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
 
-/** Os usos próprios (Peerless Skill) com usos à mão nesta rolagem, pela ficha calculada no processo main. */
-function useSelfInspirations(character: SessionCharacter | undefined, kind: InspirationRoll, enabled: boolean): SheetSelfInspiration[] {
+/** A rolagem que falhou, para saber o que ainda a muda: o 1 natural só se salva mudando o d20 (nota 0087). */
+interface Failed {
+  fumble: boolean;
+  critical: boolean;
+  /** Salvaguarda contra a Morte. */
+  death?: boolean;
+}
+
+const helps = (failed: Failed, kind: InspirationRoll, use: SheetSelfInspiration['use']): boolean =>
+  inspirationUseless({ steps: [], fumble: failed.fumble, critical: failed.critical }, failed.death === true ? 'death' : kind, use) === undefined;
+
+/** Os usos próprios com usos à mão que mudam esta rolagem, pela ficha calculada no processo main. */
+function useSelfInspirations(character: SessionCharacter | undefined, kind: InspirationRoll, enabled: boolean, failed: Failed): SheetSelfInspiration[] {
   const [found, setFound] = useState<SheetSelfInspiration[]>([]);
   const id = character?.id;
   const spent = JSON.stringify(character?.resourcesSpent ?? {});
+  const { fumble, critical, death } = failed;
   useEffect(() => {
     let alive = true;
     if (!enabled || id === undefined) return;
@@ -31,20 +43,20 @@ function useSelfInspirations(character: SessionCharacter | undefined, kind: Insp
       const usable = (sheet?.selfInspirations ?? []).filter((s) => {
         const resource = sheet?.resources.find((r) => r.id === s.resourceId);
         const spentNow = JSON.parse(spent) as Record<string, number>;
-        return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, spentNow, resource.id) > 0;
+        return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, spentNow, resource.id) > 0 && helps({ fumble, critical, death }, kind, s.use);
       });
       setFound(usable);
     });
     return () => {
       alive = false;
     };
-  }, [id, kind, enabled, spent]);
+  }, [id, kind, enabled, spent, fumble, critical, death]);
   return enabled ? found : [];
 }
 
-/** Os botões: o dado guardado e os usos próprios. */
-function InspirationButtons({ character, selves, onUse }: { character: SessionCharacter; selves: SheetSelfInspiration[]; onUse: (selfId?: string) => void }) {
-  const held = character.inspiration;
+/** Os botões: o dado guardado (se um dado somado muda a rolagem) e os usos próprios. */
+function InspirationButtons({ character, selves, heldHelps, onUse }: { character: SessionCharacter; selves: SheetSelfInspiration[]; heldHelps: boolean; onUse: (selfId?: string) => void }) {
+  const held = heldHelps ? character.inspiration : null;
   return (
     <>
       {held && (
@@ -54,7 +66,7 @@ function InspirationButtons({ character, selves, onUse }: { character: SessionCh
       )}
       {selves.map((s) => (
         <button key={s.id} type="button" className="small" onClick={() => { onUse(s.id); }}>
-          {s.name} ({s.dice})
+          {selfUseLabel(s)}
         </button>
       ))}
     </>
@@ -68,9 +80,11 @@ export function D20InspirationActions({ entry, state, viewer }: { entry: Extract
   const latest = state.chat.findLast((e) => e.kind === 'd20_roll' && e.characterId === entry.characterId)?.id === entry.id;
   const done = state.chat.some((e) => e.kind === 'inspiration_roll' && e.entryOf === entry.id);
   const kind = inspirationRollOf(entry.target);
-  const open = latest && !done && controls(character, viewer) && !(kind === 'attack' && (entry.fumble || entry.critical));
-  const selves = useSelfInspirations(character, kind, open);
-  if (!open || !character || (!character.inspiration && selves.length === 0)) return null;
+  const failed: Failed = { fumble: entry.fumble, critical: entry.critical, death: entry.target.kind === 'death_save' };
+  const open = latest && !done && controls(character, viewer) && !(kind === 'attack' && entry.critical);
+  const selves = useSelfInspirations(character, kind, open, failed);
+  const heldHelps = helps(failed, kind, 'die');
+  if (!open || !character || ((!character.inspiration || !heldHelps) && selves.length === 0)) return null;
   const use = (selfId?: string): void => {
     const data: IntentData<'inspiration.use'> = { characterId: character.id, entryId: entry.id, ...(selfId !== undefined ? { selfId } : {}) };
     void sendIntent({ kind: 'inspiration.use', data }).then(setError);
@@ -78,7 +92,7 @@ export function D20InspirationActions({ entry, state, viewer }: { entry: Extract
   return (
     <li className="entry">
       <div className="proposal">
-        <InspirationButtons character={character} selves={selves} onUse={use} />
+        <InspirationButtons character={character} selves={selves} heldHelps={heldHelps} onUse={use} />
       </div>
       {error !== null && <p className="error">{error}</p>}
     </li>
@@ -90,7 +104,8 @@ export function PendingAttackEntry({ pending, state, viewer }: { pending: Pendin
   const [error, setError] = useState<string | null>(null);
   const character = state.characters[pending.characterId];
   const mine = controls(character, viewer) || pending.authorId === viewer.playerId;
-  const selves = useSelfInspirations(character, 'attack', mine);
+  const failed: Failed = { fumble: pending.roll.natural === 1, critical: false };
+  const selves = useSelfInspirations(character, 'attack', mine, failed);
   const decide = (inspiration?: { selfId?: string }): void => {
     void sendIntent({ kind: 'attack.resolve', data: { pendingId: pending.id, ...(inspiration ? { inspiration } : {}) } }).then(setError);
   };
@@ -110,7 +125,7 @@ export function PendingAttackEntry({ pending, state, viewer }: { pending: Pendin
       </p>
       {mine && character ? (
         <div className="proposal">
-          <InspirationButtons character={character} selves={selves} onUse={(selfId) => { decide(selfId !== undefined ? { selfId } : {}); }} />
+          <InspirationButtons character={character} selves={selves} heldHelps={helps(failed, 'attack', 'die')} onUse={(selfId) => { decide(selfId !== undefined ? { selfId } : {}); }} />
           <button type="button" className="secondary small" onClick={() => { decide(); }}>
             Aceitar o erro
           </button>
@@ -128,7 +143,8 @@ export function PendingInspirationEntry({ pending, state, viewer }: { pending: P
   const [error, setError] = useState<string | null>(null);
   const character = state.characters[pending.characterId];
   const mine = controls(character, viewer);
-  const selves = useSelfInspirations(character, 'save', mine);
+  const failed: Failed = { fumble: pending.roll.natural === 1, critical: false, death: pending.wait.kind === 'death' };
+  const selves = useSelfInspirations(character, 'save', mine, failed);
   const decide = (inspiration?: { selfId?: string }): void => {
     void sendIntent({ kind: 'inspiration.save', data: { pendingId: pending.id, ...(inspiration ? { inspiration } : {}) } }).then(setError);
   };
@@ -148,7 +164,7 @@ export function PendingInspirationEntry({ pending, state, viewer }: { pending: P
       </p>
       {mine && character ? (
         <div className="proposal">
-          <InspirationButtons character={character} selves={selves} onUse={(selfId) => { decide(selfId !== undefined ? { selfId } : {}); }} />
+          <InspirationButtons character={character} selves={selves} heldHelps={helps(failed, 'save', 'die')} onUse={(selfId) => { decide(selfId !== undefined ? { selfId } : {}); }} />
           <button type="button" className="secondary small" onClick={() => { decide(); }}>
             Aceitar a falha
           </button>
@@ -170,7 +186,7 @@ export function InspirationRollBody({ entry, header }: { entry: Extract<ChatEntr
         {entry.giverName !== undefined && <span className="hint"> (dado de {entry.giverName})</span>}
       </p>
       <p className="roll-result">
-        <code>{entry.dice}</code>
+        {entry.effect === 'twenty' ? <span className="hint">o d20 vira</span> : entry.effect === 'reroll' ? <span className="hint">rolou de novo</span> : <code>{entry.dice}</code>}
         <span className="die">{entry.value}</span>
         <span className="total">novo total = {entry.total}</span>
         {entry.success !== undefined && <span className="tag">{entry.success ? 'passou' : 'falhou'}</span>}

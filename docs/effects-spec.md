@@ -500,11 +500,16 @@ Configura o alcance de visão normal em áreas iluminadas para a ficha (`VisionP
 
 ### 3.33 `self_inspiration`
 
-O próprio personagem soma o dado de inspiração a uma rolagem sua que falhou, gastando um uso do recurso (Peerless Skill, nota 0079).
+Uso próprio depois de ver uma rolagem sua que falhou, gastando um uso do recurso: soma um dado (Peerless Skill, nota 0079; Dark One's Own Luck), rola o d20 de novo com um bônus (Indomitable) ou o transforma em 20 (Stroke of Luck; nota 0087).
 
 ```json
 { "type": "self_inspiration", "id": "peerless_skill", "name": "Peerless Skill", "resource": "bardic_inspiration", "dice": { "byLevel": ["1d6", "…"] }, "rolls": ["check", "attack"], "keepOnFailure": true }
+{ "type": "self_inspiration", "id": "indomitable", "name": "Indomitable", "resource": "indomitable", "use": "reroll", "bonus": [{ "perLevel": 1 }], "rolls": ["save"] }
+{ "type": "self_inspiration", "id": "stroke_of_luck", "name": "Stroke of Luck", "resource": "stroke_of_luck", "use": "twenty", "rolls": ["check", "attack", "save"] }
 ```
+
+- `use`: `die` (o padrão; exige `dice`), `reroll` (rola o d20 de novo, no mesmo modo, mantém os outros modificadores e soma `bonus`; a nova rolagem vale, e o 20 e o 1 dela são naturais) ou `twenty` (o d20 passa a valer 20, sem os efeitos do 20 natural: o ataque não vira crítico, a Salvaguarda contra a Morte não recupera 1 PV; escolha do usuário, nota 0087). `bonus`: `BonusValue` somados, no `reroll`.
+- Um recurso por rolagem: o dado guardado ou um uso próprio. O 1 natural do ataque e da Salvaguarda contra a Morte só se salva com `reroll` ou `twenty`; a falha automática, com nada.
 
 - `rolls`: as rolagens em que vale: `check` (perícias e iniciativa), `attack` e `save` (salvaguardas, inclusive contra a Morte).
 - `dice`: como no `inspire` (3.30). `keepOnFailure`: se a rolagem continuar falhando, o uso não é gasto (o Host só sabe com a CD ou a CA; na rolagem solta, gasta e avisa).

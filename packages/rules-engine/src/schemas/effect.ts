@@ -674,21 +674,29 @@ const FeatureUseExtensionSchema = z.strictObject({ type: z.literal('feature_use_
 export type FeatureUseExtension = z.infer<typeof FeatureUseExtensionSchema>;
 
 /**
- * O próprio personagem soma o dado de inspiração a uma rolagem sua que falhou,
- * gastando um uso do recurso (Peerless Skill; nota 0079).
+ * Uso próprio depois de ver uma rolagem sua que falhou, gastando um uso do
+ * recurso (nota 0079): somar um dado (Peerless Skill, Dark One's Own Luck),
+ * rolar de novo com um bônus (`reroll`: Indomitable) ou virar 20 (`twenty`:
+ * Stroke of Luck; nota 0087).
  */
-const SelfInspirationSchema = z.strictObject({
-  type: z.literal('self_inspiration'),
-  id: IdSchema,
-  name: z.string().min(1).max(100),
-  resource: IdSchema,
-  dice: LevelDiceSchema,
-  /** As rolagens em que vale: testes de atributo, jogadas de ataque, salvaguardas. */
-  rolls: z.array(z.enum(['check', 'attack', 'save'])).min(1),
-  /** Se a rolagem continuar falhando, o uso não é gasto. */
-  keepOnFailure: z.literal(true).optional(),
-  ...common,
-});
+const SelfInspirationSchema = z
+  .strictObject({
+    type: z.literal('self_inspiration'),
+    id: IdSchema,
+    name: z.string().min(1).max(100),
+    resource: IdSchema,
+    use: z.enum(['die', 'reroll', 'twenty']).default('die'),
+    /** O dado somado (`die`). */
+    dice: LevelDiceSchema.optional(),
+    /** Somado à nova rolagem (`reroll`: o nível de Guerreiro). */
+    bonus: z.array(BonusValueSchema).default([]),
+    /** As rolagens em que vale: testes de atributo, jogadas de ataque, salvaguardas. */
+    rolls: z.array(z.enum(['check', 'attack', 'save'])).min(1),
+    /** Se a rolagem continuar falhando, o uso não é gasto. */
+    keepOnFailure: z.literal(true).optional(),
+    ...common,
+  })
+  .refine((e) => (e.use === 'die') === (e.dice !== undefined), { message: 'dice só no uso que soma um dado, e nele é obrigatório' });
 export type SelfInspiration = z.infer<typeof SelfInspirationSchema>;
 
 export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema]);

@@ -249,13 +249,12 @@ PARTIAL = {
 RESOURCE_USES = [
     "feature:class:bard/font_of_inspiration",
     "feature:class:cleric/divine_intervention", "feature:class:druid/wild_shape",
-    "feature:class:fighter/action_surge", "feature:class:fighter/indomitable",
+    "feature:class:fighter/action_surge",
     "feature:class:monk/monks_focus", "feature:class:paladin/channel_divinity",
-    "feature:class:rogue/stroke_of_luck", "feature:class:sorcerer/font_of_magic",
+    "feature:class:sorcerer/font_of_magic",
     "feature:class:sorcerer/sorcerous_restoration", "feature:class:warlock/magical_cunning", "feature:class:wizard/arcane_recovery",
     "feature:species:goliath/giant_ancestry_trait",
     "feature:species:orc/relentless_endurance", "feature:subclass:circle_of_the_land/natural_recovery",
-    "feature:subclass:fiend_patron/dark_ones_own_luck",
 ]
 for key in RESOURCE_USES:
     PARTIAL[f"{key}#use"] = ("phase_4", "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052).", None)

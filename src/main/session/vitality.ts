@@ -1,4 +1,4 @@
-import { applyHitPointChange, clampHitPoints, DEATH_SAVE_DC, inspirationUseless, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
+import { applyHitPointChange, clampHitPoints, DEATH_SAVE_DC, currentHitPoints, d20StepNotes, type DerivedSheet, effectiveConditions, deathAfterDamage, deathAfterHealing, type DeathSaveState, type HitPointChange, type HitPointResult, resolveDeathSave, concentrationDc, rollD20, sheetD20, withoutDependents } from 'rules-engine';
 import { type ChatEntry, type ConditionState, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { damageEndsConditions } from './conditions';
@@ -74,9 +74,9 @@ export function rollDeathSave(ctx: SessionContext, playerId: string, state: Sess
     ...d20StepNotes(result.steps),
   ];
   const rolled: DeathRoll = { mode: roll.input.mode, dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, natural1: result.fumble, natural20: result.critical };
-  // Uma falha simples (não o 1) com um dado de inspiração à mão espera o dono (nota 0080).
-  const failed = resolveDeathSave(character.deathSaves, rolled).outcome === 'failure';
-  if (failed && canInspire(character, sheet, 'save') && inspirationUseless(result, 'save') === undefined) {
+  // A falha com algo à mão que mude o resultado espera o dono (nota 0080); o 1 natural, só um uso que muda o d20 (nota 0087).
+  const { outcome } = resolveDeathSave(character.deathSaves, rolled);
+  if ((outcome === 'failure' || outcome === 'two_failures') && canInspire(character, sheet, 'save', result, true)) {
     return [
       pendingInspiration(ctx, {
         characterId: character.id,
@@ -313,7 +313,7 @@ export function concentrationSave(
   ];
   if (success) return { ops, kept: true };
   // Com um dado de inspiração à mão, a perda espera o dono (nota 0080).
-  if (canInspire(character, sheet, 'save') && inspirationUseless(result, 'save') === undefined) {
+  if (canInspire(character, sheet, 'save', result)) {
     ops.push(
       pendingInspiration(ctx, {
         characterId: character.id,

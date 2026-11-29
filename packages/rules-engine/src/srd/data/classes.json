@@ -406,6 +406,21 @@
                     ]
                   },
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "self_inspiration",
+                  "id": "indomitable",
+                  "name": "Indomitable",
+                  "resource": "indomitable",
+                  "use": "reroll",
+                  "bonus": [
+                    {
+                      "perLevel": 1
+                    }
+                  ],
+                  "rolls": [
+                    "save"
+                  ]
                 }
               ]
             }
@@ -6980,6 +6995,18 @@
                   "name": "Stroke of Luck",
                   "max": 1,
                   "recharge": "short_rest"
+                },
+                {
+                  "type": "self_inspiration",
+                  "id": "stroke_of_luck",
+                  "name": "Stroke of Luck",
+                  "resource": "stroke_of_luck",
+                  "use": "twenty",
+                  "rolls": [
+                    "check",
+                    "attack",
+                    "save"
+                  ]
                 }
               ]
             }
