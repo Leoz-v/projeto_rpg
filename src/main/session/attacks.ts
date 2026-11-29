@@ -350,9 +350,9 @@ export function makeAttack(
   around.reminders.push(...extra.reminders);
   d20 = withCircumstances(d20, around);
   const rolled = resume?.roll ?? rollD20(d20.input, ctx.deps.rng);
-  // Errou com um dado à mão: o resto espera quem atacou decidir (nota 0079). Só ataques públicos contra tokens visíveis.
+  // Errou com algo à mão que mude o resultado: o resto espera quem atacou decidir (notas 0079 e 0087; o 1 natural, só o Stroke of Luck). Só ataques públicos contra tokens visíveis.
   const missed = !rolled.critical && (rolled.fumble || rolled.total < defender.ac);
-  if (!resume && inspirable && missed && !rolled.fumble && data.visibility === 'public' && !target.hidden && canInspire(inspirable.character, inspirable.sheet, 'attack')) {
+  if (!resume && inspirable && missed && data.visibility === 'public' && !target.hidden && canInspire(inspirable.character, inspirable.sheet, 'attack', rolled)) {
     return [
       pendingAttack(ctx, {
         authorId: playerId,
@@ -367,7 +367,7 @@ export function makeAttack(
         ...(data.disadvantage !== undefined ? { disadvantage: data.disadvantage } : {}),
         ...(data.riders ? { riders: data.riders } : {}),
         ...(cleaveOf !== undefined ? { cleaveOf } : {}),
-        roll: { dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
+        roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
       }),
     ];
   }

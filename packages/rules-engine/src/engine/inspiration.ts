@@ -1,4 +1,4 @@
-import type { SelfInspiration } from '../schemas/effect';
+import type { BonusValue, SelfInspiration } from '../schemas/effect';
 import type { D20RollResult } from './d20';
 import { type Rng, rollDice } from './dice';
 import type { SourceLabel } from './types';
@@ -15,12 +15,19 @@ const atLevel = (dice: string | { byLevel: string[] }, level: number): string =>
 /** O tipo de Teste d20 de uma rolagem da ficha, para saber se a inspiração vale. */
 export type InspirationRoll = 'check' | 'attack' | 'save';
 
-/** Uso próprio do dado de inspiração (Peerless Skill), com os números do personagem. */
+/** Como o uso próprio muda a rolagem: soma um dado, rola de novo com um bônus, ou vira 20 (nota 0087). */
+export type SelfUse = 'die' | 'reroll' | 'twenty';
+
+/** Uso próprio depois da falha (Peerless Skill, Indomitable, Stroke of Luck), com os números do personagem. */
 export interface SheetSelfInspiration {
   id: string;
   name: string;
   resourceId: string;
-  dice: string;
+  use: SelfUse;
+  /** O dado somado, no uso `die`. */
+  dice?: string | undefined;
+  /** Somado à nova rolagem, no uso `reroll` (o nível de Guerreiro). */
+  bonus: number;
   rolls: InspirationRoll[];
   /** Se a rolagem continuar falhando, o uso não é gasto. */
   keepOnFailure: boolean;
@@ -31,6 +38,7 @@ export interface SheetSelfInspiration {
 export function resolveSelfInspirations(
   effects: readonly { effect: SelfInspiration; classId?: string | undefined; source: SourceLabel }[],
   scaleLevel: (classId: string | undefined) => number,
+  bonus: (value: BonusValue, classId: string | undefined) => number,
 ): SheetSelfInspiration[] {
   const found = new Map<string, SheetSelfInspiration>();
   for (const { effect, classId, source } of effects) {
@@ -38,7 +46,9 @@ export function resolveSelfInspirations(
       id: effect.id,
       name: effect.name,
       resourceId: effect.resource,
-      dice: atLevel(effect.dice, scaleLevel(classId)),
+      use: effect.use,
+      ...(effect.dice !== undefined ? { dice: atLevel(effect.dice, scaleLevel(classId)) } : {}),
+      bonus: effect.bonus.reduce<number>((sum, b) => sum + bonus(b, classId), 0),
       rolls: [...effect.rolls],
       keepOnFailure: effect.keepOnFailure === true,
       source,
@@ -71,11 +81,61 @@ export function addInspirationDie(roll: D20RollResult, dice: string, source: Sou
   return { ...roll, total, steps, success };
 }
 
-/** O dado não pode mudar o resultado: falha ou sucesso automáticos (Paralisado em FOR/DES), ou o 1 e o 20 naturais do ataque. */
-export function inspirationUseless(roll: Pick<D20RollResult, 'steps' | 'critical' | 'fumble'>, kind: InspirationRoll): string | undefined {
+/**
+ * O uso não pode mudar o resultado: falha ou sucesso automáticos (Paralisado
+ * em FOR/DES), o ataque que já é crítico, ou o 1 natural que nenhum dado
+ * somado salva (no ataque e na Salvaguarda contra a Morte). Rolar de novo
+ * (`reroll`) e virar 20 (`twenty`) mudam o próprio d20, então salvam o 1.
+ */
+export function inspirationUseless(roll: Pick<D20RollResult, 'steps' | 'critical' | 'fumble'>, kind: InspirationRoll | 'death', use: SelfUse = 'die'): string | undefined {
   if (roll.steps.some((s) => s.kind === 'auto_fail')) return 'Falha automática: o dado não muda o resultado';
   if (roll.steps.some((s) => s.kind === 'auto_success')) return 'Sucesso automático: não precisa do dado';
-  if (kind === 'attack' && roll.fumble) return 'O 1 natural sempre erra o ataque';
   if (kind === 'attack' && roll.critical) return 'O ataque já é um Acerto Crítico';
+  if (use === 'die' && roll.fumble && (kind === 'attack' || kind === 'death')) return kind === 'attack' ? 'O 1 natural sempre erra o ataque' : 'O 1 natural conta duas falhas';
   return undefined;
+}
+
+/** O d20 que o uso próprio muda: o modo (para rolar de novo), o natural e o total. */
+export interface OwnRoll {
+  mode: 'normal' | 'advantage' | 'disadvantage';
+  natural: number;
+  total: number;
+}
+
+/** A rolagem depois do uso. `natural` é o d20 que passa a valer para o 1 e o 20 naturais; `value`, o que aparece no registro. */
+export interface OwnRollResult {
+  total: number;
+  /** O d20 da nova rolagem (`reroll`), ou `undefined`: o 20 do `twenty` não é natural (escolha do usuário, nota 0087). */
+  natural: number | undefined;
+  /** O que foi rolado ou posto: o dado somado, o novo d20 ou o 20. */
+  value: number;
+  /** Os d20 da nova rolagem (dois com Vantagem ou Desvantagem). */
+  dice: number[];
+  /** A expressão para o registro ("1d6", "2d20", "20"). */
+  expression: string;
+}
+
+/**
+ * Aplica um uso próprio a um d20 que falhou: soma o dado (Peerless Skill),
+ * rola o d20 de novo com o mesmo modo e soma o bônus, mantendo os outros
+ * modificadores (Indomitable: "you must use the new roll"), ou põe 20 no lugar
+ * do d20 (Stroke of Luck).
+ */
+export function applyOwnUse(roll: OwnRoll, use: Pick<SheetSelfInspiration, 'use' | 'dice' | 'bonus'>, rng: Rng): OwnRollResult {
+  if (use.use === 'twenty') return { total: roll.total - roll.natural + 20, natural: undefined, value: 20, dice: [], expression: '20' };
+  if (use.use === 'reroll') {
+    const count = roll.mode === 'normal' ? 1 : 2;
+    const dice = Array.from({ length: count }, () => rng.roll(20));
+    const natural = roll.mode === 'disadvantage' ? Math.min(...dice) : Math.max(...dice);
+    return { total: roll.total - roll.natural + natural + use.bonus, natural, value: natural, dice, expression: `${String(count)}d20` };
+  }
+  const rolled = rollDice(use.dice ?? '0', rng);
+  return { total: roll.total + rolled.total, natural: roll.natural, value: rolled.total, dice: [], expression: use.dice ?? '0' };
+}
+
+/** O botão do uso: "Peerless Skill (1d6)", "Indomitable (rolar de novo, +9)", "Stroke of Luck (vira 20)". */
+export function selfUseLabel(use: Pick<SheetSelfInspiration, 'name' | 'use' | 'dice' | 'bonus'>): string {
+  if (use.use === 'twenty') return `${use.name} (vira 20)`;
+  if (use.use === 'reroll') return `${use.name} (rolar de novo${use.bonus !== 0 ? `, ${use.bonus > 0 ? '+' : ''}${String(use.bonus)}` : ''})`;
+  return `${use.name} (${use.dice ?? ''})`;
 }

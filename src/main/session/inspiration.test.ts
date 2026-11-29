@@ -185,7 +185,7 @@ describe('HostSession: Peerless Skill (note 0079)', () => {
     const t = table();
     t.session.handle(GM.playerId, {
       kind: 'adjustment.add',
-      data: { characterId: t.bard, name: 'Peerless', effects: [{ type: 'self_inspiration', id: 'peerless_skill', name: 'Peerless Skill', resource: 'bardic_inspiration', dice: '1d10', rolls: ['check', 'attack'], keepOnFailure: true }] },
+      data: { characterId: t.bard, name: 'Peerless', effects: [{ type: 'self_inspiration', id: 'peerless_skill', name: 'Peerless Skill', resource: 'bardic_inspiration', use: 'die', dice: '1d10', bonus: [], rolls: ['check', 'attack'], keepOnFailure: true }] },
     });
     t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.bard, itemId: 'dagger' } });
     const dagger = t.character(t.bard).inventory.items.find((e) => e.itemId === 'dagger')?.instanceId ?? '';

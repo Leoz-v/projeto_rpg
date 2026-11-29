@@ -338,6 +338,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     total: z.int(),
     /** Contra a CD (salvaguarda que esperava, nota 0080): passou com o dado. */
     success: z.boolean().optional(),
+    /** O uso não somou um dado: rolou de novo (`value` é o novo d20) ou virou 20 (nota 0087). */
+    effect: z.enum(['reroll', 'twenty']).optional(),
     notes: LogList,
   }),
   /** O mestre decidiu a falha de um alvo com Resistência Lendária: usou, ou aceitou a falha (nota 0069). */
@@ -892,8 +894,9 @@ export const PendingAttackSchema = z.strictObject({
   riders: z.array(ChosenRiderSchema).max(10).optional(),
   /** Segundo ataque do Cleave: o `attack_roll` de origem. */
   cleaveOf: UuidSchema.optional(),
-  /** O d20 rolado e o que as regras do d20 fizeram. */
+  /** O d20 rolado e o que as regras do d20 fizeram; o modo, para rolar de novo (nota 0087). */
   roll: z.strictObject({
+    mode: z.enum(['normal', 'advantage', 'disadvantage']),
     dice: z.array(z.int().min(1).max(20)).min(1).max(4),
     natural: z.int().min(1).max(20),
     die: z.int(),

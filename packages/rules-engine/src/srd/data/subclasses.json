@@ -2335,6 +2335,17 @@
                     "min": 1
                   },
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "self_inspiration",
+                  "id": "dark_ones_own_luck",
+                  "name": "Dark One's Own Luck",
+                  "resource": "dark_ones_own_luck",
+                  "dice": "1d10",
+                  "rolls": [
+                    "check",
+                    "save"
+                  ]
                 }
               ]
             }
