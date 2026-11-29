@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "test:e2e": "electron-vite build && playwright test",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.e2e.json --noEmit && pnpm --filter rules-engine typecheck",
-    "lint": "eslint ."
+    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js ."
   },
   "dependencies": {
     "@pixi/3d": "^0.1.0",
