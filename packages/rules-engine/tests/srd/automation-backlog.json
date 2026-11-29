@@ -29,10 +29,6 @@
       "category": "phase_4",
       "reason": "Vantagem nos ataques com Força: declarada por quem ataca."
     },
-    "feature:class:barbarian/relentless_rage": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
-    },
     "feature:class:barbarian/weapon_mastery_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -520,10 +516,6 @@
     "feature:species:human/versatile_trait": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:species:orc/relentless_endurance#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
     },
     "feature:species:tiefling/fiendish_legacy_trait": {
       "category": "structural",

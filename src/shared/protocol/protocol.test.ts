@@ -29,7 +29,7 @@ const TABLE_PASSWORD = ['senha', 'da', 'mesa'].join('-');
 const SHA ='9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 
 const state: SessionState = {
-  proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {},
+  proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {},
   combat: null,
   rest: null,
   campaign: { id: CAMPAIGN, name: 'A Mina Perdida' },
@@ -333,6 +333,17 @@ describe('SessionState', () => {
     expect(ok(SessionStateSchema, { ...state, chat: [entry] })).toBe(true);
     expect(ok(IntentSchema, { kind: 'damage.react', data: { proposalId: ID, reactionId: 'superior_hunters_defense', damageType: 'fire' } })).toBe(true);
     expect(ok(IntentSchema, { kind: 'damage.react', data: { proposalId: ID } })).toBe(false);
+  });
+
+  it('dropping to 0 HP: the wait keeps the options and the states to restore (note 0089)', () => {
+    const pending = { id: ID, characterId: HERO, characterName: 'Thorin', options: [{ featureId: 'relentless_rage', name: 'Relentless Rage', dc: 15 }], restore: [] };
+    expect(ok(SessionStateSchema, { ...state, pendingZeroHp: { [ID]: pending } })).toBe(true);
+    expect(ok(SessionStateSchema, { ...state, pendingZeroHp: { [ID]: { ...pending, options: [] } } })).toBe(false);
+    const entry = { kind: 'zero_hp', id: ID, at: 0, authorId: GM, characterId: HERO, characterName: 'Thorin', featureName: 'Relentless Rage', used: true, save: { ability: 'con', dc: 15, mode: 'normal', dice: [12], natural: 12, modifier: 5, total: 17, success: true }, hp: 22, notes: [] };
+    expect(ok(SessionStateSchema, { ...state, chat: [entry] })).toBe(true);
+    expect(ok(SessionStateSchema, { ...state, chat: [{ ...entry, hp: 0 }] })).toBe(false);
+    expect(ok(IntentSchema, { kind: 'zero_hp.resolve', data: { pendingId: ID } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'zero_hp.resolve', data: { pendingId: ID, featureId: 'relentless_endurance' } })).toBe(true);
   });
 
   it('keeps hidden rolls without formula or result', () => {

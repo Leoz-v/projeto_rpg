@@ -76,3 +76,11 @@ export function deathAfterDamage(state: DeathSaveState, result: HitPointResult, 
 export function deathAfterHealing(state: DeathSaveState): DeathSaveState {
   return state.dead ? state : NO_DEATH_SAVES;
 }
+
+/**
+ * CD da salvaguarda de um uso ao cair a 0 PV (Relentless Rage, nota 0089): a
+ * base, mais `step` a cada uso já gasto desde o descanso, até 30.
+ */
+export function zeroHpDc(save: { dc: number; step: number }, spent: number): number {
+  return Math.min(30, save.dc + save.step * Math.max(0, spent));
+}

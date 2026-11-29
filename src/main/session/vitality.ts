@@ -5,6 +5,7 @@ import { damageEndsConditions } from './conditions';
 import { canInspire, pendingInspiration } from './inspiration';
 import { tokenDamaged } from './monster-concentration';
 import { liftSpellConditions } from './spell-effects';
+import { zeroHpWait } from './zero-hp';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -217,6 +218,8 @@ export function changeCharacterHp(
   }
   // Dano interrompe o descanso de quem o sofre.
   if (change.kind === 'damage' && Math.trunc(change.amount) > 0) ops.push(...ctx.leaveRest(playerId, character, 'Sofreu dano: o descanso não vale'));
+  // Caiu a 0 sem morrer, com um uso à mão (Relentless Endurance): espera a decisão até a próxima mudança de PV (nota 0089).
+  ops.push(...zeroHpWait(ctx, character, sheet, change.kind === 'damage' && result.droppedToZero && !deathSaves.dead));
   return { ops, result, after: { ...character, hp: result.state, conditions, deathSaves, concentration } };
 }
 

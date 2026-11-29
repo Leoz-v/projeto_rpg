@@ -336,6 +336,8 @@ export interface DerivedSheet {
   selfInspirations: SheetSelfInspiration[];
   /** Reações ao sofrer dano, usadas na proposta de dano (nota 0088). */
   damageReactions: SheetDamageReaction[];
+  /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
+  zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];
   features: SheetFeature[];
   conditions: { condition: Condition; source: SourceLabel }[];

@@ -1056,6 +1056,22 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       scaleLevel,
       bonusValue,
     ),
+    zeroHp: [
+      ...new Map(
+        effectsOf('zero_hp').map((e) => [
+          e.effect.id,
+          {
+            id: e.effect.id,
+            name: e.effect.name,
+            resourceId: e.effect.resource,
+            hp: Math.max(1, bonusValue(e.effect.hp, e.classId)),
+            ...(e.effect.save ? { save: { ...e.effect.save } } : {}),
+            ...(e.effect.whileFeature !== undefined ? { whileFeature: e.effect.whileFeature } : {}),
+            source: namedSource(e),
+          },
+        ]),
+      ).values(),
+    ],
     damageReactions: resolveDamageReactions(
       effectsOf('damage_reaction').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       bonusValue,
