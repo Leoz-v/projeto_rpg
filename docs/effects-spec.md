@@ -580,6 +580,20 @@ Reação ao sofrer dano, usada na proposta de dano antes de o mestre aplicar (no
 - Uma por proposta; no combate, uma Reação por rodada (até o início do próximo turno do personagem). Não com Incapacitado.
 - Um de mesmo `id` que vem depois substitui (Deflect Energy tira o limite de tipos).
 
+### 3.39 `zero_hp`
+
+Uso ao cair a 0 PV sem morrer na hora (nota 0089). A ficha lista em `zeroHp`, já com os PV.
+
+```json
+{ "type": "zero_hp", "id": "relentless_endurance", "name": "Relentless Endurance", "resource": "relentless_endurance", "hp": 1 }
+{ "type": "zero_hp", "id": "relentless_rage", "name": "Relentless Rage", "resource": "relentless_rage", "hp": { "perLevel": 2 }, "save": { "ability": "con", "dc": 10, "step": 5 }, "whileFeature": "rage" }
+```
+
+- `resource`: gasta um uso. `hp`: os PV em vez de 0 (`BonusValue`, no mínimo 1; `perLevel` pelo nível da classe da fonte).
+- `save`: antes, a salvaguarda do atributo contra `dc` mais `step` por uso já gasto do recurso (`step` padrão 0); na falha, o uso é gasto e o personagem continua a 0 PV. Na Relentless Rage, o recurso só conta os usos (máximo 20, volta no Descanso Curto).
+- `whileFeature`: só se o estado dessa característica (o `buff` de um `feature_use`, a Rage) estava ativo ao cair; ele volta se o personagem recuperar PV.
+- Quem decide é o dono ou o mestre, até a próxima mudança de PV. Um de mesmo `id` que vem depois substitui.
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.

@@ -26,6 +26,7 @@ import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcent
 import { addLight, configureLighting, removeLight, removeTokenLights, setMapPropLight, toggleLight, updateLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
 import { reactToDamage } from './damage-reactions';
+import { resolveZeroHp } from './zero-hp';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -65,7 +66,7 @@ export class HostSession extends SessionContext {
       characters: restored?.characters ?? {},
       proposals: {},
       pendingSaves: {},
-      pendingAttacks: {}, pendingInspirations: {},
+      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {},
       combat: restored?.combat ?? null,
       rest: restored?.rest ?? null,
     };
@@ -372,6 +373,8 @@ export class HostSession extends SessionContext {
         return [{ op: 'remove', path: toPointer('proposals', intent.data.proposalId) }];
       case 'damage.react':
         return reactToDamage(this, playerId, role, intent.data);
+      case 'zero_hp.resolve':
+        return resolveZeroHp(this, playerId, role, intent.data);
       case 'hp.change':
         return changeHp(this, playerId, role, intent.data);
       case 'condition.add':

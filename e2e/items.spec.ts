@@ -269,3 +269,13 @@ test('a damage reaction: the player sees the proposed damage against the charact
   await expect.poll(async () => (await stateOf(gm)).characters[fighter]?.hp.damage).toBe(Math.floor(before / 2));
   expect((await stateOf(player)).proposals).toEqual({});
 });
+
+test('Relentless Endurance: the player drops to 0 HP and chooses to stay at 1 HP', async ({ table: { gm, player } }) => {
+  const orc = await createCharacter(player, 'orc-barbarian-5', 'Grok');
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: orc }, change: { kind: 'damage', amount: 50 } } });
+  await expect(chat(gm)).toContainText('Grok caiu a 0 PV');
+  await chat(player).getByRole('button', { name: 'Usar Relentless Endurance' }).click();
+  await expect(chat(gm)).toContainText('Grok usou Relentless Endurance: fica com 1 PV');
+  await expect.poll(async () => (await stateOf(gm)).characters[orc]?.hp.damage).toBe(49);
+  expect((await stateOf(player)).pendingZeroHp).toEqual({});
+});

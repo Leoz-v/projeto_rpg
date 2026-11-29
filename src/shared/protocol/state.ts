@@ -705,6 +705,25 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     damageType: DamageTypeSchema.optional(),
     notes: LogList,
   }),
+  /**
+   * Decisão sobre um uso ao cair a 0 PV (`zero_hp.resolve`, nota 0089): não
+   * usou, ou usou, com a salvaguarda (Relentless Rage) e os PV que ficou.
+   */
+  z.strictObject({
+    kind: z.literal('zero_hp'),
+    ...entryBase,
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    /** O uso escolhido; sem ele, não usou nenhum. */
+    featureName: LabelSchema.optional(),
+    used: z.boolean(),
+    save: z
+      .strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30), mode: z.enum(['normal', 'advantage', 'disadvantage']), dice: z.array(z.int().min(1).max(20)).min(1).max(2), natural: z.int().min(1).max(20), modifier: z.int(), total: z.int(), success: z.boolean() })
+      .optional(),
+    /** Os PV depois do uso (sem eles, a salvaguarda falhou). */
+    hp: z.int().min(1).optional(),
+    notes: LogList,
+  }),
   /** Atributos rolados pelo Host para um personagem (`character.roll_scores`): seis vezes 4d6, descartando o menor. */
   z.strictObject({
     kind: z.literal('ability_roll'),
@@ -760,6 +779,29 @@ export const SessionAdjustmentSchema = z.strictObject({
   until: TurnExpirySchema.optional(),
 });
 export type SessionAdjustment = z.infer<typeof SessionAdjustmentSchema>;
+
+/**
+ * Personagem que caiu a 0 PV sem morrer e tem um uso para isso (nota 0089):
+ * espera o dono ou o mestre decidir, até a próxima mudança de PV. `options`
+ * valem do momento da queda (a CD da Relentless Rage); `restore` são os
+ * estados de característica que a queda encerrou (a Rage), devolvidos se ele
+ * voltar a ter PV.
+ */
+export interface PendingZeroHp {
+  id: string;
+  characterId: string;
+  characterName: string;
+  options: { featureId: string; name: string; dc?: number | undefined }[];
+  restore: SessionAdjustment[];
+}
+/** Anotado: o tipo inferido (com os ajustes) passaria do limite que o compilador serializa no estado. */
+export const PendingZeroHpSchema: z.ZodType<PendingZeroHp> = z.strictObject({
+  id: UuidSchema,
+  characterId: UuidSchema,
+  characterName: NameSchema,
+  options: z.array(z.strictObject({ featureId: IdSchema, name: LabelSchema, dc: z.int().min(1).max(30).optional() })).min(1).max(10),
+  restore: z.array(SessionAdjustmentSchema).max(MAX_ADJUSTMENTS),
+});
 
 /** Usos gastos das ações e traços de um monstro, pelo id do bloco, e se ele está no covil (nota 0064). */
 export const MonsterUsesSchema = z.strictObject({
@@ -1031,6 +1073,8 @@ export const SessionStateSchema = z.strictObject({
   pendingAttacks: z.record(UuidSchema, PendingAttackSchema).default({}),
   /** Salvaguardas de personagens que esperam o dado de inspiração (nota 0080); públicas, de tokens visíveis. */
   pendingInspirations: z.record(UuidSchema, PendingInspirationSchema).default({}),
+  /** Personagens a 0 PV que podem usar algo para isso (nota 0089); todos veem, não são gravados. */
+  pendingZeroHp: z.record(UuidSchema, PendingZeroHpSchema).default({}),
   /** Combate em andamento, ou `null`. */
   combat: CombatSchema.nullable(),
   /** Descanso em andamento, ou `null` (nota 0050). */

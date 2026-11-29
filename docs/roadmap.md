@@ -84,7 +84,7 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
      - ✅ 6b (`self_inspiration` com `use`: `reroll` e `twenty`, `PROTOCOL_VERSION = 51`; ver `docs/decisions/0087-usos-depois-da-propria-falha.md`): Indomitable, Stroke of Luck e Dark One's Own Luck, no fluxo da Bardic Inspiration, um recurso por rolagem.
      - 6c, em duas partes:
        - ✅ 6c1 (efeito `damage_reaction`, `damage.react`, `parts` e `reaction` na proposta, `combat.usedReactions`, efeito de combate `resistance`, `PROTOCOL_VERSION = 52`; ver `docs/decisions/0088-reacoes-ao-dano.md`): Uncanny Dodge, Deflect Attacks e Deflect Energy (com o redirecionamento), Stone's Endurance e Superior Hunter's Defense, por botão na proposta de dano, para o dono do personagem alvo e o mestre, com uma Reação por rodada bloqueada no combate.
-       - 6c2: cair a 0 PV (Relentless Endurance, Relentless Rage), por botão na entrada do dano, para o dono e o mestre, até a próxima mudança de PV.
+       - ✅ 6c2 (efeito `zero_hp`, `pendingZeroHp`, `zero_hp.resolve`, `PROTOCOL_VERSION = 53`; ver `docs/decisions/0089-cair-a-0-pv.md`): Relentless Endurance e Relentless Rage (salvaguarda de CON com a CD que sobe e volta no descanso), por botão no chat para o dono e o mestre, até a próxima mudança de PV; a Rage que a queda encerrou volta.
      - 6d: na rolagem dos outros (Cutting Words, Countercharm, Improve Fate).
 
 ## Trilhas paralelas

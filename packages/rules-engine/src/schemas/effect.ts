@@ -725,6 +725,25 @@ const DamageReactionSchema = z.strictObject({
 });
 export type DamageReaction = z.infer<typeof DamageReactionSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema]);
+/**
+ * Uso ao cair a 0 PV sem morrer na hora (3.39, nota 0089): os PV passam a
+ * `hp` em vez de 0, gastando um uso do recurso (Relentless Endurance). Com
+ * `save`, o Host rola a salvaguarda antes, com a CD subindo `step` a cada uso
+ * já gasto do recurso (Relentless Rage). `whileFeature`: só com o estado dessa
+ * característica ativo ao cair (a Rage).
+ */
+const ZeroHpSchema = z.strictObject({
+  type: z.literal('zero_hp'),
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  resource: IdSchema,
+  hp: BonusValueSchema,
+  save: z.strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30), step: z.int().min(0).max(10).default(0) }).optional(),
+  whileFeature: IdSchema.optional(),
+  ...common,
+});
+export type ZeroHp = z.infer<typeof ZeroHpSchema>;
+
+export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema, ZeroHpSchema]);
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectType = Effect['type'];

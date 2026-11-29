@@ -217,7 +217,10 @@ export function dropInspirationWaits(ctx: SessionContext, gone: { tokenId?: stri
   const saves = Object.values(ctx.current.pendingInspirations)
     .filter((p) => p.characterId === gone.characterId || (p.wait.kind === 'save' && p.wait.save.targetTokenId === gone.tokenId))
     .map((p): PatchOp => ({ op: 'remove', path: toPointer('pendingInspirations', p.id) }));
-  return [...attacks, ...saves];
+  // E quem caiu a 0 PV (nota 0089).
+  const zero = gone.characterId !== undefined ? Object.fromEntries(Object.entries(ctx.current.pendingZeroHp).filter(([, p]) => p.characterId !== gone.characterId)) : ctx.current.pendingZeroHp;
+  const dropped: PatchOp[] = Object.keys(zero).length !== Object.keys(ctx.current.pendingZeroHp).length ? [{ op: 'replace', path: '/pendingZeroHp', value: zero }] : [];
+  return [...attacks, ...saves, ...dropped];
 }
 
 /** O personagem do token que pode usar algo nesta salvaguarda que falhou (nota 0080). */

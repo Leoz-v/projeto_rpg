@@ -1799,6 +1799,13 @@
                   "name": "Relentless Endurance",
                   "max": 1,
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "zero_hp",
+                  "id": "relentless_endurance",
+                  "name": "Relentless Endurance",
+                  "resource": "relentless_endurance",
+                  "hp": 1
                 }
               ]
             }

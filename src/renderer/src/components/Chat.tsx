@@ -8,6 +8,7 @@ import { FeatureUsedBody, StrikeFeatureActions } from './FeatureUses';
 import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, PendingInspirationEntry } from './Inspiration';
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
+import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody } from './SheetRollEntries';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 import { DeathSaveBody, DeathStateBody } from './DeathSaves';
@@ -149,6 +150,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <DamageAppliedBody entry={entry} header={header} />;
     case 'damage_reaction':
       return <DamageReactionBody entry={entry} header={header} />;
+    case 'zero_hp':
+      return <ZeroHpBody entry={entry} header={header} />;
     case 'initiative_roll':
       return (
         <li className="entry roll">
@@ -382,6 +385,9 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
         ))}
         {Object.values(state.pendingInspirations).map((p) => (
           <PendingInspirationEntry key={p.id} pending={p} state={state} viewer={viewer} />
+        ))}
+        {Object.values(state.pendingZeroHp).map((p) => (
+          <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />
         ))}
         <li ref={end} aria-hidden />
       </ol>
