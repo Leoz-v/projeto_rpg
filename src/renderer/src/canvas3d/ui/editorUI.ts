@@ -23,6 +23,7 @@ import { describeSaveTarget } from '../map/mapStorage';
 import type { AssetScalePolicy } from '../render/assetManager';
 import { isCaveMouthEntry } from '../render/caveSystem';
 import {
+  classifyPropLightSource,
   LIGHTING_PRESET_LABELS,
   LIGHTING_PRESET_ORDER,
   type LightingPresetId,
@@ -45,6 +46,7 @@ import type {
   AssetSubMode,
   CliffSubMode,
   HoverTelemetry,
+  LightSubMode,
   LiquidSubMode,
   PaintLayer,
   ToolController,
@@ -277,13 +279,19 @@ export class EditorUI {
           ? 'Drag to draw flat liquid (snaps flush to existing liquid edges & inherits level) · [ / ] level'
           : 'Click select · Drag body to move · Drag edge ◇ to resize · Shift+Drag edge to continue · [ / ] level · Alt+Click delete';
 
+    const lightHintBySub: Record<LightSubMode, string> = {
+      environment: 'Adjust sun, mood presets & light colors · LMB orbit',
+      place: 'LMB click terrain to place a standalone point light (no object needed) · RMB orbit',
+      select: 'LMB select/drag standalone light · Alt+Click or Delete to remove · RMB orbit',
+    };
+
     const toolHints: Record<ActiveToolId, string> = {
       SCULPT: 'LMB sculpt · Shift invert · [ / ] radius · L switch layer · Ctrl+Z undo',
       PAINT: 'LMB paint · R rotate manual shape · [ / ] radius · L switch layer',
       CLIFF: cliffHintBySub[c.cliffSubMode],
       LIQUID: liquidHint,
       ASSET: 'LMB place/select · R rotate · [ / ] scale · Alt+Click delete · L switch layer',
-      LIGHT: 'Adjust sun, mood presets & torch/brazier/lava light sources · LMB orbit',
+      LIGHT: lightHintBySub[c.lightTool.subMode],
       MEASURE: 'Drag on terrain to measure 5ft D&D distance & Δh',
       ORBIT: 'LMB/RMB orbit · WASD/MMB pan · Wheel zoom · L switch Surface/Interior',
     };
@@ -1167,6 +1175,25 @@ export class EditorUI {
             </label>`
               : ''
           }
+          ${
+            (() => {
+              const lightProfile = classifyPropLightSource(selectedProp.entry);
+              if (!lightProfile) return '';
+              const currentColor = selectedProp.lightColor ?? hexCss(lightProfile.color);
+              return `
+            <div class="color-row">
+              <span>Light Color</span>
+              <span style="display:flex;align-items:center;gap:6px">
+                <input type="color" id="as-prop-light-col" value="${currentColor}" />
+                ${
+                  selectedProp.lightColor
+                    ? `<button class="btn small" id="as-prop-light-reset" title="Reset to default color">Reset</button>`
+                    : ''
+                }
+              </span>
+            </div>`;
+            })()
+          }
           <div class="grid-2">
             <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap this prop in-place with '${a.selectedAsset?.name ?? ''}'">
               Replace w/ Pick
@@ -1346,6 +1373,22 @@ export class EditorUI {
       dropGroundBtn.onclick = () => {
         this.controller.setAssetElevationFeet(0);
         this.renderInspector();
+      };
+    }
+    const propLightCol = this.inspectorEl.querySelector<HTMLInputElement>('#as-prop-light-col');
+    if (propLightCol && selectedProp) {
+      propLightCol.oninput = () => {
+        this.controller.setPlacedPropLightColor(selectedProp.id, propLightCol.value, false);
+        this.renderTopbar();
+      };
+      propLightCol.onchange = () => {
+        this.controller.setPlacedPropLightColor(selectedProp.id, propLightCol.value, true);
+      };
+    }
+    const propLightReset = this.inspectorEl.querySelector<HTMLButtonElement>('#as-prop-light-reset');
+    if (propLightReset && selectedProp) {
+      propLightReset.onclick = () => {
+        this.controller.setPlacedPropLightColor(selectedProp.id, undefined, true);
       };
     }
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-wmode]').forEach((btn) => {
@@ -1553,11 +1596,110 @@ export class EditorUI {
   }
 
   private renderLightingInspector(): void {
-    const lm = this.controller.lighting;
+    const c = this.controller;
+    const lm = c.lighting;
     const s = lm.settings;
+    const lt = c.lightTool;
     const torchFeet = Math.round((9.5 * s.pointLightRangeScale * 5) / 1.5);
+    const layerCustomLights = lm.getCustomLights(c.activeLayer);
+    const selectedLight = lt.selectedLightId ? lm.getCustomLightById(lt.selectedLightId) : null;
+    const layerLightProps = c.assets
+      .getPlacedForLayer(c.activeLayer)
+      .map((p) => ({ placed: p, profile: classifyPropLightSource(p.entry) }))
+      .filter((item): item is { placed: (typeof item)['placed']; profile: NonNullable<(typeof item)['profile']> } => item.profile !== null);
+
+    const lightSwatches: readonly { label: string; hex: string }[] = [
+      { label: 'Torch', hex: '#ff9442' },
+      { label: 'Warm', hex: '#ffd28a' },
+      { label: 'White', hex: '#fff8e8' },
+      { label: 'Ice', hex: '#6ec6ff' },
+      { label: 'Arcane', hex: '#b76eff' },
+      { label: 'Emerald', hex: '#4dff9e' },
+      { label: 'Crimson', hex: '#ff3d4e' },
+    ];
+
+    const safeAttr = (str: string): string =>
+      str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
     this.inspectorEl.innerHTML = `
+      <div class="section">
+        <div class="section-title">
+          <span>Standalone Point Lights</span>
+          <span>${layerCustomLights.length} on ${c.activeLayer}</span>
+        </div>
+        <div class="grid-3">
+          <button class="btn small ${lt.subMode === 'environment' ? 'active' : ''}" data-lsub="environment" title="Orbit camera while adjusting environment lighting">Orbit</button>
+          <button class="btn small ${lt.subMode === 'place' ? 'active' : ''}" data-lsub="place" title="Click on terrain to add a standalone light (no object required)">+ Add Light</button>
+          <button class="btn small ${lt.subMode === 'select' ? 'active' : ''}" data-lsub="select" title="Click to select or drag a standalone light (Alt+Click deletes)">Select / Move</button>
+        </div>
+        <button class="btn small primary" id="lt-add-center" style="margin-top:6px;width:100%">+ Add Light at Map Center</button>
+
+        <div class="field" style="margin-top:8px">
+          <div class="field-row"><span>${selectedLight ? 'Selected Light Name' : 'New Light Name'}</span></div>
+          <input type="text" id="lt-cl-name" value="${safeAttr(selectedLight ? selectedLight.name : lt.name)}" maxlength="80" />
+        </div>
+        <div class="color-row">
+          <span>${selectedLight ? 'Selected Light Color' : 'New Light Color'}</span>
+          <input type="color" id="lt-cl-col" value="${selectedLight ? selectedLight.color : lt.color}" />
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px">
+          ${lightSwatches
+            .map(
+              (sw) =>
+                `<button type="button" class="btn small" data-lswatch="${sw.hex}" title="${sw.label} (${sw.hex})" style="padding:2px 6px;display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:${sw.hex};display:inline-block;border:1px solid rgba(255,255,255,0.35)"></span>${sw.label}</button>`,
+            )
+            .join('')}
+        </div>
+        <div class="field">
+          <div class="field-row"><span>Brightness</span><strong>${(selectedLight ? selectedLight.intensity : lt.intensity).toFixed(0)}</strong></div>
+          <input type="range" id="lt-cl-int" min="2" max="36" step="1" value="${selectedLight ? selectedLight.intensity : lt.intensity}" />
+        </div>
+        <div class="field">
+          <div class="field-row"><span>Bright / Dim Radius</span><strong>${selectedLight ? selectedLight.brightFeet : lt.brightFeet} / ${selectedLight ? selectedLight.dimFeet : lt.dimFeet} ft</strong></div>
+          <div class="grid-2">
+            <input type="range" id="lt-cl-bright" min="0" max="120" step="5" value="${selectedLight ? selectedLight.brightFeet : lt.brightFeet}" title="Bright radius (ft)" />
+            <input type="range" id="lt-cl-dim" min="0" max="120" step="5" value="${selectedLight ? selectedLight.dimFeet : lt.dimFeet}" title="Dim radius (ft)" />
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-row"><span>Height Above Terrain</span><strong>${(selectedLight ? selectedLight.elevationFeet : lt.elevationFeet).toFixed(1)} ft</strong></div>
+          <input type="range" id="lt-cl-elev" min="0" max="40" step="0.5" value="${selectedLight ? selectedLight.elevationFeet : lt.elevationFeet}" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="lt-cl-flicker" ${(selectedLight ? selectedLight.flicker : lt.flicker) ? 'checked' : ''} />
+          <span>Organic Fire Flicker</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="lt-cl-snap" ${lt.snapToHalfTile ? 'checked' : ''} />
+          <span>Snap Placement to Half-Tile (0.5)</span>
+        </label>
+        ${
+          selectedLight
+            ? `<div class="grid-2" style="margin-top:6px">
+                <button class="btn small danger" id="lt-cl-del-sel">Delete Selected</button>
+                <button class="btn small" id="lt-cl-desel">Deselect</button>
+              </div>`
+            : ''
+        }
+
+        ${
+          layerCustomLights.length > 0
+            ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">
+                ${layerCustomLights
+                  .map(
+                    (cl) => `
+                  <div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;background:${cl.id === lt.selectedLightId ? 'rgba(99,102,241,0.22)' : 'rgba(255,255,255,0.04)'};border:1px solid ${cl.id === lt.selectedLightId ? 'rgba(129,140,248,0.6)' : 'rgba(255,255,255,0.08)'}">
+                    <input type="color" data-lcol="${cl.id}" value="${cl.color}" title="Edit light color" style="width:24px;height:22px;padding:0;border:none;background:none;cursor:pointer" />
+                    <button type="button" class="btn small" data-lsel="${cl.id}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Select (${cl.tileX.toFixed(1)}, ${cl.tileZ.toFixed(1)})">${safeAttr(cl.name)} <span style="opacity:0.65">${cl.brightFeet}/${cl.dimFeet}ft</span></button>
+                    <button type="button" class="btn small danger" data-ldel="${cl.id}" title="Delete light">×</button>
+                  </div>`,
+                  )
+                  .join('')}
+              </div>`
+            : `<div class="hint-box" style="margin-top:6px">Switch to <strong>+ Add Light</strong> and click anywhere on the terrain to place a light without any 3D object.</div>`
+        }
+      </div>
+
       <div class="section">
         <div class="section-title">
           <span>Lighting Presets</span>
@@ -1582,11 +1724,11 @@ export class EditorUI {
       <div class="section">
         <div class="section-title">
           <span>Dynamic Light Sources</span>
-          <span>${lm.propLightCount} props · ${lm.lavaLightCount} lava</span>
+          <span>${lm.customLightCount} custom · ${lm.propLightCount} props · ${lm.lavaLightCount} lava</span>
         </div>
         <label class="checkbox-row">
           <input type="checkbox" id="lt-pl-en" ${s.pointLightsEnabled ? 'checked' : ''} />
-          <span>Enable Torch / Brazier / Cresset Lights</span>
+          <span>Enable Point &amp; Torch / Brazier Lights</span>
         </label>
         <label class="checkbox-row">
           <input type="checkbox" id="lt-lava-en" ${s.lavaGlowEnabled ? 'checked' : ''} ${s.pointLightsEnabled ? '' : 'disabled'} />
@@ -1600,9 +1742,28 @@ export class EditorUI {
           <div class="field-row"><span>Light Radius</span><strong>${s.pointLightRangeScale.toFixed(2)}× (~${torchFeet} ft torch)</strong></div>
           <input type="range" id="lt-pl-rng" min="0.5" max="2.0" step="0.05" value="${s.pointLightRangeScale}" />
         </div>
-        <div class="hint-box">
-          Automatically creates flickering 3D point lights for <strong>Standing Torches</strong>, <strong>Wall Torches</strong>, <strong>Watch Braziers</strong>, <strong>Wall Cressets</strong>, and <strong>Magma / Lava</strong> tiles.
-        </div>
+        ${
+          layerLightProps.length > 0
+            ? `<div style="margin-top:6px">
+                <div class="field-row" style="margin-bottom:4px"><span>Prop Light Colors</span><strong>${layerLightProps.length}</strong></div>
+                <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto">
+                  ${layerLightProps
+                    .map(({ placed, profile }) => {
+                      const col = placed.lightColor ?? hexCss(profile.color);
+                      return `
+                    <div style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:rgba(255,255,255,0.04)">
+                      <input type="color" data-pcol="${placed.id}" value="${col}" title="Edit prop light color" style="width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer" />
+                      <span style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${safeAttr(placed.entry.name)} <span style="opacity:0.6">(${placed.tileX.toFixed(0)}, ${placed.tileZ.toFixed(0)})</span></span>
+                      ${placed.lightColor ? `<button type="button" class="btn small" data-presetcol="${placed.id}" title="Reset to default color">↺</button>` : ''}
+                    </div>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : `<div class="hint-box">
+                Automatically creates flickering 3D point lights for <strong>Standing Torches</strong>, <strong>Wall Torches</strong>, <strong>Watch Braziers</strong>, <strong>Wall Cressets</strong>, and <strong>Magma / Lava</strong> tiles.
+              </div>`
+        }
       </div>
 
       <div class="section">
@@ -1657,6 +1818,164 @@ export class EditorUI {
         </div>
       </div>
     `;
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-lsub]').forEach((btn) => {
+      btn.onclick = () => {
+        c.setLightSubMode(btn.dataset.lsub as LightSubMode);
+      };
+    });
+
+    const addCenterBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#lt-add-center');
+    if (addCenterBtn) {
+      addCenterBtn.onclick = () => {
+        c.addStandaloneLightAt(c.grid.width * 0.5, c.grid.length * 0.5);
+      };
+    }
+
+    const clNameEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-name');
+    if (clNameEl) {
+      clNameEl.onchange = () => {
+        lt.name = clNameEl.value.trim() || 'Point Light';
+        if (selectedLight) {
+          c.updateCustomLightById(selectedLight.id, { name: lt.name }, true);
+        }
+      };
+    }
+
+    const clColEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-col');
+    if (clColEl) {
+      clColEl.oninput = () => {
+        lt.color = clColEl.value;
+        if (selectedLight) {
+          c.updateCustomLightById(selectedLight.id, { color: clColEl.value }, false);
+          this.renderTopbar();
+        }
+      };
+      clColEl.onchange = () => {
+        lt.color = clColEl.value;
+        if (selectedLight) {
+          c.updateCustomLightById(selectedLight.id, { color: clColEl.value }, true);
+        }
+      };
+    }
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-lswatch]').forEach((btn) => {
+      btn.onclick = () => {
+        const hex = btn.dataset.lswatch;
+        if (!hex) return;
+        lt.color = hex;
+        if (selectedLight) {
+          c.updateCustomLightById(selectedLight.id, { color: hex }, true);
+        } else {
+          this.renderInspector();
+        }
+      };
+    });
+
+    const bindCustomLightNum = (id: string, apply: (val: number) => void): void => {
+      const el = this.inspectorEl.querySelector<HTMLInputElement>(`#${id}`);
+      if (!el) return;
+      el.oninput = () => {
+        apply(Number(el.value));
+        this.renderInspector();
+      };
+    };
+
+    bindCustomLightNum('lt-cl-int', (n) => {
+      lt.intensity = n;
+      if (selectedLight) c.updateCustomLightById(selectedLight.id, { intensity: n }, false);
+    });
+    bindCustomLightNum('lt-cl-bright', (n) => {
+      lt.brightFeet = n;
+      if (selectedLight) c.updateCustomLightById(selectedLight.id, { brightFeet: n }, false);
+    });
+    bindCustomLightNum('lt-cl-dim', (n) => {
+      lt.dimFeet = n;
+      if (selectedLight) c.updateCustomLightById(selectedLight.id, { dimFeet: n }, false);
+    });
+    bindCustomLightNum('lt-cl-elev', (n) => {
+      lt.elevationFeet = n;
+      if (selectedLight) c.updateCustomLightById(selectedLight.id, { elevationFeet: n }, false);
+    });
+
+    const clFlickerEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-flicker');
+    if (clFlickerEl) {
+      clFlickerEl.onchange = () => {
+        lt.flicker = clFlickerEl.checked;
+        if (selectedLight) {
+          c.updateCustomLightById(selectedLight.id, { flicker: clFlickerEl.checked }, true);
+        }
+      };
+    }
+
+    const clSnapEl = this.inspectorEl.querySelector<HTMLInputElement>('#lt-cl-snap');
+    if (clSnapEl) {
+      clSnapEl.onchange = () => {
+        lt.snapToHalfTile = clSnapEl.checked;
+      };
+    }
+
+    const clDelSelBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#lt-cl-del-sel');
+    if (clDelSelBtn && selectedLight) {
+      clDelSelBtn.onclick = () => {
+        c.deleteCustomLight(selectedLight.id);
+      };
+    }
+
+    const clDeselBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#lt-cl-desel');
+    if (clDeselBtn) {
+      clDeselBtn.onclick = () => {
+        c.selectCustomLight(null);
+      };
+    }
+
+    this.inspectorEl.querySelectorAll<HTMLInputElement>('[data-lcol]').forEach((inp) => {
+      const id = inp.dataset.lcol;
+      if (!id) return;
+      inp.oninput = () => {
+        c.updateCustomLightById(id, { color: inp.value }, false);
+        this.renderTopbar();
+      };
+      inp.onchange = () => {
+        c.updateCustomLightById(id, { color: inp.value }, true);
+      };
+    });
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-lsel]').forEach((btn) => {
+      const id = btn.dataset.lsel;
+      if (!id) return;
+      btn.onclick = () => {
+        c.selectCustomLight(id);
+      };
+    });
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-ldel]').forEach((btn) => {
+      const id = btn.dataset.ldel;
+      if (!id) return;
+      btn.onclick = () => {
+        c.deleteCustomLight(id);
+      };
+    });
+
+    this.inspectorEl.querySelectorAll<HTMLInputElement>('[data-pcol]').forEach((inp) => {
+      const id = inp.dataset.pcol;
+      if (!id) return;
+      inp.oninput = () => {
+        c.setPlacedPropLightColor(id, inp.value, false);
+        this.renderTopbar();
+      };
+      inp.onchange = () => {
+        c.setPlacedPropLightColor(id, inp.value, true);
+      };
+    });
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-presetcol]').forEach((btn) => {
+      const id = btn.dataset.presetcol;
+      if (!id) return;
+      btn.onclick = () => {
+        c.setPlacedPropLightColor(id, undefined, true);
+      };
+    });
 
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-lpreset]').forEach((btn) => {
       btn.onclick = () => {

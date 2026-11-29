@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE, SRD_LIGHT_GEAR_PRESETS, SRD_LIGHT_SPELL_PRESETS } from 'rules-engine/vision';
-import { buildLightInputFromPreset, formatVisionSummary, snapWallCoord } from './lighting-hud-helpers';
+import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, snapWallCoord } from './lighting-hud-helpers';
 
 describe('lighting-hud-helpers', () => {
   it('snaps wall coordinates to 0.5-cell increments clamped to map bounds', () => {
@@ -34,6 +34,37 @@ describe('lighting-hud-helpers', () => {
       characterId: '00000000-0000-4000-8000-000000000022',
       spellId: 'darkness',
     });
+  });
+
+  it('builds custom standalone point light inputs with normalized color and clamped radii', () => {
+    const custom = buildCustomLightInput(
+      {
+        name: '  Luz Arcana  ',
+        color: '#6EC6FF',
+        brightFeet: 30,
+        dimFeet: 15,
+        flicker: true,
+      },
+      { kind: 'point', x: 6.5, y: 4 },
+    );
+    expect(custom).toMatchObject({
+      name: 'Luz Arcana',
+      kind: 'light',
+      color: '#6ec6ff',
+      brightFeet: 30,
+      dimFeet: 15,
+      flicker: true,
+      attach: { kind: 'point', x: 6.5, y: 4 },
+    });
+
+    const fallback = buildCustomLightInput(
+      { name: '   ', color: 'not-a-hex', brightFeet: -10, dimFeet: 999, flicker: false },
+      { kind: 'point', x: 2, y: 2 },
+    );
+    expect(fallback.name).toBe('Luz');
+    expect(fallback.color).toBe('#ff9442');
+    expect(fallback.brightFeet).toBe(0);
+    expect(fallback.dimFeet).toBe(300);
   });
 
   it('formats derived VisionProfile into pt-BR summaries', () => {

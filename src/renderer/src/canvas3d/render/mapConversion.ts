@@ -378,6 +378,7 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
     if (doc.settings.lighting) {
       lighting.loadSettings(doc.settings.lighting);
     }
+    lighting.loadCustomLights(doc.lights ?? []);
 
     await assets.loadCatalog();
     if (doc.props.length > 0) {

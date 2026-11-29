@@ -78,6 +78,23 @@ export interface SerializedProp {
   caveVoid?: boolean;
   /** Optional roof-layer tag so roof cutaway can toggle ceilings/crowns cleanly. */
   roofLayer?: boolean;
+  /** Optional custom hex light color (`#rrggbb`) overriding the default profile color for light-emitting props. */
+  lightColor?: string;
+}
+
+export interface SerializedPointLight {
+  id: string;
+  name: string;
+  /** Which map layer this standalone light belongs to ('surface' by default, or 'interior'). */
+  layer?: MapLayerId;
+  tileX: number;
+  tileZ: number;
+  elevationFeet: number;
+  color: string;
+  intensity: number;
+  brightFeet: number;
+  dimFeet: number;
+  flicker: boolean;
 }
 
 export interface VttMapDocument {
@@ -106,6 +123,8 @@ export interface VttMapDocument {
   /** Optional independent flat liquid surface planes (water, swamp, sewer sludge, magma, acid, etc.). */
   liquids?: LiquidSurface[];
   props: SerializedProp[];
+  /** Optional standalone point light sources placed without a 3D prop object. */
+  lights?: SerializedPointLight[];
 }
 
 export interface SavedMapSummary {
@@ -189,6 +208,7 @@ export function serializeMapDocument(params: {
   interiorDepthFeet?: number;
   liquids?: readonly LiquidSurface[];
   props: readonly SerializedProp[];
+  lights?: readonly SerializedPointLight[];
   shadingMode: TerrainShadingMode;
   showGrid: boolean;
   roofCutaway?: boolean;
@@ -220,6 +240,7 @@ export function serializeMapDocument(params: {
     ...(params.interiorGrid ? { interior: params.interiorGrid.toSnapshot() } : {}),
     ...(params.liquids && params.liquids.length > 0 ? { liquids: params.liquids.map((l) => ({ ...l })) } : {}),
     props: params.props.map((p) => ({ ...p })),
+    ...(params.lights && params.lights.length > 0 ? { lights: params.lights.map((l) => ({ ...l })) } : {}),
   };
 }
 
@@ -366,6 +387,10 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
         ? p.wallSide
         : undefined;
     const layer: MapLayerId | undefined = p.layer === 'interior' ? 'interior' : undefined;
+    const lightColor =
+      typeof p.lightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.lightColor.trim())
+        ? p.lightColor.trim().toLowerCase()
+        : undefined;
     props.push({
       key: p.key,
       ...(layer ? { layer } : {}),
@@ -381,6 +406,42 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       ...(wallSide ? { wallSide } : {}),
       ...(typeof p.caveVoid === 'boolean' ? { caveVoid: p.caveVoid } : {}),
       ...(typeof p.roofLayer === 'boolean' ? { roofLayer: p.roofLayer } : {}),
+      ...(lightColor ? { lightColor } : {}),
+    });
+  }
+
+  const lightsRaw: unknown[] = Array.isArray(obj.lights) ? obj.lights : [];
+  const lights: SerializedPointLight[] = [];
+  for (let idx = 0; idx < lightsRaw.length; idx++) {
+    const item: unknown = lightsRaw[idx];
+    if (!item || typeof item !== 'object') continue;
+    const lt = item as Record<string, unknown>;
+    const lightId = typeof lt.id === 'string' && lt.id.trim().length > 0 ? lt.id.trim().slice(0, 64) : `light_${idx + 1}`;
+    const lightName = typeof lt.name === 'string' && lt.name.trim().length > 0 ? lt.name.trim().slice(0, 80) : `Luz ${idx + 1}`;
+    const layer: MapLayerId | undefined = lt.layer === 'interior' ? 'interior' : undefined;
+    const tileX = typeof lt.tileX === 'number' && Number.isFinite(lt.tileX) ? Math.max(0, Math.min(width, lt.tileX)) : width * 0.5;
+    const tileZ = typeof lt.tileZ === 'number' && Number.isFinite(lt.tileZ) ? Math.max(0, Math.min(length, lt.tileZ)) : length * 0.5;
+    const elevationFeet = typeof lt.elevationFeet === 'number' && Number.isFinite(lt.elevationFeet) ? Math.max(-20, Math.min(100, lt.elevationFeet)) : 6;
+    const color =
+      typeof lt.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(lt.color.trim())
+        ? lt.color.trim().toLowerCase()
+        : '#ff9442';
+    const intensity = typeof lt.intensity === 'number' && Number.isFinite(lt.intensity) ? Math.max(1, Math.min(40, lt.intensity)) : 14;
+    const brightFeet = typeof lt.brightFeet === 'number' && Number.isFinite(lt.brightFeet) ? Math.max(0, Math.min(300, Math.round(lt.brightFeet))) : 20;
+    const dimFeet = typeof lt.dimFeet === 'number' && Number.isFinite(lt.dimFeet) ? Math.max(0, Math.min(300, Math.round(lt.dimFeet))) : 20;
+    const flicker = typeof lt.flicker === 'boolean' ? lt.flicker : false;
+    lights.push({
+      id: lightId,
+      name: lightName,
+      ...(layer ? { layer } : {}),
+      tileX,
+      tileZ,
+      elevationFeet,
+      color,
+      intensity,
+      brightFeet,
+      dimFeet,
+      flicker,
     });
   }
 
@@ -448,6 +509,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
     ...(interiorTerrain ? { interior: interiorTerrain } : {}),
     ...(liquids.length > 0 ? { liquids } : {}),
     props,
+    ...(lights.length > 0 ? { lights } : {}),
   };
 }
 

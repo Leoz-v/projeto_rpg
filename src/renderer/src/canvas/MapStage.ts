@@ -1408,12 +1408,15 @@ export class MapStage {
         cx = holder.position.x + side * 0.85;
         cy = holder.position.y + side * 0.15;
       }
+      const parsedLightColor = /^#[0-9a-fA-F]{6}$/.test(light.color)
+        ? parseInt(light.color.slice(1), 16)
+        : 0xffa94d;
       const badge = this.createLightBadge(
         cx,
         cy,
-        light.kind === 'darkness' ? '🌑' : '🔥',
+        light.kind === 'darkness' ? '🌑' : '💡',
         light.enabled,
-        light.kind === 'darkness' ? 0xa855f7 : 0xffa94d,
+        light.kind === 'darkness' ? 0xa855f7 : parsedLightColor,
         () => {
           this.events.onLightToggle?.(map.id, light.id);
         },
@@ -1437,12 +1440,15 @@ export class MapStage {
         if (!nearControlled) continue;
       }
       const active = override === undefined;
+      const parsedPropColor = /^#[0-9a-fA-F]{6}$/.test(prop.color)
+        ? parseInt(prop.color.slice(1), 16)
+        : 0xff9442;
       const badge = this.createLightBadge(
         prop.x * WORLD_UNITS_PER_CELL,
         prop.y * WORLD_UNITS_PER_CELL,
-        override === 'removed' ? '✕' : '🔥',
+        override === 'removed' ? '✕' : prop.key === 'standalone_light' ? '💡' : '🔥',
         active,
-        override === 'removed' ? 0x64748b : 0xff9442,
+        override === 'removed' ? 0x64748b : parsedPropColor,
         () => {
           this.events.onPropLightToggle?.(map.id, prop.id, active ? 'off' : 'on');
         },

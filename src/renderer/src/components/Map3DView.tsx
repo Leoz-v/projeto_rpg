@@ -443,6 +443,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       if (doc.settings.lighting) {
         lighting.loadSettings(doc.settings.lighting);
       }
+      lighting.loadCustomLights(doc.lights ?? []);
 
       scene.configureForMap(surfaceGrid.width, surfaceGrid.length);
 
@@ -547,6 +548,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           lighting.syncLightSources(surfaceGrid, assets.getPlacedForLayer('surface'), 0, {
             layer: 'surface',
             runtimeLights: resolveActiveLightSources(nextMap, tokens, []),
+            propLightOverrides: nextMap.propLightOverrides,
             showDarknessSpheres: true,
           });
         }

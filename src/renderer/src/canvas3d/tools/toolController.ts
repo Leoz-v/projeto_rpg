@@ -97,6 +97,20 @@ export type PaintLayer = 'UNDERLAY' | 'OVERLAY' | 'ERASE_OVERLAY';
 export type AssetSubMode = 'place' | 'select' | 'replace';
 export type CliffSubMode = 'cliff' | 'hole' | 'shadow';
 export type LiquidSubMode = 'draw' | 'edit';
+export type LightSubMode = 'environment' | 'place' | 'select';
+
+export interface LightToolSettings {
+  subMode: LightSubMode;
+  selectedLightId: string | null;
+  name: string;
+  color: string;
+  intensity: number;
+  brightFeet: number;
+  dimFeet: number;
+  elevationFeet: number;
+  flicker: boolean;
+  snapToHalfTile: boolean;
+}
 
 export interface LiquidToolSettings {
   subMode: LiquidSubMode;
@@ -248,6 +262,20 @@ export class ToolController {
     wallOffsetFeet: 0,
     preserveScaleOnReplace: true,
   };
+  readonly lightTool: LightToolSettings = {
+    subMode: 'environment',
+    selectedLightId: null,
+    name: 'Point Light',
+    color: '#ff9442',
+    intensity: 14,
+    brightFeet: 20,
+    dimFeet: 20,
+    elevationFeet: 6,
+    flicker: false,
+    snapToHalfTile: true,
+  };
+
+  private draggingCustomLight = false;
 
   onHoverChange?: (telemetry: HoverTelemetry) => void;
   onStateChange?: () => void;
@@ -303,6 +331,7 @@ export class ToolController {
     this.liquids = liquids;
     this.assets = assets;
     this.lighting = lighting;
+    this.lighting.setEditorGizmosEnabled(true);
     this.surfaceHistory = surfaceHistory;
     this.interiorHistory = interiorHistory;
 
@@ -367,6 +396,9 @@ export class ToolController {
     const nextOffset = this.activeLayerOffsetY;
 
     this.assetTool.selectedPlacedId = null;
+    this.lightTool.selectedLightId = null;
+    this.draggingCustomLight = false;
+    this.lighting.setSelectedCustomLightId(null);
     this.liquidTool.selectedLiquidId = null;
     this.liquidTool.pickingTerrainLevel = false;
     this.liquidDrawStart = null;
@@ -450,13 +482,115 @@ export class ToolController {
     this.onStateChange?.();
   }
 
-  /** Re-syncs all automatic prop & lava PointLights for the currently active layer. */
+  /** Re-syncs all automatic prop, standalone custom & lava PointLights for the currently active layer. */
   syncDynamicLights(): void {
     this.lighting.syncLightSources(
       this.grid,
       this.assets.getPlacedForLayer(this.activeLayer),
-      this.activeLayerOffsetY
+      this.activeLayerOffsetY,
+      { layer: this.activeLayer },
     );
+  }
+
+  setLightSubMode(mode: LightSubMode): void {
+    this.lightTool.subMode = mode;
+    if (this.activeTool === 'LIGHT') {
+      this.scene.setLeftButtonOrbitMode(mode === 'environment');
+    }
+    this.onStateChange?.();
+  }
+
+  selectCustomLight(id: string | null): void {
+    this.lightTool.selectedLightId = id;
+    this.lighting.setSelectedCustomLightId(id);
+    if (id) {
+      const found = this.lighting.getCustomLightById(id);
+      if (found) {
+        this.lightTool.name = found.name;
+        this.lightTool.color = found.color;
+        this.lightTool.intensity = found.intensity;
+        this.lightTool.brightFeet = found.brightFeet;
+        this.lightTool.dimFeet = found.dimFeet;
+        this.lightTool.elevationFeet = found.elevationFeet;
+        this.lightTool.flicker = found.flicker;
+      }
+    }
+    this.syncDynamicLights();
+    this.onStateChange?.();
+  }
+
+  addStandaloneLightAt(tileX: number, tileZ: number): void {
+    const snappedX = this.lightTool.snapToHalfTile ? Math.round(tileX * 2) / 2 : Number(tileX.toFixed(2));
+    const snappedZ = this.lightTool.snapToHalfTile ? Math.round(tileZ * 2) / 2 : Number(tileZ.toFixed(2));
+    const clampedX = Math.max(0, Math.min(this.grid.width, snappedX));
+    const clampedZ = Math.max(0, Math.min(this.grid.length, snappedZ));
+    const created = this.lighting.addCustomLight({
+      name: this.lightTool.name.trim() || `Light ${this.lighting.getCustomLights().length + 1}`,
+      layer: this.activeLayer,
+      tileX: clampedX,
+      tileZ: clampedZ,
+      elevationFeet: this.lightTool.elevationFeet,
+      color: this.lightTool.color,
+      intensity: this.lightTool.intensity,
+      brightFeet: this.lightTool.brightFeet,
+      dimFeet: this.lightTool.dimFeet,
+      flicker: this.lightTool.flicker,
+    });
+    this.lightTool.selectedLightId = created.id;
+    this.lighting.setSelectedCustomLightId(created.id);
+    this.isDirty = true;
+    this.syncDynamicLights();
+    this.onStateChange?.();
+  }
+
+  updateCustomLightById(
+    id: string,
+    patch: Partial<{
+      name: string;
+      tileX: number;
+      tileZ: number;
+      elevationFeet: number;
+      color: string;
+      intensity: number;
+      brightFeet: number;
+      dimFeet: number;
+      flicker: boolean;
+    }>,
+    notify = true,
+  ): void {
+    const updated = this.lighting.updateCustomLight(id, patch);
+    if (!updated) return;
+    if (this.lightTool.selectedLightId === id) {
+      this.lightTool.name = updated.name;
+      this.lightTool.color = updated.color;
+      this.lightTool.intensity = updated.intensity;
+      this.lightTool.brightFeet = updated.brightFeet;
+      this.lightTool.dimFeet = updated.dimFeet;
+      this.lightTool.elevationFeet = updated.elevationFeet;
+      this.lightTool.flicker = updated.flicker;
+    }
+    this.isDirty = true;
+    this.syncDynamicLights();
+    if (notify) this.onStateChange?.();
+  }
+
+  deleteCustomLight(id: string): void {
+    if (!this.lighting.removeCustomLight(id)) return;
+    if (this.lightTool.selectedLightId === id) {
+      this.lightTool.selectedLightId = null;
+      this.lighting.setSelectedCustomLightId(null);
+    }
+    this.isDirty = true;
+    this.syncDynamicLights();
+    this.onStateChange?.();
+  }
+
+  setPlacedPropLightColor(propId: string, color: string | undefined, notify = true): void {
+    const updated = this.assets.setPlacedLightColor(propId, color);
+    if (!updated) return;
+    this.isDirty = true;
+    this.syncDynamicLights();
+    if (notify) this.onStateChange?.();
   }
 
   /** Builds a complete, versioned VttMapDocument containing both Surface and Interior layers. */
@@ -477,6 +611,7 @@ export class ToolController {
       interiorDepthFeet: this.interiorDepthFeet,
       liquids: this.liquids.serializeSurfaces(),
       props: this.assets.serializePlacedProps(),
+      lights: this.lighting.serializeCustomLights(),
       shadingMode: this.surfaceRenderer.currentShadingMode,
       showGrid: this.surfaceRenderer.gridVisible,
       lighting: this.lighting.settings,
@@ -507,6 +642,9 @@ export class ToolController {
     this.measureStart = null;
     this.lastHoverHit = null;
     this.assetTool.selectedPlacedId = null;
+    this.lightTool.selectedLightId = null;
+    this.draggingCustomLight = false;
+    this.lighting.setSelectedCustomLightId(null);
     this.liquidTool.selectedLiquidId = null;
     this.liquidTool.pickingTerrainLevel = false;
     this.liquidDrawStart = null;
@@ -558,6 +696,7 @@ export class ToolController {
     this.syncLayerVisibility();
     this.scene.configureForMap(nextSurface.width, nextSurface.length);
     this.lighting.setMapBounds(nextSurface.width, nextSurface.length);
+    this.lighting.clearCustomLights();
     if (options.template === 'dungeon') {
       this.lighting.applyPreset('dungeon');
     } else {
@@ -603,6 +742,7 @@ export class ToolController {
     this.scene.configureForMap(nextSurface.width, nextSurface.length);
     this.lighting.setMapBounds(nextSurface.width, nextSurface.length);
     this.lighting.loadSettings(doc.settings.lighting);
+    this.lighting.loadCustomLights(doc.lights ?? []);
     this.syncDynamicLights();
     this.onStateChange?.();
     return { loadedProps: loaded, missingProps: missing };
@@ -610,7 +750,9 @@ export class ToolController {
 
   setActiveTool(tool: ActiveToolId): void {
     this.activeTool = tool;
-    this.scene.setLeftButtonOrbitMode(tool === 'ORBIT' || tool === 'LIGHT');
+    this.scene.setLeftButtonOrbitMode(
+      tool === 'ORBIT' || (tool === 'LIGHT' && this.lightTool.subMode === 'environment'),
+    );
     if (tool !== 'MEASURE') {
       this.measureStart = null;
       this.renderer.setRulerLine(null, null);
@@ -1037,6 +1179,21 @@ export class ToolController {
         return;
       }
 
+      if (this.draggingCustomLight && this.lightTool.selectedLightId && hit) {
+        const snappedX = this.lightTool.snapToHalfTile
+          ? Math.round(hit.tileFloatX * 2) / 2
+          : Number(hit.tileFloatX.toFixed(2));
+        const snappedZ = this.lightTool.snapToHalfTile
+          ? Math.round(hit.tileFloatZ * 2) / 2
+          : Number(hit.tileFloatZ.toFixed(2));
+        this.lighting.updateCustomLight(this.lightTool.selectedLightId, {
+          tileX: Math.max(0, Math.min(this.grid.width, snappedX)),
+          tileZ: Math.max(0, Math.min(this.grid.length, snappedZ)),
+        });
+        this.syncDynamicLights();
+        return;
+      }
+
       if (this.isLeftDragging && hit) {
         this.handleDrag(hit, e);
       }
@@ -1045,12 +1202,33 @@ export class ToolController {
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      if (this.activeTool === 'ORBIT' || this.activeTool === 'LIGHT') return;
+      if (this.activeTool === 'ORBIT') return;
+      if (this.activeTool === 'LIGHT' && this.lightTool.subMode === 'environment') return;
 
       const ray = this.scene.clientPointToRay(e.clientX, e.clientY);
       const hit = this.pickTerrainForActiveTool(ray);
       this.lastHoverRay = ray;
       this.lastHoverHit = hit;
+
+      if (this.activeTool === 'LIGHT') {
+        if (!hit) return;
+        if (this.lightTool.subMode === 'place') {
+          this.addStandaloneLightAt(hit.tileFloatX, hit.tileFloatZ);
+          return;
+        }
+        const picked = this.lighting.pickCustomLight(hit.tileFloatX, hit.tileFloatZ, this.activeLayer);
+        if (picked && e.altKey) {
+          this.deleteCustomLight(picked.id);
+          return;
+        }
+        if (picked) {
+          this.selectCustomLight(picked.id);
+          this.draggingCustomLight = true;
+        } else {
+          this.selectCustomLight(null);
+        }
+        return;
+      }
 
       if (this.activeTool === 'LIQUID') {
         this.handleLiquidPointerDown(ray, hit, e);
@@ -1116,6 +1294,12 @@ export class ToolController {
     const endStroke = (): void => {
       if (this.liquidDrawStart || this.liquidDragAction) {
         this.handleLiquidPointerUp();
+      }
+      if (this.draggingCustomLight) {
+        this.draggingCustomLight = false;
+        this.isDirty = true;
+        this.syncDynamicLights();
+        this.onStateChange?.();
       }
       if (this.draggingPlacedProp) {
         const moved = this.dragActivated;
@@ -1228,6 +1412,10 @@ export class ToolController {
         }
       } else if ((e.code === 'Delete' || e.code === 'Backspace') && this.activeTool === 'LIQUID') {
         this.deleteSelectedLiquid();
+      } else if ((e.code === 'Delete' || e.code === 'Backspace') && this.activeTool === 'LIGHT') {
+        if (this.lightTool.selectedLightId) {
+          this.deleteCustomLight(this.lightTool.selectedLightId);
+        }
       } else if ((e.code === 'Delete' || e.code === 'Backspace') && this.activeTool === 'ASSET') {
         if (this.assetTool.selectedPlacedId) {
           this.assets.removeById(this.assetTool.selectedPlacedId);

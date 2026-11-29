@@ -79,6 +79,7 @@ export interface AssetTransformOptions {
   wallSide?: 'N' | 'S' | 'E' | 'W' | 'DIAG';
   caveVoid?: boolean;
   roofLayer?: boolean;
+  lightColor?: string;
 }
 
 interface SavedMaterialAlpha {
@@ -92,6 +93,7 @@ export interface PlacedAsset {
   docPropIndex?: number;
   propLightId?: string;
   propLightState?: 'on' | 'off' | 'removed';
+  lightColor?: string;
   entry: WorldLabAssetEntry;
   model: Model3D;
   flatMaterials: BaseMaterial3D[];
@@ -929,6 +931,7 @@ export class AssetManager {
       layer,
       ...(transform.docPropIndex !== undefined ? { docPropIndex: transform.docPropIndex } : {}),
       ...(computedPropLightId !== undefined ? { propLightId: computedPropLightId, propLightState: 'on' as const } : {}),
+      ...(transform.lightColor ? { lightColor: transform.lightColor } : {}),
       entry,
       model,
       flatMaterials,
@@ -1358,7 +1361,20 @@ export class AssetManager {
       ...(p.wallSide ? { wallSide: p.wallSide } : {}),
       ...(p.caveVoidEnabled ? { caveVoid: true } : {}),
       ...(p.roofLayer ? { roofLayer: true } : {}),
+      ...(p.lightColor ? { lightColor: p.lightColor } : {}),
     }));
+  }
+
+  /** Sets or clears a custom hex light color override (`#rrggbb`) on a placed light-emitting prop. */
+  setPlacedLightColor(id: string, color: string | undefined): PlacedAsset | null {
+    const p = this.placed.find((item) => item.id === id);
+    if (!p) return null;
+    if (color && /^#[0-9a-fA-F]{6}$/.test(color.trim())) {
+      p.lightColor = color.trim().toLowerCase();
+    } else {
+      delete p.lightColor;
+    }
+    return p;
   }
 
   async loadSerializedProps(
@@ -1394,6 +1410,7 @@ export class AssetManager {
           wallSide: item.wallSide,
           caveVoid: item.caveVoid,
           roofLayer: item.roofLayer,
+          ...(item.lightColor ? { lightColor: item.lightColor } : {}),
         });
         loaded++;
       } catch {
