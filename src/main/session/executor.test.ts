@@ -673,8 +673,8 @@ describe('HostSession: attacks against a target', () => {
   };
 
   it('hits on AC or more and proposes the damage without touching hit points', () => {
-    // d20 = 8 (+7 = 15 contra CA 15): acerta; 1d8 = 5, +4.
-    const a = arena([8, 5]);
+    // d20 = 8 (+7 = 15 contra CA 15): acerta; 1d8 = 5 (Savage Attacker: 1 na segunda, fica o 5), +4.
+    const a = arena([8, 5, 1]);
     expect(applied(swing(a))).toBe(true);
     const entry = attackEntry(a.session);
     expect(entry).toMatchObject({ attackerName: 'Thorin', label: 'Longsword', targetName: 'Goblin 1', total: 15, hit: true });
@@ -692,7 +692,7 @@ describe('HostSession: attacks against a target', () => {
   });
 
   it('lets only the GM apply the proposal, with the proposed amount or another', () => {
-    const a = arena([8, 5]);
+    const a = arena([8, 5, 1]);
     swing(a);
     const proposalId = attackEntry(a.session).damage?.proposalId ?? '';
     expect(rejection(a.session.handle(ANA.playerId, { kind: 'damage.apply', data: { proposalId } }))).toBe('not_allowed');
@@ -865,8 +865,8 @@ describe('HostSession: weapon masteries', () => {
   };
 
   it('Topple: offered on a hit, the target saves against DC 8 + 4 + 3 and falls Prone on a failure, once per attack', () => {
-    // d20 8 (+7 = 15 contra CA 15) acerta; 2d6 = 3+3, +4; salvaguarda: d20 5 + 0.
-    const a = arena('maul', [8, 3, 3, 5]);
+    // d20 8 (+7 = 15 contra CA 15) acerta; 2d6 = 3+3 (Savage Attacker: 1+1, fica o 6), +4; salvaguarda: d20 5 + 0.
+    const a = arena('maul', [8, 3, 3, 1, 1, 5]);
     expect(applied(a.attack())).toBe(true);
     const entry = attackEntry(a);
     expect(entry.weapon).toEqual({ characterId: a.hero, instanceId: a.weapon });
@@ -910,8 +910,8 @@ describe('HostSession: weapon masteries', () => {
   });
 
   it('Cleave: a second attack against another creature, without the ability modifier in the damage and without another Cleave', () => {
-    // 1º: d20 8 acerta, 1d12 6 +4. 2º: d20 8 acerta, 1d12 6 sem o +4.
-    const a = arena('greataxe', [8, 6]);
+    // 1º: d20 8 acerta, 1d12 6 (Savage Attacker: 1, fica o 6) +4. 2º: d20 8 acerta, 1d12 6 sem o +4 (o Savage Attacker já foi no turno).
+    const a = arena('greataxe', [8, 6, 1]);
     a.attack();
     const first = attackEntry(a);
     expect(first.damage?.total).toBe(10);
@@ -1336,8 +1336,8 @@ describe('HostSession: turn-bound durations and timed masteries', () => {
   });
 
   it('Sap: the target has Disadvantage on its next attack, then the effect is spent', () => {
-    // Thorin: d20 15 (+7) acerta, 1d8 5. Goblin 1: Desvantagem, 10 e 4.
-    const a = arena('longsword', [15, 5, 10, 4]);
+    // Thorin: d20 15 (+7) acerta, 1d8 5 (Savage Attacker: 1). Goblin 1: Desvantagem, 10 e 4.
+    const a = arena('longsword', [15, 5, 1, 10, 4]);
     a.swing(a.goblin1);
     expect(a.session.state.combat?.effects).toHaveLength(1);
     expect(a.session.state.combat?.effects[0]).toMatchObject({ kind: 'sap', sourceTokenId: a.thorin, targetTokenId: a.goblin1, until: { at: 'turn_start', tokenId: a.thorin, round: 2 } });

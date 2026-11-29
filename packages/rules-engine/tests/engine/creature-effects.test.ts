@@ -62,14 +62,14 @@ describe('spell effects on a creature', () => {
 describe('attacks against the target', () => {
   it('Faerie Fire gives Advantage, with the caveat as a reminder', () => {
     const out = attackedByEffects(creatureAttacksAgainst([named('Faerie Fire (Morg)', ...saveEffects('faerie_fire'))]), undefined);
-    expect(out).toEqual({ advantage: ['Faerie Fire (Morg)'], disadvantage: [], reminders: ['Faerie Fire (Morg): se o atacante puder ver o alvo'] });
+    expect(out).toEqual({ advantage: ['Faerie Fire (Morg)'], disadvantage: [], noAdvantage: [], reminders: ['Faerie Fire (Morg): se o atacante puder ver o alvo'] });
   });
 
   it('Protection from Evil and Good depends on the attacker type', () => {
     const part = spell('protection_from_evil_and_good');
     const list = creatureAttacksAgainst([named('Protection', ...(part?.kind === 'buff' ? part.effects : []))]);
     expect(attackedByEffects(list, 'fiend').disadvantage).toEqual(['Protection']);
-    expect(attackedByEffects(list, 'humanoid')).toEqual({ advantage: [], disadvantage: [], reminders: [] });
+    expect(attackedByEffects(list, 'humanoid')).toEqual({ advantage: [], disadvantage: [], noAdvantage: [], reminders: [] });
     expect(attackedByEffects(list, undefined).reminders).toHaveLength(1);
   });
 

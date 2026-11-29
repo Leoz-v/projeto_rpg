@@ -58,12 +58,14 @@ function table(rolls: number[], who: keyof typeof FIXTURES, weapon: { itemId: st
     session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { characterId: id, instanceId }, targetTokenId: target, visibility: 'public', ...(riders.length > 0 ? { riders } : {}), ...more } });
   const last = () => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: 'attack_roll' }> => e.kind === 'attack_roll');
   const groups = () => (last()?.damage?.groups ?? []).map((g) => [g.source, g.dice, g.type]);
+  /** As notas do ataque, menos a do Savage Attacker, que o Ladino de referência tem (nota 0086). */
+  const otherNotes = () => (last()?.notes ?? []).filter((n) => !n.includes('rolados duas vezes'));
   const hurt = () => session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: target }, change: { kind: 'damage', amount: 1 } } });
   const fight = () => session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [own, target] } });
   const next = () => session.handle(GM.playerId, { kind: 'combat.next', data: {} });
   const sheet = () => characterSheet(character(), compendium).sheet;
   const valid = () => SessionStateSchema.safeParse(session.state).success;
-  return { session, id, character, attack, last, groups, hurt, fight, next, place, sheet, valid, own, target, instanceId };
+  return { session, id, character, attack, last, groups, otherNotes, hurt, fight, next, place, sheet, valid, own, target, instanceId };
 }
 
 const SNEAK = [{ id: 'sneak_attack' }];
@@ -75,7 +77,7 @@ describe('HostSession: extra damage on attacks (note 0077)', () => {
     expect(t.groups()).toEqual([[undefined, '1d8', 'piercing']]);
     expect(applied(t.attack(SNEAK, { advantage: true }))).toBe(true);
     expect(t.groups()).toEqual([[undefined, '1d8', 'piercing'], ['Sneak Attack', '3d6', 'piercing']]);
-    expect(t.last()?.notes).toEqual([]);
+    expect(t.otherNotes()).toEqual([]);
     const crit = table([20], 'rogue', { itemId: 'rapier' });
     crit.attack(SNEAK);
     expect(crit.groups()[1]).toEqual(['Sneak Attack', '6d6', 'piercing']);
@@ -88,7 +90,7 @@ describe('HostSession: extra damage on attacks (note 0077)', () => {
     expect(t.last()?.notes.some((n) => n.startsWith('Sneak Attack sem Vantagem'))).toBe(true);
     const wolf = t.place('Lobo', 200, { monsterId: 'wolf', ownerIds: [ANA.playerId] });
     t.attack(SNEAK);
-    expect(t.last()?.notes).toEqual([]);
+    expect(t.otherNotes()).toEqual([]);
     // Com Desvantagem, o aliado não basta; Incapacitado, também não.
     t.attack(SNEAK, { disadvantage: true });
     expect(t.last()?.notes.some((n) => n.startsWith('Sneak Attack sem Vantagem'))).toBe(true);
@@ -110,7 +112,8 @@ describe('HostSession: extra damage on attacks (note 0077)', () => {
     // Ataque de reação no turno de outro: outro turno, outro Sneak Attack.
     t.next();
     expect(applied(t.attack(SNEAK))).toBe(true);
-    expect(t.session.state.combat?.usedRiders).toHaveLength(1);
+    // O Sneak Attack e o Savage Attacker (o Ladino tem o talento; nota 0086) deste turno.
+    expect(t.session.state.combat?.usedRiders?.map((u) => u.riderId)).toEqual(['sneak_attack', 'damage_twice']);
     expect(t.session.viewFor(ANA.playerId).combat).not.toHaveProperty('usedRiders');
     expect(t.valid()).toBe(true);
 

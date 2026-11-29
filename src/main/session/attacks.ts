@@ -97,6 +97,8 @@ export interface AttackCircumstances {
   autoCritical: string[];
   /** Efeitos temporários gastos neste ataque (Sap, Vex). */
   used: Set<string>;
+  /** O alvo não deixa o ataque ter Vantagem (Elusive; nota 0086). */
+  noAdvantage: string[];
 }
 
 /** `attacks_against` que pesam no token: da ficha do personagem ligado ou dos efeitos de magia do monstro. */
@@ -128,6 +130,7 @@ export function attackCircumstances(ctx: SessionContext, attackerToken: Token | 
     reminders: [...against.reminders, ...effects.reminders],
     autoCritical: against.autoCritical.map((s) => s.name),
     used: new Set(),
+    noAdvantage: effects.noAdvantage,
   };
   const combat = ctx.current.combat;
   if (combat && attackerToken) {
@@ -152,9 +155,13 @@ export function attackCircumstances(ctx: SessionContext, attackerToken: Token | 
 
 /** O d20 do atacante com as circunstâncias do alvo e do combate (Vantagem e Desvantagem se anulam). */
 export function withCircumstances(d20: SheetD20, around: AttackCircumstances): SheetD20 {
-  const advantage = [...d20.advantage, ...around.advantage];
+  const sources = [...d20.advantage, ...around.advantage];
+  // Elusive: nenhuma Vantagem vale contra o alvo; as anuladas vão para o lembrete.
+  const blocked = around.noAdvantage.length > 0 && sources.length > 0;
+  const advantage = blocked ? [] : sources;
   const disadvantage = [...d20.disadvantage, ...around.disadvantage];
-  return { ...d20, input: { ...d20.input, mode: d20Mode(advantage.length > 0, disadvantage.length > 0) }, advantage, disadvantage, reminders: [...d20.reminders, ...around.reminders] };
+  const reminders = [...d20.reminders, ...around.reminders, ...(blocked ? [`${around.noAdvantage.join(', ')}: sem Vantagem (${sources.join(', ')})`] : [])];
+  return { ...d20, input: { ...d20.input, mode: d20Mode(advantage.length > 0, disadvantage.length > 0) }, advantage, disadvantage, reminders };
 }
 
 /** O dano extra do conjurador contra o alvo: as marcas dele no alvo e os efeitos nele mesmo que dependem da distância. */
@@ -178,6 +185,9 @@ export function autoCriticalNotes(result: { critical: boolean; roll: { critical:
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
+
+/** O uso do Savage Attacker no turno, anotado com os danos extras (nota 0086). */
+const DAMAGE_TWICE = 'damage_twice';
 
 interface RiderUse {
   riders: readonly AttackRider[];
@@ -261,6 +271,8 @@ export function makeAttack(
   let riders: RiderUse | undefined;
   /** Personagem que pode somar um dado de inspiração se errar (nota 0079). */
   let inspirable: { character: SessionCharacter; sheet: DerivedSheet; instanceId: string } | undefined;
+  /** Savage Attacker (nota 0086): os dois totais dos dados da arma, se rolou duas vezes. */
+  let savage: { name: string; kept: number; discarded: number; oncePerTurn: boolean } | undefined;
   /** Arma da ficha: o que a maestria dela permite depois do resultado. */
   let weapon: { ref: { characterId: string; instanceId: string }; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
 
@@ -277,8 +289,12 @@ export function makeAttack(
     inspirable = { character, sheet, instanceId };
     riders = riderUse(ctx, playerId, role, { characterId: character.id, instanceId, riders: attack.riders, chosen: data.riders ?? [] });
     const abilityModifier = sheet.abilities[attack.ability].modifier;
+    const twice = attack.damageTwice;
+    // "Uma vez por turno" pelos usos do turno no combate, como o dano extra (nota 0077).
+    const twiceNow = twice !== undefined && !(twice.oncePerTurn && riders.used.has(DAMAGE_TWICE));
     rollDamage = (critical) => {
-      const rolled = rollWeaponDamage(attack, { critical }, ctx.deps.rng);
+      const rolled = rollWeaponDamage(attack, { critical, twice: twiceNow }, ctx.deps.rng);
+      if (twice && rolled.twice) savage = { name: twice.source.name, ...rolled.twice, oncePerTurn: twice.oncePerTurn };
       // Cleave: o dano do segundo ataque fica sem o modificador de atributo, a menos que seja negativo.
       return { groups: rolled.groups, bonus: cleaveOf !== undefined ? cleaveDamageBonus(rolled.bonus, abilityModifier) : rolled.bonus };
     };
@@ -426,7 +442,14 @@ export function makeAttack(
     fumble: result.roll.fumble,
     advantage: d20.advantage,
     disadvantage: d20.disadvantage,
-    notes: [...(resume?.notes ?? []), ...d20StepNotes(result.roll.steps), ...autoCriticalNote, ...imposed.notes.map((n) => `No acerto: ${n}`), ...sneakWarning].slice(0, 50),
+    notes: [
+      ...(resume?.notes ?? []),
+      ...d20StepNotes(result.roll.steps),
+      ...autoCriticalNote,
+      ...imposed.notes.map((n) => `No acerto: ${n}`),
+      ...sneakWarning,
+      ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
+    ].slice(0, 50),
     reminders: [...d20.reminders, ...defender.reminders, ...onHitRiders.reminders].slice(0, 50),
     hit: result.hit,
     ...(damage ? { damage } : {}),
@@ -436,7 +459,9 @@ export function makeAttack(
       : {}),
     ...(cleaveOf !== undefined ? { masteryOf: cleaveOf } : {}),
   };
-  const usedNow = riders ? onHitRiders.applied.flatMap((a) => (a.rider.oncePerTurn && riders.mark ? [riders.mark(a.rider.id)] : [])) : [];
+  const usedNow = riders
+    ? [...onHitRiders.applied.flatMap((a) => (a.rider.oncePerTurn && riders.mark ? [riders.mark(a.rider.id)] : [])), ...(savage?.oncePerTurn && riders.mark ? [riders.mark(DAMAGE_TWICE)] : [])]
+    : [];
   const combatOps: PatchOp[] =
     combat && (used.size > 0 || started.length > 0 || usedNow.length > 0)
       ? [...started.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))), ctx.replaceCombat({ ...combat, effects, ...(usedNow.length > 0 ? { usedRiders: [...(riders?.currentUses ?? []), ...usedNow] } : {}) })]
@@ -704,7 +729,7 @@ export function rollSaves(
   const results = targets.map((target) => {
     const save = saveOf(ctx, target, effect.ability, against, options.declared);
     const skipped = options.skipDamage?.(target) === true;
-    const result = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses }, ctx.deps.rng);
+    const result = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, ctx.deps.rng);
     if (result.success) succeeded.push(target);
     // Com Resistência Lendária, as consequências da falha esperam o mestre (nota 0069);
     // com um dado de inspiração à mão, o dono do personagem (nota 0080).
@@ -738,7 +763,7 @@ export function rollSaves(
         targetName: target.name,
         label: effect.name.slice(0, 100),
         ...(damage?.proposalId !== undefined
-          ? { damage: { proposalId: damage.proposalId, failed: damage.total, saved: saveDamage({ damage: rolled, onSuccess: effect.onSuccess, defenses: save.defenses }, true, ctx.deps.rng).total } }
+          ? { damage: { proposalId: damage.proposalId, failed: damage.total, saved: saveDamage({ damage: rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, true, ctx.deps.rng).total } }
           : {}),
         ...options.pending,
       };
@@ -798,13 +823,14 @@ export function saveOf(
   ability: Ability,
   against: RollAgainst | undefined,
   declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined } = {},
-): SheetD20 & { defenses: Defenses } {
+): SheetD20 & { defenses: Defenses; evasion: boolean } {
   if (token.characterId !== null) {
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
     const roll = sheet ? sheetD20(sheet, { kind: 'save', ability }, declared, against) : undefined;
     if (!sheet || !roll) throw violation(`${token.name}: o personagem ainda não tem ficha`);
-    return { ...roll, defenses: sheet.defenses };
+    // A ficha já tira a Evasion de quem está Incapacitado (nota 0086).
+    return { ...roll, defenses: sheet.defenses, evasion: sheet.evasion.includes(ability) };
   }
   const block = ctx.creatureOf(token);
   if (!block) throw violation(`${token.name}: sem salvaguarda conhecida (não é personagem nem monstro do compêndio)`);
@@ -812,5 +838,7 @@ export function saveOf(
   const state = ctx.conditionsOf(token);
   // Bônus do bloco, com a Exaustão e as condições (Paralisado falha em FOR e DES).
   const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, token.spellEffects);
-  return { ...roll, reminders: [...roll.reminders, ...reminders], defenses };
+  // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
+  const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
+  return { ...roll, reminders: [...roll.reminders, ...reminders], defenses, evasion };
 }

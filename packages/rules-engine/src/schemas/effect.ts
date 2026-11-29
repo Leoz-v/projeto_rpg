@@ -181,6 +181,15 @@ const UnarmedDamageSchema = z.strictObject({
   ...common,
 });
 
+/**
+ * Evasion (3.36, nota 0086): numa salvaguarda deste atributo que dá metade do
+ * dano no sucesso, o sucesso não sofre dano e a falha sofre metade.
+ */
+const EvasionSchema = z.strictObject({ type: z.literal('evasion'), ability: Ability, ...common });
+
+/** Rola os dados de dano da arma duas vezes e fica com o maior, no acerto (Savage Attacker; 3.37, nota 0086). */
+const DamageTwiceSchema = z.strictObject({ type: z.literal('damage_twice'), oncePerTurn: z.literal(true).optional(), ...common });
+
 const VisionRangeSchema = z.strictObject({
   type: z.literal('vision_range'),
   range: z.union([FeetSchema, z.literal('unlimited')]),
@@ -289,10 +298,13 @@ const D20BonusSchema = z.strictObject({
 
 // --- attacks_against (3.26) / minimum_ac (3.27) --------------------------------
 
-/** Ataques contra a criatura têm Vantagem ou Desvantagem (Faerie Fire, Blur). */
+/**
+ * Ataques contra a criatura têm Vantagem ou Desvantagem (Faerie Fire, Blur),
+ * ou nenhum tem Vantagem (`no_advantage`: Elusive; nota 0086).
+ */
 const AttacksAgainstSchema = z.strictObject({
   type: z.literal('attacks_against'),
-  mode: z.enum(['advantage', 'disadvantage']),
+  mode: z.enum(['advantage', 'disadvantage', 'no_advantage']),
   /** Só de atacantes destes tipos (Protection from Evil and Good). */
   from: z.array(CreatureTypeSchema).min(1).optional(),
   ...common,
@@ -510,6 +522,8 @@ export const BaseEffectSchema = z.discriminatedUnion('type', [
   ResourceSchema,
   VisionRangeSchema,
   UnarmedDamageSchema,
+  EvasionSchema,
+  DamageTwiceSchema,
 ]);
 export type BaseEffect = z.infer<typeof BaseEffectSchema>;
 

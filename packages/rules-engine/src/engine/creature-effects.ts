@@ -142,15 +142,16 @@ export function creatureReminders(list: readonly NamedEffects[], on: TriggerMome
  * tipo do atacante; sem ele, vira lembrete. `note` é a ressalva do texto, que
  * segue como lembrete junto do efeito.
  */
-export function attackedByEffects(list: readonly AttacksAgainst[], attackerType: CreatureType | undefined): { advantage: string[]; disadvantage: string[]; reminders: string[] } {
-  const out = { advantage: [] as string[], disadvantage: [] as string[], reminders: [] as string[] };
+export function attackedByEffects(list: readonly AttacksAgainst[], attackerType: CreatureType | undefined): { advantage: string[]; disadvantage: string[]; noAdvantage: string[]; reminders: string[] } {
+  const out = { advantage: [] as string[], disadvantage: [] as string[], noAdvantage: [] as string[], reminders: [] as string[] };
+  const label = { advantage: 'Vantagem', disadvantage: 'Desvantagem', no_advantage: 'Sem Vantagem' } as const;
   for (const { mode, from, note, source } of list) {
     if (from && attackerType === undefined) {
-      out.reminders.push(`${mode === 'advantage' ? 'Vantagem' : 'Desvantagem'} possível: ${source.name} (depende do tipo do atacante)`);
+      out.reminders.push(`${label[mode]} possível: ${source.name} (depende do tipo do atacante)`);
       continue;
     }
     if (from && attackerType !== undefined && !from.includes(attackerType)) continue;
-    out[mode].push(source.name);
+    out[mode === 'no_advantage' ? 'noAdvantage' : mode].push(source.name);
     if (note !== undefined) out.reminders.push(`${source.name}: ${note}`);
   }
   return out;
