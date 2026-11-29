@@ -4,6 +4,8 @@ import {
   ChatEntrySchema,
   type Combat,
   CombatSchema,
+  type DamageProposal,
+  DamageProposalSchema,
   computeMapLightGrid,
   decodeFogBits,
   type GameMap,
@@ -295,11 +297,32 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
-    proposals: {}, pendingSaves: {},
+    proposals: visibleProposals(state, viewer),
+    pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
     pendingAttacks: Object.fromEntries(Object.entries(state.pendingAttacks).filter(([, p]) => state.tokens[p.targetTokenId]?.hidden !== true)),
     combat: redactCombat(state.combat, viewer, state.tokens),
   };
+}
+
+const PROPOSAL_PATH = /^\/proposals\/([^/]+)$/;
+
+/**
+ * O jogador vê a proposta de dano contra um personagem dele, se vê a rolagem
+ * que a gerou (nota 0088). Sem o estado anterior, uma remoção não passa.
+ */
+export function proposalVisible(state: SessionState, proposal: DamageProposal, viewer: Viewer): boolean {
+  if (viewer.role === 'gm') return true;
+  const characterId = state.tokens[proposal.targetTokenId]?.characterId;
+  if (characterId === null || characterId === undefined || state.characters[characterId]?.ownerId !== viewer.playerId) return false;
+  const source = state.chat.find((e) => e.id === proposal.entryId);
+  return source !== undefined && redactEntry(source, viewer, state.tokens).kind !== 'hidden_roll';
+}
+
+/** As propostas de dano que esse cliente vê. Com a janela do chat, passar o estado com o log inteiro (a rolagem pode ter saído da janela). */
+export function visibleProposals(state: SessionState, viewer: Viewer): SessionState['proposals'] {
+  if (viewer.role === 'gm') return state.proposals;
+  return Object.fromEntries(Object.entries(state.proposals).filter(([, p]) => proposalVisible(state, p, viewer)));
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
@@ -360,7 +383,17 @@ export function opsFor(
       const combat = CombatSchema.nullable().safeParse(op.value);
       return [combat.success ? { ...op, value: redactCombat(combat.data, viewer, state.tokens) } : op];
     }
-    // Propostas de dano são a fila de trabalho do mestre.
+    // Propostas de dano são a fila de trabalho do mestre; o dono do personagem alvo vê as dele, para as reações (nota 0088).
+    const proposal = PROPOSAL_PATH.exec(op.path);
+    if (proposal?.[1] !== undefined) {
+      if (op.op === 'remove') {
+        if (!prevState) return [];
+        const before = prevState.proposals[proposal[1]];
+        return before !== undefined && proposalVisible(prevState, before, viewer) ? [op] : [];
+      }
+      const value = DamageProposalSchema.safeParse(op.value);
+      return value.success && proposalVisible(state, value.data, viewer) ? [op] : [];
+    }
     if (op.path.startsWith('/proposals/') || op.path.startsWith('/pendingSaves/')) return [];
 
     // Memória de exploração por jogador: só a do próprio viewer passa.

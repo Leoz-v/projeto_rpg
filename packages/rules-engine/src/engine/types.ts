@@ -1,5 +1,6 @@
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
+import type { SheetDamageReaction } from './damage-reactions';
 import type { SheetSelfInspiration } from './inspiration';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
@@ -333,6 +334,8 @@ export interface DerivedSheet {
   featureUses: SheetFeatureUse[];
   /** O próprio dado de inspiração somado a uma rolagem que falhou (Peerless Skill; nota 0079). */
   selfInspirations: SheetSelfInspiration[];
+  /** Reações ao sofrer dano, usadas na proposta de dano (nota 0088). */
+  damageReactions: SheetDamageReaction[];
   feats: { featId: string; source: SourceLabel }[];
   features: SheetFeature[];
   conditions: { condition: Condition; source: SourceLabel }[];

@@ -416,7 +416,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('timed_effect'),
     ...entryBase,
     event: z.enum(['started', 'ended']),
-    effect: z.enum(['sap', 'vex', 'slow', 'stunning']),
+    effect: z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance']),
+    /** O tipo da Resistência (nota 0088). */
+    damageType: DamageTypeSchema.optional(),
     sourceName: NameSchema,
     targetTokenId: UuidSchema,
     targetName: NameSchema,
@@ -682,6 +684,27 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Caiu a 0 PV, dano massivo. */
     notes: LogList,
   }),
+  /**
+   * Reação ao sofrer dano usada numa proposta (`damage.react`, nota 0088): o
+   * dano proposto antes e depois, a rolagem da redução e o tipo que ganhou
+   * Resistência. Os PV só mudam quando o mestre aplica a proposta.
+   */
+  z.strictObject({
+    kind: z.literal('damage_reaction'),
+    ...entryBase,
+    proposalId: UuidSchema,
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    targetTokenId: UuidSchema,
+    reactionName: LabelSchema,
+    before: z.int().nonnegative(),
+    after: z.int().nonnegative(),
+    /** A rolagem da redução (Deflect Attacks, Stone's Endurance). */
+    roll: z.strictObject({ dice: DiceSchema, values: z.array(z.int().positive()).max(20), total: z.int() }).optional(),
+    /** O tipo que ganhou Resistência (Superior Hunter's Defense). */
+    damageType: DamageTypeSchema.optional(),
+    notes: LogList,
+  }),
   /** Atributos rolados pelo Host para um personagem (`character.roll_scores`): seis vezes 4d6, descartando o menor. */
   z.strictObject({
     kind: z.literal('ability_roll'),
@@ -839,6 +862,9 @@ export const SessionCharacterSchema = z.strictObject({
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
 /** Dano proposto por um ataque, esperando o mestre aplicar ou descartar. Só o mestre vê. */
+/** O dano por tipo de uma proposta, depois das defesas do alvo (nota 0088). */
+const DamagePartsSchema = z.array(z.strictObject({ type: DamageTypeSchema, amount: z.int().nonnegative(), resisted: z.boolean(), vulnerable: z.boolean() })).max(20);
+
 export const DamageProposalSchema = z.strictObject({
   id: UuidSchema,
   /** Entrada `attack_roll`, `save_roll`, `mastery_damage` ou `spell_damage` que gerou a proposta. */
@@ -846,6 +872,10 @@ export const DamageProposalSchema = z.strictObject({
   targetTokenId: UuidSchema,
   targetName: NameSchema,
   amount: z.int().nonnegative(),
+  /** O dano por tipo, depois das defesas do alvo, para as reações ao dano (nota 0088). */
+  parts: DamagePartsSchema,
+  /** A reação ao dano já usada nesta proposta (uma por proposta). */
+  reaction: z.strictObject({ characterId: UuidSchema, name: LabelSchema }).optional(),
 });
 export type DamageProposal = z.infer<typeof DamageProposalSchema>;
 
@@ -861,7 +891,9 @@ export const PendingSaveSchema = z.strictObject({
   targetName: NameSchema,
   label: LabelSchema,
   /** Dano na falha e no sucesso, depois das defesas; o id da proposta é o do resultado. */
-  damage: z.strictObject({ proposalId: UuidSchema, failed: z.int().nonnegative(), saved: z.int().nonnegative() }).optional(),
+  damage: z
+    .strictObject({ proposalId: UuidSchema, failed: z.int().nonnegative(), saved: z.int().nonnegative(), failedParts: DamagePartsSchema, savedParts: DamagePartsSchema })
+    .optional(),
   /** Condições da ação do monstro `actorTokenId`. */
   impose: z.strictObject({ actorTokenId: UuidSchema, actionId: IdSchema }).optional(),
   /** Efeitos e condições da magia. */
@@ -948,14 +980,20 @@ export const CombatantSchema = z.strictObject({
 export type Combatant = z.infer<typeof CombatantSchema>;
 
 /** Efeito temporário de uma maestria, preso ao próximo turno do atacante (nota 0042). */
-export const TimedEffectSchema = z.strictObject({
-  id: UuidSchema,
-  /** `stunning`: o sucesso do Stunning Strike, Vantagem no próximo ataque de qualquer um contra o alvo (nota 0083). */
-  kind: z.enum(['sap', 'vex', 'slow', 'stunning']),
-  sourceTokenId: UuidSchema,
-  targetTokenId: UuidSchema,
-  until: TurnExpirySchema,
-});
+export const TimedEffectSchema = z
+  .strictObject({
+    id: UuidSchema,
+    /**
+     * `stunning`: o sucesso do Stunning Strike, Vantagem no próximo ataque de qualquer um contra o alvo (nota 0083).
+     * `resistance`: Resistência do alvo a `damageType` até o fim do turno (Superior Hunter's Defense, nota 0088).
+     */
+    kind: z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance']),
+    sourceTokenId: UuidSchema,
+    targetTokenId: UuidSchema,
+    until: TurnExpirySchema,
+    damageType: DamageTypeSchema.optional(),
+  })
+  .refine((e) => (e.kind === 'resistance') === (e.damageType !== undefined), { message: 'damageType só (e sempre) na Resistência' });
 export type TimedEffect = z.infer<typeof TimedEffectSchema>;
 
 /** Combate em andamento: a rodada, o combatente da vez, a ordem de turnos e os efeitos temporários. */
@@ -970,6 +1008,8 @@ export const CombatSchema = z
     effects: z.array(TimedEffectSchema).max(MAX_COMBATANTS * 4).default([]),
     /** Dano extra e características de uma vez por turno já usados, no turno da rodada e do combatente anotados (notas 0077 e 0083). */
     usedRiders: z.array(z.strictObject({ characterId: UuidSchema, riderId: IdSchema, round: z.int().min(1), turnTokenId: UuidSchema })).max(200).optional(),
+    /** Personagens que já usaram a Reação (uma reação ao dano, nota 0088): voltam a tê-la no início do próprio turno. */
+    usedReactions: z.array(z.strictObject({ characterId: UuidSchema, round: z.int().min(1) })).max(MAX_COMBATANTS).optional(),
   })
   .refine((c) => c.turn < c.combatants.length, { message: 'turno fora da ordem' })
   .refine((c) => new Set(c.combatants.map((x) => x.tokenId)).size === c.combatants.length, { message: 'token repetido no combate' });

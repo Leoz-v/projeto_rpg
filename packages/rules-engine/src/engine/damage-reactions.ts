@@ -1,0 +1,135 @@
+import type { DamageType } from '../schemas/common';
+import type { BonusValue, DamageReaction } from '../schemas/effect';
+import type { AppliedDamage } from './damage';
+import { type DiceRoll, type Rng, rollDice } from './dice';
+import { DAMAGE_NAME } from './names';
+import type { SourceLabel } from './types';
+
+/**
+ * Reações ao sofrer dano (nota 0088): usadas na proposta de dano, antes de o
+ * mestre aplicar. Cortam o dano pela metade (Uncanny Dodge), reduzem por uma
+ * rolagem (Deflect Attacks, Stone's Endurance) ou dão Resistência ao tipo
+ * (Superior Hunter's Defense). Sem compêndio: o renderer importa daqui para
+ * saber que botões mostrar.
+ */
+
+/** Reação ao dano da ficha, com os números do personagem. */
+export interface SheetDamageReaction {
+  id: string;
+  name: string;
+  trigger: 'attack_hit' | 'damage';
+  reduce: { kind: 'halve' } | { kind: 'roll'; dice: string; bonus: number } | { kind: 'resistance' };
+  damageTypes?: DamageType[] | undefined;
+  resourceId?: string | undefined;
+  note?: string | undefined;
+  source: SourceLabel;
+}
+
+/** Um tipo de dano de uma proposta, depois das defesas do alvo. */
+export interface DamagePart {
+  type: DamageType;
+  amount: number;
+  /** O alvo já resiste a este tipo (ou é imune): a Resistência nova não soma. */
+  resisted: boolean;
+  /** O alvo é vulnerável a este tipo. */
+  vulnerable: boolean;
+}
+
+/** As partes de uma proposta a partir do dano aplicado pelo motor. */
+export function damagePartsOf(instances: readonly AppliedDamage[]): DamagePart[] {
+  return instances.map((i) => ({
+    type: i.type,
+    amount: i.final,
+    resisted: i.steps.some((s) => s.kind === 'resistance' || s.kind === 'immunity'),
+    vulnerable: i.steps.some((s) => s.kind === 'vulnerability'),
+  }));
+}
+
+/** As reações da ficha; a de mesmo id que vem depois substitui (Deflect Energy tira o limite de tipos). */
+export function resolveDamageReactions(
+  effects: readonly { effect: DamageReaction; classId?: string | undefined; source: SourceLabel }[],
+  bonus: (value: BonusValue, classId: string | undefined) => number,
+): SheetDamageReaction[] {
+  const found = new Map<string, SheetDamageReaction>();
+  for (const { effect, classId, source } of effects) {
+    const reduce: SheetDamageReaction['reduce'] =
+      effect.reduce.kind === 'roll' ? { kind: 'roll', dice: effect.reduce.dice, bonus: effect.reduce.bonus.reduce<number>((sum, b) => sum + bonus(b, classId), 0) } : { kind: effect.reduce.kind };
+    found.set(effect.id, {
+      id: effect.id,
+      name: effect.name,
+      trigger: effect.trigger,
+      reduce,
+      ...(effect.damageTypes ? { damageTypes: [...effect.damageTypes] } : {}),
+      ...(effect.resource !== undefined ? { resourceId: effect.resource } : {}),
+      ...(effect.note !== undefined ? { note: effect.note } : {}),
+      source,
+    });
+  }
+  return [...found.values()];
+}
+
+/** O que a proposta precisa ter para a reação valer. */
+export interface DamageReactionContext {
+  /** O dano veio de uma jogada de ataque que acertou. */
+  attackHit: boolean;
+  parts: readonly DamagePart[];
+  amount: number;
+}
+
+/** Por que a reação não vale nesta proposta (pt-BR), ou `undefined` se vale. */
+export function damageReactionProblem(reaction: Pick<SheetDamageReaction, 'name' | 'trigger' | 'damageTypes'>, context: DamageReactionContext): string | undefined {
+  if (context.amount <= 0) return 'Não há dano a reduzir';
+  if (reaction.trigger === 'attack_hit' && !context.attackHit) return `${reaction.name} só vale no dano de um ataque que acertou`;
+  const types = reaction.damageTypes;
+  if (types && !context.parts.some((p) => p.amount > 0 && types.includes(p.type))) {
+    return `${reaction.name} só vale contra dano ${types.map((t) => DAMAGE_NAME[t]).join(', ')}`;
+  }
+  return undefined;
+}
+
+/** Os tipos de dano da proposta em que a Resistência ainda muda algo. */
+export function resistibleTypes(parts: readonly DamagePart[]): DamageType[] {
+  return [...new Set(parts.filter((p) => p.amount > 0 && !p.resisted).map((p) => p.type))];
+}
+
+export interface DamageReactionResult {
+  before: number;
+  after: number;
+  /** A rolagem da redução (`roll`). */
+  roll?: DiceRoll | undefined;
+  /** O tipo que ganhou Resistência (`resistance`). */
+  damageType?: DamageType | undefined;
+  notes: string[];
+}
+
+/**
+ * O dano depois da reação. `halve`: o total pela metade, para baixo (SRD
+ * 5.2.1, Uncanny Dodge). `roll`: o total menos a rolagem e o bônus, até 0.
+ * `resistance`: o tipo escolhido (ou o único que há) pela metade, na ordem do
+ * SRD (Resistência antes da Vulnerabilidade), se o alvo ainda não resistia.
+ * Lança `Error` com a mensagem em pt-BR quando o tipo não serve.
+ */
+export function applyDamageReaction(amount: number, parts: readonly DamagePart[], reduce: SheetDamageReaction['reduce'], rng: Rng, damageType?: DamageType): DamageReactionResult {
+  if (reduce.kind === 'halve') {
+    const after = Math.floor(amount / 2);
+    return { before: amount, after, notes: [`Dano pela metade: ${amount} → ${after}`] };
+  }
+  if (reduce.kind === 'roll') {
+    const roll = rollDice(reduce.dice, rng);
+    const cut = Math.max(0, roll.total + reduce.bonus);
+    const after = Math.max(0, amount - cut);
+    const bonus = reduce.bonus === 0 ? '' : reduce.bonus > 0 ? ` + ${reduce.bonus}` : ` − ${-reduce.bonus}`;
+    return { before: amount, after, roll, notes: [`Reduz ${cut} (${reduce.dice}: ${roll.total}${bonus}): ${amount} → ${after}`] };
+  }
+  const options = resistibleTypes(parts);
+  const type = damageType ?? (options.length === 1 ? options[0] : undefined);
+  if (type === undefined) throw new Error(options.length === 0 ? 'O alvo já resiste a todo o dano desta proposta' : 'Escolha o tipo de dano da Resistência');
+  if (!options.includes(type)) throw new Error(`Resistência a ${DAMAGE_NAME[type]} não muda este dano`);
+  const resisted = parts.reduce((sum, p) => {
+    if (p.type !== type || p.resisted) return sum + p.amount;
+    return sum + (p.vulnerable ? Math.floor(p.amount / 2 / 2) * 2 : Math.floor(p.amount / 2));
+  }, 0);
+  // A proposta pode ter outro total que a soma das partes (o mestre ajusta ao aplicar); o corte é o das partes.
+  const after = Math.max(0, amount - (parts.reduce((sum, p) => sum + p.amount, 0) - resisted));
+  return { before: amount, after, damageType: type, notes: [`Resistência a ${DAMAGE_NAME[type]}: ${amount} → ${after}`] };
+}

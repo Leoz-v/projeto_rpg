@@ -245,3 +245,27 @@ test('a spell scroll: the player picks the spell when adding it and reads it', a
   await expect(chat(gm)).toContainText('Fireball');
   await expect(chat(gm)).toContainText('por item');
 });
+
+test('a damage reaction: the player sees the proposed damage against the character and halves it before the GM applies', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Caverna');
+  const fighter = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Thorin', position: { x: 100, y: 0 }, size: 'medium', characterId: fighter } });
+  const thorin = Object.values((await stateOf(gm)).tokens).find((t) => t.name === 'Thorin')?.id ?? '';
+  await send(gm, { kind: 'adjustment.add', data: { characterId: fighter, name: 'Esquiva', effects: [{ type: 'damage_reaction', id: 'dodge', name: 'Esquiva', trigger: 'damage', reduce: { kind: 'halve' } }] } });
+  // CD 30: falha certa.
+  await send(gm, {
+    kind: 'save.force',
+    data: { source: { custom: { name: 'Explosão', ability: 'dex', dc: 30, damage: [{ dice: '2d6', type: 'fire' }], onSuccess: 'none' } }, targetTokenIds: [thorin], visibility: 'public' },
+  });
+  await expect.poll(async () => Object.keys((await stateOf(player)).proposals).length).toBe(1);
+  const before = Object.values((await stateOf(gm)).proposals)[0]?.amount ?? 0;
+  // O jogador reage; aplicar continua sendo só do mestre.
+  await expect(chat(player).getByRole('button', { name: /Aplicar/ })).toHaveCount(0);
+  await chat(player).getByRole('button', { name: 'Reação: Esquiva' }).click();
+  await expect(chat(gm)).toContainText(`Thorin usou Esquiva: dano ${before} → ${Math.floor(before / 2)}`);
+  await expect(chat(player).getByText('Esquiva usada neste dano.')).toBeVisible();
+  await chat(gm).getByRole('button', { name: `Aplicar ${Math.floor(before / 2)}` }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[fighter]?.hp.damage).toBe(Math.floor(before / 2));
+  expect((await stateOf(player)).proposals).toEqual({});
+});

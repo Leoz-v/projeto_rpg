@@ -13,6 +13,8 @@ import { changeResource } from './resources';
 import { changeSpellSlot } from './spell-slots';
 import { hasLegendaryResistance, spendMonsterUse } from './monsters';
 import { changeCharacterHp } from './vitality';
+import { pendingDamage, proposalOp } from './proposals';
+import { withTimedResistance } from './damage-reactions';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -81,11 +83,11 @@ export function targetOf(ctx: SessionContext, token: Token): { ac: number; defen
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
     if (!sheet) throw violation('O personagem do alvo ainda não tem ficha');
-    return { ac: sheet.ac.total, defenses: sheet.defenses, reminders: [] };
+    return { ac: sheet.ac.total, defenses: withTimedResistance(ctx, token, sheet.defenses), reminders: [] };
   }
   const block = ctx.creatureOf(token);
   if (!block) throw violation('O alvo não tem CA conhecida (não é personagem nem monstro do compêndio)');
-  return { ac: block.ac, defenses: block.defenses, reminders: block.reminders };
+  return { ac: block.ac, defenses: withTimedResistance(ctx, token, block.defenses), reminders: block.reminders };
 }
 
 /** O que pesa num ataque além da ficha do atacante: as condições do alvo e os efeitos de maestria do combate. */
@@ -417,11 +419,7 @@ export function makeAttack(
       defenses: damageNotes(result.damage.applied),
       proposalId,
     };
-    ops.push({
-      op: 'add',
-      path: toPointer('proposals', proposalId),
-      value: { id: proposalId, entryId, targetTokenId: target.id, targetName: target.name, amount: result.damage.applied.total },
-    });
+    ops.push(proposalOp(proposalId, entryId, target, result.damage.applied));
   }
   const entry: ChatEntry = {
     kind: 'attack_roll',
@@ -544,7 +542,7 @@ export function useMastery(ctx: SessionContext, playerId: string, role: Role, da
         ...(proposalId ? { proposalId } : {}),
       }),
       ...(proposalId
-        ? [{ op: 'add' as const, path: toPointer('proposals', proposalId), value: { id: proposalId, entryId: base.id, targetTokenId: target.id, targetName: target.name, amount: applied.total } }]
+        ? [proposalOp(proposalId, base.id, target, applied)]
         : []),
     ];
   }
@@ -753,7 +751,7 @@ export function rollSaves(
       if (result.damage.total > 0) {
         const proposalId = ctx.deps.newId();
         damage.proposalId = proposalId;
-        if (!waits) ops.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId, targetTokenId: target.id, targetName: target.name, amount: result.damage.total } });
+        if (!waits) ops.push(proposalOp(proposalId, entryId, target, result.damage));
       }
     }
     if (waits) {
@@ -762,8 +760,8 @@ export function rollSaves(
         targetTokenId: target.id,
         targetName: target.name,
         label: effect.name.slice(0, 100),
-        ...(damage?.proposalId !== undefined
-          ? { damage: { proposalId: damage.proposalId, failed: damage.total, saved: saveDamage({ damage: rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, true, ctx.deps.rng).total } }
+        ...(damage?.proposalId !== undefined && result.damage
+          ? { damage: pendingDamage(damage.proposalId, result.damage, saveDamage({ damage: rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, true, ctx.deps.rng)) }
           : {}),
         ...options.pending,
       };
@@ -830,7 +828,7 @@ export function saveOf(
     const roll = sheet ? sheetD20(sheet, { kind: 'save', ability }, declared, against) : undefined;
     if (!sheet || !roll) throw violation(`${token.name}: o personagem ainda não tem ficha`);
     // A ficha já tira a Evasion de quem está Incapacitado (nota 0086).
-    return { ...roll, defenses: sheet.defenses, evasion: sheet.evasion.includes(ability) };
+    return { ...roll, defenses: withTimedResistance(ctx, token, sheet.defenses), evasion: sheet.evasion.includes(ability) };
   }
   const block = ctx.creatureOf(token);
   if (!block) throw violation(`${token.name}: sem salvaguarda conhecida (não é personagem nem monstro do compêndio)`);
@@ -840,5 +838,5 @@ export function saveOf(
   const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, token.spellEffects);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
   const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
-  return { ...roll, reminders: [...roll.reminders, ...reminders], defenses, evasion };
+  return { ...roll, reminders: [...roll.reminders, ...reminders], defenses: withTimedResistance(ctx, token, defenses), evasion };
 }

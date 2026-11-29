@@ -8,8 +8,8 @@ import { FeatureUsedBody, StrikeFeatureActions } from './FeatureUses';
 import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, PendingInspirationEntry } from './Inspiration';
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
-import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageRollBody, MasteryDamageBody, SaveRollBody } from './SheetRollEntries';
-import { CONDITION_LABEL } from './sheet-labels';
+import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody } from './SheetRollEntries';
+import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 import { DeathSaveBody, DeathStateBody } from './DeathSaves';
 import { ConcentrationBody, ConcentrationSaveBody } from './Concentration';
 import { HitDieBody, RestBody } from './Rest';
@@ -104,7 +104,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
     case 'damage_roll':
       return <DamageRollBody entry={entry} header={header} />;
     case 'attack_roll':
-      // Só o mestre recebe as propostas: para os outros, `pending` é sempre falso.
+      // O mestre recebe todas as propostas; o jogador, as contra o próprio personagem (nota 0088).
       return (
         <>
         <AttackRollBody
@@ -147,6 +147,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
     }
     case 'damage_applied':
       return <DamageAppliedBody entry={entry} header={header} />;
+    case 'damage_reaction':
+      return <DamageReactionBody entry={entry} header={header} />;
     case 'initiative_roll':
       return (
         <li className="entry roll">
@@ -180,11 +182,17 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         </li>
       );
     case 'timed_effect': {
-      const label = { sap: 'Sap', vex: 'Vex', slow: 'Slow', stunning: 'Stunning Strike' }[entry.effect];
+      const label = entry.effect === 'resistance' ? `Resistência a ${entry.damageType ? DAMAGE_LABEL[entry.damageType] : 'dano'}` : { sap: 'Sap', vex: 'Vex', slow: 'Slow', stunning: 'Stunning Strike' }[entry.effect];
       return (
         <li className="entry condition-event">
           <p>
-            {entry.event === 'started' ? `${label} de ${entry.sourceName} em ${entry.targetName}` : `Fim do ${label} de ${entry.sourceName} em ${entry.targetName}`}
+            {entry.effect === 'resistance'
+              ? entry.event === 'started'
+                ? `${entry.targetName}: ${label} até o fim do turno`
+                : `Fim da ${label} de ${entry.targetName}`
+              : entry.event === 'started'
+                ? `${label} de ${entry.sourceName} em ${entry.targetName}`
+                : `Fim do ${label} de ${entry.sourceName} em ${entry.targetName}`}
           </p>
         </li>
       );

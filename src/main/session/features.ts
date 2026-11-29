@@ -8,6 +8,7 @@ import { timedEffectEntry } from './combat';
 import { changeResource } from './resources';
 import { applyConditionPart, applyHealing, ConditionLedger, liftConditions } from './spell-effects';
 import { endConcentration } from './vitality';
+import { proposalOp } from './proposals';
 
 /** Usar características da ficha (notas 0078, 0082 e 0083). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -354,7 +355,7 @@ function failDamage(ctx: SessionContext, using: Using, part: Extract<ResolvedFea
   const results = failed.map((target) => {
     const applied = applyDamage(targetOf(ctx, target).defenses, [{ amount, type: part.type }], ctx.deps.rng);
     const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
-    if (proposalId !== undefined) ops.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId, targetTokenId: target.id, targetName: target.name, amount: applied.total } });
+    if (proposalId !== undefined) ops.push(proposalOp(proposalId, entryId, target, applied));
     return { targetTokenId: target.id, targetName: target.name, groups, total: applied.total, defenses: damageNotes(applied), ...(proposalId !== undefined ? { proposalId } : {}) };
   });
   return {

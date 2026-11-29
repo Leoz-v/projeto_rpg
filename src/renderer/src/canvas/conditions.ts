@@ -2,7 +2,7 @@ import { type ConditionState, NO_CONDITIONS, type SessionState, type Token } fro
 
 /** Efeitos temporários das maestrias, como aparecem acima do token. */
 const TIMED_LABEL = { sap: 'Sap', vex: 'Vex', slow: 'Slow −10 ft', stunning: 'Stunning Strike' } as const;
-import { CONDITION_LABEL } from '../components/sheet-labels';
+import { CONDITION_LABEL, DAMAGE_LABEL } from '../components/sheet-labels';
 
 /** As condições que valem para o token: as do personagem que ele representa, ou as dele. */
 export function tokenConditions(token: Token, characters: SessionState['characters']): ConditionState {
@@ -19,7 +19,11 @@ export function conditionLabels(state: ConditionState): string[] {
 export function timedEffectLabels(token: Token, state: Pick<SessionState, 'combat' | 'tokens'>): string[] {
   return (state.combat?.effects ?? [])
     .filter((e) => e.targetTokenId === token.id)
-    .map((e) => (e.kind === 'vex' ? `Vex (${state.tokens[e.sourceTokenId]?.name ?? '?'})` : TIMED_LABEL[e.kind]));
+    .map((e) => {
+      if (e.kind === 'vex') return `Vex (${state.tokens[e.sourceTokenId]?.name ?? '?'})`;
+      if (e.kind === 'resistance') return `Resistência a ${e.damageType ? DAMAGE_LABEL[e.damageType] : 'dano'}`;
+      return TIMED_LABEL[e.kind];
+    });
 }
 
 /** Nomes dos efeitos de magia sobre o token (num personagem, os ajustes ligados a magias). */

@@ -456,7 +456,7 @@ export function SpellDamageBody({ entry, header, proposals }: { entry: SpellDama
               {d}
             </p>
           ))}
-          {r.proposalId !== undefined && r.proposalId in proposals && <ProposalActions proposalId={r.proposalId} amount={r.total} />}
+          {r.proposalId !== undefined && r.proposalId in proposals && <ProposalActions proposalId={r.proposalId} />}
         </div>
       ))}
     </li>

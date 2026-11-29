@@ -1,5 +1,5 @@
 import { applyDamage, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith } from 'rules-engine';
-import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
@@ -8,6 +8,7 @@ import { spendMonsterUse } from './monsters';
 import { changeResource } from './resources';
 import { changeSpellSlot } from './spell-slots';
 import { concentrate } from './vitality';
+import { proposalOp } from './proposals';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -407,7 +408,7 @@ function spellAttacks(
     if (result.damage && result.damage.groups.length > 0) {
       const proposalId = ctx.deps.newId();
       damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
-      proposals.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId, targetTokenId: target.id, targetName: target.name, amount: result.damage.applied.total } });
+      proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
     }
     ops.push(
       ctx.appendChat({
@@ -457,7 +458,7 @@ function directDamage(
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
     if (proposalId) {
-      proposals.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId: base.id, targetTokenId: target.id, targetName: target.name, amount: applied.total } });
+      proposals.push(proposalOp(proposalId, base.id, target, applied));
     }
     return {
       targetTokenId: target.id,

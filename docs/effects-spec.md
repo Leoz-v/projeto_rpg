@@ -563,6 +563,23 @@ No acerto com uma arma, os dados de dano dela são rolados duas vezes e fica o m
 - Só os dados da arma (no crítico, os dobrados); o bônus e os danos extras não. Não vale no Ataque Desarmado, que não é arma.
 - `oncePerTurn`: no combate, uma vez por turno pelos usos do turno, como o dano extra (3.29); fora dele, sempre. Os dois totais vão nas notas do ataque.
 
+### 3.38 `damage_reaction`
+
+Reação ao sofrer dano, usada na proposta de dano antes de o mestre aplicar (nota 0088). A ficha a lista em `damageReactions`, já com os números.
+
+```json
+{ "type": "damage_reaction", "id": "uncanny_dodge", "name": "Uncanny Dodge", "trigger": "attack_hit", "reduce": { "kind": "halve" } }
+{ "type": "damage_reaction", "id": "deflect_attacks", "name": "Deflect Attacks", "trigger": "attack_hit", "damageTypes": ["bludgeoning", "piercing", "slashing"], "reduce": { "kind": "roll", "dice": "1d10", "bonus": [{ "ability": "dex" }, { "perLevel": 1 }] } }
+{ "type": "damage_reaction", "id": "stones_endurance", "name": "Stone's Endurance", "trigger": "damage", "reduce": { "kind": "roll", "dice": "1d12", "bonus": [{ "ability": "con" }] }, "resource": "giant_ancestry" }
+{ "type": "damage_reaction", "id": "superior_hunters_defense", "name": "Superior Hunter's Defense", "trigger": "damage", "reduce": { "kind": "resistance" } }
+```
+
+- `trigger`: `attack_hit` (só no dano de uma jogada de ataque que acertou) ou `damage` (qualquer dano). `damageTypes`: só se o dano tiver um desses tipos.
+- `reduce`: `halve` (o total pela metade, para baixo), `roll` (o total menos os dados e os `bonus` somados, até 0; um total negativo não aumenta o dano) ou `resistance` (Resistência ao tipo escolhido neste dano e, no combate, nos outros do tipo até o fim do turno; não soma com a que o alvo já tem).
+- `resource`: gasta um uso desse recurso. `note`: o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks, que é um `feature_use` à parte).
+- Uma por proposta; no combate, uma Reação por rodada (até o início do próximo turno do personagem). Não com Incapacitado.
+- Um de mesmo `id` que vem depois substitui (Deflect Energy tira o limite de tipos).
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.

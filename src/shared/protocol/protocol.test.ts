@@ -318,6 +318,23 @@ describe('SessionState', () => {
     expect(ok(SessionStateSchema, { ...state, characters: { [HERO]: { ...hero, rolledScores: [13, 16, 9, 19, 13, 9] } } })).toBe(false);
   });
 
+  it('damage reactions: the proposal keeps the damage by type, and Resistance in combat names the type (note 0088)', () => {
+    const parts = [{ type: 'slashing', amount: 8, resisted: false, vulnerable: false }];
+    const proposal = { id: ID, entryId: ID, targetTokenId: TOKEN, targetName: 'Thorin', amount: 4, parts, reaction: { characterId: HERO, name: 'Uncanny Dodge' } };
+    expect(ok(SessionStateSchema, { ...state, proposals: { [ID]: proposal } })).toBe(true);
+    expect(ok(SessionStateSchema, { ...state, proposals: { [ID]: { ...proposal, parts: undefined } } })).toBe(false);
+    const combatant = { tokenId: TOKEN, initiative: 12, modifier: 2 };
+    const effect = { id: ID, kind: 'resistance', sourceTokenId: TOKEN, targetTokenId: TOKEN, until: { at: 'turn_end', tokenId: TOKEN, round: 1 }, damageType: 'fire' };
+    const combat = (effects: unknown[]) => ({ ...state, combat: { round: 1, turn: 0, combatants: [combatant], effects, usedReactions: [{ characterId: HERO, round: 1 }] } });
+    expect(ok(SessionStateSchema, combat([effect]))).toBe(true);
+    expect(ok(SessionStateSchema, combat([{ ...effect, damageType: undefined }]))).toBe(false);
+    expect(ok(SessionStateSchema, combat([{ ...effect, kind: 'sap' }]))).toBe(false);
+    const entry = { kind: 'damage_reaction', id: ID, at: 0, authorId: GM, proposalId: ID, characterId: HERO, characterName: 'Thorin', targetTokenId: TOKEN, reactionName: 'Deflect Attacks', before: 12, after: 0, roll: { dice: '1d10', values: [7], total: 7 }, notes: [] };
+    expect(ok(SessionStateSchema, { ...state, chat: [entry] })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'damage.react', data: { proposalId: ID, reactionId: 'superior_hunters_defense', damageType: 'fire' } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'damage.react', data: { proposalId: ID } })).toBe(false);
+  });
+
   it('keeps hidden rolls without formula or result', () => {
     expect(ok(SessionStateSchema, { ...state, chat: [{ kind: 'hidden_roll', id: ID, at: 0, authorId: GM, total: 9 }] })).toBe(false);
   });
