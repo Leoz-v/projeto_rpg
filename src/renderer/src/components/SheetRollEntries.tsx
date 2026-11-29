@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import type { PendingSave, ChatEntry, Role, SessionState, SheetRollTarget } from '../../../shared/protocol';
 import { tokenConditions } from '../canvas/conditions';
-import { sendIntent } from '../store/table';
+import { sendIntent, useTable } from '../store/table';
+import { DamageReactionActions } from './DamageReactions';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed, SKILL_LABEL } from './sheet-labels';
 
 /** Entradas do chat das rolagens da ficha (`d20_roll`, `damage_roll`). */
@@ -116,8 +117,26 @@ export function DamageRollBody({ entry, header }: { entry: DamageEntry; header: 
 type AttackEntry = Extract<ChatEntry, { kind: 'attack_roll' }>;
 type AppliedEntry = Extract<ChatEntry, { kind: 'damage_applied' }>;
 
-/** Botões do mestre para a proposta de dano ainda pendente: aplicar o proposto, outro valor, ou descartar. */
-export function ProposalActions({ proposalId, amount }: { proposalId: string; amount: number }) {
+/**
+ * A proposta de dano ainda pendente: o mestre aplica o proposto, outro valor,
+ * ou descarta; o dono do personagem alvo (e o mestre) usa uma reação ao dano
+ * (nota 0088). O valor é o da proposta, já com a reação.
+ */
+export function ProposalActions({ proposalId }: { proposalId: string }) {
+  const table = useTable();
+  if (table.status !== 'table') return null;
+  const { state, info } = table.view;
+  const proposal = state.proposals[proposalId];
+  if (!proposal) return null;
+  return (
+    <>
+      <DamageReactionActions proposal={proposal} state={state} viewer={info} />
+      {info.role === 'gm' && <GmProposalActions proposalId={proposalId} amount={proposal.amount} />}
+    </>
+  );
+}
+
+function GmProposalActions({ proposalId, amount }: { proposalId: string; amount: number }) {
   const [custom, setCustom] = useState('');
   const [error, setError] = useState<string | null>(null);
   const value = Number(custom);
@@ -262,7 +281,7 @@ export function AttackRollBody({ entry, header, pending, mastery }: { entry: Att
               {d}
             </p>
           ))}
-          {pending && <ProposalActions proposalId={entry.damage.proposalId} amount={entry.damage.total} />}
+          {pending && <ProposalActions proposalId={entry.damage.proposalId} />}
         </>
       )}
       {entry.masteryOf !== undefined && <p className="hint">Segundo ataque do Cleave (sem o modificador de atributo no dano)</p>}
@@ -304,7 +323,7 @@ export function MasteryDamageBody({ entry, header, pending }: { entry: MasteryDa
           {d}
         </p>
       ))}
-      {pending && entry.proposalId !== undefined && <ProposalActions proposalId={entry.proposalId} amount={entry.total} />}
+      {pending && entry.proposalId !== undefined && <ProposalActions proposalId={entry.proposalId} />}
     </li>
   );
 }
@@ -317,6 +336,33 @@ export function DamageAppliedBody({ entry, header }: { entry: AppliedEntry; head
         <strong>{entry.targetName}</strong> sofreu {entry.amount} de dano
         {entry.proposed !== undefined && <span className="hint"> (proposto: {entry.proposed})</span>}
       </p>
+      {entry.notes.map((n, i) => (
+        <p key={i} className="hint">
+          {n}
+        </p>
+      ))}
+    </li>
+  );
+}
+
+/** Reação ao dano usada numa proposta (nota 0088): o dano antes e depois, a rolagem e o tipo da Resistência. */
+export function DamageReactionBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'damage_reaction' }>; header: ReactNode }) {
+  return (
+    <li className="entry applied">
+      {header}
+      <p>
+        <strong>{entry.characterName}</strong> usou {entry.reactionName}: dano {entry.before} → {entry.after}
+      </p>
+      {entry.roll && (
+        <p className="roll-result">
+          <span className="roll-label">{entry.roll.dice}</span>
+          {entry.roll.values.map((v, i) => (
+            <span key={i} className="die">
+              {v}
+            </span>
+          ))}
+        </p>
+      )}
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">
           {n}
@@ -456,7 +502,7 @@ export function SaveRollBody({
                   {n}
                 </p>
               ))}
-              {r.damage?.proposalId !== undefined && r.damage.proposalId in proposals && <ProposalActions proposalId={r.damage.proposalId} amount={state.proposals[r.damage.proposalId]?.amount ?? r.damage.total} />}
+              {r.damage?.proposalId !== undefined && r.damage.proposalId in proposals && <ProposalActions proposalId={r.damage.proposalId} />}
               {Object.values(state.pendingSaves)
                 .filter((p) => p.entryId === entry.id && p.targetTokenId === r.targetTokenId)
                 .map((p) => (

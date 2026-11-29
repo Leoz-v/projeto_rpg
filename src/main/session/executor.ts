@@ -1,6 +1,6 @@
 import { currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
-import { opsFor, viewOf, concealEntries } from './visibility';
+import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, updateCharacter, updateItem } from './characters';
@@ -25,6 +25,7 @@ import { readScroll } from './scrolls';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
 import { addLight, configureLighting, removeLight, removeTokenLights, setMapPropLight, toggleLight, updateLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
+import { reactToDamage } from './damage-reactions';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -95,7 +96,9 @@ export class HostSession extends SessionContext {
   /** O `StateSnapshot` desse jogador: o estado visível com a janela do chat (nota 0047). */
   snapshotFor(playerId: string): { state: SessionState; chatFrom: number } {
     const { state, chatFrom } = chatWindow(this.current);
-    return { state: viewOf(state, { playerId, role: this.roleOf(playerId) ?? 'player' }, this.vision), chatFrom };
+    const viewer = { playerId, role: this.roleOf(playerId) ?? 'player' } as const;
+    // As propostas visíveis dependem da rolagem que as gerou, que pode ter saído da janela (nota 0088).
+    return { state: { ...viewOf(state, viewer, this.vision), proposals: visibleProposals(this.current, viewer) }, chatFrom };
   }
 
   /** Entradas do chat antes de `before`, filtradas para esse jogador (`ChatHistoryRequest`). */
@@ -367,6 +370,8 @@ export class HostSession extends SessionContext {
         this.requireGm(role);
         proposalOf(this, intent.data.proposalId);
         return [{ op: 'remove', path: toPointer('proposals', intent.data.proposalId) }];
+      case 'damage.react':
+        return reactToDamage(this, playerId, role, intent.data);
       case 'hp.change':
         return changeHp(this, playerId, role, intent.data);
       case 'condition.add':

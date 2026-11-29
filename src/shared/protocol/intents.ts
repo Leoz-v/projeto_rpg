@@ -376,6 +376,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({ proposalId: UuidSchema, amount: z.int().min(0).max(MAX_HIT_POINTS).optional() }),
   }),
   z.strictObject({ kind: z.literal('damage.dismiss'), data: z.strictObject({ proposalId: UuidSchema }) }),
+  /** Reação ao sofrer dano numa proposta (nota 0088): `damageType` escolhe o tipo da Resistência quando há mais de um. */
+  z.strictObject({ kind: z.literal('damage.react'), data: z.strictObject({ proposalId: UuidSchema, reactionId: IdSchema, damageType: DamageTypeSchema.optional() }) }),
   z.strictObject({
     kind: z.literal('hp.change'),
     data: z.strictObject({

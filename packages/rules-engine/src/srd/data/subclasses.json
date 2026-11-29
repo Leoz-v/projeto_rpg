@@ -1802,7 +1802,18 @@
             "feature": {
               "id": "superior_hunters_defense",
               "name": "Superior Hunter's Defense",
-              "description": "When you take damage, you can take a Reaction to give yourself Resistance to that damage and any other damage of the same type until the end of the current turn."
+              "description": "When you take damage, you can take a Reaction to give yourself Resistance to that damage and any other damage of the same type until the end of the current turn.",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "superior_hunters_defense",
+                  "name": "Superior Hunter's Defense",
+                  "trigger": "damage",
+                  "reduce": {
+                    "kind": "resistance"
+                  }
+                }
+              ]
             }
           }
         ]

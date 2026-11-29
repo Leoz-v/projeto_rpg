@@ -4,6 +4,7 @@ import { rollSaves, targetOf } from './attacks';
 import { inventoryEntry } from './characters';
 import { type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
+import { proposalOp } from './proposals';
 
 /**
  * Usar um item consumível (nota 0074). Funções do executor da sessão
@@ -170,7 +171,7 @@ function directDamage(ctx: SessionContext, using: Using, part: Extract<ItemUsePa
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
     if (proposalId !== undefined) {
-      proposals.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId: base.id, targetTokenId: target.id, targetName: target.name, amount: applied.total } });
+      proposals.push(proposalOp(proposalId, base.id, target, applied));
     }
     return {
       targetTokenId: target.id,

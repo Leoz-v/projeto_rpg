@@ -1,6 +1,7 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
+import { regainReaction } from './damage-reactions';
 import { rechargeMonster } from './monsters';
 import { cancelRest } from './rest';
 import { changeCharacterHp, rollDeathSave } from './vitality';
@@ -154,7 +155,7 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
     ...expired.ops,
     ...endOps,
     ...(started !== undefined ? turnStart(ctx, playerId, endOps.length > 0 ? applyPatch(after, endOps) : after, started) : []),
-    ctx.replaceCombat({ ...combat, round: position.round, turn: position.turn, effects: expired.effects }),
+    ctx.replaceCombat({ ...combat, round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];
 }
 
@@ -275,6 +276,7 @@ export function timedEffectEntry(ctx: SessionContext, playerId: string, event: '
     ...ctx.entryBase(playerId),
     event,
     effect: effect.kind,
+    ...(effect.damageType !== undefined ? { damageType: effect.damageType } : {}),
     sourceName: ctx.current.tokens[effect.sourceTokenId]?.name ?? 'Token removido',
     targetTokenId: effect.targetTokenId,
     targetName: target?.name ?? 'Token removido',

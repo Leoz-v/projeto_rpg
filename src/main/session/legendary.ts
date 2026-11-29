@@ -6,6 +6,7 @@ import { applyItemFailure } from './items';
 import { endTokenConcentration } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
 import { imposeFromAction } from './spell-effects';
+import { proposalOp } from './proposals';
 
 /** Resistência Lendária (nota 0069): a falha espera o mestre. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -35,8 +36,8 @@ export function settleSave(ctx: SessionContext, playerId: string, pending: Omit<
   const ops: PatchOp[] = [];
   if (pending.damage) {
     const amount = saved ? pending.damage.saved : pending.damage.failed;
-    const { proposalId } = pending.damage;
-    if (amount > 0) ops.push({ op: 'add', path: toPointer('proposals', proposalId), value: { id: proposalId, entryId: pending.entryId, targetTokenId: token.id, targetName: token.name, amount } });
+    const parts = saved ? pending.damage.savedParts : pending.damage.failedParts;
+    if (amount > 0) ops.push(proposalOp(pending.damage.proposalId, pending.entryId, token, { total: amount, parts }));
   }
   if (!saved) ops.push(...failure(ctx, playerId, pending, token));
   return ops;

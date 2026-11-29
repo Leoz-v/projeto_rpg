@@ -4458,7 +4458,90 @@
             "feature": {
               "id": "deflect_attacks",
               "name": "Deflect Attacks",
-              "description": "When an attack roll hits you and its damage includes Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to reduce the attack's total damage against you by 1d10 plus your Dexterity modifier and Monk level. If you reduce the damage to 0, you can expend 1 Focus Point to redirect some of the attack's force: a creature within 5 feet (melee) or 60 feet (ranged) must succeed on a Dexterity saving throw or take damage equal to two rolls of your Martial Arts die plus your Dexterity modifier."
+              "description": "When an attack roll hits you and its damage includes Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to reduce the attack's total damage against you by 1d10 plus your Dexterity modifier and Monk level. If you reduce the damage to 0, you can expend 1 Focus Point to redirect some of the attack's force: a creature within 5 feet (melee) or 60 feet (ranged) must succeed on a Dexterity saving throw or take damage equal to two rolls of your Martial Arts die plus your Dexterity modifier.",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "deflect_attacks",
+                  "name": "Deflect Attacks",
+                  "trigger": "attack_hit",
+                  "reduce": {
+                    "kind": "roll",
+                    "dice": "1d10",
+                    "bonus": [
+                      {
+                        "ability": "dex"
+                      },
+                      {
+                        "perLevel": 1
+                      }
+                    ]
+                  },
+                  "note": "Reduzido a 0, pode gastar 1 Foco para redirecionar (Deflect Attacks: redirecionar).",
+                  "damageTypes": [
+                    "bludgeoning",
+                    "piercing",
+                    "slashing"
+                  ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "deflect_attacks_redirect",
+                  "name": "Deflect Attacks: redirecionar",
+                  "action": "Na Reação do Deflect Attacks",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "targets": "one",
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "dex",
+                      "dc": {
+                        "ability": "wis"
+                      },
+                      "damage": {
+                        "dice": {
+                          "byLevel": [
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d12",
+                            "2d12",
+                            "2d12",
+                            "2d12"
+                          ]
+                        },
+                        "bonus": [
+                          {
+                            "ability": "dex"
+                          }
+                        ],
+                        "type": [
+                          "bludgeoning",
+                          "piercing",
+                          "slashing"
+                        ]
+                      },
+                      "onSuccess": "none"
+                    }
+                  ],
+                  "note": "Só depois de o Deflect Attacks reduzir o dano a 0; alvo a até 5 ft (corpo a corpo) ou 60 ft (à distância)."
+                }
+              ]
             }
           },
           {
@@ -4735,7 +4818,95 @@
             "feature": {
               "id": "deflect_energy",
               "name": "Deflect Energy",
-              "description": "You can now use your Deflect Attacks feature against attacks that deal any damage type, not just Bludgeoning, Piercing, or Slashing."
+              "description": "You can now use your Deflect Attacks feature against attacks that deal any damage type, not just Bludgeoning, Piercing, or Slashing.",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "deflect_attacks",
+                  "name": "Deflect Attacks",
+                  "trigger": "attack_hit",
+                  "reduce": {
+                    "kind": "roll",
+                    "dice": "1d10",
+                    "bonus": [
+                      {
+                        "ability": "dex"
+                      },
+                      {
+                        "perLevel": 1
+                      }
+                    ]
+                  },
+                  "note": "Reduzido a 0, pode gastar 1 Foco para redirecionar (Deflect Attacks: redirecionar)."
+                },
+                {
+                  "type": "feature_use",
+                  "id": "deflect_attacks_redirect",
+                  "name": "Deflect Attacks: redirecionar",
+                  "action": "Na Reação do Deflect Attacks",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "targets": "one",
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "dex",
+                      "dc": {
+                        "ability": "wis"
+                      },
+                      "damage": {
+                        "dice": {
+                          "byLevel": [
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d8",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d10",
+                            "2d12",
+                            "2d12",
+                            "2d12",
+                            "2d12"
+                          ]
+                        },
+                        "bonus": [
+                          {
+                            "ability": "dex"
+                          }
+                        ],
+                        "type": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      },
+                      "onSuccess": "none"
+                    }
+                  ],
+                  "note": "Só depois de o Deflect Attacks reduzir o dano a 0; alvo a até 5 ft (corpo a corpo) ou 60 ft (à distância)."
+                }
+              ]
             }
           }
         ]
@@ -6684,7 +6855,19 @@
             "feature": {
               "id": "uncanny_dodge",
               "name": "Uncanny Dodge",
-              "description": "When an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack's damage against you (round down)."
+              "description": "When an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack's damage against you (round down).",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "uncanny_dodge",
+                  "name": "Uncanny Dodge",
+                  "trigger": "attack_hit",
+                  "reduce": {
+                    "kind": "halve"
+                  },
+                  "note": "Só contra um atacante que você vê."
+                }
+              ]
             }
           }
         ]

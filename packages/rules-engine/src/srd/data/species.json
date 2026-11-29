@@ -1472,7 +1472,25 @@
                       "feature": {
                         "id": "stones_endurance",
                         "name": "Stone's Endurance (Stone Giant)",
-                        "description": "When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total."
+                        "description": "When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total.",
+                        "effects": [
+                          {
+                            "type": "damage_reaction",
+                            "id": "stones_endurance",
+                            "name": "Stone's Endurance",
+                            "trigger": "damage",
+                            "reduce": {
+                              "kind": "roll",
+                              "dice": "1d12",
+                              "bonus": [
+                                {
+                                  "ability": "con"
+                                }
+                              ]
+                            },
+                            "resource": "giant_ancestry"
+                          }
+                        ]
                       }
                     }
                   ]

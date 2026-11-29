@@ -699,6 +699,32 @@ const SelfInspirationSchema = z
   .refine((e) => (e.use === 'die') === (e.dice !== undefined), { message: 'dice só no uso que soma um dado, e nele é obrigatório' });
 export type SelfInspiration = z.infer<typeof SelfInspirationSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema]);
+/**
+ * Reação ao sofrer dano (3.38, nota 0088), usada na proposta de dano antes de
+ * o mestre aplicar: corta pela metade (Uncanny Dodge), reduz por uma rolagem
+ * (Deflect Attacks, Stone's Endurance) ou dá Resistência ao tipo até o fim do
+ * turno (Superior Hunter's Defense). `attack_hit`: só no dano de um ataque que
+ * acertou; `damage`: em qualquer dano. `damageTypes`: só se o dano tiver um
+ * desses tipos.
+ */
+const DamageReactionSchema = z.strictObject({
+  type: z.literal('damage_reaction'),
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  trigger: z.enum(['attack_hit', 'damage']),
+  reduce: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('halve') }),
+    z.strictObject({ kind: z.literal('roll'), dice: DiceSchema, bonus: z.array(BonusValueSchema).default([]) }),
+    z.strictObject({ kind: z.literal('resistance') }),
+  ]),
+  damageTypes: z.array(DamageTypeSchema).min(1).optional(),
+  /** Gasta um uso deste recurso, além da Reação. */
+  resource: IdSchema.optional(),
+  /** `note` (de `common`): o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks). */
+  ...common,
+});
+export type DamageReaction = z.infer<typeof DamageReactionSchema>;
+
+export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema]);
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectType = Effect['type'];
