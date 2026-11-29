@@ -21,8 +21,10 @@ import {
 import { sendIntent } from '../store/table';
 import {
   AMBIENT_OVERRIDE_LABELS,
+  buildCustomLightInput,
   buildLightInputFromPreset,
   ENVIRONMENT_LABELS,
+  LIGHT_COLOR_SWATCHES,
   TIME_OF_DAY_LABELS,
 } from './lighting-hud-helpers';
 
@@ -76,11 +78,32 @@ export function LightingHudControls({
     (isGm || controlsToken(selectedToken, playerId, characters));
 
   const [attachMode, setAttachMode] = useState<'token' | 'point'>(canUseSelectedToken ? 'token' : 'point');
+  const [customName, setCustomName] = useState('Luz');
+  const [customColor, setCustomColor] = useState('#ff9442');
+  const [customBrightFeet, setCustomBrightFeet] = useState(20);
+  const [customDimFeet, setCustomDimFeet] = useState(20);
+  const [customFlicker, setCustomFlicker] = useState(false);
+
   const effectiveAttachMode: 'token' | 'point' =
     attachMode === 'token' && canUseSelectedToken ? 'token' : isGm ? 'point' : 'token';
 
   const ownedTokens = tokens.filter((t) => t.mapId === map.id && controlsToken(t, playerId, characters));
   const targetToken = canUseSelectedToken ? selectedToken : (ownedTokens[0] ?? null);
+
+  const resolveAttachment = (): LightAttachment | undefined => {
+    if (effectiveAttachMode === 'token' && targetToken) {
+      return { kind: 'token', tokenId: targetToken.id };
+    }
+    if (isGm) {
+      const center = viewCenterCell ?? { x: map.width / 2, y: map.height / 2 };
+      return {
+        kind: 'point',
+        x: Math.max(0, Math.min(map.width, Math.round(center.x * 2) / 2)),
+        y: Math.max(0, Math.min(map.height, Math.round(center.y * 2) / 2)),
+      };
+    }
+    return undefined;
+  };
 
   const visibleLights = isGm
     ? map.lights
@@ -107,17 +130,7 @@ export function LightingHudControls({
       });
 
   const spawnPreset = (preset: LightPreset): void => {
-    let attach: LightAttachment | undefined;
-    if (effectiveAttachMode === 'token' && targetToken) {
-      attach = { kind: 'token', tokenId: targetToken.id };
-    } else if (isGm) {
-      const center = viewCenterCell ?? { x: map.width / 2, y: map.height / 2 };
-      attach = {
-        kind: 'point',
-        x: Math.max(0, Math.min(map.width, Math.round(center.x * 2) / 2)),
-        y: Math.max(0, Math.min(map.height, Math.round(center.y * 2) / 2)),
-      };
-    }
+    const attach = resolveAttachment();
     if (!attach) {
       onError('Selecione um token seu no mapa para aplicar a fonte de luz');
       return;
@@ -132,6 +145,25 @@ export function LightingHudControls({
     }
 
     const light = buildLightInputFromPreset(preset, attach, spellLink);
+    void sendIntent({ kind: 'light.add', data: { mapId: map.id, light } }).then(onError);
+  };
+
+  const spawnCustomLight = (): void => {
+    const attach = resolveAttachment();
+    if (!attach) {
+      onError('Selecione um token seu no mapa para adicionar a luz');
+      return;
+    }
+    const light = buildCustomLightInput(
+      {
+        name: customName,
+        color: customColor,
+        brightFeet: customBrightFeet,
+        dimFeet: customDimFeet,
+        flicker: customFlicker,
+      },
+      attach,
+    );
     void sendIntent({ kind: 'light.add', data: { mapId: map.id, light } }).then(onError);
   };
 
@@ -213,12 +245,108 @@ export function LightingHudControls({
                 setAttachMode('point');
               }}
             >
-              No centro da câmera
+              Ponto livre (sem objeto)
             </button>
           </div>
         ) : (
           <span className="hint">{targetToken ? `Token: ${targetToken.name}` : 'Selecione seu token no mapa'}</span>
         )}
+      </div>
+
+      <div className="lighting-section">
+        <div className="fog-popover-row">
+          <span className="ruler-hint">Luz livre</span>
+          <input
+            type="color"
+            aria-label="Cor da nova luz"
+            value={customColor}
+            onChange={(e) => {
+              setCustomColor(e.target.value);
+            }}
+            style={{ width: '28px', height: '24px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
+          />
+          <input
+            type="text"
+            aria-label="Nome da nova luz"
+            value={customName}
+            maxLength={80}
+            onChange={(e) => {
+              setCustomName(e.target.value);
+            }}
+            style={{ width: '96px' }}
+          />
+          <label className="fog-hud-vision" title="Raio de luz clara (ft)">
+            Clara
+            <input
+              type="number"
+              min={0}
+              max={300}
+              step={5}
+              value={customBrightFeet}
+              onChange={(e) => {
+                setCustomBrightFeet(Number(e.target.value));
+              }}
+              style={{ width: '50px' }}
+            />
+          </label>
+          <label className="fog-hud-vision" title="Raio de penumbra (ft)">
+            Pen.
+            <input
+              type="number"
+              min={0}
+              max={300}
+              step={5}
+              value={customDimFeet}
+              onChange={(e) => {
+                setCustomDimFeet(Number(e.target.value));
+              }}
+              style={{ width: '50px' }}
+            />
+          </label>
+          <label className="fog-hud-vision" title="Oscilação de chama">
+            <input
+              type="checkbox"
+              checked={customFlicker}
+              onChange={(e) => {
+                setCustomFlicker(e.target.checked);
+              }}
+            />
+            Chama
+          </label>
+          <button
+            type="button"
+            disabled={!isGm && !targetToken}
+            onClick={spawnCustomLight}
+          >
+            + Adicionar
+          </button>
+        </div>
+        <div className="fog-popover-row" style={{ gap: '4px', flexWrap: 'wrap' }}>
+          {LIGHT_COLOR_SWATCHES.map((sw) => (
+            <button
+              key={sw.hex}
+              type="button"
+              title={`${sw.label} (${sw.hex})`}
+              className={customColor.toLowerCase() === sw.hex ? 'active' : ''}
+              onClick={() => {
+                setCustomColor(sw.hex);
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px', fontSize: '11px' }}
+            >
+              <span
+                style={{
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '50%',
+                  background: sw.hex,
+                  display: 'inline-block',
+                  border: '1px solid rgba(255,255,255,0.35)',
+                }}
+              />
+              {sw.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="fog-popover-row lighting-preset-row">
@@ -261,8 +389,25 @@ export function LightingHudControls({
           <ul className="lighting-list">
             {visibleLights.map((l) => (
               <li key={l.id} className="lighting-item">
-                <span>
-                  {l.name} <small className="hint">({lightRadiusLabel(l)})</small>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {l.kind === 'light' && (
+                    <input
+                      type="color"
+                      aria-label={`Cor de ${l.name}`}
+                      title="Editar cor da luz"
+                      value={l.color}
+                      onChange={(e) =>
+                        void sendIntent({
+                          kind: 'light.update',
+                          data: { mapId: map.id, lightId: l.id, color: e.target.value },
+                        }).then(onError)
+                      }
+                      style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
+                    />
+                  )}
+                  <span>
+                    {l.name} <small className="hint">({lightRadiusLabel(l)})</small>
+                  </span>
                 </span>
                 <span className="lighting-item-actions">
                   <button

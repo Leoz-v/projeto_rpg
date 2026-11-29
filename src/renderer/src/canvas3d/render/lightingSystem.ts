@@ -10,9 +10,10 @@
  *    Magma/Lava terrain tiles, with smooth multi-harmonic fire flicker synced to `Anim`.
  */
 
-import type { Container3D} from '@pixi/3d';
+import type { Container3D } from '@pixi/3d';
 import { FlatMaterial, Mesh3D, PointLight, SphereGeometry } from '@pixi/3d';
-import type { MapLayer, ResolvedLightSource } from '../../../../shared/protocol';
+import { standaloneLightId, type MapLayer, type PropLightOverrides, type ResolvedLightSource } from '../../../../shared/protocol';
+import type { SerializedPointLight } from '../map/mapDocument';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { PlacedAsset, WorldLabAssetEntry } from './assetManager';
@@ -59,13 +60,27 @@ export interface LavaLightCluster {
   readonly tileCount: number;
 }
 
+export interface CustomPointLight {
+  id: string;
+  name: string;
+  layer: MapLayer;
+  tileX: number;
+  tileZ: number;
+  elevationFeet: number;
+  color: string;
+  intensity: number;
+  brightFeet: number;
+  dimFeet: number;
+  flicker: boolean;
+}
+
 interface ManagedPointLight {
   readonly light: PointLight;
   readonly baseIntensity: number;
   readonly baseRange: number;
   readonly flickerAmount: number;
   readonly phase: number;
-  readonly sourceKind: 'prop' | 'lava';
+  readonly sourceKind: 'prop' | 'lava' | 'custom';
 }
 
 export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, LightingSettings> = {
@@ -353,6 +368,11 @@ export class LightingManager {
   private readonly lightsRoot: Container3D;
   private readonly managedLights: ManagedPointLight[] = [];
   private readonly darknessMeshes: Mesh3D[] = [];
+  private readonly gizmoMeshes: Mesh3D[] = [];
+  private customLights: CustomPointLight[] = [];
+  private nextCustomLightId = 1;
+  private editorGizmosEnabled = false;
+  private selectedCustomLightId: string | null = null;
 
   settings: LightingSettings = createDefaultLightingSettings('daylight');
   private mapWidth = 32;
@@ -361,6 +381,7 @@ export class LightingManager {
 
   private activePropLightCount = 0;
   private activeLavaLightCount = 0;
+  private activeCustomLightCount = 0;
 
   onMoodTintChange?: (tintHex: number) => void;
 
@@ -377,8 +398,138 @@ export class LightingManager {
     return this.activeLavaLightCount;
   }
 
+  get customLightCount(): number {
+    return this.activeCustomLightCount;
+  }
+
   get totalLightCount(): number {
     return this.managedLights.length;
+  }
+
+  setEditorGizmosEnabled(enabled: boolean): void {
+    this.editorGizmosEnabled = enabled;
+  }
+
+  setSelectedCustomLightId(id: string | null): void {
+    this.selectedCustomLightId = id;
+  }
+
+  getCustomLights(layer?: MapLayer): readonly CustomPointLight[] {
+    if (!layer) return this.customLights;
+    return this.customLights.filter((l) => l.layer === layer);
+  }
+
+  getCustomLightById(id: string): CustomPointLight | null {
+    return this.customLights.find((l) => l.id === id) ?? null;
+  }
+
+  addCustomLight(input: Omit<CustomPointLight, 'id'> & { id?: string }): CustomPointLight {
+    const id = input.id?.trim() || `light_${this.nextCustomLightId++}`;
+    const color = /^#[0-9a-fA-F]{6}$/.test(input.color.trim()) ? input.color.trim().toLowerCase() : '#ff9442';
+    const light: CustomPointLight = {
+      id,
+      name: input.name.trim() || `Luz ${this.customLights.length + 1}`,
+      layer: input.layer,
+      tileX: input.tileX,
+      tileZ: input.tileZ,
+      elevationFeet: Math.max(-20, Math.min(100, input.elevationFeet)),
+      color,
+      intensity: Math.max(1, Math.min(40, input.intensity)),
+      brightFeet: Math.max(0, Math.min(300, Math.round(input.brightFeet))),
+      dimFeet: Math.max(0, Math.min(300, Math.round(input.dimFeet))),
+      flicker: input.flicker,
+    };
+    this.customLights.push(light);
+    return light;
+  }
+
+  updateCustomLight(id: string, patch: Partial<Omit<CustomPointLight, 'id'>>): CustomPointLight | null {
+    const light = this.customLights.find((l) => l.id === id);
+    if (!light) return null;
+    if (patch.name !== undefined) light.name = patch.name.trim() || light.name;
+    if (patch.layer !== undefined) light.layer = patch.layer;
+    if (patch.tileX !== undefined && Number.isFinite(patch.tileX)) light.tileX = patch.tileX;
+    if (patch.tileZ !== undefined && Number.isFinite(patch.tileZ)) light.tileZ = patch.tileZ;
+    if (patch.elevationFeet !== undefined && Number.isFinite(patch.elevationFeet)) {
+      light.elevationFeet = Math.max(-20, Math.min(100, patch.elevationFeet));
+    }
+    if (patch.color !== undefined && /^#[0-9a-fA-F]{6}$/.test(patch.color.trim())) {
+      light.color = patch.color.trim().toLowerCase();
+    }
+    if (patch.intensity !== undefined && Number.isFinite(patch.intensity)) {
+      light.intensity = Math.max(1, Math.min(40, patch.intensity));
+    }
+    if (patch.brightFeet !== undefined && Number.isFinite(patch.brightFeet)) {
+      light.brightFeet = Math.max(0, Math.min(300, Math.round(patch.brightFeet)));
+    }
+    if (patch.dimFeet !== undefined && Number.isFinite(patch.dimFeet)) {
+      light.dimFeet = Math.max(0, Math.min(300, Math.round(patch.dimFeet)));
+    }
+    if (patch.flicker !== undefined) light.flicker = patch.flicker;
+    return light;
+  }
+
+  removeCustomLight(id: string): boolean {
+    const idx = this.customLights.findIndex((l) => l.id === id);
+    if (idx < 0) return false;
+    this.customLights.splice(idx, 1);
+    if (this.selectedCustomLightId === id) {
+      this.selectedCustomLightId = null;
+    }
+    return true;
+  }
+
+  clearCustomLights(): void {
+    this.customLights = [];
+    this.selectedCustomLightId = null;
+  }
+
+  loadCustomLights(lights: readonly SerializedPointLight[]): void {
+    this.customLights = lights.map((l, idx) => ({
+      id: l.id || `light_${idx + 1}`,
+      name: l.name || `Luz ${idx + 1}`,
+      layer: l.layer === 'interior' ? 'interior' : 'surface',
+      tileX: l.tileX,
+      tileZ: l.tileZ,
+      elevationFeet: l.elevationFeet,
+      color: /^#[0-9a-fA-F]{6}$/.test(l.color) ? l.color.toLowerCase() : '#ff9442',
+      intensity: l.intensity,
+      brightFeet: l.brightFeet,
+      dimFeet: l.dimFeet,
+      flicker: l.flicker,
+    }));
+    this.nextCustomLightId = this.customLights.length + 1;
+    this.selectedCustomLightId = null;
+  }
+
+  serializeCustomLights(): SerializedPointLight[] {
+    return this.customLights.map((l) => ({
+      id: l.id,
+      name: l.name,
+      ...(l.layer === 'interior' ? { layer: 'interior' as const } : {}),
+      tileX: l.tileX,
+      tileZ: l.tileZ,
+      elevationFeet: l.elevationFeet,
+      color: l.color,
+      intensity: l.intensity,
+      brightFeet: l.brightFeet,
+      dimFeet: l.dimFeet,
+      flicker: l.flicker,
+    }));
+  }
+
+  pickCustomLight(tileX: number, tileZ: number, layer: MapLayer, maxTileDist = 0.85): CustomPointLight | null {
+    let best: CustomPointLight | null = null;
+    let bestDist = maxTileDist;
+    for (const l of this.customLights) {
+      if (l.layer !== layer) continue;
+      const d = Math.hypot(l.tileX - tileX, l.tileZ - tileZ);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = l;
+      }
+    }
+    return best;
   }
 
   setMapBounds(width: number, length: number): void {
@@ -465,7 +616,7 @@ export class LightingManager {
     this.onMoodTintChange?.(computeUnlitMoodTintHex(s));
   }
 
-  /** Rebuilds dynamic PointLight emitters from runtime lights, active placed light props, and lava terrain tiles. */
+  /** Rebuilds dynamic PointLight emitters from runtime lights, standalone custom lights, active placed light props, and lava terrain tiles. */
   syncLightSources(
     grid: TerrainGrid,
     placedAssets: readonly PlacedAsset[],
@@ -473,6 +624,7 @@ export class LightingManager {
     options?: {
       readonly layer?: MapLayer;
       readonly runtimeLights?: readonly ResolvedLightSource[];
+      readonly propLightOverrides?: PropLightOverrides;
       readonly showDarknessSpheres?: boolean;
     },
   ): void {
@@ -488,8 +640,16 @@ export class LightingManager {
       mesh.destroy();
     }
     this.darknessMeshes.length = 0;
+    for (const mesh of this.gizmoMeshes) {
+      this.lightsRoot.removeChild(mesh);
+      mesh.geometry.destroy(true);
+      mesh.material.destroy();
+      mesh.destroy();
+    }
+    this.gizmoMeshes.length = 0;
     this.activePropLightCount = 0;
     this.activeLavaLightCount = 0;
+    this.activeCustomLightCount = 0;
 
     const targetLayer: MapLayer = options?.layer ?? 'surface';
 
@@ -548,7 +708,85 @@ export class LightingManager {
       this.activePropLightCount++;
     }
 
-    // 2. Add dynamic PointLights for active placed light-emitting props (skipping off/removed overrides)
+    // 2. Standalone authored point lights (no 3D prop object required)
+    for (let lightIndex = 0; lightIndex < this.customLights.length; lightIndex++) {
+      const cl = this.customLights[lightIndex]!;
+      if (cl.layer !== targetLayer) continue;
+      const overrideState = options?.propLightOverrides?.[standaloneLightId(lightIndex, cl.id)];
+      if (overrideState === 'off' || overrideState === 'removed') continue;
+
+      const groundY = grid.sampleHeightAtTileCoord(cl.tileX, cl.tileZ) * METERS_PER_HEIGHT_UNIT + layerOffsetY;
+      const wx = cl.tileX * TILE_SIZE_METERS;
+      const wz = cl.tileZ * TILE_SIZE_METERS;
+      const wy = groundY + cl.elevationFeet * METERS_PER_FOOT;
+      const colorHex = hexStringToNumber(cl.color, 0xff9442);
+
+      if (this.managedLights.length < MAX_ACTIVE_POINT_LIGHTS) {
+        const rangeMeters = Math.max(1.5, (cl.brightFeet + cl.dimFeet) * METERS_PER_FOOT);
+        const light = new PointLight({
+          color: colorHex,
+          intensity: cl.intensity,
+          range: rangeMeters,
+          radius: 0.3,
+          label: `custom_light_${cl.id}`,
+        });
+        light.position.set(wx, wy, wz);
+        this.lightsRoot.addChild(light);
+
+        this.managedLights.push({
+          light,
+          baseIntensity: cl.intensity,
+          baseRange: rangeMeters,
+          flickerAmount: cl.flicker ? 0.14 : 0,
+          phase: stablePhase(cl.id, 'custom'),
+          sourceKind: 'custom',
+        });
+        this.activeCustomLightCount++;
+      }
+
+      if (this.editorGizmosEnabled) {
+        const isSelected = cl.id === this.selectedCustomLightId;
+        const bulbGeo = new SphereGeometry({ radius: isSelected ? 0.24 : 0.16, widthSegments: 14, heightSegments: 10 });
+        const bulbMat = new FlatMaterial({
+          baseColor: colorHex,
+          alphaMode: 'blend',
+          alpha: isSelected ? 0.96 : 0.84,
+          doubleSided: true,
+        });
+        const bulbMesh = new Mesh3D({
+          geometry: bulbGeo,
+          material: bulbMat,
+          castShadow: false,
+          receiveShadow: false,
+          label: `custom_light_gizmo_${cl.id}`,
+        });
+        bulbMesh.position.set(wx, wy, wz);
+        this.lightsRoot.addChild(bulbMesh);
+        this.gizmoMeshes.push(bulbMesh);
+
+        if (isSelected) {
+          const haloGeo = new SphereGeometry({ radius: 0.36, widthSegments: 14, heightSegments: 10 });
+          const haloMat = new FlatMaterial({
+            baseColor: 0xffffff,
+            alphaMode: 'blend',
+            alpha: 0.28,
+            doubleSided: true,
+          });
+          const haloMesh = new Mesh3D({
+            geometry: haloGeo,
+            material: haloMat,
+            castShadow: false,
+            receiveShadow: false,
+            label: `custom_light_halo_${cl.id}`,
+          });
+          haloMesh.position.set(wx, wy, wz);
+          this.lightsRoot.addChild(haloMesh);
+          this.gizmoMeshes.push(haloMesh);
+        }
+      }
+    }
+
+    // 3. Add dynamic PointLights for active placed light-emitting props (skipping off/removed overrides)
     for (const p of placedAssets) {
       if (this.managedLights.length >= MAX_ACTIVE_POINT_LIGHTS) break;
       if (p.propLightState === 'off' || p.propLightState === 'removed') continue;
@@ -568,7 +806,7 @@ export class LightingManager {
       const wy = groundY + extraY + profile.heightMeters * Math.max(0.5, p.scaleY);
 
       const light = new PointLight({
-        color: profile.color,
+        color: p.lightColor ? hexStringToNumber(p.lightColor, profile.color) : profile.color,
         intensity: profile.baseIntensity * avgScale,
         range: profile.rangeMeters * Math.max(0.7, avgScale),
         radius: profile.radiusMeters,
@@ -665,8 +903,16 @@ export class LightingManager {
       mesh.destroy();
     }
     this.darknessMeshes.length = 0;
+    for (const mesh of this.gizmoMeshes) {
+      this.lightsRoot.removeChild(mesh);
+      mesh.geometry.destroy(true);
+      mesh.material.destroy();
+      mesh.destroy();
+    }
+    this.gizmoMeshes.length = 0;
     this.activePropLightCount = 0;
     this.activeLavaLightCount = 0;
+    this.activeCustomLightCount = 0;
     this.onMoodTintChange = undefined;
   }
 }

@@ -25,6 +25,16 @@ export function propLightId(propIndex: number, key: string): string {
   return `prop:${propIndex}:${key}`.slice(0, 120);
 }
 
+export function standaloneLightId(lightIndex: number, id: string): string {
+  return `light:${lightIndex}:${id}`.slice(0, 120);
+}
+
+function validHexColor(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
 interface PropLightProfile {
   name: string;
   brightFeet: number;
@@ -73,6 +83,7 @@ export function extractPropLightsFrom3dMapDocument(raw: unknown): ExtractedPropL
     const y = typeof p['tileZ'] === 'number' && Number.isFinite(p['tileZ']) ? p['tileZ'] : 0;
     const yOffset = typeof p['yOffsetFeet'] === 'number' && Number.isFinite(p['yOffsetFeet']) ? p['yOffsetFeet'] : 0;
     const layer: MapLayer = p['layer'] === 'interior' ? 'interior' : 'surface';
+    const customColor = validHexColor(p['lightColor']);
 
     out.push({
       id: propLightId(propIndex, p['key']),
@@ -85,8 +96,47 @@ export function extractPropLightsFrom3dMapDocument(raw: unknown): ExtractedPropL
       elevationFeet: profile.elevationFeet + yOffset,
       brightFeet: profile.brightFeet,
       dimFeet: profile.dimFeet,
-      color: profile.color,
+      color: customColor ?? profile.color,
       flicker: profile.flicker,
+    });
+  }
+
+  // Fontes de luz independentes (sem objeto/prop 3D associado) criadas no editor 3D.
+  const lightsRaw = Array.isArray(doc['lights']) ? doc['lights'] : [];
+  for (let lightIndex = 0; lightIndex < lightsRaw.length; lightIndex++) {
+    const item: unknown = lightsRaw[lightIndex];
+    if (!item || typeof item !== 'object') continue;
+    const lt = item as Record<string, unknown>;
+    const rawId = typeof lt['id'] === 'string' && lt['id'].trim().length > 0 ? lt['id'].trim() : `light_${lightIndex + 1}`;
+    const name = typeof lt['name'] === 'string' && lt['name'].trim().length > 0 ? lt['name'].trim() : `Luz ${lightIndex + 1}`;
+    const x = typeof lt['tileX'] === 'number' && Number.isFinite(lt['tileX']) ? lt['tileX'] : 0;
+    const y = typeof lt['tileZ'] === 'number' && Number.isFinite(lt['tileZ']) ? lt['tileZ'] : 0;
+    const layer: MapLayer = lt['layer'] === 'interior' ? 'interior' : 'surface';
+    const elevationFeet = typeof lt['elevationFeet'] === 'number' && Number.isFinite(lt['elevationFeet']) ? lt['elevationFeet'] : 6;
+    const brightFeet =
+      typeof lt['brightFeet'] === 'number' && Number.isFinite(lt['brightFeet'])
+        ? Math.max(0, Math.min(300, Math.round(lt['brightFeet'])))
+        : 20;
+    const dimFeet =
+      typeof lt['dimFeet'] === 'number' && Number.isFinite(lt['dimFeet'])
+        ? Math.max(0, Math.min(300, Math.round(lt['dimFeet'])))
+        : 20;
+    const color = validHexColor(lt['color']) ?? '#ff9442';
+    const flicker = typeof lt['flicker'] === 'boolean' ? lt['flicker'] : false;
+
+    out.push({
+      id: standaloneLightId(lightIndex, rawId),
+      propIndex: -1,
+      key: 'standalone_light',
+      name,
+      x,
+      y,
+      layer,
+      elevationFeet,
+      brightFeet,
+      dimFeet,
+      color,
+      flicker,
     });
   }
   return out;

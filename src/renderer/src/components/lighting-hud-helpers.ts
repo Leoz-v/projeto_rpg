@@ -58,6 +58,47 @@ export function buildLightInputFromPreset(
   };
 }
 
+export interface CustomLightOptions {
+  readonly name: string;
+  readonly color: string;
+  readonly brightFeet: number;
+  readonly dimFeet: number;
+  readonly flicker: boolean;
+}
+
+export const LIGHT_COLOR_SWATCHES: readonly { readonly label: string; readonly hex: string }[] = [
+  { label: 'Tocha', hex: '#ff9442' },
+  { label: 'Quente', hex: '#ffd28a' },
+  { label: 'Branca', hex: '#fff8e8' },
+  { label: 'Gelo', hex: '#6ec6ff' },
+  { label: 'Arcana', hex: '#b76eff' },
+  { label: 'Esmeralda', hex: '#4dff9e' },
+  { label: 'Carmesim', hex: '#ff3d4e' },
+];
+
+/** Constrói um `NewMapLightSource` personalizado (luz livre sem objeto ou presa a token). */
+export function buildCustomLightInput(options: CustomLightOptions, attach: LightAttachment): NewMapLightSource {
+  const color = /^#[0-9a-fA-F]{6}$/.test(options.color.trim()) ? options.color.trim().toLowerCase() : '#ff9442';
+  const brightFeet = Math.max(0, Math.min(300, Math.round(options.brightFeet)));
+  const dimFeet = Math.max(0, Math.min(300, Math.round(options.dimFeet)));
+  return {
+    name: options.name.trim().slice(0, 80) || 'Luz',
+    kind: 'light',
+    enabled: true,
+    brightFeet,
+    dimFeet,
+    darknessFeet: 0,
+    spellLevel: null,
+    angleDeg: 360,
+    directionDeg: 0,
+    color,
+    flicker: options.flicker,
+    layer: 'surface',
+    elevationFeet: 5,
+    attach,
+  };
+}
+
 /** Resume o `VisionProfile` calculado pela ficha em linhas legíveis em pt-BR. */
 export function formatVisionSummary(profile: VisionProfile): string[] {
   if (profile.blinded) {

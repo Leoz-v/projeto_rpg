@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createGridFromTemplate,
+  parseMapDocument,
   sanitizeMapId,
   serializeMapDocument,
   type VttMapDocument,
@@ -142,5 +143,68 @@ describe('mapStorage save targets & in-place saving', () => {
     expect(result.id).toBe('custom_slot');
     expect(result.locationLabel).toBe('maps/custom_slot.vttmap.json');
     expect(result.saveTarget).toEqual({ kind: 'storage', id: 'custom_slot', storage: 'disk' });
+  });
+
+  it('round-trips standalone lights and custom prop lightColor in VttMapDocument', () => {
+    const grid = createGridFromTemplate({
+      name: 'Lit Hall',
+      width: 16,
+      length: 16,
+      template: 'flat',
+      baseUnderlayId: 1,
+      baseElevationFeet: 0,
+      includeStarterProps: false,
+    });
+    const doc = serializeMapDocument({
+      id: 'lit-hall',
+      name: 'Lit Hall',
+      grid,
+      props: [
+        {
+          key: 'greyvein.standing_torch',
+          tileX: 4,
+          tileZ: 5,
+          rotationDegrees: 0,
+          scalePolicy: 'auto_dnd',
+          scaleX: 1,
+          scaleY: 1,
+          scaleZ: 1,
+          yOffsetFeet: 0,
+          lightColor: '#6ec6ff',
+        },
+      ],
+      lights: [
+        {
+          id: 'light_1',
+          name: 'Arcane Crystal',
+          tileX: 8.5,
+          tileZ: 8.5,
+          elevationFeet: 7,
+          color: '#b76eff',
+          intensity: 16,
+          brightFeet: 25,
+          dimFeet: 20,
+          flicker: false,
+        },
+      ],
+      shadingMode: 'pbr_shadows',
+      showGrid: true,
+    });
+
+    const parsed = parseMapDocument(JSON.parse(JSON.stringify(doc)));
+    expect(parsed.props[0]?.lightColor).toBe('#6ec6ff');
+    expect(parsed.lights).toHaveLength(1);
+    expect(parsed.lights?.[0]).toEqual({
+      id: 'light_1',
+      name: 'Arcane Crystal',
+      tileX: 8.5,
+      tileZ: 8.5,
+      elevationFeet: 7,
+      color: '#b76eff',
+      intensity: 16,
+      brightFeet: 25,
+      dimFeet: 20,
+      flicker: false,
+    });
   });
 });
