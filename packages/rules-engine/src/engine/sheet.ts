@@ -21,7 +21,7 @@ import { scrollOf, scrollReading } from './scrolls';
 import type { AttackRider, SheetRiderOption } from './attack-riders';
 import { addDice } from './spells';
 import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './feature-uses';
-import { resolveDamageReactions } from './damage-reactions';
+import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
 import { type MagicPart, resolveInventory } from './items';
@@ -1072,6 +1072,10 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
         ]),
       ).values(),
     ],
+    rollReactions: resolveRollReactions(
+      effectsOf('roll_reaction').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
+      scaleLevel,
+    ),
     damageReactions: resolveDamageReactions(
       effectsOf('damage_reaction').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       bonusValue,

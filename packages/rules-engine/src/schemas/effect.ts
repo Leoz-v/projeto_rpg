@@ -744,6 +744,25 @@ const ZeroHpSchema = z.strictObject({
 });
 export type ZeroHp = z.infer<typeof ZeroHpSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema, ZeroHpSchema]);
+/**
+ * Uso na rolagem de outra criatura (3.40, nota 0090), depois de vê-la no chat:
+ * rola os dados e subtrai (`subtract`: Cutting Words) ou soma ou subtrai, à
+ * escolha (`choose`: Improve Fate), no d20 (`attack`, `check`, `save`) ou no
+ * dano (`damage`). `reaction`: gasta a Reação.
+ */
+const RollReactionSchema = z.strictObject({
+  type: z.literal('roll_reaction'),
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  resource: IdSchema,
+  dice: LevelDiceSchema,
+  apply: z.enum(['subtract', 'choose']),
+  rolls: z.array(z.enum(['attack', 'check', 'save', 'damage'])).min(1),
+  reaction: z.literal(true).optional(),
+  ...common,
+});
+export type RollReaction = z.infer<typeof RollReactionSchema>;
+
+export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema, ZeroHpSchema, RollReactionSchema]);
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectType = Effect['type'];

@@ -184,18 +184,18 @@ describe('HostSession: damage reactions (note 0088)', () => {
     expect(t.session.state.proposals[proposal.id]?.amount).toBe(9);
   });
 
-  it('the owner sees the proposals against the character, unless the roll was secret', () => {
+  it('players see the proposals whose roll they see; the secret ones only the GM (notes 0088 and 0090)', () => {
     const t = table([UNCANNY]);
     const shown = t.hit(6);
     const secret = t.hit(6, 'gm');
     expect(Object.keys(t.session.viewFor(BRUNO.playerId).proposals)).toEqual([shown.id]);
-    expect(t.session.viewFor(CARLA.playerId).proposals).toEqual({});
+    expect(Object.keys(t.session.viewFor(CARLA.playerId).proposals)).toEqual([shown.id]);
     expect(Object.keys(t.session.snapshotFor(BRUNO.playerId).state.proposals)).toEqual([shown.id]);
     expect(Object.keys(t.session.viewFor(GM.playerId).proposals)).toEqual([shown.id, secret.id]);
     // O patch da reação chega ao dono; o da aplicação da secreta, não.
     const reacted = t.react(shown.id, 'uncanny_dodge');
     expect(reacted.change && t.session.patchFor(reacted.change, BRUNO.playerId).ops.some((op) => op.path === `/proposals/${shown.id}`)).toBe(true);
-    expect(reacted.change && t.session.patchFor(reacted.change, CARLA.playerId).ops.some((op) => op.path.startsWith('/proposals/'))).toBe(false);
+    expect(reacted.change && t.session.patchFor(reacted.change, CARLA.playerId).ops.some((op) => op.path === `/proposals/${shown.id}`)).toBe(true);
     const hidden = t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: secret.id } });
     expect(hidden.change && t.session.patchFor(hidden.change, BRUNO.playerId).ops.some((op) => op.path.startsWith('/proposals/'))).toBe(false);
     const removed = t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: shown.id } });

@@ -27,6 +27,7 @@ import { addLight, configureLighting, removeLight, removeTokenLights, setMapProp
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
 import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
+import { reactToRoll } from './roll-reactions';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -375,6 +376,8 @@ export class HostSession extends SessionContext {
         return reactToDamage(this, playerId, role, intent.data);
       case 'zero_hp.resolve':
         return resolveZeroHp(this, playerId, role, intent.data);
+      case 'roll.react':
+        return reactToRoll(this, playerId, role, intent.data);
       case 'hp.change':
         return changeHp(this, playerId, role, intent.data);
       case 'condition.add':

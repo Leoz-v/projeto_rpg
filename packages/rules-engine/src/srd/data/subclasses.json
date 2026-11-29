@@ -515,7 +515,47 @@
             "feature": {
               "id": "cutting_words",
               "name": "Cutting Words",
-              "description": "When a creature that you can see within 60 feet of yourself makes a damage roll or succeeds on an ability check or attack roll, you can take a Reaction to expend one use of your Bardic Inspiration; roll your Bardic Inspiration die, and subtract the number rolled from the creature's roll, reducing the damage or potentially turning the success into a failure."
+              "description": "When a creature that you can see within 60 feet of yourself makes a damage roll or succeeds on an ability check or attack roll, you can take a Reaction to expend one use of your Bardic Inspiration; roll your Bardic Inspiration die, and subtract the number rolled from the creature's roll, reducing the damage or potentially turning the success into a failure.",
+              "effects": [
+                {
+                  "type": "roll_reaction",
+                  "id": "cutting_words",
+                  "name": "Cutting Words",
+                  "resource": "bardic_inspiration",
+                  "dice": {
+                    "byLevel": [
+                      "1d6",
+                      "1d6",
+                      "1d6",
+                      "1d6",
+                      "1d8",
+                      "1d8",
+                      "1d8",
+                      "1d8",
+                      "1d8",
+                      "1d10",
+                      "1d10",
+                      "1d10",
+                      "1d10",
+                      "1d10",
+                      "1d12",
+                      "1d12",
+                      "1d12",
+                      "1d12",
+                      "1d12",
+                      "1d12"
+                    ]
+                  },
+                  "apply": "subtract",
+                  "rolls": [
+                    "attack",
+                    "check",
+                    "damage"
+                  ],
+                  "reaction": true,
+                  "note": "Uma criatura que você vê a até 60 ft; no ataque e no teste, só depois de um sucesso."
+                }
+              ]
             }
           }
         ]

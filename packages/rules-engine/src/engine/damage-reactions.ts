@@ -1,5 +1,5 @@
 import type { DamageType } from '../schemas/common';
-import type { BonusValue, DamageReaction } from '../schemas/effect';
+import type { BonusValue, DamageReaction, RollReaction } from '../schemas/effect';
 import type { AppliedDamage } from './damage';
 import { type DiceRoll, type Rng, rollDice } from './dice';
 import { DAMAGE_NAME } from './names';
@@ -132,4 +132,57 @@ export function applyDamageReaction(amount: number, parts: readonly DamagePart[]
   // A proposta pode ter outro total que a soma das partes (o mestre ajusta ao aplicar); o corte é o das partes.
   const after = Math.max(0, amount - (parts.reduce((sum, p) => sum + p.amount, 0) - resisted));
   return { before: amount, after, damageType: type, notes: [`Resistência a ${DAMAGE_NAME[type]}: ${amount} → ${after}`] };
+}
+
+/** Uso na rolagem de outra criatura (Cutting Words, Improve Fate; nota 0090), com o dado do nível. */
+export interface SheetRollReaction {
+  id: string;
+  name: string;
+  resourceId: string;
+  dice: string;
+  apply: 'subtract' | 'choose';
+  rolls: ('attack' | 'check' | 'save' | 'damage')[];
+  reaction: boolean;
+  note?: string | undefined;
+  source: SourceLabel;
+}
+
+/** Os usos na rolagem dos outros; o de mesmo id que vem depois substitui. `scaleLevel` dá o nível da escala da fonte. */
+export function resolveRollReactions(
+  effects: readonly { effect: RollReaction; classId?: string | undefined; source: SourceLabel }[],
+  scaleLevel: (classId: string | undefined) => number,
+): SheetRollReaction[] {
+  const found = new Map<string, SheetRollReaction>();
+  for (const { effect, classId, source } of effects) {
+    const dice = typeof effect.dice === 'string' ? effect.dice : (effect.dice.byLevel[Math.max(1, scaleLevel(classId)) - 1] ?? '0');
+    found.set(effect.id, {
+      id: effect.id,
+      name: effect.name,
+      resourceId: effect.resource,
+      dice,
+      apply: effect.apply,
+      rolls: [...effect.rolls],
+      reaction: effect.reaction === true,
+      ...(effect.note !== undefined ? { note: effect.note } : {}),
+      source,
+    });
+  }
+  return [...found.values()];
+}
+
+/**
+ * Tira `value` de uma rolagem de dano já passada pelas defesas do alvo: o
+ * corte vai na maior parte que ainda tem dano, pela metade se o alvo resiste
+ * ao tipo e em dobro se é vulnerável (a ordem do SRD: o dado sai antes das
+ * defesas). Devolve o total e as partes novas.
+ */
+export function reduceDamage(amount: number, parts: readonly DamagePart[], value: number): { total: number; parts: DamagePart[] } {
+  const cut = Math.max(0, value);
+  const index = parts.reduce((best, p, i) => (p.amount > (parts[best]?.amount ?? -1) ? i : best), -1);
+  const part = index >= 0 ? parts[index] : undefined;
+  if (!part || part.amount === 0) return { total: Math.max(0, amount - cut), parts: [...parts] };
+  const scaled = part.resisted ? Math.floor(cut / 2) : part.vulnerable ? cut * 2 : cut;
+  const after = Math.max(0, part.amount - scaled);
+  const next = parts.map((p, i) => (i === index ? { ...p, amount: after } : p));
+  return { total: Math.max(0, amount - (part.amount - after)), parts: next };
 }

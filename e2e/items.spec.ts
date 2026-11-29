@@ -279,3 +279,24 @@ test('Relentless Endurance: the player drops to 0 HP and chooses to stay at 1 HP
   await expect.poll(async () => (await stateOf(gm)).characters[orc]?.hp.damage).toBe(49);
   expect((await stateOf(player)).pendingZeroHp).toEqual({});
 });
+
+test('Cutting Words: the Bard cuts the damage of an enemy roll from the chat, before the GM applies', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Caverna');
+  const bard = await createCharacter(player, 'halfling-bard-6', 'Lia');
+  const mapId = (await stateOf(gm)).activeMapId ?? '';
+  await send(gm, { kind: 'token.create', data: { mapId, name: 'Lia', position: { x: 100, y: 0 }, size: 'small', characterId: bard } });
+  const lia = Object.values((await stateOf(gm)).tokens).find((t) => t.name === 'Lia')?.id ?? '';
+  // CD 30: falha certa; 4d6 de Fogo.
+  await send(gm, {
+    kind: 'save.force',
+    data: { source: { custom: { name: 'Bafo', ability: 'dex', dc: 30, damage: [{ dice: '4d6', type: 'fire' }], onSuccess: 'none' } }, targetTokenIds: [lia], visibility: 'public' },
+  });
+  await expect.poll(async () => Object.keys((await stateOf(player)).proposals).length).toBe(1);
+  const before = Object.values((await stateOf(gm)).proposals)[0]?.amount ?? 0;
+  await chat(player).getByRole('button', { name: 'Cutting Words: −1d8 no dano' }).click();
+  await expect(chat(gm)).toContainText('Cutting Words');
+  await expect.poll(async () => (await stateOf(gm)).characters[bard]?.resourcesSpent['bardic_inspiration']).toBe(1);
+  const after = Object.values((await stateOf(gm)).proposals)[0]?.amount ?? 0;
+  expect(after).toBeLessThan(before);
+  await expect(chat(player).getByRole('button', { name: /Cutting Words/ })).toHaveCount(0);
+});

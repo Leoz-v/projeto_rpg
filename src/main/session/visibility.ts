@@ -137,7 +137,8 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     entry.kind === 'attack_roll' ||
     entry.kind === 'save_roll' ||
     entry.kind === 'mastery_damage' ||
-    entry.kind === 'inspiration_roll'
+    entry.kind === 'inspiration_roll' ||
+    entry.kind === 'roll_reaction'
       ? entry.visibility === 'gm'
       : false;
   if (viewer.role === 'gm' || !secret || entry.authorId === viewer.playerId) return entry;
@@ -308,13 +309,13 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
 const PROPOSAL_PATH = /^\/proposals\/([^/]+)$/;
 
 /**
- * O jogador vê a proposta de dano contra um personagem dele, se vê a rolagem
- * que a gerou (nota 0088). Sem o estado anterior, uma remoção não passa.
+ * O jogador vê a proposta de dano se vê a rolagem que a gerou: o dono do
+ * alvo, para as reações ao dano (nota 0088), e os outros, para os usos na
+ * rolagem dos outros (nota 0090). Sem o estado anterior, uma remoção não passa.
  */
 export function proposalVisible(state: SessionState, proposal: DamageProposal, viewer: Viewer): boolean {
   if (viewer.role === 'gm') return true;
-  const characterId = state.tokens[proposal.targetTokenId]?.characterId;
-  if (characterId === null || characterId === undefined || state.characters[characterId]?.ownerId !== viewer.playerId) return false;
+  if (state.tokens[proposal.targetTokenId]?.hidden === true) return false;
   const source = state.chat.find((e) => e.id === proposal.entryId);
   return source !== undefined && redactEntry(source, viewer, state.tokens).kind !== 'hidden_roll';
 }

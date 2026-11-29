@@ -346,6 +346,15 @@ describe('SessionState', () => {
     expect(ok(IntentSchema, { kind: 'zero_hp.resolve', data: { pendingId: ID, featureId: 'relentless_endurance' } })).toBe(true);
   });
 
+  it('uses on the rolls of others: the intent and the entry (note 0090)', () => {
+    expect(ok(IntentSchema, { kind: 'roll.react', data: { characterId: HERO, featureId: 'cutting_words', entryId: ID, part: 'roll' } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'roll.react', data: { characterId: HERO, featureId: 'improve_fate', entryId: ID, part: 'roll', sign: 'bonus' } })).toBe(true);
+    expect(ok(IntentSchema, { kind: 'roll.react', data: { characterId: HERO, featureId: 'x', entryId: ID, part: 'save' } })).toBe(false);
+    const entry = { kind: 'roll_reaction', id: ID, at: 0, authorId: GM, entryOf: ID, part: 'damage', characterId: HERO, characterName: 'Lia', featureName: 'Cutting Words', visibility: 'public', dice: '1d8', rolled: [5], value: -5, before: 9, after: 4, notes: [] };
+    expect(ok(SessionStateSchema, { ...state, chat: [entry] })).toBe(true);
+    expect(ok(SessionStateSchema, { ...state, chat: [{ ...entry, visibility: undefined }] })).toBe(false);
+  });
+
   it('keeps hidden rolls without formula or result', () => {
     expect(ok(SessionStateSchema, { ...state, chat: [{ kind: 'hidden_roll', id: ID, at: 0, authorId: GM, total: 9 }] })).toBe(false);
   });
