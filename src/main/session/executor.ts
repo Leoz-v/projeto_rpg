@@ -231,7 +231,7 @@ export class HostSession extends SessionContext {
         this.requireGm(role);
         return dawn(this, playerId);
       case 'item.use':
-        return useItem(this, playerId, role, intent.data);
+        return [...useItem(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
       case 'adjustment.add':
         this.requireGm(role);
         return addAdjustment(this, playerId, role, intent.data);

@@ -27,6 +27,13 @@ const setSpent = (c: Charged, spent: number): PatchOp => ({ op: c.entry.chargesS
 const chargesEntry = (ctx: SessionContext, playerId: string, c: Charged, change: Pick<Extract<ChatEntry, { kind: 'item_charges' }>, 'event' | 'amount' | 'available'> & { d20?: number; notes?: string[] }): PatchOp =>
   ctx.appendChat({ kind: 'item_charges', ...ctx.entryBase(playerId), characterId: c.character.id, characterName: c.character.name, itemName: c.name, max: c.charged.max, notes: [], ...change });
 
+/** As cargas que o uso de um item gasta (Mace of Terror; nota 0102), com o registro no chat. */
+export function spendUseCharges(ctx: SessionContext, playerId: string, character: SessionCharacter, instanceId: string, amount: number): PatchOp[] {
+  const c = chargedEntry(ctx, character, instanceId);
+  const spent = spendCharges(ctx, playerId, c, amount);
+  return [chargesEntry(ctx, playerId, c, { event: 'spent', amount, available: spent.left }), ...spent.ops];
+}
+
 /** Gasta cargas; na última, o Host rola o d20 do item, que pode destruí-lo. */
 function spendCharges(ctx: SessionContext, playerId: string, c: Charged, amount: number): { ops: PatchOp[]; left: number } {
   const available = availableCharges(c.charged.max, c.entry);
@@ -123,19 +130,25 @@ export function itemSpellEntry(
  */
 export function castFromItem(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'item.cast'>): PatchOp[] {
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
-  const c = chargedEntry(ctx, character, data.instanceId);
-  const { item } = c.charged;
+  const { entry, index } = inventoryEntry(ctx, character, data.instanceId);
+  const item = ctx.deps.item(entry.itemId);
+  if (item?.kind !== 'magic_item') throw violation('Este item não conjura magias');
+  const charged = chargedItem(item);
+  // Um item sem cargas conjura só o que custa 0 (o Wind Fan; nota 0102).
+  const c: Charged | undefined = charged ? { character, entry, charged, path: toPointer('characters', character.id, 'inventory', 'items', String(index)), name: usedItemName(item, entry.variantId).slice(0, 100) } : undefined;
+  const itemName = usedItemName(item, entry.variantId).slice(0, 100);
   const known = item.casting?.spells.find((s) => s.spellId === data.spellId);
   const spell = ctx.deps.spell(data.spellId);
-  if (!known || !spell) throw violation(`${c.name} não conjura essa magia`);
+  if (!known || !spell) throw violation(`${itemName} não conjura essa magia`);
   ctx.requireCanCastNow(character);
   if (!sheet.spellcasting.canCast) throw violation(`${character.name} não pode conjurar vestindo armadura sem treinamento`);
-  const problems = itemMagicProblems(item, c.entry);
+  const problems = itemMagicProblems(item, entry);
   if (role !== 'gm' && problems[0] !== undefined) throw violation(problems[0]);
   const charges = data.charges ?? known.charges;
   if (!itemSpellCosts(known).includes(charges)) throw violation(`${spell.name} não custa ${charges} carga(s) neste item`);
 
-  const spent = spendCharges(ctx, playerId, c, charges);
+  if (!c && charges > 0) throw violation('Este item não tem cargas');
+  const spent = c ? spendCharges(ctx, playerId, c, charges) : { ops: [], left: 0 };
   const level = itemSpellLevel(known, spell.level, charges);
   const caster = itemCaster(item, sheet);
   return [
@@ -144,10 +157,10 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
       sheet,
       spell,
       level,
-      itemName: c.name,
+      itemName,
       caster,
       notes: [
-        `${c.name}: ${charges} carga(s), restam ${spent.left}/${c.charged.max}`,
+        ...(c ? [`${c.name}: ${charges} carga(s), restam ${spent.left}/${c.charged.max}`] : []),
         ...(known.note !== undefined ? [known.note] : []),
         ...problems.map((p) => `Permitido pelo mestre: ${p}`),
       ],

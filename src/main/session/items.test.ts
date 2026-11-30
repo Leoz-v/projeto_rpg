@@ -198,3 +198,42 @@ describe('HostSession: using items (note 0074)', () => {
     expect(t.session.state.tokens[t.target]?.conditions.active).toEqual([{ condition: 'incapacitated', fromSave: expect.any(String) as unknown }]);
   });
 });
+
+/** Itens com área (nota 0102): o gabarito do item propõe os alvos; as cargas do uso e as magias sem cargas. */
+describe('HostSession: items with an area (note 0102)', () => {
+  it('Horn of Blasting: the Cone from Thorin proposes the goblin; using the item with the template clears it', () => {
+    const t = table([1], { itemId: 'horn_of_blasting' });
+    const mapId = Object.keys(t.session.state.maps)[0] ?? '';
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'template.place', data: { mapId, at: { x: 10, y: 0.5 }, source: { characterId: t.id, instanceId } } }))).toBe(true);
+    const template = Object.values(t.session.state.templates)[0];
+    expect(template).toMatchObject({ label: 'Horn of Blasting', area: { shape: 'cone', length: 30 }, fromTokenId: t.thorin, targets: [t.target] });
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'item.use', data: { characterId: t.id, instanceId, self: false, targetTokenIds: [t.target], templateId: template?.id } }))).toBe(true);
+    expect(t.session.state.chat.findLast((e) => e.kind === 'save_roll')).toMatchObject({ dc: 15, onSuccess: 'half', conditions: ['deafened'] });
+    expect(t.session.state.templates).toEqual({});
+    expect(t.valid()).toBe(true);
+  });
+
+  it('Mace of Terror spends a charge per use, and refuses without charges', () => {
+    const t = table([1], { itemId: 'mace_of_terror' });
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    const terror = () => t.session.handle(ANA.playerId, { kind: 'item.use', data: { characterId: t.id, instanceId, self: false, targetTokenIds: [t.target] } });
+    for (let i = 0; i < 3; i++) expect(applied(terror())).toBe(true);
+    expect(t.character().inventory.items[0]?.chargesSpent).toBe(3);
+    expect(rejection(terror())).toBe('rule_violation');
+  });
+
+  it('the Wind Fan casts Gust of Wind without charges; the Necklace of Fireballs spends beads, one level per extra bead', () => {
+    const fan = table([1], { itemId: 'wind_fan' });
+    const fanId = fan.character().inventory.items[0]?.instanceId ?? '';
+    // O mestre passa por cima de equipar (nota 0075).
+    const cast = fan.session.handle(GM.playerId, { kind: 'item.cast', data: { characterId: fan.id, instanceId: fanId, spellId: 'gust_of_wind' } });
+    expect(applied(cast)).toBe(true);
+    expect(fan.session.state.chat.findLast((e) => e.kind === 'spell_cast')).toMatchObject({ spellName: 'Gust of Wind', notes: expect.arrayContaining([expect.stringMatching(/^Cada uso depois do primeiro/)]) as unknown });
+    const beads = table([1], { itemId: 'necklace_of_fireballs' });
+    const beadsId = beads.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(beads.session.handle(GM.playerId, { kind: 'item.cast', data: { characterId: beads.id, instanceId: beadsId, spellId: 'fireball', charges: 3 } }))).toBe(true);
+    expect(beads.session.state.chat.findLast((e) => e.kind === 'spell_cast')).toMatchObject({ spellName: 'Fireball', effect: { saveDc: 15, area: { shape: 'sphere', radius: 20 } } });
+    expect(beads.character().inventory.items[0]?.chargesSpent).toBe(3);
+  });
+});

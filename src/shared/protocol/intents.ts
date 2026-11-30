@@ -176,6 +176,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS),
       /** A opção à escolha (Potion of Resistance: o tipo). */
       option: z.int().min(0).max(MAX_SPELL_OPTIONS - 1).optional(),
+      /** O gabarito de onde vieram os alvos (nota 0102): sai depois. */
+      templateId: UuidSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -369,7 +371,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       mapId: UuidSchema,
       at: z.strictObject({ x: z.number().min(-1).max(1001), y: z.number().min(-1).max(1001) }),
       fromTokenId: UuidSchema.optional(),
-      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema })]).optional(),
+      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema })]).optional(),
       area: AreaSchema.optional(),
       label: LabelSchema.optional(),
     }),

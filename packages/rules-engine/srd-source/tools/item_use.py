@@ -10,11 +10,16 @@ TYPES = [("acid", "Ácido"), ("cold", "Frio"), ("fire", "Fogo"), ("force", "Ener
 PHYSICAL = ["bludgeoning", "piercing", "slashing"]
 
 
-def use(*parts, many=False, duration=None):
+def use(*parts, many=False, duration=None, area=None, charges=None):
     u = {"targets": "many"} if many else {}
     if duration:
         u["duration"] = duration
     u["parts"] = list(parts)
+    # A área para o gabarito no mapa e as cargas gastas por uso (nota 0102).
+    if area:
+        u["area"] = area
+    if charges:
+        u["charges"] = charges
     return u
 
 
@@ -38,10 +43,12 @@ def dmg(dice, type_):
     return {"dice": dice, "type": type_}
 
 
-def save(ability, dc, *damage, on_fail=(), only=(), exempt=()):
+def save(ability, dc, *damage, on_fail=(), only=(), exempt=(), half=False):
     p = {"kind": "save", "ability": ability, "dc": dc}
     if damage:
         p["damage"] = list(damage)
+    if half:
+        p["onSuccess"] = "half"
     if on_fail:
         p["onFailConditions"] = list(on_fail)
     if only:
@@ -126,6 +133,23 @@ MAGIC_USE = {
                                       "it has the Incapacitated condition"]),
     "bead_of_force": (use(save("dex", 15, dmg("5d4", "force")), many=True),
                       ["must succeed on a DC 15 Dexterity saving throw or take 5d4 Force damage"]),
+    # Itens com área (nota 0102): o gabarito no mapa propõe os alvos; "à sua escolha" fica para quem usa desmarcar.
+    "horn_of_blasting": (use(save("con", 15, dmg("5d8", "thunder"), on_fail=("deafened",), half=True), many=True, duration="Ensurdecido por 1 minuto",
+                             area={"shape": "cone", "length": 30}),
+                         ["blast in a 30-foot Cone", "DC 15 Constitution saving throw", "takes 5d8 Thunder damage and has the Deafened condition for 1 minute",
+                          "takes half as much damage only"]),
+    "mace_of_terror": (use(save("wis", 15, on_fail=("frightened",)), many=True, duration="1 minuto", area={"shape": "emanation", "radius": 30}, charges=1),
+                       ["expend 1 charge to release a wave of terror", "Each creature of your choice within 30 feet of you must succeed on a DC 15 Wisdom saving throw",
+                        "have the Frightened condition for 1 minute"]),
+    "pipes_of_haunting": (use(save("wis", 15, on_fail=("frightened",)), many=True, duration="1 minuto; repete a salvaguarda no fim de cada turno",
+                              area={"shape": "emanation", "radius": 30}, charges=1),
+                          ["expend 1 charge to create an eerie, spellbinding tune", "Each creature of your choice within 30 feet of you must succeed on a DC 15 Wisdom saving throw",
+                           "have the Frightened condition for 1 minute"]),
+    "rod_of_rulership": (use(save("wis", 15, on_fail=("charmed",)), many=True, duration="8 horas; uma vez até o amanhecer",
+                             area={"shape": "emanation", "radius": 120}),
+                         ["each creature of your choice that you can see within 120 feet", "DC 15 Wisdom saving throw or have the Charmed condition for 8 hours"]),
+    "javelin_of_lightning": (use(save("dex", 13, dmg("4d6", "lightning"), half=True), many=True, area={"shape": "line", "length": 120, "width": 5}),
+                             ["This bolt forms a 5-foot-wide Line between you and the target", "DC 13 Dexterity saving throw, taking 4d6 Lightning damage on a failed save or half as much damage on a successful one"]),
 }
 
 

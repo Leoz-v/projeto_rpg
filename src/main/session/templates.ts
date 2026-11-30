@@ -1,4 +1,4 @@
-import { type Area, footprintInArea, type Footprint, placeArea } from 'rules-engine';
+import { type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
 import { type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 
@@ -67,6 +67,16 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
         : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
     return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
   }
+  if (source && 'characterId' in source) {
+    // Um item do inventário com área no uso (Horn of Blasting; nota 0102).
+    const character = ctx.ownCharacter(playerId, role, source.characterId);
+    const entry = character.inventory.items.find((i) => i.instanceId === source.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const area = item && entry ? itemUse(item, entry.variantId)?.area : undefined;
+    if (!item || !area) throw violation('Item sem área de efeito');
+    const caster = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId);
+    return { area, label: item.name, lasting: false, caster };
+  }
   if (source) {
     const token = ctx.token(source.tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
@@ -78,8 +88,7 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
   return { area: data.area, label: data.label ?? 'Área', lasting: true };
 }
 
-const sameSource = (a: AreaTemplate['source'], b: AreaTemplate['source']): boolean =>
-  a !== undefined && b !== undefined && ('entryId' in a ? 'entryId' in b && a.entryId === b.entryId && a.part === b.part : 'tokenId' in b && a.tokenId === b.tokenId && a.actionId === b.actionId);
+const sameSource = (a: AreaTemplate['source'], b: AreaTemplate['source']): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
 export function removeTemplate(ctx: SessionContext, playerId: string, role: Role, templateId: string): PatchOp[] {
   const template = ctx.current.templates[templateId];

@@ -481,10 +481,10 @@ for n, h in enumerate(starts):
     if att is not None:
         item["attunement"] = att
         item["activation"] = "attuned"
-    cm = re.search(r"has (\d+) charges", description)
+    cm = re.search(r"ha(?:s|ve) (\d+) charges", description)
     if cm:
         charges = {"max": int(cm.group(1))}
-        rm = re.search(r"regains ([^.]*?) expended charges? (daily at dawn|at dawn|[^.]*)", description)
+        rm = re.search(r"regains? ([^.]*?) expended charges? (daily at dawn|at dawn|[^.]*)", description)
         if rm:
             charges["regain"] = f"{rm.group(1)} {rm.group(2)}".strip()
         item["charges"] = charges

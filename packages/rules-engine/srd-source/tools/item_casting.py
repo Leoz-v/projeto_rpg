@@ -76,6 +76,10 @@ CASTING = {
     "wand_of_magic_missiles": (None, False, [s("magic_missile", 1, upto=3, text="expend no more than 3 charges to cast Magic Missile")]),
     "wand_of_polymorph": (15, False, [s("polymorph", 1, text="expend 1 charge to cast Polymorph (save DC 15)")]),
     "wand_of_web": (13, False, [s("web", 1, text="expend 1 charge to cast Web (save DC 13)")]),
+    # Com área pela magia (nota 0102): o Wind Fan à vontade (o rasgo é com o mestre) e as contas do Necklace.
+    "wind_fan": (13, False, [s("gust_of_wind", 0, note="Cada uso depois do primeiro até o amanhecer: 20% cumulativos de rasgar", text="you can cast Gust of Wind (save DC 13) from it")]),
+    "necklace_of_fireballs": (15, False, [s("fireball", 1, level=3, upto=5, note="Cada conta é uma carga; cada conta a mais sobe um círculo (+1d6), até 12d6. O colar começa com 1d6 + 3 contas",
+                                            text="detonates as a level 3 Fireball (save DC 15)")]),
 }
 
 # Última carga: destruído, destruído com 1 no d20, ou outra consequência (com 1 ou 20) que o mestre aplica.
@@ -90,6 +94,9 @@ LAST_CHARGE = {
 NOT_CHARGES = {"figurine_of_wondrous_power"}
 
 
+BEADS = {"necklace_of_fireballs": 9}
+
+
 def put(item, spell_ids, problems):
     import re
     flat = " ".join(item["description"].split())
@@ -97,10 +104,14 @@ def put(item, spell_ids, problems):
     if item["id"] in NOT_CHARGES:
         item.pop("charges", None)
         charges = None
+    # As contas do Necklace of Fireballs são as cargas (nota 0102): até 9 (1d6 + 3), sem recuperar.
+    if item["id"] in BEADS:
+        charges = item["charges"] = {"max": BEADS[item["id"]]}
     if charges:
-        m = re.match(r"(\d+d\d+(?: \+ \d+)?|\d+) daily at dawn$", charges.get("regain", ""))
+        m = re.match(r"(\d+d\d+(?: \+ \d+)?|\d+|all) daily at dawn$", charges.get("regain", ""))
         if m:
-            charges["regainDice"] = m.group(1).replace(" ", "")
+            # "Regains all expended charges": todas, o máximo.
+            charges["regainDice"] = str(charges["max"]) if m.group(1) == "all" else m.group(1).replace(" ", "")
         elif "regain" in charges:
             problems.append(f"{item['name']}: recarga não reconhecida: {charges['regain']}")
         rule = next((r for r, ids in LAST_CHARGE.items() if item["id"] in ids), None)
@@ -120,6 +131,6 @@ def put(item, spell_ids, problems):
                 problems.append(f"{item['name']}: magia desconhecida {e['spellId']}")
             if text not in flat:
                 problems.append(f"{item['name']}: magia sem o texto de apoio '{text}'")
-            if not charges or e.get("maxCharges", e["charges"]) > charges["max"]:
+            if (not charges and e["charges"] > 0) or (charges and e.get("maxCharges", e["charges"]) > charges["max"]):
                 problems.append(f"{item['name']}: custo de {e['spellId']} maior que as cargas")
         item["casting"] = {**({"saveDc": dc} if dc else {}), **({"carried": True} if carried else {}), "spells": [e for e, _ in spells]}
