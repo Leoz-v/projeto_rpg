@@ -6,8 +6,9 @@ import type { ChatEntry, Role, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 
 /**
- * Usos na rolagem de outra criatura (nota 0090): Cutting Words e Improve
- * Fate, por botão na entrada do chat, para quem controla o personagem que os
+ * Usos na rolagem de outra criatura (notas 0090 e 0091): Cutting Words,
+ * Improve Fate e Countercharm, por botão na entrada do chat (na salvaguarda
+ * forçada, em cada alvo), para quem controla o personagem que os
  * tem (e o mestre). O Host confere tudo; aqui é só para não oferecer o que ele
  * recusaria.
  */
@@ -38,6 +39,7 @@ export function useRollReactors(state: SessionState, viewer: Viewer): RollReacto
         const result = await window.vtt.characterSheet(id);
         const sheet = result.ok ? result.value.sheet : null;
         const uses = (sheet?.rollReactions ?? []).filter((u) => {
+          if (u.resourceId === undefined) return true;
           const resource = sheet?.resources.find((r) => r.id === u.resourceId);
           return resource !== undefined && availableUses(resource.max, spent, resource.id) > 0;
         });
@@ -55,6 +57,24 @@ export function useRollReactors(state: SessionState, viewer: Viewer): RollReacto
 
 type Roll = 'attack' | 'check' | 'save' | 'damage';
 
+/**
+ * A salvaguarda de um alvo ainda pode mudar (nota 0091): sem falha à espera do
+ * mestre ou da inspiração, sem Resistência Lendária usada, e com dano pendente
+ * ou entre as rolagens recentes. Devolve se ela salvou (o dado de inspiração já usado conta).
+ */
+function openSave(entry: Extract<ChatEntry, { kind: 'save_roll' }>, tokenId: string, state: SessionState, recent: boolean): { success: boolean } | undefined {
+  const result = entry.results.find((r) => r.targetTokenId === tokenId);
+  const token = state.tokens[tokenId];
+  if (!result || !token) return undefined;
+  if (Object.values(state.pendingSaves).some((p) => p.entryId === entry.id && p.targetTokenId === tokenId)) return undefined;
+  if (Object.values(state.pendingInspirations).some((p) => p.wait.kind === 'save' && p.wait.save.entryId === entry.id && p.wait.save.targetTokenId === tokenId)) return undefined;
+  if (state.chat.some((e) => e.kind === 'legendary_resistance' && e.saveEntryId === entry.id && e.tokenId === tokenId && e.used)) return undefined;
+  const pending = Object.values(state.proposals).some((p) => p.entryId === entry.id && p.targetTokenId === tokenId);
+  if (!pending && !recent) return undefined;
+  const inspired = token.characterId !== null ? state.chat.find((e) => e.kind === 'inspiration_roll' && e.entryOf === entry.id && e.characterId === token.characterId) : undefined;
+  return { success: inspired?.kind === 'inspiration_roll' && inspired.success !== undefined ? inspired.success : result.success };
+}
+
 /** O tipo da rolagem da parte e se ainda há o que mudar nela (a proposta pendente, ou uma rolagem recente). */
 function target(entry: ChatEntry, part: 'roll' | 'damage', state: SessionState, recent: boolean): Roll | undefined {
   const pending = (id: string | undefined): boolean => id !== undefined && id in state.proposals;
@@ -69,20 +89,41 @@ function target(entry: ChatEntry, part: 'roll' | 'damage', state: SessionState, 
   return undefined;
 }
 
-export function RollReactionActions({ entry, part, state, reactors, recent }: { entry: ChatEntry; part: 'roll' | 'damage'; state: SessionState; reactors: RollReactor[]; recent: boolean }) {
+export function RollReactionActions({
+  entry,
+  part,
+  state,
+  reactors,
+  recent,
+  targetTokenId,
+}: {
+  entry: ChatEntry;
+  part: 'roll' | 'damage';
+  state: SessionState;
+  reactors: RollReactor[];
+  recent: boolean;
+  /** Na salvaguarda forçada, o alvo (nota 0091). */
+  targetTokenId?: string;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (reactors.length === 0) return null;
-  if (state.chat.some((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === part)) return null;
-  const kind = target(entry, part, state, recent);
+  if (state.chat.some((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === part && e.target?.tokenId === targetTokenId)) return null;
+  const save = entry.kind === 'save_roll' && part === 'roll' && targetTokenId !== undefined ? openSave(entry, targetTokenId, state, recent) : undefined;
+  const kind = entry.kind === 'save_roll' && part === 'roll' ? (save ? 'save' : undefined) : target(entry, part, state, recent);
   if (!kind) return null;
-  const options = reactors.flatMap((r) =>
-    r.uses.filter((u) => u.rolls.includes(kind) && !(u.apply === 'subtract' && part === 'roll' && entry.kind === 'attack_roll' && !entry.hit)).map((u) => ({ reactor: r, use: u })),
-  );
+  const fits = (u: SheetRollReaction): boolean => {
+    if (!u.rolls.includes(kind)) return false;
+    if (u.apply === 'subtract' && part === 'roll' && entry.kind === 'attack_roll' && !entry.hit) return false;
+    // Countercharm: só na falha contra um efeito que impõe Enfeitiçado ou Amedrontado.
+    if (u.apply === 'reroll') return save !== undefined && !save.success && entry.kind === 'save_roll' && entry.conditions.some((c) => u.against?.includes(c) ?? true);
+    return true;
+  };
+  const options = reactors.flatMap((r) => r.uses.filter(fits).map((u) => ({ reactor: r, use: u })));
   if (options.length === 0) return null;
   const send = (characterId: string, featureId: string, sign?: 'bonus' | 'penalty'): void => {
     setBusy(true);
-    void sendIntent({ kind: 'roll.react', data: { characterId, featureId, entryId: entry.id, part, ...(sign ? { sign } : {}) } }).then((refused) => {
+    void sendIntent({ kind: 'roll.react', data: { characterId, featureId, entryId: entry.id, part, ...(sign ? { sign } : {}), ...(targetTokenId !== undefined ? { targetTokenId } : {}) } }).then((refused) => {
       setBusy(false);
       setError(refused);
     });
@@ -91,7 +132,11 @@ export function RollReactionActions({ entry, part, state, reactors, recent }: { 
   return (
     <div className="proposal">
       {options.map(({ reactor, use }) =>
-        use.apply === 'subtract' ? (
+        use.apply === 'reroll' ? (
+          <button key={`${reactor.characterId}-${use.id}`} type="button" className="secondary small" title={use.note} disabled={busy} onClick={() => { send(reactor.characterId, use.id); }}>
+            {label(use.name, reactor.name)}: rolar de novo{use.advantage ? ' com Vantagem' : ''}
+          </button>
+        ) : use.apply === 'subtract' ? (
           <button key={`${reactor.characterId}-${use.id}`} type="button" className="secondary small" title={use.note} disabled={busy} onClick={() => { send(reactor.characterId, use.id); }}>
             {label(use.name, reactor.name)}: −{use.dice}
             {part === 'damage' ? ' no dano' : ''}
@@ -117,19 +162,20 @@ export function RollReactionBody({ entry, header }: { entry: Extract<ChatEntry, 
     <li className={`entry roll${entry.visibility === 'gm' ? ' secret' : ''}`}>
       {header}
       <p>
-        <span className="roll-label">{entry.featureName}</span> · {entry.characterName} {entry.part === 'damage' ? 'no dano' : 'no d20'}
+        <span className="roll-label">{entry.featureName}</span> · {entry.characterName} {entry.part === 'damage' ? 'no dano' : entry.target ? `na salvaguarda de ${entry.target.name}` : 'no d20'}
       </p>
       <p className="roll-result">
-        <span className="roll-label">{entry.dice}</span>
+        <span className="roll-label">{entry.reroll ? `de novo${entry.reroll.mode === 'advantage' ? ', com Vantagem' : entry.reroll.mode === 'disadvantage' ? ', com Desvantagem' : ''}` : entry.dice}</span>
         {entry.rolled.map((v, i) => (
-          <span key={i} className="die">
+          <span key={i} className={`die${entry.reroll && i !== entry.rolled.indexOf(entry.reroll.natural) ? ' dropped' : ''}`}>
             {v}
           </span>
         ))}
-        <span className="modifier">{entry.value >= 0 ? `+${entry.value}` : `−${-entry.value}`}</span>
+        {!entry.reroll && <span className="modifier">{entry.value >= 0 ? `+${entry.value}` : `−${-entry.value}`}</span>}
         <span className="total">
           {entry.before} → {entry.after}
         </span>
+        {entry.target && <span className={`tag ${entry.target.after ? 'hit-tag' : 'miss-tag'}`}>{entry.target.after ? 'sucesso' : 'falha'}</span>}
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

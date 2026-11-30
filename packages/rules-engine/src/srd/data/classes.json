@@ -2472,7 +2472,25 @@
             "feature": {
               "id": "countercharm",
               "name": "Countercharm",
-              "description": "If you or a creature within 30 feet of you fails a saving throw against an effect that applies the Charmed or Frightened condition, you can take a Reaction to cause the save to be rerolled, and the new roll has Advantage."
+              "description": "If you or a creature within 30 feet of you fails a saving throw against an effect that applies the Charmed or Frightened condition, you can take a Reaction to cause the save to be rerolled, and the new roll has Advantage.",
+              "effects": [
+                {
+                  "type": "roll_reaction",
+                  "id": "countercharm",
+                  "name": "Countercharm",
+                  "apply": "reroll",
+                  "advantage": true,
+                  "against": [
+                    "charmed",
+                    "frightened"
+                  ],
+                  "rolls": [
+                    "save"
+                  ],
+                  "reaction": true,
+                  "note": "Você ou uma criatura a até 30 ft."
+                }
+              ]
             }
           },
           {

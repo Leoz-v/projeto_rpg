@@ -134,6 +134,6 @@ describe('HostSession: features with a saving throw (note 0082)', () => {
     expect(reason(t.use('scare', { targetTokenIds: [t.tokenId('A'), t.tokenId('B')] }))).toBe('Susto: no máximo 1 alvo(s)');
     t.queue.push(1);
     expect(applied(t.use('scare', { targetTokenIds: [t.tokenId('A')] }))).toBe(true);
-    expect(t.token('A')?.conditions.active).toEqual([{ condition: 'frightened', endsOnDamage: { entryId: t.last('feature_used')?.id } }]);
+    expect(t.token('A')?.conditions.active).toEqual([{ condition: 'frightened', endsOnDamage: { entryId: t.last('feature_used')?.id }, fromSave: expect.any(String) as unknown }]);
   });
 });

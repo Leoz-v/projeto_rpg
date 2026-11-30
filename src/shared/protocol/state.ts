@@ -1,7 +1,7 @@
 import { ABILITY_ROLL_SETS, AbilitySchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
 import { MapFogSchema, VisionFeetSchema } from './fog';
@@ -20,6 +20,23 @@ export const PlayerSchema = z.strictObject({
   connected: z.boolean(),
 });
 export type Player = z.infer<typeof PlayerSchema>;
+
+/**
+ * O que a falha numa salvaguarda forçada faz (notas 0069 e 0091): condições
+ * da ação do monstro, efeitos e condições da magia, ou de um item ou
+ * característica. Fica na falha que espera e na entrada `save_roll`, para o
+ * Host refazer a conta quando a salvaguarda muda depois.
+ */
+const SaveFailureFields = {
+  /** Condições da ação do monstro `actorTokenId`. */
+  impose: z.strictObject({ actorTokenId: UuidSchema, actionId: IdSchema }).optional(),
+  /** Efeitos e condições da magia. */
+  spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
+  /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
+  item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
+};
+export const SaveFailureSchema = z.strictObject(SaveFailureFields);
+export type SaveFailure = z.infer<typeof SaveFailureSchema>;
 
 const entryBase = {
   id: UuidSchema,
@@ -234,6 +251,11 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     masteryOf: UuidSchema.optional(),
     /** Salvaguarda de magia (`spell.effect`): o `spell_cast` e a parte. */
     spellOf: SpellOfSchema.optional(),
+    /** Contra o quê (as Vantagens circunstanciais) e a Vantagem ou Desvantagem declarada, para rolar de novo (nota 0091). */
+    against: RollAgainstSchema.optional(),
+    declared: z.strictObject({ advantage: z.literal(true).optional(), disadvantage: z.literal(true).optional() }).optional(),
+    /** O que a falha faz, para o Host aplicar ou desfazer quando a salvaguarda muda depois (nota 0091). */
+    failure: SaveFailureSchema.optional(),
     results: z
       .array(
         z.strictObject({
@@ -715,6 +737,10 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     entryOf: UuidSchema,
     part: z.enum(['roll', 'damage']),
+    /** Numa salvaguarda forçada, o alvo cujo resultado mudou e se ele salvou antes e depois (nota 0091). */
+    target: z.strictObject({ tokenId: UuidSchema, name: NameSchema, before: z.boolean(), after: z.boolean() }).optional(),
+    /** Rolou de novo (Countercharm): `rolled` são os d20 novos e `value` é o total novo menos o antigo. */
+    reroll: z.strictObject({ mode: z.enum(['normal', 'advantage', 'disadvantage']), natural: z.int().min(1).max(20) }).optional(),
     characterId: UuidSchema,
     characterName: NameSchema,
     featureName: LabelSchema,
@@ -957,12 +983,7 @@ export const PendingSaveSchema = z.strictObject({
   damage: z
     .strictObject({ proposalId: UuidSchema, failed: z.int().nonnegative(), saved: z.int().nonnegative(), failedParts: DamagePartsSchema, savedParts: DamagePartsSchema })
     .optional(),
-  /** Condições da ação do monstro `actorTokenId`. */
-  impose: z.strictObject({ actorTokenId: UuidSchema, actionId: IdSchema }).optional(),
-  /** Efeitos e condições da magia. */
-  spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
-  /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
-  item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
+  ...SaveFailureFields,
   /** Concentração que acaba na falha. */
   concentration: IdSchema.optional(),
 });

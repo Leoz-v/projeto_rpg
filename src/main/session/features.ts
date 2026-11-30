@@ -326,7 +326,7 @@ function forceSave(ctx: SessionContext, using: Using, part: Extract<ResolvedFeat
   });
   using.failed = saves.failed;
   if (part.successEffect === 'stunning') notes.push(...stunning(ctx, using, saves.succeeded));
-  const ops = [...saves.ops, ...(item && saves.failed.length > 0 ? applyItemFailure(ctx, playerId, item, saves.failed) : [])];
+  const ops = [...saves.ops, ...(item && saves.failed.length > 0 ? applyItemFailure(ctx, playerId, item, saves.failed, saves.entryId) : [])];
   return { ops, notes };
 }
 

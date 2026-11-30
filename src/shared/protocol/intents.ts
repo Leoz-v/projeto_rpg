@@ -383,7 +383,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    */
   z.strictObject({
     kind: z.literal('roll.react'),
-    data: z.strictObject({ characterId: UuidSchema, featureId: IdSchema, entryId: UuidSchema, part: z.enum(['roll', 'damage']), sign: z.enum(['bonus', 'penalty']).optional() }),
+    data: z.strictObject({ characterId: UuidSchema, featureId: IdSchema, entryId: UuidSchema, part: z.enum(['roll', 'damage']), sign: z.enum(['bonus', 'penalty']).optional(), /** Numa salvaguarda forçada, o alvo (nota 0091). */ targetTokenId: UuidSchema.optional() }),
   }),
   /** Uso ao cair a 0 PV (nota 0089): com `featureId`, usa essa opção; sem, não usa. */
   z.strictObject({ kind: z.literal('zero_hp.resolve'), data: z.strictObject({ pendingId: UuidSchema, featureId: IdSchema.optional() }) }),

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Effect, loadSrdCompendium } from 'rules-engine';
+import { creatureSaveBonus, type Effect, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
@@ -159,5 +159,118 @@ describe('HostSession: uses on the rolls of others (note 0090)', () => {
     expect(applied(t.react('cutting_words', secret.id, 'damage', { who: GM.playerId }))).toBe(true);
     expect(t.last('roll_reaction')?.visibility).toBe('gm');
     expect(t.session.viewFor(BRUNO.playerId).chat.at(-1)?.kind).toBe('hidden_roll');
+  });
+});
+
+type Save = Extract<ChatEntry, { kind: 'save_roll' }>;
+
+/** O bônus de salvaguarda do bloco do monstro. */
+const monsterSave = (monsterId: string, ability: 'wis'): number => {
+  const creature = compendium.creatures.find((c) => c.id === monsterId);
+  if (!creature) throw new Error(monsterId);
+  return creatureSaveBonus(creature, ability);
+};
+
+/**
+ * Nas salvaguardas forçadas (nota 0091): o Host refaz a conta de um alvo. O
+ * mestre usa um Fantasma (Horrific Visage: SAB CD 13, 2d6+3 psíquico, nada no
+ * sucesso, Amedrontado) e um Elemental do Ar (Whirlwind: FOR CD 13, 4d10+2
+ * trovão, metade no sucesso, Caído). O Tordek ganha também o Countercharm.
+ */
+function saveTable() {
+  const t = table();
+  t.session.handle(GM.playerId, {
+    kind: 'adjustment.add',
+    data: { characterId: t.id, name: 'Countercharm', effects: [{ type: 'roll_reaction', id: 'countercharm', name: 'Countercharm', apply: 'reroll', advantage: true, against: ['charmed', 'frightened'], rolls: ['save'], reaction: true }] },
+  });
+  const mapId = Object.keys(t.session.state.maps)[0] ?? '';
+  for (const [name, monsterId] of [['Fantasma', 'ghost'], ['Elemental', 'air_elemental'], ['Dragão', 'adult_bronze_dragon']] as const) {
+    t.session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x: 300, y: 300 }, size: 'medium', monsterId } });
+  }
+  /** A ação de `from` contra `targets`: primeiro os dados de dano, depois os d20. */
+  const force = (from: string, actionId: string, targets: string[], dice: number[]): Save => {
+    t.queue.push(...dice);
+    t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: t.token(from), actionId }, targetTokenIds: targets.map((n) => t.token(n)), visibility: 'public' } });
+    return t.last('save_roll') as Save;
+  };
+  const reactSave = (featureId: string, entry: Save, target: string, sign?: 'bonus' | 'penalty') =>
+    t.session.handle(BRUNO.playerId, { kind: 'roll.react', data: { characterId: t.id, featureId, entryId: entry.id, part: 'roll', targetTokenId: t.token(target), ...(sign ? { sign } : {}) } });
+  const conditions = (name: string) => {
+    const token = t.session.state.tokens[t.token(name)];
+    if (!token) return [];
+    const state = token.characterId !== null ? t.session.state.characters[token.characterId]?.conditions : token.conditions;
+    return state?.active ?? [];
+  };
+  const proposalOf = (entry: Save, target: string) => t.proposals().find((p) => p.entryId === entry.id && p.targetTokenId === t.token(target));
+  return { ...t, force, reactSave, conditions, proposalOf };
+}
+
+describe('HostSession: uses on the forced saves of others (note 0091)', () => {
+  it('Countercharm rerolls a failed save against Frightened with Advantage and undoes the condition', () => {
+    const t = saveTable();
+    const entry = t.force('Fantasma', 'horrific_visage', ['Tordek'], [4, 4, 1]);
+    expect(entry.results[0]?.success).toBe(false);
+    expect(entry.failure).toEqual({ impose: { actorTokenId: t.token('Fantasma'), actionId: 'horrific_visage' } });
+    expect(t.conditions('Tordek')).toEqual([expect.objectContaining({ condition: 'frightened', fromSave: entry.id })]);
+    expect(t.proposalOf(entry, 'Tordek')?.amount).toBe(11);
+    t.queue.push(2, 20);
+    expect(applied(t.reactSave('countercharm', entry, 'Tordek'))).toBe(true);
+    expect(t.conditions('Tordek')).toEqual([]);
+    // Nada no sucesso: a proposta sai.
+    expect(t.proposalOf(entry, 'Tordek')).toBeUndefined();
+    expect(t.last('roll_reaction')).toMatchObject({ entryOf: entry.id, part: 'roll', dice: '1d20', rolled: [2, 20], reroll: { mode: 'advantage', natural: 20 }, target: { name: 'Tordek', before: false, after: true } });
+    expect(t.char().resourcesSpent).toEqual({});
+    expect(reason(t.reactSave('countercharm', entry, 'Tordek'))).toBe('Esta rolagem já foi mudada');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('Countercharm only after a failure, only against Charmed or Frightened, and on one target', () => {
+    const t = saveTable();
+    expect(reason(t.reactSave('countercharm', t.force('Fantasma', 'horrific_visage', ['Tordek'], [1, 1, 20]), 'Tordek'))).toBe('Só depois de uma falha');
+    expect(reason(t.reactSave('countercharm', t.force('Elemental', 'whirlwind', ['Tordek'], [1, 1, 1, 1, 1]), 'Tordek'))).toBe('Countercharm: só contra efeitos que impõem Enfeitiçado ou Amedrontado');
+    const entry = t.force('Fantasma', 'horrific_visage', ['Tordek'], [1, 1, 1]);
+    expect(reason(t.session.handle(BRUNO.playerId, { kind: 'roll.react', data: { characterId: t.id, featureId: 'countercharm', entryId: entry.id, part: 'roll' } }))).toBe('Escolha o alvo da salvaguarda');
+  });
+
+  it('Improve Fate in favor turns a failure into a success: half the damage and no Prone', () => {
+    const t = saveTable();
+    const modifier = characterSheet(t.char(), compendium).sheet?.saves.str.total ?? 0;
+    // 4d10+2 = 22; o d20 falha por 1.
+    const entry = t.force('Elemental', 'whirlwind', ['Tordek'], [5, 5, 5, 5, 12 - modifier]);
+    expect(entry.results[0]).toMatchObject({ success: false, total: 12 });
+    expect(t.conditions('Tordek')).toEqual([expect.objectContaining({ condition: 'prone', fromSave: entry.id })]);
+    expect(t.proposalOf(entry, 'Tordek')?.amount).toBe(22);
+    t.queue.push(1, 1);
+    expect(applied(t.reactSave('improve_fate', entry, 'Tordek', 'bonus'))).toBe(true);
+    expect(t.proposalOf(entry, 'Tordek')?.amount).toBe(11);
+    expect(t.last('roll_reaction')).toMatchObject({ value: 2, before: 12, after: 14, target: { before: false, after: true } });
+    expect(t.conditions('Tordek')).toEqual([]);
+    expect(t.char().resourcesSpent['fate']).toBe(1);
+  });
+
+  it('Improve Fate against turns a success into a failure: the Host applies the failure', () => {
+    const t = saveTable();
+    // Salva por exatamente a CD; com −2, falha.
+    const entry = t.force('Fantasma', 'horrific_visage', ['Goblin'], [3, 3, 13 - monsterSave('goblin_warrior', 'wis')]);
+    expect(entry.results[0]).toMatchObject({ success: true, total: 13 });
+    expect(t.proposalOf(entry, 'Goblin')).toBeUndefined();
+    t.queue.push(1, 1);
+    expect(applied(t.reactSave('improve_fate', entry, 'Goblin', 'penalty'))).toBe(true);
+    expect(t.last('roll_reaction')?.target).toMatchObject({ before: true, after: false });
+    expect(t.conditions('Goblin')).toEqual([expect.objectContaining({ condition: 'frightened', fromSave: entry.id })]);
+    expect(t.proposalOf(entry, 'Goblin')?.amount).toBe(9);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('with Legendary Resistance, the new failure waits for the GM; a waiting failure cannot change', () => {
+    const t = saveTable();
+    const success = t.force('Fantasma', 'horrific_visage', ['Dragão'], [3, 3, 13 - monsterSave('adult_bronze_dragon', 'wis')]);
+    t.queue.push(1, 1);
+    expect(applied(t.reactSave('improve_fate', success, 'Dragão', 'penalty'))).toBe(true);
+    expect(Object.values(t.session.state.pendingSaves)).toEqual([expect.objectContaining({ entryId: success.id, impose: expect.anything() as unknown, damage: expect.objectContaining({ failed: 9, saved: 0 }) as unknown })]);
+    expect(t.conditions('Dragão')).toEqual([]);
+    expect(t.last('roll_reaction')?.notes).toContain('Aguardando o mestre (Resistência Lendária)');
+    const failed = t.force('Fantasma', 'horrific_visage', ['Dragão'], [3, 3, 1]);
+    expect(reason(t.reactSave('countercharm', failed, 'Dragão'))).toBe('A falha ainda espera o mestre (Resistência Lendária)');
   });
 });

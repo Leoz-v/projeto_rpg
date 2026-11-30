@@ -66,7 +66,7 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
    - ✅ Magias de monstro, conjurar (PR 4a, `monster.cast`, `PROTOCOL_VERSION = 33`, `engine/monster-spells.ts`): pelo bloco, com usos por dia, CD e bônus do bloco e as partes estruturadas contra os alvos. Ver `docs/decisions/0067-magias-de-monstro.md`.
    - ✅ Concentração dos monstros e trocas por magia no Multiattack (PR 4b, `PROTOCOL_VERSION = 34`, `<campanha>.db` v19): salvaguarda de CON ao sofrer dano, fim com 0 PV ou Incapacitado, e o que a magia mantinha sai junto. Ver `docs/decisions/0068-concentracao-dos-monstros.md`.
    - ✅ Ações lendárias e Resistência Lendária (`save.resolve`, `PROTOCOL_VERSION = 35`): usos por rodada, 51 ações lendárias que encadeiam ataques, salvaguardas e magias, e a falha que espera o mestre usar a resistência ou aceitar. Ver `docs/decisions/0069-acoes-lendarias-e-resistencia.md`.
-9. **Fase 9 — Ações dos personagens e itens:** o que aparece em quase toda sessão da fila `phase_4` do backlog. Dividida em 6 PRs (ver `docs/decisions/0074-usar-itens.md`); cura e efeitos entram direto, dano vira proposta, dano extra é automático quando a regra é objetiva:
+9. **✅ Fase 9 — Ações dos personagens e itens:** o que aparece em quase toda sessão da fila `phase_4` do backlog. Dividida em 6 PRs (ver `docs/decisions/0074-usar-itens.md`); cura e efeitos entram direto, dano vira proposta, dano extra é automático quando a regra é objetiva:
    - ✅ Usar itens (`item.use`, `PROTOCOL_VERSION = 38`, `engine/item-use.ts`): 21 itens consumíveis do SRD (poções, frascos, pós) com alvos, curados em `srd-source/tools/item_use.py`. Ver `docs/decisions/0074-usar-itens.md`.
    - ✅ Cargas e magias de itens (PR 2a, `item.cast`, `item.charges`, `items.dawn`, `PROTOCOL_VERSION = 39`, `engine/item-charges.ts`): cargas por cópia do item, recarga no amanhecer do mestre, última carga com d20 e 24 itens que conjuram, curados em `srd-source/tools/item_casting.py`. Ver `docs/decisions/0075-cargas-e-magias-de-itens.md`.
    - ✅ Pergaminhos (PR 2b, `item.read`, `PROTOCOL_VERSION = 40`, `engine/scrolls.ts`): a magia fica na entrada do inventário, com a lista da classe, o teste de círculo alto e a CD do pergaminho. Ver `docs/decisions/0076-pergaminhos.md`.
@@ -87,7 +87,7 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
        - ✅ 6c2 (efeito `zero_hp`, `pendingZeroHp`, `zero_hp.resolve`, `PROTOCOL_VERSION = 53`; ver `docs/decisions/0089-cair-a-0-pv.md`): Relentless Endurance e Relentless Rage (salvaguarda de CON com a CD que sobe e volta no descanso), por botão no chat para o dono e o mestre, até a próxima mudança de PV; a Rage que a queda encerrou volta.
      - 6d, em duas partes:
        - ✅ 6d1 (efeito `roll_reaction`, `roll.react`, entrada `roll_reaction`, propostas para quem vê a rolagem, `PROTOCOL_VERSION = 54`; ver `docs/decisions/0090-na-rolagem-dos-outros.md`): Cutting Words e Improve Fate depois, no chat, em ataques, dano e rolagens da ficha, enquanto o dano está pendente.
-       - 6d2: nas salvaguardas (Countercharm, Improve Fate): a nova rolagem desfaz a condição imposta e troca o dano pendente.
+       - ✅ 6d2 (`apply: "reroll"` e `against` no `roll_reaction`, `targetTokenId` no `roll.react`, `failure` na `save_roll`, `fromSave` nas condições, `PROTOCOL_VERSION = 55`; ver `docs/decisions/0091-nas-salvaguardas-dos-outros.md`): Countercharm e Improve Fate nas salvaguardas forçadas; o Host desfaz ou aplica a falha quando o resultado vira.
 
 ## Trilhas paralelas
 

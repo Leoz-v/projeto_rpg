@@ -596,16 +596,18 @@ Uso ao cair a 0 PV sem morrer na hora (nota 0089). A ficha lista em `zeroHp`, j�
 
 ### 3.40 `roll_reaction`
 
-Uso na rolagem de outra criatura, depois de vê-la no chat (nota 0090). A ficha lista em `rollReactions`, com o dado do nível.
+Uso na rolagem de outra criatura, depois de vê-la no chat (notas 0090 e 0091). A ficha lista em `rollReactions`, com o dado do nível.
 
 ```json
 { "type": "roll_reaction", "id": "cutting_words", "name": "Cutting Words", "resource": "bardic_inspiration", "dice": { "byLevel": ["1d6", "…", "1d12"] }, "apply": "subtract", "rolls": ["attack", "check", "damage"], "reaction": true }
 { "type": "roll_reaction", "id": "improve_fate", "name": "Improve Fate", "resource": "improve_fate", "dice": "2d4", "apply": "choose", "rolls": ["attack", "check", "save"] }
+{ "type": "roll_reaction", "id": "countercharm", "name": "Countercharm", "apply": "reroll", "advantage": true, "against": ["charmed", "frightened"], "rolls": ["save"], "reaction": true }
 ```
 
-- `apply`: `subtract` (tira o rolado; no ataque e no teste, só depois de um sucesso) ou `choose` (soma ou tira, à escolha de quem usa). `rolls`: o d20 de `attack`, `check` e `save`, ou o `damage`.
-- `resource`: gasta um uso. `reaction`: gasta a Reação (uma por rodada no combate, com as reações ao dano, 3.38). `dice`: uma expressão ou `byLevel` pela escala da fonte.
-- Vale enquanto a consequência está pendente (a proposta de dano não foi aplicada). Uma vez por rolagem e parte. O alcance e "que você vê" ficam com a mesa, como nota. As salvaguardas forçadas (`save_roll`) ficam para a 6d2.
+- `apply`: `subtract` (tira o rolado; no ataque e no teste, só depois de um sucesso), `choose` (soma ou tira, à escolha de quem usa) ou `reroll` (rola a salvaguarda que falhou de novo; sem `dice`, só com `rolls: ["save"]`; `advantage`: a nova rolagem tem Vantagem). `rolls`: o d20 de `attack`, `check` e `save`, ou o `damage`.
+- `against`: só contra efeitos que impõem uma destas condições (as condições da falha da salvaguarda).
+- `resource` (opcional): gasta um uso. `reaction`: gasta a Reação (uma por rodada no combate, com as reações ao dano, 3.38). `dice`: uma expressão ou `byLevel` pela escala da fonte; obrigatório, menos no `reroll`.
+- Vale enquanto a consequência está pendente (a proposta de dano não foi aplicada). Uma vez por rolagem e parte (na salvaguarda forçada, por alvo). Na salvaguarda forçada, se o resultado vira, o Host desfaz a falha (condições e efeitos que ela impôs, dano) ou a aplica (nota 0091). O alcance e "que você vê" ficam com a mesa, como nota.
 - Um de mesmo `id` que vem depois substitui.
 
 ### Efeitos numa arma
