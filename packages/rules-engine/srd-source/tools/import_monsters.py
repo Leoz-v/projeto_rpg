@@ -783,6 +783,25 @@ TRAIT_EFFECTS = {
                         r"^A creature that hits the [\w -]+ with a melee attack roll takes 4 \(1d8\) Acid damage\. Nonmagical ammunition is destroyed immediately after hitting"),
                        ([CORROSIVE_WEAPON],
                         r"^Nonmagical ammunition is destroyed immediately after hitting the [\w -]+ and dealing any damage\. Any nonmagical weapon takes a cumulative -1 penalty")],
+    # Auras (nota 0100): o dano no fim do turno do dono, ou a salvaguarda de quem começa o turno dentro.
+    "Fire Aura": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "owner_turn_end", "damage": [{"dice": m[3], "type": "fire"}],
+                              **({"notWhileIncapacitated": True} if m[4] else {}),
+                              **({"note": "Só as criaturas que ele escolher: descarte as outras propostas"} if m[1] else {})}],
+                  r"^At the end of each of the [\w -]+'s turns, each creature (of the [\w -]+'s choice )?in a (\d+)-foot Emanation originating from the [\w -]+ takes \d+ \((\d+d\d+)\) Fire damage( unless the [\w -]+ has the Incapacitated condition)?"),
+    "Heat Aura": (lambda m: [{"type": "aura", "radius": int(m[1]), "on": "owner_turn_end", "damage": [{"dice": m[2], "type": "fire"}]}],
+                  r"^At the end of each of the [\w -]+'s turns, each creature in a (\d+)-foot Emanation originating from the [\w -]+ takes \d+ \((\d+d\d+)\) Fire damage\.$"),
+    "Fear Aura": (lambda m: [{"type": "aura", "radius": int(m[1]), "on": "turn_start", "save": {"ability": "wis", "dc": int(m[2])}, "conditions": ["frightened"],
+                              "immuneOnSuccess": True, "enemiesOnly": True, "notWhileIncapacitated": True}],
+                  r"^The [\w -]+ emanates an aura in a (\d+)-?foot Emanation while it doesn't have the Incapacitated condition\. Wisdom Saving Throw: DC (\d+), any enemy that starts its turn in the aura\. Failure: The target has the Frightened condition until the start of its next turn\. Success: The target is immune to this [\w -]+'s aura for 24 hours\.$"),
+    "Stench": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "turn_start", "save": {"ability": "con", "dc": int(m[1])}, "conditions": ["poisoned"],
+                           **({"immuneOnSuccess": True} if m[3] else {})}],
+               r"^Constitution Saving Throw: DC (\d+), any creature that starts its turn in a (\d+)-foot Emanation originating from the [\w -]+\. Failure: The target has the Poisoned condition until the start of its next turn\.( Success: The target is immune)?"),
+    "Gibbering": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "turn_start", "save": {"ability": "wis", "dc": int(m[1])}, "notWhileIncapacitated": True,
+                              "note": "Na falha, role 1d8: 1-4, nada neste turno; 5-6, sem ação nem Ação Bônus e todo o movimento numa direção aleatória; 7-8, ataque corpo a corpo numa criatura aleatória ao alcance (ou nada)"}],
+                  r"^The [\w -]+ babbles incoherently while it doesn't have the Incapacitated condition\. Wisdom Saving Throw: DC (\d+), any creature that starts its turn within (\d+) feet of the [\w -]+ while it is babbling\."),
+    "Vile Appearance": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "turn_start", "save": {"ability": "wis", "dc": int(m[1])}, "conditions": ["frightened"],
+                                    "immuneOnSuccess": True, "note": "Só Bestas e Humanoides que veem a forma verdadeira da bruxa"}],
+                        r"^Wisdom Saving Throw: DC (\d+), any Beast or Humanoid that starts its turn within (\d+) feet of the [\w -]+ and can see the [\w -]+'s true form\. Failure: The target has the Frightened condition until the start of its next turn\. Success: The target is immune"),
     "Barbed Hide": ([{"type": "contact_damage", "on": "grapple_turn_start", "dice": "1d10", "damageType": "piercing"}],
                     r"^At the start of each of its turns, the [\w -]+ deals 5 \(1d10\) Piercing damage to any creature it is grappling or any creature grappling it\.$"),
     # Troll e Troll Limb regeneram com 0 PV e param com Ácido ou Fogo; o Shield Guardian e o Oni, só com 1 PV.
@@ -911,11 +930,12 @@ for n, h in enumerate(starts):
             if curated:
                 # Uma curadoria ou várias redações do mesmo traço: vale a primeira cujo texto de apoio bate.
                 options = curated if isinstance(curated, list) else [curated]
-                found = next(((effects, evidence) for effects, evidence in options if re.search(evidence, description)), None)
+                found = next(((effects, re.search(evidence, description)) for effects, evidence in options if re.search(evidence, description)), None)
                 if found is None:
                     problems.append(f"{who} / {e['name']}: efeito curado sem o texto de apoio {[ev for _, ev in options]}")
                 else:
-                    trait["effects"] = found[0]
+                    # Uma curadoria pode montar os efeitos pelo texto (os números da aura; nota 0100).
+                    trait["effects"] = found[0](found[1]) if callable(found[0]) else found[0]
                 traits_curated.add(e["name"])
             traits.append(trait)
             continue

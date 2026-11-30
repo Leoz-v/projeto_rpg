@@ -102,6 +102,7 @@ export {
 } from './creature-effects';
 export {
   absorbedHealing,
+  aurasOf,
   type ContactDamageTrait,
   contactDamageOf,
   damageTakenEffects,
