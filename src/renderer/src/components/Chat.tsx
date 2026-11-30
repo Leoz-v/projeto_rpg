@@ -9,7 +9,7 @@ import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, Pending
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
 import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactors } from './RollReactions';
-import { MonsterReactionActions, MonsterReactionBody, type MonsterReactionOption, useMonsterReactions } from './MonsterReactions';
+import { MonsterActionBody, MonsterReactionActions, MonsterReactionBody, type MonsterReactionOption, useMonsterReactions } from './MonsterReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody, TraitDamageBody } from './SheetRollEntries';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
@@ -127,6 +127,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <RollReactionBody entry={entry} header={header} />;
     case 'monster_reaction':
       return <MonsterReactionBody entry={entry} header={header} />;
+    case 'monster_action':
+      return <MonsterActionBody entry={entry} header={header} />;
     case 'attack_roll':
       // O mestre recebe todas as propostas; o jogador, as das rolagens que ele vê (notas 0088 e 0090).
       return (

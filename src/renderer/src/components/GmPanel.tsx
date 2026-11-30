@@ -675,8 +675,12 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
   if (actions.length === 0) return null;
   const attacks = actions.filter((a) => a.kind === 'attack');
   const saves = actions.filter((a) => a.kind === 'save');
+  const acts = actions.filter((a) => a.kind === 'act');
   const target = targets.find((t) => t.id === targetId) ?? targets[0];
-  const damageText = (damage: MonsterAction['damage']): string => damage.map((d) => `${d.dice} ${DAMAGE_LABEL[d.type].toLowerCase()}`).join(' + ');
+  const act = (actionId: string, onTarget: boolean): void => {
+    void sendIntent({ kind: 'monster.act', data: { tokenId, actionId, ...(onTarget && target ? { targetTokenId: target.id } : {}) } }).then(onError);
+  };
+  const damageText = (damage: Extract<MonsterAction, { kind: 'attack' }>['damage']): string => damage.map((d) => `${d.dice} ${DAMAGE_LABEL[d.type].toLowerCase()}`).join(' + ');
 
   // O gasto da ação lendária por rodada é conferido pelo Host.
   const spent = (a: MonsterAction): boolean => a.limit !== undefined && availableMonsterUses({ id: a.id, limit: a.limit }, uses) === 0;
@@ -735,6 +739,49 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
                 </button>
                 <span className="hint">
                   {signed(a.toHit)} · {damageText(a.damage)}{limitText(a)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {acts.length > 0 && (
+        <>
+          <h3>Efeitos</h3>
+          {attacks.length === 0 && (
+            <label>
+              Alvo
+              <select
+                value={target?.id ?? ''}
+                onChange={(e) => {
+                  setTargetId(e.target.value);
+                }}
+              >
+                {targets.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <ul>
+            {acts.map((a) => (
+              <li key={a.id}>
+                {a.target !== 'self' && (
+                  <button type="button" className="secondary small" disabled={!target || spent(a)} onClick={() => { act(a.id, true); }}>
+                    {a.name}
+                    {target ? ` em ${target.name}` : ''}
+                  </button>
+                )}
+                {a.target !== 'other' && (
+                  <button type="button" className="secondary small" disabled={spent(a)} onClick={() => { act(a.id, false); }}>
+                    {a.name} (em si)
+                  </button>
+                )}
+                <span className="hint">
+                  {a.summary}
+                  {limitText(a)}
                 </span>
               </li>
             ))}

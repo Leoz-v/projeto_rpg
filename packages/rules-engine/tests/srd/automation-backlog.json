@@ -1397,17 +1397,9 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:psychic_drain": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
-    },
     "monster_action:pursuit": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "monster_action:rampage": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:redirect_attack": {
       "category": "gm",
@@ -1429,10 +1421,6 @@
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
-    "monster_action:shimmering_shield": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
-    },
     "monster_action:shriek": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -1448,10 +1436,6 @@
     "monster_action:storm_bolt": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:swallow": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:swoop": {
       "category": "gm",
@@ -1472,14 +1456,6 @@
     "monster_action:tree_stride": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "monster_action:vanish": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
-    },
-    "monster_action:war_cry": {
-      "category": "monsters",
-      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:whirlwind_of_sand#teleport": {
       "category": "gm",

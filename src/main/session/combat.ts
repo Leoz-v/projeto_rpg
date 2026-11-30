@@ -1,5 +1,6 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
+import { digest } from './monster-actions';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { regainReaction } from './damage-reactions';
@@ -176,6 +177,8 @@ export function triggers(ctx: SessionContext, playerId: string, state: SessionSt
   if (!character) {
     // Monstro: os traços do início do turno (Regeneration, Berserk, Barbed Hide; nota 0094) e os lembretes dos efeitos no token (nota 0062).
     const start = on === 'turn_start' ? monsterTurnStart(ctx, playerId, state, token) : { items: [], ops: [], removed: new Set<string>() };
+    // A digestão de quem ele engoliu (Swallow; nota 0097).
+    if (on === 'turn_start' || on === 'turn_end') start.ops.push(...digest(ctx, playerId, state, token, on));
     const reminders = creatureReminders(
       token.spellEffects.filter((a) => !start.removed.has(a.id)),
       on,

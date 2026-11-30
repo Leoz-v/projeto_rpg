@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
+import { OnDamageEffectSchema } from './effect';
 
 /**
  * Ações declarativas de criaturas (ataque `+5`, dano `2d6+3` cortante, teste
@@ -50,6 +51,21 @@ export const ImposedConditionsSchema = z.strictObject({
 });
 export type ImposedConditions = z.infer<typeof ImposedConditionsSchema>;
 
+/**
+ * Engolir (nota 0097): quem o monstro agarra, do tamanho `maxSize` ou menor,
+ * até `capacity` de uma vez, sai de Agarrado e fica com `conditions`; o
+ * `digest` é o dano no início ou no fim de cada turno do monstro. `note`: o
+ * que fica com o mestre (regurgitar, sair do corpo).
+ */
+export const SwallowSchema = z.strictObject({
+  maxSize: SizeSchema,
+  capacity: z.int().min(1).max(10),
+  conditions: z.array(ConditionSchema.exclude(['exhaustion'])).min(1),
+  digest: z.strictObject({ damage: z.array(DamageSchema).min(1).max(4), at: z.enum(['turn_start', 'turn_end']) }),
+  note: z.string().min(1).max(300).optional(),
+});
+export type Swallow = z.infer<typeof SwallowSchema>;
+
 export const AttackActionSchema = z.strictObject({
   ...actionBase,
   kind: z.literal('attack'),
@@ -78,6 +94,8 @@ export const SaveActionSchema = z.strictObject({
   /** Condições aplicadas na falha, sem ressalva (as condicionais ficam na descrição). */
   onFailConditions: z.array(ConditionSchema).default([]),
   imposes: z.array(ImposedConditionsSchema).default([]),
+  /** Na falha, o alvo é engolido (Swallow do Behir; nota 0097). */
+  swallow: SwallowSchema.optional(),
 });
 
 /** Magia de um Spellcasting de criatura: à vontade ou N vezes por dia. */
@@ -157,7 +175,31 @@ export const ActionCastsSchema = z.strictObject({
 });
 export type ActionCasts = z.infer<typeof ActionCastsSchema>;
 
-/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras, as reações estruturadas e as que conjuram magias). */
+/**
+ * Efeito direto de uma ação (nota 0097): no próprio monstro (`self`), em outra
+ * criatura (`other`) ou em um dos dois, a até `range` ft. `tempHp`: PV
+ * temporários rolados; `effects`: efeitos no alvo até o início ou o fim
+ * (`until`) do próximo turno do monstro; `conditions`: no alvo; `selfHeal`:
+ * cura do monstro; `then`: uma ação do bloco contra o alvo, depois (Rampage).
+ */
+export const MonsterBoostSchema = z
+  .strictObject({
+    target: z.enum(['self', 'other', 'self_or_other']),
+    range: FeetSchema.positive().optional(),
+    tempHp: DiceSchema.optional(),
+    effects: z.array(OnDamageEffectSchema).min(1).max(5).optional(),
+    until: z.enum(['turn_start', 'turn_end']).optional(),
+    conditions: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).max(5).optional(),
+    selfHeal: DiceSchema.optional(),
+    then: z.strictObject({ actionId: IdSchema }).optional(),
+    note: z.string().min(1).max(300).optional(),
+  })
+  .refine((b) => (b.effects !== undefined) === (b.until !== undefined), { message: 'effects e until juntos' })
+  .refine((b) => b.target !== 'self' || (b.range === undefined && b.then === undefined), { message: 'em si mesmo, sem alcance nem ação seguinte' })
+  .refine((b) => b.tempHp !== undefined || b.effects !== undefined || b.conditions !== undefined || b.selfHeal !== undefined || b.then !== undefined, { message: 'o efeito precisa fazer algo' });
+export type MonsterBoost = z.infer<typeof MonsterBoostSchema>;
+
+/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras, as reações estruturadas, as que conjuram magias e as de efeito direto). */
 export const TextActionSchema = z.strictObject({
   ...actionBase,
   kind: z.literal('text'),
@@ -165,6 +207,8 @@ export const TextActionSchema = z.strictObject({
   multiattack: MultiattackSchema.optional(),
   reaction: MonsterReactionSchema.optional(),
   casts: ActionCastsSchema.optional(),
+  boost: MonsterBoostSchema.optional(),
+  swallow: SwallowSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion('kind', [

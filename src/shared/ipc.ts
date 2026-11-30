@@ -126,6 +126,15 @@ export type MonsterAction =
       onSuccess: 'half' | 'none';
       conditions: Condition[];
       limit?: ActionLimit;
+    }
+  | {
+      /** Efeito direto (nota 0097): no próprio monstro, em outra criatura ou num dos dois; `swallow`, engolir quem ele agarra. */
+      kind: 'act';
+      id: string;
+      name: string;
+      target: 'self' | 'other' | 'self_or_other';
+      summary: string;
+      limit?: ActionLimit;
     };
 
 /** Um asset importado ou salvo: use `vtt-asset://<sha256>` para exibir/carregar e o `sha256` nos `Intent`. */

@@ -9,6 +9,7 @@ import {
   damageNotes,
   damageTakenEffects,
   type DamagePart,
+  type DamageType,
   damagePartsOf,
   type DamageResult,
   monsterTurnStartHeal,
@@ -228,20 +229,37 @@ export function contactOnHit(
       reminders.push(`${contact.name}: se o ataque foi corpo a corpo, ${contact.dice} de dano em quem atacou (o mestre aplica)`);
       continue;
     }
-    ops.push(...traitDamage(ctx, playerId, target, contact, [attacker], of));
+    ops.push(...contactDamage(ctx, playerId, target, contact, [attacker], of));
   }
   return { ops, reminders };
 }
 
 /** O dano de um traço, rolado uma vez, em cada alvo depois das defesas, com a proposta ao mestre. */
-function traitDamage(ctx: SessionContext, playerId: string, source: Token, contact: ContactDamageTrait, targets: readonly Token[], of: { entryId?: string; visibility: Visibility }): PatchOp[] {
+function contactDamage(ctx: SessionContext, playerId: string, source: Token, contact: ContactDamageTrait, targets: readonly Token[], of: { entryId?: string; visibility: Visibility }): PatchOp[] {
   if (contact.dice === undefined || contact.damageType === undefined) return [];
-  const [group] = rollActionDamage([{ dice: contact.dice, type: contact.damageType }], false, ctx.deps.rng);
+  return traitDamage(ctx, playerId, source, contact.name, [{ dice: contact.dice, type: contact.damageType }], targets, of);
+}
+
+/**
+ * O dano de um traço ou ação (Corrosive Form, Barbed Hide, a digestão do
+ * Swallow; notas 0094 e 0097), rolado uma vez, em cada alvo depois das
+ * defesas, com a proposta ao mestre.
+ */
+export function traitDamage(
+  ctx: SessionContext,
+  playerId: string,
+  source: Token,
+  name: string,
+  damage: readonly { dice: string; type: DamageType }[],
+  targets: readonly Token[],
+  of: { entryId?: string; visibility: Visibility },
+): PatchOp[] {
+  const [group, ...more] = rollActionDamage(damage, false, ctx.deps.rng);
   if (!group) return [];
   const entryId = ctx.deps.newId();
   const proposals: PatchOp[] = [];
   const results = targets.slice(0, MAX_SAVE_TARGETS).map((target) => {
-    const applied = applyDamage(targetOf(ctx, target).defenses, [{ amount: group.total, type: group.type }], ctx.deps.rng);
+    const applied = applyDamage(targetOf(ctx, target).defenses, [group, ...more].map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId !== undefined) proposals.push(proposalOp(proposalId, entryId, target, applied));
     return { targetTokenId: target.id, targetName: target.name, total: applied.total, defenses: damageNotes(applied).slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) };
@@ -252,18 +270,19 @@ function traitDamage(ctx: SessionContext, playerId: string, source: Token, conta
     at: ctx.deps.now(),
     authorId: playerId,
     ...(of.entryId !== undefined ? { of: of.entryId } : {}),
-    traitName: contact.name.slice(0, 100),
+    traitName: name.slice(0, 100),
     sourceTokenId: source.id,
     sourceName: source.name,
     visibility: of.visibility,
     group: { dice: group.dice, type: group.type, rolls: group.rolls, total: group.total },
+    ...(more.length > 0 ? { more: more.map((g) => ({ dice: g.dice, type: g.type, rolls: g.rolls, total: g.total })) } : {}),
     results,
   };
   return [ctx.appendChat(entry), ...proposals];
 }
 
 /** As condições ativas de um token no estado (as do personagem ligado, ou as do token). */
-function activeOf(state: SessionState, token: Token): Token['conditions']['active'] {
+export function activeOf(state: SessionState, token: Token): Token['conditions']['active'] {
   if (token.characterId !== null) return state.characters[token.characterId]?.conditions.active ?? [];
   return token.conditions.active;
 }
@@ -336,7 +355,7 @@ export function monsterTurnStart(ctx: SessionContext, playerId: string, state: S
     const unknown = own.some((c) => c.by === undefined || !others.some((t) => t.id === c.by));
     const targets = [...new Set([...held, ...holders])];
     for (const contact of grapples) {
-      if (targets.length > 0) ops.push(...traitDamage(ctx, playerId, token, contact, targets, { visibility: 'public' }));
+      if (targets.length > 0) ops.push(...contactDamage(ctx, playerId, token, contact, targets, { visibility: 'public' }));
       if (unknown) items.push({ source: contact.name, text: `${contact.dice ?? ''} de dano em quem agarra ${token.name} (o mestre aplica)`.trim() });
     }
   }

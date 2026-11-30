@@ -338,6 +338,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     sourceName: NameSchema,
     visibility: VisibilitySchema,
     group: DamageGroupSchema,
+    /** Os outros tipos do mesmo dano (a digestão do Remorhaz: ácido e fogo; nota 0097). */
+    more: z.array(DamageGroupSchema).max(4).optional(),
     results: z
       .array(
         z.strictObject({
@@ -770,6 +772,22 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
    * CA a mais contra um ataque (Parry, Shield, Protection), com `hit` antes e
    * depois, ou soma numa rolagem (Burst of Ingenuity), com `target`.
    */
+  /**
+   * Efeito direto de uma ação de monstro (nota 0097): War Cry, Shimmering
+   * Shield, Vanish, Psychic Drain, Rampage e o Swallow sem salvaguarda. Os PV
+   * temporários rolados, a cura do monstro e o que mudou vão nas notas.
+   */
+  z.strictObject({
+    kind: z.literal('monster_action'),
+    ...entryBase,
+    tokenId: UuidSchema,
+    monsterName: NameSchema,
+    actionName: LabelSchema,
+    target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
+    tempHp: z.strictObject({ dice: z.string().min(1).max(100), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative() }).optional(),
+    healed: z.int().nonnegative().optional(),
+    notes: LogList,
+  }),
   z.strictObject({
     kind: z.literal('monster_reaction'),
     ...entryBase,
