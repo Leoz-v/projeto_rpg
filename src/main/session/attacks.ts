@@ -448,6 +448,8 @@ export function makeAttack(
     at: ctx.deps.now(),
     authorId: playerId,
     attackerName,
+    ...(attackerToken ? { attackerTokenId: attackerToken.id } : {}),
+    ...(incoming?.range ? { range: incoming.range } : {}),
     label: label.slice(0, 100),
     targetTokenId: target.id,
     targetName: target.name,

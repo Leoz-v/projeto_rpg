@@ -139,7 +139,8 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     entry.kind === 'mastery_damage' ||
     entry.kind === 'trait_damage' ||
     entry.kind === 'inspiration_roll' ||
-    entry.kind === 'roll_reaction'
+    entry.kind === 'roll_reaction' ||
+    entry.kind === 'monster_reaction'
       ? entry.visibility === 'gm'
       : false;
   if (viewer.role === 'gm' || !secret || entry.authorId === viewer.playerId) return entry;

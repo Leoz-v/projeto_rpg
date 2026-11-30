@@ -385,6 +385,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('roll.react'),
     data: z.strictObject({ characterId: UuidSchema, featureId: IdSchema, entryId: UuidSchema, part: z.enum(['roll', 'damage']), sign: z.enum(['bonus', 'penalty']).optional(), /** Numa salvaguarda forçada, o alvo (nota 0091). */ targetTokenId: UuidSchema.optional() }),
   }),
+  /**
+   * Reação de um monstro (nota 0095): o mestre usa a reação `actionId` do token
+   * `tokenId` na entrada `entryId` (um `attack_roll` que acertou, uma
+   * `save_roll` com o alvo `targetTokenId`, ou uma `d20_roll`).
+   */
+  z.strictObject({ kind: z.literal('monster.react'), data: z.strictObject({ tokenId: UuidSchema, actionId: IdSchema, entryId: UuidSchema, targetTokenId: UuidSchema.optional() }) }),
   /** Uso ao cair a 0 PV (nota 0089): com `featureId`, usa essa opção; sem, não usa. */
   z.strictObject({ kind: z.literal('zero_hp.resolve'), data: z.strictObject({ pendingId: UuidSchema, featureId: IdSchema.optional() }) }),
   /** Reação ao sofrer dano numa proposta (nota 0088): `damageType` escolhe o tipo da Resistência quando há mais de um. */

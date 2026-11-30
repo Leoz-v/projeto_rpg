@@ -112,12 +112,43 @@ export const MultiattackSchema = z.strictObject({
 });
 export type Multiattack = z.infer<typeof MultiattackSchema>;
 
-/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack e as ações lendárias que encadeiam as outras). */
+/**
+ * Reação do monstro, usada pelo mestre depois, na entrada do chat (nota 0095):
+ * - `hit` / `melee_hit`: o próprio monstro foi atingido (por um ataque corpo
+ *   a corpo, no `melee_hit`: Parry); `ally_hit`: outra criatura a até `range`
+ *   ft dele foi atingida (Protection); `roll`: ele ou outra criatura a até
+ *   `range` ft fez um teste ou uma salvaguarda (Burst of Ingenuity).
+ * - `acBonus`: CA a mais contra o ataque, que pode virar erro; com
+ *   `untilNextTurn`, também até o início do próximo turno do monstro (Shield).
+ * - `rollBonus`: soma no teste ou na salvaguarda.
+ * - `then`: uma ação do bloco contra quem atacou, depois; `onlyOnMiss`, só se
+ *   o ataque passou a errar (Riposte).
+ * - `note`: o que fica com o mestre (o teleporte do Whirlwind of Sand).
+ */
+export const MonsterReactionSchema = z
+  .strictObject({
+    trigger: z.enum(['hit', 'melee_hit', 'ally_hit', 'roll']),
+    range: FeetSchema.positive().optional(),
+    acBonus: z.int().min(1).max(10).optional(),
+    untilNextTurn: z.literal(true).optional(),
+    rollBonus: z.int().min(1).max(10).optional(),
+    then: z.strictObject({ actionId: IdSchema, onlyOnMiss: z.literal(true).optional() }).optional(),
+    note: z.string().min(1).max(200).optional(),
+  })
+  .refine((r) => (r.trigger === 'roll') === (r.rollBonus !== undefined), { message: 'rollBonus só (e sempre) no gatilho roll' })
+  .refine((r) => r.trigger !== 'roll' || (r.acBonus === undefined && r.then === undefined), { message: 'no gatilho roll, só rollBonus' })
+  .refine((r) => r.untilNextTurn === undefined || r.acBonus !== undefined, { message: 'untilNextTurn só com acBonus' })
+  .refine((r) => (r.trigger === 'ally_hit' || r.trigger === 'roll') === (r.range !== undefined), { message: 'range só (e sempre) em ally_hit e roll' })
+  .refine((r) => r.trigger === 'roll' || r.acBonus !== undefined || r.then !== undefined, { message: 'a reação precisa fazer algo' });
+export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
+
+/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras e as reações estruturadas). */
 export const TextActionSchema = z.strictObject({
   ...actionBase,
   kind: z.literal('text'),
   description: TextSchema,
   multiattack: MultiattackSchema.optional(),
+  reaction: MonsterReactionSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion('kind', [

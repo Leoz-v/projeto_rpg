@@ -103,12 +103,12 @@ function reactionInCombat(ctx: SessionContext, playerId: string, combat: Combat,
   return ops;
 }
 
-/** O personagem do token volta a ter a Reação no início do próprio turno. */
+/** O personagem do token, ou o monstro (nota 0095), volta a ter a Reação no início do próprio turno. */
 export function regainReaction(ctx: SessionContext, combat: Combat, tokenId: string | undefined): Pick<Combat, 'usedReactions'> {
-  const characterId = tokenId !== undefined ? ctx.current.tokens[tokenId]?.characterId : null;
+  const characterId = tokenId !== undefined ? (ctx.current.tokens[tokenId]?.characterId ?? undefined) : undefined;
   const used = combat.usedReactions;
-  if (!used) return {};
-  return { usedReactions: used.filter((r) => r.characterId !== characterId) };
+  if (!used || tokenId === undefined) return used ? { usedReactions: used } : {};
+  return { usedReactions: used.filter((r) => r.tokenId !== tokenId && (characterId === undefined || r.characterId !== characterId)) };
 }
 
 /** As defesas com a Resistência temporária do combate (Superior Hunter's Defense), que não soma com a que já existe. */

@@ -23,6 +23,15 @@ import { inCombat } from './vitality';
 const withoutChat = (ops: PatchOp[]): PatchOp[] => ops.filter((op) => !op.path.startsWith('/chat/'));
 
 type Roll = 'attack' | 'check' | 'save' | 'damage';
+
+/** Uma mudança por rolagem e parte (e alvo, na salvaguarda): por um personagem ou pela reação de um monstro (nota 0095). */
+export function alreadyChanged(ctx: SessionContext, entryId: string, part: 'roll' | 'damage', targetTokenId: string | undefined): boolean {
+  return ctx.current.chat.some(
+    (e) =>
+      (e.kind === 'roll_reaction' && e.entryOf === entryId && e.part === part && e.target?.tokenId === targetTokenId) ||
+      (e.kind === 'monster_reaction' && part === 'roll' && e.entryOf === entryId && (targetTokenId === undefined || e.target?.tokenId === targetTokenId)),
+  );
+}
 type SaveEntry = Extract<ChatEntry, { kind: 'save_roll' }>;
 
 export function reactToRoll(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.react'>): PatchOp[] {
@@ -38,7 +47,7 @@ export function reactToRoll(ctx: SessionContext, playerId: string, role: Role, d
   if (!entry) throw violation('A rolagem não está mais no chat');
   if (redactEntry(entry, { playerId, role }, ctx.current.tokens).kind === 'hidden_roll') throw violation('Você não vê esta rolagem');
   const saveTarget = entry.kind === 'save_roll' && data.part === 'roll' ? data.targetTokenId : undefined;
-  if (ctx.current.chat.some((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === data.part && e.target?.tokenId === saveTarget)) throw violation('Esta rolagem já foi mudada');
+  if (alreadyChanged(ctx, entry.id, data.part, saveTarget)) throw violation('Esta rolagem já foi mudada');
   if (use.apply === 'subtract' && data.sign === 'bonus') throw violation(`${use.name} só subtrai`);
   if (use.apply === 'choose' && data.sign === undefined) throw violation(`${use.name}: escolha somar ou subtrair`);
   if (use.apply === 'reroll' && data.sign !== undefined) throw violation(`${use.name} rola de novo, sem somar nem subtrair`);
@@ -112,7 +121,7 @@ interface Changed {
 }
 
 /** Rola os dados do uso e aplica o valor, com o sinal. */
-function withDice(ctx: SessionContext, use: SheetRollReaction, sign: 'bonus' | 'penalty' | undefined, apply: (value: number) => Omit<Changed, 'dice' | 'rolled' | 'value'>): Changed {
+function withDice(ctx: SessionContext, use: Pick<SheetRollReaction, 'name' | 'dice'>, sign: 'bonus' | 'penalty' | undefined, apply: (value: number) => Omit<Changed, 'dice' | 'rolled' | 'value'>): Changed {
   if (use.dice === undefined) throw violation(`${use.name} só vale numa salvaguarda que falhou`);
   const rolled = rollDice(use.dice, ctx.deps.rng);
   const value = sign === 'bonus' ? rolled.total : -rolled.total;
@@ -128,7 +137,18 @@ function changeD20(ctx: SessionContext, entry: ChatEntry, value: number, apply: 
   const target = ctx.current.tokens[entry.targetTokenId];
   if (!target) throw violation('O alvo não está mais no mapa');
   const after = entry.total + value;
-  const hits = entry.natural === 20 ? true : entry.natural === 1 ? false : after >= targetOf(ctx, target).ac;
+  return { before: entry.total, after, ...recheckAttack(ctx, entry, after, targetOf(ctx, target).ac) };
+}
+
+type AttackEntry = Extract<ChatEntry, { kind: 'attack_roll' }>;
+
+/**
+ * O ataque conferido de novo com outro total ou outra CA (o 20 e o 1 naturais
+ * continuam valendo): o acerto que passa a errar tira a proposta de dano
+ * pendente. Também nas reações dos monstros (Parry; nota 0095).
+ */
+export function recheckAttack(ctx: SessionContext, entry: AttackEntry, total: number, ac: number): { hits: boolean; ops: PatchOp[]; notes: string[] } {
+  const hits = entry.natural === 20 ? true : entry.natural === 1 ? false : total >= ac;
   const ops: PatchOp[] = [];
   const notes: string[] = [];
   if (entry.hit && !hits) {
@@ -141,7 +161,7 @@ function changeD20(ctx: SessionContext, entry: ChatEntry, value: number, apply: 
   } else if (!entry.hit && hits) {
     notes.push('Agora acerta: o mestre rola e aplica o dano');
   } else notes.push(hits ? (entry.natural === 20 ? 'Continua acertando (20 natural)' : 'Continua acertando') : entry.natural === 1 ? 'Continua errando (1 natural)' : 'Continua errando');
-  return { before: entry.total, after, ops, notes };
+  return { hits, ops, notes };
 }
 
 /** O dano menos o valor: nas propostas pendentes da entrada, cada uma pelas defesas do alvo; numa rolagem solta, o total. */
@@ -166,7 +186,16 @@ function changeDamage(ctx: SessionContext, entry: ChatEntry, value: number): Omi
  * desfaz a falha (condições marcadas com a entrada, efeitos da magia, dano do
  * sucesso) ou a aplica (com a Resistência Lendária, ela espera o mestre).
  */
-function changeSave(ctx: SessionContext, playerId: string, entry: SaveEntry, tokenId: string | undefined, use: SheetRollReaction, sign: 'bonus' | 'penalty' | undefined): Changed {
+export function changeSave(
+  ctx: SessionContext,
+  playerId: string,
+  entry: SaveEntry,
+  tokenId: string | undefined,
+  use: Pick<SheetRollReaction, 'name' | 'apply' | 'advantage' | 'against' | 'dice'>,
+  sign: 'bonus' | 'penalty' | undefined,
+  /** Um valor fixo no lugar dos dados (Burst of Ingenuity; nota 0095). */
+  fixed?: number,
+): Changed {
   if (tokenId === undefined) throw violation('Escolha o alvo da salvaguarda');
   const result = entry.results.find((r) => r.targetTokenId === tokenId);
   if (!result) throw violation('Este alvo não fez esta salvaguarda');
@@ -197,7 +226,7 @@ function changeSave(ctx: SessionContext, playerId: string, entry: SaveEntry, tok
     notes.push(...d20StepNotes(roll.steps));
   } else {
     if (use.apply === 'subtract' && !current.success) throw violation('Só depois de um sucesso');
-    const dice = withDice(ctx, use, sign, () => ({ before: 0, after: 0, ops: [], notes: [] }));
+    const dice = fixed !== undefined ? { dice: `+${fixed}`, rolled: [], value: fixed } : withDice(ctx, use, sign, () => ({ before: 0, after: 0, ops: [], notes: [] }));
     const total = current.total + dice.value;
     // A falha automática (Paralisado em FOR e DES) e o sucesso automático valem do mesmo jeito.
     const { input } = saveOf(ctx, token, entry.ability, entry.against, entry.declared);

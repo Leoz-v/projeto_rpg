@@ -434,6 +434,8 @@ function spellAttacks(
         at: ctx.deps.now(),
         authorId: playerId,
         attackerName: user.name,
+        ...(attackerToken ? { attackerTokenId: attackerToken.id } : {}),
+        range: part.attackKind,
         label,
         targetTokenId: target.id,
         targetName: target.name,

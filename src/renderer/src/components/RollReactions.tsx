@@ -108,7 +108,15 @@ export function RollReactionActions({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (reactors.length === 0) return null;
-  if (state.chat.some((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === part && e.target?.tokenId === targetTokenId)) return null;
+  if (
+    state.chat.some(
+      (e) =>
+        (e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === part && e.target?.tokenId === targetTokenId) ||
+        // A reação de um monstro também conta como a mudança da rolagem (nota 0095).
+        (e.kind === 'monster_reaction' && part === 'roll' && e.entryOf === entry.id && (targetTokenId === undefined || e.target?.tokenId === targetTokenId)),
+    )
+  )
+    return null;
   const save = entry.kind === 'save_roll' && part === 'roll' && targetTokenId !== undefined ? openSave(entry, targetTokenId, state, recent) : undefined;
   const kind = entry.kind === 'save_roll' && part === 'roll' ? (save ? 'save' : undefined) : target(entry, part, state, recent);
   if (!kind) return null;

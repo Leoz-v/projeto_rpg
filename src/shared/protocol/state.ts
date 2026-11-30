@@ -206,6 +206,9 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('attack_roll'),
     ...entryBase,
     attackerName: NameSchema,
+    /** O token de quem atacou, se estava no mapa, e se o ataque foi corpo a corpo ou à distância (as reações dos monstros; nota 0095). */
+    attackerTokenId: UuidSchema.optional(),
+    range: z.enum(['melee', 'ranged']).optional(),
     /** Nome do ataque (arma ou ação do monstro). */
     label: LabelSchema,
     targetTokenId: UuidSchema,
@@ -762,6 +765,23 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
    * mudada e a parte (o d20 ou o dano), quem usou, os dados e o valor (com o
    * sinal), o total antes e depois. Secreta como a rolagem de origem.
    */
+  /**
+   * Reação de um monstro numa entrada do chat (nota 0095), usada pelo mestre:
+   * CA a mais contra um ataque (Parry, Shield, Protection), com `hit` antes e
+   * depois, ou soma numa rolagem (Burst of Ingenuity), com `target`.
+   */
+  z.strictObject({
+    kind: z.literal('monster_reaction'),
+    ...entryBase,
+    entryOf: UuidSchema,
+    tokenId: UuidSchema,
+    monsterName: NameSchema,
+    actionName: LabelSchema,
+    visibility: VisibilitySchema,
+    target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
+    hit: z.strictObject({ before: z.boolean(), after: z.boolean() }).optional(),
+    notes: LogList,
+  }),
   z.strictObject({
     kind: z.literal('roll_reaction'),
     ...entryBase,
@@ -1124,8 +1144,15 @@ export const CombatSchema = z
     effects: z.array(TimedEffectSchema).max(MAX_COMBATANTS * 4).default([]),
     /** Dano extra e características de uma vez por turno já usados, no turno da rodada e do combatente anotados (notas 0077 e 0083). */
     usedRiders: z.array(z.strictObject({ characterId: UuidSchema, riderId: IdSchema, round: z.int().min(1), turnTokenId: UuidSchema })).max(200).optional(),
-    /** Personagens que já usaram a Reação (uma reação ao dano, nota 0088): voltam a tê-la no início do próprio turno. */
-    usedReactions: z.array(z.strictObject({ characterId: UuidSchema, round: z.int().min(1) })).max(MAX_COMBATANTS).optional(),
+    /** Quem já usou a Reação: um personagem (nota 0088) ou um monstro (`tokenId`, nota 0095); volta no início do próprio turno. */
+    usedReactions: z
+      .array(
+        z
+          .strictObject({ characterId: UuidSchema.optional(), tokenId: UuidSchema.optional(), round: z.int().min(1) })
+          .refine((r) => (r.characterId === undefined) !== (r.tokenId === undefined), { message: 'um personagem ou um token' }),
+      )
+      .max(MAX_COMBATANTS)
+      .optional(),
   })
   .refine((c) => c.turn < c.combatants.length, { message: 'turno fora da ordem' })
   .refine((c) => new Set(c.combatants.map((x) => x.tokenId)).size === c.combatants.length, { message: 'token repetido no combate' });

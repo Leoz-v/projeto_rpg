@@ -19,10 +19,6 @@ GROUPS = [
     ("monsters", "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou).", [
         "monster_trait:reflective_carapace#magic_missile",
     ]),
-    ("monsters", "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem.", [
-        "monster_action:parry", "monster_action:riposte", "monster_action:protection", "monster_action:whirlwind_of_sand",
-        "monster_action:protective_magic", "monster_action:burst_of_ingenuity", "monster_action:reflexive_antennae",
-    ]),
     ("monsters", "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067).", [
         "monster_action:beguile", "monster_action:charm", "monster_action:divine_aid", "monster_action:dread_command",
         "monster_action:etherealness", "monster_action:frightening_gaze", "monster_action:frightful_presence",
