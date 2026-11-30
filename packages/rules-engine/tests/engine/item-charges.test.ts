@@ -6,22 +6,25 @@ const compendium = loadSrdCompendium();
 const charged = compendium.items.flatMap((i) => chargedItem(i) ?? []);
 
 describe('item charges (note 0075)', () => {
-  it('42 SRD items have charges; a rechargeable one has its dice', () => {
-    expect(charged).toHaveLength(42);
+  it('47 SRD items have charges; a rechargeable one has its dice', () => {
+    expect(charged).toHaveLength(47);
     for (const c of charged) expect(c.item.charges?.regain === undefined, c.item.id).toBe(c.regain === undefined);
     expect(charged.find((c) => c.item.id === 'staff_of_the_magi')).toMatchObject({ max: 50, regain: '4d6+2' });
   });
 
   it('every spell of an item exists and fits its charges', () => {
     const casting = charged.filter((c) => c.item.casting);
-    expect(casting).toHaveLength(24);
+    expect(casting).toHaveLength(25);
     for (const { item, max } of casting) {
       for (const s of item.casting?.spells ?? []) {
         expect(compendium.spells.some((x) => x.id === s.spellId), `${item.id}: ${s.spellId}`).toBe(true);
         expect(Math.max(...itemSpellCosts(s)), item.id).toBeLessThanOrEqual(max);
       }
     }
-    expect(compendium.items.filter((i) => i.kind === 'magic_item' && i.casting && !i.charges)).toEqual([]);
+    // Sem cargas, só as magias que custam 0 (o Wind Fan; nota 0102).
+    const free = compendium.items.filter((i) => i.kind === 'magic_item' && i.casting && !i.charges);
+    expect(free.map((i) => i.id)).toEqual(['wind_fan']);
+    for (const i of free) for (const s of (i.kind === 'magic_item' && i.casting?.spells) || []) expect(s.charges, i.id).toBe(0);
   });
 
   it('counts what is left and the level of each cost', () => {

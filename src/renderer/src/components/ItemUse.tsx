@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { startAreaPlacement } from '../store/area-placement';
 
 /** Usar um item consumível (nota 0074): quem usa escolhe os alvos; o Host rola e aplica. */
 
@@ -23,6 +24,15 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = [{ id: SELF, name: `${character.name} (quem usa)` }, ...others];
+  // A área no mapa (nota 0102): o gabarito deste item marca os alvos que estão dentro.
+  const template = Object.values(state.templates).find((t) => t.source !== undefined && 'instanceId' in t.source && t.source.characterId === character.id && t.source.instanceId === line.instanceId);
+  const ownToken = Object.values(state.tokens).find((t) => t.characterId === character.id && t.mapId === state.activeMapId);
+  const templateKey = template ? `${template.id}:${template.targets.join(',')}` : undefined;
+  const [seenTemplate, setSeenTemplate] = useState(templateKey);
+  if (templateKey !== seenTemplate) {
+    setSeenTemplate(templateKey);
+    if (template) setTargets(template.targets.map((id) => (id === ownToken?.id ? SELF : id)));
+  }
   // Um token que saiu do mapa deixa de ser alvo.
   const picked = targets.filter((id) => available.some((t) => t.id === id));
 
@@ -36,6 +46,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         self: picked.includes(SELF),
         targetTokenIds: picked.filter((id) => id !== SELF),
         ...(use.options.length > 0 ? { option } : {}),
+        ...(template ? { templateId: template.id } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -72,6 +83,20 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
       ) : (
         <fieldset className="target-list">
           <legend>Alvos na área</legend>
+          {use.area && (
+            <p>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  if (use.area) startAreaPlacement({ area: use.area, label: line.name, source: { characterId: character.id, instanceId: line.instanceId }, ...(ownToken ? { fromTokenId: ownToken.id } : {}) });
+                }}
+              >
+                {template ? 'Posicionar a área de novo' : 'Área no mapa'}
+              </button>
+              {template && <span className="hint"> {template.targets.length} na área: marcados abaixo</span>}
+            </p>
+          )}
           {available.map((t) => (
             <label key={t.id} className="check">
               <input

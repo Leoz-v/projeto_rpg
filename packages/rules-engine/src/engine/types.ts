@@ -4,6 +4,7 @@ import type { SheetDamageReaction, SheetRollReaction } from './damage-reactions'
 import type { SheetSelfInspiration } from './inspiration';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
+import type { Area } from '../schemas/area';
 import type { ChoiceOptions, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
 import type { ResourceRecharge, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
@@ -207,7 +208,8 @@ export interface InventoryLine {
   /** Os efeitos do item valem agora (vestido, sintonizado ou só carregado, conforme o item). */
   active: boolean;
   /** O item pode ser usado (nota 0074): quantos alvos e as opções à escolha. */
-  use?: { targets: 'one' | 'many'; options: string[] } | undefined;
+  /** `area`: a área do uso, para o gabarito no mapa (nota 0102); `charges`: as cargas por uso. */
+  use?: { targets: 'one' | 'many'; options: string[]; area?: Area | undefined; charges?: number | undefined } | undefined;
   /** A magia do pergaminho (nota 0076); `null` se a entrada não tem magia. `problem`: por que não dá para ler. `checkDc`: o teste exigido. */
   scroll?: { spell: string | null; problem?: string | undefined; checkDc?: number | undefined } | undefined;
   /** Cargas desta cópia e as magias que elas conjuram (nota 0075). */

@@ -23,13 +23,14 @@ GROUPS = [
         "monster_action:hellfire_spellcasting",
     ]),
     # --- Áreas ------------------------------------------------------------------------------------
-    ("areas", "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host.", [
+    # A frente de áreas fechou (notas 0098 a 0102): o que sobra é cena, que o mestre marca com a Área livre do mapa.
+    ("gm", "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102).", [
         "monster_action:create_whirlwind", "monster_action:darkness_aura", "monster_action:deathly_teleport",
         "monster_action:ink_cloud", "monster_action:world_shaking_movement", "monster_action:roar",
         "monster_trait:aberrant_ground",
-        "item:horn_of_blasting", "item:mace_of_terror", "item:necklace_of_fireballs", "item:pipes_of_haunting",
-        "item:robe_of_scintillating_colors", "item:rod_of_rulership", "item:wind_fan", "item:javelin_of_lightning",
-        "item:ring_of_shooting_stars#spheres", "item:eversmoking_bottle", "item:gem_of_brightness",
+        "item:robe_of_scintillating_colors", "item:ring_of_shooting_stars#spheres", "item:eversmoking_bottle", "item:gem_of_brightness",
+    ]),
+    ("features", "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida).", [
         "feature:subclass:evoker/sculpt_spells", "feature:subclass:circle_of_the_land/lands_aid",
         "feature:subclass:circle_of_the_land/natures_sanctuary", "feature:subclass:oath_of_devotion/holy_nimbus",
         "feature:class:paladin/aura_expansion",

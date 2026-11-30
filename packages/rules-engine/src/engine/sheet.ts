@@ -857,7 +857,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       active,
       ...(scroll ? { scroll: scrollLine(entry) } : {}),
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
-      ...(use ? { use: { targets: use.targets, options: itemUseOptions(use) } } : {}),
+      ...(use ? { use: { targets: use.targets, options: itemUseOptions(use), ...(use.area ? { area: use.area } : {}), ...(use.charges !== undefined ? { charges: use.charges } : {}) } } : {}),
     };
   });
 

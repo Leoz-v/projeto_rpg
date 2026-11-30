@@ -1666,6 +1666,11 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
+    "charges": {
+      "max": 3,
+      "regain": "all daily at dawn",
+      "regainDice": "3"
+    },
     "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn."
   },
   {
@@ -2237,6 +2242,31 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "use": {
+      "targets": "many",
+      "duration": "Ensurdecido por 1 minuto",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 15,
+          "damage": [
+            {
+              "dice": "5d8",
+              "type": "thunder"
+            }
+          ],
+          "onSuccess": "half",
+          "onFailConditions": [
+            "deafened"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "cone",
+        "length": 30
+      }
+    },
     "description": "You can take a Magic action to blow the horn, which emits a thunderous blast in a 30-foot Cone that is audible out to 600 feet. Each creature in the Cone makes a DC 15 Constitution saving throw. On a failed save, a creature takes 5d8 Thunder damage and has the Deafened condition for 1 minute. On a successful save, a creature takes half as much damage only. Glass or crystal objects in the Cone that aren't being worn or carried take 10d8 Thunder damage.\nEach use of the horn's magic has a 20 percent chance of causing the horn to explode. The explosion deals 10d6 Force damage to the user and destroys the horn."
   },
   {
@@ -2492,6 +2522,28 @@
         "javelin"
       ]
     },
+    "use": {
+      "targets": "many",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "dex",
+          "dc": 13,
+          "damage": [
+            {
+              "dice": "4d6",
+              "type": "lightning"
+            }
+          ],
+          "onSuccess": "half"
+        }
+      ],
+      "area": {
+        "shape": "line",
+        "length": 120,
+        "width": 5
+      }
+    },
     "description": "Each time you make an attack roll with this magic weapon and hit, you can have it deal Lightning damage instead of Piercing damage.\nLightning Bolt. When you throw this weapon at a target no farther than 120 feet from you, you can forgo making a ranged attack roll and instead turn the weapon into a bolt of lightning. This bolt forms a 5-foot-wide Line between you and the target. The target and each other creature in the Line (excluding you) makes a DC 13 Dexterity saving throw, taking 4d6 Lightning damage on a failed save or half as much damage on a successful one. Immediately after dealing this damage, the weapon reappears in your hand. This property can't be used again until the next dawn."
   },
   {
@@ -2644,6 +2696,25 @@
       "max": 3,
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
+    },
+    "use": {
+      "targets": "many",
+      "duration": "1 minuto",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "wis",
+          "dc": 15,
+          "onFailConditions": [
+            "frightened"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "emanation",
+        "radius": 30
+      },
+      "charges": 1
     },
     "description": "This magic weapon has 3 charges and regains 1d3 expended charges daily at dawn. While holding the weapon, you can take a Magic action and expend 1 charge to release a wave of terror from it.\nEach creature of your choice within 30 feet of you must succeed on a DC 15 Wisdom saving throw or have the Frightened condition for 1 minute. While Frightened in this way, a creature must spend its turns trying to move as far away from you as it can, and it can't make Opportunity Attacks. For its action, it can use only the Dash action or try to escape from an effect that prevents it from moving. If it has nowhere it can move, the creature can take the Dodge action. At the end of each of its turns, a creature repeats the save, ending the effect on itself on a success."
   },
@@ -2804,6 +2875,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 9
+    },
+    "casting": {
+      "saveDc": 15,
+      "spells": [
+        {
+          "spellId": "fireball",
+          "charges": 1,
+          "level": 3,
+          "maxCharges": 5,
+          "note": "Cada conta é uma carga; cada conta a mais sobe um círculo (+1d6), até 12d6. O colar começa com 1d6 + 3 contas"
+        }
+      ]
+    },
     "description": "This necklace has 1d6 + 3 beads hanging from it.\nYou can take a Magic action to detach a bead and throw it up to 60 feet away. When it reaches the end of its trajectory, the bead detonates as a level 3 Fireball (save DC 15).\nYou can hurl multiple beads, or even the whole necklace, at one time. When you do so, increase the damage of the Fireball by 1d6 for each bead after the first (maximum 12d6)."
   },
   {
@@ -2976,6 +3062,30 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
+    "charges": {
+      "max": 3,
+      "regain": "1d3 daily at dawn",
+      "regainDice": "1d3"
+    },
+    "use": {
+      "targets": "many",
+      "duration": "1 minuto; repete a salvaguarda no fim de cada turno",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "wis",
+          "dc": 15,
+          "onFailConditions": [
+            "frightened"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "emanation",
+        "radius": 30
+      },
+      "charges": 1
+    },
     "description": "These pipes have 3 charges and regain 1d3 expended charges daily at dawn. You can take a Magic action to play them and expend 1 charge to create an eerie, spellbinding tune. Each creature of your choice within 30 feet of you must succeed on a DC 15 Wisdom saving throw or have the Frightened condition for 1 minute. A creature that fails the save repeats it at the end of each of its turns, ending the effect on itself on a success. A creature that succeeds on its save is immune to the effect of these pipes for 24 hours."
   },
   {
@@ -2986,6 +3096,11 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
+    "charges": {
+      "max": 3,
+      "regain": "1d3 daily at dawn",
+      "regainDice": "1d3"
+    },
     "description": "While these pipes are on your person, ordinary rats and giant rats are Indifferent toward you and won't attack you unless you threaten or harm them.\nThe pipes have 3 charges and regain 1d3 expended charges daily at dawn. If you play the pipes as a Magic action, you can take a Bonus Action to expend 1 to 3 charges, calling forth one Swarm of Rats with each expended charge if enough rats are within half a mile of you to be called in this fashion (as determined by the GM). If there aren't enough rats to form a swarm, the charge is wasted.\nCalled swarms move toward the music by the shortest available route but aren't under your control otherwise.\nWhenever a Swarm of Rats that isn't under another creature's control comes within 30 feet of you while you are playing the pipes, the swarm makes a DC 15 Wisdom saving throw. On a successful save, the swarm behaves as it normally would and can't be swayed by the pipes' music for the next 24 hours. On a failed save, the swarm is swayed by the pipes' music and becomes Friendly to you and your allies for as long as you continue to play the pipes each round as a Magic action. A Friendly swarm obeys your commands. If you issue no commands to a Friendly swarm, it defends itself but otherwise takes no actions. If a Friendly swarm starts its turn more than 30 feet away from you, your control over that swarm ends, and the swarm behaves as it normally would and can't be swayed by the pipes' music for the next 24 hours."
   },
   {
@@ -4419,6 +4534,24 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
+    "use": {
+      "targets": "many",
+      "duration": "8 horas; uma vez até o amanhecer",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "wis",
+          "dc": 15,
+          "onFailConditions": [
+            "charmed"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "emanation",
+        "radius": 120
+      }
+    },
     "description": "You can take a Magic action to present the rod and command obedience from each creature of your choice that you can see within 120 feet of yourself. Each target must succeed on a DC 15 Wisdom saving throw or have the Charmed condition for 8 hours. While Charmed in this way, the creature regards you as its trusted leader. If harmed by you or your allies or commanded to do something contrary to its nature, a target ceases to be Charmed in this way. Once used, this property can't be used again until the next dawn."
   },
   {
@@ -6287,6 +6420,16 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
+    "casting": {
+      "saveDc": 13,
+      "spells": [
+        {
+          "spellId": "gust_of_wind",
+          "charges": 0,
+          "note": "Cada uso depois do primeiro até o amanhecer: 20% cumulativos de rasgar"
+        }
+      ]
+    },
     "description": "While holding this fan, you can cast Gust of Wind (save DC 13) from it. Each subsequent time the fan is used before the next dawn, it has a cumulative 20 percent chance of not working; if the fan fails to work, it tears into useless, nonmagical tatters."
   },
   {
@@ -6297,6 +6440,11 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
+    "charges": {
+      "max": 4,
+      "regain": "1d4 daily at dawn",
+      "regainDice": "1d4"
+    },
     "description": "These boots have 4 charges and regain 1d4 expended charges daily at dawn. While wearing the boots, you can take a Magic action to expend 1 charge, gaining a Fly Speed of 30 feet for 1 hour. If you are flying when the duration expires, you descend at a rate of 30 feet per round until you land."
   },
   {

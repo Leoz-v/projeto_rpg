@@ -1,4 +1,5 @@
 import { applyDamage, damageNotes, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { spendUseCharges } from './item-charges';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
 import { inventoryEntry } from './characters';
@@ -105,6 +106,8 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     description: (item.description ?? name).slice(0, 6000),
   };
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
+  // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
+  if (use.charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, use.charges));
   return [ctx.appendChat(used), ...spend, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
 }
 

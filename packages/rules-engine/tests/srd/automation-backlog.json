@@ -170,8 +170,8 @@
       "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:paladin/aura_expansion": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "features",
+      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:class:paladin/channel_divinity#use": {
       "category": "features",
@@ -526,16 +526,16 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:circle_of_the_land/lands_aid": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "features",
+      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:circle_of_the_land/natural_recovery#use": {
       "category": "features",
       "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:subclass:circle_of_the_land/natures_sanctuary": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "features",
+      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:college_of_lore/bonus_proficiencies": {
       "category": "structural",
@@ -570,8 +570,8 @@
       "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:evoker/sculpt_spells": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "features",
+      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:fiend_patron/fiend_spells": {
       "category": "structural",
@@ -630,8 +630,8 @@
       "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:oath_of_devotion/holy_nimbus": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "features",
+      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:oath_of_devotion/oath_of_devotion_spells": {
       "category": "structural",
@@ -822,8 +822,8 @@
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:eversmoking_bottle": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "item:eyes_of_charming": {
       "category": "items",
@@ -842,8 +842,8 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:gem_of_brightness": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "item:gem_of_seeing": {
       "category": "gm",
@@ -877,10 +877,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:horn_of_blasting": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
     "item:horn_of_valhalla": {
       "category": "summons",
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
@@ -909,10 +905,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:javelin_of_lightning": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
     "item:lantern_of_revealing": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -920,10 +912,6 @@
     "item:mace_of_disruption#destroy": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:mace_of_terror": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:manual_of_bodily_health": {
       "category": "gm",
@@ -952,10 +940,6 @@
     "item:mysterious_deck": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:necklace_of_fireballs": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:necklace_of_prayer_beads": {
       "category": "items",
@@ -992,10 +976,6 @@
     "item:philter_of_love": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "item:pipes_of_haunting": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:pipes_of_the_sewers": {
       "category": "gm",
@@ -1074,8 +1054,8 @@
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:ring_of_shooting_stars#spheres": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "item:ring_of_spell_storing": {
       "category": "gm",
@@ -1102,8 +1082,8 @@
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:robe_of_scintillating_colors": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "item:robe_of_useful_items": {
       "category": "gm",
@@ -1116,10 +1096,6 @@
     "item:rod_of_resurrection": {
       "category": "items",
       "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:rod_of_rulership": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:rod_of_security": {
       "category": "gm",
@@ -1217,10 +1193,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:wind_fan": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
     "item:winged_boots": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -1274,16 +1246,16 @@
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:create_whirlwind": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_action:cunning_action": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:darkness_aura": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_action:deathless_agility": {
       "category": "gm",
@@ -1294,8 +1266,8 @@
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:deathly_teleport": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_action:destroy_metal": {
       "category": "gm",
@@ -1334,8 +1306,8 @@
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_action:ink_cloud": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_action:lash": {
       "category": "structural",
@@ -1410,8 +1382,8 @@
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:roar": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_action:shadow_stealth": {
       "category": "gm",
@@ -1462,16 +1434,16 @@
       "reason": "O teleporte e quem fica Cego perto do destino: o mestre move e aplica."
     },
     "monster_action:world_shaking_movement": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_trait:abduct": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:aberrant_ground": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+      "category": "gm",
+      "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
     "monster_trait:adhesive": {
       "category": "gm",

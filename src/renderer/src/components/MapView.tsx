@@ -10,7 +10,8 @@ import { MapStage, type MapStageHandle, type RenderedMapBackground } from '../ca
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, startAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import type { Area } from 'rules-engine/schemas';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { WallTool } from './lighting-hud-helpers';
@@ -352,8 +353,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   return (
     <section className="map" aria-label={map ? `Mapa 2D: ${map.name}` : 'Mapa'}>
       <div ref={host} className="map-canvas" />
-      {map && (placing || mapTemplates.length > 0) && (
+      {map && (placing || mapTemplates.length > 0 || isGm) && (
         <div className="map-areas" role="status">
+          {isGm && !placing && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}
           {placing && (
             <p>
               Posicionando <strong>{placing.label}</strong>: clique no mapa (Esc cancela){' '}
@@ -601,5 +603,50 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
       onViewerModeChange={onViewerModeChange}
       onEdit3dMap={onEdit3dMap}
     />
+  );
+}
+
+/**
+ * Área livre do mestre (nota 0102): um gabarito que dura, para os efeitos de
+ * cena (escuridão, fumaça, terreno difícil). O Cone, a Linha e a Emanação
+ * partem do token selecionado.
+ */
+function FreeArea({ fromTokenId }: { fromTokenId: string | undefined }) {
+  const [shape, setShape] = useState<'sphere' | 'cube' | 'emanation' | 'cone' | 'line'>('sphere');
+  const [feet, setFeet] = useState(20);
+  const needsFrom = shape === 'cone' || shape === 'line' || shape === 'emanation';
+  const area = (): Area =>
+    shape === 'sphere'
+      ? { shape, radius: feet }
+      : shape === 'cube'
+        ? { shape, size: feet, origin: 'point' }
+        : shape === 'emanation'
+          ? { shape, radius: feet }
+          : shape === 'cone'
+            ? { shape, length: feet }
+            : { shape, length: feet, width: 5 };
+  return (
+    <p className="row">
+      <select aria-label="Forma da área" value={shape} onChange={(e) => { setShape(e.target.value as typeof shape); }}>
+        <option value="sphere">Esfera</option>
+        <option value="cube">Cubo</option>
+        <option value="emanation">Emanação</option>
+        <option value="cone">Cone</option>
+        <option value="line">Linha</option>
+      </select>
+      <input type="number" aria-label="Tamanho em pés" min={5} step={5} max={500} value={feet} onChange={(e) => { setFeet(Math.max(5, Math.min(500, Number(e.target.value) || 5))); }} />
+      ft
+      <button
+        type="button"
+        className="secondary small"
+        disabled={needsFrom && fromTokenId === undefined}
+        title={needsFrom && fromTokenId === undefined ? 'Selecione o token de onde a área parte' : 'Uma área que dura, até alguém tirar'}
+        onClick={() => {
+          startAreaPlacement({ area: area(), label: 'Área', ...(needsFrom && fromTokenId !== undefined ? { fromTokenId } : {}) });
+        }}
+      >
+        Área livre
+      </button>
+    </p>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DiceSchema, TextSchema } from './common';
+import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
 /**
@@ -48,5 +49,9 @@ export const ItemUseSchema = z.strictObject({
   /** Duração para a mesa acompanhar ("1 hora"). */
   duration: TextSchema.optional(),
   parts: z.array(ItemUsePartSchema).min(1).max(5),
+  /** A área de efeito (o Cone do Horn of Blasting; nota 0102), para o gabarito no mapa. */
+  area: AreaSchema.optional(),
+  /** Cargas do item gastas a cada uso (Mace of Terror; nota 0102). */
+  charges: z.int().min(1).max(10).optional(),
 });
 export type ItemUse = z.infer<typeof ItemUseSchema>;
