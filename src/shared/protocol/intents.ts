@@ -1,4 +1,4 @@
-import { AbilitySchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS } from './constants';
@@ -298,6 +298,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       /** O que a salvaguarda evita, para as Vantagens circunstanciais (sem isso, a primeira condição da falha). */
       against: RollAgainstSchema.optional(),
       visibility: VisibilitySchema,
+      /** O gabarito de onde vieram os alvos (nota 0099): sai depois, se não dura. */
+      templateId: UuidSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -352,8 +354,27 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       /** Ataque: Vantagem ou Desvantagem de quem ataca. Salvaguarda: dos alvos (Charm Person contra quem está lutando). */
       advantage: z.boolean().optional(),
       disadvantage: z.boolean().optional(),
+      /** O gabarito de onde vieram os alvos (nota 0099): sai depois, se a magia é instantânea. */
+      templateId: UuidSchema.optional(),
     }),
   }),
+  /**
+   * Gabarito de área no mapa (nota 0099): `at` em quadrados; `fromTokenId`,
+   * de quem parte; `source`, a parte da magia (`entryId`, `part`) ou a ação do
+   * monstro, de onde o Host tira a área (sem origem, vale `area`).
+   */
+  z.strictObject({
+    kind: z.literal('template.place'),
+    data: z.strictObject({
+      mapId: UuidSchema,
+      at: z.strictObject({ x: z.number().min(-1).max(1001), y: z.number().min(-1).max(1001) }),
+      fromTokenId: UuidSchema.optional(),
+      source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema })]).optional(),
+      area: AreaSchema.optional(),
+      label: LabelSchema.optional(),
+    }),
+  }),
+  z.strictObject({ kind: z.literal('template.remove'), data: z.strictObject({ templateId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('resource.spend'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, amount: z.int().min(1).max(100).optional() }) }),
   z.strictObject({ kind: z.literal('resource.restore'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, amount: z.int().min(1).max(100).optional() }) }),
   z.strictObject({ kind: z.literal('spell_slot.spend'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),

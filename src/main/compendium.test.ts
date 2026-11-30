@@ -57,6 +57,8 @@ describe('monsterActions', () => {
       onSuccess: 'half',
       conditions: [],
       limit: { recharge: 6 },
+      // A área do alvo, para o gabarito no mapa (nota 0099).
+      area: { shape: 'line', length: 30, width: 5 },
     });
     expect(monsterActions(creatures, 'nao_existe')).toEqual([]);
   });

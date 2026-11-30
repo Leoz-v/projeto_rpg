@@ -1,6 +1,6 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Condition, DamageType, Size } from 'rules-engine/schemas';
+import type { Ability, Area, Condition, DamageType, Size } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState } from './protocol';
 import type { z } from 'zod';
@@ -126,6 +126,8 @@ export type MonsterAction =
       onSuccess: 'half' | 'none';
       conditions: Condition[];
       limit?: ActionLimit;
+      /** A área de efeito (o sopro em Cone; nota 0098), para o gabarito no mapa. */
+      area?: Area;
     }
   | {
       /** Efeito direto (nota 0097): no próprio monstro, em outra criatura ou num dos dois; `swallow`, engolir quem ele agarra. */

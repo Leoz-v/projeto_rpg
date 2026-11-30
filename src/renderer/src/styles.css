@@ -500,6 +500,24 @@ button.link.danger:focus-visible {
 }
 
 /* HUD mínima da visualização 3D na mesa (sem ferramentas de edição) */
+/* Gabaritos de área no mapa (nota 0099): o que está posicionado e quantos estão dentro. */
+.map-areas {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  max-width: 22rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(15, 19, 26, 0.86);
+  border: 1px solid var(--border);
+  z-index: 5;
+  font-size: 0.85rem;
+}
+
+.map-areas p {
+  margin: 0.15rem 0;
+}
+
 .map3d-hud {
   position: absolute;
   top: 0.75rem;

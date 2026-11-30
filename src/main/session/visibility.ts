@@ -1,5 +1,6 @@
 import { DEFAULT_VISION_PROFILE, type VisionProfile } from 'rules-engine/vision';
 import {
+  AreaTemplateSchema,
   type ChatEntry,
   ChatEntrySchema,
   type Combat,
@@ -305,8 +306,12 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
     pendingAttacks: Object.fromEntries(Object.entries(state.pendingAttacks).filter(([, p]) => state.tokens[p.targetTokenId]?.hidden !== true)),
     combat: redactCombat(state.combat, viewer, state.tokens),
+    // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
+    templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, { ...t, targets: t.targets.filter((tokenId) => tokenId in visibleTokens) }])),
   };
 }
+
+const TEMPLATE_PATH = /^\/templates\/([^/]+)$/;
 
 const PROPOSAL_PATH = /^\/proposals\/([^/]+)$/;
 
@@ -398,6 +403,10 @@ export function opsFor(
       return value.success && proposalVisible(state, value.data, viewer) ? [op] : [];
     }
     if (op.path.startsWith('/proposals/') || op.path.startsWith('/pendingSaves/')) return [];
+    if (TEMPLATE_PATH.test(op.path) && op.op !== 'remove') {
+      const template = AreaTemplateSchema.safeParse(op.value);
+      return [template.success ? { ...op, value: { ...template.data, targets: template.data.targets.filter((id) => isVisible(id)) } } : op];
+    }
 
     // Memória de exploração por jogador: só a do próprio viewer passa.
     const exploredPlayer = MAP_EXPLORED_PLAYER_PATH.exec(op.path);

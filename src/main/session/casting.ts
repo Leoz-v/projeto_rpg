@@ -97,6 +97,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
               saveDc: caster.saveDc,
               attackBonus: caster.attack.total,
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
+              ...(spell.area ? { area: spell.area } : {}),
             },
           }
         : {}),
@@ -147,6 +148,7 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
               saveDc: known.saveDc,
               attackBonus: known.attackBonus,
               parts: parts.map((p) => (p.label ? { ...p, label: p.label.slice(0, 100) } : p)),
+              ...(spell.area ? { area: spell.area } : {}),
             },
           }
         : {}),

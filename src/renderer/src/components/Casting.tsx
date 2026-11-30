@@ -4,7 +4,8 @@ import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType } from 'rules-engine/schemas';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
-import { sendIntent } from '../store/table';
+import { sendIntent, useTable } from '../store/table';
+import { startAreaPlacement } from '../store/area-placement';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
 import { ProposalActions } from './SheetRollEntries';
@@ -223,6 +224,19 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const [mode, setMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A área no mapa (nota 0099): o gabarito desta parte marca os alvos que estão dentro.
+  const table = useTable();
+  const state = table.status === 'table' ? table.view.state : undefined;
+  const area = !pickPerSlot(part) ? entry.effect?.area : undefined;
+  const template = state ? Object.values(state.templates).find((t) => t.source !== undefined && 'entryId' in t.source && t.source.entryId === entry.id && t.source.part === index) : undefined;
+  // Um gabarito novo (ou posicionado de novo) troca a seleção pelos alvos dentro; depois, quem conjura ajusta.
+  const templateKey = template ? `${template.id}:${template.targets.join(',')}` : undefined;
+  const [seenTemplate, setSeenTemplate] = useState(templateKey);
+  if (templateKey !== seenTemplate) {
+    setSeenTemplate(templateKey);
+    if (template) setSelected(targets.filter((t) => template.targets.includes(t.id)).map((t) => t.id));
+  }
+  const casterToken = state ? (entry.tokenId ?? Object.values(state.tokens).find((t) => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId)?.id) : undefined;
   const chosen = pickPerSlot(part) ? picks.filter((p) => p !== '') : selected;
   const limit = !pickPerSlot(part) ? part.count : undefined;
   const weaponOwner = targets.find((t) => t.id === selected[0])?.characterId ?? null;
@@ -246,6 +260,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
         ...(option !== '' ? { option: Number(option) } : {}),
         ...(needsWeapon ? { weaponId } : {}),
         ...((part.kind === 'attack' || part.kind === 'save') && mode !== 'normal' ? { [mode]: true } : {}),
+        ...(template ? { templateId: template.id } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -255,6 +270,20 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar' }[part.kind];
   return (
     <div className="spell-part-form">
+      {area && (
+        <p>
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => {
+              startAreaPlacement({ area, label: entry.spellName, source: { entryId: entry.id, part: index }, ...(casterToken !== undefined ? { fromTokenId: casterToken } : {}) });
+            }}
+          >
+            {template ? 'Posicionar a área de novo' : 'Área no mapa'}
+          </button>
+          {template && <span className="hint"> {template.targets.length} na área: marcados abaixo</span>}
+        </p>
+      )}
       {!pickPerSlot(part) ? (
         <>
           <TargetChecklist targets={targets} selected={selected} onChange={setSelected} />

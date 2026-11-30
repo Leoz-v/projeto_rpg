@@ -30,6 +30,7 @@ import { resolveZeroHp } from './zero-hp';
 import { reactToRoll } from './roll-reactions';
 import { monsterReact } from './monster-reactions';
 import { monsterAct } from './monster-actions';
+import { placeTemplate, removeTemplate, settleTemplate } from './templates';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -69,7 +70,7 @@ export class HostSession extends SessionContext {
       characters: restored?.characters ?? {},
       proposals: {},
       pendingSaves: {},
-      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {},
+      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {},
       combat: restored?.combat ?? null,
       rest: restored?.rest ?? null,
     };
@@ -297,7 +298,11 @@ export class HostSession extends SessionContext {
       case 'spell.cast':
         return castSpell(this, playerId, role, intent.data);
       case 'spell.effect':
-        return useSpellEffect(this, playerId, role, intent.data);
+        return [...useSpellEffect(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
+      case 'template.place':
+        return placeTemplate(this, playerId, role, intent.data);
+      case 'template.remove':
+        return removeTemplate(this, playerId, role, intent.data.templateId);
       case 'resource.spend':
       case 'resource.restore':
         return changeResource(this, playerId, role, intent);
@@ -336,7 +341,7 @@ export class HostSession extends SessionContext {
       case 'attack.multi':
         return this.multiattack(playerId, role, intent.data);
       case 'save.force':
-        return forceSave(this, playerId, role, intent.data);
+        return [...forceSave(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
       case 'mastery.use':
         return useMastery(this, playerId, role, intent.data);
       case 'combat.start':

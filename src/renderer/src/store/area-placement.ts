@@ -1,0 +1,44 @@
+import { useSyncExternalStore } from 'react';
+import type { Area } from 'rules-engine/schemas';
+import type { AreaTemplate } from '../../../shared/protocol';
+
+/**
+ * A área que quem olha está posicionando no mapa (nota 0099): o formulário da
+ * magia ou da ação pede, o mapa mostra a prévia e manda `template.place` no
+ * clique. Só na tela deste cliente; o gabarito confirmado é do estado da sessão.
+ */
+export interface AreaPlacementRequest {
+  area: Area;
+  label: string;
+  /** De quem parte (o Cone, a Linha, a Emanação). */
+  fromTokenId?: string | undefined;
+  source?: AreaTemplate['source'];
+}
+
+let current: AreaPlacementRequest | null = null;
+const listeners = new Set<() => void>();
+
+const notify = (): void => {
+  for (const listener of listeners) listener();
+};
+
+export function startAreaPlacement(request: AreaPlacementRequest): void {
+  current = request;
+  notify();
+}
+
+export function cancelAreaPlacement(): void {
+  if (current === null) return;
+  current = null;
+  notify();
+}
+
+export function useAreaPlacement(): AreaPlacementRequest | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => current,
+  );
+}

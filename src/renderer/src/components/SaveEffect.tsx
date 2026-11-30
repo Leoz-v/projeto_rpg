@@ -40,8 +40,8 @@ export function TargetChecklist({ targets, selected, onChange }: { targets: read
 }
 
 /** Manda a salvaguarda; devolve a recusa, ou `null`. */
-export function forceSave(source: SaveSource, targetTokenIds: string[], spell: boolean): Promise<string | null> {
-  return sendIntent({ kind: 'save.force', data: { source, targetTokenIds, ...(spell ? { against: { source: 'spell' } } : {}), visibility: 'public' } });
+export function forceSave(source: SaveSource, targetTokenIds: string[], spell: boolean, templateId?: string): Promise<string | null> {
+  return sendIntent({ kind: 'save.force', data: { source, targetTokenIds, ...(spell ? { against: { source: 'spell' } } : {}), visibility: 'public', ...(templateId !== undefined ? { templateId } : {}) } });
 }
 
 const ABILITY_OPTIONS = ABILITIES.map((a) => ({ value: a, label: ABILITY_LABEL[a].long }));

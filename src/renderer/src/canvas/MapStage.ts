@@ -1,7 +1,9 @@
 // O PixiJS gera código de shader com `new Function`, que a CSP da tela bloqueia; este módulo troca por versões prontas.
 import 'pixi.js/unsafe-eval';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
-import type { GridCell } from 'rules-engine/space';
+import { areaCells, type AreaTemplate as AreaShape, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
+import type { Area } from 'rules-engine/schemas';
+import type { Footprint, GridCell } from 'rules-engine/space';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
@@ -86,6 +88,15 @@ export interface Scene {
   characters?: SessionState['characters'];
   /** Fontes de luz embutidas no documento 3D do mapa ativo, se houver. */
   bakedPropLights?: readonly ExtractedPropLight[];
+  /** Gabaritos de área no mapa (nota 0099), já posicionados. */
+  templates?: readonly AreaShape[];
+}
+
+/** Posicionar uma área (nota 0099): a prévia segue o ponteiro e o clique confirma o ponto. */
+export interface AreaPlacement {
+  area: Area;
+  from?: Footprint | undefined;
+  onPlace: (at: GridPoint) => void;
 }
 
 export interface MapStageHandle {
@@ -222,6 +233,7 @@ export interface WorldLayers {
   lightOverlayLayer: Container;
   fogPreviewLayer: Graphics;
   rulerLayer: Graphics;
+  templateLayer: Graphics;
 }
 
 /**
@@ -242,6 +254,8 @@ export function createWorldLayers(): WorldLayers {
   const lightOverlayLayer = new Container();
   const fogPreviewLayer = new Graphics();
   const rulerLayer = new Graphics();
+  const templateLayer = new Graphics();
+  templateLayer.eventMode = 'none';
   backgroundLayer.eventMode = 'none';
   gridLayer.eventMode = 'none';
   lightTintLayer.eventMode = 'none';
@@ -249,7 +263,7 @@ export function createWorldLayers(): WorldLayers {
   fogPreviewLayer.eventMode = 'none';
   rulerLayer.eventMode = 'none';
   sceneLayer.addChild(backgroundLayer, gridLayer, lightTintLayer, tokenLayer);
-  world.addChild(sceneLayer, fogLayer, wallOverlayLayer, lightOverlayLayer, fogPreviewLayer, rulerLayer);
+  world.addChild(sceneLayer, fogLayer, templateLayer, wallOverlayLayer, lightOverlayLayer, fogPreviewLayer, rulerLayer);
   return {
     world,
     sceneLayer,
@@ -262,6 +276,7 @@ export function createWorldLayers(): WorldLayers {
     lightOverlayLayer,
     fogPreviewLayer,
     rulerLayer,
+    templateLayer,
   };
 }
 
@@ -277,6 +292,9 @@ export class MapStage {
   private readonly lightOverlayLayer: Container;
   private readonly fogPreviewLayer: Graphics;
   private readonly rulerLayer: Graphics;
+  private readonly templateLayer: Graphics;
+  private areaPlacement: AreaPlacement | undefined;
+  private areaPreview: GridPoint | undefined;
   private readonly rulerHud = new Container();
   private readonly rulerBadgeBg = new Graphics();
   private readonly rulerBadgeText: Text;
@@ -336,6 +354,7 @@ export class MapStage {
     this.lightOverlayLayer = layers.lightOverlayLayer;
     this.fogPreviewLayer = layers.fogPreviewLayer;
     this.rulerLayer = layers.rulerLayer;
+    this.templateLayer = layers.templateLayer;
     this.rulerBadgeText = new Text({
       text: '',
       style: {
@@ -420,7 +439,81 @@ export class MapStage {
     }
     this.syncTokens();
     this.syncFog();
+    this.drawTemplates();
     this.updateCursor();
+  }
+
+  /** Liga ou desliga o modo de posicionar uma área (nota 0099). */
+  setAreaPlacement(placement: AreaPlacement | null): void {
+    if (this.destroyed) return;
+    this.areaPlacement = placement ?? undefined;
+    this.areaPreview = undefined;
+    if (placement) {
+      this.cancelDrag();
+      this.clearRuler();
+    }
+    this.drawTemplates();
+    this.updateCursor();
+  }
+
+  /** O ponto da área sob o ponteiro: a Esfera e o Cilindro na interseção mais próxima, o Cubo no canto da célula. */
+  private areaPointAt(e: FederatedPointerEvent): GridPoint {
+    const world = screenToWorld(this.camera, e.global);
+    const x = world.x / WORLD_UNITS_PER_CELL;
+    const y = world.y / WORLD_UNITS_PER_CELL;
+    const shape = this.areaPlacement?.area.shape;
+    if (shape === 'sphere' || shape === 'cylinder') return { x: Math.round(x), y: Math.round(y) };
+    if (shape === 'cube') return { x: Math.floor(x), y: Math.floor(y) };
+    return { x, y };
+  }
+
+  /** Os gabaritos da cena e a prévia: as células cobertas e o contorno da forma. */
+  private drawTemplates(): void {
+    const g = this.templateLayer;
+    g.clear();
+    const map = this.scene.map;
+    if (!map) return;
+    for (const shape of this.scene.templates ?? []) this.drawArea(g, shape, COLORS.rulerArea, map.width, map.height);
+    const placing = this.areaPlacement;
+    if (placing && this.areaPreview) {
+      this.drawArea(g, placeArea(placing.area, { at: this.areaPreview, ...(placing.from ? { from: placing.from } : {}) }), COLORS.rulerLine, map.width, map.height);
+    }
+  }
+
+  private drawArea(g: Graphics, shape: AreaShape, color: number, width: number, height: number): void {
+    const u = WORLD_UNITS_PER_CELL;
+    for (const cell of areaCells(shape, width, height)) g.rect(cell.x * u, cell.y * u, u, u).fill({ color, alpha: 0.22 });
+    const stroke = { width: 4, color, alpha: 0.9 };
+    switch (shape.shape) {
+      case 'circle':
+        g.circle(shape.center.x * u, shape.center.y * u, (shape.radius / 5) * u).stroke(stroke);
+        break;
+      case 'square':
+        g.rect(shape.corner.x * u, shape.corner.y * u, (shape.size / 5) * u, (shape.size / 5) * u).stroke(stroke);
+        break;
+      case 'line': {
+        const len = (shape.length / 5) * u;
+        const half = ((shape.width / 5) * u) / 2;
+        const cos = Math.cos(shape.angle);
+        const sin = Math.sin(shape.angle);
+        const ox = shape.origin.x * u;
+        const oy = shape.origin.y * u;
+        g.poly([ox - sin * half, oy + cos * half, ox + sin * half, oy - cos * half, ox + cos * len + sin * half, oy + sin * len - cos * half, ox + cos * len - sin * half, oy + sin * len + cos * half]).stroke(stroke);
+        break;
+      }
+      case 'cone': {
+        const len = (shape.length / 5) * u;
+        const reach = len / Math.cos(CONE_HALF_ANGLE);
+        const ox = shape.origin.x * u;
+        const oy = shape.origin.y * u;
+        const a = shape.angle - CONE_HALF_ANGLE;
+        const b = shape.angle + CONE_HALF_ANGLE;
+        g.poly([ox, oy, ox + Math.cos(a) * reach, oy + Math.sin(a) * reach, ox + Math.cos(b) * reach, oy + Math.sin(b) * reach]).stroke(stroke);
+        break;
+      }
+      case 'emanation':
+        break;
+    }
   }
 
   private activeWallTool(): WallTool {
@@ -429,7 +522,7 @@ export class MapStage {
 
   private updateCursor(): void {
     const activeFog = this.scene.viewer.role === 'gm' && this.scene.fogTool !== 'none';
-    const crosshair = this.rulerMode || activeFog || this.activeWallTool() !== 'none';
+    const crosshair = this.rulerMode || this.areaPlacement !== undefined || activeFog || this.activeWallTool() !== 'none';
     this.app.canvas.style.cursor = crosshair ? 'crosshair' : '';
     for (const [id, view] of this.views) {
       if (this.drag?.started === true && this.drag.items.some((item) => item.id === id)) {
@@ -847,7 +940,7 @@ export class MapStage {
       return;
     }
     // Em modo régua ou com ferramenta de névoa/paredes ativa, botão esquerdo vai para a ferramenta do palco.
-    if (e.button === 0 && (this.rulerMode || (this.scene.viewer.role === 'gm' && (this.scene.fogTool !== 'none' || this.activeWallTool() !== 'none')))) {
+    if (e.button === 0 && (this.rulerMode || this.areaPlacement !== undefined || (this.scene.viewer.role === 'gm' && (this.scene.fogTool !== 'none' || this.activeWallTool() !== 'none')))) {
       return;
     }
 
@@ -979,6 +1072,10 @@ export class MapStage {
       this.drawFogPreview();
       return;
     }
+    if (this.areaPlacement) {
+      if (map) this.areaPlacement.onPlace(this.areaPointAt(e));
+      return;
+    }
     if (this.rulerMode) {
       if (map) {
         this.events.onCloseHud();
@@ -1008,6 +1105,10 @@ export class MapStage {
       if (this.rulerDragging) this.clearRuler();
       this.pointerCancel();
       return;
+    }
+    if (this.areaPlacement) {
+      this.areaPreview = this.areaPointAt(e);
+      this.drawTemplates();
     }
     if (this.wallDraft) {
       const map = this.scene.map;

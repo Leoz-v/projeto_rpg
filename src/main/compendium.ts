@@ -94,7 +94,7 @@ export function monsterActions(creatures: readonly Creature[], monsterId: string
       ];
     }
     if (a.kind === 'save') {
-      return [{ kind: 'save', id: a.id, name: a.name, ability: a.ability, dc: a.dc, damage, onSuccess: a.onSuccess, conditions: a.onFailConditions, ...(a.limit ? { limit: a.limit } : {}) }];
+      return [{ kind: 'save', id: a.id, name: a.name, ability: a.ability, dc: a.dc, damage, onSuccess: a.onSuccess, conditions: a.onFailConditions, ...(a.limit ? { limit: a.limit } : {}), ...(a.area ? { area: a.area } : {}) }];
     }
     // Efeitos diretos e o Swallow sem salvaguarda (nota 0097).
     if (a.kind === 'text' && (a.boost || a.swallow)) {

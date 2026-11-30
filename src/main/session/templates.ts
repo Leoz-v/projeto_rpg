@@ -1,0 +1,96 @@
+import { type Area, footprintInArea, type Footprint, placeArea } from 'rules-engine';
+import { type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { type SessionContext, notAllowed, violation } from './context';
+
+/**
+ * Gabaritos de área no mapa (nota 0099): quem conjura posiciona a área da
+ * magia ou da ação do monstro, todos veem, e o Host propõe os alvos (quem tem
+ * alguma célula dentro; a geometria é do motor, `rules-engine/areas`). O
+ * gabarito sai quando o efeito é resolvido, menos o que dura (Fog Cloud), que
+ * sai pela mão de quem o pôs ou do mestre. Funções do executor da sessão
+ * (`HostSession`), sobre o `SessionContext`.
+ */
+
+/** Onde o token está no grid, em quadrados. */
+export const footprintOf = (token: Token): Footprint => ({ x: token.position.x / WORLD_UNITS_PER_CELL, y: token.position.y / WORLD_UNITS_PER_CELL, size: token.size });
+
+/** As formas que partem de quem conjura. */
+const fromCaster = (area: Area): boolean => area.shape === 'cone' || area.shape === 'line' || area.shape === 'emanation' || (area.shape === 'cube' && area.origin === 'self');
+
+interface Origin {
+  area: Area;
+  label: string;
+  lasting: boolean;
+  /** De quem parte, se a origem diz (quem conjurou, o monstro). */
+  caster?: Token | undefined;
+}
+
+export function placeTemplate(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'template.place'>): PatchOp[] {
+  const map = ctx.current.maps[data.mapId];
+  if (!map) throw violation('Mapa não encontrado');
+  const origin = originOf(ctx, playerId, role, data, map.id);
+  const from = data.fromTokenId !== undefined ? ctx.token(data.fromTokenId) : origin.caster;
+  if (from && from.mapId !== map.id) throw violation('Quem conjura está em outro mapa');
+  if (fromCaster(origin.area) && !from) throw violation('Esta área parte de quem conjura: ponha o token no mapa');
+  const shape = placeArea(origin.area, { at: data.at, ...(from ? { from: footprintOf(from) } : {}) });
+  const targets = Object.values(ctx.current.tokens).filter((t) => t.mapId === map.id && !t.dead && footprintInArea(shape, footprintOf(t)));
+  const template: AreaTemplate = {
+    id: ctx.deps.newId(),
+    mapId: map.id,
+    authorId: playerId,
+    label: origin.label.slice(0, 100),
+    area: origin.area,
+    at: data.at,
+    ...(from ? { fromTokenId: from.id } : {}),
+    ...(data.source ? { source: data.source } : {}),
+    targets: targets.map((t) => t.id).slice(0, 500),
+    lasting: origin.lasting,
+  };
+  // Posicionar de novo a mesma origem troca o gabarito.
+  const replaced = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
+  return [...replaced.map((t): PatchOp => ({ op: 'remove', path: toPointer('templates', t.id) })), { op: 'add', path: toPointer('templates', template.id), value: template }];
+}
+
+/** A área, o nome e se dura, pela origem: a parte da magia conjurada, a ação do monstro, ou a área livre. */
+function originOf(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'template.place'>, mapId: string): Origin {
+  const { source } = data;
+  if (source && 'entryId' in source) {
+    const cast = ctx.current.chat.find((e) => e.id === source.entryId);
+    if (cast?.kind !== 'spell_cast' || !cast.effect) throw violation('A magia não está no chat');
+    if (role !== 'gm' && cast.authorId !== playerId) throw notAllowed('Só quem conjurou posiciona a área');
+    if (!cast.effect.parts[source.part]) throw violation('Parte da magia não encontrada');
+    const area = cast.effect.area;
+    if (!area) throw violation(`${cast.spellName} não tem área de efeito`);
+    const caster =
+      cast.tokenId !== undefined
+        ? ctx.current.tokens[cast.tokenId]
+        : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
+    return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
+  }
+  if (source) {
+    const token = ctx.token(source.tokenId);
+    if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+    const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === source.actionId) : undefined;
+    if (action?.kind !== 'save' || !action.area) throw violation('Ação sem área de efeito no bloco do monstro');
+    return { area: action.area, label: `${action.name} (${token.name})`, lasting: false, caster: token };
+  }
+  if (!data.area) throw violation('Informe a área');
+  return { area: data.area, label: data.label ?? 'Área', lasting: true };
+}
+
+const sameSource = (a: AreaTemplate['source'], b: AreaTemplate['source']): boolean =>
+  a !== undefined && b !== undefined && ('entryId' in a ? 'entryId' in b && a.entryId === b.entryId && a.part === b.part : 'tokenId' in b && a.tokenId === b.tokenId && a.actionId === b.actionId);
+
+export function removeTemplate(ctx: SessionContext, playerId: string, role: Role, templateId: string): PatchOp[] {
+  const template = ctx.current.templates[templateId];
+  if (!template) throw violation('O gabarito já saiu');
+  if (role !== 'gm' && template.authorId !== playerId) throw notAllowed('Só quem pôs o gabarito, ou o mestre, o tira');
+  return [{ op: 'remove', path: toPointer('templates', templateId) }];
+}
+
+/** Depois de resolver o efeito com os alvos do gabarito: ele sai, se não dura. */
+export function settleTemplate(ctx: SessionContext, templateId: string | undefined): PatchOp[] {
+  if (templateId === undefined) return [];
+  const template = ctx.current.templates[templateId];
+  return template && !template.lasting ? [{ op: 'remove', path: toPointer('templates', templateId) }] : [];
+}
