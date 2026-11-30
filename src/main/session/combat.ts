@@ -1,6 +1,7 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
+import { auraDamage, auraSaves } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { regainReaction } from './damage-reactions';
@@ -179,6 +180,8 @@ export function triggers(ctx: SessionContext, playerId: string, state: SessionSt
     const start = on === 'turn_start' ? monsterTurnStart(ctx, playerId, state, token) : { items: [], ops: [], removed: new Set<string>() };
     // A digestão de quem ele engoliu (Swallow; nota 0097).
     if (on === 'turn_start' || on === 'turn_end') start.ops.push(...digest(ctx, playerId, state, token, on));
+    // O dano das auras no fim do turno do dono (Fire Aura; nota 0100).
+    if (on === 'turn_end') start.ops.push(...auraDamage(ctx, playerId, state, token));
     const reminders = creatureReminders(
       token.spellEffects.filter((a) => !start.removed.has(a.id)),
       on,
@@ -228,7 +231,8 @@ export function turnStart(ctx: SessionContext, playerId: string, state: SessionS
   const save = dying ? rollDeathSave(ctx, playerId, state, character.id) : [];
   // Recargas do monstro (nota 0064).
   const recharge = rechargeMonster(ctx, playerId, state, tokenId);
-  return [...save, ...recharge, ...triggers(ctx, playerId, save.length > 0 ? applyPatch(state, save) : state, 'turn_start', tokenId)];
+  // As auras dos monstros em quem começa o turno nelas (Fear Aura, Stench; nota 0100).
+  return [...save, ...recharge, ...triggers(ctx, playerId, save.length > 0 ? applyPatch(state, save) : state, 'turn_start', tokenId), ...auraSaves(ctx, playerId, state, tokenId)];
 }
 
 /**

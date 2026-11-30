@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   absorbedHealing,
+  aurasOf,
   contactDamageOf,
   creatureTraits,
   type DamagePart,
@@ -73,5 +74,13 @@ describe('monster traits on damage and turns', () => {
     expect(EffectSchema.safeParse({ type: 'contact_damage', on: 'hit' }).success).toBe(false);
     expect(EffectSchema.safeParse({ type: 'contact_damage', on: 'hit', note: 'Arma corroída' }).success).toBe(true);
     expect(EffectSchema.safeParse({ type: 'on_damage', damageTypes: ['fire'], effects: [{ type: 'grant_spell', spellId: 'x' }] }).success).toBe(false);
+  });
+
+  it('auras (note 0100): the damage at the end of the owner turn and the save at the start of the turn inside', () => {
+    expect(aurasOf(traitsOf('balor'), 'owner_turn_end')).toMatchObject([{ name: 'Fire Aura', aura: { radius: 5, damage: [{ dice: '3d8', type: 'fire' }] } }]);
+    expect(aurasOf(traitsOf('balor'), 'turn_start')).toEqual([]);
+    expect(aurasOf(traitsOf('pit_fiend'), 'turn_start')).toMatchObject([{ aura: { radius: 20, save: { ability: 'wis', dc: 21 }, conditions: ['frightened'], immuneOnSuccess: true, enemiesOnly: true } }]);
+    expect(EffectSchema.safeParse({ type: 'aura', radius: 5, on: 'turn_start' }).success).toBe(false);
+    expect(EffectSchema.safeParse({ type: 'aura', radius: 5, on: 'owner_turn_end', damage: [{ dice: '1d6', type: 'fire' }], conditions: ['poisoned'] }).success).toBe(false);
   });
 });

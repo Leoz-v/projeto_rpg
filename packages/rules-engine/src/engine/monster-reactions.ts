@@ -107,6 +107,13 @@ export function monsterTurnStartHeal(traits: readonly NamedEffects[], hp: { max:
     .map(({ name, effect }) => ({ name, amount: effect.value }));
 }
 
+/** As auras do monstro (nota 0100), no momento: o dano no fim do turno dele ou a salvaguarda de quem começa o turno dentro. */
+export function aurasOf(traits: readonly NamedEffects[], on: Of<'aura'>['on']): { name: string; aura: Of<'aura'> }[] {
+  return traitEffects(traits, 'aura')
+    .filter(({ effect }) => effect.on === on)
+    .map(({ name, effect }) => ({ name, aura: effect }));
+}
+
 /** As rolagens do início do turno (Berserk), com o `when` avaliado no estado do monstro. */
 export function turnStartRolls(traits: readonly NamedEffects[], context: PredicateContext): { effect: Of<'turn_start_roll'>; holds: boolean | undefined }[] {
   return traitEffects(traits, 'turn_start_roll').map(({ effect }) => ({ effect, holds: evaluatePredicate(effect.when, context) }));

@@ -16,7 +16,7 @@ export function tokenBloodied(token: Token): boolean | undefined {
 }
 
 /** O lado de um token na mesa: o dos jogadores (personagem ou token com dono) ou o do mestre. */
-const sideOf = (token: Token): 'players' | 'gm' => (token.characterId !== null || token.ownerIds.length > 0 ? 'players' : 'gm');
+export const sideOf = (token: Token): 'players' | 'gm' => (token.characterId !== null || token.ownerIds.length > 0 ? 'players' : 'gm');
 
 /**
  * Um aliado de quem ataca (o mesmo lado da mesa), sem estar Incapacitado nem

@@ -690,6 +690,20 @@ Só em traço de monstro (Berserk; nota 0094): no início do turno, com o `when`
 - `when` é obrigatório (com o estado do monstro: condições, Sangrando). Com o estado ativo, o Host não rola de novo; no início de cada turno, se o `when` não vale mais, o estado sai.
 - O estado é um efeito no token com o lembrete `note` no início do turno; o mestre também o encerra.
 
+### 3.47 `aura`
+
+Só em traço de monstro (nota 0100): uma Emanação de `radius` ft em volta do monstro, pela distância no mapa (escolha do usuário).
+
+```json
+{ "type": "aura", "radius": 5, "on": "owner_turn_end", "damage": [{ "dice": "3d8", "type": "fire" }] }
+{ "type": "aura", "radius": 20, "on": "turn_start", "save": { "ability": "wis", "dc": 21 }, "conditions": ["frightened"], "immuneOnSuccess": true, "enemiesOnly": true, "notWhileIncapacitated": true }
+```
+
+- `on: "owner_turn_end"`: no fim do turno do dono, o Host rola o `damage` uma vez e propõe o dano a cada criatura com alguma célula na Emanação (entrada `trait_damage`), como no Barbed Hide (nota 0094). Fire Aura, Heat Aura.
+- `on: "turn_start"`: no início do turno de uma criatura na Emanação, o Host rola a salvaguarda (`save`); na falha, as `conditions` até o início do próximo turno dela, com `by` e `fromSave`. Fear Aura, Stench, Gibbering, Vile Appearance.
+- `immuneOnSuccess`: quem já salvou contra esta aura deste monstro não rola mais (as 24 horas valem pela sessão: o Host procura o sucesso no chat). `enemiesOnly`: só o outro lado da mesa. `notWhileIncapacitated`: inativa com o dono Incapacitado.
+- `note`: o que fica com a mesa (a tabela do 1d8 do Gibbering, só na falha; "só Bestas e Humanoides"; "só as que ele escolher", descartando as outras propostas).
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.
@@ -700,7 +714,7 @@ Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O 
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 
-Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll` e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
+Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll`, `aura` (nota 0100) e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
 
 ## 4. Ordem de cálculo da ficha
 

@@ -36,10 +36,6 @@ GROUPS = [
         "feature:subclass:circle_of_the_land/natures_sanctuary", "feature:subclass:oath_of_devotion/holy_nimbus",
         "feature:class:paladin/aura_expansion",
     ]),
-    ("areas", "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host.", [
-        "monster_trait:fear_aura", "monster_trait:fire_aura", "monster_trait:heat_aura", "monster_trait:gibbering",
-        "monster_trait:stench", "monster_trait:vile_appearance",
-    ]),
     # --- Invocações e formas ----------------------------------------------------------------------
     ("summons", "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém).", [
         "monster_action:animate_trees", "monster_action:create_specter", "monster_action:split",

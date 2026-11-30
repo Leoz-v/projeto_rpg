@@ -4,6 +4,7 @@ import {
   AttackKindSchema,
   ConditionSchema,
   CreatureTypeSchema,
+  DamageSchema,
   DamageTypeSchema,
   DiceSchema,
   FeetSchema,
@@ -837,7 +838,34 @@ const TurnStartRollSchema = z.strictObject({
 });
 export type TurnStartRoll = z.infer<typeof TurnStartRollSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [
+/**
+ * Aura de monstro (3.47, nota 0100), numa Emanação de `radius` ft:
+ * `owner_turn_end`, o dano em quem está dentro no fim do turno do dono (Fire
+ * Aura); `turn_start`, a salvaguarda de quem começa o turno dentro, com as
+ * condições na falha até o início do próximo turno dele (Fear Aura, Stench).
+ */
+const AuraSchema = z
+  .strictObject({
+    type: z.literal('aura'),
+    radius: FeetSchema.positive(),
+    on: z.enum(['owner_turn_end', 'turn_start']),
+    damage: z.array(DamageSchema).min(1).max(3).optional(),
+    save: z.strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30) }).optional(),
+    conditions: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).max(3).optional(),
+    /** No sucesso, imune a esta aura deste monstro (24 horas: o resto da sessão). */
+    immuneOnSuccess: z.literal(true).optional(),
+    /** Só os inimigos do dono (o outro lado da mesa). */
+    enemiesOnly: z.literal(true).optional(),
+    /** Inativa com o dono Incapacitado. */
+    notWhileIncapacitated: z.literal(true).optional(),
+    ...common,
+  })
+  .refine((a) => (a.on === 'owner_turn_end') === (a.damage !== undefined), { message: 'dano só (e sempre) no fim do turno do dono' })
+  .refine((a) => (a.on === 'turn_start') === (a.save !== undefined), { message: 'salvaguarda só (e sempre) no início do turno de quem está dentro' })
+  .refine((a) => a.save !== undefined || (a.conditions === undefined && a.immuneOnSuccess === undefined), { message: 'condições e imunidade só com salvaguarda' });
+export type Aura = z.infer<typeof AuraSchema>;
+
+const EffectUnionSchema = z.discriminatedUnion('type', [
   ...BaseEffectSchema.options,
   FeatureUseSchema,
   FeatureUseExtensionSchema,
@@ -853,6 +881,16 @@ export const EffectSchema = z.discriminatedUnion('type', [
   NoHealingSchema,
   ContactDamageSchema,
   TurnStartRollSchema,
+  AuraSchema,
 ]);
-export type Effect = z.infer<typeof EffectSchema>;
+
+/**
+ * Um efeito do catálogo, como uma união escrita com nome (nota 0100): o
+ * compilador cita `Effect` pelo nome nas declarações do protocolo, em vez de
+ * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
+ * passava do tamanho que ele escreve, TS7056).
+ */
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema>;
+export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

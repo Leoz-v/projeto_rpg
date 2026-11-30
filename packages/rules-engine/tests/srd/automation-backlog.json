@@ -1569,17 +1569,9 @@
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
-    "monster_trait:fear_aura": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
-    },
     "monster_trait:fiendish_restoration": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:fire_aura": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:fire_form": {
       "category": "gm",
@@ -1592,14 +1584,6 @@
     "monster_trait:forbiddance": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:gibbering": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
-    },
-    "monster_trait:heat_aura": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:hellish_restoration": {
       "category": "gm",
@@ -1745,10 +1729,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_trait:stench": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
-    },
     "monster_trait:succubus_form": {
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
@@ -1796,10 +1776,6 @@
     "monster_trait:vampiric_connection": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "monster_trait:vile_appearance": {
-      "category": "areas",
-      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:water_breathing": {
       "category": "gm",
