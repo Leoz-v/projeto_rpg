@@ -110,10 +110,11 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const block = ctx.creatureOf(token);
-  const known = block && monsterSpells(block.creature).find((s) => s.spellId === data.spellId);
+  // Sem `actionId`, a do Spellcasting vem antes; com ele, a da ação (nota 0096), que gasta o uso dela.
+  const known = block && monsterSpells(block.creature).find((s) => s.spellId === data.spellId && s.action?.id === data.actionId);
   const spell = ctx.deps.spell(data.spellId);
-  if (!known || !spell) throw violation(`${token.name} não conjura essa magia`);
-  const useOps = known.use ? spendMonsterUse(ctx, token, known.use.id) : [];
+  if (!known || !spell) throw violation(`${token.name} não conjura essa magia${data.actionId !== undefined ? ' por essa ação' : ''}`);
+  const useOps = known.action ? spendMonsterUse(ctx, token, known.action.id) : known.use ? spendMonsterUse(ctx, token, known.use.id) : [];
   const level = known.level ?? spell.level;
   const concentration = spell.concentration && !known.noConcentration;
   const concentrationOps = concentration ? concentrateToken(ctx, playerId, token, spell) : [];
@@ -134,6 +135,7 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
       description: spell.description.slice(0, 6000),
       // Os usos que restam são só do mestre: ficam no bloco.
       notes: [
+        ...(known.action ? [`Por ${known.action.name}`.slice(0, 200)] : []),
         ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : []),
         ...(known.note !== undefined ? [known.note.slice(0, 200)] : []),
       ],

@@ -88,7 +88,17 @@ export interface MonsterBlockView {
   creature: Creature;
   abilities: Record<Ability, { modifier: number; save: number }>;
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
-  spells: { spellId: string; name: string; level: number; concentration: boolean; structured: boolean; note?: string; use?: { id: string; perDay: number } }[];
+  spells: {
+    spellId: string;
+    name: string;
+    level: number;
+    concentration: boolean;
+    structured: boolean;
+    note?: string;
+    use?: { id: string; perDay: number };
+    /** A ação que conjura (nota 0096), com o limite dela. */
+    action?: { id: string; name: string; limit?: ActionLimit };
+  }[];
 }
 
 /** Limite de uso publicado no bloco. */

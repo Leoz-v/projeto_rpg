@@ -275,8 +275,8 @@ for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m
         put(key, "gm", MONSTER_REASONS["gm"])
     else:
         put(key, "phase_4", MONSTER_REASONS["phase_4"])
-# As reações estruturadas (nota 0095) são resolvidas pelo botão do mestre no chat.
-for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction")}):
+# As reações estruturadas (nota 0095) são resolvidas pelo botão do mestre no chat; as que conjuram, pelo bloco (nota 0096).
+for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction") and not a.get("casts")}):
     put(f"monster_action:{name}", "phase_4", MONSTER_REASONS["phase_4"])
 
 # Magias sem resolução estruturada.

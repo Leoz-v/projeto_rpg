@@ -2779,6 +2779,13 @@
         "activation": "legendary",
         "description": "The dragon uses Spellcasting to cast Fear. The dragon can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fear"
+            }
+          ]
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -3045,6 +3052,13 @@
         "activation": "legendary",
         "description": "The dragon uses Spellcasting to cast Fear. The dragon can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fear"
+            }
+          ]
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -7326,7 +7340,16 @@
         },
         "activation": "bonus_action",
         "description": "The cloaker casts the Mirror Image spell, requiring no spell components and using Wisdom as the spellcasting ability. The spell ends early if the cloaker starts or ends its turn in Bright Light.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "mirror_image"
+            }
+          ],
+          "ability": "wis",
+          "note": "Acaba se começar ou terminar o turno na Luz Plena"
+        }
       }
     ]
   },
@@ -7497,7 +7520,14 @@
         "name": "Misty Step",
         "activation": "bonus_action",
         "description": "The giant casts the Misty Step spell, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "misty_step"
+            }
+          ]
+        }
       }
     ]
   },
@@ -8628,7 +8658,20 @@
         },
         "activation": "bonus_action",
         "description": "The couatl casts Bless, Lesser Restoration, or Sanctuary, requiring no spell components and using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "bless"
+            },
+            {
+              "spellId": "lesser_restoration"
+            },
+            {
+              "spellId": "sanctuary"
+            }
+          ]
+        }
       }
     ]
   },
@@ -8961,7 +9004,14 @@
         },
         "activation": "bonus_action",
         "description": "The cultist casts the Spiritual Weapon spell, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "spiritual_weapon"
+            }
+          ]
+        }
       }
     ]
   },
@@ -9316,7 +9366,20 @@
         },
         "activation": "bonus_action",
         "description": "The deva casts Cure Wounds, Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "cure_wounds"
+            },
+            {
+              "spellId": "lesser_restoration"
+            },
+            {
+              "spellId": "remove_curse"
+            }
+          ]
+        }
       }
     ]
   },
@@ -9651,7 +9714,16 @@
         "name": "Read Thoughts",
         "activation": "action",
         "description": "The doppelganger casts Detect Thoughts, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 12).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "detect_thoughts"
+            }
+          ],
+          "ability": "cha",
+          "dc": 12
+        }
       },
       {
         "id": "unsettling_visage",
@@ -10106,7 +10178,22 @@
         },
         "activation": "bonus_action",
         "description": "The drider casts Darkness, Faerie Fire, or Web, requiring no Material components and using Wisdom as the spellcasting ability (spell save DC 14).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "darkness"
+            },
+            {
+              "spellId": "faerie_fire"
+            },
+            {
+              "spellId": "web"
+            }
+          ],
+          "ability": "wis",
+          "dc": 14
+        }
       }
     ]
   },
@@ -12548,7 +12635,15 @@
         "name": "Etherealness",
         "activation": "action",
         "description": "The ghost casts the Etherealness spell, requiring no spell components and using Charisma as the spellcasting ability. The ghost is visible on the Material Plane while on the Border Ethereal and vice versa, but it can't affect or be affected by anything on the other plane.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "etherealness"
+            }
+          ],
+          "ability": "cha"
+        }
       },
       {
         "id": "horrific_visage",
@@ -17661,7 +17756,17 @@
         },
         "activation": "action",
         "description": "The devil casts Wall of Ice (level 8 version), requiring no spell components and using Intelligence as the spellcasting ability (spell save DC 17).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "wall_of_ice",
+              "level": 8
+            }
+          ],
+          "ability": "int",
+          "dc": 17
+        }
       }
     ]
   },
@@ -17773,7 +17878,16 @@
         "name": "Invisibility",
         "activation": "action",
         "description": "The imp casts Invisibility on itself, requiring no spell components and using Charisma as the spellcasting ability.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "invisibility"
+            }
+          ],
+          "ability": "cha",
+          "note": "Só em si mesmo"
+        }
       },
       {
         "id": "shape_shift",
@@ -19431,6 +19545,13 @@
         "activation": "legendary",
         "description": "The lich casts Fear, using the same spellcasting ability as Spellcasting. The lich can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fear"
+            }
+          ]
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -19597,7 +19718,14 @@
         },
         "activation": "bonus_action",
         "description": "The mage casts Misty Step, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "misty_step"
+            }
+          ]
+        }
       },
       {
         "id": "protective_magic",
@@ -19833,7 +19961,14 @@
         },
         "activation": "bonus_action",
         "description": "The mage casts Misty Step, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "misty_step"
+            }
+          ]
+        }
       },
       {
         "id": "protective_magic",
@@ -20497,7 +20632,16 @@
         },
         "activation": "action",
         "description": "The mephit casts the Sleep spell, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 10).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "sleep"
+            }
+          ],
+          "ability": "cha",
+          "dc": 10
+        }
       }
     ]
   },
@@ -20601,7 +20745,15 @@
         },
         "activation": "action",
         "description": "The mephit casts Fog Cloud, requiring no spell components and using Charisma as the spellcasting ability.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fog_cloud"
+            }
+          ],
+          "ability": "cha"
+        }
       },
       {
         "id": "frost_breath",
@@ -21677,6 +21829,14 @@
         "activation": "legendary",
         "description": "The mummy casts Command (level 2 version), using the same spellcasting ability as Spellcasting. The mummy can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "command",
+              "level": 2
+            }
+          ]
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -22661,7 +22821,15 @@
         "name": "Invisibility",
         "activation": "bonus_action",
         "description": "The oni casts Invisibility on itself, requiring no spell components and using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "invisibility"
+            }
+          ],
+          "note": "Só em si mesmo"
+        }
       }
     ]
   },
@@ -23757,7 +23925,23 @@
         },
         "activation": "bonus_action",
         "description": "The planetar casts Cure Wounds, Invisibility, Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "cure_wounds"
+            },
+            {
+              "spellId": "invisibility"
+            },
+            {
+              "spellId": "lesser_restoration"
+            },
+            {
+              "spellId": "remove_curse"
+            }
+          ]
+        }
       }
     ]
   },
@@ -23879,7 +24063,20 @@
         },
         "activation": "bonus_action",
         "description": "The priest casts Bless, Healing Word, or Sanctuary, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "bless"
+            },
+            {
+              "spellId": "healing_word"
+            },
+            {
+              "spellId": "sanctuary"
+            }
+          ]
+        }
       }
     ]
   },
@@ -24032,7 +24229,23 @@
         },
         "activation": "bonus_action",
         "description": "The priest casts Bless, Dispel Magic, Healing Word, or Lesser Restoration, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "bless"
+            },
+            {
+              "spellId": "dispel_magic"
+            },
+            {
+              "spellId": "healing_word"
+            },
+            {
+              "spellId": "lesser_restoration"
+            }
+          ]
+        }
       }
     ]
   },
@@ -24431,7 +24644,16 @@
         "name": "Invisibility",
         "activation": "action",
         "description": "The quasit casts Invisibility on itself, requiring no spell components and using Charisma as the spellcasting ability.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "invisibility"
+            }
+          ],
+          "ability": "cha",
+          "note": "Só em si mesmo"
+        }
       },
       {
         "id": "scare",
@@ -26489,7 +26711,17 @@
         "name": "Illusory Appearance",
         "activation": "action",
         "description": "The hag casts Disguise Self, using Constitution as the spellcasting ability (spell save DC 13). The spell's duration is 24 hours.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "disguise_self"
+            }
+          ],
+          "ability": "con",
+          "dc": 13,
+          "note": "Dura 24 horas"
+        }
       }
     ]
   },
@@ -28221,7 +28453,21 @@
         },
         "activation": "bonus_action",
         "description": "The solar casts Cure Wounds (level 2 version), Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "cure_wounds",
+              "level": 2
+            },
+            {
+              "spellId": "lesser_restoration"
+            },
+            {
+              "spellId": "remove_curse"
+            }
+          ]
+        }
       },
       {
         "id": "blinding_gaze",
@@ -29415,7 +29661,16 @@
         "name": "Invisibility",
         "activation": "action",
         "description": "The sprite casts Invisibility on itself, requiring no spell components and using Charisma as the spellcasting ability.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "invisibility"
+            }
+          ],
+          "ability": "cha",
+          "note": "Só em si mesmo"
+        }
       }
     ]
   },
@@ -29881,7 +30136,16 @@
         },
         "activation": "bonus_action",
         "description": "The golem casts the Slow spell, requiring no spell components and using Constitution as the spellcasting ability (spell save DC 17).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "slow"
+            }
+          ],
+          "ability": "con",
+          "dc": 17
+        }
       }
     ]
   },
@@ -30200,7 +30464,17 @@
         "name": "Charm",
         "activation": "action",
         "description": "The succubus casts Dominate Person (level 8 version), requiring no spell components and using Charisma as the spellcasting ability (spell save DC 15).",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "dominate_person",
+              "level": 8
+            }
+          ],
+          "ability": "cha",
+          "dc": 15
+        }
       },
       {
         "id": "draining_kiss",
@@ -31313,7 +31587,18 @@
         },
         "activation": "bonus_action",
         "description": "The unicorn touches another creature with its horn and casts Cure Wounds or Lesser Restoration on that creature, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "cure_wounds"
+            },
+            {
+              "spellId": "lesser_restoration"
+            }
+          ],
+          "note": "Em outra criatura, pelo toque do chifre"
+        }
       },
       {
         "id": "charging_horn",
@@ -31829,7 +32114,17 @@
         },
         "activation": "bonus_action",
         "description": "The vampire casts Charm Person, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 17), and the duration is 24 hours. The Charmed target is a willing recipient of the vampire's Bite, the damage of which doesn't end the spell. When the spell ends, the target is unaware it was Charmed by the vampire.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "charm_person"
+            }
+          ],
+          "ability": "cha",
+          "dc": 17,
+          "note": "Dura 24 horas; o dano da Mordida do vampiro não encerra a magia, e o alvo não sabe que foi Enfeitiçado"
+        }
       },
       {
         "id": "shape_shift",
@@ -31844,6 +32139,15 @@
         "activation": "legendary",
         "description": "The vampire casts Command, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 17). The vampire can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "command"
+            }
+          ],
+          "ability": "cha",
+          "dc": 17
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -33627,6 +33931,15 @@
         "activation": "legendary",
         "description": "The dragon casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 14). The dragon can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fear"
+            }
+          ],
+          "ability": "cha",
+          "dc": 14
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -33826,6 +34139,15 @@
         "activation": "legendary",
         "description": "The dragon casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 18). The dragon can't take this action again until the start of its next turn.",
         "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fear"
+            }
+          ],
+          "ability": "cha",
+          "dc": 18
+        },
         "limit": {
           "per": "turn",
           "count": 1

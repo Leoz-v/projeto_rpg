@@ -32,4 +32,27 @@ describe('monster spells (note 0067)', () => {
       }
     }
   });
+
+  /** Ações que conjuram (nota 0096). */
+  it('actions that cast: their own ability and DC, or the Spellcasting ones, and the use of the action', () => {
+    expect(spellsOf('adult_white_dragon').find((s) => s.spellId === 'fear')).toMatchObject({ ability: 'cha', saveDc: 14, action: { id: 'frightful_presence', limit: { per: 'turn', count: 1 } } });
+    // "Using the same spellcasting ability as Spellcasting": a CD do Spellcasting do lich.
+    const lich = spellsOf('lich');
+    expect(lich.find((s) => s.spellId === 'fear')).toMatchObject({ ability: 'int', saveDc: lich.find((s) => s.spellId === 'fireball')?.saveDc, action: { id: 'frightening_gaze' } });
+    expect(spellsOf('solar').filter((s) => s.action?.id === 'divine_aid').map((s) => [s.spellId, s.level])).toEqual([['cure_wounds', 2], ['lesser_restoration', undefined], ['remove_curse', undefined]]);
+    // O mago conjura Misty Step pela ação, não pelo Spellcasting.
+    expect(spellsOf('mage').filter((s) => s.spellId === 'misty_step')).toMatchObject([{ action: { id: 'misty_step', limit: { per: 'day', count: 3 } } }]);
+  });
+
+  it('every action that casts resolves into spells of the compendium', () => {
+    for (const creature of srd.creatures) {
+      const spells = monsterSpells(creature);
+      for (const action of creature.actions) {
+        if (action.kind !== 'text' || !action.casts) continue;
+        const listed = spells.filter((s) => s.action?.id === action.id);
+        expect(listed.map((s) => s.spellId), `${creature.id}/${action.id}`).toEqual(action.casts.spells.map((s) => s.spellId));
+        for (const s of listed) expect(srd.spells.some((x) => x.id === s.spellId), s.spellId).toBe(true);
+      }
+    }
+  });
 });

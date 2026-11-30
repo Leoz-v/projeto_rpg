@@ -142,13 +142,29 @@ export const MonsterReactionSchema = z
   .refine((r) => r.trigger === 'roll' || r.acBonus !== undefined || r.then !== undefined, { message: 'a reação precisa fazer algo' });
 export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
 
-/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras e as reações estruturadas). */
+/**
+ * Ação que conjura uma magia do compêndio (nota 0096): Frightful Presence
+ * (Fear), Divine Aid (uma de várias), Misty Step. Sem `ability`, o atributo,
+ * a CD e o bônus vêm do Spellcasting do bloco ("using the same spellcasting
+ * ability as Spellcasting"). O uso é o da própria ação (recarga, lendária,
+ * por dia).
+ */
+export const ActionCastsSchema = z.strictObject({
+  spells: z.array(z.strictObject({ spellId: IdSchema, level: z.int().min(1).max(9).optional() })).min(1),
+  ability: AbilitySchema.optional(),
+  dc: z.int().min(1).optional(),
+  note: z.string().min(1).max(200).optional(),
+});
+export type ActionCasts = z.infer<typeof ActionCastsSchema>;
+
+/** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras, as reações estruturadas e as que conjuram magias). */
 export const TextActionSchema = z.strictObject({
   ...actionBase,
   kind: z.literal('text'),
   description: TextSchema,
   multiattack: MultiattackSchema.optional(),
   reaction: MonsterReactionSchema.optional(),
+  casts: ActionCastsSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion('kind', [
