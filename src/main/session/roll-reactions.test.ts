@@ -273,4 +273,42 @@ describe('HostSession: uses on the forced saves of others (note 0091)', () => {
     const failed = t.force('Fantasma', 'horrific_visage', ['Dragão'], [3, 3, 1]);
     expect(reason(t.reactSave('countercharm', failed, 'Dragão'))).toBe('A falha ainda espera o mestre (Resistência Lendária)');
   });
+
+  /** O zumbi com 1 PV de sobra leva 6 de dano: o Undead Fortitude rola `d20` (+3) contra CD 11 (nota 0094). */
+  const fortitude = (d20: number) => {
+    const t = saveTable();
+    const mapId = Object.keys(t.session.state.maps)[0] ?? '';
+    t.session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Zumbi', position: { x: 400, y: 300 }, size: 'medium', monsterId: 'zombie' } });
+    const zombie = t.token('Zumbi');
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: zombie }, change: { kind: 'damage', amount: 14 } } });
+    t.queue.push(6, 1, d20);
+    t.session.handle(GM.playerId, {
+      kind: 'save.force',
+      data: { source: { custom: { name: 'Armadilha', ability: 'dex', dc: 30, damage: [{ dice: '1d6', type: 'bludgeoning' }], onSuccess: 'none' } }, targetTokenIds: [zombie], visibility: 'public' },
+    });
+    const proposal = t.proposals().find((p) => p.targetTokenId === zombie);
+    t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal?.id ?? '' } });
+    const zombieToken = () => t.session.state.tokens[zombie];
+    return { ...t, entry: t.last('save_roll') as Save, zombieToken };
+  };
+
+  it('Undead Fortitude: Improve Fate against the success drops the zombie to 0 HP', () => {
+    const t = fortitude(10);
+    expect(t.entry).toMatchObject({ label: 'Undead Fortitude', results: [{ success: true, total: 13 }] });
+    expect(t.zombieToken()).toMatchObject({ hp: { damage: 14 }, dead: false });
+    t.queue.push(2, 2);
+    expect(applied(t.reactSave('improve_fate', t.entry, 'Zumbi', 'penalty'))).toBe(true);
+    expect(t.zombieToken()).toMatchObject({ hp: { damage: 15 }, dead: true });
+    expect(t.last('roll_reaction')?.notes).toContain('Zumbi cai a 0 PV');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('Undead Fortitude: Improve Fate in favor brings the zombie back to 1 HP', () => {
+    const t = fortitude(5);
+    expect(t.zombieToken()).toMatchObject({ hp: { damage: 15 }, dead: true });
+    t.queue.push(2, 2);
+    expect(applied(t.reactSave('improve_fate', t.entry, 'Zumbi', 'bonus'))).toBe(true);
+    expect(t.zombieToken()).toMatchObject({ hp: { damage: 14 }, dead: false });
+    expect(t.last('roll_reaction')?.notes).toContain('Zumbi fica com 1 PV');
+  });
 });

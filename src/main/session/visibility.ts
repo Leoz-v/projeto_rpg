@@ -137,6 +137,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     entry.kind === 'attack_roll' ||
     entry.kind === 'save_roll' ||
     entry.kind === 'mastery_damage' ||
+    entry.kind === 'trait_damage' ||
     entry.kind === 'inspiration_roll' ||
     entry.kind === 'roll_reaction'
       ? entry.visibility === 'gm'

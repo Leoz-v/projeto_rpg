@@ -1593,10 +1593,6 @@
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
-    "monster_trait:acid_absorption": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
-    },
     "monster_trait:adhesive": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -1621,21 +1617,9 @@
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
-    "monster_trait:aversion_to_fire": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
-    },
-    "monster_trait:barbed_hide": {
-      "category": "monsters",
-      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
-    },
     "monster_trait:beast_of_burden": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:berserk": {
-      "category": "monsters",
-      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
     "monster_trait:bound": {
       "category": "gm",
@@ -1652,10 +1636,6 @@
     "monster_trait:confer_fire_resistance": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "monster_trait:corrosive_form": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:coven_magic": {
       "category": "gm",
@@ -1717,10 +1697,6 @@
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
-    "monster_trait:fire_absorption": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
-    },
     "monster_trait:fire_aura": {
       "category": "areas",
       "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
@@ -1736,10 +1712,6 @@
     "monster_trait:forbiddance": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:freeze": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:gibbering": {
       "category": "areas",
@@ -1793,10 +1765,6 @@
       "category": "structural",
       "reason": "Já resolvido por outro mecanismo: a Resistência Lendária oferecida ao mestre (nota 0069) e o Multiattack (nota 0066; a Hydra ataca conforme as cabeças e fica como texto)."
     },
-    "monster_trait:lightning_absorption": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
-    },
     "monster_trait:limited_amphibiousness": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
@@ -1844,10 +1812,6 @@
     "monster_trait:reflective_carapace#magic_missile": {
       "category": "monsters",
       "reason": "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou)."
-    },
-    "monster_trait:regeneration": {
-      "category": "monsters",
-      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
     "monster_trait:running_leap": {
       "category": "gm",
@@ -1917,10 +1881,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "monster_trait:swarm": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
-    },
     "monster_trait:telepathic_bond": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
@@ -1944,10 +1904,6 @@
     "monster_trait:tunneler": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:undead_fortitude": {
-      "category": "monsters",
-      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:undead_restoration": {
       "category": "gm",

@@ -19,14 +19,6 @@ GROUPS = [
     ("monsters", "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou).", [
         "monster_trait:reflective_carapace#magic_missile",
     ]),
-    ("monsters", "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou.", [
-        "monster_trait:acid_absorption", "monster_trait:fire_absorption", "monster_trait:lightning_absorption",
-        "monster_trait:undead_fortitude", "monster_trait:aversion_to_fire", "monster_trait:freeze",
-        "monster_trait:corrosive_form", "monster_trait:swarm",
-    ]),
-    ("monsters", "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra.", [
-        "monster_trait:regeneration", "monster_trait:berserk", "monster_trait:barbed_hide",
-    ]),
     ("monsters", "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem.", [
         "monster_action:parry", "monster_action:riposte", "monster_action:protection", "monster_action:whirlwind_of_sand",
         "monster_action:protective_magic", "monster_action:burst_of_ingenuity", "monster_action:reflexive_antennae",

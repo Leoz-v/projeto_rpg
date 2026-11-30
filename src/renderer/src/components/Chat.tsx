@@ -10,7 +10,7 @@ import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
 import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactors } from './RollReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
-import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody } from './SheetRollEntries';
+import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody, TraitDamageBody } from './SheetRollEntries';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 import { DeathSaveBody, DeathStateBody } from './DeathSaves';
 import { ConcentrationBody, ConcentrationSaveBody } from './Concentration';
@@ -229,6 +229,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
     }
     case 'spell_cast':
       return <SpellCastBody entry={entry} header={header} state={context.state} viewer={context.viewer} />;
+    case 'trait_damage':
+      return <TraitDamageBody entry={entry} header={header} proposals={proposals} />;
     case 'spell_damage':
       return (
         <>

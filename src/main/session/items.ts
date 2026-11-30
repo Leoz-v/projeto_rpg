@@ -5,6 +5,7 @@ import { inventoryEntry } from './characters';
 import { type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
 import { proposalOp } from './proposals';
+import { worthProposing } from './monster-damage';
 
 /**
  * Usar um item consumível (nota 0074). Funções do executor da sessão
@@ -169,7 +170,7 @@ function directDamage(ctx: SessionContext, using: Using, part: Extract<ItemUsePa
     const defender = targetOf(ctx, target);
     const groups = rollActionDamage(part.damage, false, ctx.deps.rng);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
-    const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
+    const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId !== undefined) {
       proposals.push(proposalOp(proposalId, base.id, target, applied));
     }

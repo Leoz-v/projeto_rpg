@@ -1,9 +1,8 @@
-import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, applyHitPointChange, attackedByEffects, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, currentHitPoints, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type ImposedConditions, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
 import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
 import { damageEndsConditions } from './conditions';
-import { tokenDamaged } from './monster-concentration';
 import { imposeFromAction } from './spell-effects';
 import { addPendingSave } from './legendary';
 import { canInspire, inspirableHolder, pendingAttack, pendingInspiration } from './inspiration';
@@ -16,6 +15,7 @@ import { changeCharacterHp } from './vitality';
 import { pendingDamage, proposalOp } from './proposals';
 import { withTimedResistance } from './damage-reactions';
 import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
+import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -427,6 +427,8 @@ export function makeAttack(
   }
   const imposed = onHit && result.hit ? imposeFromAction(ctx, playerId, onHit.imposes, onHit.actor, target, `${label} (${attackerName})`) : { ops: [], notes: [] };
   const entryId = ctx.deps.newId();
+  // Os traços do alvo atingido: o dano em quem acerta (Corrosive Form; nota 0094).
+  const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, incoming?.range, { entryId, visibility: data.visibility }) : { ops: [], reminders: [] };
   const ops: PatchOp[] = [];
   let damage: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
   if (result.damage && result.damage.groups.length > 0) {
@@ -467,7 +469,7 @@ export function makeAttack(
       ...sneakWarning,
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
     ].slice(0, 50),
-    reminders: [...d20.reminders, ...defender.reminders, ...onHitRiders.reminders].slice(0, 50),
+    reminders: [...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders].slice(0, 50),
     hit: result.hit,
     ...(damage ? { damage } : {}),
     ...(weapon ? { weapon: weapon.ref } : {}),
@@ -485,7 +487,7 @@ export function makeAttack(
       : [];
   const riderCosts = onHitRiders.applied.flatMap((a) => riders?.costs.get(a.rider.id) ?? []);
   // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).
-  const done = [ctx.appendChat(entry), ...ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts];
+  const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts];
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   const characterId = inspirable?.character.id;
   if (characterId === undefined) return done;
@@ -542,7 +544,7 @@ export function useMastery(ctx: SessionContext, playerId: string, role: Role, da
     const defender = targetOf(ctx, target);
     const applied = applyDamage(defender.defenses, [{ amount, type: attack.damage.type }], ctx.deps.rng);
     const base = ctx.entryBase(playerId);
-    const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
+    const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     return [
       ctx.appendChat({
         kind: 'mastery_damage',
@@ -610,8 +612,9 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   const token = ctx.current.tokens[proposal.targetTokenId];
   if (!token) throw violation('O alvo não está mais no mapa');
   const amount = override ?? proposal.amount;
-  let result: ReturnType<typeof applyHitPointChange>;
+  let result: Pick<HitPointResult, 'absorbed' | 'droppedToZero' | 'massiveDamage' | 'damagedAtZero'>;
   let ops: PatchOp[];
+  let traitNotes: string[] = [];
   if (token.characterId !== null) {
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
@@ -622,12 +625,14 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     ({ result, ops } = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'damage', amount }, critical));
   } else {
     if (!token.hp) throw violation('O alvo não tem PV (defina os PV máximos no painel)');
-    result = applyHitPointChange(token.hp.max, token.hp, { kind: 'damage', amount });
-    const hp = { max: token.hp.max, ...result.state };
-    ops = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }, ...tokenDamaged(ctx, playerId, token, hp, amount)];
-    if (currentHitPoints(token.hp.max, result.state) === 0 && !token.dead) {
-      ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
-    }
+    // Os traços do monstro que reagem ao dano (absorção, Undead Fortitude, Aversion to Fire; nota 0094).
+    const source = ctx.current.chat.find((e) => e.id === proposal.entryId);
+    const critical = source?.kind === 'attack_roll' && source.critical;
+    const visibility = source && 'visibility' in source ? source.visibility : 'public';
+    const damaged = damageMonster(ctx, playerId, { ...token, hp: token.hp }, { parts: proposal.parts, amount, critical, visibility });
+    result = { ...damaged, massiveDamage: false };
+    ops = damaged.ops;
+    traitNotes = damaged.notes;
   }
   // Condições que acabam com dano (nota 0082), menos as do mesmo uso que causou este dano (Sear Undead).
   if (amount > 0) {
@@ -640,6 +645,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     ...(result.droppedToZero ? [`${token.name} caiu a 0 PV`] : []),
     ...(result.massiveDamage && token.characterId !== null ? ['Dano massivo: morte instantânea (SRD)'] : []),
     ...(result.damagedAtZero && token.characterId === null ? ['Dano com 0 PV'] : []),
+    ...traitNotes,
   ];
   // O registro do dano vem antes das consequências (Inconsciente, falhas, morte).
   return [
@@ -772,7 +778,7 @@ export function rollSaves(
     let damage: { total: number; defenses: string[]; proposalId?: string } | undefined;
     if (result.damage) {
       damage = { total: result.damage.total, defenses: damageNotes(result.damage) };
-      if (result.damage.total > 0) {
+      if (worthProposing(ctx, target, result.damage)) {
         const proposalId = ctx.deps.newId();
         damage.proposalId = proposalId;
         if (!waits) ops.push(proposalOp(proposalId, entryId, target, result.damage));

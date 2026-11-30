@@ -33,6 +33,8 @@ export interface DamagePart {
   resisted: boolean;
   /** O alvo é vulnerável a este tipo. */
   vulnerable: boolean;
+  /** O dano antes das defesas (absorção de monstro; nota 0094). Sem ele, o `amount`. */
+  incoming?: number;
 }
 
 /** As partes de uma proposta a partir do dano aplicado pelo motor. */
@@ -42,6 +44,7 @@ export function damagePartsOf(instances: readonly AppliedDamage[]): DamagePart[]
     amount: i.final,
     resisted: i.steps.some((s) => s.kind === 'resistance' || s.kind === 'immunity'),
     vulnerable: i.steps.some((s) => s.kind === 'vulnerability'),
+    incoming: i.incoming,
   }));
 }
 

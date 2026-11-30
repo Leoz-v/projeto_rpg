@@ -1,4 +1,5 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
+import { monsterTurnStart } from './monster-damage';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { regainReaction } from './damage-reactions';
@@ -166,17 +167,22 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
  * ficha do personagem ligado ao token, no momento `on`, avaliados em `state`
  * (nota 0043). A cura entra nos PV do personagem; tudo vai numa entrada
  * `turn_trigger`, só se houver algo a dizer. Um monstro só tem os
- * lembretes dos efeitos de magia.
+ * lembretes dos efeitos no token e os traços do início do turno.
  */
 export function triggers(ctx: SessionContext, playerId: string, state: SessionState, on: TriggerMoment, tokenId: string): PatchOp[] {
   const token = state.tokens[tokenId];
   const character = token && token.characterId !== null ? state.characters[token.characterId] : undefined;
   if (!token) return [];
   if (!character) {
-    // Monstro: só os lembretes dos efeitos de magia (nota 0062).
-    const items = creatureReminders(token.spellEffects, on).map((r) => ({ source: r.source.slice(0, 100), text: r.text.slice(0, 500) }));
-    if (items.length === 0) return [];
-    return [ctx.appendChat({ kind: 'turn_trigger', ...ctx.entryBase(playerId), on, tokenId, name: token.name, items: items.slice(0, MAX_TURN_TRIGGER_ITEMS) })];
+    // Monstro: os traços do início do turno (Regeneration, Berserk, Barbed Hide; nota 0094) e os lembretes dos efeitos no token (nota 0062).
+    const start = on === 'turn_start' ? monsterTurnStart(ctx, playerId, state, token) : { items: [], ops: [], removed: new Set<string>() };
+    const reminders = creatureReminders(
+      token.spellEffects.filter((a) => !start.removed.has(a.id)),
+      on,
+    ).map((r) => ({ source: r.source.slice(0, 100), text: r.text.slice(0, 500) }));
+    const items = [...start.items, ...reminders];
+    if (items.length === 0) return start.ops;
+    return [ctx.appendChat({ kind: 'turn_trigger', ...ctx.entryBase(playerId), on, tokenId, name: token.name, items: items.slice(0, MAX_TURN_TRIGGER_ITEMS) }), ...start.ops];
   }
   const sheet = ctx.deps.characterSheet(character);
   if (!sheet) return [];
