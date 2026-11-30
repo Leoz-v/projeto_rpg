@@ -2,20 +2,20 @@
   "mechanics": {},
   "entries": {
     "feature:class:barbarian/brutal_strike#effects": {
-      "category": "phase_4",
-      "reason": "Forceful Blow e Hamstring Blow: empurrar e reduzir o deslocamento do alvo."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:barbarian/extra_attack": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:barbarian/improved_brutal_strike": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:barbarian/instinctive_pounce": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:class:barbarian/primal_champion": {
       "category": "structural",
@@ -26,8 +26,8 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:barbarian/reckless_attack#advantage": {
-      "category": "phase_4",
-      "reason": "Vantagem nos ataques com Força: declarada por quem ataca."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:barbarian/weapon_mastery_feature": {
       "category": "structural",
@@ -38,8 +38,8 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:bard/font_of_inspiration#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:bard/magical_secrets": {
       "category": "structural",
@@ -54,28 +54,28 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:cleric/divine_intervention#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "feature:class:cleric/divine_order": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:cleric/greater_divine_intervention": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "feature:class:cleric/improved_potent_spellcasting": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:class:cleric/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:druid/archdruid#nature_magician": {
-      "category": "phase_4",
-      "reason": "Nature Magician: converte usos de Wild Shape num espaço de magia (recurso). Longevity é narrativa."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:druid/beast_spells": {
       "category": "gm",
@@ -86,8 +86,8 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:druid/improved_potent_spellcasting": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:class:druid/primal_order": {
       "category": "structural",
@@ -98,48 +98,48 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:druid/wild_companion": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "feature:class:druid/wild_resurgence": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:druid/wild_shape#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "summons",
+      "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
     "feature:class:fighter/action_surge#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/extra_attack": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/studied_attacks": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/tactical_master": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/tactical_mind": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/tactical_shift": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:class:fighter/three_extra_attacks": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:fighter/two_extra_attacks": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:monk/acrobatic_movement": {
       "category": "gm",
@@ -150,36 +150,36 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:monk/empowered_strikes": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:monk/extra_attack": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:monk/heightened_focus": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:monk/monks_focus#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:monk/slow_fall": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:paladin/aura_expansion": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "feature:class:paladin/channel_divinity#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:paladin/extra_attack": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:paladin/fighting_style_feature": {
       "category": "structural",
@@ -198,144 +198,144 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:ranger/extra_attack": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:ranger/fighting_style_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:ranger/foe_slayer": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:ranger/precise_hunter": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:ranger/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:ranger/tireless#exhaustion": {
-      "category": "phase_4",
-      "reason": "A Exaustão cai 1 no descanso curto."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:ranger/weapon_mastery_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:rogue/cunning_action": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:class:rogue/expertise_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:rogue/steady_aim": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:class:rogue/weapon_mastery_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:sorcerer/arcane_apotheosis": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/careful_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/distant_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/empowered_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/extended_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/font_of_magic#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/heightened_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/metamagic": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:sorcerer/quickened_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/seeking_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/sorcerous_restoration#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/sorcery_incarnate": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:sorcerer/subtle_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/transmuted_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:sorcerer/twinned_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:warlock/agonizing_blast": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/devils_sight": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
     "feature:class:warlock/devouring_blade": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/eldritch_invocations": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/eldritch_master": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/eldritch_spear": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/gaze_of_two_minds": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
     "feature:class:warlock/gift_of_the_protectors": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/investment_of_the_chain_master": {
       "category": "gm",
@@ -346,12 +346,12 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/lifedrinker#heal": {
-      "category": "phase_4",
-      "reason": "Gasta um Dado de Vida para recuperar PV ao acertar."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/magical_cunning#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/mystic_arcanum": {
       "category": "structural",
@@ -362,32 +362,32 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/pact_of_the_blade": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/pact_of_the_tome": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/repelling_blast": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:warlock/thirsting_blade": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
     },
     "feature:class:wizard/arcane_recovery#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:wizard/memorize_spell": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:wizard/ritual_adept": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:wizard/signature_spells_feature": {
       "category": "structural",
@@ -402,48 +402,48 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:feat:boon_of_combat_prowess/peerless_aim": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:feat:boon_of_dimensional_travel/blink_steps": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:feat:boon_of_irresistible_offense/overcome_defenses": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:feat:boon_of_irresistible_offense/overwhelming_strike": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:feat:boon_of_spell_recall/free_casting": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:feat:boon_of_the_night_spirit/merge_with_shadows": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:feat:boon_of_the_night_spirit/shadowy_form": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
     "feature:feat:grappler/attack_advantage": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:feat:grappler/fast_wrestler": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
     "feature:feat:grappler/punch_and_grab": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:feat:two_weapon_fighting/two_weapon_fighting": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:species:dragonborn/damage_resistance": {
       "category": "structural",
@@ -474,20 +474,20 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:species:goliath/clouds_jaunt": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:species:goliath/giant_ancestry_trait#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:species:goliath/hills_tumble": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:species:goliath/storms_thunder": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:species:halfling/halfling_nimbleness": {
       "category": "gm",
@@ -498,8 +498,8 @@
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
     "feature:species:human/resourceful": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:species:human/skillful_trait": {
       "category": "structural",
@@ -514,28 +514,28 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:berserker/mindless_rage#immunity": {
-      "category": "phase_4",
-      "reason": "Imunidade a Charmed e Frightened enquanto a Rage dura: as que já havia terminam ao entrar."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:berserker/retaliation": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:circle_of_the_land/circle_of_the_land_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:circle_of_the_land/lands_aid": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "feature:subclass:circle_of_the_land/natural_recovery#use": {
-      "category": "phase_4",
-      "reason": "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052)."
+      "category": "features",
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:subclass:circle_of_the_land/natures_sanctuary": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "feature:subclass:college_of_lore/bonus_proficiencies": {
       "category": "structural",
@@ -554,24 +554,24 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:evoker/empowered_evocation": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:evoker/evocation_savant_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:evoker/overchannel": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:evoker/potent_cantrip": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:evoker/sculpt_spells": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "feature:subclass:fiend_patron/fiend_spells": {
       "category": "structural",
@@ -586,12 +586,12 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:hunter/escape_the_horde": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:subclass:hunter/horde_breaker": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:hunter/hunters_lore": {
       "category": "gm",
@@ -602,88 +602,88 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:hunter/multiattack_defense": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:hunter/superior_hunters_prey": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:life_domain/blessed_healer": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:life_domain/disciple_of_life": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:life_domain/life_domain_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:life_domain/preserve_life": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:life_domain/supreme_healing": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:subclass:oath_of_devotion/holy_nimbus": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "feature:subclass:oath_of_devotion/oath_of_devotion_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:oath_of_devotion/smite_of_protection": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "features",
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
     },
     "feature:subclass:thief/fast_hands": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:subclass:thief/supreme_sneak": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "feature:subclass:warrior_of_the_open_hand/fleet_step": {
-      "category": "phase_4",
-      "reason": "Ação, reação, recurso ou efeito no momento da rolagem/dano: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:adamantine_armor": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ammunition_of_slaying": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ammunition_plus": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:amulet_of_proof_against_detection_and_location": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:amulet_of_the_planes": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:animated_shield": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:apparatus_of_the_crab": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:arrow_catching_shield": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:bag_of_beans": {
       "category": "gm",
@@ -698,96 +698,96 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:bag_of_tricks": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:bead_of_force#sphere": {
       "category": "gm",
       "reason": "A esfera que prende ou empurra depende de quem está na área: o mestre conduz."
     },
     "item:bead_of_nourishment": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:boots_of_levitation": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:boots_of_speed": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:boots_of_striding_and_springing#jump": {
       "category": "gm",
       "reason": "Salto de 30 ft gastando 10 ft de movimento, uma vez por turno: o movimento não é controlado pelo Host."
     },
     "item:bowl_of_commanding_water_elementals": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:brazier_of_commanding_fire_elementals": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:broom_of_flying": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:candle_of_invocation": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:cape_of_the_mountebank": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:carpet_of_flying": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:censer_of_controlling_air_elementals": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:chime_of_opening": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:circlet_of_blasting": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:cloak_of_displacement": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:cloak_of_invisibility": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:crystal_ball": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:crystal_ball_of_mind_reading": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:crystal_ball_of_telepathy": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:crystal_ball_of_true_seeing": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:cube_of_force": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:dancing_sword": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:decanter_of_endless_water": {
       "category": "gm",
@@ -798,100 +798,100 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:dimensional_shackles": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:dragon_orb#control": {
       "category": "gm",
       "reason": "Controlar o orbe, o chamado dos dragões e o Suggestion dele: o mestre conduz."
     },
     "item:dust_of_dryness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:efficient_quiver": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:efreeti_bottle": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:elemental_gem": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:eversmoking_bottle": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:eyes_of_charming": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:feather_token": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:figurine_of_wondrous_power": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:folding_boat": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:gem_of_brightness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:gem_of_seeing": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:gloves_of_missile_snaring": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:handy_haversack": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:hat_of_disguise": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:hat_of_many_spells": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:helm_of_brilliance": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:helm_of_comprehending_languages": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:helm_of_telepathy": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:horn_of_blasting": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:horn_of_valhalla": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:horseshoes_of_a_zephyr": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:horseshoes_of_speed": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:immovable_rod": {
       "category": "gm",
@@ -902,28 +902,28 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:iron_bands": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:iron_flask": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:javelin_of_lightning": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:lantern_of_revealing": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:mace_of_disruption#destroy": {
-      "category": "phase_4",
-      "reason": "Salvaguarda de SAB ou é destruído, com 25 PV ou menos (resolução com salvaguarda)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:mace_of_terror": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:manual_of_bodily_health": {
       "category": "gm",
@@ -954,100 +954,100 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:necklace_of_fireballs": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:necklace_of_prayer_beads": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:oathbow#sworn_enemy": {
-      "category": "phase_4",
-      "reason": "Inimigo jurado: Vantagem e sem cobertura contra ele (alvo marcado)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:oil_of_etherealness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:oil_of_sharpness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:oil_of_slipperiness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:pearl_of_power": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:periapt_of_health": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:periapt_of_wound_closure": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:philter_of_love": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:pipes_of_haunting": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:pipes_of_the_sewers": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:plate_armor_of_etherealness": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:portable_hole": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:potion_of_animal_friendship": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:potion_of_clairvoyance": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:potion_of_gaseous_form": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:potion_of_longevity": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:potion_of_mind_reading": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:potion_of_vitality#hit_dice": {
-      "category": "phase_4",
-      "reason": "Dados de Vida recuperam o máximo por 24 horas: muda a rolagem do descanso."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:potion_of_water_breathing": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:ring_of_djinni_summoning": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:ring_of_elemental_command#focus": {
-      "category": "phase_4",
-      "reason": "Elemental Bane, Compulsion e as propriedades do plano ligado: dependem do plano e do alvo."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:ring_of_evasion": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ring_of_feather_falling": {
       "category": "gm",
@@ -1058,88 +1058,88 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:ring_of_invisibility": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ring_of_jumping": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:ring_of_mind_shielding": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:ring_of_regeneration": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:ring_of_shooting_stars#spheres": {
-      "category": "phase_4",
-      "reason": "Lightning Spheres e Shooting Stars: salvaguardas com cargas variáveis."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:ring_of_spell_storing": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:ring_of_telekinesis": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:ring_of_the_ram": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ring_of_three_wishes": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:ring_of_water_walking": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:ring_of_x_ray_vision": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:robe_of_scintillating_colors": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:robe_of_useful_items": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:rod_of_absorption": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:rod_of_resurrection": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:rod_of_rulership": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:rod_of_security": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:rope_of_climbing": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:rope_of_entanglement": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:sending_stones": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:shield_of_missile_attraction": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:sovereign_glue": {
       "category": "gm",
@@ -1150,28 +1150,28 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:staff_of_charming#enchantment": {
-      "category": "phase_4",
-      "reason": "Reflect Enchantment e Resist Enchantment: reações a uma salvaguarda."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:staff_of_swarming_insects#insect_cloud": {
       "category": "gm",
       "reason": "A nuvem de insetos muda a visibilidade da área: o mestre conduz."
     },
     "item:staff_of_the_python": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:staff_of_withering#save": {
-      "category": "phase_4",
-      "reason": "Salvaguarda de CON ou Desvantagem em FOR e CON por 1 hora (resolução com salvaguarda)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:stone_of_controlling_earth_elementals": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:sword_of_wounding#save": {
-      "category": "phase_4",
-      "reason": "Salvaguarda de CON ou não recupera PV por 1 hora (resolução com salvaguarda)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:talisman_of_pure_good": {
       "category": "gm",
@@ -1198,492 +1198,492 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:wand_of_enemy_detection": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:wand_of_paralysis": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "items",
+      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:wand_of_secrets": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:wand_of_wonder": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:well_of_many_worlds": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:wind_fan": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "item:winged_boots": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:wings_of_flying": {
-      "category": "phase_4",
-      "reason": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:animate_trees": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:aquatic_charge": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:arcane_prowl": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:beguile": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:blazing_light": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:bubble_dash": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:burst_of_ingenuity": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:charge": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:charging_horn": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:charm": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:chill": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:cloaked_flight": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:commanding_presence": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:create_specter": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:create_whirlwind": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:cunning_action": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:darkness_aura": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:deathless_agility": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:deathless_strike": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:deathly_teleport": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:destroy_metal": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_action:divine_aid": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:dread_command": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:ethereal_jaunt": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:ethereal_stride": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:etherealness": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:fiery_rays": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:fog_cloud": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:frightening_gaze": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:frightful_presence": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:glare": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:guiding_light": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:hasten": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:hellfire_spellcasting": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:ice_wall": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:ignited_illumination": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_action:illusory_appearance": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:ink_cloud": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:invisibility": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:lash": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:leap": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:magic_of_the_spider_queen": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:mind_invasion": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:mind_jolt": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:misty_step": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:multiattack": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Já resolvido por outro mecanismo: a Resistência Lendária oferecida ao mestre (nota 0069) e o Multiattack (nota 0066; a Hydra ataca conforme as cabeças e fica como texto)."
     },
     "monster_action:necrotic_strike": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:nightmare_haunting": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_action:nimble_escape": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:onslaught": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:paralyzing_breath": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:parry": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:petrifying_breath": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:petrifying_gaze": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:phantasms": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:pounce": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:protection": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:protective_magic": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:prowl": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:psychic_drain": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:pursuit": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:rampage": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:read_thoughts": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:redirect_attack": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:reel": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:reflexive_antennae": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:riposte": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:roar": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_action:shadow_stealth": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:shape_shift": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
     "monster_action:shimmering_shield": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:shriek": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_action:sleep": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:slow": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:sonic_boom": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:spiritual_weapon": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:split": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:storm_bolt": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:swallow": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:swoop": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:tail_swipe": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
     "monster_action:teleport": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:trampling_charge": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:tree_stride": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_action:unicorns_blessing": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:vanish": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:war_cry": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
     "monster_action:whirlwind_of_sand": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:world_shaking_movement": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:abduct": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:aberrant_ground": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:acid_absorption": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:adhesive": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:agile": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:air_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:amorphous": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:amphibious": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:aura_of_authority": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:aversion_to_fire": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:barbed_hide": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
     "monster_trait:beast_of_burden": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:berserk": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
     "monster_trait:blood_frenzy": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:bloodied_frenzy": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:bloodied_fury": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:blurred_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:bound": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:celestial_restoration": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:compression": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:confer_fire_resistance": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:corrosive_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:coven_magic": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:death_burst": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:death_throes": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:demonic_restoration": {
       "category": "gm",
@@ -1698,8 +1698,8 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:draconic_origin": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:earth_glide": {
       "category": "gm",
@@ -1714,8 +1714,8 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:ephemeral": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:ethereal_sight": {
       "category": "gm",
@@ -1726,48 +1726,48 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:fear_aura": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:fiendish_restoration": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:fire_absorption": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:fire_aura": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:fire_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:flyby": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:forbiddance": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:freeze": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:gibbering": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:greater_magic_resistance#spell_attacks_miss": {
-      "category": "phase_4",
-      "reason": "Ataques de magia erram a criatura automaticamente (resolução do ataque)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:heat_aura": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:hellish_restoration": {
       "category": "gm",
@@ -1786,16 +1786,16 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:immutable_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:incorporeal_movement": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:incubus_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
     "monster_trait:inscrutable": {
       "category": "gm",
@@ -1806,76 +1806,76 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:jumper": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:legendary_resistance": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "structural",
+      "reason": "Já resolvido por outro mecanismo: a Resistência Lendária oferecida ao mestre (nota 0069) e o Multiattack (nota 0066; a Hydra ataca conforme as cabeças e fica como texto)."
     },
     "monster_trait:lightning_absorption": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:limited_amphibiousness": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:loathsome_limbs": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_trait:magic_rope": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:mimicry": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:misty_escape": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
     "monster_trait:mucus_cloud": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:multiple_heads": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:ooze_cube": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:pack_tactics": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:probing_telepathy": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:reactive": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:reactive_heads": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:reflective_carapace": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
     },
     "monster_trait:regeneration": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
     "monster_trait:running_leap": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:running_water": {
       "category": "gm",
@@ -1890,8 +1890,8 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:shielded_mind": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:siege_monster": {
       "category": "gm",
@@ -1906,8 +1906,8 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:spell_storing": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:spider_climb": {
       "category": "gm",
@@ -1918,32 +1918,32 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:stake_to_the_heart": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:standing_leap": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:stench": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:succubus_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "summons",
+      "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
     "monster_trait:sunlight": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:sunlight_weakness": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:swarm": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:telepathic_bond": {
       "category": "gm",
@@ -1970,36 +1970,36 @@
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:undead_fortitude": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "monsters",
+      "reason": "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou."
     },
     "monster_trait:undead_restoration": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:vampire_weakness": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:vampiric_connection": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "monster_trait:vile_appearance": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "areas",
+      "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:water_breathing": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
     "monster_trait:water_form": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:water_susceptibility": {
-      "category": "phase_4",
-      "reason": "Traço ou ação de criatura: resolução assistida no combate (Fase 4)."
+      "category": "gm",
+      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "monster_trait:web_walker": {
       "category": "gm",

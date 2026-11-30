@@ -89,6 +89,15 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
        - ✅ 6d1 (efeito `roll_reaction`, `roll.react`, entrada `roll_reaction`, propostas para quem vê a rolagem, `PROTOCOL_VERSION = 54`; ver `docs/decisions/0090-na-rolagem-dos-outros.md`): Cutting Words e Improve Fate depois, no chat, em ataques, dano e rolagens da ficha, enquanto o dano está pendente.
        - ✅ 6d2 (`apply: "reroll"` e `against` no `roll_reaction`, `targetTokenId` no `roll.react`, `failure` na `save_roll`, `fromSave` nas condições, `PROTOCOL_VERSION = 55`; ver `docs/decisions/0091-nas-salvaguardas-dos-outros.md`): Countercharm e Improve Fate nas salvaguardas forçadas; o Host desfaz ou aplica a falha quando o resultado vira.
 
+10. **Fase 10 — Completar o SRD** (pedido de 28/11/2026, antes do editor): importar e automatizar tudo o que for possível, para o editor reutilizar os mesmos blocos e conversores. Triagem da antiga fila `phase_4` em `docs/decisions/0092-triagem-completar-o-srd.md` (as frentes viram categorias do backlog, `docs/automation-backlog.md`). Ordem:
+   1. **Monstros** (`monsters`, 51): regras do d20 (Pack Tactics, Blood Frenzy), reações ao dano (absorções, Undead Fortitude), início e fim do turno (Regeneration), reações do monstro (Parry, Shield), ações que conjuram magias e efeitos diretos (War Cry).
+   2. **Áreas de efeito no mapa** (`areas`, 36): a forma e o tamanho das áreas das magias e características do SRD nos dados, um gabarito que quem conjura posiciona no mapa e o Host propondo os alvos dentro, com override; as auras e os sopros entram com elas. O gabarito visual combina com o contribuidor das ferramentas de mapa (issue #59).
+   3. **Características** (`features`, 80): Metamagic, Eldritch Invocations, magia a mais (Evoker, Life Domain), ataques no turno (Extra Attack, Action Surge) e recursos convertidos.
+   4. **Itens** (`items`, 47): os que conjuram magias e os que mudam a ficha, o ataque ou uma reação.
+   5. **Invocações e formas** (`summons`, 21): tokens a partir do compêndio e o Wild Shape.
+   6. **Fora da importação:** montarias, veículos e serviços (pp. 100–102), venenos, armadilhas e o cálculo de encontros (pp. 197–202).
+   7. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
+
 ## Trilhas paralelas
 
 Feitas por outros contribuidores ao lado das fases.
@@ -124,13 +133,7 @@ Feitas por outros contribuidores ao lado das fases.
 
 ## Depois
 
-- **Completar o SRD** (pedido de 28/11/2026, antes do editor): importar e automatizar tudo o que for possível, para o editor reutilizar os mesmos blocos e conversores:
-   - o restante da fila `phase_4` do backlog (`docs/automation-backlog.md`): características de classe e itens (Fase 9), ações e traços de monstro, e as reações e mudanças na rolagem;
-   - áreas de efeito no mapa (abaixo), porque magias, sopros e características dependem delas;
-   - o que ficou fora da importação: montarias, veículos e serviços (pp. 100–102), venenos, armadilhas e o cálculo de encontros (pp. 197–202);
-   - os conversores de texto da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
-- **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois de completar o SRD): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
-- **Áreas de efeito no mapa** (pedido de 28/11/2026, depois da Fase 9, parte de completar o SRD): a forma e o tamanho das áreas das magias e características do SRD nos dados, um gabarito que quem conjura posiciona no mapa e o Host propondo os alvos dentro, com override. O gabarito visual combina com o contribuidor das ferramentas de mapa (issue #59).
+- **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois da Fase 10): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
 
 **Nos intervalos:** os extras de conforto do mestre.
 

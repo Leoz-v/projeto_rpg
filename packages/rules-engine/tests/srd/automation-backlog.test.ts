@@ -11,7 +11,7 @@ import backlog from './automation-backlog.json';
 
 type Entry = { category: string; reason: string; mechanics?: string[] };
 const entries = backlog.entries as Record<string, Entry>;
-const CATEGORIES = new Set(['structural', 'automate', 'phase_4', 'phase_5', 'phase_7', 'gm', 'none']);
+const CATEGORIES = new Set(['structural', 'automate', 'monsters', 'features', 'items', 'areas', 'summons', 'phase_5', 'phase_7', 'gm', 'none']);
 const snake = (name: string): string => name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 const srd = loadSrdCompendium();
