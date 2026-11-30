@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
@@ -9,6 +10,7 @@ import { MapStage, type MapStageHandle, type RenderedMapBackground } from '../ca
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
+import { cancelAreaPlacement, useAreaPlacement } from '../store/area-placement';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { WallTool } from './lighting-hud-helpers';
@@ -259,9 +261,46 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   const rendering3d = scene3dHash !== null && renderResult?.key !== scene3dHash;
   const visibleError = error ?? renderError;
 
+  // Gabaritos de área no mapa (nota 0099): a geometria do motor, a partir do ponto e de quem conjura.
+  const footprint = (tokenId: string | undefined) => {
+    const token = tokenId !== undefined ? state.tokens[tokenId] : undefined;
+    return token ? { x: token.position.x / WORLD_UNITS_PER_CELL, y: token.position.y / WORLD_UNITS_PER_CELL, size: token.size } : undefined;
+  };
+  const mapTemplates = useMemo(() => Object.values(state.templates).filter((t) => t.mapId === map?.id), [state.templates, map?.id]);
+  const templateShapes = useMemo(
+    () =>
+      mapTemplates.map((t) => {
+        const from = t.fromTokenId !== undefined ? state.tokens[t.fromTokenId] : undefined;
+        return placeArea(t.area, { at: t.at, ...(from ? { from: { x: from.position.x / WORLD_UNITS_PER_CELL, y: from.position.y / WORLD_UNITS_PER_CELL, size: from.size } } : {}) });
+      }),
+    [mapTemplates, state.tokens],
+  );
+  const placing = useAreaPlacement();
+  useEffect(() => {
+    if (!stage) return;
+    if (!placing || !map) {
+      stage.setAreaPlacement(null);
+      return;
+    }
+    const from = footprint(placing.fromTokenId);
+    stage.setAreaPlacement({
+      area: placing.area,
+      ...(from ? { from } : {}),
+      onPlace: (at) => {
+        cancelAreaPlacement();
+        void sendIntent({
+          kind: 'template.place',
+          data: { mapId: map.id, at, ...(placing.fromTokenId !== undefined ? { fromTokenId: placing.fromTokenId } : {}), ...(placing.source ? { source: placing.source } : { area: placing.area, label: placing.label }) },
+        }).then(setError);
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a posição de quem conjura vale no início do posicionamento
+  }, [stage, placing, map]);
+
   useEffect(() => {
     stage?.setScene({
       map,
+      templates: templateShapes,
       renderedBackground: activeRenderedBg,
       tokens: Object.values(state.tokens),
       canDrag: (token) => isGm || token.ownerIds.includes(info.playerId),
@@ -278,7 +317,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
       characters: state.characters,
       bakedPropLights,
     });
-  }, [stage, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, primarySelectedId, previewTokenVision, fogTool, wallTool]);
+  }, [stage, templateShapes, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, primarySelectedId, previewTokenVision, fogTool, wallTool]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
@@ -299,6 +338,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
         e.preventDefault();
         setRulerActive((prev) => !prev);
       } else if (e.code === 'Escape') {
+        cancelAreaPlacement();
         setRulerActive(false);
         setWallTool('none');
       }
@@ -312,6 +352,28 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   return (
     <section className="map" aria-label={map ? `Mapa 2D: ${map.name}` : 'Mapa'}>
       <div ref={host} className="map-canvas" />
+      {map && (placing || mapTemplates.length > 0) && (
+        <div className="map-areas" role="status">
+          {placing && (
+            <p>
+              Posicionando <strong>{placing.label}</strong>: clique no mapa (Esc cancela){' '}
+              <button type="button" className="link" onClick={cancelAreaPlacement}>
+                Cancelar
+              </button>
+            </p>
+          )}
+          {mapTemplates.map((t) => (
+            <p key={t.id}>
+              {t.label} · {t.targets.length} na área{t.lasting ? ' · dura' : ''}{' '}
+              {(isGm || t.authorId === info.playerId) && (
+                <button type="button" className="link" onClick={() => void sendIntent({ kind: 'template.remove', data: { templateId: t.id } }).then(setError)}>
+                  Tirar
+                </button>
+              )}
+            </p>
+          ))}
+        </div>
+      )}
       {map && (
         <>
           <div className="map3d-hud" role="toolbar" aria-label="Ferramentas do mapa">

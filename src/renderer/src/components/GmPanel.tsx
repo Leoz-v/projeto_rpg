@@ -8,7 +8,8 @@ import type { FogTool } from '../canvas/fog-render';
 import { placeToken, tokenSide } from '../canvas/geometry';
 import { defaultCellPx, gridDimensionsForImage } from '../canvas/map-grid';
 import { parseMapDocument } from '../canvas3d/map/mapDocument';
-import { sendIntent } from '../store/table';
+import { sendIntent, useTable } from '../store/table';
+import { startAreaPlacement } from '../store/area-placement';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { usesLabel } from './MonsterBlock';
 import { Multiattack } from './Multiattack';
@@ -663,6 +664,7 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
   const [targetId, setTargetId] = useState('');
   const [saveTargets, setSaveTargets] = useState<string[]>([]);
   const [declared, setDeclared] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
+  const table = useTable();
   useEffect(() => {
     let current = true;
     void window.vtt.monsterActions(monsterId).then((r) => {
@@ -676,6 +678,9 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
   const attacks = actions.filter((a) => a.kind === 'attack');
   const saves = actions.filter((a) => a.kind === 'save');
   const acts = actions.filter((a) => a.kind === 'act');
+  // Os gabaritos das ações deste monstro (nota 0099): a salvaguarda vai em quem está dentro.
+  const templateOf = (actionId: string) =>
+    table.status === 'table' ? Object.values(table.view.state.templates).find((t) => t.source !== undefined && 'tokenId' in t.source && t.source.tokenId === tokenId && t.source.actionId === actionId) : undefined;
   const target = targets.find((t) => t.id === targetId) ?? targets[0];
   const act = (actionId: string, onTarget: boolean): void => {
     void sendIntent({ kind: 'monster.act', data: { tokenId, actionId, ...(onTarget && target ? { targetTokenId: target.id } : {}) } }).then(onError);
@@ -793,7 +798,10 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
           <h3>Salvaguardas</h3>
           <TargetChecklist targets={targets} selected={saveTargets} onChange={setSaveTargets} />
           <ul>
-            {saves.map((a) => (
+            {saves.map((a) => {
+              const template = templateOf(a.id);
+              const area = a.area;
+              return (
                 <li key={a.id}>
                   <button
                     type="button"
@@ -805,6 +813,30 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
                   >
                     {a.name}
                   </button>
+                  {area && (
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={spent(a)}
+                      onClick={() => {
+                        startAreaPlacement({ area, label: a.name, source: { tokenId, actionId: a.id }, fromTokenId: tokenId });
+                      }}
+                    >
+                      {template ? 'Área de novo' : 'Área no mapa'}
+                    </button>
+                  )}
+                  {template && (
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={template.targets.length === 0 || spent(a)}
+                      onClick={() => {
+                        void forceSave({ tokenId, actionId: a.id }, template.targets, false, template.id).then(onError);
+                      }}
+                    >
+                      Nos {template.targets.length} da área
+                    </button>
+                  )}
                   <span className="hint">
                     {ABILITY_LABEL[a.ability].short} CD {a.dc}
                     {a.damage.length > 0 && ` · ${damageText(a.damage)}${a.onSuccess === 'half' ? ' (metade no sucesso)' : ''}`}
@@ -812,7 +844,8 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
                     {limitText(a)}
                   </span>
                 </li>
-            ))}
+              );
+            })}
           </ul>
         </>
       )}

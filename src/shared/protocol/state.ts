@@ -1,4 +1,4 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -512,6 +512,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
         saveDc: z.int().min(1).max(40),
         attackBonus: z.int().min(-20).max(40),
         parts: z.array(SpellEffectPartSchema).min(1).max(MAX_SPELL_PARTS),
+        /** A área de efeito da magia (nota 0098), para o gabarito no mapa (nota 0099). */
+        area: AreaSchema.optional(),
       })
       .optional(),
   }),
@@ -1176,6 +1178,30 @@ export const CombatSchema = z
   .refine((c) => new Set(c.combatants.map((x) => x.tokenId)).size === c.combatants.length, { message: 'token repetido no combate' });
 export type Combat = z.infer<typeof CombatSchema>;
 
+/** Um ponto do grid em quadrados (pode ser fracionário: uma interseção). */
+const GridPointSchema = z.strictObject({ x: z.number().min(-1).max(1001), y: z.number().min(-1).max(1001) });
+
+/**
+ * Gabarito de área no mapa (nota 0099): a área, o ponto escolhido e de quem
+ * parte (o Cone, a Linha, a Emanação), a origem (a parte da magia ou a ação
+ * do monstro) e os alvos que o Host propõe (quem tem alguma célula dentro).
+ * `lasting`: fica até alguém tirar (Fog Cloud); sem ele, sai quando o efeito
+ * é resolvido.
+ */
+export const AreaTemplateSchema = z.strictObject({
+  id: UuidSchema,
+  mapId: UuidSchema,
+  authorId: UuidSchema,
+  label: LabelSchema,
+  area: AreaSchema,
+  at: GridPointSchema,
+  fromTokenId: UuidSchema.optional(),
+  source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema })]).optional(),
+  targets: z.array(UuidSchema).max(500),
+  lasting: z.boolean(),
+});
+export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1194,6 +1220,8 @@ export const SessionStateSchema = z.strictObject({
   pendingInspirations: z.record(UuidSchema, PendingInspirationSchema).default({}),
   /** Personagens a 0 PV que podem usar algo para isso (nota 0089); todos veem, não são gravados. */
   pendingZeroHp: z.record(UuidSchema, PendingZeroHpSchema).default({}),
+  /** Gabaritos de área no mapa (nota 0099): todos veem; não são gravados. */
+  templates: z.record(UuidSchema, AreaTemplateSchema).default({}),
   /** Combate em andamento, ou `null`. */
   combat: CombatSchema.nullable(),
   /** Descanso em andamento, ou `null` (nota 0050). */
