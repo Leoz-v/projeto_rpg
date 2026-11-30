@@ -290,7 +290,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
     });
     if (saves.failed.length === 0) return saves.ops;
     const failure = { part, option, conditions, user, label, spellOf };
-    return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed)];
+    return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
   }
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
   if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets });
@@ -310,6 +310,8 @@ function spellFailure(
     spellOf: SpellOf;
   },
   failed: Token[],
+  /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
+  fromSave: string,
 ): PatchOp[] {
   const { part, option, conditions, user, label, spellOf } = failure;
   const ops: PatchOp[] = [];
@@ -322,14 +324,14 @@ function spellFailure(
   if (conditions.length === 0) return ops;
   const timing = conditionTiming(ctx, part.conditionsEnd, user.link);
   const ledger = new ConditionLedger(ctx);
-  return [...ops, ...failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, conditions, timing, label).ops)];
+  return [...ops, ...failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave }, label).ops)];
 }
 
 /**
  * A falha aceita pelo mestre (nota 0069). Se quem conjurou saiu ou não está
  * mais concentrado, a magia acabou e nada entra.
  */
-export function applySpellFailure(ctx: SessionContext, playerId: string, spell: NonNullable<PendingSave['spell']>, failed: Token[]): PatchOp[] {
+export function applySpellFailure(ctx: SessionContext, playerId: string, spell: NonNullable<PendingSave['spell']>, failed: Token[], fromSave: string): PatchOp[] {
   const entry = ctx.current.chat.find((e) => e.id === spell.entryId);
   if (entry?.kind !== 'spell_cast' || !entry.effect) return [];
   const part = entry.effect.parts[spell.part];
@@ -349,6 +351,7 @@ export function applySpellFailure(ctx: SessionContext, playerId: string, spell: 
       spellOf: { entryId: entry.id, part: spell.part },
     },
     failed,
+    fromSave,
   );
 }
 

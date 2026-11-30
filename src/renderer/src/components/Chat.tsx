@@ -64,7 +64,9 @@ interface EntryContext {
 
 function Entry({ entry, author, context }: { entry: ChatEntry; author: string; context: EntryContext }) {
   const { proposals } = context.state;
-  const react = (part: 'roll' | 'damage') => <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} />;
+  const react = (part: 'roll' | 'damage', targetTokenId?: string) => (
+    <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />
+  );
   const header = (
     <header>
       <strong>{author}</strong> <time>{time(entry.at)}</time>
@@ -147,7 +149,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
     case 'save_roll':
       return (
         <>
-          <SaveRollBody entry={entry} header={header} proposals={proposals} viewer={context.viewer} state={context.state} />
+          <SaveRollBody entry={entry} header={header} viewer={context.viewer} state={context.state} react={(tokenId) => react('roll', tokenId)} />
           {react('damage')}
         </>
       );

@@ -90,7 +90,7 @@ export function imposeConditions(
   ledger: ConditionLedger,
   target: Token,
   conditions: readonly Condition[],
-  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string } },
+  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined },
   source: string,
 ): { ops: PatchOp[]; notes: string[] } {
   const holder = ledger.holder(target);
@@ -108,7 +108,7 @@ export function imposeConditions(
       notes.push(`Já estava ${CONDITION_NAME[condition]}`);
       continue;
     }
-    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}) }] };
+    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}), ...(timing.fromSave !== undefined ? { fromSave: timing.fromSave } : {}) }] };
     added.push(condition);
     notes.push(CONDITION_NAME[condition]);
   }
@@ -138,7 +138,16 @@ function imposedUntil(ctx: SessionContext, end: ImposedConditions['end'], actor:
  * As condições que uma ação de monstro impõe (nota 0065): entram direto no
  * alvo do tamanho certo, com a duração; `while` fica ligada à principal.
  */
-export function imposeFromAction(ctx: SessionContext, playerId: string, imposes: readonly ImposedConditions[], actor: Token, target: Token, source: string): { ops: PatchOp[]; notes: string[] } {
+export function imposeFromAction(
+  ctx: SessionContext,
+  playerId: string,
+  imposes: readonly ImposedConditions[],
+  actor: Token,
+  target: Token,
+  source: string,
+  /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
+  fromSave?: string,
+): { ops: PatchOp[]; notes: string[] } {
   const ledger = new ConditionLedger(ctx);
   const ops: PatchOp[] = [];
   const notes: string[] = [];
@@ -148,7 +157,7 @@ export function imposeFromAction(ctx: SessionContext, playerId: string, imposes:
       continue;
     }
     const before = ledger.holder(target)?.state.active ?? [];
-    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, imposedUntil(ctx, imposed.end, actor, target), source);
+    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, { ...imposedUntil(ctx, imposed.end, actor, target), fromSave }, source);
     ops.push(...done.ops);
     notes.push(...done.notes);
     const [anchor] = imposed.conditions;
@@ -156,7 +165,7 @@ export function imposeFromAction(ctx: SessionContext, playerId: string, imposes:
     // Só com a principal posta agora: se ela já vinha de outra fonte, não se sabe qual acaba primeiro.
     if (!anchor || !active.some((c) => c.condition === anchor) || before.some((c) => c.condition === anchor)) continue;
     if (imposed.while) {
-      const tied = imposeConditions(ctx, playerId, ledger, target, imposed.while, { with: anchor }, source);
+      const tied = imposeConditions(ctx, playerId, ledger, target, imposed.while, { with: anchor, fromSave }, source);
       ops.push(...tied.ops);
       notes.push(...tied.notes);
     }

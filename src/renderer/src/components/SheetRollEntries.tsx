@@ -378,10 +378,10 @@ type SaveEntry = Extract<ChatEntry, { kind: 'save_roll' }>;
  * Botões para aplicar as condições da falha ao alvo (mestre, ou quem controla
  * o token). Somem as que o alvo já tem e as de que é imune (nota do resultado).
  */
-function ApplyConditions({ entry, result, viewer, state }: { entry: SaveEntry; result: SaveEntry['results'][number]; viewer: { playerId: string; role: Role }; state: SessionState }) {
+function ApplyConditions({ entry, result, success, viewer, state }: { entry: SaveEntry; result: SaveEntry['results'][number]; success: boolean; viewer: { playerId: string; role: Role }; state: SessionState }) {
   const [error, setError] = useState<string | null>(null);
   const token = state.tokens[result.targetTokenId];
-  if (result.success || !token || entry.conditions.length === 0) return null;
+  if (success || !token || entry.conditions.length === 0) return null;
   // A falha espera o mestre, ou virou sucesso com a Resistência Lendária.
   if (Object.values(state.pendingSaves).some((p) => p.entryId === entry.id && p.targetTokenId === token.id)) return null;
   if (state.chat.some((e) => e.kind === 'legendary_resistance' && e.used && e.saveEntryId === entry.id && e.tokenId === token.id)) return null;
@@ -436,18 +436,25 @@ export function PendingSaveActions({ pending }: { pending: PendingSave }) {
   );
 }
 
+/** O resultado de um alvo depois de um uso na rolagem dos outros (nota 0091): o total e o sucesso novos. */
+function changedSave(state: SessionState, entry: SaveEntry, tokenId: string): { total: number; success: boolean; by: string } | undefined {
+  const changed = state.chat.find((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === 'roll' && e.target?.tokenId === tokenId);
+  return changed?.kind === 'roll_reaction' && changed.target ? { total: changed.after, success: changed.target.after, by: changed.featureName } : undefined;
+}
+
 export function SaveRollBody({
   entry,
   header,
-  proposals,
   viewer,
   state,
+  react,
 }: {
   entry: SaveEntry;
   header: ReactNode;
-  proposals: Readonly<Record<string, unknown>>;
   viewer: { playerId: string; role: Role };
   state: SessionState;
+  /** Os usos na rolagem dos outros na salvaguarda de um alvo (nota 0091). */
+  react: (tokenId: string) => ReactNode;
 }) {
   return (
     <li className={`entry roll save${entry.visibility === 'gm' ? ' secret' : ''}`}>
@@ -475,6 +482,9 @@ export function SaveRollBody({
       <ul className="save-results">
         {entry.results.map((r) => {
           const kept = r.dice.indexOf(r.natural);
+          const changed = changedSave(state, entry, r.targetTokenId);
+          const success = changed?.success ?? r.success;
+          const proposal = Object.values(state.proposals).find((p) => p.entryId === entry.id && p.targetTokenId === r.targetTokenId);
           return (
             <li key={r.targetTokenId}>
               <p className="roll-result">
@@ -486,9 +496,14 @@ export function SaveRollBody({
                 ))}
                 <span className="modifier">{signed(r.modifier)}</span>
                 <span className="total">= {r.total}</span>
-                <span className={`tag ${r.success ? 'hit-tag' : 'miss-tag'}`}>{r.success ? 'sucesso' : 'falha'}</span>
+                {changed && (
+                  <span className="total" title={changed.by}>
+                    → {changed.total}
+                  </span>
+                )}
+                <span className={`tag ${success ? 'hit-tag' : 'miss-tag'}`}>{success ? 'sucesso' : 'falha'}</span>
                 {r.mode !== 'normal' && <span className="tag">{MODE_LABEL[r.mode]}</span>}
-                {r.damage && <span className="hint">{r.damage.total} de dano</span>}
+                {r.damage && <span className="hint">{proposal ? proposal.amount : r.damage.total} de dano</span>}
               </p>
               {(r.advantage.length > 0 || r.disadvantage.length > 0) && (
                 <p className="hint">
@@ -502,13 +517,14 @@ export function SaveRollBody({
                   {n}
                 </p>
               ))}
-              {r.damage?.proposalId !== undefined && r.damage.proposalId in proposals && <ProposalActions proposalId={r.damage.proposalId} />}
+              {proposal && <ProposalActions proposalId={proposal.id} />}
               {Object.values(state.pendingSaves)
                 .filter((p) => p.entryId === entry.id && p.targetTokenId === r.targetTokenId)
                 .map((p) => (
                   <PendingSaveActions key={p.id} pending={p} />
                 ))}
-              <ApplyConditions entry={entry} result={r} viewer={viewer} state={state} />
+              <ApplyConditions entry={entry} result={r} success={success} viewer={viewer} state={state} />
+              {react(r.targetTokenId)}
             </li>
           );
         })}

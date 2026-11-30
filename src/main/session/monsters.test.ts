@@ -167,7 +167,7 @@ describe('HostSession: conditions imposed by monster actions (note 0065)', () =>
   it('a failed save imposes the condition until the turn of the monster; without combat, a note', () => {
     const a = arena('lion', [1]);
     a.force('roar', a.goblin);
-    expect(a.active(a.goblin)).toEqual([{ condition: 'frightened' }]);
+    expect(a.active(a.goblin)).toEqual([{ condition: 'frightened', fromSave: expect.any(String) as unknown }]);
     expect(a.session.state.chat.findLast((e) => e.kind === 'save_roll')).toMatchObject({ results: [{ notes: ['Na falha: Amedrontado', 'Na falha: Sem Monstro no combate: a duração por turno fica com o mestre'] }] });
     a.session.handle(GM.playerId, { kind: 'condition.remove', data: { target: { tokenId: a.goblin }, condition: 'frightened' } });
     a.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [a.monster, a.goblin] } });

@@ -2288,8 +2288,8 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     expect(rejection(t.use(entryId, [t.goblin1], { condition: 'paralyzed' }))).toBe('rule_violation');
     expect(applied(t.use(entryId, [t.goblin1, t.goblin2]))).toBe(true);
     const link = { characterId: t.id, spellId: 'hold_person' };
-    expect(t.conditionsOf(t.goblin1)).toEqual([{ condition: 'paralyzed', spell: link }]);
-    expect(t.conditionsOf(t.goblin2)).toEqual([{ condition: 'paralyzed', spell: link }]);
+    expect(t.conditionsOf(t.goblin1)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
+    expect(t.conditionsOf(t.goblin2)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
     expect(t.session.state.chat.filter((e) => e.kind === 'condition_changed')).toHaveLength(2);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } }))).toBe(true);
     expect(t.conditionsOf(t.goblin1)).toEqual([]);

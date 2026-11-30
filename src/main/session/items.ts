@@ -217,7 +217,7 @@ function forcedSave(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     ...(part.onFailConditions.length > 0 ? { pending: { item: { label, conditions: part.onFailConditions } } } : {}),
   });
   ops.push(...saves.ops);
-  if (saves.failed.length > 0) ops.push(...applyItemFailure(ctx, playerId, { label, conditions: part.onFailConditions }, saves.failed));
+  if (saves.failed.length > 0) ops.push(...applyItemFailure(ctx, playerId, { label, conditions: part.onFailConditions }, saves.failed, saves.entryId));
   return ops;
 }
 
@@ -227,8 +227,10 @@ export function applyItemFailure(
   playerId: string,
   item: { label: string; conditions: Extract<ItemUsePart, { kind: 'save' }>['onFailConditions']; endsOnDamage?: string | undefined; until?: TurnExpiry | undefined },
   failed: Token[],
+  /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
+  fromSave: string,
 ): PatchOp[] {
   const ledger = new ConditionLedger(ctx);
-  const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}) };
+  const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}), fromSave };
   return failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, item.conditions, timing, item.label).ops);
 }

@@ -161,7 +161,7 @@ describe('HostSession: using items (note 0074)', () => {
     expect(Object.values(t.session.state.proposals).map((p) => p.amount)).toEqual([4]);
     expect(t.character().hp.damage).toBe(0);
     expect(t.session.state.chat.find((e) => e.kind === 'save_roll')).toMatchObject({ dc: 13, results: [{ mode: 'advantage' }] });
-    expect(t.character().conditions.active).toEqual([{ condition: 'poisoned' }]);
+    expect(t.character().conditions.active).toEqual([{ condition: 'poisoned', fromSave: expect.any(String) as unknown }]);
     expect(t.valid()).toBe(true);
     const alone = table([2], { itemId: 'potion_of_poison' }, { token: false });
     expect(rejection(alone.use())).toBe('rule_violation');
@@ -190,11 +190,11 @@ describe('HostSession: using items (note 0074)', () => {
   it('an area item takes several targets, and a legendary creature waits for the GM', () => {
     const t = table([1], { itemId: 'dust_of_sneezing_and_choking' }, { monster: 'adult_red_dragon' });
     expect(applied(t.use({ self: true, targetTokenIds: [t.target] }))).toBe(true);
-    expect(t.character().conditions.active).toEqual([{ condition: 'incapacitated' }]);
+    expect(t.character().conditions.active).toEqual([{ condition: 'incapacitated', fromSave: expect.any(String) as unknown }]);
     expect(t.session.state.tokens[t.target]?.conditions.active).toEqual([]);
     const [pending] = Object.values(t.session.state.pendingSaves);
     expect(t.valid()).toBe(true);
     expect(applied(t.session.handle(GM.playerId, { kind: 'save.resolve', data: { pendingId: pending?.id ?? '', useResistance: false } }))).toBe(true);
-    expect(t.session.state.tokens[t.target]?.conditions.active).toEqual([{ condition: 'incapacitated' }]);
+    expect(t.session.state.tokens[t.target]?.conditions.active).toEqual([{ condition: 'incapacitated', fromSave: expect.any(String) as unknown }]);
   });
 });

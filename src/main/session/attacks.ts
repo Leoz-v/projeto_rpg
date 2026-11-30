@@ -675,7 +675,7 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     visibility: data.visibility,
     // Na falha, as condições do bloco entram direto (nota 0065).
     ...(imposing && 'tokenId' in data.source ? { pending: { impose: { actorTokenId: data.source.tokenId, actionId: data.source.actionId } } } : {}),
-    ...(imposing ? { impose: (target: Token) => imposeFromAction(ctx, playerId, imposing.imposes, imposing.actor, target, `${effect.name} (${actorName})`) } : {}),
+    ...(imposing ? { impose: (target: Token, entryId: string) => imposeFromAction(ctx, playerId, imposing.imposes, imposing.actor, target, `${effect.name} (${actorName})`, entryId) } : {}),
   });
   return [...saves.ops, ...useOps];
 }
@@ -707,17 +707,22 @@ export function rollSaves(
     visibility: Visibility;
     spellOf?: { entryId: string; part: number };
     declared?: { advantage?: boolean | undefined; disadvantage?: boolean | undefined };
-    /** Condições que entram direto na falha; as notas vão no resultado do alvo. */
-    impose?: (target: Token) => { ops: PatchOp[]; notes: string[] };
+    /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
+    impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
     /** O que entra na falha, para esperar a Resistência Lendária (nota 0069). */
     pending?: Pick<PendingSave, 'impose' | 'spell' | 'item'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
   },
-): { ops: PatchOp[]; failed: Token[]; succeeded: Token[] } {
+): { ops: PatchOp[]; failed: Token[]; succeeded: Token[]; entryId: string } {
   const { actorName, effect, targets, against } = options;
   const failed: Token[] = [];
   const succeeded: Token[] = [];
+  // A Vantagem ou Desvantagem declarada fica na entrada, para rolar de novo (nota 0091).
+  const declared = {
+    ...(options.declared?.advantage === true ? { advantage: true as const } : {}),
+    ...(options.declared?.disadvantage === true ? { disadvantage: true as const } : {}),
+  };
   // Dano rolado uma vez para todos os alvos (SRD 5.2.1, "Damage against Multiple Targets").
   const groups = rollActionDamage(effect.damage, false, ctx.deps.rng);
   const rolled = groups.map((g) => ({ amount: g.total, type: g.type }));
@@ -736,7 +741,7 @@ export function rollSaves(
     const waits = legendary || holder !== undefined;
     if (!result.success && !waits) failed.push(target);
     const immune = new Set(save.defenses.conditionImmunities.map((c) => c.condition));
-    const imposed = !result.success && !waits && options.impose ? options.impose(target) : undefined;
+    const imposed = !result.success && !waits && options.impose ? options.impose(target, entryId) : undefined;
     if (imposed) ops.push(...imposed.ops);
     const conditionNotes = result.success
       ? []
@@ -809,9 +814,12 @@ export function rollSaves(
     ...(groups.length > 0 ? { damage: { groups, total: rolled.reduce((sum, d) => sum + d.amount, 0) } } : {}),
     conditions: effect.conditions,
     ...(options.spellOf ? { spellOf: options.spellOf } : {}),
+    ...(against ? { against } : {}),
+    ...(Object.keys(declared).length > 0 ? { declared } : {}),
+    ...(options.pending && Object.keys(options.pending).length > 0 ? { failure: options.pending } : {}),
     results,
   };
-  return { ops: [ctx.appendChat(entry), ...ops], failed, succeeded };
+  return { ops: [ctx.appendChat(entry), ...ops], failed, succeeded, entryId };
 }
 
 /** A salvaguarda de um token: a da ficha do personagem ligado ou a do bloco do monstro, com as defesas dele. */

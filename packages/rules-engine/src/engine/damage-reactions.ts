@@ -1,4 +1,4 @@
-import type { DamageType } from '../schemas/common';
+import type { Condition, DamageType } from '../schemas/common';
 import type { BonusValue, DamageReaction, RollReaction } from '../schemas/effect';
 import type { AppliedDamage } from './damage';
 import { type DiceRoll, type Rng, rollDice } from './dice';
@@ -134,13 +134,19 @@ export function applyDamageReaction(amount: number, parts: readonly DamagePart[]
   return { before: amount, after, damageType: type, notes: [`Resistência a ${DAMAGE_NAME[type]}: ${amount} → ${after}`] };
 }
 
-/** Uso na rolagem de outra criatura (Cutting Words, Improve Fate; nota 0090), com o dado do nível. */
+/** Uso na rolagem de outra criatura (Cutting Words, Improve Fate, Countercharm; notas 0090 e 0091), com o dado do nível. */
 export interface SheetRollReaction {
   id: string;
   name: string;
-  resourceId: string;
-  dice: string;
-  apply: 'subtract' | 'choose';
+  /** Sem recurso, o uso só custa a Reação (Countercharm). */
+  resourceId?: string | undefined;
+  /** Sem dados no `reroll`. */
+  dice?: string | undefined;
+  apply: 'subtract' | 'choose' | 'reroll';
+  /** A nova rolagem do `reroll` tem Vantagem. */
+  advantage: boolean;
+  /** Só contra efeitos que impõem uma destas condições. */
+  against?: Condition[] | undefined;
   rolls: ('attack' | 'check' | 'save' | 'damage')[];
   reaction: boolean;
   note?: string | undefined;
@@ -154,13 +160,15 @@ export function resolveRollReactions(
 ): SheetRollReaction[] {
   const found = new Map<string, SheetRollReaction>();
   for (const { effect, classId, source } of effects) {
-    const dice = typeof effect.dice === 'string' ? effect.dice : (effect.dice.byLevel[Math.max(1, scaleLevel(classId)) - 1] ?? '0');
+    const dice = effect.dice === undefined || typeof effect.dice === 'string' ? effect.dice : (effect.dice.byLevel[Math.max(1, scaleLevel(classId)) - 1] ?? '0');
     found.set(effect.id, {
       id: effect.id,
       name: effect.name,
-      resourceId: effect.resource,
-      dice,
+      ...(effect.resource !== undefined ? { resourceId: effect.resource } : {}),
+      ...(dice !== undefined ? { dice } : {}),
       apply: effect.apply,
+      advantage: effect.advantage === true,
+      ...(effect.against ? { against: [...effect.against] } : {}),
       rolls: [...effect.rolls],
       reaction: effect.reaction === true,
       ...(effect.note !== undefined ? { note: effect.note } : {}),

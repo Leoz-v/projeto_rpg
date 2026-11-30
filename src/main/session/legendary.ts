@@ -49,10 +49,10 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
     const actor = ctx.current.tokens[pending.impose.actorTokenId];
     const { actionId } = pending.impose;
     const action = actor && actor.monsterId !== null ? ctx.deps.creature(actor.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
-    if (actor && action?.kind === 'save') ops.push(...imposeFromAction(ctx, playerId, action.imposes, actor, token, `${action.name} (${actor.name})`).ops);
+    if (actor && action?.kind === 'save') ops.push(...imposeFromAction(ctx, playerId, action.imposes, actor, token, `${action.name} (${actor.name})`, pending.entryId).ops);
   }
-  if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token]));
-  if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token]));
+  if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token], pending.entryId));
+  if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));
   // A magia pode ter trocado enquanto a falha esperava.
   if (pending.concentration !== undefined && token.concentration?.spellId === pending.concentration) ops.push(...endTokenConcentration(ctx, playerId, token, 'failed_save'));
   return ops;

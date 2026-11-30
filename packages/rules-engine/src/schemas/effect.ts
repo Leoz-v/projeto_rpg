@@ -745,22 +745,30 @@ const ZeroHpSchema = z.strictObject({
 export type ZeroHp = z.infer<typeof ZeroHpSchema>;
 
 /**
- * Uso na rolagem de outra criatura (3.40, nota 0090), depois de vê-la no chat:
- * rola os dados e subtrai (`subtract`: Cutting Words) ou soma ou subtrai, à
- * escolha (`choose`: Improve Fate), no d20 (`attack`, `check`, `save`) ou no
- * dano (`damage`). `reaction`: gasta a Reação.
+ * Uso na rolagem de outra criatura (3.40, notas 0090 e 0091), depois de vê-la
+ * no chat: rola os dados e subtrai (`subtract`: Cutting Words) ou soma ou
+ * subtrai, à escolha (`choose`: Improve Fate), no d20 (`attack`, `check`,
+ * `save`) ou no dano (`damage`); ou rola a salvaguarda que falhou de novo
+ * (`reroll`, com `advantage`: Countercharm), só contra efeitos que impõem uma
+ * das condições de `against`. `reaction`: gasta a Reação; `resource`, um uso.
  */
-const RollReactionSchema = z.strictObject({
-  type: z.literal('roll_reaction'),
-  id: IdSchema,
-  name: z.string().min(1).max(100),
-  resource: IdSchema,
-  dice: LevelDiceSchema,
-  apply: z.enum(['subtract', 'choose']),
-  rolls: z.array(z.enum(['attack', 'check', 'save', 'damage'])).min(1),
-  reaction: z.literal(true).optional(),
-  ...common,
-});
+const RollReactionSchema = z
+  .strictObject({
+    type: z.literal('roll_reaction'),
+    id: IdSchema,
+    name: z.string().min(1).max(100),
+    resource: IdSchema.optional(),
+    dice: LevelDiceSchema.optional(),
+    apply: z.enum(['subtract', 'choose', 'reroll']),
+    advantage: z.literal(true).optional(),
+    against: z.array(ConditionSchema).min(1).max(15).optional(),
+    rolls: z.array(z.enum(['attack', 'check', 'save', 'damage'])).min(1),
+    reaction: z.literal(true).optional(),
+    ...common,
+  })
+  .refine((e) => (e.apply === 'reroll') === (e.dice === undefined), { message: 'dice em todo uso, menos no que rola de novo' })
+  .refine((e) => e.apply === 'reroll' || e.advantage === undefined, { message: 'advantage só no uso que rola de novo' })
+  .refine((e) => e.apply !== 'reroll' || (e.rolls.length === 1 && e.rolls[0] === 'save'), { message: 'rolar de novo só vale em salvaguardas' });
 export type RollReaction = z.infer<typeof RollReactionSchema>;
 
 export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema, ZeroHpSchema, RollReactionSchema]);
