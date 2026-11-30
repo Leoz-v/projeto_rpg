@@ -142,3 +142,4 @@ export {
   type TimeOfDay,
   type VisionProfile,
 } from './vision';
+export { areaCells, type AreaTemplate, cellInArea, CONE_HALF_ANGLE, footprintCells, footprintInArea, type GridPoint, placeArea } from './areas';

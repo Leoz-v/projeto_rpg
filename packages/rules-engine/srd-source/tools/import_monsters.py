@@ -22,6 +22,9 @@ import json, re, subprocess, sys
 from fractions import Fraction
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from areas import parse_area  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "src" / "srd" / "data"
@@ -503,6 +506,11 @@ def parse_action(who, entry, body):
         success = m.group(4) or ""
         action["onSuccess"] = "half" if success.startswith("Half damage") else "none"
         action["onFailConditions"] = conditions_in(fail.split(" Failure or Success:")[0])
+        # A área de efeito do alvo ("each creature in a 60-foot Cone"; nota 0098).
+        target = re.search(r"Saving Throw: DC \d+, (.*?)\. Failure:", " ".join(body.split()))
+        area = parse_area(target.group(1)) if target else None
+        if area:
+            action["area"] = area
         imposes = imposes_in(fail)
         if imposes:
             action["imposes"] = imposes

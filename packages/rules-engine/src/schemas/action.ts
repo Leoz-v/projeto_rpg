@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AbilitySchema, ConditionSchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
+import { AreaSchema } from './area';
 import { OnDamageEffectSchema } from './effect';
 
 /**
@@ -96,6 +97,8 @@ export const SaveActionSchema = z.strictObject({
   imposes: z.array(ImposedConditionsSchema).default([]),
   /** Na falha, o alvo é engolido (Swallow do Behir; nota 0097). */
   swallow: SwallowSchema.optional(),
+  /** A área de efeito (o sopro em Cone; nota 0098), para o gabarito no mapa. */
+  area: AreaSchema.optional(),
 });
 
 /** Magia de um Spellcasting de criatura: à vontade ou N vezes por dia. */

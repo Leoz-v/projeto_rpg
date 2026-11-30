@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, TextSchema } from './common';
+import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
 /**
@@ -188,6 +189,8 @@ export const SpellSchema = z
     cantripUpgrade: z.enum(['damage', 'count']).optional(),
     /** Partes da resolução, na ordem do texto; vazia nas magias só de texto. */
     resolution: z.array(SpellPartSchema).default([]),
+    /** A área de efeito (nota 0098), para o gabarito no mapa. */
+    area: AreaSchema.optional(),
   })
   .superRefine((spell, ctx) => {
     if (spell.cantripUpgrade && spell.level !== 0) ctx.addIssue({ code: 'custom', message: 'melhoria de truque numa magia de círculo' });
