@@ -364,6 +364,11 @@ Regra que muda o resultado de um Teste d20 (ataque, salvaguarda ou teste de atri
 - `bloodiedOnly: true`: só se a criatura estiver Sangrando (*Bloodied*: metade dos PV máximos ou menos) **e** com pelo menos 1 PV. Com 0 PV, nunca cura (a criatura está morrendo).
 - A cura segue as regras de PV (`engine/hit-points.ts`): não passa do máximo e não mexe nos PV temporários. O mestre corrige pelos PV, se precisar.
 - O `when` é avaliado como no `reminder`.
+- Num traço de monstro (Regeneration; nota 0094), o Host cura o token no início do turno dele. Sem PV, nada; com 0 PV, só com `fromZero: true` (o Troll "morre só se começar o turno com 0 PV e não regenerar"). `suppressedBy`: se o monstro sofrer dano de um desses tipos, não cura no próximo turno dele (o Host marca o token até o fim desse turno, com um lembrete no início dele).
+
+```json
+{ "type": "turn_start_heal", "value": 15, "bloodiedOnly": false, "fromZero": true, "suppressedBy": ["acid", "fire"] }
+```
 
 ### 3.23 `keep_concentration`
 
@@ -615,6 +620,76 @@ Uso na rolagem de outra criatura, depois de vê-la no chat (notas 0090 e 0091). 
 - Vale enquanto a consequência está pendente (a proposta de dano não foi aplicada). Uma vez por rolagem e parte (na salvaguarda forçada, por alvo). Na salvaguarda forçada, se o resultado vira, o Host desfaz a falha (condições e efeitos que ela impôs, dano) ou a aplica (nota 0091). O alcance e "que você vê" ficam com a mesa, como nota.
 - Um de mesmo `id` que vem depois substitui.
 
+### 3.41 `damage_absorption`
+
+Só em traço de monstro (nota 0094): o dano do tipo vira cura (Acid, Fire e Lightning Absorption).
+
+```json
+{ "type": "damage_absorption", "damageType": "lightning" }
+```
+
+- Ao aplicar a proposta de dano, o monstro recupera PV iguais ao dano desse tipo **antes** das defesas (o golem tem Imunidade ao tipo, então o dano em si é 0). A cura entra antes do dano. O valor do mestre na proposta muda só o dano.
+
+### 3.42 `zero_hp_save`
+
+Só em traço de monstro (Undead Fortitude; nota 0094): ao cair a 0 PV por dano, o Host rola a salvaguarda; no sucesso, o monstro fica com 1 PV.
+
+```json
+{ "type": "zero_hp_save", "ability": "con", "dc": 5, "unlessDamageTypes": ["radiant"], "unlessCritical": true }
+```
+
+- CD = `dc` mais o dano aplicado. Não vale se o dano tiver um tipo de `unlessDamageTypes` ou vier de um Acerto Crítico (`unlessCritical`), com nota no chat.
+- Só no dano aplicado pela proposta (o Host sabe os tipos e o crítico); o `hp.change` do mestre não rola.
+- A salvaguarda vai ao chat como as outras: uma reação que vira o resultado (Cutting Words) derruba o monstro a 0 PV ou o devolve a 1 PV (`failure.zeroHp`, nota 0091).
+
+### 3.43 `on_damage`
+
+Só em traço de monstro (nota 0094): ao sofrer dano de um dos tipos, os efeitos valem no monstro até o fim do próximo turno dele (Aversion to Fire, Freeze).
+
+```json
+{ "type": "on_damage", "damageTypes": ["fire"], "effects": [{ "type": "disadvantage", "target": "attack.all" }, { "type": "disadvantage", "target": "check.all" }] }
+{ "type": "on_damage", "damageTypes": ["cold"], "effects": [{ "type": "reminder", "on": "turn_start", "note": "Deslocamento 20 ft menor" }] }
+```
+
+- "Sofrer dano": o dano do tipo depois das defesas é maior que 0.
+- Os efeitos entram no token como os de magia (`spellEffects`, seção "Efeitos num monstro"), com duração até o fim do próximo turno do monstro; um dano novo renova. Precisa do monstro no combate; fora dele, nota para o mestre.
+- `effects`: `flat_bonus`, `advantage`, `disadvantage` ou `reminder` (o lembrete aparece no início do próximo turno, como o do Freeze).
+
+### 3.44 `no_healing`
+
+Só em traço de monstro (Swarm; nota 0094): não recupera PV nem ganha PV temporários.
+
+```json
+{ "type": "no_healing" }
+```
+
+- Vale nas curas que o Host aplica (magias, características, itens, `damage_absorption`, `turn_start_heal`), com nota no chat. O `hp.change` do mestre continua valendo (override).
+
+### 3.45 `contact_damage`
+
+Só em traço de monstro (nota 0094): dano em quem o acerta ou se agarra com ele (Corrosive Form, Barbed Hide).
+
+```json
+{ "type": "contact_damage", "on": "melee_hit", "dice": "1d8", "damageType": "acid" }
+{ "type": "contact_damage", "on": "hit", "note": "Munição não mágica é destruída; arma não mágica sofre -1 cumulativo no ataque (destruída em -5)" }
+{ "type": "contact_damage", "on": "grapple_turn_start", "dice": "1d10", "damageType": "piercing" }
+```
+
+- `on`: `melee_hit` (um ataque corpo a corpo, com arma ou magia, acerta o monstro), `hit` (qualquer ataque acerta) ou `grapple_turn_start` (no início do turno do monstro, em quem ele agarra e em quem o agarra: a condição Agarrado com `by`, posta por uma ação de monstro).
+- `dice` e `damageType` juntos: o Host rola o dano, aplica as defesas de quem sofre e propõe ao mestre (entrada `trait_damage`). Sem eles, só o `note`, como lembrete no ataque.
+- O que o Host não sabe vira lembrete: o ataque de monstro "corpo a corpo ou à distância", e quem agarra o monstro sem `by`.
+
+### 3.46 `turn_start_roll`
+
+Só em traço de monstro (Berserk; nota 0094): no início do turno, com o `when` valendo, o Host rola; com `min` ou mais, o estado entra no monstro e dura enquanto o `when` valer.
+
+```json
+{ "type": "turn_start_roll", "id": "berserk", "name": "Berserk", "dice": "1d6", "min": 6, "when": { "bloodied": true }, "note": "Ataca a criatura mais próxima que vê; sem ninguém ao alcance, um objeto" }
+```
+
+- `when` é obrigatório (com o estado do monstro: condições, Sangrando). Com o estado ativo, o Host não rola de novo; no início de cada turno, se o `when` não vale mais, o estado sai.
+- O estado é um efeito no token com o lembrete `note` no início do turno; o mestre também o encerra.
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.
@@ -624,6 +699,8 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against` e `reminder`. O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
+
+Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll` e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
 
 ## 4. Ordem de cálculo da ficha
 

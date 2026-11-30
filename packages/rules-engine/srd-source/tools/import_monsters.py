@@ -620,6 +620,8 @@ def parse_details(who, details, c, saves, pb):
 
 # Efeitos passivos de traços (Fase 1.5): (efeitos, regex do trecho de apoio na descrição).
 # A luz é contexto que o motor não conhece: a Desvantagem leva `note` e vira lembrete situacional.
+CORROSIVE_WEAPON = {"type": "contact_damage", "on": "hit",
+                    "note": "Corrosive Form: munição não mágica é destruída; arma não mágica sofre -1 cumulativo nos ataques (destruída em -5; Mending remove)"}
 ALL_CHECKS_DIS = [{"type": "disadvantage", "target": f"check.{a}", "note": "Na luz do sol"} for a in ("str", "dex", "con", "int", "wis", "cha")]
 TRAIT_EFFECTS = {
     "Magic Resistance": ([{"type": "advantage", "target": "save.all", "when": {"against": {"source": "magic"}}}],
@@ -655,6 +657,37 @@ TRAIT_EFFECTS = {
     "Reflective Carapace": ([{"type": "attacks_against", "mode": "miss", "when": {"all": [{"attackKind": "spell"}, {"attackRange": "ranged"}]},
                               "note": "role 1d6: no 6, a magia volta para quem conjurou"}],
                             r"^If the [\w -]+ is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6\. On a 1-5, the [\w -]+ is unaffected\. On a 6, "),
+    # Reações ao dano e ao turno (nota 0094): o Host aplica ao resolver a proposta e no início do turno.
+    "Acid Absorption": ([{"type": "damage_absorption", "damageType": "acid"}],
+                        r"^Whenever the [\w -]+ is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt\.$"),
+    "Fire Absorption": ([{"type": "damage_absorption", "damageType": "fire"}],
+                        r"^Whenever the [\w -]+ is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt\.$"),
+    "Lightning Absorption": ([{"type": "damage_absorption", "damageType": "lightning"}],
+                             r"^Whenever the [\w -]+ is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt\.$"),
+    "Undead Fortitude": ([{"type": "zero_hp_save", "ability": "con", "dc": 5, "unlessDamageTypes": ["radiant"], "unlessCritical": True}],
+                         r"^If damage reduces the [\w -]+ to 0 Hit Points, it makes a Constitution saving throw \(DC 5 plus the damage taken\) unless the damage is Radiant or from a Critical Hit\. On a successful save, the [\w -]+ drops to 1 Hit Point instead\.$"),
+    "Aversion to Fire": ([{"type": "on_damage", "damageTypes": ["fire"],
+                           "effects": [{"type": "disadvantage", "target": "attack.all"}] + [{"type": "disadvantage", "target": f"check.{a}"} for a in ("str", "dex", "con", "int", "wis", "cha")]}],
+                         r"^If the [\w -]+ takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\.$"),
+    "Freeze": ([{"type": "on_damage", "damageTypes": ["cold"], "effects": [{"type": "reminder", "on": "turn_start", "note": "Deslocamento 20 ft menor neste turno"}]}],
+               r"^If the [\w -]+ takes Cold damage, its Speed decreases by 20 feet until the end of its next turn\.$"),
+    "Swarm": ([{"type": "no_healing"}], r"The swarm can't regain Hit Points or gain Temporary Hit Points\.$"),
+    # O Black Pudding causa dano em quem acerta; os dois estragam a arma (lembrete).
+    "Corrosive Form": [([{"type": "contact_damage", "on": "melee_hit", "dice": "1d8", "damageType": "acid"}, CORROSIVE_WEAPON],
+                        r"^A creature that hits the [\w -]+ with a melee attack roll takes 4 \(1d8\) Acid damage\. Nonmagical ammunition is destroyed immediately after hitting"),
+                       ([CORROSIVE_WEAPON],
+                        r"^Nonmagical ammunition is destroyed immediately after hitting the [\w -]+ and dealing any damage\. Any nonmagical weapon takes a cumulative -1 penalty")],
+    "Barbed Hide": ([{"type": "contact_damage", "on": "grapple_turn_start", "dice": "1d10", "damageType": "piercing"}],
+                    r"^At the start of each of its turns, the [\w -]+ deals 5 \(1d10\) Piercing damage to any creature it is grappling or any creature grappling it\.$"),
+    # Troll e Troll Limb regeneram com 0 PV e param com Ácido ou Fogo; o Shield Guardian e o Oni, só com 1 PV.
+    "Regeneration": [([{"type": "turn_start_heal", "value": value, "bloodiedOnly": False, "fromZero": True, "suppressedBy": ["acid", "fire"]}],
+                      rf"^The [\w -]+ regains {value} Hit Points at the start of each of its turns\. If the [\w -]+ takes Acid or Fire damage, this trait doesn't function on the [\w -]+'s next turn\. The [\w -]+ dies only if it starts its turn with 0 Hit Points and doesn't regenerate\.$")
+                     for value in (15, 5)] + [
+                     ([{"type": "turn_start_heal", "value": 10, "bloodiedOnly": False}],
+                      r"^The [\w -]+ regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point\.$")],
+    "Berserk": ([{"type": "turn_start_roll", "id": "berserk", "name": "Berserk", "dice": "1d6", "min": 6, "when": {"bloodied": True},
+                  "note": "Ataca a criatura mais próxima que vê; sem ninguém ao alcance, um objeto"}],
+                r"^Whenever the [\w -]+ starts its turn Bloodied, roll 1d6\. On a 6, the [\w -]+ goes berserk\."),
 }
 traits_curated = set()
 

@@ -100,6 +100,19 @@ export {
   type NamedEffects,
   withEffectDefenses,
 } from './creature-effects';
+export {
+  absorbedHealing,
+  type ContactDamageTrait,
+  contactDamageOf,
+  damageTakenEffects,
+  monsterTurnStartHeal,
+  noHealingTrait,
+  suppressedHealing,
+  type TurnStartHeal,
+  turnStartRolls,
+  type ZeroHpSaveCheck,
+  zeroHpSaveOf,
+} from './monster-reactions';
 export { type TargetDamage, targetDamage } from './target-damage';
 export { availableMonsterUses, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterUsesAtTurnStart, monsterSpellUseId, monsterUseMax, type MonsterUseLimit, pendingRecharges, RECHARGE_DIE, withMonsterUse } from './monster-uses';
 export { multiattackFits, type MultiattackSlot, multiattackSlots } from './multiattack';

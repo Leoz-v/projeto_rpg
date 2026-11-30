@@ -31,7 +31,13 @@ describe('damagePartsOf', () => {
       damageImmunities: [{ damageType: 'poison' as const, sources: [] }],
     };
     const applied = applyDamage(defenses, [{ amount: 9, type: 'fire' }, { amount: 4, type: 'cold' }, { amount: 5, type: 'poison' }, { amount: 3, type: 'slashing' }], rng([]));
-    expect(damagePartsOf(applied.instances)).toEqual([part('fire', 4, { resisted: true }), part('cold', 8, { vulnerable: true }), part('poison', 0, { resisted: true }), part('slashing', 3)]);
+    // `incoming`: o dano antes das defesas (absorção dos monstros, nota 0094).
+    expect(damagePartsOf(applied.instances)).toEqual([
+      { ...part('fire', 4, { resisted: true }), incoming: 9 },
+      { ...part('cold', 8, { vulnerable: true }), incoming: 4 },
+      { ...part('poison', 0, { resisted: true }), incoming: 5 },
+      { ...part('slashing', 3), incoming: 3 },
+    ]);
   });
 });
 

@@ -4,6 +4,7 @@ import { applySpellFailure } from './casting';
 import { type SessionContext, violation } from './context';
 import { applyItemFailure } from './items';
 import { endTokenConcentration } from './monster-concentration';
+import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { spendMonsterUse } from './monsters';
 import { imposeFromAction } from './spell-effects';
 import { proposalOp } from './proposals';
@@ -37,7 +38,7 @@ export function settleSave(ctx: SessionContext, playerId: string, pending: Omit<
   if (pending.damage) {
     const amount = saved ? pending.damage.saved : pending.damage.failed;
     const parts = saved ? pending.damage.savedParts : pending.damage.failedParts;
-    if (amount > 0) ops.push(proposalOp(pending.damage.proposalId, pending.entryId, token, { total: amount, parts }));
+    if (worthProposing(ctx, token, { total: amount, parts })) ops.push(proposalOp(pending.damage.proposalId, pending.entryId, token, { total: amount, parts }));
   }
   if (!saved) ops.push(...failure(ctx, playerId, pending, token));
   return ops;
@@ -53,6 +54,8 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   }
   if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token], pending.entryId));
   if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));
+  // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.
+  if (pending.zeroHp) ops.push(...zeroHpFlipped(ctx, token, false).ops);
   // A magia pode ter trocado enquanto a falha esperava.
   if (pending.concentration !== undefined && token.concentration?.spellId === pending.concentration) ops.push(...endTokenConcentration(ctx, playerId, token, 'failed_save'));
   return ops;

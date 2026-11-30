@@ -34,6 +34,8 @@ const SaveFailureFields = {
   spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
   /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
   item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
+  /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
+  zeroHp: z.literal(true).optional(),
 };
 export const SaveFailureSchema = z.strictObject(SaveFailureFields);
 export type SaveFailure = z.infer<typeof SaveFailureSchema>;
@@ -310,6 +312,34 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
           targetTokenId: UuidSchema,
           targetName: NameSchema,
           groups: z.array(DamageGroupSchema).min(1).max(20),
+          total: z.int().nonnegative(),
+          defenses: LogList,
+          proposalId: UuidSchema.optional(),
+        }),
+      )
+      .min(1)
+      .max(MAX_SAVE_TARGETS),
+  }),
+  /**
+   * Dano de um traço de monstro (nota 0094): em quem o acertou corpo a corpo
+   * (Corrosive Form, `of`: o ataque) ou em quem se agarra com ele no início
+   * do turno (Barbed Hide). Rolado uma vez; cada alvo, depois das defesas,
+   * vira proposta para o mestre.
+   */
+  z.strictObject({
+    kind: z.literal('trait_damage'),
+    ...entryBase,
+    of: UuidSchema.optional(),
+    traitName: LabelSchema,
+    sourceTokenId: UuidSchema,
+    sourceName: NameSchema,
+    visibility: VisibilitySchema,
+    group: DamageGroupSchema,
+    results: z
+      .array(
+        z.strictObject({
+          targetTokenId: UuidSchema,
+          targetName: NameSchema,
           total: z.int().nonnegative(),
           defenses: LogList,
           proposalId: UuidSchema.optional(),
@@ -952,11 +982,13 @@ export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
 /** Dano proposto por um ataque, esperando o mestre aplicar ou descartar. Só o mestre vê. */
 /** O dano por tipo de uma proposta, depois das defesas do alvo (nota 0088). */
-const DamagePartsSchema = z.array(z.strictObject({ type: DamageTypeSchema, amount: z.int().nonnegative(), resisted: z.boolean(), vulnerable: z.boolean() })).max(20);
+const DamagePartsSchema = z
+  .array(z.strictObject({ type: DamageTypeSchema, amount: z.int().nonnegative(), resisted: z.boolean(), vulnerable: z.boolean(), /** Antes das defesas (absorção; nota 0094). */ incoming: z.int().nonnegative().optional() }))
+  .max(20);
 
 export const DamageProposalSchema = z.strictObject({
   id: UuidSchema,
-  /** Entrada `attack_roll`, `save_roll`, `mastery_damage` ou `spell_damage` que gerou a proposta. */
+  /** Entrada `attack_roll`, `save_roll`, `mastery_damage`, `spell_damage` ou `trait_damage` que gerou a proposta. */
   entryId: UuidSchema,
   targetTokenId: UuidSchema,
   targetName: NameSchema,

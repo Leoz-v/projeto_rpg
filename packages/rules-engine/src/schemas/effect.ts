@@ -455,6 +455,10 @@ const TurnStartHealSchema = z.strictObject({
   ability: Ability.optional(),
   /** Só Sangrando (metade dos PV ou menos) e com pelo menos 1 PV. */
   bloodiedOnly: z.boolean(),
+  /** Só em monstro (Regeneration do Troll; nota 0094): cura também com 0 PV. */
+  fromZero: z.literal(true).optional(),
+  /** Só em monstro: com dano de um destes tipos, não cura no próximo turno. */
+  suppressedBy: z.array(DamageTypeSchema).min(1).optional(),
   ...common,
 });
 
@@ -772,6 +776,83 @@ const RollReactionSchema = z
   .refine((e) => e.apply !== 'reroll' || (e.rolls.length === 1 && e.rolls[0] === 'save'), { message: 'rolar de novo só vale em salvaguardas' });
 export type RollReaction = z.infer<typeof RollReactionSchema>;
 
-export const EffectSchema = z.discriminatedUnion('type', [...BaseEffectSchema.options, FeatureUseSchema, FeatureUseExtensionSchema, SelfInspirationSchema, RiderOptionSchema, RiderOptionLimitSchema, DamageReactionSchema, ZeroHpSchema, RollReactionSchema]);
+// --- Traços de monstro que reagem ao dano e ao turno (3.41 a 3.46, nota 0094) ---
+
+/** O dano do tipo, antes das defesas, vira cura (Lightning Absorption). */
+const DamageAbsorptionSchema = z.strictObject({ type: z.literal('damage_absorption'), damageType: DamageTypeSchema, ...common });
+export type DamageAbsorption = z.infer<typeof DamageAbsorptionSchema>;
+
+/** Ao cair a 0 PV por dano, a salvaguarda contra `dc` + o dano; no sucesso, 1 PV (Undead Fortitude). */
+const ZeroHpSaveSchema = z.strictObject({
+  type: z.literal('zero_hp_save'),
+  ability: AbilitySchema,
+  dc: z.int().min(0).max(30),
+  unlessDamageTypes: z.array(DamageTypeSchema).min(1).optional(),
+  unlessCritical: z.literal(true).optional(),
+  ...common,
+});
+export type ZeroHpSave = z.infer<typeof ZeroHpSaveSchema>;
+
+/**
+ * Os efeitos que valem no monstro depois do dano (como os de magia num token):
+ * uma união curta, porque a de todos os efeitos repetida aqui fica longa
+ * demais para o compilador escrever nas declarações do protocolo (TS7056).
+ */
+const OnDamageEffectSchema = z.discriminatedUnion('type', [FlatBonusSchema, AdvantageSchema, DisadvantageSchema, ReminderSchema]);
+
+/** Ao sofrer dano de um dos tipos, os efeitos valem até o fim do próximo turno (Aversion to Fire). */
+const OnDamageSchema = z.strictObject({
+  type: z.literal('on_damage'),
+  damageTypes: z.array(DamageTypeSchema).min(1),
+  effects: z.array(OnDamageEffectSchema).min(1).max(10),
+  ...common,
+});
+export type OnDamage = z.infer<typeof OnDamageSchema>;
+
+/** Não recupera PV nem ganha PV temporários (Swarm). */
+const NoHealingSchema = z.strictObject({ type: z.literal('no_healing'), ...common });
+
+/** Dano em quem acerta o monstro ou se agarra com ele (Corrosive Form, Barbed Hide); sem dado, só o `note`. */
+const ContactDamageSchema = z
+  .strictObject({
+    type: z.literal('contact_damage'),
+    on: z.enum(['hit', 'melee_hit', 'grapple_turn_start']),
+    dice: DiceSchema.optional(),
+    damageType: DamageTypeSchema.optional(),
+    ...common,
+  })
+  .refine((e) => (e.dice === undefined) === (e.damageType === undefined), { message: 'dice e damageType juntos' })
+  .refine((e) => e.dice !== undefined || e.note !== undefined, { message: 'sem dano, o note é obrigatório' });
+export type ContactDamage = z.infer<typeof ContactDamageSchema>;
+
+/** No início do turno, com o `when` valendo, rola; com `min` ou mais, o estado entra e dura enquanto o `when` valer (Berserk). */
+const TurnStartRollSchema = z.strictObject({
+  type: z.literal('turn_start_roll'),
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  dice: DiceSchema,
+  min: z.int().min(1),
+  when: PredicateSchema,
+  note: z.string().min(1),
+});
+export type TurnStartRoll = z.infer<typeof TurnStartRollSchema>;
+
+export const EffectSchema = z.discriminatedUnion('type', [
+  ...BaseEffectSchema.options,
+  FeatureUseSchema,
+  FeatureUseExtensionSchema,
+  SelfInspirationSchema,
+  RiderOptionSchema,
+  RiderOptionLimitSchema,
+  DamageReactionSchema,
+  ZeroHpSchema,
+  RollReactionSchema,
+  DamageAbsorptionSchema,
+  ZeroHpSaveSchema,
+  OnDamageSchema,
+  NoHealingSchema,
+  ContactDamageSchema,
+  TurnStartRollSchema,
+]);
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectType = Effect['type'];

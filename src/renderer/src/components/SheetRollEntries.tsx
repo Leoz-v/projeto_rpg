@@ -328,6 +328,49 @@ export function MasteryDamageBody({ entry, header, pending }: { entry: MasteryDa
   );
 }
 
+type TraitDamageEntry = Extract<ChatEntry, { kind: 'trait_damage' }>;
+
+/** Dano de um traço de monstro (Corrosive Form, Barbed Hide; nota 0094): rolado uma vez, por alvo depois das defesas. */
+export function TraitDamageBody({ entry, header, proposals }: { entry: TraitDamageEntry; header: ReactNode; proposals: SessionState['proposals'] }) {
+  const { group } = entry;
+  return (
+    <li className={`entry roll attack${entry.visibility === 'gm' ? ' secret' : ''}`}>
+      {header}
+      <p>
+        <span className="roll-label">
+          {entry.traitName} ({entry.sourceName})
+        </span>
+        {entry.visibility === 'gm' && <span className="tag">secreta</span>}
+      </p>
+      <p className="roll-result">
+        <span className="damage-group">
+          <code>{group.dice}</code>
+          {group.rolls.map((roll, i) => (
+            <span key={i} className="die">
+              {roll.value}
+            </span>
+          ))}
+          <span className="hint">{DAMAGE_LABEL[group.type].toLowerCase()}</span>
+        </span>
+        <span className="total">= {group.total}</span>
+      </p>
+      {entry.results.map((r, i) => (
+        <div key={i}>
+          <p>
+            <strong>{r.targetName}</strong>: {r.total} de dano
+          </p>
+          {r.defenses.map((d, di) => (
+            <p key={di} className="hint">
+              {d}
+            </p>
+          ))}
+          {r.proposalId !== undefined && r.proposalId in proposals && <ProposalActions proposalId={r.proposalId} />}
+        </div>
+      ))}
+    </li>
+  );
+}
+
 export function DamageAppliedBody({ entry, header }: { entry: AppliedEntry; header: ReactNode }) {
   return (
     <li className="entry applied">

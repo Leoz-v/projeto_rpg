@@ -1687,7 +1687,15 @@
       {
         "id": "barbed_hide",
         "name": "Barbed Hide",
-        "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it."
+        "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+        "effects": [
+          {
+            "type": "contact_damage",
+            "on": "grapple_turn_start",
+            "dice": "1d10",
+            "damageType": "piercing"
+          }
+        ]
       },
       {
         "id": "diabolical_restoration",
@@ -3165,7 +3173,20 @@
       {
         "id": "corrosive_form",
         "name": "Corrosive Form",
-        "description": "A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage. Nonmagical ammunition is destroyed immediately after hitting the pudding and dealing any damage. Any nonmagical weapon takes a cumulative -1 penalty to attack rolls immediately after dealing damage to the pudding and coming into contact with it. The weapon is destroyed if the penalty reaches -5. The penalty can be removed by casting the Mending spell on the weapon.\nIn 1 minute, the pudding can eat through 2 feet of nonmagical wood or metal."
+        "description": "A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage. Nonmagical ammunition is destroyed immediately after hitting the pudding and dealing any damage. Any nonmagical weapon takes a cumulative -1 penalty to attack rolls immediately after dealing damage to the pudding and coming into contact with it. The weapon is destroyed if the penalty reaches -5. The penalty can be removed by casting the Mending spell on the weapon.\nIn 1 minute, the pudding can eat through 2 feet of nonmagical wood or metal.",
+        "effects": [
+          {
+            "type": "contact_damage",
+            "on": "melee_hit",
+            "dice": "1d8",
+            "damageType": "acid"
+          },
+          {
+            "type": "contact_damage",
+            "on": "hit",
+            "note": "Corrosive Form: munição não mágica é destruída; arma não mágica sofre -1 cumulativo nos ataques (destruída em -5; Mending remove)"
+          }
+        ]
       },
       {
         "id": "spider_climb",
@@ -7035,12 +7056,31 @@
       {
         "id": "acid_absorption",
         "name": "Acid Absorption",
-        "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt."
+        "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt.",
+        "effects": [
+          {
+            "type": "damage_absorption",
+            "damageType": "acid"
+          }
+        ]
       },
       {
         "id": "berserk",
         "name": "Berserk",
-        "description": "Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object. Once the golem goes berserk, it continues to be berserk until it is destroyed or it is no longer Bloodied."
+        "description": "Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object. Once the golem goes berserk, it continues to be berserk until it is destroyed or it is no longer Bloodied.",
+        "effects": [
+          {
+            "type": "turn_start_roll",
+            "id": "berserk",
+            "name": "Berserk",
+            "dice": "1d6",
+            "min": 6,
+            "when": {
+              "bloodied": true
+            },
+            "note": "Ataca a criatura mais próxima que vê; sem ninguém ao alcance, um objeto"
+          }
+        ]
       },
       {
         "id": "immutable_form",
@@ -8695,7 +8735,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [
@@ -11577,12 +11622,63 @@
       {
         "id": "aversion_to_fire",
         "name": "Aversion to Fire",
-        "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn."
+        "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+        "effects": [
+          {
+            "type": "on_damage",
+            "damageTypes": [
+              "fire"
+            ],
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "attack.all"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.str"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.dex"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.con"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.int"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.wis"
+              },
+              {
+                "type": "disadvantage",
+                "target": "check.cha"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "berserk",
         "name": "Berserk",
-        "description": "Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object. Once the golem goes berserk, it remains so until it is destroyed or it is no longer Bloodied.\nThe golem's creator, if within 60 feet of the berserk golem, can try to calm it by taking an action to make a DC 15 Charisma (Persuasion) check; the golem must be able to hear its creator. If this check succeeds, the golem ceases being berserk until the start of its next turn, at which point it resumes rolling for the Berserk trait again if it is still Bloodied."
+        "description": "Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object. Once the golem goes berserk, it remains so until it is destroyed or it is no longer Bloodied.\nThe golem's creator, if within 60 feet of the berserk golem, can try to calm it by taking an action to make a DC 15 Charisma (Persuasion) check; the golem must be able to hear its creator. If this check succeeds, the golem ceases being berserk until the start of its next turn, at which point it resumes rolling for the Berserk trait again if it is still Bloodied.",
+        "effects": [
+          {
+            "type": "turn_start_roll",
+            "id": "berserk",
+            "name": "Berserk",
+            "dice": "1d6",
+            "min": 6,
+            "when": {
+              "bloodied": true
+            },
+            "note": "Ataca a criatura mais próxima que vê; sem ninguém ao alcance, um objeto"
+          }
+        ]
       },
       {
         "id": "immutable_form",
@@ -11592,7 +11688,13 @@
       {
         "id": "lightning_absorption",
         "name": "Lightning Absorption",
-        "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+        "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+        "effects": [
+          {
+            "type": "damage_absorption",
+            "damageType": "lightning"
+          }
+        ]
       },
       {
         "id": "magic_resistance",
@@ -14499,7 +14601,14 @@
       {
         "id": "corrosive_form",
         "name": "Corrosive Form",
-        "description": "Nonmagical ammunition is destroyed immediately after hitting the ooze and dealing any damage. Any nonmagical weapon takes a cumulative -1 penalty to attack rolls immediately after dealing damage to the ooze and coming into contact with it. The weapon is destroyed if the penalty reaches -5. The penalty can be removed by casting the Mending spell on the weapon.\nThe ooze can eat through 2-inch-thick, nonmagical metal or wood in 1 round."
+        "description": "Nonmagical ammunition is destroyed immediately after hitting the ooze and dealing any damage. Any nonmagical weapon takes a cumulative -1 penalty to attack rolls immediately after dealing damage to the ooze and coming into contact with it. The weapon is destroyed if the penalty reaches -5. The penalty can be removed by casting the Mending spell on the weapon.\nThe ooze can eat through 2-inch-thick, nonmagical metal or wood in 1 round.",
+        "effects": [
+          {
+            "type": "contact_damage",
+            "on": "hit",
+            "note": "Corrosive Form: munição não mágica é destruída; arma não mágica sofre -1 cumulativo nos ataques (destruída em -5; Mending remove)"
+          }
+        ]
       }
     ],
     "actions": [
@@ -18082,7 +18191,13 @@
       {
         "id": "fire_absorption",
         "name": "Fire Absorption",
-        "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt."
+        "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+        "effects": [
+          {
+            "type": "damage_absorption",
+            "damageType": "fire"
+          }
+        ]
       },
       {
         "id": "immutable_form",
@@ -22350,7 +22465,14 @@
       {
         "id": "regeneration",
         "name": "Regeneration",
-        "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+        "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+        "effects": [
+          {
+            "type": "turn_start_heal",
+            "value": 10,
+            "bloodiedOnly": false
+          }
+        ]
       }
     ],
     "actions": [
@@ -26513,7 +26635,13 @@
       {
         "id": "lightning_absorption",
         "name": "Lightning Absorption",
-        "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+        "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+        "effects": [
+          {
+            "type": "damage_absorption",
+            "damageType": "lightning"
+          }
+        ]
       }
     ],
     "actions": [
@@ -26664,7 +26792,14 @@
       {
         "id": "regeneration",
         "name": "Regeneration",
-        "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+        "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+        "effects": [
+          {
+            "type": "turn_start_heal",
+            "value": 10,
+            "bloodiedOnly": false
+          }
+        ]
       },
       {
         "id": "spell_storing",
@@ -30744,7 +30879,19 @@
       {
         "id": "regeneration",
         "name": "Regeneration",
-        "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+        "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+        "effects": [
+          {
+            "type": "turn_start_heal",
+            "value": 15,
+            "bloodiedOnly": false,
+            "fromZero": true,
+            "suppressedBy": [
+              "acid",
+              "fire"
+            ]
+          }
+        ]
       }
     ],
     "actions": [
@@ -30836,7 +30983,19 @@
       {
         "id": "regeneration",
         "name": "Regeneration",
-        "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+        "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+        "effects": [
+          {
+            "type": "turn_start_heal",
+            "value": 5,
+            "bloodiedOnly": false,
+            "fromZero": true,
+            "suppressedBy": [
+              "acid",
+              "fire"
+            ]
+          }
+        ]
       },
       {
         "id": "troll_spawn",
@@ -32109,7 +32268,22 @@
       {
         "id": "freeze",
         "name": "Freeze",
-        "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+        "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+        "effects": [
+          {
+            "type": "on_damage",
+            "damageTypes": [
+              "cold"
+            ],
+            "effects": [
+              {
+                "type": "reminder",
+                "on": "turn_start",
+                "note": "Deslocamento 20 ft menor neste turno"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "water_form",
@@ -34627,7 +34801,18 @@
       {
         "id": "undead_fortitude",
         "name": "Undead Fortitude",
-        "description": "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead."
+        "description": "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead.",
+        "effects": [
+          {
+            "type": "zero_hp_save",
+            "ability": "con",
+            "dc": 5,
+            "unlessDamageTypes": [
+              "radiant"
+            ],
+            "unlessCritical": true
+          }
+        ]
       }
     ],
     "actions": [
@@ -34706,7 +34891,18 @@
       {
         "id": "undead_fortitude",
         "name": "Undead Fortitude",
-        "description": "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead."
+        "description": "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead.",
+        "effects": [
+          {
+            "type": "zero_hp_save",
+            "ability": "con",
+            "dc": 5,
+            "unlessDamageTypes": [
+              "radiant"
+            ],
+            "unlessCritical": true
+          }
+        ]
       }
     ],
     "actions": [
@@ -40918,7 +41114,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [
@@ -41033,7 +41234,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [
@@ -41143,7 +41349,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       },
       {
         "id": "water_breathing",
@@ -41260,7 +41471,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [
@@ -41367,7 +41583,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [
@@ -41502,7 +41723,12 @@
       {
         "id": "swarm",
         "name": "Swarm",
-        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+        "effects": [
+          {
+            "type": "no_healing"
+          }
+        ]
       }
     ],
     "actions": [

@@ -1,4 +1,5 @@
 import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, sizeAtMost, rollDice, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { healingBlocked } from './monster-damage';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
 import { untilNextTurn } from './conditions';
@@ -90,7 +91,7 @@ export function imposeConditions(
   ledger: ConditionLedger,
   target: Token,
   conditions: readonly Condition[],
-  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined },
+  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined; by?: string },
   source: string,
 ): { ops: PatchOp[]; notes: string[] } {
   const holder = ledger.holder(target);
@@ -108,7 +109,7 @@ export function imposeConditions(
       notes.push(`Já estava ${CONDITION_NAME[condition]}`);
       continue;
     }
-    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}), ...(timing.fromSave !== undefined ? { fromSave: timing.fromSave } : {}) }] };
+    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}), ...(timing.fromSave !== undefined ? { fromSave: timing.fromSave } : {}), ...(timing.by !== undefined ? { by: timing.by } : {}) }] };
     added.push(condition);
     notes.push(CONDITION_NAME[condition]);
   }
@@ -157,7 +158,7 @@ export function imposeFromAction(
       continue;
     }
     const before = ledger.holder(target)?.state.active ?? [];
-    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, { ...imposedUntil(ctx, imposed.end, actor, target), fromSave }, source);
+    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, { ...imposedUntil(ctx, imposed.end, actor, target), fromSave, by: actor.id }, source);
     ops.push(...done.ops);
     notes.push(...done.notes);
     const [anchor] = imposed.conditions;
@@ -165,7 +166,7 @@ export function imposeFromAction(
     // Só com a principal posta agora: se ela já vinha de outra fonte, não se sabe qual acaba primeiro.
     if (!anchor || !active.some((c) => c.condition === anchor) || before.some((c) => c.condition === anchor)) continue;
     if (imposed.while) {
-      const tied = imposeConditions(ctx, playerId, ledger, target, imposed.while, { with: anchor, fromSave }, source);
+      const tied = imposeConditions(ctx, playerId, ledger, target, imposed.while, { with: anchor, fromSave, by: actor.id }, source);
       ops.push(...tied.ops);
       notes.push(...tied.notes);
     }
@@ -236,6 +237,9 @@ export function applyHealing(
       }
     } else if (!target.hp) {
       notes.push('Sem PV definidos: o mestre aplica');
+    } else if (healingBlocked(ctx, target) !== undefined) {
+      // Swarm (nota 0094): não recupera PV nem ganha PV temporários.
+      notes.push(`${healingBlocked(ctx, target) ?? ''}: não recupera PV`);
     } else {
       const amount = full ? target.hp.max : rolled;
       const result = applyHitPointChange(target.hp.max, target.hp, { kind: options.temporary ? 'temp' : 'healing', amount });

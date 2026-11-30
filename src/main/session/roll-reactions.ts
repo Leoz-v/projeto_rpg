@@ -3,6 +3,7 @@ import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, s
 import { saveOf, targetOf } from './attacks';
 import { type SessionContext, violation } from './context';
 import { addPendingSave, settleSave } from './legendary';
+import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { hasLegendaryResistance } from './monsters';
 import { pendingDamage, proposalOp } from './proposals';
 import { changeResource } from './resources';
@@ -241,7 +242,7 @@ function swapDamage(ctx: SessionContext, entry: SaveEntry, token: Token, success
   const cut = ctx.current.chat.find((e) => e.kind === 'roll_reaction' && e.entryOf === entry.id && e.part === 'damage');
   if (cut?.kind === 'roll_reaction') ({ total, parts } = reduceDamage(total, parts, -cut.value));
   const ops: PatchOp[] = damage.existing ? [{ op: 'remove', path: toPointer('proposals', damage.existing.id) }] : [];
-  if (total > 0) ops.push(proposalOp(damage.proposalId, entry.id, token, { total, parts }));
+  if (worthProposing(ctx, token, { total, parts })) ops.push(proposalOp(damage.proposalId, entry.id, token, { total, parts }));
   return { ops, notes: [`${success ? 'Dano do sucesso' : 'Dano da falha'}: ${total}`] };
 }
 
@@ -261,6 +262,12 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   }
   const link = entry.failure?.spell ? spellLinkOf(ctx, entry.failure.spell.entryId) : undefined;
   if (link) ops.push(...liftSpellEffects(ctx, playerId, token, link));
+  // Undead Fortitude (nota 0094): a falha deixou o monstro a 0 PV; o sucesso o devolve a 1.
+  if (entry.failure?.zeroHp) {
+    const flipped = zeroHpFlipped(ctx, token, true);
+    ops.push(...flipped.ops);
+    notes.push(...flipped.notes);
+  }
   if (imposed.length > 0) notes.push('O que a condição já encerrou (como a Concentração) fica com o mestre');
   return { ops, notes };
 }
@@ -285,8 +292,15 @@ function applyFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, t
     return { ops, notes: ['Aguardando o mestre (Resistência Lendária)'] };
   }
   const damage = swapDamage(ctx, entry, token, false);
-  const ops = [...damage.ops, ...settleSave(ctx, playerId, { entryId: entry.id, targetTokenId: token.id, targetName: token.name, label: entry.label, ...entry.failure }, false)];
+  // O Undead Fortitude (nota 0094) cai aqui, com a nota; o resto da falha, como a aceita.
+  const { zeroHp, ...failure } = entry.failure ?? {};
+  const ops = [...damage.ops, ...settleSave(ctx, playerId, { entryId: entry.id, targetTokenId: token.id, targetName: token.name, label: entry.label, ...failure }, false)];
   const notes = [...damage.notes];
+  if (zeroHp) {
+    const dropped = zeroHpFlipped(ctx, token, false);
+    ops.push(...dropped.ops);
+    notes.push(...dropped.notes);
+  }
   if (!entry.failure && entry.conditions.length > 0) notes.push(`Na falha: ${entry.conditions.map((c) => CONDITION_NAME[c]).join(', ')} (aplicar pelo botão)`);
   return { ops, notes };
 }

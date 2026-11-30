@@ -1,4 +1,4 @@
-import { type AttacksAgainst, type ConditionRoll, type CreatureTraitRoll, creatureTraitAttacksAgainst, creatureTraitRoll, creatureTraits, isBloodied, type PredicateContext, type RollAgainst } from 'rules-engine';
+import { type AttacksAgainst, type ConditionRoll, type CreatureTraitRoll, creatureTraitAttacksAgainst, type NamedEffects, creatureTraitRoll, creatureTraits, isBloodied, type PredicateContext, type RollAgainst } from 'rules-engine';
 import type { Token } from '../../shared/protocol';
 import type { SessionContext } from './context';
 
@@ -45,7 +45,7 @@ export interface IncomingAttack {
 }
 
 /** Os traços do bloco do token, ou nenhum (personagem ou monstro fora do compêndio). */
-function traitsOf(ctx: SessionContext, token: Token) {
+export function traitsOf(ctx: SessionContext, token: Token): NamedEffects[] {
   const creature = token.characterId === null && token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
   return creature ? creatureTraits(creature) : [];
 }

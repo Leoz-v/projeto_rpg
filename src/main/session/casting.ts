@@ -1,4 +1,5 @@
 import { applyDamage, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith } from 'rules-engine';
+import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
@@ -423,6 +424,9 @@ function spellAttacks(
       damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
       proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
     }
+    // O dano em quem acerta o monstro corpo a corpo (Corrosive Form; nota 0094).
+    const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, part.attackKind, { entryId, visibility: 'public' }) : { ops: [], reminders: [] };
+    proposals.push(...contact.ops);
     ops.push(
       ctx.appendChat({
         kind: 'attack_roll',
@@ -444,7 +448,7 @@ function spellAttacks(
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
         notes: [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`), ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []), ...conditionNotes].slice(0, 50),
-        reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
+        reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders].slice(0, 50),
         hit: result.hit,
         ...(damageField ? { damage: damageField } : {}),
         spellOf,
@@ -469,7 +473,7 @@ function directDamage(
     const defender = targetOf(ctx, target);
     const groups = rollActionDamage(damage, false, ctx.deps.rng);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
-    const proposalId = applied.total > 0 ? ctx.deps.newId() : undefined;
+    const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId) {
       proposals.push(proposalOp(proposalId, base.id, target, applied));
     }
