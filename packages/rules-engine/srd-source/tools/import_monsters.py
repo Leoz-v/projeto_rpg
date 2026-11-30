@@ -691,6 +691,27 @@ TRAIT_EFFECTS = {
 }
 traits_curated = set()
 
+# Reações dos monstros (nota 0095): o mestre usa depois, pelo botão na entrada do chat. Valor: (montagem pelo texto, texto de apoio).
+WEAPON_NOTE = "Só segurando uma arma"
+REACTIONS = {
+    "Parry": (lambda m: {"trigger": "melee_hit", "acBonus": int(m.group(1)), "note": WEAPON_NOTE},
+              r"^Trigger: The [\w -]+ is hit by a melee attack roll while holding a weapon\. Response: The [\w -]+ adds (\d) to its AC against that attack, possibly causing it to miss\.$"),
+    "Riposte": (lambda m: {"trigger": "melee_hit", "acBonus": int(m.group(1)), "then": {"actionId": "rapier", "onlyOnMiss": True}, "note": WEAPON_NOTE},
+                r"^Trigger: The [\w -]+ is hit by a melee attack roll while holding a weapon\. Response: The [\w -]+ adds (\d) to its AC against that attack, possibly causing it to miss\. On a miss, the [\w -]+ makes one Rapier attack against the triggering creature if within range\.$"),
+    "Protection": (lambda m: {"trigger": "ally_hit", "range": 5, "acBonus": 5, "untilNextTurn": True, "note": "Só em quem usa o amuleto do guardião"},
+                   r"^Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian\. Response: The wearer gains a \+5 bonus to AC, including against the triggering attack"),
+    "Whirlwind of Sand": (lambda m: {"trigger": "hit", "acBonus": 2, "note": "Teleporta até 60 ft; quem ela escolher a até 5 ft do destino fica Cego até o fim do próximo turno dela (o mestre aplica)"},
+                          r"^Trigger: The [\w -]+ is hit by an attack roll\. Response: The [\w -]+ adds 2 to its AC against the attack, possibly causing the attack to miss, and the [\w -]+ teleports up to 60 feet"),
+    # Shield: +5 na CA até o início do próximo turno; o Counterspell fica com o mestre (parcial).
+    "Protective Magic": (lambda m: {"trigger": "hit", "acBonus": 5, "untilNextTurn": True, "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"},
+                         r"^The [\w -]+ casts Counterspell or Shield in response to the spell's trigger"),
+    "Reflexive Antennae": (lambda m: {"trigger": "hit", "then": {"actionId": "antennae"}},
+                           r"^Trigger: An attack roll hits the [\w -]+\. Response: The [\w -]+ uses Antennae\.$"),
+    "Burst of Ingenuity": (lambda m: {"trigger": "roll", "range": 30, "rollBonus": 2},
+                           r"^Trigger: The [\w -]+ or another creature within 30 feet makes an ability check or a saving throw\. Response: The [\w -]+ adds 2 to the roll\.$"),
+}
+reactions_curated = set()
+
 lines = clean(text(FIRST_PAGE, LAST_PAGE))
 starts = [i for i, l in enumerate(lines) if HEADER.match(l)]
 creatures, dropped = [], []
@@ -796,7 +817,17 @@ for n, h in enumerate(starts):
             problems.append(f"{who}: entrada fora de seção: {e['name']}")
             continue
         entry = {**base, "activation": SECTIONS[e["section"]], "description": description}
-        actions.append(parse_action(f"{who} / {e['name']}", entry, description))
+        action = parse_action(f"{who} / {e['name']}", entry, description)
+        reaction = REACTIONS.get(e["name"].split(" (")[0])
+        if reaction and action["kind"] == "text":
+            build, evidence = reaction
+            found = re.search(evidence, description)
+            if found:
+                action["reaction"] = build(found)
+            else:
+                problems.append(f"{who} / {e['name']}: reação curada sem o texto de apoio {evidence}")
+            reactions_curated.add(e["name"].split(" (")[0])
+        actions.append(action)
     if traits:
         c["traits"] = traits
     for a in actions:
@@ -836,6 +867,9 @@ for c in creatures:
         kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
 print("criaturas:", len(creatures), "ações por tipo:", kinds)
 print("linhas descartadas (títulos de seção entre blocos):", len(dropped))
+for name in REACTIONS:
+    if name not in reactions_curated:
+        problems.append(f"curadoria de reação sem ação no compêndio: {name}")
 for name in TRAIT_EFFECTS:
     if name not in traits_curated:
         problems.append(f"curadoria de traço sem traço no compêndio: {name}")

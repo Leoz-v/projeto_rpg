@@ -66,8 +66,12 @@ const traitKeys = new Set(
 const traitsWithEffects = new Set(
   srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length > 0).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
 );
+// As reações estruturadas (nota 0095) já são resolvidas: saem do backlog, menos as partes pendentes (`#counterspell`).
 const actionKeys = new Set(
-  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text').map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
+  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && !a.reaction).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
+);
+const reactions = new Set(
+  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && a.reaction !== undefined).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
 );
 
 /** Magias sem resolução estruturada (nota 0054) e as que já têm. */
@@ -88,7 +92,7 @@ describe('automation backlog (Fase 1.5)', () => {
       const base = k.split('#')[0] ?? k;
       return (
         k.includes('#') &&
-        (magic.some((i) => `item:${i.id}` === base) || featuresWithEffects.has(base) || traitsWithEffects.has(base) || structuredSpells.has(base))
+        (magic.some((i) => `item:${i.id}` === base) || featuresWithEffects.has(base) || traitsWithEffects.has(base) || reactions.has(base) || structuredSpells.has(base))
       );
     };
     expect(Object.keys(entries).filter((k) => !known.has(k) && !isPartial(k))).toEqual([]);

@@ -1253,10 +1253,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:burst_of_ingenuity": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
-    },
     "monster_action:charge": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -1433,10 +1429,6 @@
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
-    "monster_action:parry": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
-    },
     "monster_action:petrifying_breath": {
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
@@ -1453,13 +1445,9 @@
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
-    "monster_action:protection": {
+    "monster_action:protective_magic#counterspell": {
       "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
-    },
-    "monster_action:protective_magic": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
+      "reason": "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa."
     },
     "monster_action:prowl": {
       "category": "gm",
@@ -1488,14 +1476,6 @@
     "monster_action:reel": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "monster_action:reflexive_antennae": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
-    },
-    "monster_action:riposte": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
     },
     "monster_action:roar": {
       "category": "areas",
@@ -1577,9 +1557,9 @@
       "category": "monsters",
       "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
     },
-    "monster_action:whirlwind_of_sand": {
-      "category": "monsters",
-      "reason": "Reação do monstro a um ataque ou rolagem: CA a mais, Shield, somar na rolagem."
+    "monster_action:whirlwind_of_sand#teleport": {
+      "category": "gm",
+      "reason": "O teleporte e quem fica Cego perto do destino: o mestre move e aplica."
     },
     "monster_action:world_shaking_movement": {
       "category": "areas",

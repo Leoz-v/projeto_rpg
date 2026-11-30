@@ -1610,7 +1610,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The bandit is hit by a melee attack roll while holding a weapon. Response: The bandit adds 2 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 2,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -10970,7 +10975,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The erinyes is hit by a melee attack roll while holding a weapon. Response: The erinyes adds 4 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 4,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -13166,7 +13176,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The gladiator is hit by a melee attack roll while holding a weapon. Response: The gladiator adds 3 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 3,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -18430,7 +18445,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 2,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -19369,7 +19389,13 @@
         "name": "Protective Magic",
         "activation": "reaction",
         "description": "The lich casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "hit",
+          "acBonus": 5,
+          "untilNextTurn": true,
+          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+        }
       },
       {
         "id": "deathly_teleport",
@@ -19582,7 +19608,13 @@
         },
         "activation": "reaction",
         "description": "The mage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "hit",
+          "acBonus": 5,
+          "untilNextTurn": true,
+          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+        }
       }
     ]
   },
@@ -19812,7 +19844,13 @@
         },
         "activation": "reaction",
         "description": "The archmage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "hit",
+          "acBonus": 5,
+          "untilNextTurn": true,
+          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+        }
       }
     ]
   },
@@ -20184,7 +20222,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The marilith is hit by a melee attack roll while holding a weapon. Response: The marilith adds 5 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 5,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -21621,7 +21664,12 @@
         "name": "Whirlwind of Sand",
         "activation": "reaction",
         "description": "Trigger: The mummy is hit by an attack roll. Response: The mummy adds 2 to its AC against the attack, possibly causing the attack to miss, and the mummy teleports up to 60 feet to an unoccupied space it can see. Each creature of its choice that it can see within 5 feet of its destination space has the Blinded condition until the end of the mummy's next turn.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "hit",
+          "acBonus": 2,
+          "note": "Teleporta até 60 ft; quem ela escolher a até 5 ft do destino fica Cego até o fim do próximo turno dela (o mestre aplica)"
+        }
       },
       {
         "id": "dread_command",
@@ -22199,7 +22247,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The noble is hit by a melee attack roll while holding a weapon. Response: The noble adds 2 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 2,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -23271,7 +23324,16 @@
         "name": "Riposte",
         "activation": "reaction",
         "description": "Trigger: The pirate is hit by a melee attack roll while holding a weapon. Response: The pirate adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the pirate makes one Rapier attack against the triggering creature if within range.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 3,
+          "then": {
+            "actionId": "rapier",
+            "onlyOnMiss": true
+          },
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },
@@ -25854,7 +25916,13 @@
         "name": "Reflexive Antennae",
         "activation": "reaction",
         "description": "Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "hit",
+          "then": {
+            "actionId": "antennae"
+          }
+        }
       }
     ]
   },
@@ -26855,7 +26923,14 @@
         "name": "Protection",
         "activation": "reaction",
         "description": "Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian. Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the guardian's next turn.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "ally_hit",
+          "range": 5,
+          "acBonus": 5,
+          "untilNextTurn": true,
+          "note": "Só em quem usa o amuleto do guardião"
+        }
       }
     ]
   },
@@ -28481,7 +28556,12 @@
         },
         "activation": "reaction",
         "description": "Trigger: The sphinx or another creature within 30 feet makes an ability check or a saving throw. Response: The sphinx adds 2 to the roll.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "roll",
+          "range": 30,
+          "rollBonus": 2
+        }
       }
     ]
   },
@@ -32177,7 +32257,12 @@
         "name": "Parry",
         "activation": "reaction",
         "description": "Trigger: The warrior is hit by a melee attack roll while holding a weapon. Response: The warrior adds 2 to its AC against that attack, possibly causing it to miss.",
-        "kind": "text"
+        "kind": "text",
+        "reaction": {
+          "trigger": "melee_hit",
+          "acBonus": 2,
+          "note": "Só segurando uma arma"
+        }
       }
     ]
   },

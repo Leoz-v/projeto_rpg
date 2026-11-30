@@ -246,6 +246,8 @@ PARTIAL = {
     "feature:class:druid/archdruid#nature_magician": ("phase_4", "Nature Magician: converte usos de Wild Shape num espaço de magia (recurso). Longevity é narrativa.",
                                                       None),
     "monster_trait:reflective_carapace#magic_missile": ("phase_4", "Magic Missile: não afeta o Tarrasque (no 6, volta para quem conjurou).", None),
+    "monster_action:protective_magic#counterspell": ("monsters", "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa.", None),
+    "monster_action:whirlwind_of_sand#teleport": ("gm", "O teleporte e quem fica Cego perto do destino: o mestre move e aplica.", None),
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [
@@ -273,7 +275,8 @@ for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m
         put(key, "gm", MONSTER_REASONS["gm"])
     else:
         put(key, "phase_4", MONSTER_REASONS["phase_4"])
-for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text"}):
+# As reações estruturadas (nota 0095) são resolvidas pelo botão do mestre no chat.
+for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction")}):
     put(f"monster_action:{name}", "phase_4", MONSTER_REASONS["phase_4"])
 
 # Magias sem resolução estruturada.
@@ -355,11 +358,12 @@ for f, k in [("species", "species"), ("backgrounds", "background"), ("feats", "f
     for e in load(f + ".json"):
         walk_all(e, f"{k}:{e['id']}")
 trait_names = {snake(t["name"].split(" (")[0]) for m in monsters for t in m.get("traits", []) if t.get("effects")}
+reaction_names = {snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a.get("reaction")}
 for k in PARTIAL:
     base = k.split("#")[0]
     kind, _, ref = base.partition(":")
     ok = {"item": ref in magic_ids, "feature": base in all_features and ref not in feature_keys,
-          "monster_trait": ref in trait_names}.get(kind, False)
+          "monster_trait": ref in trait_names, "monster_action": ref in reaction_names}.get(kind, False)
     if not ok:
         problems.append(f"entrada parcial sem fonte com efeitos: {k}")
 for k in listed:

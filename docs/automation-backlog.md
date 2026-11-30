@@ -22,7 +22,7 @@ Tudo o que tem mecânica mas não tem efeito declarado:
 |---|---|---|
 | `structural` | A mecânica já existe em outro ponto do modelo: escolha, concessão ou conjuração no mesmo nível (ex.: "Expertise" é a escolha `expertise_1`), e as ações de monstro já encadeadas pelo `multiattack`, o Multiattack e a Resistência Lendária (notas 0066 e 0069). | 73 |
 | `automate` | Passivo e automatizável agora, estendendo o catálogo de efeitos. Fila abaixo. | 0 |
-| `monsters` | Traços e ações de monstro que o motor pode resolver: regras do d20 (Pack Tactics), reações ao dano (absorção, Undead Fortitude), turno (Regeneration), reações do monstro (Parry), ações que conjuram magias e efeitos diretos. Frente 1 da etapa "Completar o SRD" (nota 0092); as regras do d20 saíram com a nota 0093, e as reações ao dano e ao turno, com a 0094. | 34 |
+| `monsters` | Traços e ações de monstro que o motor pode resolver: regras do d20 (Pack Tactics), reações ao dano (absorção, Undead Fortitude), turno (Regeneration), reações do monstro (Parry), ações que conjuram magias e efeitos diretos. Frente 1 da etapa "Completar o SRD" (nota 0092); as regras do d20 saíram com a nota 0093, as reações ao dano e ao turno com a 0094 e as reações do monstro com a 0095. | 28 |
 | `features` | Características: Metamagic, Eldritch Invocations, magia a mais (Evoker, Life Domain), ataques no turno (Extra Attack, Action Surge) e recursos convertidos. | 80 |
 | `items` | Itens mágicos que conjuram magias ou mudam a ficha, o ataque ou uma reação. | 47 |
 | `areas` | Dependem das áreas de efeito no mapa (cones, emanações, auras, Sculpt Spells). | 36 |
@@ -31,7 +31,7 @@ Tudo o que tem mecânica mas não tem efeito declarado:
 | `phase_7` | Magias com mecânica a estruturar. Vazia desde a nota 0063. | 0 |
 | `gm` | Exploração, percepção, narrativa ou efeito permanente que é ajuste do mestre (Bag of Holding, Manuals e Tomes, Spider Climb), e 192 entradas de magias: 154 de utilidade, 8 com dano, 12 com cura ou condição e 3 com bônus que ficam com o mestre (invocações, Wish, Mass Heal, Sleep, Death Ward), e 15 partes de magias já estruturadas (a cura do Vampiric Touch, os PV do Heroes' Feast). Desde a triagem da nota 0092, também movimento e posição (o Host não controla o deslocamento: Charge, Flyby, Cunning Action, botas e tapetes de voo) e o narrativo da antiga `phase_4` (Crystal Ball fica em `items`, Wand of Secrets aqui). | 386 |
 
-Total: 677 entradas.
+Total: 672 entradas.
 
 Uma entrada **parcial** (`<chave>#<aspecto>`) marca a parte pendente de um item, característica ou traço de monstro que já tem outros efeitos (ex.: `item:sun_blade#longsword_with_finesse`, `feature:subclass:champion/survivor#heroic_rally`).
 

@@ -9,6 +9,7 @@ import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, Pending
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
 import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactors } from './RollReactions';
+import { MonsterReactionActions, MonsterReactionBody, type MonsterReactionOption, useMonsterReactions } from './MonsterReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody, TraitDamageBody } from './SheetRollEntries';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
@@ -55,6 +56,8 @@ export interface ChatViewer {
 interface EntryContext {
   /** Os personagens de quem olha com usos na rolagem dos outros (nota 0090), e as entradas recentes onde eles valem fora das propostas. */
   reactors: RollReactor[];
+  /** As reações dos monstros que quem olha controla, por bloco (nota 0095). */
+  monsters: ReadonlyMap<string, MonsterReactionOption[]>;
   recent: ReadonlySet<string>;
   state: SessionState;
   viewer: ChatViewer;
@@ -65,7 +68,10 @@ interface EntryContext {
 function Entry({ entry, author, context }: { entry: ChatEntry; author: string; context: EntryContext }) {
   const { proposals } = context.state;
   const react = (part: 'roll' | 'damage', targetTokenId?: string) => (
-    <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />
+    <>
+      <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />
+      {part === 'roll' && <MonsterReactionActions entry={entry} state={context.state} viewer={context.viewer} monsters={context.monsters} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />}
+    </>
   );
   const header = (
     <header>
@@ -119,6 +125,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     case 'roll_reaction':
       return <RollReactionBody entry={entry} header={header} />;
+    case 'monster_reaction':
+      return <MonsterReactionBody entry={entry} header={header} />;
     case 'attack_roll':
       // O mestre recebe todas as propostas; o jogador, as das rolagens que ele vê (notas 0088 e 0090).
       return (
@@ -361,8 +369,9 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
   const first = firstChatIndex(log);
   const masteryUsed = useMemo(() => new Set(entries.flatMap((e) => ('masteryOf' in e && e.masteryOf !== undefined ? [e.masteryOf] : []))), [entries]);
   const reactors = useRollReactors(state, viewer);
+  const monsters = useMonsterReactions(state, viewer);
   const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
-  const context: EntryContext = { state, viewer, masteryUsed, reactors, recent };
+  const context: EntryContext = { state, viewer, masteryUsed, reactors, monsters, recent };
   const lastId = state.chat.at(-1)?.id;
 
   useEffect(() => {
