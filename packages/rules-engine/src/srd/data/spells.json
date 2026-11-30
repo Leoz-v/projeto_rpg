@@ -72,7 +72,11 @@
         "ability": "dex",
         "onSuccess": "none"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 5
+    }
   },
   {
     "id": "aid",
@@ -285,7 +289,11 @@
     "classes": [
       "druid"
     ],
-    "description": "An aura extends from you in a 10-foot Emanation for the duration. The aura prevents creatures other than Constructs and Undead from passing or reaching through it. An affected creature can cast spells or make attacks with Ranged or Reach weapons through the barrier.\nIf you move so that an affected creature is forced to pass through the barrier, the spell ends."
+    "description": "An aura extends from you in a 10-foot Emanation for the duration. The aura prevents creatures other than Constructs and Undead from passing or reaching through it. An affected creature can cast spells or make attacks with Ranged or Reach weapons through the barrier.\nIf you move so that an affected creature is forced to pass through the barrier, the spell ends.",
+    "area": {
+      "shape": "emanation",
+      "radius": 10
+    }
   },
   {
     "id": "antimagic_field",
@@ -305,7 +313,11 @@
       "cleric",
       "wizard"
     ],
-    "description": "An aura of antimagic surrounds you in 10-foot Emanation. No one can cast spells, take Magic actions, or create other magical effects inside the aura, and those things can't target or otherwise affect anything inside it. Magical properties of magic items don't work inside the aura or on anything inside it.\nAreas of effect created by spells or other magic can't extend into the aura, and no one can teleport into or out of it or use planar travel there. Portals close temporarily while in the aura.\nOngoing spells, except those cast by an Artifact or a deity, are suppressed in the area. While an effect is suppressed, it doesn't function, but the time it spends suppressed counts against its duration.\nDispel Magic has no effect on the aura, and the auras created by different Antimagic Field spells don't nullify each other."
+    "description": "An aura of antimagic surrounds you in 10-foot Emanation. No one can cast spells, take Magic actions, or create other magical effects inside the aura, and those things can't target or otherwise affect anything inside it. Magical properties of magic items don't work inside the aura or on anything inside it.\nAreas of effect created by spells or other magic can't extend into the aura, and no one can teleport into or out of it or use planar travel there. Portals close temporarily while in the aura.\nOngoing spells, except those cast by an Artifact or a deity, are suppressed in the area. While an effect is suppressed, it doesn't function, but the time it spends suppressed counts against its duration.\nDispel Magic has no effect on the aura, and the auras created by different Antimagic Field spells don't nullify each other.",
+    "area": {
+      "shape": "emanation",
+      "radius": 10
+    }
   },
   {
     "id": "antipathy_sympathy",
@@ -540,7 +552,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 30
+    }
   },
   {
     "id": "awaken",
@@ -904,7 +920,12 @@
         ],
         "conditionsEnd": "spell"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 20,
+      "origin": "point"
+    }
   },
   {
     "id": "blade_barrier",
@@ -1131,7 +1152,11 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cone",
+      "length": 15
+    }
   },
   {
     "id": "call_lightning",
@@ -1163,7 +1188,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cylinder",
+      "radius": 60,
+      "height": 10
+    }
   },
   {
     "id": "calm_emotions",
@@ -1182,7 +1212,11 @@
       "bard",
       "cleric"
     ],
-    "description": "Each Humanoid in a 20-foot-radius Sphere centered on a point you choose within range must succeed on a Charisma saving throw or be affected by one of the following effects (choose for each creature):\n• The creature has Immunity to the Charmed and Frightened conditions until the spell ends. If the creature was already Charmed or Frightened, those conditions are suppressed for the duration.\n• The creature becomes Indifferent about creatures of your choice that it's Hostile toward. This indifference ends if the target takes damage or witnesses its allies taking damage. When the spell ends, the creature's attitude returns to normal."
+    "description": "Each Humanoid in a 20-foot-radius Sphere centered on a point you choose within range must succeed on a Charisma saving throw or be affected by one of the following effects (choose for each creature):\n• The creature has Immunity to the Charmed and Frightened conditions until the spell ends. If the creature was already Charmed or Frightened, those conditions are suppressed for the duration.\n• The creature becomes Indifferent about creatures of your choice that it's Hostile toward. This indifference ends if the target takes damage or witnesses its allies taking damage. When the spell ends, the creature's attitude returns to normal.",
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "chain_lightning",
@@ -1391,7 +1425,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 60
+    }
   },
   {
     "id": "clairvoyance",
@@ -1464,7 +1502,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "color_spray",
@@ -1495,7 +1537,11 @@
         ],
         "conditionsEnd": "caster_turn_end"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cone",
+      "length": 15
+    }
   },
   {
     "id": "command",
@@ -1626,7 +1672,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cone",
+      "length": 60
+    }
   },
   {
     "id": "confusion",
@@ -1648,7 +1698,11 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "Each creature in a 10-foot-radius Sphere centered on a point you choose within range must succeed on a Wisdom saving throw, or that target can't take Bonus Actions or Reactions and must roll 1d10 at the start of each of its turns to determine its behavior for that turn, consulting the table below.\n1d10 Behavior for the Turn\n1 The target doesn't take an action, and it uses all its movement to move. Roll 1d4 for the direction: 1, north; 2, east; 3, south; or 4, west.\n2-6 The target doesn't move or take actions.\n7-8 The target doesn't move, and it takes the Attack action to make one melee attack against a random creature within reach. If none are within reach, the target takes no action.\n9-10 The target chooses its behavior.\nAt the end of each of its turns, an affected target repeats the save, ending the spell on itself on a success.\nUsing a Higher-Level Spell Slot. The Sphere's radius increases by 5 feet for each spell slot level above 4."
+    "description": "Each creature in a 10-foot-radius Sphere centered on a point you choose within range must succeed on a Wisdom saving throw, or that target can't take Bonus Actions or Reactions and must roll 1d10 at the start of each of its turns to determine its behavior for that turn, consulting the table below.\n1d10 Behavior for the Turn\n1 The target doesn't take an action, and it uses all its movement to move. Roll 1d4 for the direction: 1, north; 2, east; 3, south; or 4, west.\n2-6 The target doesn't move or take actions.\n7-8 The target doesn't move, and it takes the Attack action to make one melee attack against a random creature within reach. If none are within reach, the target takes no action.\n9-10 The target chooses its behavior.\nAt the end of each of its turns, an affected target repeats the save, ending the spell on itself on a success.\nUsing a Higher-Level Spell Slot. The Sphere's radius increases by 5 feet for each spell slot level above 4.",
+    "area": {
+      "shape": "sphere",
+      "radius": 10
+    }
   },
   {
     "id": "conjure_animals",
@@ -1723,7 +1777,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cylinder",
+      "radius": 10,
+      "height": 40
+    }
   },
   {
     "id": "conjure_elemental",
@@ -1906,7 +1965,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 15
+    }
   },
   {
     "id": "conjure_woodland_beings",
@@ -1939,7 +2002,11 @@
         "ability": "wis",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 10
+    }
   },
   {
     "id": "contact_other_plane",
@@ -2142,7 +2209,12 @@
       "cleric",
       "druid"
     ],
-    "description": "You do one of the following:\nCreate Water. You create up to 10 gallons of clean water within range in an open container. Alternatively, the water falls as rain in a 30-foot Cube within range, extinguishing exposed flames there.\nDestroy Water. You destroy up to 10 gallons of water in an open container within range. Alternatively, you destroy fog in a 30-foot Cube within range.\nUsing a Higher-Level Spell Slot. You create or destroy 10 additional gallons of water, or the size of the Cube increases by 5 feet, for each spell slot level above 1."
+    "description": "You do one of the following:\nCreate Water. You create up to 10 gallons of clean water within range in an open container. Alternatively, the water falls as rain in a 30-foot Cube within range, extinguishing exposed flames there.\nDestroy Water. You destroy up to 10 gallons of water in an open container within range. Alternatively, you destroy fog in a 30-foot Cube within range.\nUsing a Higher-Level Spell Slot. You create or destroy 10 additional gallons of water, or the size of the Cube increases by 5 feet, for each spell slot level above 1.",
+    "area": {
+      "shape": "cube",
+      "size": 30,
+      "origin": "point"
+    }
   },
   {
     "id": "create_undead",
@@ -2254,7 +2326,11 @@
       "warlock",
       "wizard"
     ],
-    "description": "For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it.\nAlternatively, you cast the spell on an object that isn't being worn or carried, causing the Darkness to fill a 15-foot Emanation originating from that object. Covering that object with something opaque, such as a bowl or helm, blocks the Darkness.\nIf any of this spell's area overlaps with an area of Bright Light or Dim Light created by a spell of level 2 or lower, that other spell is dispelled."
+    "description": "For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it.\nAlternatively, you cast the spell on an object that isn't being worn or carried, causing the Darkness to fill a 15-foot Emanation originating from that object. Covering that object with something opaque, such as a bowl or helm, blocks the Darkness.\nIf any of this spell's area overlaps with an area of Bright Light or Dim Light created by a spell of level 2 or lower, that other spell is dispelled.",
+    "area": {
+      "shape": "sphere",
+      "radius": 15
+    }
   },
   {
     "id": "darkvision",
@@ -2296,7 +2372,11 @@
       "ranger",
       "sorcerer"
     ],
-    "description": "For the duration, sunlight spreads from a point within range and fills a 60-foot-radius Sphere. The sunlight's area is Bright Light and sheds Dim Light for an additional 60 feet.\nAlternatively, you cast the spell on an object that isn't being worn or carried, causing the sunlight to fill a 60-foot Emanation originating from that object. Covering that object with something opaque, such as a bowl or helm, blocks the sunlight.\nIf any of this spell's area overlaps with an area of Darkness created by a spell of level 3 or lower, that other spell is dispelled."
+    "description": "For the duration, sunlight spreads from a point within range and fills a 60-foot-radius Sphere. The sunlight's area is Bright Light and sheds Dim Light for an additional 60 feet.\nAlternatively, you cast the spell on an object that isn't being worn or carried, causing the sunlight to fill a 60-foot Emanation originating from that object. Covering that object with something opaque, such as a bowl or helm, blocks the sunlight.\nIf any of this spell's area overlaps with an area of Darkness created by a spell of level 3 or lower, that other spell is dispelled.",
+    "area": {
+      "shape": "sphere",
+      "radius": 60
+    }
   },
   {
     "id": "death_ward",
@@ -2348,7 +2428,11 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "demiplane",
@@ -2932,7 +3016,11 @@
           "prone"
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 100
+    }
   },
   {
     "id": "eldritch_blast",
@@ -3238,7 +3326,12 @@
         ],
         "conditionsEnd": "spell"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 20,
+      "origin": "point"
+    }
   },
   {
     "id": "enthrall",
@@ -3369,7 +3462,12 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 20,
+      "origin": "point"
+    }
   },
   {
     "id": "faithful_hound",
@@ -3462,7 +3560,11 @@
         ],
         "conditionsEnd": "spell"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cone",
+      "length": 30
+    }
   },
   {
     "id": "feather_fall",
@@ -3623,7 +3725,11 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "fire_bolt",
@@ -3721,7 +3827,13 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 10,
+      "origin": "point",
+      "count": 10
+    }
   },
   {
     "id": "flame_blade",
@@ -3792,7 +3904,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cylinder",
+      "radius": 10,
+      "height": 40
+    }
   },
   {
     "id": "flaming_sphere",
@@ -3920,7 +4037,11 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured. It lasts for the duration or until a strong wind (such as one created by Gust of Wind) disperses it.\nUsing a Higher-Level Spell Slot. The fog's radius increases by 20 feet for each spell slot level above 1."
+    "description": "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured. It lasts for the duration or until a strong wind (such as one created by Gust of Wind) disperses it.\nUsing a Higher-Level Spell Slot. The fog's radius increases by 20 feet for each spell slot level above 1.",
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "forbiddance",
@@ -4118,7 +4239,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 60
+    }
   },
   {
     "id": "gaseous_form",
@@ -4280,7 +4405,11 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "An immobile, shimmering barrier appears in a 10foot Emanation around you and remains for the duration.\nAny spell of level 5 or lower cast from outside the barrier can't affect anything within it. Such a spell can target creatures and objects within the barrier, but the spell has no effect on them. Similarly, the area within the barrier is excluded from areas of effect created by such spells.\nUsing a Higher-Level Spell Slot. The barrier blocks spells of 1 level higher for each spell slot level above 6."
+    "description": "An immobile, shimmering barrier appears in a 10foot Emanation around you and remains for the duration.\nAny spell of level 5 or lower cast from outside the barrier can't affect anything within it. Such a spell can target creatures and objects within the barrier, but the spell has no effect on them. Similarly, the area within the barrier is excluded from areas of effect created by such spells.\nUsing a Higher-Level Spell Slot. The barrier blocks spells of 1 level higher for each spell slot level above 6.",
+    "area": {
+      "shape": "emanation",
+      "radius": 10
+    }
   },
   {
     "id": "glyph_of_warding",
@@ -4369,7 +4498,12 @@
           "prone"
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 10,
+      "origin": "point"
+    }
   },
   {
     "id": "greater_invisibility",
@@ -4717,7 +4851,12 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "A Line of strong wind 60 feet long and 10 feet wide blasts from you in a direction you choose for the duration. Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.\nAny creature in the Line must spend 2 feet of movement for every 1 foot it moves when moving closer to you.\nThe gust disperses gas or vapor, and it extinguishes candles and similar unprotected flames in the area. It causes protected flames, such as those of lanterns, to dance wildly and has a 50 percent chance to extinguish them.\nAs a Bonus Action on your later turns, you can change the direction in which the Line blasts from you."
+    "description": "A Line of strong wind 60 feet long and 10 feet wide blasts from you in a direction you choose for the duration. Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.\nAny creature in the Line must spend 2 feet of movement for every 1 foot it moves when moving closer to you.\nThe gust disperses gas or vapor, and it extinguishes candles and similar unprotected flames in the area. It causes protected flames, such as those of lanterns, to dance wildly and has a 50 percent chance to extinguish them.\nAs a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+    "area": {
+      "shape": "line",
+      "length": 60,
+      "width": 10
+    }
   },
   {
     "id": "hallow",
@@ -5272,7 +5411,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 30
+    }
   },
   {
     "id": "hunters_mark",
@@ -5339,7 +5482,12 @@
         ],
         "conditionsEnd": "spell"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 30,
+      "origin": "point"
+    }
   },
   {
     "id": "ice_knife",
@@ -5423,7 +5571,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cylinder",
+      "radius": 20,
+      "height": 40
+    }
   },
   {
     "id": "identify",
@@ -5516,7 +5669,11 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "inflict_wounds",
@@ -5582,7 +5739,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "instant_summons",
@@ -5821,7 +5982,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "line",
+      "length": 100,
+      "width": 5
+    }
   },
   {
     "id": "locate_animals_or_plants",
@@ -6007,7 +6173,12 @@
       "warlock",
       "wizard"
     ],
-    "description": "You create a 10-foot-radius, 20-foot-tall Cylinder of magical energy centered on a point on the ground that you can see within range. Glowing runes appear wherever the Cylinder intersects with the floor or other surface.\nChoose one or more of the following types of creatures: Celestials, Elementals, Fey, Fiends, or Undead. The circle affects a creature of the chosen type in the following ways:\n• The creature can't willingly enter the Cylinder by nonmagical means. If the creature tries to use teleportation or interplanar travel to do so, it must first succeed on a Charisma saving throw.\n• The creature has Disadvantage on attack rolls against targets within the Cylinder.\n• Targets within the Cylinder can't be possessed by or gain the Charmed or Frightened condition from the creature.\nEach time you cast this spell, you can cause its magic to operate in the reverse direction, preventing a creature of the specified type from leaving the Cylinder and protecting targets outside it.\nUsing a Higher-Level Spell Slot. The duration increases by 1 hour for each spell slot level above 3."
+    "description": "You create a 10-foot-radius, 20-foot-tall Cylinder of magical energy centered on a point on the ground that you can see within range. Glowing runes appear wherever the Cylinder intersects with the floor or other surface.\nChoose one or more of the following types of creatures: Celestials, Elementals, Fey, Fiends, or Undead. The circle affects a creature of the chosen type in the following ways:\n• The creature can't willingly enter the Cylinder by nonmagical means. If the creature tries to use teleportation or interplanar travel to do so, it must first succeed on a Charisma saving throw.\n• The creature has Disadvantage on attack rolls against targets within the Cylinder.\n• Targets within the Cylinder can't be possessed by or gain the Charmed or Frightened condition from the creature.\nEach time you cast this spell, you can cause its magic to operate in the reverse direction, preventing a creature of the specified type from leaving the Cylinder and protecting targets outside it.\nUsing a Higher-Level Spell Slot. The duration increases by 1 hour for each spell slot level above 3.",
+    "area": {
+      "shape": "cylinder",
+      "radius": 10,
+      "height": 20
+    }
   },
   {
     "id": "magic_jar",
@@ -6226,7 +6397,11 @@
           "addModifier": true
         }
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 30
+    }
   },
   {
     "id": "mass_heal",
@@ -6446,7 +6621,12 @@
         "ability": "dex",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 40,
+      "count": 4
+    }
   },
   {
     "id": "mind_blank",
@@ -6649,7 +6829,12 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cylinder",
+      "radius": 5,
+      "height": 40
+    }
   },
   {
     "id": "move_earth",
@@ -6740,7 +6925,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 30
+    }
   },
   {
     "id": "phantasmal_force",
@@ -6922,7 +7111,11 @@
       "druid",
       "ranger"
     ],
-    "description": "This spell channels vitality into plants. The casting time you use determines whether the spell has the Overgrowth or the Enrichment effect below.\nOvergrowth. Choose a point within range. All normal plants in a 100-foot-radius Sphere centered on that point become thick and overgrown. A creature moving through that area must spend 4 feet of movement for every 1 foot it moves. You can exclude one or more areas of any size within the spell's area from being affected.\nEnrichment. All plants in a half-mile radius centered on a point within range become enriched for 365 days. The plants yield twice the normal amount of food when harvested. They can benefit from only one Plant Growth per year."
+    "description": "This spell channels vitality into plants. The casting time you use determines whether the spell has the Overgrowth or the Enrichment effect below.\nOvergrowth. Choose a point within range. All normal plants in a 100-foot-radius Sphere centered on that point become thick and overgrown. A creature moving through that area must spend 4 feet of movement for every 1 foot it moves. You can exclude one or more areas of any size within the spell's area from being affected.\nEnrichment. All plants in a half-mile radius centered on a point within range become enriched for 365 days. The plants yield twice the normal amount of food when harvested. They can benefit from only one Plant Growth per year.",
+    "area": {
+      "shape": "sphere",
+      "radius": 100
+    }
   },
   {
     "id": "poison_spray",
@@ -7209,7 +7402,11 @@
           "blinded"
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "cone",
+      "length": 60
+    }
   },
   {
     "id": "prismatic_wall",
@@ -7906,7 +8103,12 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "This spell reverses gravity in a 50-foot-radius, 100foot high Cylinder centered on a point within range. All creatures and objects in that area that aren't anchored to the ground fall upward and reach the top of the Cylinder. A creature can make a Dexterity saving throw to grab a fixed object it can reach, thus avoiding the fall upward.\nIf a ceiling or an anchored object is encountered in this upward fall, creatures and objects strike it just as they would during a downward fall. If an affected creature or object reaches the Cylinder's top without striking anything, it hovers there for the duration. When the spell ends, affected objects and creatures fall downward."
+    "description": "This spell reverses gravity in a 50-foot-radius, 100foot high Cylinder centered on a point within range. All creatures and objects in that area that aren't anchored to the ground fall upward and reach the top of the Cylinder. A creature can make a Dexterity saving throw to grab a fixed object it can reach, thus avoiding the fall upward.\nIf a ceiling or an anchored object is encountered in this upward fall, creatures and objects strike it just as they would during a downward fall. If an affected creature or object reaches the Cylinder's top without striking anything, it hovers there for the duration. When the spell ends, affected objects and creatures fall downward.",
+    "area": {
+      "shape": "cylinder",
+      "radius": 50,
+      "height": 100
+    }
   },
   {
     "id": "revivify",
@@ -8241,7 +8443,11 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 10
+    }
   },
   {
     "id": "shield",
@@ -8475,7 +8681,11 @@
       "cleric",
       "ranger"
     ],
-    "description": "For the duration, no sound can be created within or pass through a 20-foot-radius Sphere centered on a point you choose within range. Any creature or object entirely inside the Sphere has Immunity to Thunder damage, and creatures have the Deafened condition while entirely inside it. Casting a spell that includes a Verbal component is impossible there."
+    "description": "For the duration, no sound can be created within or pass through a 20-foot-radius Sphere centered on a point you choose within range. Any creature or object entirely inside the Sphere has Immunity to Thunder damage, and creatures have the Deafened condition while entirely inside it. Casting a spell that includes a Verbal component is impossible there.",
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "silent_image",
@@ -8535,7 +8745,11 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "Each creature of your choice in a 5-foot-radius Sphere centered on a point within range must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save. If the target fails the second save, the target has the Unconscious condition for the duration. The spell ends on a target if it takes damage or someone within 5 feet of it takes an action to shake it out of the spell's effect.\nCreatures that don't sleep, such as elves, or that have Immunity to the Exhaustion condition automatically succeed on saves against this spell."
+    "description": "Each creature of your choice in a 5-foot-radius Sphere centered on a point within range must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save. If the target fails the second save, the target has the Unconscious condition for the duration. The spell ends on a target if it takes damage or someone within 5 feet of it takes an action to shake it out of the spell's effect.\nCreatures that don't sleep, such as elves, or that have Immunity to the Exhaustion condition automatically succeed on saves against this spell.",
+    "area": {
+      "shape": "sphere",
+      "radius": 5
+    }
   },
   {
     "id": "sleet_storm",
@@ -8556,7 +8770,12 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose within range. The area is Heavily Obscured, and exposed flames in the area are doused.\nGround in the Cylinder is Difficult Terrain. When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a\nDexterity saving throw or have the Prone condition and lose Concentration."
+    "description": "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose within range. The area is Heavily Obscured, and exposed flames in the area are doused.\nGround in the Cylinder is Difficult Terrain. When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a\nDexterity saving throw or have the Prone condition and lose Concentration.",
+    "area": {
+      "shape": "cylinder",
+      "radius": 20,
+      "height": 40
+    }
   },
   {
     "id": "slow",
@@ -8609,7 +8828,12 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 40,
+      "origin": "point"
+    }
   },
   {
     "id": "sorcerous_burst",
@@ -8725,7 +8949,11 @@
       "druid",
       "ranger"
     ],
-    "description": "You imbue plants in an immobile 30-foot Emanation with limited sentience and animation, giving them the ability to communicate with you and follow your simple commands. You can question plants about events in the spell's area within the past day, gaining information about creatures that have passed, weather, and other circumstances.\nYou can also turn Difficult Terrain caused by plant growth (such as thickets and undergrowth) into ordinary terrain that lasts for the duration. Or you can turn ordinary terrain where plants are present into Difficult Terrain that lasts for the duration.\nThe spell doesn't enable plants to uproot themselves and move about, but they can move their branches, tendrils, and stalks for you.\nIf a Plant creature is in the area, you can communicate with it as if you shared a common language."
+    "description": "You imbue plants in an immobile 30-foot Emanation with limited sentience and animation, giving them the ability to communicate with you and follow your simple commands. You can question plants about events in the spell's area within the past day, gaining information about creatures that have passed, weather, and other circumstances.\nYou can also turn Difficult Terrain caused by plant growth (such as thickets and undergrowth) into ordinary terrain that lasts for the duration. Or you can turn ordinary terrain where plants are present into Difficult Terrain that lasts for the duration.\nThe spell doesn't enable plants to uproot themselves and move about, but they can move their branches, tendrils, and stalks for you.\nIf a Plant creature is in the area, you can communicate with it as if you shared a common language.",
+    "area": {
+      "shape": "emanation",
+      "radius": 30
+    }
   },
   {
     "id": "spider_climb",
@@ -8778,7 +9006,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "spirit_guardians",
@@ -8814,7 +9046,11 @@
         "ability": "wis",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "emanation",
+      "radius": 15
+    }
   },
   {
     "id": "spiritual_weapon",
@@ -8898,7 +9134,11 @@
       "sorcerer",
       "wizard"
     ],
-    "description": "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range. The cloud is Heavily Obscured. The cloud lingers in the air for the duration or until a strong wind (such as the one created by Gust of Wind) disperses it.\nEach creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn. While Poisoned in this way, the creature can't take an action or a Bonus Action."
+    "description": "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range. The cloud is Heavily Obscured. The cloud lingers in the air for the duration or until a strong wind (such as the one created by Gust of Wind) disperses it.\nEach creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn. While Poisoned in this way, the creature can't take an action or a Bonus Action.",
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "stone_shape",
@@ -9039,7 +9279,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 300
+    }
   },
   {
     "id": "suggestion",
@@ -9130,7 +9374,12 @@
         ],
         "conditionsEnd": "caster_turn_start"
       }
-    ]
+    ],
+    "area": {
+      "shape": "line",
+      "length": 60,
+      "width": 5
+    }
   },
   {
     "id": "sunburst",
@@ -9167,7 +9416,11 @@
           "blinded"
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 60
+    }
   },
   {
     "id": "symbol",
@@ -9329,7 +9582,11 @@
       "warlock",
       "wizard"
     ],
-    "description": "As you cast the spell, you draw a 5-foot-radius circle on the ground inscribed with sigils that link your location to a permanent teleportation circle of your choice whose sigil sequence you know and that is on the same plane of existence as you. A shimmering portal opens within the circle you drew and remains open until the end of your next turn. Any creature that enters the portal instantly appears within 5 feet of the destination circle or in the nearest unoccupied space if that space is occupied.\nMany major temples, guildhalls, and other important places have permanent teleportation circles. Each circle includes a unique sigil sequence--a string of runes arranged in a particular pattern.\nWhen you first gain the ability to cast this spell, you learn the sigil sequences for two destinations on the Material Plane, determined by the GM. You might learn additional sigil sequences during your adventures. You can commit a new sigil sequence to memory after studying it for 1 minute.\nYou can create a permanent teleportation circle by casting this spell in the same location every day for 365 days."
+    "description": "As you cast the spell, you draw a 5-foot-radius circle on the ground inscribed with sigils that link your location to a permanent teleportation circle of your choice whose sigil sequence you know and that is on the same plane of existence as you. A shimmering portal opens within the circle you drew and remains open until the end of your next turn. Any creature that enters the portal instantly appears within 5 feet of the destination circle or in the nearest unoccupied space if that space is occupied.\nMany major temples, guildhalls, and other important places have permanent teleportation circles. Each circle includes a unique sigil sequence--a string of runes arranged in a particular pattern.\nWhen you first gain the ability to cast this spell, you learn the sigil sequences for two destinations on the Material Plane, determined by the GM. You might learn additional sigil sequences during your adventures. You can commit a new sigil sequence to memory after studying it for 1 minute.\nYou can create a permanent teleportation circle by casting this spell in the same location every day for 365 days.",
+    "area": {
+      "shape": "sphere",
+      "radius": 5
+    }
   },
   {
     "id": "thaumaturgy",
@@ -9380,7 +9637,12 @@
         "ability": "con",
         "onSuccess": "half"
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 15,
+      "origin": "self"
+    }
   },
   {
     "id": "time_stop",
@@ -9418,7 +9680,11 @@
       "bard",
       "wizard"
     ],
-    "description": "A 10-foot Emanation springs into existence around you and remains stationary for the duration. The spell fails when you cast it if the Emanation isn't big enough to fully encapsulate all creatures in its area.\nCreatures and objects within the Emanation when you cast the spell can move through it freely. All other creatures and objects are barred from passing through it. Spells of level 3 or lower can't be cast through it, and the effects of such spells can't extend into it.\nThe atmosphere inside the Emanation is comfortable and dry, regardless of the weather outside. Until the spell ends, you can command the interior to have Dim Light or Darkness (no action required). The Emanation is opaque from the outside and of any color you choose, but it's transparent from the inside.\nThe spell ends early if you leave the Emanation or if you cast it again."
+    "description": "A 10-foot Emanation springs into existence around you and remains stationary for the duration. The spell fails when you cast it if the Emanation isn't big enough to fully encapsulate all creatures in its area.\nCreatures and objects within the Emanation when you cast the spell can move through it freely. All other creatures and objects are barred from passing through it. Spells of level 3 or lower can't be cast through it, and the effects of such spells can't extend into it.\nThe atmosphere inside the Emanation is comfortable and dry, regardless of the weather outside. Until the spell ends, you can command the interior to have Dim Light or Darkness (no action required). The Emanation is opaque from the outside and of any color you choose, but it's transparent from the inside.\nThe spell ends early if you leave the Emanation or if you cast it again.",
+    "area": {
+      "shape": "emanation",
+      "radius": 10
+    }
   },
   {
     "id": "tongues",
@@ -9730,7 +9996,11 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 20
+    }
   },
   {
     "id": "wall_of_fire",
@@ -10079,7 +10349,12 @@
           }
         ]
       }
-    ]
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 20,
+      "origin": "point"
+    }
   },
   {
     "id": "weird",
@@ -10127,7 +10402,11 @@
         "ability": "wis",
         "onSuccess": "none"
       }
-    ]
+    ],
+    "area": {
+      "shape": "sphere",
+      "radius": 30
+    }
   },
   {
     "id": "wind_walk",
@@ -10232,6 +10511,10 @@
       "cleric",
       "paladin"
     ],
-    "description": "You create a magical zone that guards against deception in a 15-foot-radius Sphere centered on a point within range. Until the spell ends, a creature that enters the spell's area for the first time on a turn or starts its turn there makes a Charisma saving throw. On a failed save, a creature can't speak a deliberate lie while in the radius. You know whether a creature succeeds or fails on this save.\nAn affected creature is aware of the spell and can avoid answering questions to which it would normally respond with a lie. Such a creature can be evasive yet must be truthful."
+    "description": "You create a magical zone that guards against deception in a 15-foot-radius Sphere centered on a point within range. Until the spell ends, a creature that enters the spell's area for the first time on a turn or starts its turn there makes a Charisma saving throw. On a failed save, a creature can't speak a deliberate lie while in the radius. You know whether a creature succeeds or fails on this save.\nAn affected creature is aware of the spell and can avoid answering questions to which it would normally respond with a lie. Such a creature can be evasive yet must be truthful.",
+    "area": {
+      "shape": "sphere",
+      "radius": 15
+    }
   }
 ]

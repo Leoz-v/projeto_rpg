@@ -14,6 +14,16 @@ import json, re, subprocess, sys
 from pathlib import Path
 
 from spell_resolution import RESOLUTION
+from areas import parse_area
+
+# O "Cube" e a "Sphere" que são o tamanho de um objeto, de uma ilusão ou de algo criado, ou uma área à escolha
+# (Control Water, Private Sanctum): sem gabarito (nota 0098).
+NO_AREA = {"alarm", "creation", "druidcraft", "elementalism", "fabricate", "major_image", "minor_illusion", "phantasmal_force",
+           "programmed_illusion", "silent_image", "disintegrate", "heroes_feast", "control_water", "private_sanctum",
+           "hallucinatory_terrain", "forcecage", "summon_dragon", "dragons_breath", "purify_food_and_drink", "symbol",
+           "glyph_of_warding", "magnificent_mansion"}
+# Mais de uma área de uma vez.
+AREA_COUNT = {"meteor_swarm": 4, "fire_storm": 10}
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
@@ -195,6 +205,12 @@ for n, h in enumerate(starts):
         if upgrade:
             spell["cantripUpgrade"] = upgrade
         spell["resolution"] = parts
+    # A área de efeito (nota 0098), menos quando o tamanho é de um objeto ou de algo criado.
+    area = None if spell["id"] in NO_AREA else parse_area(description)
+    if area:
+        if spell["id"] in AREA_COUNT:
+            area["count"] = AREA_COUNT[spell["id"]]
+        spell["area"] = area
     spells.append(spell)
 
 # --- Conferência contra as listas de magias das classes -------------------------

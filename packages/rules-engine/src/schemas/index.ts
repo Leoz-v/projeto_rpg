@@ -1,6 +1,7 @@
 export * from './common';
 export * from './predicate';
 export * from './effect';
+export * from './area';
 export * from './item';
 export * from './item-use';
 export * from './action';

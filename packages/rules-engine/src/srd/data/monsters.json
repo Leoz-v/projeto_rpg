@@ -796,7 +796,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 30,
+          "width": 5
+        }
       }
     ]
   },
@@ -2207,7 +2212,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 5
+        }
       },
       {
         "id": "swallow",
@@ -2456,7 +2466,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 15,
+          "width": 5
+        }
       }
     ]
   },
@@ -2586,7 +2601,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 30,
+          "width": 5
+        }
       }
     ]
   },
@@ -2738,7 +2758,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 5
+        }
       },
       {
         "id": "spellcasting",
@@ -3003,7 +3028,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 10
+        }
       },
       {
         "id": "spellcasting",
@@ -3457,7 +3487,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 30,
+          "width": 5
+        }
       }
     ]
   },
@@ -3580,7 +3615,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 5
+        }
       }
     ]
   },
@@ -3727,7 +3767,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 5
+        }
       },
       {
         "id": "spellcasting",
@@ -3986,7 +4031,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 120,
+          "width": 10
+        }
       },
       {
         "id": "spellcasting",
@@ -4366,7 +4416,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 20,
+          "width": 5
+        }
       },
       {
         "id": "sleep_breath",
@@ -4382,6 +4437,10 @@
           "incapacitated",
           "unconscious"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        },
         "imposes": [
           {
             "conditions": [
@@ -4516,7 +4575,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 40,
+          "width": 5
+        }
       },
       {
         "id": "sleep_breath",
@@ -4532,6 +4596,10 @@
           "incapacitated",
           "unconscious"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -4689,7 +4757,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 5
+        }
       },
       {
         "id": "sleep_breath",
@@ -4705,6 +4778,10 @@
           "incapacitated",
           "unconscious"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        },
         "imposes": [
           {
             "conditions": [
@@ -4971,7 +5048,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 5
+        }
       },
       {
         "id": "sleep_breath",
@@ -4987,6 +5069,10 @@
           "incapacitated",
           "unconscious"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        },
         "imposes": [
           {
             "conditions": [
@@ -5230,7 +5316,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 40,
+          "width": 5
+        }
       },
       {
         "id": "repulsion_breath",
@@ -5245,6 +5336,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -5385,7 +5480,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 5
+        }
       },
       {
         "id": "repulsion_breath",
@@ -5400,6 +5500,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -5560,7 +5664,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 5
+        }
       },
       {
         "id": "repulsion_breath",
@@ -5575,6 +5684,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -5691,6 +5804,10 @@
         "onFailConditions": [
           "deafened"
         ],
+        "area": {
+          "shape": "sphere",
+          "radius": 20
+        },
         "imposes": [
           {
             "conditions": [
@@ -5852,7 +5969,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 120,
+          "width": 10
+        }
       },
       {
         "id": "repulsion_breath",
@@ -5867,6 +5989,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -5997,6 +6123,10 @@
         "onFailConditions": [
           "deafened"
         ],
+        "area": {
+          "shape": "sphere",
+          "radius": 20
+        },
         "imposes": [
           {
             "conditions": [
@@ -6865,7 +6995,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -7349,6 +7483,10 @@
         "onFailConditions": [
           "frightened"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 60
+        },
         "imposes": [
           {
             "conditions": [
@@ -7780,7 +7918,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 20,
+          "width": 5
+        }
       },
       {
         "id": "slowing_breath",
@@ -7792,7 +7935,11 @@
         "dc": 11,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -7919,7 +8066,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 40,
+          "width": 5
+        }
       },
       {
         "id": "slowing_breath",
@@ -7931,7 +8083,11 @@
         "dc": 14,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -8080,7 +8236,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 5
+        }
       },
       {
         "id": "slowing_breath",
@@ -8092,7 +8253,11 @@
         "dc": 18,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "spellcasting",
@@ -8351,7 +8516,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 90,
+          "width": 10
+        }
       },
       {
         "id": "slowing_breath",
@@ -8363,7 +8533,11 @@
         "dc": 22,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "spellcasting",
@@ -9768,6 +9942,10 @@
         "onFailConditions": [
           "frightened"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 15
+        },
         "imposes": [
           {
             "conditions": [
@@ -9932,7 +10110,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       }
     ]
   },
@@ -10033,6 +10215,10 @@
         "onFailConditions": [
           "poisoned"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 10
+        },
         "imposes": [
           {
             "conditions": [
@@ -12702,6 +12888,10 @@
         "onFailConditions": [
           "frightened"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        },
         "imposes": [
           {
             "conditions": [
@@ -12947,6 +13137,10 @@
         "onFailConditions": [
           "blinded"
         ],
+        "area": {
+          "shape": "sphere",
+          "radius": 10
+        },
         "imposes": [
           {
             "conditions": [
@@ -13855,7 +14049,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       },
       {
         "id": "weakening_breath",
@@ -13867,7 +14065,11 @@
         "dc": 13,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -14002,7 +14204,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       },
       {
         "id": "weakening_breath",
@@ -14014,7 +14220,11 @@
         "dc": 17,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -14169,7 +14379,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "spellcasting",
@@ -14221,7 +14435,11 @@
         "dc": 21,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "banish",
@@ -14441,7 +14659,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "spellcasting",
@@ -14501,7 +14723,11 @@
         "dc": 24,
         "damage": [],
         "onSuccess": "none",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "banish",
@@ -14917,7 +15143,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -15052,7 +15282,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -15210,7 +15444,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "spellcasting",
@@ -15276,6 +15514,10 @@
         ],
         "onSuccess": "none",
         "onFailConditions": [],
+        "area": {
+          "shape": "sphere",
+          "radius": 20
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -15458,7 +15700,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "spellcasting",
@@ -15531,6 +15777,10 @@
         ],
         "onSuccess": "none",
         "onFailConditions": [],
+        "area": {
+          "shape": "sphere",
+          "radius": 30
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -16476,7 +16726,11 @@
         "dc": 14,
         "damage": [],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       },
       {
         "id": "leap",
@@ -16551,7 +16805,11 @@
         "onFailConditions": [
           "charmed",
           "incapacitated"
-        ]
+        ],
+        "area": {
+          "shape": "emanation",
+          "radius": 300
+        }
       }
     ]
   },
@@ -16676,7 +16934,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -18475,7 +18737,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       }
     ]
   },
@@ -19013,6 +19279,10 @@
           "blinded",
           "poisoned"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 15
+        },
         "imposes": [
           {
             "conditions": [
@@ -19597,6 +19867,10 @@
         ],
         "onSuccess": "half",
         "onFailConditions": [],
+        "area": {
+          "shape": "emanation",
+          "radius": 20
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -20677,6 +20951,10 @@
         "onFailConditions": [
           "blinded"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        },
         "imposes": [
           {
             "conditions": [
@@ -20836,7 +21114,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -20948,7 +21230,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -21072,7 +21358,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -22120,6 +22410,10 @@
         "onFailConditions": [
           "frightened"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 15
+        },
         "imposes": [
           {
             "conditions": [
@@ -23934,7 +24228,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "sphere",
+          "radius": 20
+        }
       },
       {
         "id": "spellcasting",
@@ -24919,6 +25217,10 @@
           "frightened",
           "incapacitated"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 30
+        },
         "imposes": [
           {
             "conditions": [
@@ -25109,7 +25411,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -25232,7 +25538,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -25379,7 +25689,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "spellcasting",
@@ -25629,7 +25943,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "spellcasting",
@@ -27383,7 +27701,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       },
       {
         "id": "paralyzing_breath",
@@ -27509,7 +27831,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       },
       {
         "id": "paralyzing_breath",
@@ -27663,7 +27989,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "paralyzing_breath",
@@ -27757,6 +28087,11 @@
         ],
         "onSuccess": "half",
         "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 10
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -27928,7 +28263,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "paralyzing_breath",
@@ -28037,6 +28376,11 @@
         ],
         "onSuccess": "half",
         "onFailConditions": [],
+        "area": {
+          "shape": "line",
+          "length": 60,
+          "width": 10
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -28612,7 +28956,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "emanation",
+          "radius": 10
+        }
       }
     ]
   },
@@ -29060,6 +29408,10 @@
         "onFailConditions": [
           "incapacitated"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 300
+        },
         "imposes": [
           {
             "conditions": [
@@ -29334,6 +29686,10 @@
         "onFailConditions": [
           "frightened"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 500
+        },
         "imposes": [
           {
             "conditions": [
@@ -29355,6 +29711,10 @@
         "onFailConditions": [
           "paralyzed"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 500
+        },
         "imposes": [
           {
             "conditions": [
@@ -29382,6 +29742,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 500
+        },
         "imposes": [
           {
             "conditions": [
@@ -30418,7 +30782,12 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cylinder",
+          "radius": 10,
+          "height": 40
+        }
       },
       {
         "id": "spellcasting",
@@ -30874,6 +31243,10 @@
           "deafened",
           "frightened"
         ],
+        "area": {
+          "shape": "cone",
+          "length": 150
+        },
         "imposes": [
           {
             "conditions": [
@@ -32459,6 +32832,10 @@
         "onFailConditions": [
           "poisoned"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 20
+        },
         "imposes": [
           {
             "conditions": [
@@ -32490,6 +32867,10 @@
         "onFailConditions": [
           "stunned"
         ],
+        "area": {
+          "shape": "emanation",
+          "radius": 20
+        },
         "imposes": [
           {
             "conditions": [
@@ -33759,7 +34140,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -33890,7 +34275,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -34036,7 +34425,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "freezing_burst",
@@ -34054,6 +34447,10 @@
         ],
         "onSuccess": "none",
         "onFailConditions": [],
+        "area": {
+          "shape": "sphere",
+          "radius": 30
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -34244,7 +34641,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "freezing_burst",
@@ -34262,6 +34663,10 @@
         ],
         "onSuccess": "none",
         "onFailConditions": [],
+        "area": {
+          "shape": "sphere",
+          "radius": 30
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -34780,7 +35185,11 @@
           }
         ],
         "onSuccess": "half",
-        "onFailConditions": []
+        "onFailConditions": [],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -37335,6 +37744,10 @@
         "onFailConditions": [
           "prone"
         ],
+        "area": {
+          "shape": "sphere",
+          "radius": 5
+        },
         "imposes": [
           {
             "conditions": [
