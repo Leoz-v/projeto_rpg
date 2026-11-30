@@ -2,6 +2,7 @@ import { applyDamage, creatureD20, monsterSpells, type SheetD20, availableSpellS
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
+import { monsterTraitRoll } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
 import { concentrateToken } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
@@ -160,7 +161,8 @@ interface SpellUser {
   concentration: string | null;
   /** Token de quem conjurou no mapa do alvo, se houver. */
   tokenOn(mapId: string): Token | undefined;
-  attackD20(attackBonus: number, declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined }): SheetD20;
+  /** O d20 do ataque de magia; `against`: o alvo e o alcance, para os traços do monstro que conjura (Pack Tactics; nota 0093). */
+  attackD20(attackBonus: number, declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined }, against?: { target: Token; range: 'melee' | 'ranged' }): SheetD20;
 }
 
 function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: CastEntry, effect: NonNullable<CastEntry['effect']>): SpellUser {
@@ -173,8 +175,15 @@ function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: Cas
       link: { tokenId, spellId: effect.spellId },
       concentration: token.concentration?.spellId ?? null,
       tokenOn: (mapId) => (token.mapId === mapId ? token : undefined),
-      attackD20: (attackBonus, declared) =>
-        creatureD20({ label: 'Bônus de ataque de magia', modifier: attackBonus }, ctx.conditionsOf(token), { kind: 'attack', attackKind: 'spell' }, declared, token.spellEffects),
+      attackD20: (attackBonus, declared, against) =>
+        creatureD20(
+          { label: 'Bônus de ataque de magia', modifier: attackBonus },
+          ctx.conditionsOf(token),
+          { kind: 'attack', attackKind: 'spell' },
+          declared,
+          token.spellEffects,
+          monsterTraitRoll(ctx, token, { kind: 'attack', attackKind: 'spell' }, against ? { attack: { kind: 'spell', range: against.range }, target: against.target } : {}),
+        ),
     };
   }
   const { character, sheet } = ctx.sheetOf(playerId, role, entry.characterId ?? '');
@@ -382,12 +391,12 @@ function spellAttacks(
   for (const target of targets) {
     const attackerToken = user.tokenOn(target.mapId);
     const defender = targetOf(ctx, target);
-    const around = attackCircumstances(ctx, attackerToken, target, spent);
+    const around = attackCircumstances(ctx, attackerToken, target, spent, { kind: 'spell', range: part.attackKind });
     for (const id of around.used) spent.add(id);
     // Hex e Hunter's Mark também valem nos ataques de magia (nota 0063).
     const extra = targetDamageOf(ctx, 'tokenId' in user.link ? { tokenId: user.link.tokenId } : { characterId: user.link.characterId }, attackerToken, target);
     around.reminders.push(...extra.reminders);
-    const d20 = withCircumstances(user.attackD20(effect.attackBonus, declared), around);
+    const d20 = withCircumstances(user.attackD20(effect.attackBonus, declared, { target, range: part.attackKind }), around);
     const result = resolveAttack(
       {
         d20: d20.input,
@@ -396,6 +405,7 @@ function spellAttacks(
         defenses: defender.defenses,
         autoCritical: around.autoCritical.length > 0,
         onMiss: part.onMiss,
+        autoMiss: around.miss.length > 0,
       },
       ctx.deps.rng,
     );
@@ -433,7 +443,7 @@ function spellAttacks(
         fumble: result.roll.fumble,
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
-        notes: [...autoCriticalNotes(result, around.autoCritical), ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []), ...conditionNotes].slice(0, 50),
+        notes: [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`), ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []), ...conditionNotes].slice(0, 50),
         reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
         hit: result.hit,
         ...(damageField ? { damage: damageField } : {}),

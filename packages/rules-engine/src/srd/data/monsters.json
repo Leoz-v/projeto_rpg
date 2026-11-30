@@ -2251,7 +2251,23 @@
       {
         "id": "bloodied_frenzy",
         "name": "Bloodied Frenzy",
-        "description": "While Bloodied, the berserker has Advantage on attack rolls and saving throws."
+        "description": "While Bloodied, the berserker has Advantage on attack rolls and saving throws.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "bloodied": true
+            }
+          },
+          {
+            "type": "advantage",
+            "target": "save.all",
+            "when": {
+              "bloodied": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -16322,7 +16338,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The hound has Advantage on an attack roll against a creature if at least one of the hound's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The hound has Advantage on an attack roll against a creature if at least one of the hound's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -16793,7 +16818,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The hobgoblin has Advantage on an attack roll against a creature if at least one of the hobgoblin's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The hobgoblin has Advantage on an attack roll against a creature if at least one of the hobgoblin's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -18334,7 +18368,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The kobold has Advantage on an attack roll against a creature if at least one of the kobold's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The kobold has Advantage on an attack roll against a creature if at least one of the kobold's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       },
       {
         "id": "sunlight_sensitivity",
@@ -20597,7 +20640,18 @@
       {
         "id": "blurred_form",
         "name": "Blurred Form",
-        "description": "Attack rolls against the mephit are made with Disadvantage unless the mephit has the Incapacitated condition."
+        "description": "Attack rolls against the mephit are made with Disadvantage unless the mephit has the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "attacks_against",
+            "mode": "disadvantage",
+            "when": {
+              "not": {
+                "hasCondition": "incapacitated"
+              }
+            }
+          }
+        ]
       },
       {
         "id": "death_burst",
@@ -24297,6 +24351,13 @@
                 "source": "magic"
               }
             }
+          },
+          {
+            "type": "attacks_against",
+            "mode": "miss",
+            "when": {
+              "attackKind": "spell"
+            }
           }
         ]
       },
@@ -25728,7 +25789,16 @@
       {
         "id": "blood_frenzy",
         "name": "Blood Frenzy",
-        "description": "The sahuagin has Advantage on attack rolls against any creature that doesn't have all its Hit Points."
+        "description": "The sahuagin has Advantage on attack rolls against any creature that doesn't have all its Hit Points.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "targetInjured": true
+            }
+          }
+        ]
       },
       {
         "id": "limited_amphibiousness",
@@ -30061,7 +30131,24 @@
       {
         "id": "reflective_carapace",
         "name": "Reflective Carapace",
-        "description": "If the tarrasque is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6. On a 1-5, the tarrasque is unaffected. On a 6, the tarrasque is unaffected and reflects the spell, turning the caster into the target."
+        "description": "If the tarrasque is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6. On a 1-5, the tarrasque is unaffected. On a 6, the tarrasque is unaffected and reflects the spell, turning the caster into the target.",
+        "effects": [
+          {
+            "type": "attacks_against",
+            "mode": "miss",
+            "when": {
+              "all": [
+                {
+                  "attackKind": "spell"
+                },
+                {
+                  "attackRange": "ranged"
+                }
+              ]
+            },
+            "note": "role 1d6: no 6, a magia volta para quem conjurou"
+          }
+        ]
       },
       {
         "id": "siege_monster",
@@ -30306,7 +30393,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -30402,7 +30498,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -31766,7 +31871,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The warrior has Advantage on an attack roll against a creature if at least one of the warrior's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The warrior has Advantage on an attack roll against a creature if at least one of the warrior's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -32718,7 +32832,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The werewolf has Advantage on an attack roll against a creature if at least one of the werewolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The werewolf has Advantage on an attack roll against a creature if at least one of the werewolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -33879,7 +34002,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -34973,7 +35105,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The baboon has Advantage on an attack roll against a creature if at least one of the baboon's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The baboon has Advantage on an attack roll against a creature if at least one of the baboon's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -35238,7 +35379,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The hawk has Advantage on an attack roll against a creature if at least one of the hawk's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The hawk has Advantage on an attack roll against a creature if at least one of the hawk's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -35296,7 +35446,16 @@
       {
         "id": "bloodied_fury",
         "name": "Bloodied Fury",
-        "description": "While Bloodied, the boar has Advantage on attack rolls."
+        "description": "While Bloodied, the boar has Advantage on attack rolls.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "bloodied": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -35900,7 +36059,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -36600,7 +36768,16 @@
       {
         "id": "bloodied_fury",
         "name": "Bloodied Fury",
-        "description": "The boar has Advantage on melee attack rolls while it is Bloodied."
+        "description": "The boar has Advantage on melee attack rolls while it is Bloodied.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.melee",
+            "when": {
+              "bloodied": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -37768,7 +37945,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The rat has Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The rat has Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -38363,7 +38549,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -38908,7 +39103,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The hyena has Advantage on an attack roll against a creature if at least one of the hyena's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The hyena has Advantage on an attack roll against a creature if at least one of the hyena's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -39103,7 +39307,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The lion has Advantage on an attack roll against a creature if at least one of the lion's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The lion has Advantage on an attack roll against a creature if at least one of the lion's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       },
       {
         "id": "running_leap",
@@ -40192,7 +40405,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The shark has Advantage on an attack roll against a creature if at least one of the shark's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The shark has Advantage on an attack roll against a creature if at least one of the shark's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       },
       {
         "id": "water_breathing",
@@ -41676,7 +41898,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -41858,7 +42089,16 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "The wolf has Advantage on attack rolls against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        "description": "The wolf has Advantage on attack rolls against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "advantage",
+            "target": "attack.all",
+            "when": {
+              "allyNearTarget": true
+            }
+          }
+        ]
       }
     ],
     "actions": [

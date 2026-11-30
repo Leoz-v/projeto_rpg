@@ -1637,22 +1637,6 @@
       "category": "monsters",
       "reason": "No início ou no fim do turno do monstro: recuperar PV, rolar o Berserk, dano em quem agarra."
     },
-    "monster_trait:blood_frenzy": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
-    "monster_trait:bloodied_frenzy": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
-    "monster_trait:bloodied_fury": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
-    "monster_trait:blurred_form": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
     "monster_trait:bound": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -1761,10 +1745,6 @@
       "category": "areas",
       "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
     },
-    "monster_trait:greater_magic_resistance#spell_attacks_miss": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
     "monster_trait:heat_aura": {
       "category": "areas",
       "reason": "Aura no início do turno de quem está perto: depende da distância no mapa e dos alvos propostos pelo Host."
@@ -1849,10 +1829,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_trait:pack_tactics": {
-      "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
-    },
     "monster_trait:probing_telepathy": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
@@ -1865,9 +1841,9 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_trait:reflective_carapace": {
+    "monster_trait:reflective_carapace#magic_missile": {
       "category": "monsters",
-      "reason": "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo."
+      "reason": "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou)."
     },
     "monster_trait:regeneration": {
       "category": "monsters",

@@ -27,6 +27,14 @@ export type Predicate =
   | { species: string }
   /** A criatura está com a condição. */
   | { hasCondition: z.infer<typeof ConditionSchema> }
+  /** A criatura está Sangrando (metade dos PV ou menos; nota 0093). */
+  | { bloodied: boolean }
+  /** O alvo do ataque já perdeu PV ("doesn't have all its Hit Points"; nota 0093). */
+  | { targetInjured: boolean }
+  /** Um aliado de quem ataca, sem estar Incapacitado, a até 5 ft do alvo (Pack Tactics; nota 0093). */
+  | { allyNearTarget: boolean }
+  /** O ataque é corpo a corpo ou à distância (também nos ataques de magia; nota 0093). */
+  | { attackRange: 'melee' | 'ranged' }
   | { not: Predicate }
   | { all: Predicate[] }
   | { any: Predicate[] };
@@ -46,6 +54,10 @@ export const PredicateSchema: z.ZodType<Predicate> = z.lazy(() =>
     z.strictObject({ twoHanded: z.boolean() }),
     z.strictObject({ species: IdSchema }),
     z.strictObject({ hasCondition: ConditionSchema }),
+    z.strictObject({ bloodied: z.boolean() }),
+    z.strictObject({ targetInjured: z.boolean() }),
+    z.strictObject({ allyNearTarget: z.boolean() }),
+    z.strictObject({ attackRange: z.enum(['melee', 'ranged']) }),
     z.strictObject({ not: PredicateSchema }),
     z.strictObject({ all: z.array(PredicateSchema).min(1) }),
     z.strictObject({ any: z.array(PredicateSchema).min(1) }),

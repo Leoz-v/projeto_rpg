@@ -16,10 +16,8 @@ Categorias:
 
 GROUPS = [
     # --- Monstros ---------------------------------------------------------------------------------
-    ("monsters", "Regra do d20 do monstro: Vantagem ou Desvantagem conforme o estado dele ou do alvo.", [
-        "monster_trait:pack_tactics", "monster_trait:blood_frenzy", "monster_trait:bloodied_frenzy",
-        "monster_trait:bloodied_fury", "monster_trait:blurred_form", "monster_trait:reflective_carapace",
-        "monster_trait:greater_magic_resistance#spell_attacks_miss",
+    ("monsters", "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou).", [
+        "monster_trait:reflective_carapace#magic_missile",
     ]),
     ("monsters", "Reação ao dano sofrido: absorver, cair a 1 PV, penalidade ou dano em quem acertou.", [
         "monster_trait:acid_absorption", "monster_trait:fire_absorption", "monster_trait:lightning_absorption",

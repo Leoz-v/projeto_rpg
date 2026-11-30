@@ -1,8 +1,10 @@
+import type { Creature } from '../schemas/creature';
 import type { CreatureType, DamageType } from '../schemas/common';
 import type { Effect } from '../schemas/effect';
 import type { TriggerMoment } from '../schemas/effect';
 import type { ConditionRoll } from './conditions';
-import type { AttacksAgainst, Contribution, Defenses, SourceLabel } from './types';
+import { evaluatePredicate, type PredicateContext } from './predicates';
+import type { AttacksAgainst, Contribution, D20Rule, Defenses, SourceLabel } from './types';
 
 /**
  * Efeitos de magia num monstro (nota 0062). O monstro não tem ficha: o bloco
@@ -142,9 +144,12 @@ export function creatureReminders(list: readonly NamedEffects[], on: TriggerMome
  * tipo do atacante; sem ele, vira lembrete. `note` é a ressalva do texto, que
  * segue como lembrete junto do efeito.
  */
-export function attackedByEffects(list: readonly AttacksAgainst[], attackerType: CreatureType | undefined): { advantage: string[]; disadvantage: string[]; noAdvantage: string[]; reminders: string[] } {
-  const out = { advantage: [] as string[], disadvantage: [] as string[], noAdvantage: [] as string[], reminders: [] as string[] };
-  const label = { advantage: 'Vantagem', disadvantage: 'Desvantagem', no_advantage: 'Sem Vantagem' } as const;
+export function attackedByEffects(
+  list: readonly AttacksAgainst[],
+  attackerType: CreatureType | undefined,
+): { advantage: string[]; disadvantage: string[]; noAdvantage: string[]; miss: string[]; reminders: string[] } {
+  const out = { advantage: [] as string[], disadvantage: [] as string[], noAdvantage: [] as string[], miss: [] as string[], reminders: [] as string[] };
+  const label = { advantage: 'Vantagem', disadvantage: 'Desvantagem', no_advantage: 'Sem Vantagem', miss: 'Erro automático' } as const;
   for (const { mode, from, note, source } of list) {
     if (from && attackerType === undefined) {
       out.reminders.push(`${label[mode]} possível: ${source.name} (depende do tipo do atacante)`);
@@ -155,4 +160,90 @@ export function attackedByEffects(list: readonly AttacksAgainst[], attackerType:
     if (note !== undefined) out.reminders.push(`${source.name}: ${note}`);
   }
   return out;
+}
+
+/**
+ * Efeitos dos traços do bloco (nota 0093): Magic Resistance, Pack Tactics,
+ * Bloodied Frenzy, Sunlight Sensitivity. Diferente dos efeitos de magia, eles
+ * podem ter `when`, avaliado com o estado do monstro e a rolagem; o que o
+ * Host não sabe (ou tem `note`) vira lembrete.
+ */
+export const creatureTraits = (creature: Pick<Creature, 'traits'>): NamedEffects[] =>
+  creature.traits.filter((t) => t.effects.length > 0).map((t) => ({ name: t.name, effects: t.effects }));
+
+export interface CreatureTraitRoll {
+  advantage: SourceLabel[];
+  disadvantage: SourceLabel[];
+  rules: (D20Rule & { source: SourceLabel })[];
+  reminders: string[];
+}
+
+const traitSource = (name: string): SourceLabel => ({ kind: 'rule', id: 'trait', name });
+
+/** A regra do d20 num monstro; o mínimo pelo valor de um atributo fica com o mestre. */
+function monsterRule(effect: Extract<Effect, { type: 'd20_rule' }>): D20Rule | undefined {
+  switch (effect.rule) {
+    case 'reroll':
+      return { rule: 'reroll', on: effect.on };
+    case 'minimum_die':
+      return { rule: 'minimum_die', value: effect.value };
+    case 'minimum_total':
+      return typeof effect.value === 'number' ? { rule: 'minimum_total', value: effect.value } : undefined;
+    case 'count_as_20':
+      return { rule: 'count_as_20', min: effect.min };
+    case 'auto_success':
+      return { rule: 'auto_success' };
+  }
+}
+
+/** O que os traços fazem num Teste d20 do monstro, com o contexto da rolagem. */
+export function creatureTraitRoll(traits: readonly NamedEffects[], roll: ConditionRoll, context: PredicateContext): CreatureTraitRoll {
+  const targets = rollTargets(roll);
+  const out: CreatureTraitRoll = { advantage: [], disadvantage: [], rules: [], reminders: [] };
+  for (const { name, effects } of traits) {
+    for (const effect of effects) {
+      if (effect.type !== 'advantage' && effect.type !== 'disadvantage' && effect.type !== 'd20_rule') continue;
+      if (!targets.includes(effect.target)) continue;
+      const holds = effect.when ? evaluatePredicate(effect.when, context) : true;
+      if (holds === false) continue;
+      const source = traitSource(name);
+      const label = effect.type === 'advantage' ? 'Vantagem' : effect.type === 'disadvantage' ? 'Desvantagem' : 'Regra';
+      if (holds === undefined || effect.note !== undefined) {
+        const reminder = `${label} possível: ${name}${effect.note !== undefined ? ` (${effect.note})` : ''}`;
+        if (!out.reminders.includes(reminder)) out.reminders.push(reminder);
+        continue;
+      }
+      if (effect.type === 'advantage') out.advantage.push(source);
+      else if (effect.type === 'disadvantage') out.disadvantage.push(source);
+      else {
+        const rule = monsterRule(effect);
+        if (rule) out.rules.push({ ...rule, source });
+        else out.reminders.push(`Regra possível: ${name} (o mestre confere)`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * `attacks_against` dos traços do monstro alvo (Blurred Form, Greater Magic
+ * Resistance), com o `when` avaliado pelo estado do alvo e pelo ataque que
+ * chega; desconhecido, vira lembrete.
+ */
+export function creatureTraitAttacksAgainst(traits: readonly NamedEffects[], context: PredicateContext): { list: AttacksAgainst[]; reminders: string[] } {
+  const list: AttacksAgainst[] = [];
+  const reminders: string[] = [];
+  for (const { name, effects } of traits) {
+    for (const effect of effects) {
+      if (effect.type !== 'attacks_against') continue;
+      const holds = effect.when ? evaluatePredicate(effect.when, context) : true;
+      if (holds === false) continue;
+      if (holds === undefined) {
+        reminders.push(`${name}: pode valer neste ataque, a mesa confere`);
+        continue;
+      }
+      list.push({ mode: effect.mode, ...(effect.from ? { from: effect.from } : {}), ...(effect.note !== undefined ? { note: effect.note } : {}), source: traitSource(name) });
+    }
+  }
+  return { list, reminders };
 }

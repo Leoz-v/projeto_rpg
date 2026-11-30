@@ -1,6 +1,6 @@
 import type { Ability, Condition, DamageType } from '../schemas/common';
 import { DAMAGE_TYPES } from '../schemas/common';
-import { creatureRollEffects, type NamedEffects } from './creature-effects';
+import { type CreatureTraitRoll, creatureRollEffects, type NamedEffects } from './creature-effects';
 import type { D20RollInput } from './d20';
 import { EXHAUSTION_D20_PENALTY } from './math';
 import { CONDITION_NAME } from './names';
@@ -151,7 +151,9 @@ export interface CreatureD20 {
 
 /**
  * Teste d20 de um monstro (sem ficha): o bônus do bloco, a Exaustão (−2 por
- * nível), as condições e os efeitos de magia dele (nota 0062), mais a Vantagem/Desvantagem declarada.
+ * nível), as condições e os efeitos de magia dele (nota 0062), o que os traços
+ * do bloco fazem nesta rolagem (`creatureTraitRoll`, nota 0093), mais a
+ * Vantagem/Desvantagem declarada.
  */
 export function creatureD20(
   base: { label: string; modifier: number },
@@ -159,6 +161,7 @@ export function creatureD20(
   roll: ConditionRoll,
   declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined } = {},
   spellEffects: readonly NamedEffects[] = [],
+  traits?: CreatureTraitRoll,
 ): CreatureD20 {
   const effects = ownRollConditions(state.conditions, roll);
   const spells = creatureRollEffects(spellEffects, roll);
@@ -168,14 +171,21 @@ export function creatureD20(
     ...spells.parts,
   ];
   const modifier = parts.reduce((sum, p) => sum + p.value, 0);
-  const advantage = [...[...effects.advantage, ...spells.advantage].map((s) => s.name), ...(declared.advantage ? ['Declarada na rolagem'] : [])];
-  const disadvantage = [...[...effects.disadvantage, ...spells.disadvantage].map((s) => s.name), ...(declared.disadvantage ? ['Declarada na rolagem'] : [])];
+  const advantage = [...[...effects.advantage, ...spells.advantage, ...(traits?.advantage ?? [])].map((s) => s.name), ...(declared.advantage ? ['Declarada na rolagem'] : [])];
+  const disadvantage = [...[...effects.disadvantage, ...spells.disadvantage, ...(traits?.disadvantage ?? [])].map((s) => s.name), ...(declared.disadvantage ? ['Declarada na rolagem'] : [])];
+  const rules = traits?.rules ?? [];
   const mode = advantage.length > 0 && disadvantage.length === 0 ? 'advantage' : disadvantage.length > 0 && advantage.length === 0 ? 'disadvantage' : 'normal';
   return {
-    input: { modifier, mode, ...(effects.autoFail.length > 0 ? { autoFail: effects.autoFail } : {}), ...(spells.bonusDice.length > 0 ? { bonusDice: spells.bonusDice } : {}) },
+    input: {
+      modifier,
+      mode,
+      ...(effects.autoFail.length > 0 ? { autoFail: effects.autoFail } : {}),
+      ...(spells.bonusDice.length > 0 ? { bonusDice: spells.bonusDice } : {}),
+      ...(rules.length > 0 ? { rules } : {}),
+    },
     parts,
     advantage,
     disadvantage,
-    reminders: effects.situational.map((s) => `${s.kind === 'advantage' ? 'Vantagem' : 'Desvantagem'} possível: ${s.source.name} (${s.note})`),
+    reminders: [...effects.situational.map((s) => `${s.kind === 'advantage' ? 'Vantagem' : 'Desvantagem'} possível: ${s.source.name} (${s.note})`), ...(traits?.reminders ?? [])],
   };
 }

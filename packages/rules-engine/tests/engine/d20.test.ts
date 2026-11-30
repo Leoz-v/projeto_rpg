@@ -247,6 +247,7 @@ describe('SRD curation (Phase 1.5, d20 rules)', () => {
     ]);
     expect(byId(srd.creatures, 'rakshasa').traits.find((t) => t.id === 'greater_magic_resistance')?.effects).toEqual([
       { type: 'd20_rule', rule: 'auto_success', target: 'save.all', when: { against: { source: 'magic' } } },
+      { type: 'attacks_against', mode: 'miss', when: { attackKind: 'spell' } },
     ]);
   });
 });

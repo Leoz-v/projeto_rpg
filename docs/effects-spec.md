@@ -46,11 +46,15 @@ Lista fechada. Um `when` é um objeto com **uma** destas chaves; para combinar, 
 | `{ "twoHanded": true }` | A arma é empunhada com as duas mãos, como ela permite: propriedade Two-Handed, ou Versatile usada com as duas mãos (Great Weapon Fighting). |
 | `{ "species": "dwarf" }` | A espécie do personagem é esta (id do compêndio). Ex.: Belt of Dwarvenkind, "if you aren't a dwarf", com `not`. Criaturas sem espécie (monstros) nunca satisfazem. |
 | `{ "hasCondition": "incapacitated" }` | A criatura está com a condição (ex.: "a aura fica inativa enquanto você está Incapacitado"). |
+| `{ "bloodied": true }` | A criatura está Sangrando: metade dos PV ou menos (Bloodied Frenzy; nota 0093). Sem PV conhecidos (a ficha estática), desconhecido. |
+| `{ "targetInjured": true }` | O alvo do ataque já perdeu PV, "doesn't have all its Hit Points" (Blood Frenzy). |
+| `{ "allyNearTarget": true }` | Um aliado de quem ataca (o mesmo lado da mesa), sem estar Incapacitado, a até 5 ft do alvo, pelo mapa (Pack Tactics). |
+| `{ "attackRange": "ranged" }` | O ataque é `melee` \| `ranged`, também num ataque de magia (Reflective Carapace). |
 | `{ "not": { … } }` | O predicado interno é falso. |
 | `{ "all": [ … ] }`              | Todos os predicados são verdadeiros. |
 | `{ "any": [ … ] }`              | Pelo menos um é verdadeiro. |
 
-**Predicados de contexto** (`attackKind`, `weaponProperty`, `weaponCategory`, `weaponId`, `twoHanded`, `against`) só têm valor durante uma rolagem concreta. Fora dela (ficha estática), o motor os trata como *desconhecidos*, com lógica de três valores: `all` é falso se algum for falso e desconhecido se algum for desconhecido; `any` é verdadeiro se algum for verdadeiro e desconhecido se algum for desconhecido; `not` de desconhecido é desconhecido. Um efeito de vantagem/desvantagem com `when` desconhecido aparece como lembrete (`situational`); bônus planos com `when` desconhecido não entram no total.
+**Predicados de contexto** (`attackKind`, `weaponProperty`, `weaponCategory`, `weaponId`, `twoHanded`, `against`, `targetInjured`, `allyNearTarget`, `attackRange`) só têm valor durante uma rolagem concreta; os do alvo, só quando o Host sabe (PV conhecidos, os dois tokens no mapa). Fora dela (ficha estática), o motor os trata como *desconhecidos*, com lógica de três valores: `all` é falso se algum for falso e desconhecido se algum for desconhecido; `any` é verdadeiro se algum for verdadeiro e desconhecido se algum for desconhecido; `not` de desconhecido é desconhecido. Um efeito de vantagem/desvantagem com `when` desconhecido aparece como lembrete (`situational`); bônus planos com `when` desconhecido não entram no total.
 
 ## 3. Tipos de efeito
 
@@ -414,7 +418,8 @@ Vantagem ou Desvantagem de quem ataca a criatura (nota 0062), ou nenhuma Vantage
 { "type": "attacks_against", "mode": "no_advantage", "when": { "not": { "hasCondition": "incapacitated" } } }
 ```
 
-- `mode`: `advantage` (Faerie Fire), `disadvantage` (Blur) ou `no_advantage` (Elusive): o ataque perde toda Vantagem, inclusive a declarada e a da ficha de quem ataca; as anuladas vão para o lembrete. A Desvantagem continua.
+- `mode`: `advantage` (Faerie Fire), `disadvantage` (Blur), `no_advantage` (Elusive): o ataque perde toda Vantagem, inclusive a declarada e a da ficha de quem ataca; as anuladas vão para o lembrete. A Desvantagem continua. Ou `miss` (Greater Magic Resistance; nota 0093): o ataque erra sozinho, mesmo com 20 natural, com a nota "Erra sozinho" no chat.
+- Num traço de monstro, `when` vale com o estado do monstro alvo (condições, Sangrando) e o ataque que chega (`attackKind`, `attackRange`): `{ "attackKind": "spell" }` só nos ataques de magia.
 - `from`: só vale para atacantes destes tipos de criatura. O tipo vem do bloco do monstro; um personagem é Humanoide. Sem o tipo (atacante fora do mapa ou sem bloco), vira lembrete.
 - `note`: ressalva do texto, publicada como lembrete no ataque. O efeito vale; quem ataca desfaz com a Vantagem ou a Desvantagem declarada.
 - Vale nos ataques com arma, de monstro e de magia contra o token.
@@ -617,6 +622,8 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 ### Efeitos num monstro
 
 Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against` e `reminder`. O resto fica com o mestre, com nota.
+
+Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 
 ## 4. Ordem de cálculo da ficha
 

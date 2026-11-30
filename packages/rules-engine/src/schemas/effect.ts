@@ -304,7 +304,8 @@ const D20BonusSchema = z.strictObject({
  */
 const AttacksAgainstSchema = z.strictObject({
   type: z.literal('attacks_against'),
-  mode: z.enum(['advantage', 'disadvantage', 'no_advantage']),
+  /** `miss`: o ataque erra sozinho (Greater Magic Resistance; nota 0093). */
+  mode: z.enum(['advantage', 'disadvantage', 'no_advantage', 'miss']),
   /** Só de atacantes destes tipos (Protection from Evil and Good). */
   from: z.array(CreatureTypeSchema).min(1).optional(),
   ...common,
