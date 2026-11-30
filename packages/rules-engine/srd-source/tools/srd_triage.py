@@ -19,13 +19,8 @@ GROUPS = [
     ("monsters", "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou).", [
         "monster_trait:reflective_carapace#magic_missile",
     ]),
-    ("monsters", "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067).", [
-        "monster_action:beguile", "monster_action:charm", "monster_action:divine_aid", "monster_action:dread_command",
-        "monster_action:etherealness", "monster_action:frightening_gaze", "monster_action:frightful_presence",
-        "monster_action:invisibility", "monster_action:illusory_appearance", "monster_action:magic_of_the_spider_queen",
-        "monster_action:misty_step", "monster_action:phantasms", "monster_action:read_thoughts", "monster_action:sleep",
-        "monster_action:slow", "monster_action:spiritual_weapon", "monster_action:unicorns_blessing",
-        "monster_action:hellfire_spellcasting", "monster_action:ice_wall", "monster_action:fog_cloud",
+    ("monsters", "Conjura duas magias de uma vez com uma só recarga (a conjuração por ação, nota 0096, conjura uma).", [
+        "monster_action:hellfire_spellcasting",
     ]),
     ("monsters", "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho.", [
         "monster_action:shimmering_shield", "monster_action:war_cry", "monster_action:psychic_drain",

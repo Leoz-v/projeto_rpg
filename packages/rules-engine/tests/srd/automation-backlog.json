@@ -1241,10 +1241,6 @@
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
-    "monster_action:beguile": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:blazing_light": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
@@ -1260,10 +1256,6 @@
     "monster_action:charging_horn": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:charm": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:chill": {
       "category": "structural",
@@ -1309,14 +1301,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "monster_action:divine_aid": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
-    "monster_action:dread_command": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:ethereal_jaunt": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -1325,25 +1309,9 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:etherealness": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:fiery_rays": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:fog_cloud": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
-    "monster_action:frightening_gaze": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
-    "monster_action:frightful_presence": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:glare": {
       "category": "structural",
@@ -1359,27 +1327,15 @@
     },
     "monster_action:hellfire_spellcasting": {
       "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
-    "monster_action:ice_wall": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
+      "reason": "Conjura duas magias de uma vez com uma só recarga (a conjuração por ação, nota 0096, conjura uma)."
     },
     "monster_action:ignited_illumination": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "monster_action:illusory_appearance": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:ink_cloud": {
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
-    "monster_action:invisibility": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:lash": {
       "category": "structural",
@@ -1389,10 +1345,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:magic_of_the_spider_queen": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:mind_invasion": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
@@ -1400,10 +1352,6 @@
     "monster_action:mind_jolt": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:misty_step": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:multiattack": {
       "category": "structural",
@@ -1437,10 +1385,6 @@
       "category": "areas",
       "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
-    "monster_action:phantasms": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:pounce": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
@@ -1464,10 +1408,6 @@
     "monster_action:rampage": {
       "category": "monsters",
       "reason": "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho."
-    },
-    "monster_action:read_thoughts": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:redirect_attack": {
       "category": "gm",
@@ -1497,21 +1437,9 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "monster_action:sleep": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
-    "monster_action:slow": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
-    },
     "monster_action:sonic_boom": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:spiritual_weapon": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:split": {
       "category": "summons",
@@ -1544,10 +1472,6 @@
     "monster_action:tree_stride": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "monster_action:unicorns_blessing": {
-      "category": "monsters",
-      "reason": "Ação que conjura uma magia do compêndio pelo bloco (a conjuração de monstro, nota 0067)."
     },
     "monster_action:vanish": {
       "category": "monsters",

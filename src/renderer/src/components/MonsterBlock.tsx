@@ -68,18 +68,20 @@ function MonsterSpells({ token, spells, onError }: { token: Token; spells: Monst
   return (
     <ul>
       {spells.map((s) => {
-        const limited = s.use ? { id: s.use.id, limit: { per: 'day', count: s.use.perDay } } : undefined;
+        // Pela ação que conjura (nota 0096), os usos são os dela.
+        const limited = s.action ? (s.action.limit ? { id: s.action.id, limit: s.action.limit } : undefined) : s.use ? { id: s.use.id, limit: { per: 'day', count: s.use.perDay } } : undefined;
         return (
-          <li key={s.spellId}>
+          <li key={`${s.action?.id ?? ''}:${s.spellId}`}>
             <button
               type="button"
               className="secondary small"
               disabled={limited !== undefined && availableMonsterUses(limited, token.uses) === 0}
-              onClick={() => void sendIntent({ kind: 'monster.cast', data: { tokenId: token.id, spellId: s.spellId } }).then(onError)}
+              onClick={() => void sendIntent({ kind: 'monster.cast', data: { tokenId: token.id, spellId: s.spellId, ...(s.action ? { actionId: s.action.id } : {}) } }).then(onError)}
             >
               Conjurar
             </button>{' '}
             <strong>{s.name}</strong>{' '}
+            {s.action && <span className="tag">{s.action.name}</span>}{' '}
             <span className="hint">
               {s.level === 0 ? 'truque' : `${s.level}º círculo`}
               {s.concentration && ' · Concentração'}

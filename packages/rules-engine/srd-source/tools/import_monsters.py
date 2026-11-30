@@ -299,6 +299,53 @@ def parse_spellcasting(who, entry, body):
     return action
 
 
+# Ações que conjuram uma magia do compêndio (nota 0096), com a ressalva em pt-BR. O Hellfire Spellcasting
+# (duas magias de uma vez) fica pendente.
+CAST_ACTIONS = {
+    "Beguile": None, "Charm": None, "Divine Aid": None, "Dread Command": None, "Etherealness": None,
+    "Frightening Gaze": None, "Frightful Presence": None, "Invisibility": "Só em si mesmo",
+    "Illusory Appearance": "Dura 24 horas", "Magic of the Spider Queen": None, "Misty Step": None,
+    "Phantasms": "Acaba se começar ou terminar o turno na Luz Plena", "Read Thoughts": None, "Sleep": None,
+    "Slow": None, "Spiritual Weapon": None, "Unicorn's Blessing": "Em outra criatura, pelo toque do chifre",
+    "Ice Wall": None, "Fog Cloud": None,
+}
+CHARM_NOTES = {"charm_person": "Dura 24 horas; o dano da Mordida do vampiro não encerra a magia, e o alvo não sabe que foi Enfeitiçado"}
+cast_actions_seen = set()
+
+
+def parse_casts(who, body):
+    """A magia (ou as magias, à escolha) que a ação conjura, com o atributo e a CD publicados."""
+    flat = " ".join(body.split())
+    m = re.search(r"\b(?:casts|uses Spellcasting to cast) (?:the )?(.+?)(?: spell)?(?: on (?:itself|that creature))?(?:, (?:requiring|using)|\. |$)", flat)
+    if not m:
+        problems.append(f"{who}: magia da ação não reconhecida")
+        return None
+    spells = []
+    for raw in split_list(m.group(1).replace(", or ", ", ").replace(" or ", ", "), conj=False):
+        nm = re.match(r"(?:the )?(.+?)(?: \(level (\d) version\))?$", raw.strip())
+        sid = SPELLS.get(nm.group(1).strip().lower())
+        if not sid:
+            problems.append(f"{who}: magia desconhecida '{nm.group(1)}'")
+            continue
+        spells.append({"spellId": sid, **({"level": int(nm.group(2))} if nm.group(2) else {})})
+    if not spells:
+        return None
+    casts = {"spells": spells}
+    ab = re.search(r"using (\w+) as the spellcasting ability", flat)
+    if ab:
+        if ab.group(1) not in ABILITY_NAMES:
+            problems.append(f"{who}: atributo de conjuração desconhecido")
+            return None
+        casts["ability"] = ABILITY_NAMES[ab.group(1)]
+    elif "same spellcasting ability as Spellcasting" not in flat and "uses Spellcasting" not in flat:
+        problems.append(f"{who}: ação que conjura sem atributo")
+        return None
+    dc = re.search(r"spell save DC (\d+)", flat)
+    if dc:
+        casts["dc"] = int(dc.group(1))
+    return casts
+
+
 def has_spell(actions, name):
     sid = SPELLS.get(re.sub(r" \(.*", "", name).lower())
     level = re.search(r"level (\d)", name)
@@ -818,6 +865,15 @@ for n, h in enumerate(starts):
             continue
         entry = {**base, "activation": SECTIONS[e["section"]], "description": description}
         action = parse_action(f"{who} / {e['name']}", entry, description)
+        cast_name = e["name"].split(" (")[0]
+        if cast_name in CAST_ACTIONS and action["kind"] == "text":
+            casts = parse_casts(f"{who} / {e['name']}", description)
+            if casts:
+                note = CAST_ACTIONS[cast_name] or next((CHARM_NOTES[x["spellId"]] for x in casts["spells"] if x["spellId"] in CHARM_NOTES), None)
+                if note:
+                    casts["note"] = note
+                action["casts"] = casts
+            cast_actions_seen.add(cast_name)
         reaction = REACTIONS.get(e["name"].split(" (")[0])
         if reaction and action["kind"] == "text":
             build, evidence = reaction
@@ -867,6 +923,9 @@ for c in creatures:
         kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
 print("criaturas:", len(creatures), "ações por tipo:", kinds)
 print("linhas descartadas (títulos de seção entre blocos):", len(dropped))
+for name in CAST_ACTIONS:
+    if name not in cast_actions_seen:
+        problems.append(f"ação que conjura sem ação no compêndio: {name}")
 for name in REACTIONS:
     if name not in reactions_curated:
         problems.append(f"curadoria de reação sem ação no compêndio: {name}")

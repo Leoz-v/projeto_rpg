@@ -208,7 +208,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('attack.resolve'),
     data: z.strictObject({ pendingId: UuidSchema, inspiration: z.strictObject({ selfId: IdSchema.optional() }).optional() }),
   }),
-  z.strictObject({ kind: z.literal('monster.cast'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema }) }),
+  /** Conjura uma magia do bloco (nota 0067); `actionId`: pela ação que a conjura (Frightful Presence; nota 0096). */
+  z.strictObject({ kind: z.literal('monster.cast'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional() }) }),
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
