@@ -839,19 +839,26 @@ const TurnStartRollSchema = z.strictObject({
 export type TurnStartRoll = z.infer<typeof TurnStartRollSchema>;
 
 /**
- * Aura de monstro (3.47, nota 0100), numa Emanação de `radius` ft:
- * `owner_turn_end`, o dano em quem está dentro no fim do turno do dono (Fire
- * Aura); `turn_start`, a salvaguarda de quem começa o turno dentro, com as
- * condições na falha até o início do próximo turno dele (Fear Aura, Stench).
+ * Aura de monstro (3.47, notas 0100 e 0101), numa Emanação de `radius` ft:
+ * `owner_turn_end`, o dano (ou a salvaguarda) em quem está dentro no fim do
+ * turno do dono (Fire Aura, Mucus Cloud); `turn_start`, a salvaguarda de quem
+ * começa o turno dentro, com as condições na falha até o início do próximo
+ * turno dele (Fear Aura, Stench); `owner_death`, a salvaguarda contra o dano
+ * quando o dono morre (Death Burst); `passive`, os `effects` nos aliados do
+ * dono dentro dela (Aura of Authority).
  */
 const AuraSchema = z
   .strictObject({
     type: z.literal('aura'),
     radius: FeetSchema.positive(),
-    on: z.enum(['owner_turn_end', 'turn_start']),
+    on: z.enum(['owner_turn_end', 'turn_start', 'owner_death', 'passive']),
     damage: z.array(DamageSchema).min(1).max(3).optional(),
     save: z.strictObject({ ability: AbilitySchema, dc: z.int().min(1).max(30) }).optional(),
+    /** Na salvaguarda com dano: metade no sucesso (o padrão é nada). */
+    onSuccess: z.enum(['half', 'none']).optional(),
     conditions: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).max(3).optional(),
+    /** Na `passive`: os efeitos nos aliados dentro (e no próprio dono). */
+    effects: z.array(OnDamageEffectSchema).min(1).max(5).optional(),
     /** No sucesso, imune a esta aura deste monstro (24 horas: o resto da sessão). */
     immuneOnSuccess: z.literal(true).optional(),
     /** Só os inimigos do dono (o outro lado da mesa). */
@@ -860,9 +867,12 @@ const AuraSchema = z
     notWhileIncapacitated: z.literal(true).optional(),
     ...common,
   })
-  .refine((a) => (a.on === 'owner_turn_end') === (a.damage !== undefined), { message: 'dano só (e sempre) no fim do turno do dono' })
-  .refine((a) => (a.on === 'turn_start') === (a.save !== undefined), { message: 'salvaguarda só (e sempre) no início do turno de quem está dentro' })
-  .refine((a) => a.save !== undefined || (a.conditions === undefined && a.immuneOnSuccess === undefined), { message: 'condições e imunidade só com salvaguarda' });
+  .refine((a) => a.on !== 'turn_start' || a.save !== undefined, { message: 'no início do turno de quem está dentro, a salvaguarda' })
+  .refine((a) => a.on !== 'owner_turn_end' || a.damage !== undefined || a.save !== undefined, { message: 'no fim do turno do dono, dano ou salvaguarda' })
+  .refine((a) => a.on !== 'owner_death' || (a.save !== undefined && a.damage !== undefined), { message: 'ao morrer, salvaguarda e dano' })
+  .refine((a) => (a.on === 'passive') === (a.effects !== undefined), { message: 'effects só (e sempre) na aura passiva' })
+  .refine((a) => a.on !== 'passive' || (a.save === undefined && a.damage === undefined), { message: 'a aura passiva não rola' })
+  .refine((a) => a.save !== undefined || (a.conditions === undefined && a.immuneOnSuccess === undefined && a.onSuccess === undefined), { message: 'condições, imunidade e sucesso só com salvaguarda' });
 export type Aura = z.infer<typeof AuraSchema>;
 
 const EffectUnionSchema = z.discriminatedUnion('type', [

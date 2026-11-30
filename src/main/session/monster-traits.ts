@@ -1,6 +1,7 @@
 import { type AttacksAgainst, type ConditionRoll, type CreatureTraitRoll, creatureTraitAttacksAgainst, type NamedEffects, creatureTraitRoll, creatureTraits, isBloodied, type PredicateContext, type RollAgainst } from 'rules-engine';
 import type { Token } from '../../shared/protocol';
 import type { SessionContext } from './context';
+import { alliedAuraEffects } from './monster-auras';
 
 /**
  * Traços do bloco nas rolagens do Host (nota 0093): Magic Resistance, Pack
@@ -61,7 +62,8 @@ export function monsterTraitRoll(
   roll: ConditionRoll,
   options: { against?: RollAgainst | undefined; attack?: IncomingAttack | undefined; target?: Token | undefined } = {},
 ): CreatureTraitRoll | undefined {
-  const traits = traitsOf(ctx, token);
+  // Os traços do monstro e as auras passivas dos aliados que o alcançam (Aura of Authority; nota 0101).
+  const traits = [...traitsOf(ctx, token), ...alliedAuraEffects(ctx, token)];
   if (traits.length === 0) return undefined;
   const { target, attack, against } = options;
   const context: PredicateContext = {

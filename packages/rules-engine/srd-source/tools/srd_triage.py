@@ -25,10 +25,8 @@ GROUPS = [
     # --- Áreas ------------------------------------------------------------------------------------
     ("areas", "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host.", [
         "monster_action:create_whirlwind", "monster_action:darkness_aura", "monster_action:deathly_teleport",
-        "monster_action:ink_cloud", "monster_action:paralyzing_breath", "monster_action:petrifying_breath",
-        "monster_action:petrifying_gaze", "monster_action:world_shaking_movement", "monster_action:roar",
-        "monster_trait:death_burst", "monster_trait:death_throes", "monster_trait:mucus_cloud",
-        "monster_trait:aura_of_authority", "monster_trait:aberrant_ground",
+        "monster_action:ink_cloud", "monster_action:world_shaking_movement", "monster_action:roar",
+        "monster_trait:aberrant_ground",
         "item:horn_of_blasting", "item:mace_of_terror", "item:necklace_of_fireballs", "item:pipes_of_haunting",
         "item:robe_of_scintillating_colors", "item:rod_of_rulership", "item:wind_fan", "item:javelin_of_lightning",
         "item:ring_of_shooting_stars#spheres", "item:eversmoking_bottle", "item:gem_of_brightness",

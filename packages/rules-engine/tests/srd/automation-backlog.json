@@ -1373,17 +1373,17 @@
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
-    "monster_action:paralyzing_breath": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+    "monster_action:paralyzing_breath#second_failure": {
+      "category": "gm",
+      "reason": "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica."
     },
-    "monster_action:petrifying_breath": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+    "monster_action:petrifying_breath#second_failure": {
+      "category": "gm",
+      "reason": "A segunda falha (Petrificado) e a repetição da salvaguarda: o mestre aplica."
     },
-    "monster_action:petrifying_gaze": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+    "monster_action:petrifying_gaze#second_failure": {
+      "category": "gm",
+      "reason": "A segunda falha (Petrificado), a repetição e o reflexo no Cone: o mestre aplica."
     },
     "monster_action:pounce": {
       "category": "structural",
@@ -1493,10 +1493,6 @@
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
-    "monster_trait:aura_of_authority": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
     "monster_trait:beast_of_burden": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
@@ -1520,14 +1516,6 @@
     "monster_trait:coven_magic": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "monster_trait:death_burst": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
-    },
-    "monster_trait:death_throes": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
     },
     "monster_trait:demonic_restoration": {
       "category": "gm",
@@ -1649,9 +1637,9 @@
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
-    "monster_trait:mucus_cloud": {
-      "category": "areas",
-      "reason": "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host."
+    "monster_trait:mucus_cloud#curse": {
+      "category": "gm",
+      "reason": "A maldição do muco (respira água, não recupera PV fora dela): o mestre aplica."
     },
     "monster_trait:multiple_heads": {
       "category": "gm",

@@ -703,6 +703,15 @@ Só em traço de monstro (nota 0100): uma Emanação de `radius` ft em volta do 
 - `on: "turn_start"`: no início do turno de uma criatura na Emanação, o Host rola a salvaguarda (`save`); na falha, as `conditions` até o início do próximo turno dela, com `by` e `fromSave`. Fear Aura, Stench, Gibbering, Vile Appearance.
 - `immuneOnSuccess`: quem já salvou contra esta aura deste monstro não rola mais (as 24 horas valem pela sessão: o Host procura o sucesso no chat). `enemiesOnly`: só o outro lado da mesa. `notWhileIncapacitated`: inativa com o dono Incapacitado.
 - `note`: o que fica com a mesa (a tabela do 1d8 do Gibbering, só na falha; "só Bestas e Humanoides"; "só as que ele escolher", descartando as outras propostas).
+- Desde a nota 0101:
+  - `on: "owner_turn_end"` também aceita `save` sem dano (Mucus Cloud).
+  - `on: "owner_death"`: quando o dono morre (por proposta ou pelo `hp.change` do mestre), a salvaguarda contra o `damage` de quem está dentro, com `onSuccess` (`half` no Death Burst e no Death Throes).
+  - `on: "passive"`: os `effects` (os da seção "Efeitos num monstro": `advantage`, `disadvantage`, `flat_bonus`, `reminder`) valem nas rolagens do dono e dos aliados dele (o mesmo lado da mesa) dentro da Emanação (Aura of Authority).
+
+```json
+{ "type": "aura", "radius": 5, "on": "owner_death", "save": { "ability": "dex", "dc": 11 }, "damage": [{ "dice": "2d6", "type": "fire" }], "onSuccess": "half" }
+{ "type": "aura", "radius": 10, "on": "passive", "notWhileIncapacitated": true, "effects": [{ "type": "advantage", "target": "attack.all" }, { "type": "advantage", "target": "save.all" }] }
+```
 
 ### Efeitos numa arma
 
