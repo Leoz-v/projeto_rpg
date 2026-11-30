@@ -22,10 +22,6 @@ GROUPS = [
     ("monsters", "Conjura duas magias de uma vez com uma só recarga (a conjuração por ação, nota 0096, conjura uma).", [
         "monster_action:hellfire_spellcasting",
     ]),
-    ("monsters", "Ação com efeito direto: PV temporários, condição, cura ou uma ação encadeada depois de um gatilho.", [
-        "monster_action:shimmering_shield", "monster_action:war_cry", "monster_action:psychic_drain",
-        "monster_action:swallow", "monster_action:vanish", "monster_action:rampage",
-    ]),
     # --- Áreas ------------------------------------------------------------------------------------
     ("areas", "Área de efeito (cone, emanação, cilindro): depende do gabarito no mapa e dos alvos propostos pelo Host.", [
         "monster_action:create_whirlwind", "monster_action:darkness_aura", "monster_action:deathly_teleport",

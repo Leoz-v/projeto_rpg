@@ -798,7 +798,7 @@ export type ZeroHpSave = z.infer<typeof ZeroHpSaveSchema>;
  * uma união curta, porque a de todos os efeitos repetida aqui fica longa
  * demais para o compilador escrever nas declarações do protocolo (TS7056).
  */
-const OnDamageEffectSchema = z.discriminatedUnion('type', [FlatBonusSchema, AdvantageSchema, DisadvantageSchema, ReminderSchema]);
+export const OnDamageEffectSchema = z.discriminatedUnion('type', [FlatBonusSchema, AdvantageSchema, DisadvantageSchema, ReminderSchema]);
 
 /** Ao sofrer dano de um dos tipos, os efeitos valem até o fim do próximo turno (Aversion to Fire). */
 const OnDamageSchema = z.strictObject({

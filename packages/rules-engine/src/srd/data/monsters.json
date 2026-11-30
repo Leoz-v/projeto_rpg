@@ -207,7 +207,16 @@
         "name": "Psychic Drain",
         "activation": "legendary",
         "description": "If the aboleth has at least one creature Charmed or Grappled, it uses Consume Memories and regains 5 (1d10) Hit Points.",
-        "kind": "text"
+        "kind": "text",
+        "boost": {
+          "target": "other",
+          "range": 30,
+          "selfHeal": "1d10",
+          "then": {
+            "actionId": "consume_memories"
+          },
+          "note": "Só com alguma criatura Enfeitiçada ou Agarrada pelo aboleth"
+        }
       }
     ]
   },
@@ -2213,7 +2222,25 @@
         "onFailConditions": [
           "blinded",
           "restrained"
-        ]
+        ],
+        "swallow": {
+          "maxSize": "large",
+          "capacity": 1,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "6d6",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_start"
+          },
+          "note": "Se sofrer 30 de dano ou mais num turno de quem engoliu: salvaguarda de CON CD 14 no fim do turno, ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo"
+        }
       }
     ]
   },
@@ -11973,7 +12000,19 @@
         },
         "activation": "bonus_action",
         "description": "The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on attack rolls until the start of the giant's next turn.",
-        "kind": "text"
+        "kind": "text",
+        "boost": {
+          "target": "self_or_other",
+          "tempHp": "2d10+5",
+          "effects": [
+            {
+              "type": "advantage",
+              "target": "attack.all"
+            }
+          ],
+          "until": "turn_start",
+          "note": "Em quem pode ver ou ouvir o gigante"
+        }
       }
     ]
   },
@@ -13363,7 +13402,14 @@
         },
         "activation": "bonus_action",
         "description": "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack.",
-        "kind": "text"
+        "kind": "text",
+        "boost": {
+          "target": "other",
+          "then": {
+            "actionId": "rend"
+          },
+          "note": "Logo depois de causar dano a quem já estava Sangrando; antes, move até metade do deslocamento"
+        }
       }
     ]
   },
@@ -18913,7 +18959,24 @@
         "onSuccess": "none",
         "onFailConditions": [
           "restrained"
-        ]
+        ],
+        "swallow": {
+          "maxSize": "large",
+          "capacity": 4,
+          "conditions": [
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "7d6",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_start"
+          },
+          "note": "Se sofrer 50 de dano ou mais num turno de quem engoliu: salvaguarda de CON CD 25 no fim do turno, ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo"
+        }
       },
       {
         "id": "storm_bolt",
@@ -24526,7 +24589,25 @@
         "onFailConditions": [
           "blinded",
           "restrained"
-        ]
+        ],
+        "swallow": {
+          "maxSize": "large",
+          "capacity": 3,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "5d6",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_start"
+          },
+          "note": "Se sofrer 30 de dano ou mais num turno de quem engoliu: salvaguarda de CON CD 21 no fim do turno, ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo"
+        }
       }
     ]
   },
@@ -25769,7 +25850,29 @@
         "onFailConditions": [
           "blinded",
           "restrained"
-        ]
+        ],
+        "swallow": {
+          "maxSize": "large",
+          "capacity": 2,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "3d6",
+                "type": "acid"
+              },
+              {
+                "dice": "3d6",
+                "type": "fire"
+              }
+            ],
+            "at": "turn_start"
+          },
+          "note": "Se sofrer 30 de dano ou mais num turno de quem engoliu: salvaguarda de CON CD 15 no fim do turno, ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo"
+        }
       }
     ]
   },
@@ -30794,7 +30897,25 @@
         "onFailConditions": [
           "blinded",
           "restrained"
-        ]
+        ],
+        "swallow": {
+          "maxSize": "large",
+          "capacity": 6,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "16d6",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_start"
+          },
+          "note": "Se sofrer 60 de dano ou mais num turno de quem engoliu: salvaguarda de CON CD 20 no fim do turno, ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo"
+        }
       },
       {
         "id": "onslaught",
@@ -31627,6 +31748,19 @@
         "activation": "legendary",
         "description": "The unicorn targets itself or one creature it can see within 60 feet of itself. The target gains 10 (3d6) Temporary Hit Points, and its AC increases by 2 until the end of the unicorn's next turn.\nThe unicorn can't take this action again until the start of its next turn.",
         "kind": "text",
+        "boost": {
+          "target": "self_or_other",
+          "range": 60,
+          "tempHp": "3d6",
+          "effects": [
+            {
+              "type": "flat_bonus",
+              "target": "ac",
+              "value": 2
+            }
+          ],
+          "until": "turn_end"
+        },
         "limit": {
           "per": "turn",
           "count": 1
@@ -34535,7 +34669,14 @@
         "name": "Vanish",
         "activation": "bonus_action",
         "description": "The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life.",
-        "kind": "text"
+        "kind": "text",
+        "boost": {
+          "target": "self",
+          "conditions": [
+            "invisible"
+          ],
+          "note": "Acaba ao atacar, ao usar Consume Life ou com o fim da Concentração (o mestre tira)"
+        }
       }
     ]
   },
@@ -38104,7 +38245,25 @@
         "name": "Swallow",
         "activation": "action",
         "description": "The frog swallows a Small or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the frog. While swallowing the target, the frog can't use Bite, and if the frog dies, the swallowed target is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition.\nAt the end of the frog's next turn, the swallowed target takes 5 (2d4) Acid damage. If that damage doesn't kill it, the frog disgorges it, causing it to exit Prone.",
-        "kind": "text"
+        "kind": "text",
+        "swallow": {
+          "maxSize": "small",
+          "capacity": 1,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "2d4",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_end"
+          },
+          "note": "Só no fim do próximo turno do sapo; se o dano não matar, o sapo cospe o alvo (o mestre tira as condições)"
+        }
       }
     ]
   },
@@ -38236,7 +38395,14 @@
         },
         "activation": "bonus_action",
         "description": "Immediately after dealing damage to a creature that was already Bloodied, the hyena can move up to half its Speed, and it makes one Bite attack.",
-        "kind": "text"
+        "kind": "text",
+        "boost": {
+          "target": "other",
+          "then": {
+            "actionId": "bite"
+          },
+          "note": "Logo depois de causar dano a quem já estava Sangrando; antes, move até metade do deslocamento"
+        }
       }
     ]
   },
@@ -39035,7 +39201,25 @@
         "name": "Swallow",
         "activation": "action",
         "description": "The toad swallows a Medium or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the toad. In addition, the target takes 10 (3d6) Acid damage at the end of each of the toad's turns. The toad can have only one target swallowed at a time, and it can't use Bite while it has a swallowed target. If the toad dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition.",
-        "kind": "text"
+        "kind": "text",
+        "swallow": {
+          "maxSize": "medium",
+          "capacity": 1,
+          "conditions": [
+            "blinded",
+            "restrained"
+          ],
+          "digest": {
+            "damage": [
+              {
+                "dice": "3d6",
+                "type": "acid"
+              }
+            ],
+            "at": "turn_end"
+          },
+          "note": "Morto o monstro, o engolido sai pelo corpo, Caído"
+        }
       }
     ]
   },

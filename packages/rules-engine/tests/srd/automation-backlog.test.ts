@@ -66,9 +66,9 @@ const traitKeys = new Set(
 const traitsWithEffects = new Set(
   srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length > 0).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
 );
-// As reações estruturadas (nota 0095) e as ações que conjuram (nota 0096) já são resolvidas: saem do backlog, menos as partes pendentes (`#counterspell`).
+// As reações estruturadas (nota 0095), as ações que conjuram (nota 0096) e os efeitos diretos (nota 0097) já são resolvidos: saem do backlog, menos as partes pendentes (`#counterspell`).
 const actionKeys = new Set(
-  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && !a.reaction && !a.casts).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
+  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && !a.reaction && !a.casts && !a.boost && !a.swallow).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
 );
 const reactions = new Set(
   srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && a.reaction !== undefined).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),

@@ -91,7 +91,7 @@ export function imposeConditions(
   ledger: ConditionLedger,
   target: Token,
   conditions: readonly Condition[],
-  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined; by?: string },
+  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined; by?: string; swallowed?: true },
   source: string,
 ): { ops: PatchOp[]; notes: string[] } {
   const holder = ledger.holder(target);
@@ -109,7 +109,7 @@ export function imposeConditions(
       notes.push(`Já estava ${CONDITION_NAME[condition]}`);
       continue;
     }
-    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}), ...(timing.fromSave !== undefined ? { fromSave: timing.fromSave } : {}), ...(timing.by !== undefined ? { by: timing.by } : {}) }] };
+    state = { ...state, active: [...state.active, { condition, ...(timing.until ? { until: timing.until } : {}), ...(timing.spell ? { spell: timing.spell } : {}), ...(timing.with ? { with: timing.with } : {}), ...(timing.endsOnDamage ? { endsOnDamage: timing.endsOnDamage } : {}), ...(timing.fromSave !== undefined ? { fromSave: timing.fromSave } : {}), ...(timing.by !== undefined ? { by: timing.by } : {}), ...(timing.swallowed ? { swallowed: true as const } : {}) }] };
     added.push(condition);
     notes.push(CONDITION_NAME[condition]);
   }

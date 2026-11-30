@@ -391,6 +391,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    * `tokenId` na entrada `entryId` (um `attack_roll` que acertou, uma
    * `save_roll` com o alvo `targetTokenId`, ou uma `d20_roll`).
    */
+  /** Efeito direto de uma ação de texto do bloco (nota 0097): War Cry, Shimmering Shield, Swallow sem salvaguarda; `targetTokenId` é o alvo escolhido no mapa (sem ele, o próprio monstro). */
+  z.strictObject({ kind: z.literal('monster.act'), data: z.strictObject({ tokenId: UuidSchema, actionId: IdSchema, targetTokenId: UuidSchema.optional() }) }),
   z.strictObject({ kind: z.literal('monster.react'), data: z.strictObject({ tokenId: UuidSchema, actionId: IdSchema, entryId: UuidSchema, targetTokenId: UuidSchema.optional() }) }),
   /** Uso ao cair a 0 PV (nota 0089): com `featureId`, usa essa opção; sem, não usa. */
   z.strictObject({ kind: z.literal('zero_hp.resolve'), data: z.strictObject({ pendingId: UuidSchema, featureId: IdSchema.optional() }) }),

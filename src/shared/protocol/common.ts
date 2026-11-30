@@ -58,7 +58,7 @@ export function sameCaster(a: SpellLink, b: SpellLink): boolean {
 
 export const ConditionStateSchema = z.strictObject({
   active: z
-    .array(z.strictObject({ condition: TableConditionSchema, until: TurnExpirySchema.optional(), spell: ConditionSpellSchema.optional(), /** Sai junto com esta (Impedido enquanto Agarrado; nota 0065). */ with: TableConditionSchema.optional(), /** Acaba se o alvo sofrer dano, menos o do uso `entryId` (Turn Undead; nota 0082). */ endsOnDamage: z.strictObject({ entryId: UuidSchema }).optional(), /** Posta pela falha na salvaguarda `save_roll` desta entrada, para desfazer se ela virar sucesso (nota 0091). */ fromSave: UuidSchema.optional(), /** Quem impôs, por uma ação de monstro (quem agarra; nota 0094). */ by: UuidSchema.optional() }))
+    .array(z.strictObject({ condition: TableConditionSchema, until: TurnExpirySchema.optional(), spell: ConditionSpellSchema.optional(), /** Sai junto com esta (Impedido enquanto Agarrado; nota 0065). */ with: TableConditionSchema.optional(), /** Acaba se o alvo sofrer dano, menos o do uso `entryId` (Turn Undead; nota 0082). */ endsOnDamage: z.strictObject({ entryId: UuidSchema }).optional(), /** Posta pela falha na salvaguarda `save_roll` desta entrada, para desfazer se ela virar sucesso (nota 0091). */ fromSave: UuidSchema.optional(), /** Quem impôs, por uma ação de monstro (quem agarra; nota 0094). */ by: UuidSchema.optional(), /** Engolido por `by` (nota 0097): o dano da digestão no turno dele. */ swallowed: z.literal(true).optional() }))
     .max(TableConditionSchema.options.length)
     .refine((list) => new Set(list.map((c) => c.condition)).size === list.length, { message: 'condição repetida' }),
   exhaustion: z.int().min(0).max(MAX_EXHAUSTION_LEVEL),

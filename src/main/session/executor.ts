@@ -29,6 +29,7 @@ import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
 import { reactToRoll } from './roll-reactions';
 import { monsterReact } from './monster-reactions';
+import { monsterAct } from './monster-actions';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -381,6 +382,8 @@ export class HostSession extends SessionContext {
         return reactToRoll(this, playerId, role, intent.data);
       case 'monster.react':
         return monsterReact(this, playerId, role, intent.data);
+      case 'monster.act':
+        return monsterAct(this, playerId, role, intent.data);
       case 'hp.change':
         return changeHp(this, playerId, role, intent.data);
       case 'condition.add':

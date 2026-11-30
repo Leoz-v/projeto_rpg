@@ -150,3 +150,32 @@ export function MonsterReactionBody({ entry, header }: { entry: Extract<ChatEntr
     </li>
   );
 }
+
+/** Efeito direto de uma ação de monstro (nota 0097): War Cry, Shimmering Shield, Swallow. */
+export function MonsterActionBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'monster_action' }>; header: ReactNode }) {
+  return (
+    <li className="entry roll">
+      {header}
+      <p>
+        <span className="roll-label">{entry.actionName}</span> · {entry.monsterName}
+        {entry.target ? ` → ${entry.target.name}` : ''}
+      </p>
+      {entry.tempHp && (
+        <p className="roll-result">
+          <code>{entry.tempHp.dice}</code>
+          {entry.tempHp.rolls.map((r, i) => (
+            <span key={i} className="die">
+              {r.value}
+            </span>
+          ))}
+          <span className="total">= {entry.tempHp.total} PV temporários</span>
+        </p>
+      )}
+      {entry.notes.map((n, i) => (
+        <p key={i} className="hint">
+          {n}
+        </p>
+      ))}
+    </li>
+  );
+}

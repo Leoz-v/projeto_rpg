@@ -1,9 +1,9 @@
-import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
 import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
 import { damageEndsConditions } from './conditions';
-import { imposeFromAction } from './spell-effects';
+import { ConditionLedger, imposeFromAction } from './spell-effects';
 import { addPendingSave } from './legendary';
 import { canInspire, inspirableHolder, pendingAttack, pendingInspiration } from './inspiration';
 import { useRiderOption } from './features';
@@ -16,6 +16,7 @@ import { pendingDamage, proposalOp } from './proposals';
 import { withTimedResistance } from './damage-reactions';
 import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
 import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
+import { checkSwallow, swallowOne } from './monster-actions';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -674,6 +675,8 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
 export function forceSave(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'save.force'>): PatchOp[] {
   let actorName: string;
   let onFail: { imposes: ImposedConditions[]; actor: Token } | undefined;
+  /** Na falha, engole (Swallow; nota 0097). */
+  let swallowing: { swallow: Swallow; actor: Token } | undefined;
   let useOps: PatchOp[] = [];
   let effect: SaveEffect;
   if ('tokenId' in data.source) {
@@ -683,6 +686,10 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
     if (action?.kind !== 'save') throw violation('Ação de salvaguarda não encontrada no bloco do monstro');
     actorName = token.name;
+    if (action.swallow) {
+      checkSwallow(ctx, token, action.swallow, data.targetTokenIds.map((id) => ctx.token(id)));
+      swallowing = { swallow: action.swallow, actor: token };
+    }
     useOps = spendMonsterUse(ctx, token, action.id);
     if (action.imposes.length > 0) onFail = { imposes: action.imposes, actor: token };
     effect = { name: action.name, ability: action.ability, dc: action.dc, damage: action.damage, onSuccess: action.onSuccess, conditions: action.onFailConditions };
@@ -694,6 +701,7 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
   const against: RollAgainst | undefined = data.against ?? (effect.conditions[0] ? { condition: effect.conditions[0] } : undefined);
   const imposing = onFail;
+  const engulfing = swallowing;
   const saves = rollSaves(ctx, playerId, {
     actorName,
     effect,
@@ -703,6 +711,9 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     // Na falha, as condições do bloco entram direto (nota 0065).
     ...(imposing && 'tokenId' in data.source ? { pending: { impose: { actorTokenId: data.source.tokenId, actionId: data.source.actionId } } } : {}),
     ...(imposing ? { impose: (target: Token, entryId: string) => imposeFromAction(ctx, playerId, imposing.imposes, imposing.actor, target, `${effect.name} (${actorName})`, entryId) } : {}),
+    ...(engulfing
+      ? { impose: (target: Token, entryId: string) => swallowOne(ctx, playerId, new ConditionLedger(ctx), engulfing.actor, effect.name, engulfing.swallow, target, entryId) }
+      : {}),
   });
   return [...saves.ops, ...useOps];
 }

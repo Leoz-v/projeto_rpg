@@ -346,6 +346,57 @@ def parse_casts(who, body):
     return casts
 
 
+# Efeitos diretos de uma ação (nota 0097): o Host aplica no alvo escolhido no mapa. Valor: (montagem pelo texto, texto de apoio).
+BOOSTS = {
+    "War Cry": (lambda m: {"target": "self_or_other", "tempHp": "2d10+5", "effects": [{"type": "advantage", "target": "attack.all"}], "until": "turn_start",
+                           "note": "Em quem pode ver ou ouvir o gigante"},
+                r"^The [\w -]+ or one creature of its choice that can see or hear it gains 16 \(2d10 \+ 5\) Temporary Hit Points and has Advantage on attack rolls until the start of the [\w -]+'s next turn\.$"),
+    "Shimmering Shield": (lambda m: {"target": "self_or_other", "range": 60, "tempHp": "3d6", "effects": [{"type": "flat_bonus", "target": "ac", "value": 2}], "until": "turn_end"},
+                          r"^The [\w -]+ targets itself or one creature it can see within 60 feet of itself\. The target gains 10 \(3d6\) Temporary Hit Points, and its AC increases by 2 until the end of the [\w -]+'s next turn\."),
+    "Vanish": (lambda m: {"target": "self", "conditions": ["invisible"], "note": "Acaba ao atacar, ao usar Consume Life ou com o fim da Concentração (o mestre tira)"},
+               r"^The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect"),
+    "Psychic Drain": (lambda m: {"target": "other", "range": 30, "selfHeal": "1d10", "then": {"actionId": "consume_memories"},
+                                 "note": "Só com alguma criatura Enfeitiçada ou Agarrada pelo aboleth"},
+                      r"^If the aboleth has at least one creature Charmed or Grappled, it uses Consume Memories and regains 5 \(1d10\) Hit Points\.$"),
+    "Rampage": (lambda m: {"target": "other", "then": {"actionId": m.group(1).lower()},
+                           "note": "Logo depois de causar dano a quem já estava Sangrando; antes, move até metade do deslocamento"},
+                r"^Immediately after dealing damage to a creature that (?:is|was) already Bloodied, the [\w -]+ (?:can )?moves? up to half its Speed, and it makes one (Rend|Bite) attack\.$"),
+}
+boosts_seen = set()
+NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def parse_swallow(who, body):
+    """Engolir (nota 0097): o tamanho, quantos de uma vez, as condições, o dano por turno e a regurgitação."""
+    flat = " ".join(body.split())
+    size = re.search(r"(Tiny|Small|Medium|Large|Huge) or smaller", flat)
+    conds = re.search(r"ha(?:s|ve) the (Blinded and Restrained|Restrained) conditions?", flat)
+    digest = re.search(r"takes \d+ \((\d+d\d+(?: \+ \d+)?)\) (\w+) damage(?: plus \d+ \((\d+d\d+)\) (\w+) damage)? at the (start|end) of (?:each of )?(?:the [\w -]+'s|its)", flat, re.I)
+    frog = re.search(r"At the end of the [\w -]+'s next turn, the swallowed target takes \d+ \((\d+d\d+)\) (\w+) damage", flat)
+    if not size or not conds or not (digest or frog):
+        problems.append(f"{who}: Swallow não reconhecido")
+        return None
+    cap = re.search(r"up to (two|three|four|five|six) creatures swallowed", flat)
+    out = {"maxSize": size.group(1).lower(), "capacity": NUMBERS[cap.group(1)] if cap else 1,
+           "conditions": [c.lower() for c in conds.group(1).split(" and ")]}
+    if digest:
+        damage = [{"dice": dice(digest.group(1)), "type": digest.group(2).lower()}]
+        if digest.group(3):
+            damage.append({"dice": dice(digest.group(3)), "type": digest.group(4).lower()})
+        out["digest"] = {"damage": damage, "at": "turn_" + digest.group(5).lower()}
+    else:
+        out["digest"] = {"damage": [{"dice": frog.group(1), "type": frog.group(2).lower()}], "at": "turn_end"}
+    reg = re.search(r"takes (\d+) damage or more on a single turn from (?:the swallowed creature|a creature inside it), the [\w -]+ must succeed on a DC (\d+) Constitution saving throw", flat)
+    if reg:
+        out["note"] = (f"Se sofrer {reg.group(1)} de dano ou mais num turno de quem engoliu: salvaguarda de CON CD {reg.group(2)} no fim do turno, "
+                       "ou regurgita (Caído, perto dele); morto, o engolido sai pelo corpo")
+    elif frog:
+        out["note"] = "Só no fim do próximo turno do sapo; se o dano não matar, o sapo cospe o alvo (o mestre tira as condições)"
+    else:
+        out["note"] = "Morto o monstro, o engolido sai pelo corpo, Caído"
+    return out
+
+
 def has_spell(actions, name):
     sid = SPELLS.get(re.sub(r" \(.*", "", name).lower())
     level = re.search(r"level (\d)", name)
@@ -866,6 +917,19 @@ for n, h in enumerate(starts):
         entry = {**base, "activation": SECTIONS[e["section"]], "description": description}
         action = parse_action(f"{who} / {e['name']}", entry, description)
         cast_name = e["name"].split(" (")[0]
+        if cast_name == "Swallow" and action["kind"] in ("save", "text"):
+            swallow = parse_swallow(f"{who} / {e['name']}", description)
+            if swallow:
+                action["swallow"] = swallow
+        boost = BOOSTS.get(cast_name)
+        if boost and action["kind"] == "text":
+            build, evidence = boost
+            found = re.search(evidence, description)
+            if found:
+                action["boost"] = build(found)
+            else:
+                problems.append(f"{who} / {e['name']}: efeito direto sem o texto de apoio {evidence}")
+            boosts_seen.add(cast_name)
         if cast_name in CAST_ACTIONS and action["kind"] == "text":
             casts = parse_casts(f"{who} / {e['name']}", description)
             if casts:
@@ -923,6 +987,9 @@ for c in creatures:
         kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
 print("criaturas:", len(creatures), "ações por tipo:", kinds)
 print("linhas descartadas (títulos de seção entre blocos):", len(dropped))
+for name in BOOSTS:
+    if name not in boosts_seen:
+        problems.append(f"efeito direto sem ação no compêndio: {name}")
 for name in CAST_ACTIONS:
     if name not in cast_actions_seen:
         problems.append(f"ação que conjura sem ação no compêndio: {name}")
