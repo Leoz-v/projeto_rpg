@@ -515,6 +515,19 @@ def parse_action(who, entry, body):
         if imposes:
             action["imposes"] = imposes
         return action
+    # Duas falhas (nota 0101): a primeira impõe a condição (o Incapacitado do Paralyzing Breath até o fim do próximo turno);
+    # a segunda (Paralisado, Petrificado) fica com o mestre, pela descrição.
+    m = re.search(r"(?<!or )\b(\w+) Saving Throw: DC (\d+), ([^.]*?)\. (?:If [^.]*\. )?First Failure: The target has the (\w+) condition( until the end of its next turn)?",
+                  body.replace("\n", " "))
+    if m and m.group(1) in ABILITY_NAMES and m.group(4).lower() in CONDITIONS:
+        condition = m.group(4).lower()
+        action = {**entry, "kind": "save", "ability": ABILITY_NAMES[m.group(1)], "dc": int(m.group(2)), "damage": [], "onSuccess": "none",
+                  "onFailConditions": [condition],
+                  "imposes": [{"conditions": [condition], **({"end": "target_turn_end"} if m.group(5) else {}), "repeatSave": True}]}
+        area = parse_area(m.group(3))
+        if area:
+            action["area"] = area
+        return action
     if body.startswith("The ") and "casts one of the following spells" in first:
         sc = parse_spellcasting(who, entry, body)
         if sc:
@@ -802,6 +815,20 @@ TRAIT_EFFECTS = {
     "Vile Appearance": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "turn_start", "save": {"ability": "wis", "dc": int(m[1])}, "conditions": ["frightened"],
                                     "immuneOnSuccess": True, "note": "Só Bestas e Humanoides que veem a forma verdadeira da bruxa"}],
                         r"^Wisdom Saving Throw: DC (\d+), any Beast or Humanoid that starts its turn within (\d+) feet of the [\w -]+ and can see the [\w -]+'s true form\. Failure: The target has the Frightened condition until the start of its next turn\. Success: The target is immune"),
+    # Ao morrer, no fim do turno e passiva (nota 0101).
+    "Death Burst": (lambda m: [{"type": "aura", "radius": int(m[3]), "on": "owner_death", "save": {"ability": ABILITY_NAMES[m[1]], "dc": int(m[2])},
+                                "damage": [{"dice": m[4], "type": m[5].lower()}], "onSuccess": "half"}],
+                    r"^The [\w -]+ explodes when it dies\. (\w+) Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the [\w -]+\. Failure: \d+ \((\d+d\d+)\) (\w+) damage\. Success: Half damage\.$"),
+    "Death Throes": (lambda m: [{"type": "aura", "radius": int(m[3]), "on": "owner_death", "save": {"ability": ABILITY_NAMES[m[1]], "dc": int(m[2])},
+                                 "damage": [{"dice": m[4], "type": m[5].lower()}, {"dice": m[6], "type": m[7].lower()}], "onSuccess": "half",
+                                 "note": "Fora do Abismo, ele volta com todos os PV num lugar do Abismo"}],
+                     r"^The [\w -]+ explodes when it dies\. (\w+) Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the [\w -]+\. Failure: \d+ \((\d+d\d+)\) (\w+) damage plus \d+ \((\d+d\d+)\) (\w+) damage\. Success: Half damage\."),
+    "Mucus Cloud": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "owner_turn_end", "save": {"ability": "con", "dc": int(m[1])},
+                                "note": "Só debaixo d'água; na falha, amaldiçoado (pele viscosa, respira água e não recupera PV fora dela): o mestre aplica"}],
+                    r"^While underwater, the [\w -]+ is surrounded by mucus\. Constitution Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the [\w -]+ at the end of the [\w -]+'s turn\."),
+    "Aura of Authority": (lambda m: [{"type": "aura", "radius": int(m[1]), "on": "passive", "notWhileIncapacitated": True,
+                                      "effects": [{"type": "advantage", "target": "attack.all"}, {"type": "advantage", "target": "save.all"}]}],
+                          r"^While in a (\d+)-foot Emanation originating from the [\w -]+, the [\w -]+ and its allies have Advantage on attack rolls and saving throws, provided the [\w -]+ doesn't have the Incapacitated condition\.$"),
     "Barbed Hide": ([{"type": "contact_damage", "on": "grapple_turn_start", "dice": "1d10", "damageType": "piercing"}],
                     r"^At the start of each of its turns, the [\w -]+ deals 5 \(1d10\) Piercing damage to any creature it is grappling or any creature grappling it\.$"),
     # Troll e Troll Limb regeneram com 0 PV e param com Ácido ou Fogo; o Shield Guardian e o Oni, só com 1 PV.

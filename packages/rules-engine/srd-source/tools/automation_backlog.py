@@ -248,6 +248,11 @@ PARTIAL = {
     "monster_trait:reflective_carapace#magic_missile": ("phase_4", "Magic Missile: não afeta o Tarrasque (no 6, volta para quem conjurou).", None),
     "monster_action:protective_magic#counterspell": ("monsters", "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa.", None),
     "monster_action:whirlwind_of_sand#teleport": ("gm", "O teleporte e quem fica Cego perto do destino: o mestre move e aplica.", None),
+    # Sopros e olhares em duas falhas (nota 0101): a primeira entra; a segunda e a repetição ficam com o mestre.
+    "monster_action:paralyzing_breath#second_failure": ("gm", "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica.", None),
+    "monster_action:petrifying_breath#second_failure": ("gm", "A segunda falha (Petrificado) e a repetição da salvaguarda: o mestre aplica.", None),
+    "monster_action:petrifying_gaze#second_failure": ("gm", "A segunda falha (Petrificado), a repetição e o reflexo no Cone: o mestre aplica.", None),
+    "monster_trait:mucus_cloud#curse": ("gm", "A maldição do muco (respira água, não recupera PV fora dela): o mestre aplica.", None),
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [
@@ -358,7 +363,7 @@ for f, k in [("species", "species"), ("backgrounds", "background"), ("feats", "f
     for e in load(f + ".json"):
         walk_all(e, f"{k}:{e['id']}")
 trait_names = {snake(t["name"].split(" (")[0]) for m in monsters for t in m.get("traits", []) if t.get("effects")}
-reaction_names = {snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a.get("reaction")}
+reaction_names = {snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a.get("reaction") or a["kind"] != "text"}
 for k in PARTIAL:
     base = k.split("#")[0]
     kind, _, ref = base.partition(":")

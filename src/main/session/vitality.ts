@@ -6,6 +6,7 @@ import { canInspire, pendingInspiration } from './inspiration';
 import { tokenDamaged } from './monster-concentration';
 import { liftSpellConditions } from './spell-effects';
 import { zeroHpWait } from './zero-hp';
+import { deathBurst } from './monster-auras';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -43,6 +44,8 @@ export function changeHp(ctx: SessionContext, playerId: string, role: Role, data
   const ops: PatchOp[] = [{ op: 'replace', path, value: hp }];
   if (current === 0 && !token.dead) {
     ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
+    // As explosões ao morrer (Death Burst; nota 0101).
+    if (token.characterId === null) ops.push(...deathBurst(ctx, playerId, token));
   } else if (change.kind === 'healing' && current > 0 && token.dead) {
     ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });
   }

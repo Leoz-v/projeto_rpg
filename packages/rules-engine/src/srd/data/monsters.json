@@ -72,7 +72,19 @@
       {
         "id": "mucus_cloud",
         "name": "Mucus Cloud",
-        "description": "While underwater, the aboleth is surrounded by mucus. Constitution Saving Throw: DC 14, each creature in a 5-foot Emanation originating from the aboleth at the end of the aboleth's turn. Failure: The target is cursed. Until the curse ends, the target's skin becomes slimy, the target can breathe air and water, and it can't regain Hit Points unless it is underwater.\nWhile the cursed creature is outside a body of water, the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed."
+        "description": "While underwater, the aboleth is surrounded by mucus. Constitution Saving Throw: DC 14, each creature in a 5-foot Emanation originating from the aboleth at the end of the aboleth's turn. Failure: The target is cursed. Until the curse ends, the target's skin becomes slimy, the target can breathe air and water, and it can't regain Hit Points unless it is underwater.\nWhile the cursed creature is outside a body of water, the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 5,
+            "on": "owner_turn_end",
+            "save": {
+              "ability": "con",
+              "dc": 14
+            },
+            "note": "Só debaixo d'água; na falha, amaldiçoado (pele viscosa, respira água e não recupera PV fora dela): o mestre aplica"
+          }
+        ]
       },
       {
         "id": "probing_telepathy",
@@ -1317,7 +1329,30 @@
       {
         "id": "death_throes",
         "name": "Death Throes",
-        "description": "The balor explodes when it dies. Dexterity Saving Throw: DC 20, each creature in a 30-foot Emanation originating from the balor. Failure: 31 (9d6) Fire damage plus 31 (9d6) Force damage. Success: Half damage. Failure or Success: If the balor dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss."
+        "description": "The balor explodes when it dies. Dexterity Saving Throw: DC 20, each creature in a 30-foot Emanation originating from the balor. Failure: 31 (9d6) Fire damage plus 31 (9d6) Force damage. Success: Half damage. Failure or Success: If the balor dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 30,
+            "on": "owner_death",
+            "save": {
+              "ability": "dex",
+              "dc": 20
+            },
+            "damage": [
+              {
+                "dice": "9d6",
+                "type": "fire"
+              },
+              {
+                "dice": "9d6",
+                "type": "force"
+              }
+            ],
+            "onSuccess": "half",
+            "note": "Fora do Abismo, ele volta com todos os PV num lugar do Abismo"
+          }
+        ]
       },
       {
         "id": "fire_aura",
@@ -1933,7 +1968,26 @@
         },
         "activation": "bonus_action",
         "description": "Constitution Saving Throw: DC 12, each creature in a 30-foot Cone. If the basilisk sees its reflection in the Cone, the basilisk must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 12,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "restrained"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "restrained"
+            ],
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -14938,7 +14992,26 @@
         },
         "activation": "action",
         "description": "Constitution Saving Throw: DC 15, each creature in a 30-foot Cone. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 15,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "restrained"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "restrained"
+            ],
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       },
       {
         "id": "trample",
@@ -17541,7 +17614,25 @@
       {
         "id": "aura_of_authority",
         "name": "Aura of Authority",
-        "description": "While in a 10-foot Emanation originating from the hobgoblin, the hobgoblin and its allies have Advantage on attack rolls and saving throws, provided the hobgoblin doesn't have the Incapacitated condition."
+        "description": "While in a 10-foot Emanation originating from the hobgoblin, the hobgoblin and its allies have Advantage on attack rolls and saving throws, provided the hobgoblin doesn't have the Incapacitated condition.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 10,
+            "on": "passive",
+            "notWhileIncapacitated": true,
+            "effects": [
+              {
+                "type": "advantage",
+                "target": "attack.all"
+              },
+              {
+                "type": "advantage",
+                "target": "save.all"
+              }
+            ]
+          }
+        ]
       }
     ],
     "actions": [
@@ -20455,7 +20546,25 @@
       {
         "id": "death_burst",
         "name": "Death Burst",
-        "description": "The magmin explodes when it dies. Dexterity Saving Throw: DC 11, each creature in a 10-foot Emanation originating from the magmin. Failure: 7 (2d6) Fire damage. Success: Half damage."
+        "description": "The magmin explodes when it dies. Dexterity Saving Throw: DC 11, each creature in a 10-foot Emanation originating from the magmin. Failure: 7 (2d6) Fire damage. Success: Half damage.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 10,
+            "on": "owner_death",
+            "save": {
+              "ability": "dex",
+              "dc": 11
+            },
+            "damage": [
+              {
+                "dice": "2d6",
+                "type": "fire"
+              }
+            ],
+            "onSuccess": "half"
+          }
+        ]
       }
     ],
     "actions": [
@@ -20931,7 +21040,26 @@
         },
         "activation": "bonus_action",
         "description": "Constitution Saving Throw: DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 13,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "restrained"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "restrained"
+            ],
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -20997,7 +21125,25 @@
       {
         "id": "death_burst",
         "name": "Death Burst",
-        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Bludgeoning damage. Success: Half damage."
+        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Bludgeoning damage. Success: Half damage.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 5,
+            "on": "owner_death",
+            "save": {
+              "ability": "dex",
+              "dc": 10
+            },
+            "damage": [
+              {
+                "dice": "2d4",
+                "type": "bludgeoning"
+              }
+            ],
+            "onSuccess": "half"
+          }
+        ]
       }
     ],
     "actions": [
@@ -21135,7 +21281,25 @@
       {
         "id": "death_burst",
         "name": "Death Burst",
-        "description": "The mephit explodes when it dies. Constitution Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Cold damage. Success: Half damage."
+        "description": "The mephit explodes when it dies. Constitution Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Cold damage. Success: Half damage.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 5,
+            "on": "owner_death",
+            "save": {
+              "ability": "con",
+              "dc": 10
+            },
+            "damage": [
+              {
+                "dice": "2d4",
+                "type": "cold"
+              }
+            ],
+            "onSuccess": "half"
+          }
+        ]
       }
     ],
     "actions": [
@@ -21270,7 +21434,25 @@
       {
         "id": "death_burst",
         "name": "Death Burst",
-        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 11, each creature in a 5-foot Emanation originating from the mephit. Failure: 7 (2d6) Fire damage. Success: Half damage."
+        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 11, each creature in a 5-foot Emanation originating from the mephit. Failure: 7 (2d6) Fire damage. Success: Half damage.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 5,
+            "on": "owner_death",
+            "save": {
+              "ability": "dex",
+              "dc": 11
+            },
+            "damage": [
+              {
+                "dice": "2d6",
+                "type": "fire"
+              }
+            ],
+            "onSuccess": "half"
+          }
+        ]
       }
     ],
     "actions": [
@@ -21398,7 +21580,25 @@
       {
         "id": "death_burst",
         "name": "Death Burst",
-        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Fire damage. Success: Half damage."
+        "description": "The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Fire damage. Success: Half damage.",
+        "effects": [
+          {
+            "type": "aura",
+            "radius": 5,
+            "on": "owner_death",
+            "save": {
+              "ability": "dex",
+              "dc": 10
+            },
+            "damage": [
+              {
+                "dice": "2d4",
+                "type": "fire"
+              }
+            ],
+            "onSuccess": "half"
+          }
+        ]
       }
     ],
     "actions": [
@@ -27855,7 +28055,27 @@
         "name": "Paralyzing Breath",
         "activation": "action",
         "description": "Constitution Saving Throw: DC 13, each creature in a 15-foot Cone. First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 13,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "incapacitated"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "incapacitated"
+            ],
+            "end": "target_turn_end",
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 15
+        }
       }
     ]
   },
@@ -27936,7 +28156,14 @@
                 }
               ]
             }
-          ]
+          ],
+          "replace": {
+            "cost": 1,
+            "actions": [
+              "paralyzing_breath"
+            ],
+            "max": 1
+          }
         }
       },
       {
@@ -27985,7 +28212,27 @@
         "name": "Paralyzing Breath",
         "activation": "action",
         "description": "Constitution Saving Throw: DC 17, each creature in a 30-foot Cone. First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 17,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "incapacitated"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "incapacitated"
+            ],
+            "end": "target_turn_end",
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 30
+        }
       }
     ]
   },
@@ -28087,6 +28334,7 @@
           "replace": {
             "cost": 1,
             "actions": [
+              "paralyzing_breath",
               "spell_ice_knife"
             ],
             "max": 1
@@ -28143,7 +28391,27 @@
         "name": "Paralyzing Breath",
         "activation": "action",
         "description": "Constitution Saving Throw: DC 20, each creature in a 60-foot Cone. First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 20,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "incapacitated"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "incapacitated"
+            ],
+            "end": "target_turn_end",
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 60
+        }
       },
       {
         "id": "spellcasting",
@@ -28361,6 +28629,7 @@
           "replace": {
             "cost": 1,
             "actions": [
+              "paralyzing_breath",
               "spell_ice_knife"
             ],
             "max": 1
@@ -28417,7 +28686,27 @@
         "name": "Paralyzing Breath",
         "activation": "action",
         "description": "Constitution Saving Throw: DC 24, each creature in a 90-foot Cone. First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.",
-        "kind": "text"
+        "kind": "save",
+        "ability": "con",
+        "dc": 24,
+        "damage": [],
+        "onSuccess": "none",
+        "onFailConditions": [
+          "incapacitated"
+        ],
+        "imposes": [
+          {
+            "conditions": [
+              "incapacitated"
+            ],
+            "end": "target_turn_end",
+            "repeatSave": true
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "length": 90
+        }
       },
       {
         "id": "spellcasting",

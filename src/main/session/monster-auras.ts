@@ -1,4 +1,4 @@
-import { aurasOf, footprintInArea, placeArea } from 'rules-engine';
+import { type Aura, aurasOf, footprintInArea, type NamedEffects, placeArea } from 'rules-engine';
 import type { PatchOp, SessionState, Token } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { untilNextTurn } from './conditions';
@@ -22,14 +22,53 @@ function inAura(owner: Token, token: Token, radius: number): boolean {
   return footprintInArea(placeArea({ shape: 'emanation', radius }, { at: { x: 0, y: 0 }, from: footprintOf(owner) }), footprintOf(token));
 }
 
-/** O dano das auras no fim do turno do dono, proposto ao mestre. */
+/** As auras no fim do turno do dono: o dano proposto ao mestre (Fire Aura) ou a salvaguarda de quem está dentro (Mucus Cloud). */
 export function auraDamage(ctx: SessionContext, playerId: string, state: SessionState, owner: Token): PatchOp[] {
   if (owner.dead) return [];
   const incapacitated = ctx.conditionsOf(owner).conditions.has('incapacitated');
   return aurasOf(traitsOf(ctx, owner), 'owner_turn_end').flatMap(({ name, aura }) => {
-    if (!aura.damage || (aura.notWhileIncapacitated && incapacitated)) return [];
+    if (aura.notWhileIncapacitated && incapacitated) return [];
     const targets = Object.values(state.tokens).filter((t) => inAura(owner, t, aura.radius));
-    return targets.length > 0 ? traitDamage(ctx, playerId, owner, name, aura.damage, targets, { visibility: 'public' }) : [];
+    if (targets.length === 0) return [];
+    if (aura.save) return areaSave(ctx, playerId, owner, name, aura, targets);
+    return aura.damage ? traitDamage(ctx, playerId, owner, name, aura.damage, targets, { visibility: 'public' }) : [];
+  });
+}
+
+/** O monstro morreu: as explosões (Death Burst, Death Throes; nota 0101) em quem está na Emanação dele. */
+export function deathBurst(ctx: SessionContext, playerId: string, owner: Token): PatchOp[] {
+  return aurasOf(traitsOf(ctx, owner), 'owner_death').flatMap(({ name, aura }) => {
+    const targets = Object.values(ctx.current.tokens).filter((t) => inAura(owner, t, aura.radius));
+    return targets.length > 0 ? areaSave(ctx, playerId, owner, name, aura, targets) : [];
+  });
+}
+
+/** A salvaguarda da aura em todos os alvos de uma vez, com o dano rolado uma vez; a nota vai ao chat se alguém falha. */
+function areaSave(ctx: SessionContext, playerId: string, owner: Token, name: string, aura: Aura, targets: Token[]): PatchOp[] {
+  if (!aura.save) return [];
+  const label = `${name} (${owner.name})`.slice(0, 100);
+  const saves = rollSaves(ctx, playerId, {
+    actorName: owner.name,
+    effect: { name: label, ability: aura.save.ability, dc: aura.save.dc, damage: aura.damage ?? [], onSuccess: aura.onSuccess ?? 'none', conditions: aura.conditions ?? [] },
+    targets,
+    against: undefined,
+    visibility: 'public',
+  });
+  const note = aura.note !== undefined && saves.failed.length > 0 ? [ctx.appendChat({ kind: 'turn_trigger', ...ctx.entryBase(playerId), on: 'turn_end', tokenId: owner.id, name: owner.name, items: [{ source: label, text: aura.note.slice(0, 500) }] })] : [];
+  return [...saves.ops, ...note];
+}
+
+/**
+ * As auras passivas dos aliados (Aura of Authority; nota 0101) que alcançam o
+ * token, como efeitos com o nome da aura e do dono, para as rolagens dele.
+ */
+export function alliedAuraEffects(ctx: SessionContext, token: Token): NamedEffects[] {
+  return Object.values(ctx.current.tokens).flatMap((owner) => {
+    if (owner.characterId !== null || owner.monsterId === null || owner.dead || owner.mapId !== token.mapId || sideOf(owner) !== sideOf(token)) return [];
+    const incapacitated = ctx.conditionsOf(owner).conditions.has('incapacitated');
+    return aurasOf(traitsOf(ctx, owner), 'passive').flatMap(({ name, aura }) =>
+      aura.effects && !(aura.notWhileIncapacitated && incapacitated) && (owner.id === token.id || inAura(owner, token, aura.radius)) ? [{ name: `${name} (${owner.name})`, effects: aura.effects }] : [],
+    );
   });
 }
 

@@ -30,6 +30,7 @@ import { saveOf, targetOf } from './attacks';
 import { untilNextTurn } from './conditions';
 import { tokenDamaged } from './monster-concentration';
 import { tokenBloodied, traitsOf } from './monster-traits';
+import { deathBurst } from './monster-auras';
 import { proposalOp } from './proposals';
 
 /**
@@ -112,8 +113,10 @@ export function damageMonster(
   if (current === 0 && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
   else if (current > 0 && token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });
   const marked = damageMarkers(ctx, token, traits, hit.parts);
+  // Morreu: as explosões (Death Burst; nota 0101).
+  const burst = current === 0 && !token.dead ? deathBurst(ctx, playerId, token) : [];
   return {
-    ops: [...ops, ...saveOps, ...marked.ops, ...tokenDamaged(ctx, playerId, token, hp, hit.amount)],
+    ops: [...ops, ...saveOps, ...marked.ops, ...tokenDamaged(ctx, playerId, token, hp, hit.amount), ...burst],
     notes: [...notes, ...marked.notes],
     absorbed: result.absorbed,
     droppedToZero: result.droppedToZero && current === 0,

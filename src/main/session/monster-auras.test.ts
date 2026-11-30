@@ -112,4 +112,46 @@ describe('HostSession: monster auras (note 0100)', () => {
     expect(g.all('save_roll')[0]).toMatchObject({ label: 'Gibbering (Boca)', results: [{ success: false }] });
     expect(g.all('turn_trigger').at(-1)?.items[0]?.text).toMatch(/^Na falha, role 1d8/);
   });
+
+  it('Death Burst (note 0101): the save in the Emanation when the mephit dies, also by the GM HP change', () => {
+    const t = table(1);
+    const mephit = t.place('Mefite', 'magma_mephit', 11, 10);
+    const far = t.place('Longe', 'goblin_warrior', 20, 20);
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: mephit }, change: { kind: 'damage', amount: 100 } } });
+    const [burst] = t.all('save_roll');
+    expect(burst).toMatchObject({ label: 'Death Burst (Mefite)', ability: 'dex', dc: 11, onSuccess: 'half', results: [{ targetTokenId: t.hero, success: false }] });
+    expect(burst?.results.some((r) => r.targetTokenId === far)).toBe(false);
+    expect(Object.values(t.session.state.proposals).some((p) => p.entryId === burst?.id && p.targetTokenId === t.hero)).toBe(true);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('Mucus Cloud: the save at the end of the aboleth turn, with the note on a failure', () => {
+    const t = table(1);
+    const aboleth = t.place('Aboleth', 'aboleth', 11, 10, 'large');
+    t.fight(aboleth, t.hero);
+    t.next();
+    expect(t.all('save_roll')[0]).toMatchObject({ label: 'Mucus Cloud (Aboleth)', ability: 'con', dc: 14, results: [{ targetTokenId: t.hero, success: false }] });
+    expect(t.all('turn_trigger').at(-1)?.items[0]?.text).toMatch(/^Só debaixo d'água/);
+  });
+
+  it('Aura of Authority: Advantage for the allies of the hobgoblin within 10 feet', () => {
+    const t = table(10);
+    t.place('Capitão', 'hobgoblin_captain', 5, 5);
+    const near = t.place('Perto', 'goblin_warrior', 6, 7);
+    const far = t.place('Longe', 'goblin_warrior', 20, 20);
+    const attack = (from: string) => {
+      t.session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: from, actionId: 'scimitar' }, targetTokenId: t.hero, visibility: 'public' } });
+      return t.all('attack_roll').at(-1);
+    };
+    expect(attack(near)).toMatchObject({ mode: 'advantage', advantage: ['Aura of Authority (Capitão)'] });
+    expect(attack(far)?.mode).toBe('normal');
+  });
+
+  it('Paralyzing Breath: a save in a Cone; the first failure is Incapacitated until the end of the target next turn', () => {
+    const t = table(1);
+    const dragon = t.place('Dragão', 'young_silver_dragon', 5, 10, 'large');
+    t.fight(dragon, t.hero);
+    t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: dragon, actionId: 'paralyzing_breath' }, targetTokenIds: [t.hero], visibility: 'public' } });
+    expect(t.active(t.hero)).toMatchObject([{ condition: 'incapacitated', until: { at: 'turn_end', tokenId: t.hero } }]);
+  });
 });
