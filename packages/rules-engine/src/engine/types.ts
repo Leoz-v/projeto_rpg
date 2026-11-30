@@ -279,7 +279,7 @@ export interface Defenses {
 
 /** Vantagem ou Desvantagem de quem ataca a criatura (`attacks_against`; nota 0062). */
 export interface AttacksAgainst {
-  mode: 'advantage' | 'disadvantage' | 'no_advantage';
+  mode: 'advantage' | 'disadvantage' | 'no_advantage' | 'miss';
   from?: readonly CreatureType[] | undefined;
   note?: string | undefined;
   source: SourceLabel;

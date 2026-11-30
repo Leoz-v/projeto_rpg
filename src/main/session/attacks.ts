@@ -15,6 +15,7 @@ import { hasLegendaryResistance, spendMonsterUse } from './monsters';
 import { changeCharacterHp } from './vitality';
 import { pendingDamage, proposalOp } from './proposals';
 import { withTimedResistance } from './damage-reactions';
+import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -101,13 +102,16 @@ export interface AttackCircumstances {
   used: Set<string>;
   /** O alvo não deixa o ataque ter Vantagem (Elusive; nota 0086). */
   noAdvantage: string[];
+  /** O ataque erra sozinho (Greater Magic Resistance; nota 0093). */
+  miss: string[];
 }
 
-/** `attacks_against` que pesam no token: da ficha do personagem ligado ou dos efeitos de magia do monstro. */
-function attacksAgainst(ctx: SessionContext, token: Token): AttacksAgainst[] {
+/** `attacks_against` que pesam no token: da ficha do personagem ligado, ou dos efeitos de magia e dos traços do monstro (nota 0093). */
+function attacksAgainst(ctx: SessionContext, token: Token, attack: IncomingAttack | undefined): { list: AttacksAgainst[]; reminders: string[] } {
   const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
-  if (character) return ctx.deps.characterSheet(character)?.attacksAgainst ?? [];
-  return creatureAttacksAgainst(token.spellEffects);
+  if (character) return { list: ctx.deps.characterSheet(character)?.attacksAgainst ?? [], reminders: [] };
+  const traits = monsterTraitAttacksAgainst(ctx, token, attack);
+  return { list: [...creatureAttacksAgainst(token.spellEffects), ...traits.list], reminders: traits.reminders };
 }
 
 /** Tipo de criatura do token: o do bloco, ou Humanoide (as espécies do SRD); `undefined` fora do mapa ou sem bloco. */
@@ -123,16 +127,25 @@ export function creatureTypeOf(ctx: SessionContext, token: Token | undefined): C
  * maestrias: Sap pesa no próximo ataque do alvo; Vex ajuda o próximo do
  * atacante contra ele. Os dois se gastam no ataque.
  */
-export function attackCircumstances(ctx: SessionContext, attackerToken: Token | undefined, target: Token, spent: ReadonlySet<string> = new Set()): AttackCircumstances {
+export function attackCircumstances(
+  ctx: SessionContext,
+  attackerToken: Token | undefined,
+  target: Token,
+  spent: ReadonlySet<string> = new Set(),
+  /** O ataque que chega, para os traços do alvo (Greater Magic Resistance só contra magia; nota 0093). */
+  attack?: IncomingAttack,
+): AttackCircumstances {
   const against = attackedConditions(ctx.conditionsOf(target).conditions, ctx.distanceBetween(attackerToken, target));
-  const effects = attackedByEffects(attacksAgainst(ctx, target), creatureTypeOf(ctx, attackerToken));
+  const list = attacksAgainst(ctx, target, attack);
+  const effects = attackedByEffects(list.list, creatureTypeOf(ctx, attackerToken));
   const result: AttackCircumstances = {
     advantage: [...against.advantage.map((s) => s.name), ...effects.advantage],
     disadvantage: [...against.disadvantage.map((s) => s.name), ...effects.disadvantage],
-    reminders: [...against.reminders, ...effects.reminders],
+    reminders: [...against.reminders, ...effects.reminders, ...list.reminders],
     autoCritical: against.autoCritical.map((s) => s.name),
     used: new Set(),
     noAdvantage: effects.noAdvantage,
+    miss: effects.miss,
   };
   const combat = ctx.current.combat;
   if (combat && attackerToken) {
@@ -278,6 +291,9 @@ export function makeAttack(
   /** Arma da ficha: o que a maestria dela permite depois do resultado. */
   let weapon: { ref: { characterId: string; instanceId: string }; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
 
+  /** O ataque, para os traços do alvo e do monstro que ataca (nota 0093). */
+  let incoming: IncomingAttack | undefined;
+
   if ('characterId' in data.attacker) {
     const { character, sheet } = ctx.sheetOf(playerId, role, data.attacker.characterId);
     const instanceId = data.attacker.instanceId;
@@ -285,6 +301,7 @@ export function makeAttack(
     const roll = sheetD20(sheet, { kind: 'attack', instanceId }, declared);
     if (!attack || !roll) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
     d20 = roll;
+    incoming = { kind: attack.kind, range: attack.kind };
     attackerToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === target.mapId);
     attackerName = character.name;
     label = attack.name;
@@ -326,15 +343,17 @@ export function makeAttack(
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
     useOps = spendMonsterUse(ctx, token, action.id);
     onHit = action.imposes.length > 0 ? { imposes: action.imposes, actor: token } : undefined;
-    // Bônus do bloco, com a Exaustão e as condições do monstro (Envenenado, Caído…).
-    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), { kind: 'attack', ...(action.attackKind !== 'melee_or_ranged' ? { attackKind: action.attackKind } : {}) }, declared, token.spellEffects);
+    // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
+    incoming = action.attackKind !== 'melee_or_ranged' ? { kind: action.attackKind, range: action.attackKind } : undefined;
+    const roll = { kind: 'attack', ...(action.attackKind !== 'melee_or_ranged' ? { attackKind: action.attackKind } : {}) } as const;
+    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, token.spellEffects, monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
     attackerToken = token;
     attackerName = token.name;
     label = action.name;
     rollDamage = (critical) => ({ groups: rollActionDamage(action.damage, critical, ctx.deps.rng), bonus: 0 });
   }
   const defender = targetOf(ctx, target);
-  const around = attackCircumstances(ctx, attackerToken, target);
+  const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
   const used = around.used;
   // Dano extra de quem conjurou contra este alvo (Hex, Hunter's Mark; nota 0063).
   const extra = targetDamageOf(ctx, 'characterId' in data.attacker ? { characterId: data.attacker.characterId } : { tokenId: data.attacker.tokenId }, attackerToken, target);
@@ -374,10 +393,10 @@ export function makeAttack(
     ];
   }
   const result = resolveAttack(
-    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled },
+    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0 },
     ctx.deps.rng,
   );
-  const autoCriticalNote = autoCriticalNotes(result, around.autoCritical);
+  const autoCriticalNote = [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`)];
   const sneakWarning =
     onHitRiders.applied.some((a) => a.rider.sneak) &&
     !sneakAttackAllowed({ mode: d20.input.mode, hasDisadvantage: d20.disadvantage.length > 0, allyNearTarget: allyNear(ctx, attackerToken, target) })
@@ -843,7 +862,9 @@ export function saveOf(
   const { creature, defenses, reminders } = block;
   const state = ctx.conditionsOf(token);
   // Bônus do bloco, com a Exaustão e as condições (Paralisado falha em FOR e DES).
-  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, token.spellEffects);
+  // Os traços do bloco (Magic Resistance, Bloodied Frenzy; nota 0093).
+  const traits = monsterTraitRoll(ctx, token, { kind: 'save', ability }, { against });
+  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, token.spellEffects, traits);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
   const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
   return { ...roll, reminders: [...roll.reminders, ...reminders], defenses: withTimedResistance(ctx, token, defenses), evasion };

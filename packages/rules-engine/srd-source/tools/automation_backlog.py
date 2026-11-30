@@ -245,8 +245,7 @@ PARTIAL = {
                                                   None),
     "feature:class:druid/archdruid#nature_magician": ("phase_4", "Nature Magician: converte usos de Wild Shape num espaço de magia (recurso). Longevity é narrativa.",
                                                       None),
-    "monster_trait:greater_magic_resistance#spell_attacks_miss": ("phase_4", "Ataques de magia erram a criatura automaticamente (resolução do ataque).",
-                                                                  None),
+    "monster_trait:reflective_carapace#magic_missile": ("phase_4", "Magic Missile: não afeta o Tarrasque (no 6, volta para quem conjurou).", None),
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [

@@ -2,6 +2,7 @@ import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d2
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { regainReaction } from './damage-reactions';
+import { monsterTraitRoll } from './monster-traits';
 import { rechargeMonster } from './monsters';
 import { cancelRest } from './rest';
 import { changeCharacterHp, rollDeathSave } from './vitality';
@@ -35,8 +36,9 @@ export function rollInitiatives(ctx: SessionContext, data: IntentData<'combat.st
     } else {
       if (!creature) notes.push(token.characterId !== null ? 'Personagem sem ficha: iniciativa +0' : 'Sem ficha nem bloco de monstro: iniciativa +0');
       // Bônus do bloco (ou +0), com a Exaustão e as condições (Incapacitado, Invisível).
-      const own = creatureD20({ label: 'Iniciativa', modifier: creature?.initiative ?? 0 }, ctx.conditionsOf(token), { kind: 'initiative' }, {}, token.spellEffects);
+      const own = creatureD20({ label: 'Iniciativa', modifier: creature?.initiative ?? 0 }, ctx.conditionsOf(token), { kind: 'initiative' }, {}, token.spellEffects, monsterTraitRoll(ctx, token, { kind: 'initiative' }));
       bonusDice = own.input.bonusDice;
+      rules = own.input.rules;
       modifier = own.input.modifier;
       advantage = own.advantage;
       disadvantage = own.disadvantage;

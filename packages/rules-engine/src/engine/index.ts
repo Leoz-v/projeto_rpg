@@ -86,7 +86,20 @@ export {
   SPEED_ZERO_CONDITIONS,
   withoutDependents,
 } from './conditions';
-export { attackedByEffects, creatureAc, creatureAttacksAgainst, creatureReminders, creatureRollEffects, hasUnsupportedCreatureEffect, type NamedEffects, withEffectDefenses } from './creature-effects';
+export {
+  attackedByEffects,
+  creatureAc,
+  creatureAttacksAgainst,
+  creatureReminders,
+  creatureRollEffects,
+  creatureTraitAttacksAgainst,
+  creatureTraitRoll,
+  creatureTraits,
+  type CreatureTraitRoll,
+  hasUnsupportedCreatureEffect,
+  type NamedEffects,
+  withEffectDefenses,
+} from './creature-effects';
 export { type TargetDamage, targetDamage } from './target-damage';
 export { availableMonsterUses, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterUsesAtTurnStart, monsterSpellUseId, monsterUseMax, type MonsterUseLimit, pendingRecharges, RECHARGE_DIE, withMonsterUse } from './monster-uses';
 export { multiattackFits, type MultiattackSlot, multiattackSlots } from './multiattack';

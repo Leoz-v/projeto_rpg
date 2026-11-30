@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { attackedByEffects, creatureAc, creatureAttacksAgainst, creatureD20, creatureReminders, deriveSheet, hasUnsupportedCreatureEffect, type NamedEffects, rollD20, withEffectDefenses } from '../../src/engine';
+import {
+  attackedByEffects,
+  creatureAc,
+  creatureAttacksAgainst,
+  creatureD20,
+  creatureReminders,
+  creatureTraitAttacksAgainst,
+  creatureTraitRoll,
+  creatureTraits,
+  deriveSheet,
+  evaluatePredicate,
+  hasUnsupportedCreatureEffect,
+  type NamedEffects,
+  resolveAttack,
+  rollD20,
+  withEffectDefenses,
+} from '../../src/engine';
 import fixtureJson from '../fixtures/elf-wizard-7.json';
 import { loadSrdCompendium } from '../../src/srd';
 import { CharacterSchema, type Effect, InventorySchema } from '../../src/schemas';
@@ -62,14 +78,14 @@ describe('spell effects on a creature', () => {
 describe('attacks against the target', () => {
   it('Faerie Fire gives Advantage, with the caveat as a reminder', () => {
     const out = attackedByEffects(creatureAttacksAgainst([named('Faerie Fire (Morg)', ...saveEffects('faerie_fire'))]), undefined);
-    expect(out).toEqual({ advantage: ['Faerie Fire (Morg)'], disadvantage: [], noAdvantage: [], reminders: ['Faerie Fire (Morg): se o atacante puder ver o alvo'] });
+    expect(out).toEqual({ advantage: ['Faerie Fire (Morg)'], disadvantage: [], noAdvantage: [], miss: [], reminders: ['Faerie Fire (Morg): se o atacante puder ver o alvo'] });
   });
 
   it('Protection from Evil and Good depends on the attacker type', () => {
     const part = spell('protection_from_evil_and_good');
     const list = creatureAttacksAgainst([named('Protection', ...(part?.kind === 'buff' ? part.effects : []))]);
     expect(attackedByEffects(list, 'fiend').disadvantage).toEqual(['Protection']);
-    expect(attackedByEffects(list, 'humanoid')).toEqual({ advantage: [], disadvantage: [], noAdvantage: [], reminders: [] });
+    expect(attackedByEffects(list, 'humanoid')).toEqual({ advantage: [], disadvantage: [], noAdvantage: [], miss: [], reminders: [] });
     expect(attackedByEffects(list, undefined).reminders).toHaveLength(1);
   });
 
@@ -83,5 +99,51 @@ describe('attacks against the target', () => {
     });
     expect(sheet.ac.total).toBe(17);
     expect(sheet.attacksAgainst).toMatchObject([{ mode: 'disadvantage' }]);
+  });
+});
+
+/** Traços do bloco nas rolagens (nota 0093). */
+describe('monster traits', () => {
+  const traitsOf = (id: string) => {
+    const creature = compendium.creatures.find((c) => c.id === id);
+    if (!creature) throw new Error(id);
+    return creatureTraits(creature);
+  };
+  const base = { shield: false, conditions: new Set<never>() };
+
+  it('evaluates the new predicates, unknown without the context', () => {
+    expect(evaluatePredicate({ bloodied: true }, { ...base, bloodied: true })).toBe(true);
+    expect(evaluatePredicate({ bloodied: true }, base)).toBeUndefined();
+    expect(evaluatePredicate({ targetInjured: true }, { ...base, roll: { target: { injured: false } } })).toBe(false);
+    expect(evaluatePredicate({ allyNearTarget: true }, { ...base, roll: {} })).toBeUndefined();
+    expect(evaluatePredicate({ attackRange: 'ranged' }, { ...base, roll: { attack: { kind: 'spell', properties: [], range: 'ranged' } } })).toBe(true);
+  });
+
+  it('Pack Tactics gives Advantage with an ally near the target, a reminder when unknown', () => {
+    const wolf = traitsOf('wolf');
+    const roll = { kind: 'attack', attackKind: 'melee' } as const;
+    expect(creatureTraitRoll(wolf, roll, { ...base, roll: { target: { allyNear: true } } }).advantage.map((s) => s.name)).toEqual(['Pack Tactics']);
+    expect(creatureTraitRoll(wolf, roll, { ...base, roll: { target: { allyNear: false } } }).advantage).toEqual([]);
+    expect(creatureTraitRoll(wolf, roll, { ...base, roll: {} }).reminders).toEqual(['Vantagem possível: Pack Tactics']);
+    // Não pesa nas salvaguardas.
+    expect(creatureTraitRoll(wolf, { kind: 'save', ability: 'dex' }, base)).toEqual({ advantage: [], disadvantage: [], rules: [], reminders: [] });
+  });
+
+  it('Magic Resistance in a save against a spell; the sunlight stays as a reminder', () => {
+    const save = creatureD20({ label: 'Salvaguarda', modifier: 0 }, NONE, { kind: 'save', ability: 'dex' }, {}, [], creatureTraitRoll(traitsOf('balor'), { kind: 'save', ability: 'dex' }, { ...base, roll: { against: { source: 'spell' } } }));
+    expect(save.input.mode).toBe('advantage');
+    const drider = creatureTraitRoll(traitsOf('drider'), { kind: 'attack', attackKind: 'melee' }, { ...base, roll: {} });
+    expect(drider).toMatchObject({ disadvantage: [], reminders: ['Desvantagem possível: Sunlight Sensitivity (Na luz do sol)'] });
+  });
+
+  it('Greater Magic Resistance succeeds on saves against magic and spell attacks miss it', () => {
+    const rakshasa = traitsOf('rakshasa');
+    const save = creatureD20({ label: 'Salvaguarda', modifier: 0 }, NONE, { kind: 'save', ability: 'wis' }, {}, [], creatureTraitRoll(rakshasa, { kind: 'save', ability: 'wis' }, { ...base, roll: { against: { source: 'magic' } } }));
+    expect(rollD20({ ...save.input, dc: 30 }, { roll: () => 1 }).success).toBe(true);
+    const spellAttack = creatureTraitAttacksAgainst(rakshasa, { ...base, roll: { attack: { kind: 'spell', properties: [], range: 'ranged' } } });
+    expect(attackedByEffects(spellAttack.list, undefined).miss).toEqual(['Greater Magic Resistance']);
+    expect(creatureTraitAttacksAgainst(rakshasa, { ...base, roll: { attack: { kind: 'melee', properties: [], range: 'melee' } } }).list).toEqual([]);
+    const result = resolveAttack({ d20: { modifier: 10, mode: 'normal' }, targetAc: 5, rollDamage: () => ({ groups: [], bonus: 0 }), defenses: { damageReductions: [], resistances: [], vulnerabilities: [], damageImmunities: [], conditionImmunities: [] }, autoMiss: true }, { roll: () => 20 });
+    expect(result).toMatchObject({ hit: false, critical: false });
   });
 });

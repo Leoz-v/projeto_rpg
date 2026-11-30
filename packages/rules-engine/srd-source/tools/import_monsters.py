@@ -624,9 +624,10 @@ ALL_CHECKS_DIS = [{"type": "disadvantage", "target": f"check.{a}", "note": "Na l
 TRAIT_EFFECTS = {
     "Magic Resistance": ([{"type": "advantage", "target": "save.all", "when": {"against": {"source": "magic"}}}],
                          r"^The [\w -]+ has Advantage on saving throws against spells and other magical effects\.$"),
-    # Sucesso automático (d20_rule); "the attack rolls of spells automatically miss it" fica para a Fase 4.
-    "Greater Magic Resistance": ([{"type": "d20_rule", "rule": "auto_success", "target": "save.all", "when": {"against": {"source": "magic"}}}],
-                                 r"^The [\w -]+ automatically succeeds on saving throws against spells and other magical effects, "),
+    # Sucesso automático (d20_rule) e os ataques de magia erram (nota 0093).
+    "Greater Magic Resistance": ([{"type": "d20_rule", "rule": "auto_success", "target": "save.all", "when": {"against": {"source": "magic"}}},
+                                  {"type": "attacks_against", "mode": "miss", "when": {"attackKind": "spell"}}],
+                                 r"^The [\w -]+ automatically succeeds on saving throws against spells and other magical effects, and the attack rolls of spells automatically miss it\."),
     "Invisibility": ([{"type": "condition", "condition": "invisible"}], r"has the Invisible condition\.$"),
     "Sunlight Sensitivity": ([{"type": "disadvantage", "target": "attack.all", "note": "Na luz do sol"}] + ALL_CHECKS_DIS,
                              r"^While in sunlight, the [\w -]+ has Disadvantage on ability checks and attack rolls\.$"),
@@ -635,6 +636,25 @@ TRAIT_EFFECTS = {
     # Incapacitado, não vale: o Host confere ao rolar (nota 0086).
     "Evasion": ([{"type": "evasion", "ability": "dex"}],
                 r"^If the [\w -]+ is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, "),
+    # Regras do d20 dos monstros (nota 0093): o Host avalia pelo estado do monstro, do alvo e pelo mapa.
+    "Pack Tactics": ([{"type": "advantage", "target": "attack.all", "when": {"allyNearTarget": True}}],
+                     r"^The [\w -]+ has Advantage on (?:an attack roll|attack rolls) against a creature if at least one of the [\w -]+'s allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition\.$"),
+    "Blood Frenzy": ([{"type": "advantage", "target": "attack.all", "when": {"targetInjured": True}}],
+                     r"^The [\w -]+ has Advantage on attack rolls against any creature that doesn't have all its Hit Points\.$"),
+    "Bloodied Frenzy": ([{"type": "advantage", "target": "attack.all", "when": {"bloodied": True}},
+                         {"type": "advantage", "target": "save.all", "when": {"bloodied": True}}],
+                        r"^While Bloodied, the [\w -]+ has Advantage on attack rolls and saving throws\.$"),
+    # Duas redações no SRD: só corpo a corpo, ou todo ataque.
+    "Bloodied Fury": [([{"type": "advantage", "target": "attack.melee", "when": {"bloodied": True}}],
+                       r"^The [\w -]+ has Advantage on melee attack rolls while it is Bloodied\.$"),
+                      ([{"type": "advantage", "target": "attack.all", "when": {"bloodied": True}}],
+                       r"^While Bloodied, the [\w -]+ has Advantage on attack rolls\.$")],
+    "Blurred Form": ([{"type": "attacks_against", "mode": "disadvantage", "when": {"not": {"hasCondition": "incapacitated"}}}],
+                     r"^Attack rolls against the [\w -]+ are made with Disadvantage unless the [\w -]+ has the Incapacitated condition\.$"),
+    # Os ataques de magia à distância não o afetam; o 6 que devolve a magia fica com o mestre, e o Magic Missile é parcial.
+    "Reflective Carapace": ([{"type": "attacks_against", "mode": "miss", "when": {"all": [{"attackKind": "spell"}, {"attackRange": "ranged"}]},
+                              "note": "role 1d6: no 6, a magia volta para quem conjurou"}],
+                            r"^If the [\w -]+ is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6\. On a 1-5, the [\w -]+ is unaffected\. On a 6, "),
 }
 traits_curated = set()
 
@@ -729,10 +749,13 @@ for n, h in enumerate(starts):
             trait = {**base, "description": description}
             curated = TRAIT_EFFECTS.get(e["name"])
             if curated:
-                effects, evidence = curated
-                if not re.search(evidence, description):
-                    problems.append(f"{who} / {e['name']}: efeito curado sem o texto de apoio '{evidence}'")
-                trait["effects"] = effects
+                # Uma curadoria ou várias redações do mesmo traço: vale a primeira cujo texto de apoio bate.
+                options = curated if isinstance(curated, list) else [curated]
+                found = next(((effects, evidence) for effects, evidence in options if re.search(evidence, description)), None)
+                if found is None:
+                    problems.append(f"{who} / {e['name']}: efeito curado sem o texto de apoio {[ev for _, ev in options]}")
+                else:
+                    trait["effects"] = found[0]
                 traits_curated.add(e["name"])
             traits.append(trait)
             continue
