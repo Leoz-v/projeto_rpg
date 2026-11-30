@@ -11,7 +11,8 @@ efeito está classificada. Ver docs/decisions/0015-etapa-de-automacao.md e docs/
 Categorias:
 - structural: a mecânica já existe em outro ponto do modelo (escolha, conjuração, concessão);
 - automate:   passivo, automatizável agora (com `mechanic`: a extensão de catálogo necessária);
-- phase_4:    resolução de ações (ataque, dano, salvaguarda, magia, recurso, uso de item);
+- monsters, features, items, areas, summons: a antiga `phase_4` (resolução de ações), dividida por frente
+              na triagem da etapa "Completar o SRD" (`srd_triage.py`, nota 0092);
 - phase_5:    combate (iniciativa, turnos, condições, concentração, morte);
 - phase_7:    magias (nota 0054): cura e condições (PR 3) ou bônus e penalidades temporários (PR 4);
 - gm:         julgamento do mestre ou narrativo, com efeito real mas não mecanizável sem distorcer;
@@ -19,6 +20,8 @@ Categorias:
 """
 import json, re, sys
 from pathlib import Path
+
+from srd_triage import CHAINED_REASON, GROUPS as TRIAGE_GROUPS
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
@@ -292,9 +295,36 @@ for sp in spells:
 for key, (category, reason) in SPELL_PARTIAL.items():
     put(key, category, reason)
 
+# Triagem da etapa "Completar o SRD" (nota 0092): a fila `phase_4` vira uma categoria por frente.
+triage_problems = []
+chained = {snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text"}
+for m in monsters:
+    for a in m["actions"]:
+        if a["kind"] == "text" and not a.get("multiattack"):
+            chained.discard(snake(a["name"].split(" (")[0]))
+triaged = {}
+for category, reason, keys in TRIAGE_GROUPS:
+    for key in keys:
+        if key in triaged:
+            triage_problems.append(f"triagem repetida: {key}")
+        triaged[key] = (category, reason)
+for key, e in list(entries.items()):
+    if e["category"] != "phase_4":
+        continue
+    kind, _, name = key.partition(":")
+    if kind == "monster_action" and name in chained:
+        put(key, "structural", CHAINED_REASON)
+    elif key in triaged:
+        category, reason = triaged.pop(key)
+        put(key, category, reason)
+    else:
+        triage_problems.append(f"sem frente na triagem: {key}")
+for key in triaged:
+    triage_problems.append(f"triagem de entrada que não está na fila: {key}")
+
 # Conferência: toda exceção listada aqui precisa existir no compêndio (curadoria não fica órfã).
 magic_ids = {i["id"] for i in load("magic-items.json")}
-problems = []
+problems = list(triage_problems)
 listed = ([f"feature:{k}" for c in ("structural", "phase_5", "gm") for k in FEATURE[c]] + [f"feature:{k}" for k in FEATURE["automate"]]
           + [f"item:{k}" for k in ITEM["automate"]] + [f"item:{k}" for k in ITEM["gm"]]
           + [f"monster_trait:{k}" for k in MONSTER_TRAIT["automate"]] + [f"monster_trait:{k}" for k in MONSTER_TRAIT["gm"]])

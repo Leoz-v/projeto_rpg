@@ -20,12 +20,16 @@ Tudo o que tem mecânica mas não tem efeito declarado:
 
 | Categoria | O que é | Quantas |
 |---|---|---|
-| `structural` | A mecânica já existe em outro ponto do modelo: escolha, concessão ou conjuração no mesmo nível (ex.: "Expertise" é a escolha `expertise_1`). | 52 |
+| `structural` | A mecânica já existe em outro ponto do modelo: escolha, concessão ou conjuração no mesmo nível (ex.: "Expertise" é a escolha `expertise_1`), e as ações de monstro já encadeadas pelo `multiattack`, o Multiattack e a Resistência Lendária (notas 0066 e 0069). | 73 |
 | `automate` | Passivo e automatizável agora, estendendo o catálogo de efeitos. Fila abaixo. | 0 |
-| `phase_4` | Ação, reação, recurso, uso de item, ou efeito no momento da rolagem ou do dano contra um alvo (Sneak Attack, cargas, poções, Multiattack). | 354 |
+| `monsters` | Traços e ações de monstro que o motor pode resolver: regras do d20 (Pack Tactics), reações ao dano (absorção, Undead Fortitude), turno (Regeneration), reações do monstro (Parry), ações que conjuram magias e efeitos diretos. Frente 1 da etapa "Completar o SRD" (nota 0092). | 51 |
+| `features` | Características: Metamagic, Eldritch Invocations, magia a mais (Evoker, Life Domain), ataques no turno (Extra Attack, Action Surge) e recursos convertidos. | 80 |
+| `items` | Itens mágicos que conjuram magias ou mudam a ficha, o ataque ou uma reação. | 47 |
+| `areas` | Dependem das áreas de efeito no mapa (cones, emanações, auras, Sculpt Spells). | 36 |
+| `summons` | Criam criaturas ou trocam o bloco (invocações, Wild Shape, formas). | 21 |
 | `phase_5` | Depende do estado de combate. Vazia desde a Concentração (nota 0045); conteúdo novo que dependa de turnos, iniciativa ou Concentração entra aqui. | 0 |
 | `phase_7` | Magias com mecânica a estruturar. Vazia desde a nota 0063. | 0 |
-| `gm` | Exploração, percepção, narrativa ou efeito permanente que é ajuste do mestre (Bag of Holding, Manuals e Tomes, Spider Climb), e 192 entradas de magias: 154 de utilidade, 8 com dano, 12 com cura ou condição e 3 com bônus que ficam com o mestre (invocações, Wish, Mass Heal, Sleep, Death Ward), e 15 partes de magias já estruturadas (a cura do Vampiric Touch, os PV do Heroes' Feast). | 288 |
+| `gm` | Exploração, percepção, narrativa ou efeito permanente que é ajuste do mestre (Bag of Holding, Manuals e Tomes, Spider Climb), e 192 entradas de magias: 154 de utilidade, 8 com dano, 12 com cura ou condição e 3 com bônus que ficam com o mestre (invocações, Wish, Mass Heal, Sleep, Death Ward), e 15 partes de magias já estruturadas (a cura do Vampiric Touch, os PV do Heroes' Feast). Desde a triagem da nota 0092, também movimento e posição (o Host não controla o deslocamento: Charge, Flyby, Cunning Action, botas e tapetes de voo) e o narrativo da antiga `phase_4` (Crystal Ball fica em `items`, Wand of Secrets aqui). | 386 |
 
 Total: 694 entradas.
 
@@ -35,7 +39,7 @@ Uma entrada **parcial** (`<chave>#<aspecto>`) marca a parte pendente de um item,
 
 Um PR por grupo. Em cada um: primeiro `docs/effects-spec.md`, depois o schema, o motor, a curadoria nos importadores e os testes. Ao terminar, as entradas saem do backlog (o teste de guarda exige isso).
 
-**A fila está vazia** desde o grupo 7: tudo o que era passivo e cabia no catálogo foi automatizado. O que sobra no backlog é da Fase 4 (resolução de ações), da Fase 5 (combate) ou do mestre. Conteúdo novo que for passivo entra aqui com a sua mecânica, como `automate`.
+**A fila está vazia** desde o grupo 7: tudo o que era passivo e cabia no catálogo foi automatizado. O que sobra no backlog está nas frentes da etapa "Completar o SRD" (`monsters`, `features`, `items`, `areas`, `summons`; a triagem fica em `srd-source/tools/srd_triage.py`) ou com o mestre. Conteúdo novo que for passivo entra aqui com a sua mecânica, como `automate`.
 
 ## Feito
 
