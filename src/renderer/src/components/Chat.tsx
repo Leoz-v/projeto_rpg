@@ -8,6 +8,7 @@ import { FeatureUsedBody, StrikeFeatureActions } from './FeatureUses';
 import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, PendingInspirationEntry } from './Inspiration';
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
+import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactors } from './RollReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody } from './SheetRollEntries';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
@@ -52,6 +53,9 @@ export interface ChatViewer {
 }
 
 interface EntryContext {
+  /** Os personagens de quem olha com usos na rolagem dos outros (nota 0090), e as entradas recentes onde eles valem fora das propostas. */
+  reactors: RollReactor[];
+  recent: ReadonlySet<string>;
   state: SessionState;
   viewer: ChatViewer;
   /** Ataques cuja maestria já foi usada (alguma entrada tem `masteryOf` apontando para eles). */
@@ -60,6 +64,7 @@ interface EntryContext {
 
 function Entry({ entry, author, context }: { entry: ChatEntry; author: string; context: EntryContext }) {
   const { proposals } = context.state;
+  const react = (part: 'roll' | 'damage') => <RollReactionActions entry={entry} part={part} state={context.state} reactors={context.reactors} recent={context.recent.has(entry.id)} />;
   const header = (
     <header>
       <strong>{author}</strong> <time>{time(entry.at)}</time>
@@ -98,14 +103,22 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         <>
           <D20RollBody entry={entry} header={header} />
           <D20InspirationActions entry={entry} state={context.state} viewer={context.viewer} />
+          {react('roll')}
         </>
       );
     case 'inspiration_roll':
       return <InspirationRollBody entry={entry} header={header} />;
     case 'damage_roll':
-      return <DamageRollBody entry={entry} header={header} />;
+      return (
+        <>
+          <DamageRollBody entry={entry} header={header} />
+          {react('damage')}
+        </>
+      );
+    case 'roll_reaction':
+      return <RollReactionBody entry={entry} header={header} />;
     case 'attack_roll':
-      // O mestre recebe todas as propostas; o jogador, as contra o próprio personagem (nota 0088).
+      // O mestre recebe todas as propostas; o jogador, as das rolagens que ele vê (notas 0088 e 0090).
       return (
         <>
         <AttackRollBody
@@ -120,12 +133,24 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
           }}
         />
         <StrikeFeatureActions entry={entry} state={context.state} viewer={context.viewer} />
+        {react('roll')}
+        {react('damage')}
         </>
       );
     case 'mastery_damage':
-      return <MasteryDamageBody entry={entry} header={header} pending={entry.proposalId !== undefined && entry.proposalId in proposals} />;
+      return (
+        <>
+          <MasteryDamageBody entry={entry} header={header} pending={entry.proposalId !== undefined && entry.proposalId in proposals} />
+          {react('damage')}
+        </>
+      );
     case 'save_roll':
-      return <SaveRollBody entry={entry} header={header} proposals={proposals} viewer={context.viewer} state={context.state} />;
+      return (
+        <>
+          <SaveRollBody entry={entry} header={header} proposals={proposals} viewer={context.viewer} state={context.state} />
+          {react('damage')}
+        </>
+      );
     case 'condition_changed': {
       const { change } = entry;
       const text =
@@ -203,7 +228,12 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
     case 'spell_cast':
       return <SpellCastBody entry={entry} header={header} state={context.state} viewer={context.viewer} />;
     case 'spell_damage':
-      return <SpellDamageBody entry={entry} header={header} proposals={proposals} />;
+      return (
+        <>
+          <SpellDamageBody entry={entry} header={header} proposals={proposals} />
+          {react('damage')}
+        </>
+      );
     case 'feature_used':
       return <FeatureUsedBody entry={entry} header={header} />;
     case 'scroll_check':
@@ -326,7 +356,9 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
   const entries = useMemo(() => chatLogEntries(log), [log]);
   const first = firstChatIndex(log);
   const masteryUsed = useMemo(() => new Set(entries.flatMap((e) => ('masteryOf' in e && e.masteryOf !== undefined ? [e.masteryOf] : []))), [entries]);
-  const context: EntryContext = { state, viewer, masteryUsed };
+  const reactors = useRollReactors(state, viewer);
+  const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
+  const context: EntryContext = { state, viewer, masteryUsed, reactors, recent };
   const lastId = state.chat.at(-1)?.id;
 
   useEffect(() => {

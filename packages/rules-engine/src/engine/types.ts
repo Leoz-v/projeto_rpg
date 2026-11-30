@@ -1,6 +1,6 @@
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
-import type { SheetDamageReaction } from './damage-reactions';
+import type { SheetDamageReaction, SheetRollReaction } from './damage-reactions';
 import type { SheetSelfInspiration } from './inspiration';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
@@ -336,6 +336,8 @@ export interface DerivedSheet {
   selfInspirations: SheetSelfInspiration[];
   /** Reações ao sofrer dano, usadas na proposta de dano (nota 0088). */
   damageReactions: SheetDamageReaction[];
+  /** Usos na rolagem de outra criatura (Cutting Words, Improve Fate; nota 0090). */
+  rollReactions: SheetRollReaction[];
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];

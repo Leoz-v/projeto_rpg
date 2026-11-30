@@ -376,6 +376,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({ proposalId: UuidSchema, amount: z.int().min(0).max(MAX_HIT_POINTS).optional() }),
   }),
   z.strictObject({ kind: z.literal('damage.dismiss'), data: z.strictObject({ proposalId: UuidSchema }) }),
+  /**
+   * Uso na rolagem de outra criatura (nota 0090): o personagem `characterId`
+   * usa `featureId` na entrada `entryId`, no d20 (`roll`) ou no dano
+   * (`damage`); `sign` escolhe somar ou subtrair (Improve Fate).
+   */
+  z.strictObject({
+    kind: z.literal('roll.react'),
+    data: z.strictObject({ characterId: UuidSchema, featureId: IdSchema, entryId: UuidSchema, part: z.enum(['roll', 'damage']), sign: z.enum(['bonus', 'penalty']).optional() }),
+  }),
   /** Uso ao cair a 0 PV (nota 0089): com `featureId`, usa essa opção; sem, não usa. */
   z.strictObject({ kind: z.literal('zero_hp.resolve'), data: z.strictObject({ pendingId: UuidSchema, featureId: IdSchema.optional() }) }),
   /** Reação ao sofrer dano numa proposta (nota 0088): `damageType` escolhe o tipo da Resistência quando há mais de um. */

@@ -706,6 +706,27 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     notes: LogList,
   }),
   /**
+   * Uso na rolagem de outra criatura (`roll.react`, nota 0090): a entrada
+   * mudada e a parte (o d20 ou o dano), quem usou, os dados e o valor (com o
+   * sinal), o total antes e depois. Secreta como a rolagem de origem.
+   */
+  z.strictObject({
+    kind: z.literal('roll_reaction'),
+    ...entryBase,
+    entryOf: UuidSchema,
+    part: z.enum(['roll', 'damage']),
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    featureName: LabelSchema,
+    visibility: VisibilitySchema,
+    dice: DiceSchema,
+    rolled: z.array(z.int().positive()).max(20),
+    value: z.int(),
+    before: z.int(),
+    after: z.int(),
+    notes: LogList,
+  }),
+  /**
    * Decisão sobre um uso ao cair a 0 PV (`zero_hp.resolve`, nota 0089): não
    * usou, ou usou, com a salvaguarda (Relentless Rage) e os PV que ficou.
    */

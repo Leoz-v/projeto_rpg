@@ -526,7 +526,35 @@
         "feature": {
           "id": "improve_fate",
           "name": "Improve Fate",
-          "description": "When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can't use it again until you roll Initiative or finish a Short or Long Rest."
+          "description": "When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can't use it again until you roll Initiative or finish a Short or Long Rest.",
+          "effects": [
+            {
+              "type": "resource",
+              "id": "improve_fate",
+              "name": "Improve Fate",
+              "max": 1,
+              "recharge": "short_rest"
+            },
+            {
+              "type": "reminder",
+              "on": "initiative",
+              "note": "Improve Fate: o uso volta ao rolar Iniciativa (devolvam pela ficha)."
+            },
+            {
+              "type": "roll_reaction",
+              "id": "improve_fate",
+              "name": "Improve Fate",
+              "resource": "improve_fate",
+              "dice": "2d4",
+              "apply": "choose",
+              "rolls": [
+                "attack",
+                "check",
+                "save"
+              ],
+              "note": "Você ou uma criatura a até 60 ft."
+            }
+          ]
         }
       }
     ]

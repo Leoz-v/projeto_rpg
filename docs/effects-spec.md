@@ -594,6 +594,20 @@ Uso ao cair a 0 PV sem morrer na hora (nota 0089). A ficha lista em `zeroHp`, j�
 - `whileFeature`: só se o estado dessa característica (o `buff` de um `feature_use`, a Rage) estava ativo ao cair; ele volta se o personagem recuperar PV.
 - Quem decide é o dono ou o mestre, até a próxima mudança de PV. Um de mesmo `id` que vem depois substitui.
 
+### 3.40 `roll_reaction`
+
+Uso na rolagem de outra criatura, depois de vê-la no chat (nota 0090). A ficha lista em `rollReactions`, com o dado do nível.
+
+```json
+{ "type": "roll_reaction", "id": "cutting_words", "name": "Cutting Words", "resource": "bardic_inspiration", "dice": { "byLevel": ["1d6", "…", "1d12"] }, "apply": "subtract", "rolls": ["attack", "check", "damage"], "reaction": true }
+{ "type": "roll_reaction", "id": "improve_fate", "name": "Improve Fate", "resource": "improve_fate", "dice": "2d4", "apply": "choose", "rolls": ["attack", "check", "save"] }
+```
+
+- `apply`: `subtract` (tira o rolado; no ataque e no teste, só depois de um sucesso) ou `choose` (soma ou tira, à escolha de quem usa). `rolls`: o d20 de `attack`, `check` e `save`, ou o `damage`.
+- `resource`: gasta um uso. `reaction`: gasta a Reação (uma por rodada no combate, com as reações ao dano, 3.38). `dice`: uma expressão ou `byLevel` pela escala da fonte.
+- Vale enquanto a consequência está pendente (a proposta de dano não foi aplicada). Uma vez por rolagem e parte. O alcance e "que você vê" ficam com a mesa, como nota. As salvaguardas forçadas (`save_roll`) ficam para a 6d2.
+- Um de mesmo `id` que vem depois substitui.
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.

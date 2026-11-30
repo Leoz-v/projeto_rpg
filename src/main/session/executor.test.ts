@@ -728,12 +728,12 @@ describe('HostSession: attacks against a target', () => {
     expect(rejection(a.session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { tokenId: a.goblin, actionId: 'scimitar' }, targetTokenId: a.thorin, visibility: 'public' } }))).toBe('not_allowed');
   });
 
-  it('keeps proposals away from players', () => {
+  it('players get the proposals of the rolls they see (notes 0088 and 0090)', () => {
     const a = arena([8, 5]);
     const outcome = swing(a);
     if (!outcome.change) throw new Error('sem mudança');
-    expect(a.session.patchFor(outcome.change, ANA.playerId).ops.map((o) => o.path)).toEqual(['/chat/-']);
-    expect(a.session.viewFor(ANA.playerId).proposals).toEqual({});
+    expect(a.session.patchFor(outcome.change, ANA.playerId).ops.map((o) => o.path)).toEqual(expect.arrayContaining(['/chat/-', expect.stringMatching(/^\/proposals\//) as unknown]));
+    expect(Object.keys(a.session.viewFor(ANA.playerId).proposals)).toHaveLength(1);
     expect(Object.keys(a.session.viewFor(GM.playerId).proposals)).toHaveLength(1);
   });
 });
