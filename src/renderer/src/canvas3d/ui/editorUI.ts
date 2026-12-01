@@ -134,10 +134,14 @@ export class EditorUI {
   private async loadAssetFolders(): Promise<void> {
     if (this.assetFoldersLoaded) return;
     this.assetFoldersLoaded = true;
-    const res = await window.vtt.list3dAssetFolders();
-    if (res.ok) {
-      this.assetFolders = res.value;
-      if (this.controller.activeTool === 'ASSET') this.renderInspector();
+    try {
+      const res = await window.vtt.list3dAssetFolders();
+      if (res.ok) {
+        this.assetFolders = res.value;
+        if (this.controller.activeTool === 'ASSET') this.renderInspector();
+      }
+    } catch {
+      // Ignora falha temporária de IPC ao listar pastas.
     }
   }
 
@@ -217,6 +221,9 @@ export class EditorUI {
       assetSearch: '',
       assetPackFilter: 'ALL',
       assetRoleFilter: 'ALL',
+      assetFolders: [],
+      assetFoldersLoaded: false,
+      assetFoldersBusy: false,
     });
     controller.onStateChange = () => { ui.render(); };
     controller.onHoverChange = (telemetry) => { ui.renderStatus(telemetry); };
