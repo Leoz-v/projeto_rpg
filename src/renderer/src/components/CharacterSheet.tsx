@@ -440,6 +440,12 @@ function Attacks({ sheet, roller, onSelect }: { sheet: DerivedSheet; roller: Rol
   return (
     <section aria-label="Ataques" className="attacks">
       <h3>Ataques</h3>
+      {(sheet.attackAction.attacks > 1 || sheet.attackAction.pactAttacks > 1) && (
+        <p className="hint">
+          Ação Attack: {sheet.attackAction.attacks} ataque{sheet.attackAction.attacks > 1 ? 's' : ''}
+          {sheet.attackAction.pactAttacks > sheet.attackAction.attacks ? ` (${sheet.attackAction.pactAttacks} com a arma do pacto)` : ''}
+        </p>
+      )}
       <table>
         <tbody>
           {sheet.attacks.map((a) => {
@@ -452,6 +458,7 @@ function Attacks({ sheet, roller, onSelect }: { sheet: DerivedSheet; roller: Rol
                 <td>
                   {a.name}
                   {!a.proficient && <small className="hint"> (sem proficiência)</small>}
+                  {a.pact && <small className="hint"> (arma do pacto)</small>}
                 </td>
                 <td>
                   <StatButton title={`Ataque: ${a.name}`} stat={a.attack} signedTotal onSelect={onSelect} />
@@ -683,7 +690,10 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
                     hasVersatile={load.view.sheet.attacks.some((a) => a.versatileDice !== undefined)}
                     targets={Object.values(view.state.tokens)
                       .filter((t) => t.mapId === view.state.activeMapId && t.characterId !== characterId)
-                      .map((t) => ({ id: t.id, name: t.name }))} riders={choiceRiders(load.view.sheet)} />
+                      .map((t) => ({ id: t.id, name: t.name }))}
+                    riders={choiceRiders(load.view.sheet)}
+                    pactTypes={load.view.sheet.attacks.find((a) => a.pact)?.pact?.damageTypes ?? []}
+                  />
                 )}
                 <Vitals
                   sheet={load.view.sheet}

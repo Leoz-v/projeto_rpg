@@ -20,6 +20,7 @@ export type ResolvedFeaturePart =
   | PartOf<'restore'>
   | PartOf<'condition'>
   | PartOf<'regain'>
+  | PartOf<'extra_action'>
   | { kind: 'inspire'; dice: string }
   | {
       kind: 'save';

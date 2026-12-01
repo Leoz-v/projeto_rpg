@@ -1,4 +1,4 @@
-import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
 import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -17,6 +17,7 @@ import { withTimedResistance } from './damage-reactions';
 import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
 import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
 import { checkSwallow, swallowOne } from './monster-actions';
+import { countAttack } from './turn-attacks';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -294,6 +295,8 @@ export function makeAttack(
 
   /** O ataque, para os traços do alvo e do monstro que ataca (nota 0093). */
   let incoming: IncomingAttack | undefined;
+  /** Os ataques do turno do personagem (nota 0104). */
+  let counted: ReturnType<typeof countAttack> = { notes: [], reminders: [] };
 
   if ('characterId' in data.attacker) {
     const { character, sheet } = ctx.sheetOf(playerId, role, data.attacker.characterId);
@@ -301,6 +304,12 @@ export function makeAttack(
     const attack = sheet.attacks.find((a) => a.instanceId === instanceId);
     const roll = sheetD20(sheet, { kind: 'attack', instanceId }, declared);
     if (!attack || !roll) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
+    const use = data.use ?? 'attack';
+    if (use === 'light' && !attack.light) throw violation('O ataque extra é de uma arma Light');
+    const pactType = data.damageType;
+    if (pactType !== undefined && !attack.pact?.damageTypes.includes(pactType)) throw violation('Este tipo de dano não é da arma do pacto');
+    // Conta na hora do d20; o ataque que esperou a inspiração e o segundo do Cleave já contaram ou não contam.
+    if (!resume && cleaveOf === undefined) counted = countAttack(ctx, character, use, attacksPerAction(sheet.attackAction, attack));
     d20 = roll;
     incoming = { kind: attack.kind, range: attack.kind };
     attackerToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === target.mapId);
@@ -315,8 +324,12 @@ export function makeAttack(
     rollDamage = (critical) => {
       const rolled = rollWeaponDamage(attack, { critical, twice: twiceNow }, ctx.deps.rng);
       if (twice && rolled.twice) savage = { name: twice.source.name, ...rolled.twice, oncePerTurn: twice.oncePerTurn };
-      // Cleave: o dano do segundo ataque fica sem o modificador de atributo, a menos que seja negativo.
-      return { groups: rolled.groups, bonus: cleaveOf !== undefined ? cleaveDamageBonus(rolled.bonus, abilityModifier) : rolled.bonus };
+      // O tipo do pacto troca o da arma, no primeiro grupo (os dados da arma).
+      const groups = pactType === undefined ? rolled.groups : rolled.groups.map((g, i) => (i === 0 ? { ...g, type: pactType } : g));
+      // Cleave e o ataque extra da Light: sem o modificador de atributo, a menos que seja negativo (a Light o mantém com Two-Weapon Fighting).
+      const bonus =
+        cleaveOf !== undefined ? cleaveDamageBonus(rolled.bonus, abilityModifier) : use === 'light' ? lightAttackDamageBonus(rolled.bonus, abilityModifier, sheet.attackAction.twoWeaponFighting) : rolled.bonus;
+      return { groups, bonus };
     };
     weapon = {
       ref: { characterId: character.id, instanceId },
@@ -336,6 +349,7 @@ export function makeAttack(
     };
   } else {
     if (data.riders !== undefined && data.riders.length > 0) throw violation('Só as armas da ficha têm dano extra à escolha');
+    if (data.use !== undefined || data.damageType !== undefined) throw violation('Só os ataques de personagem dizem de onde vêm e o tipo do pacto');
     const token = ctx.token(data.attacker.tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
     const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
@@ -389,6 +403,8 @@ export function makeAttack(
         ...(data.disadvantage !== undefined ? { disadvantage: data.disadvantage } : {}),
         ...(data.riders ? { riders: data.riders } : {}),
         ...(cleaveOf !== undefined ? { cleaveOf } : {}),
+        ...(data.use !== undefined ? { use: data.use } : {}),
+        ...(data.damageType !== undefined ? { damageType: data.damageType } : {}),
         roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
       }),
     ];
@@ -465,6 +481,7 @@ export function makeAttack(
     advantage: d20.advantage,
     disadvantage: d20.disadvantage,
     notes: [
+      ...counted.notes,
       ...(resume?.notes ?? []),
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,
@@ -472,7 +489,7 @@ export function makeAttack(
       ...sneakWarning,
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
     ].slice(0, 50),
-    reminders: [...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders].slice(0, 50),
+    reminders: [...counted.reminders, ...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders].slice(0, 50),
     hit: result.hit,
     ...(damage ? { damage } : {}),
     ...(weapon ? { weapon: weapon.ref } : {}),
@@ -484,9 +501,13 @@ export function makeAttack(
   const usedNow = riders
     ? [...onHitRiders.applied.flatMap((a) => (a.rider.oncePerTurn && riders.mark ? [riders.mark(a.rider.id)] : [])), ...(savage?.oncePerTurn && riders.mark ? [riders.mark(DAMAGE_TWICE)] : [])]
     : [];
+  const turnAttacks = counted.turnAttacks;
   const combatOps: PatchOp[] =
-    combat && (used.size > 0 || started.length > 0 || usedNow.length > 0)
-      ? [...started.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))), ctx.replaceCombat({ ...combat, effects, ...(usedNow.length > 0 ? { usedRiders: [...(riders?.currentUses ?? []), ...usedNow] } : {}) })]
+    combat && (used.size > 0 || started.length > 0 || usedNow.length > 0 || turnAttacks)
+      ? [
+          ...started.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))),
+          ctx.replaceCombat({ ...combat, effects, ...(usedNow.length > 0 ? { usedRiders: [...(riders?.currentUses ?? []), ...usedNow] } : {}), ...(turnAttacks ? { turnAttacks } : {}) }),
+        ]
       : [];
   const riderCosts = onHitRiders.applied.flatMap((a) => riders?.costs.get(a.rider.id) ?? []);
   // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).

@@ -468,6 +468,7 @@ Dano extra do ataque com arma que depende do alvo, do d20 ou da escolha de quem 
 - `oncePerTurn`: o Host controla com o personagem no combate; fora dele, vale sempre.
 - `cost`: gasto só no acerto: `resource` (um uso), `pactSlot` (um espaço de Pacto, com `perSlotLevel` por círculo) ou `charges` da arma.
 - `scope: "weapon"`: como no `extra_damage`. Os dados dobram no Acerto Crítico; um número fixo, não. `note` vira lembrete no ataque.
+- `pactWeapon`: só nos ataques com a arma do pacto (Lifedrinker; nota 0104).
 
 ### 3.30 `feature_use`
 
@@ -488,6 +489,7 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
+- `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
 
 ### 3.31 `feature_use_part`
 
@@ -734,6 +736,30 @@ Reforço de uma característica na magia que o personagem conjura (nota 0103). O
   - `range`: alcance a mais, `feet` mais `perLevel` vezes o nível da classe que concede, só em magias de 10 ft ou mais. Vai como nota (Eldritch Spear, Improved Elemental Fury).
   - `note`: só um texto no registro (Repelling Blast: empurrar fica com a mesa).
 - A escolha `known_spell` (uma magia que o personagem já conhece pela classe, com `requires: "damage"` ou `"attack"`) gera este efeito com o `spellId` escolhido (Agonizing Blast, Repelling Blast, Eldritch Spear).
+
+### 3.49 `extra_attack`
+
+```json
+{ "type": "extra_attack", "attacks": 2 }
+{ "type": "extra_attack", "attacks": 2, "pactWeapon": true }
+```
+
+- Quantos ataques a ação Attack faz no seu turno (Extra Attack: 2; Two Extra Attacks: 3; Three Extra Attacks: 4). Vale o maior; sem efeito, 1. A ficha mostra em `attackAction` (nota 0104).
+- `pactWeapon`: só com a arma do pacto (Thirsting Blade: 2; Devouring Blade: 3).
+- O Host conta os ataques da ação Attack do personagem da vez no combate e avisa quando passa do limite, sem bloquear (escolha do usuário). Cada `extra_action` (Action Surge) soma mais uma ação.
+
+### 3.50 `two_weapon_fighting`
+
+`{ "type": "two_weapon_fighting" }`: o ataque extra da propriedade Light (Ação Bônus) soma o modificador de atributo ao dano. Sem ele, o modificador positivo sai (SRD 5.2.1, "Light"; nota 0104).
+
+### 3.51 `pact_weapon`
+
+```json
+{ "type": "pact_weapon", "ability": "cha", "damageTypes": ["necrotic", "psychic", "radiant"] }
+```
+
+- Pode vincular uma arma corpo a corpo do inventário ao pacto (Pact of the Blade; nota 0104): a entrada ganha `pact: true`, uma por vez.
+- Na arma vinculada: proficiência, `ability` entre os atributos do ataque e do dano (vale o maior), e os `damageTypes` à escolha no ataque, no lugar do tipo da arma.
 
 ### Efeitos numa arma
 

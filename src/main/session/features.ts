@@ -1,3 +1,4 @@
+import { addAction } from './turn-attacks';
 import { applyDamage, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { untilNextTurn } from './conditions';
@@ -33,6 +34,8 @@ interface Using {
   timed: TimedEffect[];
   /** O ataque de onde veio uma opção do dano extra: o dano dele não encerra as condições que ela impõe (Knock Out; nota 0085). */
   root?: string | undefined;
+  /** Os ataques do turno com a ação a mais (Action Surge; nota 0104), gravados com o combate no fim. */
+  turnAttacks?: Combat['turnAttacks'];
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
@@ -221,13 +224,14 @@ function markedTarget(ctx: SessionContext, character: SessionCharacter, use: She
 /** No combate: o uso anotado no turno (uma vez por turno, o Flurry of Blows) e os efeitos temporários que começam. */
 function combatOps(ctx: SessionContext, playerId: string, using: Using, turn: ReturnType<typeof turnOf>): PatchOp[] {
   const combat = ctx.current.combat;
-  if (!combat || (!turn && using.timed.length === 0)) return [];
+  if (!combat || (!turn && using.timed.length === 0 && !using.turnAttacks)) return [];
   return [
     ...using.timed.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))),
     ctx.replaceCombat({
       ...combat,
       effects: [...combat.effects, ...using.timed],
       ...(turn ? { usedRiders: [...turn.current, { ...turn.mark, riderId: using.use.id }] } : {}),
+      ...(using.turnAttacks ? { turnAttacks: using.turnAttacks } : {}),
     }),
   ];
 }
@@ -277,6 +281,11 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
       return failDamage(ctx, using, part, spellOf);
     case 'buff':
       return startState(ctx, using, part);
+    case 'extra_action': {
+      const added = addAction(ctx, character, use.name);
+      using.turnAttacks = added.turnAttacks;
+      return { ops: [], notes: [added.note] };
+    }
   }
 }
 

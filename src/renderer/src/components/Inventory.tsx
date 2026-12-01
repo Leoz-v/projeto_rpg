@@ -259,7 +259,7 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
   const [usingId, setUsingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = character.id;
-  const update = (line: InventoryLine, change: { equipped?: boolean; attuned?: boolean; quantity?: number }): void => {
+  const update = (line: InventoryLine, change: { equipped?: boolean; attuned?: boolean; quantity?: number; pact?: boolean }): void => {
     void sendIntent({ kind: 'inventory.update', data: { characterId: id, instanceId: line.instanceId, ...change } }).then(setError);
   };
   const remove = (line: InventoryLine, quantity?: number): void => {
@@ -313,6 +313,18 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
                         }}
                       />
                       sintonizado
+                    </label>
+                  )}
+                  {sheet.pactWeapon && line.kind === 'weapon' && (
+                    <label className="check" title="Pacto da Lâmina: proficiência, o atributo do pacto e o tipo de dano à escolha (só arma corpo a corpo)">
+                      <input
+                        type="checkbox"
+                        checked={sheet.pactWeapon.instanceId === line.instanceId}
+                        onChange={(e) => {
+                          update(line, { pact: e.target.checked });
+                        }}
+                      />
+                      arma do pacto
                     </label>
                   )}
                   {line.scroll?.spell != null && (

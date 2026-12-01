@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AttackRider, DamageType, DerivedSheet } from 'rules-engine';
-import type { SheetRollTarget } from '../../../shared/protocol';
+import type { AttackUse, SheetRollTarget } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { DAMAGE_LABEL } from './sheet-labels';
 
@@ -41,6 +41,12 @@ export interface RollState {
   /** Opções trocadas por dados de cada dano extra marcado (Cunning Strike; nota 0085). */
   riderOptions: ReadonlyMap<string, readonly string[]>;
   setRiderOption: (riderId: string, optionId: string, on: boolean) => void;
+  /** De onde vem o próximo ataque (nota 0104): a ação Attack, o ataque extra da Light ou outro. */
+  use: AttackUse;
+  setUse: (u: AttackUse) => void;
+  /** Tipo de dano da arma do pacto no próximo ataque; `null`, o da arma. */
+  pactType: DamageType | null;
+  setPactType: (t: DamageType | null) => void;
   error: string | null;
 }
 
@@ -51,6 +57,8 @@ export function useRoller(characterId: string): RollState {
   const [targetId, setTargetId] = useState<string | null>(null);
   const [riders, setRiders] = useState<ReadonlyMap<string, DamageType | undefined>>(new Map());
   const [riderOptions, setRiderOptions] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
+  const [use, setUse] = useState<AttackUse>('attack');
+  const [pactType, setPactType] = useState<DamageType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const visibility = secret ? ('gm' as const) : ('public' as const);
   const declaredFlags = {
@@ -58,7 +66,7 @@ export function useRoller(characterId: string): RollState {
     ...(declared === 'disadvantage' ? { disadvantage: true } : {}),
   };
   const roller: Roller = {
-    attack: ({ instanceId, riders: available }) => {
+    attack: ({ instanceId, riders: available, pact }) => {
       if (targetId === null) {
         roller.roll({ kind: 'attack', instanceId });
         return;
@@ -70,10 +78,23 @@ export function useRoller(characterId: string): RollState {
           const options = (riderOptions.get(r.id) ?? []).filter((id) => r.options?.list.some((o) => o.id === id) === true);
           return { id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}), ...(options.length > 0 ? { options: [...options] } : {}) };
         });
-      void sendIntent({ kind: 'attack.make', data: { attacker: { characterId, instanceId }, targetTokenId: targetId, ...declaredFlags, visibility, ...(chosen.length > 0 ? { riders: chosen } : {}) } }).then((refused) => {
+      const damageType = pactType !== null && pact?.damageTypes.includes(pactType) === true ? pactType : undefined;
+      void sendIntent({
+        kind: 'attack.make',
+        data: {
+          attacker: { characterId, instanceId },
+          targetTokenId: targetId,
+          ...declaredFlags,
+          visibility,
+          ...(chosen.length > 0 ? { riders: chosen } : {}),
+          ...(use !== 'attack' ? { use } : {}),
+          ...(damageType !== undefined ? { damageType } : {}),
+        },
+      }).then((refused) => {
         setError(refused);
         if (refused) return;
         setDeclared('normal');
+        setUse('attack');
         setRiders(new Map());
         setRiderOptions(new Map());
       });
@@ -109,7 +130,7 @@ export function useRoller(characterId: string): RollState {
     next.set(riderId, on ? [...current.filter((id) => id !== optionId), optionId] : current.filter((id) => id !== optionId));
     setRiderOptions(next);
   };
-  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, riderOptions, setRiderOption, error };
+  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, riderOptions, setRiderOption, use, setUse, pactType, setPactType, error };
 }
 
 const DECLARED: readonly { value: Declared; label: string }[] = [
@@ -154,7 +175,26 @@ function RiderOptions({ rider, state }: { rider: AttackRider; state: RollState }
 }
 
 /** Opções da próxima rolagem: Vantagem/Desvantagem declarada, secreta, duas mãos. */
-export function RollToolbar({ state, hasVersatile, targets, riders }: { state: RollState; hasVersatile: boolean; targets: readonly TargetOption[]; riders: readonly AttackRider[] }) {
+const USES: readonly { value: AttackUse; label: string; title: string }[] = [
+  { value: 'attack', label: 'Ação Attack', title: 'Conta nos ataques da ação Attack do turno (Extra Attack)' },
+  { value: 'light', label: 'Ataque extra (Light)', title: 'Ação Bônus com outra arma Light: sem o modificador no dano, a menos que tenha Two-Weapon Fighting' },
+  { value: 'other', label: 'Outro', title: 'Reação, ataque de oportunidade ou característica: não conta' },
+];
+
+export function RollToolbar({
+  state,
+  hasVersatile,
+  targets,
+  riders,
+  pactTypes = [],
+}: {
+  state: RollState;
+  hasVersatile: boolean;
+  targets: readonly TargetOption[];
+  riders: readonly AttackRider[];
+  /** Os tipos de dano à escolha da arma do pacto (nota 0104). */
+  pactTypes?: readonly DamageType[];
+}) {
   // Alvo que saiu do mapa deixa de valer.
   const targetId = state.targetId !== null && targets.some((t) => t.id === state.targetId) ? state.targetId : '';
   return (
@@ -211,6 +251,42 @@ export function RollToolbar({ state, hasVersatile, targets, riders }: { state: R
             }}
           />
           duas mãos (Versatile)
+        </label>
+      )}
+      {targetId !== '' && (
+        <label>
+          Próximo ataque
+          <select
+            value={state.use}
+            title={USES.find((u) => u.value === state.use)?.title}
+            onChange={(e) => {
+              state.setUse(USES.find((u) => u.value === e.target.value)?.value ?? 'attack');
+            }}
+          >
+            {USES.map((u) => (
+              <option key={u.value} value={u.value} title={u.title}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {targetId !== '' && pactTypes.length > 0 && (
+        <label>
+          Dano da arma do pacto
+          <select
+            value={state.pactType ?? ''}
+            onChange={(e) => {
+              state.setPactType(pactTypes.find((t) => t === e.target.value) ?? null);
+            }}
+          >
+            <option value="">o da arma</option>
+            {pactTypes.map((t) => (
+              <option key={t} value={t}>
+                {DAMAGE_LABEL[t]}
+              </option>
+            ))}
+          </select>
         </label>
       )}
       {targetId !== '' && riders.length > 0 && (

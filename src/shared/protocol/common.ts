@@ -22,6 +22,10 @@ export const TokenElevationSchema = z.int().min(-1000).max(1000);
 export const InstanceIdSchema = z.string().min(1).max(64);
 
 /** Dano extra marcado por quem ataca (nota 0077), com o tipo quando há escolha e as opções trocadas por dados (Cunning Strike, nota 0085). */
+/** De onde vem o ataque de um personagem (nota 0104): a ação Attack, o ataque extra da propriedade Light ou outro (reação, característica). */
+export const AttackUseSchema = z.enum(['attack', 'light', 'other']);
+export type AttackUse = z.infer<typeof AttackUseSchema>;
+
 export const ChosenRiderSchema = z.strictObject({ id: IdSchema, damageType: DamageTypeSchema.optional(), options: z.array(IdSchema).min(1).max(5).optional() });
 
 /** PV sofridos e temporários (os PV atuais são o máximo menos o dano; o máximo é derivado). */

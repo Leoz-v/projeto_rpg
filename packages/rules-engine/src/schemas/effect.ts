@@ -192,6 +192,15 @@ const EvasionSchema = z.strictObject({ type: z.literal('evasion'), ability: Abil
 /** Rola os dados de dano da arma duas vezes e fica com o maior, no acerto (Savage Attacker; 3.37, nota 0086). */
 const DamageTwiceSchema = z.strictObject({ type: z.literal('damage_twice'), oncePerTurn: z.literal(true).optional(), ...common });
 
+// --- extra_attack (3.49), two_weapon_fighting (3.50), pact_weapon (3.51) ------
+
+/** Ataques por ação Attack no seu turno (Extra Attack: 2); `pactWeapon`: só com a arma do pacto (Thirsting Blade; nota 0104). Vale o maior. */
+const ExtraAttackSchema = z.strictObject({ type: z.literal('extra_attack'), attacks: z.int().min(2).max(5), pactWeapon: z.literal(true).optional(), ...common });
+/** O ataque extra da propriedade Light soma o modificador de atributo ao dano (Two-Weapon Fighting). */
+const TwoWeaponFightingSchema = z.strictObject({ type: z.literal('two_weapon_fighting'), ...common });
+/** Pode vincular uma arma corpo a corpo do inventário ao pacto: proficiência, `ability` no ataque e no dano, e os `damageTypes` à escolha (Pact of the Blade). */
+const PactWeaponSchema = z.strictObject({ type: z.literal('pact_weapon'), ability: Ability, damageTypes: z.array(DamageTypeSchema).min(1).max(5), ...common });
+
 const VisionRangeSchema = z.strictObject({
   type: z.literal('vision_range'),
   range: z.union([FeetSchema, z.literal('unlimited')]),
@@ -237,6 +246,8 @@ const AttackRiderSchema = z.strictObject({
   damageType: z.union([DamageTypeSchema, z.array(DamageTypeSchema).min(2)]).optional(),
   mode: z.enum(['auto', 'choice']),
   scope: z.literal('weapon').optional(),
+  /** Só nos ataques com a arma do pacto (Lifedrinker; nota 0104). */
+  pactWeapon: z.literal(true).optional(),
   oncePerTurn: z.literal(true).optional(),
   ability: Ability.optional(),
   onlyTypes: z.array(CreatureTypeSchema).min(1).optional(),
@@ -531,6 +542,9 @@ export const BaseEffectSchema = z.discriminatedUnion('type', [
   UnarmedDamageSchema,
   EvasionSchema,
   DamageTwiceSchema,
+  ExtraAttackSchema,
+  TwoWeaponFightingSchema,
+  PactWeaponSchema,
 ]);
 export type BaseEffect = z.infer<typeof BaseEffectSchema>;
 
@@ -562,6 +576,8 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
    * (Quivering Palm; nota 0085). Uma característica com `marked` age nele.
    */
   z.strictObject({ kind: z.literal('mark'), id: IdSchema }),
+  /** Mais uma ação no turno de quem usa, no combate: a ação Attack conta de novo (Action Surge; nota 0104). */
+  z.strictObject({ kind: z.literal('extra_action') }),
   /** Recupera todos os usos de outro recurso (Uncanny Metabolism). */
   z.strictObject({ kind: z.literal('regain'), resource: IdSchema }),
   /**

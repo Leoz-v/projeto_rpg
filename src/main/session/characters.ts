@@ -154,7 +154,35 @@ export function updateItem(ctx: SessionContext, playerId: string, role: Role, da
   if (data.equipped !== undefined) ops.push({ op: 'replace', path: `${path}/equipped`, value: data.equipped });
   if (data.attuned !== undefined) ops.push({ op: 'replace', path: `${path}/attuned`, value: data.attuned });
   if (data.quantity !== undefined) ops.push({ op: 'replace', path: `${path}/quantity`, value: data.quantity });
+  if (data.pact !== undefined) ops.push(...pactOps(ctx, character, data.instanceId, data.pact));
   return withCharacterExploredOps(ctx, character.id, ops);
+}
+
+/**
+ * Vincula a arma ao pacto, ou desfaz (Pact of the Blade; nota 0104): uma arma
+ * corpo a corpo, simples ou marcial, de quem tem a característica. Vincular
+ * outra desfaz a anterior.
+ */
+function pactOps(ctx: SessionContext, character: SessionCharacter, instanceId: string, pact: boolean): PatchOp[] {
+  const items = character.inventory.items;
+  const ops: PatchOp[] = [];
+  const pathOf = (i: number): string => toPointer('characters', character.id, 'inventory', 'items', String(i), 'pact');
+  if (pact) {
+    const sheet = ctx.deps.characterSheet(character);
+    if (!sheet?.pactWeapon) throw violation(`${character.name} não tem o Pacto da Lâmina`);
+    const entry = items.find((i) => i.instanceId === instanceId);
+    const item = entry ? ctx.deps.item(entry.baseItemId ?? entry.itemId) : undefined;
+    if (item?.kind !== 'weapon' || item.attackKind !== 'melee') throw violation('A arma do pacto é uma arma corpo a corpo');
+  }
+  items.forEach((entry, i) => {
+    if (entry.instanceId === instanceId) {
+      if (pact && entry.pact !== true) ops.push({ op: 'add', path: pathOf(i), value: true });
+      if (!pact && entry.pact === true) ops.push({ op: 'remove', path: pathOf(i) });
+    } else if (pact && entry.pact === true) {
+      ops.push({ op: 'remove', path: pathOf(i) });
+    }
+  });
+  return ops;
 }
 
 /** Ajuste do mestre: os efeitos já vêm validados pelo catálogo (schema do motor). */
