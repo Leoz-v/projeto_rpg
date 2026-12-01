@@ -1270,15 +1270,73 @@ export class EditorUI {
           </div>`
         }
 
+        <div class="grid-2" style="margin-bottom:6px">
+          <button
+            class="btn small ${a.flipX ? 'active' : ''}"
+            id="as-flip-x"
+            title="Mirror prop horizontally along its local X axis (F)"
+          >
+            Flip Horizontal (F)${a.flipX ? ' ✓' : ''}
+          </button>
+          <button
+            class="btn small ${a.showRotationGizmo ? 'active' : ''}"
+            id="as-gizmo-toggle"
+            title="Show or hide 3D axis rotation gizmo on selected prop (G)"
+          >
+            3D Gizmo (G)${a.showRotationGizmo ? ' ✓' : ''}
+          </button>
+        </div>
+
         <div class="field">
-          <div class="field-row"><span>Rotation (R / Shift+R)</span><strong>${Math.round(a.rotationDegrees)}°</strong></div>
+          <div class="field-row">
+            <span><strong style="color:#42eb70">Y</strong> Yaw (R / Shift+R)</span>
+            <strong>${Math.round(a.rotationDegrees)}°</strong>
+          </div>
           <input type="range" id="as-rot-slider" min="0" max="355" step="5" value="${Math.round(a.rotationDegrees)}" />
           <div class="grid-3">
             <button class="btn small" id="as-rot-90">+90°</button>
             <button class="btn small" id="as-rot-15">+15°</button>
-            <button class="btn small" id="as-rot-0">Reset 0°</button>
+            <button class="btn small" id="as-rot-0">0°</button>
           </div>
         </div>
+
+        <div class="field">
+          <div class="field-row">
+            <span><strong style="color:#f54747">X</strong> Pitch (X / Shift+X)</span>
+            <strong>${Math.round(a.rotationXDegrees)}°</strong>
+          </div>
+          <input type="range" id="as-rot-x-slider" min="0" max="355" step="5" value="${Math.round(a.rotationXDegrees)}" />
+          <div class="grid-3">
+            <button class="btn small" id="as-rot-x-90">+90°</button>
+            <button class="btn small" id="as-rot-x-15">+15°</button>
+            <button class="btn small" id="as-rot-x-0">0°</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <span><strong style="color:#4d9eff">Z</strong> Roll (Z / Shift+Z)</span>
+            <strong>${Math.round(a.rotationZDegrees)}°</strong>
+          </div>
+          <input type="range" id="as-rot-z-slider" min="0" max="355" step="5" value="${Math.round(a.rotationZDegrees)}" />
+          <div class="grid-3">
+            <button class="btn small" id="as-rot-z-90">+90°</button>
+            <button class="btn small" id="as-rot-z-15">+15°</button>
+            <button class="btn small" id="as-rot-z-0">0°</button>
+          </div>
+        </div>
+
+        ${
+          a.rotationDegrees !== 0 || a.rotationXDegrees !== 0 || a.rotationZDegrees !== 0
+            ? `<button class="btn small" id="as-rot-reset-all" style="width:100%;margin-bottom:6px">Reset All Rotation (0° / 0° / 0°)</button>`
+            : ''
+        }
+
+        ${
+          selectedProp && a.showRotationGizmo
+            ? `<div class="hint-box" style="margin-bottom:6px">Drag the <strong style="color:#f54747">X</strong>, <strong style="color:#42eb70">Y</strong>, or <strong style="color:#4d9eff">Z</strong> gizmo rings in the viewport to rotate directly (hold <strong>Shift</strong> for 15° snap).</div>`
+            : ''
+        }
 
         <div class="field">
           <div class="field-row"><span>Elevation Offset</span><strong>${(selectedProp ? selectedProp.yOffsetFeet : a.yOffsetFeet) >= 0 ? '+' : ''}${(selectedProp ? selectedProp.yOffsetFeet : a.yOffsetFeet).toFixed(1)} ft</strong></div>
@@ -1462,6 +1520,24 @@ export class EditorUI {
     bindAssetRange('as-scale-y', (n) => (a.scaleY = n));
     bindAssetRange('as-scale-z', (n) => (a.scaleZ = n));
     bindAssetRange('as-rot-slider', (n) => (a.rotationDegrees = n));
+    bindAssetRange('as-rot-x-slider', (n) => (a.rotationXDegrees = n));
+    bindAssetRange('as-rot-z-slider', (n) => (a.rotationZDegrees = n));
+
+    const flipXBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-flip-x');
+    if (flipXBtn) {
+      flipXBtn.onclick = () => {
+        this.controller.toggleAssetFlipX();
+        this.renderInspector();
+      };
+    }
+    const gizmoToggleBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-gizmo-toggle');
+    if (gizmoToggleBtn) {
+      gizmoToggleBtn.onclick = () => {
+        this.controller.setShowRotationGizmo(!a.showRotationGizmo);
+        this.renderInspector();
+      };
+    }
+
     const yoffEl = this.inspectorEl.querySelector<HTMLInputElement>('#as-yoff');
     if (yoffEl) {
       yoffEl.oninput = () => {
@@ -1470,30 +1546,25 @@ export class EditorUI {
       };
     }
 
-    const rot90 = this.inspectorEl.querySelector<HTMLButtonElement>('#as-rot-90');
-    if (rot90) {
-      rot90.onclick = () => {
-        a.rotationDegrees = (a.rotationDegrees + 90) % 360;
-        this.controller.applyAssetTransformChange();
-        this.renderInspector();
-      };
-    }
-    const rot15 = this.inspectorEl.querySelector<HTMLButtonElement>('#as-rot-15');
-    if (rot15) {
-      rot15.onclick = () => {
-        a.rotationDegrees = (a.rotationDegrees + 15) % 360;
-        this.controller.applyAssetTransformChange();
-        this.renderInspector();
-      };
-    }
-    const rot0 = this.inspectorEl.querySelector<HTMLButtonElement>('#as-rot-0');
-    if (rot0) {
-      rot0.onclick = () => {
-        a.rotationDegrees = 0;
-        this.controller.applyAssetTransformChange();
-        this.renderInspector();
-      };
-    }
+    const bindRotBtn = (id: string, handler: () => void): void => {
+      const btn = this.inspectorEl.querySelector<HTMLButtonElement>(`#${id}`);
+      if (btn) {
+        btn.onclick = () => {
+          handler();
+          this.renderInspector();
+        };
+      }
+    };
+    bindRotBtn('as-rot-90', () => { this.controller.rotateAssetAxis('y', 90); });
+    bindRotBtn('as-rot-15', () => { this.controller.rotateAssetAxis('y', 15); });
+    bindRotBtn('as-rot-0', () => { this.controller.resetAssetRotation('y'); });
+    bindRotBtn('as-rot-x-90', () => { this.controller.rotateAssetAxis('x', 90); });
+    bindRotBtn('as-rot-x-15', () => { this.controller.rotateAssetAxis('x', 15); });
+    bindRotBtn('as-rot-x-0', () => { this.controller.resetAssetRotation('x'); });
+    bindRotBtn('as-rot-z-90', () => { this.controller.rotateAssetAxis('z', 90); });
+    bindRotBtn('as-rot-z-15', () => { this.controller.rotateAssetAxis('z', 15); });
+    bindRotBtn('as-rot-z-0', () => { this.controller.resetAssetRotation('z'); });
+    bindRotBtn('as-rot-reset-all', () => { this.controller.resetAssetRotation(); });
 
     const repOne = this.inspectorEl.querySelector<HTMLButtonElement>('#as-replace-one');
     if (repOne) {
