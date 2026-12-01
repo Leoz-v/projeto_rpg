@@ -486,12 +486,15 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - Na `save` (nota 0083): `until` (`user_turn_start` ou `user_turn_end`) dá a duração por turno das condições; `failNote` é o que a falha faz além delas, para a mesa (empurrado); `successEffect: "stunning"` põe no sucesso a Vantagem no próximo ataque contra o alvo, até o início do próximo turno de quem usou (efeito do combate); `damage.exceptTypes` são os tipos de criatura que não sofrem o dano (Infernais no Hurl Through Hell).
 - Na `save` (nota 0085): `until: "target_turn_end"` dura até o fim do próximo turno do alvo (com um alvo só, no combate); `maxSize` deixa de fora os alvos maiores que esse tamanho, com nota (Trip: `large`).
 - `mark` (nota 0085): `{ "kind": "mark", "id": "quivering_palm" }` guarda o alvo no personagem, um por `id` (marcar outro substitui). Uma característica com `marked: "<id>"` age no marcado, sem escolher alvo, e a marca sai com o uso (encerrar o Quivering Palm). A duração em dias fica com a mesa.
-- `onHit` (nota 0083): a característica é usada a partir de um ataque do personagem que acertou, e o alvo é o do ataque. `attacks`: `any`, `unarmed` (Ataque Desarmado) ou `monk` (ele ou uma arma de Monge: corpo a corpo simples, ou marcial com Light). `oncePerTurn` (no combate). `rider`: só se esse dano extra entrou no ataque (Eldritch Smite). `afterUse`: só depois dessa característica no mesmo turno, no combate (Flurry of Blows). `group`: uma só do grupo por ataque (as técnicas da Open Hand).
+- `onHit` (nota 0083): a característica é usada a partir de um ataque do personagem que acertou, e o alvo é o do ataque. `attacks`: `any`, `unarmed` (Ataque Desarmado) ou `monk` (ele ou uma arma de Monge: corpo a corpo simples, ou marcial com Light). `oncePerTurn` (no combate). `rider`: só se esse dano extra entrou no ataque (Eldritch Smite). `afterUse`: só depois dessa característica no mesmo turno, no combate (Flurry of Blows). `group`: uma só do grupo por ataque (as técnicas da Open Hand). Nota 0106: `miss` vale também num ataque que errou (Horde Breaker); `markedBy` só se o alvo do ataque tem a marca dessa magia de quem usa (Superior Hunter's Prey); `secondTarget` age em outra criatura, escolhida no uso, a até `within` ft do alvo do ataque.
 - `fail_damage`: dano nos que falharam na `save` anterior, rolado uma vez: `count` dados (`BonusValue`, como `{ "ability": "wis", "min": 1 }`) de `sides` faces, do `type` (Sear Undead).
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
 - `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
+- `hit_die` (nota 0106): quem usa gasta o maior Dado de Vida disponível e recupera o rolado mais o modificador de CON, no mínimo 1 (Lifedrinker). Sem Dado de Vida, recusado.
+- `weapon_attack` (nota 0106): outro ataque com a arma do ataque de origem, contra o alvo do uso, que não conta na ação Attack (Horde Breaker).
+- `mark_damage` (nota 0106): o dano extra da marca da magia `spellId` de quem usa, a do alvo do ataque de origem, rolado no alvo do uso como proposta (Superior Hunter's Prey).
 - `combat_effect` (nota 0105): um efeito temporário do combate. `steady` fica em quem usa até o fim do turno e dá Vantagem no próximo ataque dele (Steady Aim). No alvo, até o início do próximo turno de quem usou: `hamstring` (deslocamento −15 ft, um rótulo no token), `staggering` (Desvantagem na próxima salvaguarda dele, que gasta o efeito) e `sundering` (+5 no próximo ataque de outra criatura contra ele, que gasta o efeito). Fora do combate, vira nota. De novo no mesmo alvo, substitui o anterior.
 
 ### 3.31 `feature_use_part`
@@ -591,7 +594,8 @@ Reação ao sofrer dano, usada na proposta de dano antes de o mestre aplicar (no
 ```
 
 - `trigger`: `attack_hit` (só no dano de uma jogada de ataque que acertou) ou `damage` (qualquer dano). `damageTypes`: só se o dano tiver um desses tipos.
-- `reduce`: `halve` (o total pela metade, para baixo), `roll` (o total menos os dados e os `bonus` somados, até 0; um total negativo não aumenta o dano) ou `resistance` (Resistência ao tipo escolhido neste dano e, no combate, nos outros do tipo até o fim do turno; não soma com a que o alvo já tem).
+- `reduce`: `halve` (o total pela metade, para baixo), `roll` (o total menos os dados e os `bonus` somados, até 0; um total negativo não aumenta o dano), `resistance` (Resistência ao tipo escolhido neste dano e, no combate, nos outros do tipo até o fim do turno; não soma com a que o alvo já tem) ou `flat` (o total menos a soma dos `bonus`, até 0: Slow Fall, 5 por nível; nota 0106).
+- `strikeBack` (nota 0106): revida em quem causou o dano, o atacante do `attack_roll` da proposta, a até `within` ft (mais longe, recusado; sem a distância no mapa, nota). `damage` rola `dice` do `damageType` nele, como proposta para o mestre (Storm's Thunder); `attack` faz um ataque corpo a corpo com a arma escolhida no `damage.react`, que não conta na ação Attack (Retaliation). A reação precisa de `reduce`, de `strikeBack` ou dos dois; só com `strikeBack`, o dano da proposta não muda.
 - `resource`: gasta um uso desse recurso. `note`: o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks, que é um `feature_use` à parte).
 - Uma por proposta; no combate, uma Reação por rodada (até o início do próximo turno do personagem). Não com Incapacitado.
 - Um de mesmo `id` que vem depois substitui (Deflect Energy tira o limite de tipos).
@@ -787,6 +791,14 @@ Vantagem nos ataques do personagem contra certos alvos (nota 0105); a ficha list
 ### 3.54 `unarmed_damage_type`
 
 `{ "type": "unarmed_damage_type", "damageTypes": ["force"] }`: o Ataque Desarmado pode causar um destes tipos no lugar do normal (Empowered Strikes; nota 0105). Na ficha, o ataque ganha `damageTypes` (os outros tipos à escolha, como a arma do pacto), e o `attack.make` leva `damageType`.
+
+### 3.55 `hit_defense`
+
+`{ "type": "hit_defense" }`: a criatura que acerta o personagem com uma jogada de ataque tem Desvantagem nos outros ataques contra ele até o fim do turno (Multiattack Defense; nota 0106). No combate, o acerto cria o efeito `defended`; fora dele, nada.
+
+### 3.56 `ignore_resistance`
+
+`{ "type": "ignore_resistance", "damageTypes": ["bludgeoning", "piercing", "slashing"] }`: o dano desses tipos dos ataques do personagem ignora a Resistência do alvo (Overcome Defenses; nota 0106). A Imunidade continua valendo.
 
 ### Efeitos numa arma
 

@@ -60,16 +60,8 @@ GROUPS = [
         # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).
         "feature:subclass:evoker/overchannel",
     ]),
-    ("features", "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque.", [
-        "feature:class:warlock/lifedrinker#heal",
-        "feature:class:fighter/tactical_mind", "feature:class:monk/heightened_focus",
-        "feature:class:monk/monks_focus#use",
-        "feature:subclass:hunter/horde_breaker", "feature:subclass:hunter/multiattack_defense",
-        "feature:subclass:hunter/superior_hunters_prey",
-        "feature:feat:boon_of_irresistible_offense/overcome_defenses", "feature:feat:boon_of_irresistible_offense/overwhelming_strike",
-        "feature:species:goliath/storms_thunder", "feature:species:goliath/giant_ancestry_trait#use",
-        "feature:subclass:berserker/retaliation", "feature:subclass:berserker/mindless_rage#immunity",
-        "feature:subclass:oath_of_devotion/smite_of_protection", "feature:class:monk/slow_fall",
+    ("features", "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage).", [
+        "feature:feat:boon_of_irresistible_offense/overwhelming_strike", "feature:subclass:berserker/mindless_rage#immunity",
     ]),
     ("features", "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica).", [
         "feature:class:bard/font_of_inspiration#use", "feature:class:paladin/channel_divinity#use",

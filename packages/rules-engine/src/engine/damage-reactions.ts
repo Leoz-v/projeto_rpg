@@ -18,7 +18,10 @@ export interface SheetDamageReaction {
   id: string;
   name: string;
   trigger: 'attack_hit' | 'damage';
-  reduce: { kind: 'halve' } | { kind: 'roll'; dice: string; bonus: number } | { kind: 'resistance' };
+  /** Ausente: a reação não reduz, só revida (Retaliation, Storm's Thunder; nota 0106). */
+  reduce?: { kind: 'halve' } | { kind: 'roll'; dice: string; bonus: number } | { kind: 'resistance' } | { kind: 'flat'; amount: number } | undefined;
+  /** Revida em quem causou o dano, a até `within` ft: o dano rolado nele, ou um ataque corpo a corpo (nota 0106). */
+  strikeBack?: { kind: 'damage'; dice: string; damageType: DamageType; within: number } | { kind: 'attack'; within: number } | undefined;
   damageTypes?: DamageType[] | undefined;
   resourceId?: string | undefined;
   note?: string | undefined;
@@ -55,13 +58,16 @@ export function resolveDamageReactions(
 ): SheetDamageReaction[] {
   const found = new Map<string, SheetDamageReaction>();
   for (const { effect, classId, source } of effects) {
+    const sum = (values: readonly BonusValue[]): number => values.reduce<number>((total, b) => total + bonus(b, classId), 0);
+    const r = effect.reduce;
     const reduce: SheetDamageReaction['reduce'] =
-      effect.reduce.kind === 'roll' ? { kind: 'roll', dice: effect.reduce.dice, bonus: effect.reduce.bonus.reduce<number>((sum, b) => sum + bonus(b, classId), 0) } : { kind: effect.reduce.kind };
+      r === undefined ? undefined : r.kind === 'roll' ? { kind: 'roll', dice: r.dice, bonus: sum(r.bonus) } : r.kind === 'flat' ? { kind: 'flat', amount: Math.max(0, sum(r.bonus)) } : { kind: r.kind };
     found.set(effect.id, {
       id: effect.id,
       name: effect.name,
       trigger: effect.trigger,
-      reduce,
+      ...(reduce ? { reduce } : {}),
+      ...(effect.strikeBack ? { strikeBack: { ...effect.strikeBack } } : {}),
       ...(effect.damageTypes ? { damageTypes: [...effect.damageTypes] } : {}),
       ...(effect.resource !== undefined ? { resourceId: effect.resource } : {}),
       ...(effect.note !== undefined ? { note: effect.note } : {}),
@@ -112,7 +118,11 @@ export interface DamageReactionResult {
  * SRD (Resistência antes da Vulnerabilidade), se o alvo ainda não resistia.
  * Lança `Error` com a mensagem em pt-BR quando o tipo não serve.
  */
-export function applyDamageReaction(amount: number, parts: readonly DamagePart[], reduce: SheetDamageReaction['reduce'], rng: Rng, damageType?: DamageType): DamageReactionResult {
+export function applyDamageReaction(amount: number, parts: readonly DamagePart[], reduce: NonNullable<SheetDamageReaction['reduce']>, rng: Rng, damageType?: DamageType): DamageReactionResult {
+  if (reduce.kind === 'flat') {
+    const after = Math.max(0, amount - reduce.amount);
+    return { before: amount, after, notes: [`Reduz ${reduce.amount}: ${amount} → ${after}`] };
+  }
   if (reduce.kind === 'halve') {
     const after = Math.floor(amount / 2);
     return { before: amount, after, notes: [`Dano pela metade: ${amount} → ${after}`] };

@@ -1541,7 +1541,22 @@
                       "feature": {
                         "id": "storms_thunder",
                         "name": "Storm's Thunder (Storm Giant)",
-                        "description": "When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature."
+                        "description": "When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature.",
+                        "effects": [
+                          {
+                            "type": "damage_reaction",
+                            "id": "storms_thunder",
+                            "name": "Storm's Thunder",
+                            "trigger": "damage",
+                            "strikeBack": {
+                              "kind": "damage",
+                              "dice": "1d8",
+                              "damageType": "thunder",
+                              "within": 60
+                            },
+                            "resource": "giant_ancestry"
+                          }
+                        ]
                       }
                     }
                   ]

@@ -1048,6 +1048,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ).values(),
     ],
     masterySwap: [...new Set(effectsOf('mastery_swap').flatMap((e) => e.effect.masteries))],
+    hitDefense: effectsOf('hit_defense').length > 0,
+    ignoreResistance: [...new Set(effectsOf('ignore_resistance').flatMap((e) => e.effect.damageTypes))],
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

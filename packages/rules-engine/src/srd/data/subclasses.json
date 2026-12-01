@@ -455,7 +455,19 @@
             "feature": {
               "id": "retaliation",
               "name": "Retaliation",
-              "description": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike."
+              "description": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike.",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "retaliation",
+                  "name": "Retaliation",
+                  "trigger": "damage",
+                  "strikeBack": {
+                    "kind": "attack",
+                    "within": 5
+                  }
+                }
+              ]
             }
           }
         ]
@@ -1710,7 +1722,19 @@
             "feature": {
               "id": "smite_of_protection",
               "name": "Smite of Protection",
-              "description": "Whenever you cast Divine Smite, you and your allies have Half Cover while in your Aura of Protection. The aura has this benefit until the start of your next turn."
+              "description": "Whenever you cast Divine Smite, you and your allies have Half Cover while in your Aura of Protection. The aura has this benefit until the start of your next turn.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "spellId": "divine_smite"
+                  },
+                  "bonus": {
+                    "kind": "note",
+                    "text": "você e os aliados na Aura of Protection têm Meia Cobertura até o início do seu próximo turno"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -1818,7 +1842,27 @@
                       "feature": {
                         "id": "horde_breaker",
                         "name": "Horde Breaker",
-                        "description": "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn."
+                        "description": "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn.",
+                        "effects": [
+                          {
+                            "type": "feature_use",
+                            "id": "horde_breaker",
+                            "name": "Horde Breaker",
+                            "onHit": {
+                              "oncePerTurn": true,
+                              "miss": true,
+                              "secondTarget": {
+                                "within": 5
+                              }
+                            },
+                            "parts": [
+                              {
+                                "kind": "weapon_attack"
+                              }
+                            ],
+                            "note": "Uma criatura no alcance da arma que você não atacou neste turno."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -1869,7 +1913,12 @@
                       "feature": {
                         "id": "multiattack_defense",
                         "name": "Multiattack Defense",
-                        "description": "When a creature hits you with an attack roll, that creature has Disadvantage on all other attack rolls against you this turn."
+                        "description": "When a creature hits you with an attack roll, that creature has Disadvantage on all other attack rolls against you this turn.",
+                        "effects": [
+                          {
+                            "type": "hit_defense"
+                          }
+                        ]
                       }
                     }
                   ]
@@ -1887,7 +1936,28 @@
             "feature": {
               "id": "superior_hunters_prey",
               "name": "Superior Hunter's Prey",
-              "description": "Once per turn when you deal damage to a creature marked by your Hunter's Mark, you can also deal that spell's extra damage to a different creature that you can see within 30 feet of the first creature."
+              "description": "Once per turn when you deal damage to a creature marked by your Hunter's Mark, you can also deal that spell's extra damage to a different creature that you can see within 30 feet of the first creature.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "superior_hunters_prey",
+                  "name": "Superior Hunter's Prey",
+                  "onHit": {
+                    "oncePerTurn": true,
+                    "markedBy": "hunters_mark",
+                    "secondTarget": {
+                      "within": 30
+                    }
+                  },
+                  "parts": [
+                    {
+                      "kind": "mark_damage",
+                      "spellId": "hunters_mark"
+                    }
+                  ],
+                  "note": "Uma criatura que você veja."
+                }
+              ]
             }
           }
         ]

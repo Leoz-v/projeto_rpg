@@ -1,10 +1,11 @@
 import { addAction } from './turn-attacks';
-import { applyDamage, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
-import { type Combat, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
+import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, hitDieHealing, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
+import { type Combat, HitDieSchema, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, sameCaster, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
 import { applyItemFailure, selfTarget } from './items';
-import { creatureTypeOf, rollSaves, targetOf } from './attacks';
+import { creatureTypeOf, hasMark, makeAttack, rollSaves, targetOf } from './attacks';
+import { changeCharacterHp } from './vitality';
 import { timedEffectEntry } from './combat';
 import { changeResource } from './resources';
 import { applyConditionPart, applyHealing, ConditionLedger, liftConditions } from './spell-effects';
@@ -22,6 +23,7 @@ type SpellOf = { entryId: string; part: number };
 
 interface Using {
   playerId: string;
+  role: Role;
   character: SessionCharacter;
   use: SheetFeatureUse;
   data: IntentData<'feature.use'>;
@@ -38,6 +40,10 @@ interface Using {
   turnAttacks?: Combat['turnAttacks'];
   /** Efeitos do combate gastos pelas salvaguardas do uso (Staggering Blow; nota 0105), que não voltam com o combate gravado no fim. */
   consumed?: ReadonlySet<string>;
+  /** O ataque de onde veio o uso: o alvo dele e a arma (Horde Breaker, Superior Hunter's Prey; nota 0106). */
+  origin?: { target: Token; weapon: { characterId: string; instanceId: string } } | undefined;
+  /** O que roda depois, a partir do estado deixado pelo uso (o ataque do Horde Breaker). */
+  then?: (() => PatchOp[]) | undefined;
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
@@ -57,13 +63,20 @@ function turnOf(ctx: SessionContext, character: SessionCharacter): { combat: Com
  * extra pedido, uma só por ataque (do grupo), uma vez por turno e depois do
  * uso exigido no turno. Devolve o alvo e as notas.
  */
-function hitOf(ctx: SessionContext, character: SessionCharacter, sheet: DerivedSheet, use: SheetFeatureUse, data: IntentData<'feature.use'>, turn: ReturnType<typeof turnOf>): { target: Token; entryId: string; notes: string[] } {
+function hitOf(
+  ctx: SessionContext,
+  character: SessionCharacter,
+  sheet: DerivedSheet,
+  use: SheetFeatureUse,
+  data: IntentData<'feature.use'>,
+  turn: ReturnType<typeof turnOf>,
+): { target: Token; entryId: string; notes: string[]; origin: NonNullable<Using['origin']> } {
   const onHit = use.onHit;
   if (!onHit) throw violation(`${use.name} não é usada num ataque`);
-  if (data.targetTokenId !== undefined || data.targetTokenIds !== undefined) throw violation(`${use.name}: o alvo é o do ataque`);
+  if (data.targetTokenIds !== undefined || (data.targetTokenId !== undefined && !onHit.secondTarget)) throw violation(`${use.name}: o alvo é o do ataque`);
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   if (entry?.kind !== 'attack_roll' || entry.weapon?.characterId !== character.id) throw violation(`${use.name}: escolha um ataque de ${character.name}`);
-  if (!entry.hit) throw violation(`${use.name}: só num ataque que acertou`);
+  if (!entry.hit && !onHit.miss) throw violation(`${use.name}: só num ataque que acertou`);
   const { instanceId } = entry.weapon;
   const attack = sheet.attacks.find((a) => a.instanceId === instanceId);
   if (onHit.attacks !== 'any') {
@@ -89,7 +102,20 @@ function hitOf(ctx: SessionContext, character: SessionCharacter, sheet: DerivedS
     if (!turn) notes.push(`Fora do combate: confira se o ataque veio do ${after}`);
     else if (!turn.current.some((u) => u.characterId === character.id && u.riderId === onHit.afterUse)) throw violation(`${use.name}: só nos ataques do ${after} neste turno`);
   }
-  return { target: ctx.token(entry.targetTokenId), entryId: entry.id, notes };
+  const original = ctx.token(entry.targetTokenId);
+  // A marca da magia de quem usa no alvo do ataque (Superior Hunter's Prey; nota 0106).
+  if (onHit.markedBy !== undefined && !hasMark(ctx, character.id, original, onHit.markedBy)) throw violation(`${use.name}: ${original.name} não tem a sua marca`);
+  const origin = { target: original, weapon: entry.weapon };
+  if (!onHit.secondTarget) return { target: original, entryId: entry.id, notes, origin };
+  // Outra criatura perto do alvo do ataque (Horde Breaker: 5 ft; Superior Hunter's Prey: 30 ft).
+  if (data.targetTokenId === undefined) throw violation(`${use.name}: escolha a outra criatura`);
+  const second = ctx.token(data.targetTokenId);
+  if (second.id === original.id) throw violation(`${use.name}: escolha uma criatura diferente de ${original.name}`);
+  const within = onHit.secondTarget.within;
+  const distance = ctx.distanceBetween(original, second);
+  if (distance !== undefined && distance > within) throw violation(`${use.name}: ${second.name} está a ${distance} ft de ${original.name} (até ${within} ft)`);
+  if (distance === undefined) notes.push(`Confiram se ${second.name} está a até ${within} ft de ${original.name}`);
+  return { target: second, entryId: entry.id, notes, origin };
 }
 
 /** Até o fim (ou o início) do próximo turno de quem usou, com ele no combate. */
@@ -166,8 +192,9 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
   // A marca sai com o uso (encerrar o Quivering Palm).
   const marks = use.marked !== undefined ? Object.fromEntries(Object.entries(character.marks).filter(([id]) => id !== use.marked)) : undefined;
   if (marks) ops.push({ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: marks });
-  const using: Using = { playerId, character, use, data, target, targets, failed: [], timed: [] };
-  return [...applyFeature(ctx, using, { notes, ...(hit ? { attackOf: hit.entryId } : {}) }, ops), ...combatOps(ctx, playerId, using, turn)];
+  const using: Using = { playerId, role, character, use, data, target, targets, failed: [], timed: [], ...(hit ? { origin: hit.origin } : {}) };
+  const done = [...applyFeature(ctx, using, { notes, ...(hit ? { attackOf: hit.entryId } : {}) }, ops), ...combatOps(ctx, playerId, using, turn)];
+  return using.then ? ctx.inSequence(done, [using.then]) : done;
 }
 
 /** Registra o uso no chat e aplica as partes, na ordem: o registro, `before` (o gasto) e as partes. */
@@ -209,7 +236,7 @@ export function useRiderOption(ctx: SessionContext, playerId: string, attack: { 
   const target = ctx.current.tokens[attack.targetTokenId];
   if (!character || !target) return [];
   const use: SheetFeatureUse = { id: option.id, name: `${attack.riderName}: ${option.name}`.slice(0, 100), targets: 'one', forbidHeavyArmor: false, parts: option.parts, source: option.source };
-  const using: Using = { playerId, character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId };
+  const using: Using = { playerId, role: 'gm', character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId };
   // Os efeitos do combate que a opção deixa (Brutal Strike; nota 0105).
   const notes = option.dice > 0 ? [`${String(option.dice)} dado(s) de ${attack.riderName}`] : [];
   return [...applyFeature(ctx, using, { notes, attackOf: attack.entryId }), ...combatOps(ctx, playerId, using, undefined)];
@@ -295,7 +322,76 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
     }
     case 'combat_effect':
       return { ops: [], notes: combatEffect(ctx, using, part.effect) };
+    case 'hit_die':
+      return hitDie(ctx, using);
+    case 'weapon_attack': {
+      // O ataque roda depois do uso, com o estado dele (uma vez por turno anotado; nota 0106).
+      const weapon = using.origin?.weapon;
+      if (!weapon) throw violation(`${use.name}: só a partir de um ataque com arma`);
+      using.then = () => makeAttack(ctx, playerId, using.role, { attacker: weapon, targetTokenId: target.id, visibility: 'public', use: 'other' });
+      return { ops: [], notes: [`${use.name}: ataque contra ${target.name}`] };
+    }
+    case 'mark_damage':
+      return markDamage(ctx, using, part.spellId, spellOf);
   }
+}
+
+/** Gasta o maior Dado de Vida disponível e cura quem usa: o dado mais CON, no mínimo 1 (Lifedrinker; nota 0106). */
+function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: string[] } {
+  const { playerId, character, use } = using;
+  const sheet = ctx.deps.characterSheet(character);
+  if (!sheet) throw violation('O personagem ainda não tem ficha');
+  const pool = availableHitDice(sheet.hitDice, character.hitDiceSpent)
+    .filter((h) => h.available > 0)
+    .sort((a, b) => b.die - a.die)[0];
+  const die = HitDieSchema.safeParse(pool?.die);
+  if (!pool || !die.success) throw violation(`${use.name}: ${character.name} não tem Dados de Vida disponíveis`);
+  const roll = ctx.deps.rng.roll(die.data);
+  const conModifier = sheet.abilities.con.modifier;
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier) });
+  const key = String(pool.die) as keyof SessionCharacter['hitDiceSpent'];
+  return {
+    ops: [
+      { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },
+      ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: die.data, roll, conModifier, healed: healed.result.hpChange }),
+      ...healed.ops,
+    ],
+    notes: [`Gastou um d${die.data} de Vida`],
+  };
+}
+
+/** O dano extra da marca de quem usa (o do alvo do ataque) no segundo alvo, como proposta (Superior Hunter's Prey; nota 0106). */
+function markDamage(ctx: SessionContext, using: Using, spellId: string, spellOf: SpellOf): { ops: PatchOp[]; notes: string[] } {
+  const { playerId, character, use, target } = using;
+  const origin = using.origin?.target;
+  const marks = origin ? (origin.characterId !== null ? (ctx.current.characters[origin.characterId]?.adjustments ?? []) : origin.spellEffects) : [];
+  const mark = marks
+    .filter((m) => m.spell?.spellId === spellId && sameCaster(m.spell, { characterId: character.id, spellId }))
+    .flatMap((m) => m.effects)
+    .find((e) => e.type === 'target_damage' && e.within === undefined);
+  if (mark?.type !== 'target_damage') throw violation(`${use.name}: o alvo do ataque não tem a sua marca`);
+  const groups = rollActionDamage([{ dice: mark.dice, type: mark.damageType }], false, ctx.deps.rng);
+  const amount = groups.reduce((sum, g) => sum + g.total, 0);
+  const applied = applyDamage(targetOf(ctx, target).defenses, [{ amount, type: mark.damageType }], ctx.deps.rng);
+  const entryId = ctx.deps.newId();
+  const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
+  return {
+    ops: [
+      ctx.appendChat({
+        kind: 'spell_damage',
+        id: entryId,
+        at: ctx.deps.now(),
+        authorId: playerId,
+        spellOf,
+        casterName: character.name,
+        label: use.name.slice(0, 100),
+        visibility: 'public',
+        results: [{ targetTokenId: target.id, targetName: target.name, groups, total: applied.total, defenses: damageNotes(applied), ...(proposalId !== undefined ? { proposalId } : {}) }],
+      }),
+      ...(proposalId !== undefined ? [proposalOp(proposalId, entryId, target, applied)] : []),
+    ],
+    notes: [],
+  };
 }
 
 const COMBAT_EFFECT_TEXT: Record<Extract<ResolvedFeaturePart, { kind: 'combat_effect' }>['effect'], string> = {

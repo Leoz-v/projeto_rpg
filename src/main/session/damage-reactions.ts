@@ -1,6 +1,8 @@
-import { applyDamageReaction, availableUses, type DamageReactionResult, damageReactionProblem, type Defenses, effectiveConditions } from 'rules-engine';
+import { applyDamage, applyDamageReaction, availableUses, type DamageReactionResult, damageNotes, damageReactionProblem, type Defenses, effectiveConditions, rollActionDamage, type SheetDamageReaction } from 'rules-engine';
 import { type Combat, type IntentData, type PatchOp, type Role, type TimedEffect, type Token, toPointer } from '../../shared/protocol';
-import { proposalOf } from './attacks';
+import { makeAttack, proposalOf, targetOf } from './attacks';
+import { worthProposing } from './monster-damage';
+import { proposalOp } from './proposals';
 import { timedEffectEntry } from './combat';
 import { type SessionContext, violation } from './context';
 import { changeResource } from './resources';
@@ -30,7 +32,11 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
   const attackHit = source?.kind === 'attack_roll' && source.hit;
   const problem = damageReactionProblem(reaction, { attackHit, parts: proposal.parts, amount: proposal.amount });
   if (problem) throw violation(problem);
-  if (data.damageType !== undefined && reaction.reduce.kind !== 'resistance') throw violation(`${reaction.name} não escolhe tipo de dano`);
+  if (data.damageType !== undefined && reaction.reduce?.kind !== 'resistance') throw violation(`${reaction.name} não escolhe tipo de dano`);
+  if (data.instanceId !== undefined && reaction.strikeBack?.kind !== 'attack') throw violation(`${reaction.name} não ataca`);
+  // Revidar: quem causou o dano, ao alcance (Retaliation, Storm's Thunder; nota 0106).
+  const striker = reaction.strikeBack ? strikerOf(ctx, reaction, source, token) : undefined;
+  if (reaction.strikeBack?.kind === 'attack' && data.instanceId === undefined) throw violation(`${reaction.name}: escolha a arma do ataque`);
 
   // Uma Reação por rodada, controlada só no combate.
   const combat = ctx.current.combat;
@@ -50,11 +56,13 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
     notes.push(`${resource.name}: ${left - 1}/${resource.max}`);
   }
 
-  let result: DamageReactionResult;
-  try {
-    result = applyDamageReaction(proposal.amount, proposal.parts, reaction.reduce, ctx.deps.rng, data.damageType);
-  } catch (error) {
-    throw violation(error instanceof Error ? error.message : String(error));
+  let result: DamageReactionResult = { before: proposal.amount, after: proposal.amount, notes: [] };
+  if (reaction.reduce) {
+    try {
+      result = applyDamageReaction(proposal.amount, proposal.parts, reaction.reduce, ctx.deps.rng, data.damageType);
+    } catch (error) {
+      throw violation(error instanceof Error ? error.message : String(error));
+    }
   }
   notes.unshift(...result.notes);
   if (reaction.note !== undefined) notes.push(reaction.note);
@@ -63,10 +71,19 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
   ops.push({ op: 'replace', path: toPointer('proposals', proposal.id), value: { ...proposal, amount: result.after, reaction: { characterId: character.id, name: reaction.name.slice(0, 100) } } });
   if (fighting) ops.push(...reactionInCombat(ctx, playerId, fighting, character.id, token, result));
   else if (result.damageType !== undefined) notes.push('A Resistência vale até o fim do turno: o mestre a aplica nos outros danos do tipo');
-  return [
+  const base = ctx.entryBase(playerId);
+  if (striker) notes.push(...striker.notes);
+  const back = reaction.strikeBack;
+  // O revide entra depois da reação: o dano rolado em quem atacou, ou o ataque com a arma escolhida.
+  const strike: PatchOp[] = striker && back?.kind === 'damage' ? strikeDamage(ctx, playerId, { entryId: base.id, name: reaction.name, characterName: character.name, target: striker.token, dice: back.dice, type: back.damageType }) : [];
+  const instanceId = data.instanceId;
+  if (striker && back?.kind === 'attack' && instanceId !== undefined && sheet.attacks.find((a) => a.instanceId === instanceId)?.kind !== 'melee') {
+    throw violation(`${reaction.name}: um ataque corpo a corpo com arma equipada ou o Ataque Desarmado`);
+  }
+  const done: PatchOp[] = [
     ctx.appendChat({
       kind: 'damage_reaction',
-      ...ctx.entryBase(playerId),
+      ...base,
       proposalId: proposal.id,
       characterId: character.id,
       characterName: character.name,
@@ -79,6 +96,46 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
       notes: notes.slice(0, 50),
     }),
     ...ops,
+    ...strike,
+  ];
+  // O ataque do revide roda depois, a partir do estado com a Reação gasta (Retaliation).
+  if (!striker || back?.kind !== 'attack' || instanceId === undefined) return done;
+  const target = striker.token.id;
+  return ctx.inSequence(done, [() => makeAttack(ctx, playerId, role, { attacker: { characterId: character.id, instanceId }, targetTokenId: target, visibility: 'public', use: 'other' })]);
+}
+
+/** Quem causou o dano da proposta (o atacante do `attack_roll`), a até o alcance do revide. */
+function strikerOf(ctx: SessionContext, reaction: SheetDamageReaction, source: ReturnType<SessionContext['current']['chat']['find']>, token: Token): { token: Token; notes: string[] } {
+  const within = reaction.strikeBack?.within ?? 0;
+  const attackerId = source?.kind === 'attack_roll' ? source.attackerTokenId : undefined;
+  const attacker = attackerId !== undefined ? ctx.current.tokens[attackerId] : undefined;
+  if (!attacker) throw violation(`${reaction.name}: só no dano de um ataque de uma criatura no mapa`);
+  if (attacker.id === token.id) throw violation(`${reaction.name}: o dano veio de você mesmo`);
+  const distance = ctx.distanceBetween(token, attacker);
+  if (distance !== undefined && distance > within) throw violation(`${reaction.name}: ${attacker.name} está a ${distance} ft (até ${within} ft)`);
+  return { token: attacker, notes: distance === undefined ? [`${reaction.name}: confiram se ${attacker.name} está a até ${within} ft`] : [] };
+}
+
+/** O dano do revide (Storm's Thunder), rolado em quem atacou, como proposta para o mestre. */
+function strikeDamage(ctx: SessionContext, playerId: string, strike: { entryId: string; name: string; characterName: string; target: Token; dice: string; type: Parameters<typeof rollActionDamage>[0][number]['type'] }): PatchOp[] {
+  const groups = rollActionDamage([{ dice: strike.dice, type: strike.type }], false, ctx.deps.rng);
+  const amount = groups.reduce((sum, g) => sum + g.total, 0);
+  const applied = applyDamage(targetOf(ctx, strike.target).defenses, [{ amount, type: strike.type }], ctx.deps.rng);
+  const entryId = ctx.deps.newId();
+  const proposalId = worthProposing(ctx, strike.target, applied) ? ctx.deps.newId() : undefined;
+  return [
+    ctx.appendChat({
+      kind: 'spell_damage',
+      id: entryId,
+      at: ctx.deps.now(),
+      authorId: playerId,
+      spellOf: { entryId: strike.entryId, part: 0 },
+      casterName: strike.characterName,
+      label: strike.name.slice(0, 100),
+      visibility: 'public',
+      results: [{ targetTokenId: strike.target.id, targetName: strike.target.name, groups, total: applied.total, defenses: damageNotes(applied), ...(proposalId !== undefined ? { proposalId } : {}) }],
+    }),
+    ...(proposalId !== undefined ? [proposalOp(proposalId, entryId, strike.target, applied)] : []),
   ];
 }
 

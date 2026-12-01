@@ -233,7 +233,6 @@ PARTIAL = {
     "item:staff_of_withering#save": ("phase_4", "Salvaguarda de CON ou Desvantagem em FOR e CON por 1 hora (resolução com salvaguarda).", None),
     "item:mace_of_disruption#destroy": ("phase_4", "Salvaguarda de SAB ou é destruído, com 25 PV ou menos (resolução com salvaguarda).", None),
     "item:oathbow#sworn_enemy": ("phase_4", "Inimigo jurado: Vantagem e sem cobertura contra ele (alvo marcado).", None),
-    "feature:class:warlock/lifedrinker#heal": ("phase_4", "Gasta um Dado de Vida para recuperar PV ao acertar.", None),
     "item:dragon_orb#control": ("gm", "Controlar o orbe, o chamado dos dragões e o Suggestion dele: o mestre conduz.", None),
     "item:ring_of_elemental_command#focus": ("phase_4", "Elemental Bane, Compulsion e as propriedades do plano ligado: dependem do plano e do alvo.", None),
     "item:ring_of_shooting_stars#spheres": ("phase_4", "Lightning Spheres e Shooting Stars: salvaguardas com cargas variáveis.", None),
@@ -258,10 +257,9 @@ PARTIAL = {
 RESOURCE_USES = [
     "feature:class:bard/font_of_inspiration",
     "feature:class:cleric/divine_intervention", "feature:class:druid/wild_shape",
-    "feature:class:monk/monks_focus", "feature:class:paladin/channel_divinity",
+    "feature:class:paladin/channel_divinity",
     "feature:class:sorcerer/font_of_magic",
     "feature:class:sorcerer/sorcerous_restoration", "feature:class:warlock/magical_cunning", "feature:class:wizard/arcane_recovery",
-    "feature:species:goliath/giant_ancestry_trait",
     "feature:subclass:circle_of_the_land/natural_recovery",
 ]
 for key in RESOURCE_USES:
