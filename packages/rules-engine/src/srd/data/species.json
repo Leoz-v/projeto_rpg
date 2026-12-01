@@ -1389,7 +1389,24 @@
                       "feature": {
                         "id": "clouds_jaunt",
                         "name": "Cloud's Jaunt (Cloud Giant)",
-                        "description": "As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see."
+                        "description": "As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see.",
+                        "effects": [
+                          {
+                            "type": "feature_use",
+                            "id": "clouds_jaunt",
+                            "name": "Cloud's Jaunt",
+                            "action": "Ação Bônus",
+                            "cost": {
+                              "resource": "giant_ancestry"
+                            },
+                            "parts": [
+                              {
+                                "kind": "note",
+                                "text": "Teletransporte de até 30 ft para um espaço desocupado que você veja"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     }
                   ]
@@ -1458,7 +1475,27 @@
                       "feature": {
                         "id": "hills_tumble",
                         "name": "Hill's Tumble (Hill Giant)",
-                        "description": "When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition."
+                        "description": "When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition.",
+                        "effects": [
+                          {
+                            "type": "feature_use",
+                            "id": "hills_tumble",
+                            "name": "Hill's Tumble",
+                            "cost": {
+                              "resource": "giant_ancestry"
+                            },
+                            "onHit": {},
+                            "parts": [
+                              {
+                                "kind": "condition",
+                                "conditions": [
+                                  "prone"
+                                ],
+                                "maxSize": "large"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     }
                   ]

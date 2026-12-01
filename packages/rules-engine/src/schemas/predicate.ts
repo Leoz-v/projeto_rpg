@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ArmorCategorySchema, AttackKindSchema, ConditionSchema, IdSchema, WeaponPropertySchema } from './common';
+import { AbilitySchema, ArmorCategorySchema, AttackKindSchema, ConditionSchema, IdSchema, WeaponPropertySchema } from './common';
 
 /**
  * Predicados `when` (docs/effects-spec.md, seção 2). Lista fechada: cada
@@ -35,6 +35,8 @@ export type Predicate =
   | { allyNearTarget: boolean }
   /** O ataque é corpo a corpo ou à distância (também nos ataques de magia; nota 0093). */
   | { attackRange: 'melee' | 'ranged' }
+  /** O atributo da jogada de ataque com arma (Reckless Attack: Força; nota 0105). */
+  | { attackAbility: z.infer<typeof AbilitySchema> }
   | { not: Predicate }
   | { all: Predicate[] }
   | { any: Predicate[] };
@@ -58,6 +60,7 @@ export const PredicateSchema: z.ZodType<Predicate> = z.lazy(() =>
     z.strictObject({ targetInjured: z.boolean() }),
     z.strictObject({ allyNearTarget: z.boolean() }),
     z.strictObject({ attackRange: z.enum(['melee', 'ranged']) }),
+    z.strictObject({ attackAbility: AbilitySchema }),
     z.strictObject({ not: PredicateSchema }),
     z.strictObject({ all: z.array(PredicateSchema).min(1) }),
     z.strictObject({ any: z.array(PredicateSchema).min(1) }),

@@ -14,6 +14,7 @@ import {
   SizeSchema,
   SkillSchema,
   SpellSchoolSchema,
+  WeaponMasterySchema,
   WeaponPropertySchema,
 } from './common';
 import { PredicateSchema } from './predicate';
@@ -201,6 +202,26 @@ const TwoWeaponFightingSchema = z.strictObject({ type: z.literal('two_weapon_fig
 /** Pode vincular uma arma corpo a corpo do inventário ao pacto: proficiência, `ability` no ataque e no dano, e os `damageTypes` à escolha (Pact of the Blade). */
 const PactWeaponSchema = z.strictObject({ type: z.literal('pact_weapon'), ability: Ability, damageTypes: z.array(DamageTypeSchema).min(1).max(5), ...common });
 
+// --- attack_advantage (3.52), mastery_swap (3.53), unarmed_damage_type (3.54) ---
+
+/**
+ * Vantagem nos ataques contra um alvo (nota 0105): marcado pela sua magia
+ * `markedBy` (Precise Hunter), Agarrado por você (Grappler), ou que você
+ * errou antes (`missed`: o próximo ataque contra ele, até o fim do seu
+ * próximo turno; Studied Attacks).
+ */
+const AttackAdvantageSchema = z.strictObject({
+  type: z.literal('attack_advantage'),
+  id: IdSchema,
+  name: z.string().min(1).max(100),
+  against: z.union([z.strictObject({ markedBy: IdSchema }), z.strictObject({ grappledByYou: z.literal(true) }), z.strictObject({ missed: z.literal(true) })]),
+  ...common,
+});
+/** Num ataque com uma arma de maestria que você usa, troca a maestria por uma destas (Tactical Master; nota 0105). */
+const MasterySwapSchema = z.strictObject({ type: z.literal('mastery_swap'), masteries: z.array(WeaponMasterySchema).min(1).max(8), ...common });
+/** O Ataque Desarmado pode causar um destes tipos no lugar do normal (Empowered Strikes; nota 0105). */
+const UnarmedDamageTypeSchema = z.strictObject({ type: z.literal('unarmed_damage_type'), damageTypes: z.array(DamageTypeSchema).min(1).max(5), ...common });
+
 const VisionRangeSchema = z.strictObject({
   type: z.literal('vision_range'),
   range: z.union([FeetSchema, z.literal('unlimited')]),
@@ -255,6 +276,10 @@ const AttackRiderSchema = z.strictObject({
   injured: z.literal(true).optional(),
   natural20: z.literal(true).optional(),
   sneak: z.literal(true).optional(),
+  /** Abre mão de toda Vantagem do ataque, e não pode com Desvantagem (Brutal Strike; nota 0105). */
+  forgoAdvantage: z.literal(true).optional(),
+  /** Só enquanto o estado desta característica dura (Brutal Strike: Reckless Attack; nota 0105). */
+  requiresUse: IdSchema.optional(),
   /** O que gasta no acerto: um uso do recurso, o espaço de Pacto (`perSlotLevel` por círculo) ou cargas da arma. */
   cost: z
     .union([
@@ -477,8 +502,12 @@ const TurnStartHealSchema = z.strictObject({
 
 // --- resource (3.24) ---------------------------------------------------------
 
-/** Como os descansos devolvem os usos: só o longo, o curto também (todos), ou o curto 1 e o longo todos. */
-export const ResourceRechargeSchema = z.enum(['long_rest', 'short_rest', 'short_rest_one']);
+/**
+ * Como os descansos devolvem os usos: só o longo, o curto também (todos), ou
+ * o curto 1 e o longo todos. `turn_start`: todos no início do seu turno no
+ * combate, e em qualquer descanso (Peerless Aim; nota 0105).
+ */
+export const ResourceRechargeSchema = z.enum(['long_rest', 'short_rest', 'short_rest_one', 'turn_start']);
 export type ResourceRecharge = z.infer<typeof ResourceRechargeSchema>;
 
 /** Recurso de uso limitado que os descansos devolvem (Rage, Bardic Inspiration, Lay On Hands; nota 0052). */
@@ -545,6 +574,9 @@ export const BaseEffectSchema = z.discriminatedUnion('type', [
   ExtraAttackSchema,
   TwoWeaponFightingSchema,
   PactWeaponSchema,
+  AttackAdvantageSchema,
+  MasterySwapSchema,
+  UnarmedDamageTypeSchema,
 ]);
 export type BaseEffect = z.infer<typeof BaseEffectSchema>;
 
@@ -578,6 +610,14 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('mark'), id: IdSchema }),
   /** Mais uma ação no turno de quem usa, no combate: a ação Attack conta de novo (Action Surge; nota 0104). */
   z.strictObject({ kind: z.literal('extra_action') }),
+  /**
+   * Efeito temporário do combate (nota 0105): `steady` em quem usa (Vantagem
+   * no próximo ataque, até o fim do turno; Steady Aim); no alvo, `hamstring`
+   * (deslocamento −15 ft), `staggering` (Desvantagem na próxima salvaguarda) e
+   * `sundering` (+5 no próximo ataque de outra criatura contra ele), até o
+   * início do próximo turno de quem usou (Brutal Strike).
+   */
+  z.strictObject({ kind: z.literal('combat_effect'), effect: z.enum(['steady', 'hamstring', 'staggering', 'sundering']) }),
   /** Recupera todos os usos de outro recurso (Uncanny Metabolism). */
   z.strictObject({ kind: z.literal('regain'), resource: IdSchema }),
   /**
@@ -682,7 +722,8 @@ const RiderOptionSchema = z.strictObject({
   rider: IdSchema,
   id: IdSchema,
   name: z.string().min(1).max(100),
-  dice: z.int().positive(),
+  /** 0: não custa dados (os efeitos do Brutal Strike; nota 0105). */
+  dice: z.int().nonnegative(),
   requires: z.strictObject({ item: IdSchema }).optional(),
   parts: z.array(FeatureUsePartSchema).min(1).max(6),
   ...common,
@@ -708,7 +749,8 @@ const SelfInspirationSchema = z
     id: IdSchema,
     name: z.string().min(1).max(100),
     resource: IdSchema,
-    use: z.enum(['die', 'reroll', 'twenty']).default('die'),
+    /** `hit`: o ataque que errou acerta, sem ser crítico (Peerless Aim; nota 0105); só em jogadas de ataque. */
+    use: z.enum(['die', 'reroll', 'twenty', 'hit']).default('die'),
     /** O dado somado (`die`). */
     dice: LevelDiceSchema.optional(),
     /** Somado à nova rolagem (`reroll`: o nível de Guerreiro). */
@@ -719,7 +761,8 @@ const SelfInspirationSchema = z
     keepOnFailure: z.literal(true).optional(),
     ...common,
   })
-  .refine((e) => (e.use === 'die') === (e.dice !== undefined), { message: 'dice só no uso que soma um dado, e nele é obrigatório' });
+  .refine((e) => (e.use === 'die') === (e.dice !== undefined), { message: 'dice só no uso que soma um dado, e nele é obrigatório' })
+  .refine((e) => e.use !== 'hit' || (e.rolls.length === 1 && e.rolls[0] === 'attack'), { message: 'hit só em jogadas de ataque' });
 export type SelfInspiration = z.infer<typeof SelfInspirationSchema>;
 
 /**
@@ -914,6 +957,8 @@ export const SpellBoostBonusSchema = z.discriminatedUnion('kind', [
     .refine((r) => r.feet !== undefined || r.perLevel !== undefined, { message: 'feet ou perLevel' }),
   /** Só um texto no registro da magia (Repelling Blast). */
   z.strictObject({ kind: z.literal('note'), text: z.string().min(1).max(200) }),
+  /** O dano extra da marca (`target_damage`) usa dados deste tamanho (Foe Slayer: d10; nota 0105). */
+  z.strictObject({ kind: z.literal('die'), sides: z.int().min(2).max(20) }),
 ]);
 export type SpellBoostBonus = z.infer<typeof SpellBoostBonusSchema>;
 

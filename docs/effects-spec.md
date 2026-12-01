@@ -50,11 +50,12 @@ Lista fechada. Um `when` é um objeto com **uma** destas chaves; para combinar, 
 | `{ "targetInjured": true }` | O alvo do ataque já perdeu PV, "doesn't have all its Hit Points" (Blood Frenzy). |
 | `{ "allyNearTarget": true }` | Um aliado de quem ataca (o mesmo lado da mesa), sem estar Incapacitado, a até 5 ft do alvo, pelo mapa (Pack Tactics). |
 | `{ "attackRange": "ranged" }` | O ataque é `melee` \| `ranged`, também num ataque de magia (Reflective Carapace). |
+| `{ "attackAbility": "str" }` | A jogada de ataque com arma usa este atributo (Reckless Attack: Vantagem nos ataques com Força; nota 0105). |
 | `{ "not": { … } }` | O predicado interno é falso. |
 | `{ "all": [ … ] }`              | Todos os predicados são verdadeiros. |
 | `{ "any": [ … ] }`              | Pelo menos um é verdadeiro. |
 
-**Predicados de contexto** (`attackKind`, `weaponProperty`, `weaponCategory`, `weaponId`, `twoHanded`, `against`, `targetInjured`, `allyNearTarget`, `attackRange`) só têm valor durante uma rolagem concreta; os do alvo, só quando o Host sabe (PV conhecidos, os dois tokens no mapa). Fora dela (ficha estática), o motor os trata como *desconhecidos*, com lógica de três valores: `all` é falso se algum for falso e desconhecido se algum for desconhecido; `any` é verdadeiro se algum for verdadeiro e desconhecido se algum for desconhecido; `not` de desconhecido é desconhecido. Um efeito de vantagem/desvantagem com `when` desconhecido aparece como lembrete (`situational`); bônus planos com `when` desconhecido não entram no total.
+**Predicados de contexto** (`attackKind`, `weaponProperty`, `weaponCategory`, `weaponId`, `twoHanded`, `against`, `targetInjured`, `allyNearTarget`, `attackRange`, `attackAbility`) só têm valor durante uma rolagem concreta; os do alvo, só quando o Host sabe (PV conhecidos, os dois tokens no mapa). Fora dela (ficha estática), o motor os trata como *desconhecidos*, com lógica de três valores: `all` é falso se algum for falso e desconhecido se algum for desconhecido; `any` é verdadeiro se algum for verdadeiro e desconhecido se algum for desconhecido; `not` de desconhecido é desconhecido. Um efeito de vantagem/desvantagem com `when` desconhecido aparece como lembrete (`situational`); bônus planos com `when` desconhecido não entram no total.
 
 ## 3. Tipos de efeito
 
@@ -391,8 +392,8 @@ Regra que muda o resultado de um Teste d20 (ataque, salvaguarda ou teste de atri
 - `id`: o mesmo id para o mesmo recurso em fontes diferentes (Channel Divinity do Clérigo e do Paladino; Font of Inspiration muda a recarga da Bardic Inspiration).
 - `name`: o nome mostrado na ficha e no chat.
 - `max`: um valor (`BonusValue` da seção 3.1: inteiro, atributo com `min`, múltiplo da proficiência, por nível) ou `{ "byLevel": [20 valores] }`, pelo nível na escala da fonte (o da classe para características de classe, o do personagem para espécie e talento). Máximo 0: o recurso não aparece.
-- `recharge`: `long_rest` (o descanso longo devolve todos), `short_rest` (o curto ou o longo devolvem todos) ou `short_rest_one` (o curto devolve 1, o longo todos).
-- **Mesmo `id` de várias fontes:** vale o maior `max` e a recarga mais generosa (`short_rest` > `short_rest_one` > `long_rest`); o nome é o da primeira fonte.
+- `recharge`: `long_rest` (o descanso longo devolve todos), `short_rest` (o curto ou o longo devolvem todos), `short_rest_one` (o curto devolve 1, o longo todos) ou `turn_start` (todos no início do turno de quem tem, no combate, e em qualquer descanso: Peerless Aim, "until the start of your next turn"; nota 0105).
+- **Mesmo `id` de várias fontes:** vale o maior `max` e a recarga mais generosa (`turn_start` > `short_rest` > `short_rest_one` > `long_rest`); o nome é o da primeira fonte.
 - A ficha lista os recursos em `resources`, já resolvidos. O motor conta os usos; o que o recurso faz está em `feature_use` (3.30), quando é automatizado.
 - **Magias concedidas com usos por descanso** (`grant_spell` com `uses: { per, count }`, seção 3.6) viram recursos automáticos, com id `spell_<id da magia>`, o nome da magia e a recarga do `per` (`long_rest`, ou `short_rest` para `short_rest`). Conjurar sem espaço gasta deles (nota 0053).
 
@@ -465,6 +466,7 @@ Dano extra do ataque com arma que depende do alvo, do d20 ou da escolha de quem 
 - `damageType`: um tipo, uma lista à escolha, ou ausente (o da arma).
 - Condições: `ability` (o atributo do ataque), `onlyTypes` e `exceptTypes` (o tipo do alvo), `injured` (o alvo já perdeu PV), `natural20`, e o `when` do ataque. Sem saber o alvo, um `auto` vira lembrete.
 - `sneak`: a regra do Sneak Attack; fora dela, o ataque leva um aviso e não é bloqueado.
+- `forgoAdvantage` (nota 0105): marcado, o ataque perde toda Vantagem, e o Host recusa se ele tem Desvantagem (Brutal Strike). `requiresUse`: só enquanto o estado (`buff`) dessa característica dura no personagem (Reckless Attack).
 - `oncePerTurn`: o Host controla com o personagem no combate; fora dele, vale sempre.
 - `cost`: gasto só no acerto: `resource` (um uso), `pactSlot` (um espaço de Pacto, com `perSlotLevel` por círculo) ou `charges` da arma.
 - `scope: "weapon"`: como no `extra_damage`. Os dados dobram no Acerto Crítico; um número fixo, não. `note` vira lembrete no ataque.
@@ -490,6 +492,7 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
 - `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
+- `combat_effect` (nota 0105): um efeito temporário do combate. `steady` fica em quem usa até o fim do turno e dá Vantagem no próximo ataque dele (Steady Aim). No alvo, até o início do próximo turno de quem usou: `hamstring` (deslocamento −15 ft, um rótulo no token), `staggering` (Desvantagem na próxima salvaguarda dele, que gasta o efeito) e `sundering` (+5 no próximo ataque de outra criatura contra ele, que gasta o efeito). Fora do combate, vira nota. De novo no mesmo alvo, substitui o anterior.
 
 ### 3.31 `feature_use_part`
 
@@ -518,6 +521,7 @@ Uso próprio depois de ver uma rolagem sua que falhou, gastando um uso do recurs
 { "type": "self_inspiration", "id": "peerless_skill", "name": "Peerless Skill", "resource": "bardic_inspiration", "dice": { "byLevel": ["1d6", "…"] }, "rolls": ["check", "attack"], "keepOnFailure": true }
 { "type": "self_inspiration", "id": "indomitable", "name": "Indomitable", "resource": "indomitable", "use": "reroll", "bonus": [{ "perLevel": 1 }], "rolls": ["save"] }
 { "type": "self_inspiration", "id": "stroke_of_luck", "name": "Stroke of Luck", "resource": "stroke_of_luck", "use": "twenty", "rolls": ["check", "attack", "save"] }
+{ "type": "self_inspiration", "id": "peerless_aim", "name": "Peerless Aim", "resource": "peerless_aim", "use": "hit", "rolls": ["attack"] }
 ```
 
 - `use`: `die` (o padrão; exige `dice`), `reroll` (rola o d20 de novo, no mesmo modo, mantém os outros modificadores e soma `bonus`; a nova rolagem vale, e o 20 e o 1 dela são naturais) ou `twenty` (o d20 passa a valer 20, sem os efeitos do 20 natural: o ataque não vira crítico, a Salvaguarda contra a Morte não recupera 1 PV; escolha do usuário, nota 0087). `bonus`: `BonusValue` somados, no `reroll`.
@@ -547,7 +551,7 @@ Opções de um dano extra `choice` (3.29), escolhidas antes de rolar e pagas com
 { "type": "rider_option_limit", "rider": "sneak_attack", "max": 2 }
 ```
 
-- `rider`: o `id` do dano extra. `dice`: quantos dados dele a opção custa; a soma das escolhidas cabe nos dados que ele tem, e pode levar todos (sem dano extra).
+- `rider`: o `id` do dano extra. `dice`: quantos dados dele a opção custa; a soma das escolhidas cabe nos dados que ele tem, e pode levar todos (sem dano extra). `0`: a opção não custa dados (os efeitos do Brutal Strike; nota 0105).
 - `parts`: as partes do `feature_use` (3.30), com os números da fonte, contra o alvo do ataque, depois do dano. O dano do próprio ataque não encerra o que elas impõem com `endsOnDamage` (Knock Out).
 - `requires`: um item que precisa estar no inventário (o Poisoner's Kit); sem ele, a opção não pode ser escolhida.
 - `rider_option_limit`: quantas opções por ataque; sem ele, uma. Vários: vale o maior (Improved Cunning Strike). Uma opção de mesmo `id` que vem depois substitui.
@@ -735,6 +739,7 @@ Reforço de uma característica na magia que o personagem conjura (nota 0103). O
   - `temp_hp`: numa magia com dano, uma parte de PV temporários de `times` vezes o modificador de `ability`, para você ou uma criatura a até 60 ft (Improved Blessed Strikes).
   - `range`: alcance a mais, `feet` mais `perLevel` vezes o nível da classe que concede, só em magias de 10 ft ou mais. Vai como nota (Eldritch Spear, Improved Elemental Fury).
   - `note`: só um texto no registro (Repelling Blast: empurrar fica com a mesa).
+  - `die`: os dados do dano extra da marca (`target_damage` nas partes `buff`) passam a ter `sides` faces (Foe Slayer: o d6 do Hunter's Mark vira d10; nota 0105).
 - A escolha `known_spell` (uma magia que o personagem já conhece pela classe, com `requires: "damage"` ou `"attack"`) gera este efeito com o `spellId` escolhido (Agonizing Blast, Repelling Blast, Eldritch Spear).
 
 ### 3.49 `extra_attack`
@@ -759,7 +764,29 @@ Reforço de uma característica na magia que o personagem conjura (nota 0103). O
 ```
 
 - Pode vincular uma arma corpo a corpo do inventário ao pacto (Pact of the Blade; nota 0104): a entrada ganha `pact: true`, uma por vez.
-- Na arma vinculada: proficiência, `ability` entre os atributos do ataque e do dano (vale o maior), e os `damageTypes` à escolha no ataque, no lugar do tipo da arma.
+- Na arma vinculada: proficiência, `ability` entre os atributos do ataque e do dano (vale o maior), e os `damageTypes` à escolha no ataque, no lugar do tipo da arma (na ficha, `pact: true` e os outros tipos em `damageTypes`; nota 0105).
+
+### 3.52 `attack_advantage`
+
+```json
+{ "type": "attack_advantage", "id": "precise_hunter", "name": "Precise Hunter", "against": { "markedBy": "hunters_mark" } }
+{ "type": "attack_advantage", "id": "grappler", "name": "Grappler", "against": { "grappledByYou": true } }
+{ "type": "attack_advantage", "id": "studied_attacks", "name": "Studied Attacks", "against": { "missed": true } }
+```
+
+Vantagem nos ataques do personagem contra certos alvos (nota 0105); a ficha lista em `attackAdvantages`, e o de mesmo `id` que vem depois substitui. O Host aplica no `attack.make`:
+
+- `markedBy`: o alvo tem o efeito dessa magia conjurada por este personagem (Precise Hunter com o Hunter's Mark).
+- `grappledByYou`: o alvo está Agarrado e quem agarrou foi o token deste personagem. Sem saber quem agarrou (a condição posta à mão), lembrete.
+- `missed`: o ataque que erra deixa o efeito `studied` no combate, até o fim do próximo turno de quem atacou: Vantagem no próximo ataque dele contra a mesma criatura, que gasta o efeito (Studied Attacks). Fora do combate, nota.
+
+### 3.53 `mastery_swap`
+
+`{ "type": "mastery_swap", "masteries": ["push", "sap", "slow"] }`: num ataque com uma arma cuja maestria o personagem usa, troca a maestria por uma destas, só naquele ataque (Tactical Master; nota 0105). A ficha lista em `masterySwap`; o `attack.make` leva `mastery`.
+
+### 3.54 `unarmed_damage_type`
+
+`{ "type": "unarmed_damage_type", "damageTypes": ["force"] }`: o Ataque Desarmado pode causar um destes tipos no lugar do normal (Empowered Strikes; nota 0105). Na ficha, o ataque ganha `damageTypes` (os outros tipos à escolha, como a arma do pacto), e o `attack.make` leva `damageType`.
 
 ### Efeitos numa arma
 

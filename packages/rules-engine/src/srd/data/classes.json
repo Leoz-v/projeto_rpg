@@ -450,7 +450,17 @@
             "feature": {
               "id": "tactical_master",
               "name": "Tactical Master",
-              "description": "When you attack with a weapon whose mastery property you can use, you can replace that property with the Push, Sap, or Slow property for that attack."
+              "description": "When you attack with a weapon whose mastery property you can use, you can replace that property with the Push, Sap, or Slow property for that attack.",
+              "effects": [
+                {
+                  "type": "mastery_swap",
+                  "masteries": [
+                    "push",
+                    "sap",
+                    "slow"
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -514,7 +524,17 @@
             "feature": {
               "id": "studied_attacks",
               "name": "Studied Attacks",
-              "description": "If you make an attack roll against a creature and miss, you have Advantage on your next attack roll against that creature before the end of your next turn."
+              "description": "If you make an attack roll against a creature and miss, you have Advantage on your next attack roll against that creature before the end of your next turn.",
+              "effects": [
+                {
+                  "type": "attack_advantage",
+                  "id": "studied_attacks",
+                  "name": "Studied Attacks",
+                  "against": {
+                    "missed": true
+                  }
+                }
+              ]
             }
           }
         ]
@@ -1594,13 +1614,19 @@
                         {
                           "type": "attacks_against",
                           "mode": "advantage"
+                        },
+                        {
+                          "type": "advantage",
+                          "target": "attack.all",
+                          "when": {
+                            "attackAbility": "str"
+                          }
                         }
                       ],
                       "until": "user_turn_start"
                     }
                   ],
-                  "duration": "até o início do seu próximo turno",
-                  "note": "Declare a Vantagem nos seus ataques com Força."
+                  "duration": "até o início do seu próximo turno"
                 }
               ]
             }
@@ -1778,7 +1804,34 @@
                   "mode": "choice",
                   "oncePerTurn": true,
                   "ability": "str",
-                  "note": "Só com Reckless Attack, abrindo mão da Vantagem. O efeito (Forceful Blow, Hamstring Blow) fica com a mesa."
+                  "forgoAdvantage": true,
+                  "requiresUse": "reckless_attack"
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "brutal_strike",
+                  "id": "forceful_blow",
+                  "name": "Forceful Blow",
+                  "dice": 0,
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "O alvo é empurrado 15 ft para longe; você pode mover até metade do Deslocamento em direção a ele sem provocar Ataques de Oportunidade"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "brutal_strike",
+                  "id": "hamstring_blow",
+                  "name": "Hamstring Blow",
+                  "dice": 0,
+                  "parts": [
+                    {
+                      "kind": "combat_effect",
+                      "effect": "hamstring"
+                    }
+                  ]
                 }
               ]
             }
@@ -1863,7 +1916,39 @@
             "feature": {
               "id": "improved_brutal_strike",
               "name": "Improved Brutal Strike",
-              "description": "New Brutal Strike options: Staggering Blow (the target has Disadvantage on the next saving throw it makes, and it can't make Opportunity Attacks until the start of your next turn) and Sundering Blow (before the start of your next turn, the next attack roll made by another creature against the target gains a +5 bonus)."
+              "description": "New Brutal Strike options: Staggering Blow (the target has Disadvantage on the next saving throw it makes, and it can't make Opportunity Attacks until the start of your next turn) and Sundering Blow (before the start of your next turn, the next attack roll made by another creature against the target gains a +5 bonus).",
+              "effects": [
+                {
+                  "type": "rider_option",
+                  "rider": "brutal_strike",
+                  "id": "staggering_blow",
+                  "name": "Staggering Blow",
+                  "dice": 0,
+                  "parts": [
+                    {
+                      "kind": "combat_effect",
+                      "effect": "staggering"
+                    },
+                    {
+                      "kind": "note",
+                      "text": "Sem Ataques de Oportunidade até o início do seu próximo turno"
+                    }
+                  ]
+                },
+                {
+                  "type": "rider_option",
+                  "rider": "brutal_strike",
+                  "id": "sundering_blow",
+                  "name": "Sundering Blow",
+                  "dice": 0,
+                  "parts": [
+                    {
+                      "kind": "combat_effect",
+                      "effect": "sundering"
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -1999,7 +2084,13 @@
                   "mode": "choice",
                   "oncePerTurn": true,
                   "ability": "str",
-                  "note": "Só com Reckless Attack, abrindo mão da Vantagem. Dois efeitos de Brutal Strike, com a mesa."
+                  "forgoAdvantage": true,
+                  "requiresUse": "reckless_attack"
+                },
+                {
+                  "type": "rider_option_limit",
+                  "rider": "brutal_strike",
+                  "max": 2
                 }
               ]
             }
@@ -4784,7 +4875,15 @@
             "feature": {
               "id": "empowered_strikes",
               "name": "Empowered Strikes",
-              "description": "Whenever you deal damage with your Unarmed Strike, it can deal your choice of Force damage or its normal damage type."
+              "description": "Whenever you deal damage with your Unarmed Strike, it can deal your choice of Force damage or its normal damage type.",
+              "effects": [
+                {
+                  "type": "unarmed_damage_type",
+                  "damageTypes": [
+                    "force"
+                  ]
+                }
+              ]
             }
           },
           {
@@ -6584,7 +6683,17 @@
             "feature": {
               "id": "precise_hunter",
               "name": "Precise Hunter",
-              "description": "You have Advantage on attack rolls against the creature currently marked by your Hunter's Mark."
+              "description": "You have Advantage on attack rolls against the creature currently marked by your Hunter's Mark.",
+              "effects": [
+                {
+                  "type": "attack_advantage",
+                  "id": "precise_hunter",
+                  "name": "Precise Hunter",
+                  "against": {
+                    "markedBy": "hunters_mark"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -6636,7 +6745,19 @@
             "feature": {
               "id": "foe_slayer",
               "name": "Foe Slayer",
-              "description": "The damage die of your Hunter's Mark is a d10 rather than a d6."
+              "description": "The damage die of your Hunter's Mark is a d10 rather than a d6.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "spellId": "hunters_mark"
+                  },
+                  "bonus": {
+                    "kind": "die",
+                    "sides": 10
+                  }
+                }
+              ]
             }
           }
         ]
@@ -6914,7 +7035,26 @@
             "feature": {
               "id": "steady_aim",
               "name": "Steady Aim",
-              "description": "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use this feature only if you haven't moved during this turn, and after you use it, your Speed is 0 until the end of the current turn."
+              "description": "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use this feature only if you haven't moved during this turn, and after you use it, your Speed is 0 until the end of the current turn.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "steady_aim",
+                  "name": "Steady Aim",
+                  "action": "Ação Bônus",
+                  "parts": [
+                    {
+                      "kind": "combat_effect",
+                      "effect": "steady"
+                    },
+                    {
+                      "kind": "note",
+                      "text": "Deslocamento 0 até o fim do turno"
+                    }
+                  ],
+                  "note": "Só se você não se moveu neste turno."
+                }
+              ]
             }
           }
         ]

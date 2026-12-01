@@ -22,7 +22,9 @@ describe('rider_option and marks (schema)', () => {
     const option = { type: 'rider_option', rider: 'sneak_attack', id: 'trip', name: 'Trip', dice: 1, parts: [{ kind: 'save', ability: 'dex', dc: { ability: 'dex' }, conditions: ['prone'], maxSize: 'large' }] };
     expect(EffectSchema.safeParse(option).success).toBe(true);
     expect(EffectSchema.safeParse({ ...option, requires: { item: 'poisoners_kit' } }).success).toBe(true);
-    expect(EffectSchema.safeParse({ ...option, dice: 0 }).success).toBe(false);
+    // 0: a opção não custa dados (os efeitos do Brutal Strike; nota 0105).
+    expect(EffectSchema.safeParse({ ...option, dice: 0 }).success).toBe(true);
+    expect(EffectSchema.safeParse({ ...option, dice: -1 }).success).toBe(false);
     expect(EffectSchema.safeParse({ ...option, parts: [] }).success).toBe(false);
     expect(EffectSchema.safeParse({ type: 'rider_option_limit', rider: 'sneak_attack', max: 2 }).success).toBe(true);
     expect(EffectSchema.safeParse({ type: 'rider_option_limit', rider: 'sneak_attack', max: 0 }).success).toBe(false);

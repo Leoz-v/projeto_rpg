@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { AttackRider, DamageType, DerivedSheet } from 'rules-engine';
+import type { AttackRider, DamageType, DerivedSheet, WeaponMastery } from 'rules-engine';
 import type { AttackUse, SheetRollTarget } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
-import { DAMAGE_LABEL } from './sheet-labels';
+import { DAMAGE_LABEL, MASTERY_LABEL } from './sheet-labels';
 
 /**
  * Rolar a partir da ficha: a tela só pede (`roll.d20`, `roll.damage`); o Host
@@ -44,9 +44,12 @@ export interface RollState {
   /** De onde vem o próximo ataque (nota 0104): a ação Attack, o ataque extra da Light ou outro. */
   use: AttackUse;
   setUse: (u: AttackUse) => void;
-  /** Tipo de dano da arma do pacto no próximo ataque; `null`, o da arma. */
-  pactType: DamageType | null;
-  setPactType: (t: DamageType | null) => void;
+  /** Outro tipo de dano no próximo ataque (arma do pacto, Empowered Strikes); `null`, o do ataque. */
+  damageType: DamageType | null;
+  setDamageType: (t: DamageType | null) => void;
+  /** A maestria que troca a da arma no próximo ataque (Tactical Master; nota 0105); `null`, a da arma. */
+  mastery: WeaponMastery | null;
+  setMastery: (m: WeaponMastery | null) => void;
   error: string | null;
 }
 
@@ -58,7 +61,8 @@ export function useRoller(characterId: string): RollState {
   const [riders, setRiders] = useState<ReadonlyMap<string, DamageType | undefined>>(new Map());
   const [riderOptions, setRiderOptions] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [use, setUse] = useState<AttackUse>('attack');
-  const [pactType, setPactType] = useState<DamageType | null>(null);
+  const [damageType, setDamageType] = useState<DamageType | null>(null);
+  const [mastery, setMastery] = useState<WeaponMastery | null>(null);
   const [error, setError] = useState<string | null>(null);
   const visibility = secret ? ('gm' as const) : ('public' as const);
   const declaredFlags = {
@@ -66,7 +70,7 @@ export function useRoller(characterId: string): RollState {
     ...(declared === 'disadvantage' ? { disadvantage: true } : {}),
   };
   const roller: Roller = {
-    attack: ({ instanceId, riders: available, pact }) => {
+    attack: ({ instanceId, riders: available, damageTypes, mastery: weaponMastery }) => {
       if (targetId === null) {
         roller.roll({ kind: 'attack', instanceId });
         return;
@@ -78,7 +82,9 @@ export function useRoller(characterId: string): RollState {
           const options = (riderOptions.get(r.id) ?? []).filter((id) => r.options?.list.some((o) => o.id === id) === true);
           return { id: r.id, ...(r.types.length > 1 ? { damageType: riders.get(r.id) ?? r.types[0] } : {}), ...(options.length > 0 ? { options: [...options] } : {}) };
         });
-      const damageType = pactType !== null && pact?.damageTypes.includes(pactType) === true ? pactType : undefined;
+      // Só o que este ataque permite: o tipo entre os dele, a troca numa arma de maestria.
+      const otherType = damageType !== null && damageTypes?.includes(damageType) === true ? damageType : undefined;
+      const swap = mastery !== null && weaponMastery?.available === true ? mastery : undefined;
       void sendIntent({
         kind: 'attack.make',
         data: {
@@ -88,13 +94,15 @@ export function useRoller(characterId: string): RollState {
           visibility,
           ...(chosen.length > 0 ? { riders: chosen } : {}),
           ...(use !== 'attack' ? { use } : {}),
-          ...(damageType !== undefined ? { damageType } : {}),
+          ...(otherType !== undefined ? { damageType: otherType } : {}),
+          ...(swap !== undefined ? { mastery: swap } : {}),
         },
       }).then((refused) => {
         setError(refused);
         if (refused) return;
         setDeclared('normal');
         setUse('attack');
+        setMastery(null);
         setRiders(new Map());
         setRiderOptions(new Map());
       });
@@ -130,7 +138,7 @@ export function useRoller(characterId: string): RollState {
     next.set(riderId, on ? [...current.filter((id) => id !== optionId), optionId] : current.filter((id) => id !== optionId));
     setRiderOptions(next);
   };
-  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, riderOptions, setRiderOption, use, setUse, pactType, setPactType, error };
+  return { roller, declared, setDeclared, secret, setSecret, versatile, setVersatile, targetId, setTargetId, riders, setRider, riderOptions, setRiderOption, use, setUse, damageType, setDamageType, mastery, setMastery, error };
 }
 
 const DECLARED: readonly { value: Declared; label: string }[] = [
@@ -165,7 +173,8 @@ function RiderOptions({ rider, state }: { rider: AttackRider; state: RollState }
                 state.setRiderOption(rider.id, o.id, e.target.checked);
               }}
             />
-            {o.name} (−{o.dice} dado{o.dice > 1 ? 's' : ''})
+            {o.name}
+            {o.dice > 0 ? ` (−${String(o.dice)} dado${o.dice > 1 ? 's' : ''})` : ''}
           </label>
         );
       })}
@@ -186,14 +195,17 @@ export function RollToolbar({
   hasVersatile,
   targets,
   riders,
-  pactTypes = [],
+  damageTypes = [],
+  masterySwap = [],
 }: {
   state: RollState;
   hasVersatile: boolean;
   targets: readonly TargetOption[];
   riders: readonly AttackRider[];
-  /** Os tipos de dano à escolha da arma do pacto (nota 0104). */
-  pactTypes?: readonly DamageType[];
+  /** Outros tipos de dano à escolha nos ataques: a arma do pacto (nota 0104), o Empowered Strikes (nota 0105). */
+  damageTypes?: readonly DamageType[];
+  /** As maestrias que trocam a da arma (Tactical Master; nota 0105). */
+  masterySwap?: readonly WeaponMastery[];
 }) {
   // Alvo que saiu do mapa deixa de valer.
   const targetId = state.targetId !== null && targets.some((t) => t.id === state.targetId) ? state.targetId : '';
@@ -271,17 +283,35 @@ export function RollToolbar({
           </select>
         </label>
       )}
-      {targetId !== '' && pactTypes.length > 0 && (
-        <label>
-          Dano da arma do pacto
+      {targetId !== '' && masterySwap.length > 0 && (
+        <label title="Tactical Master: troca a maestria de uma arma cuja maestria você usa, só no próximo ataque">
+          Maestria do próximo ataque
           <select
-            value={state.pactType ?? ''}
+            value={state.mastery ?? ''}
             onChange={(e) => {
-              state.setPactType(pactTypes.find((t) => t === e.target.value) ?? null);
+              state.setMastery(masterySwap.find((m) => m === e.target.value) ?? null);
             }}
           >
-            <option value="">o da arma</option>
-            {pactTypes.map((t) => (
+            <option value="">a da arma</option>
+            {masterySwap.map((m) => (
+              <option key={m} value={m}>
+                {MASTERY_LABEL[m]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {targetId !== '' && damageTypes.length > 0 && (
+        <label title="Arma do pacto ou Empowered Strikes: vale nos ataques que permitem o tipo">
+          Tipo de dano
+          <select
+            value={state.damageType ?? ''}
+            onChange={(e) => {
+              state.setDamageType(damageTypes.find((t) => t === e.target.value) ?? null);
+            }}
+          >
+            <option value="">o do ataque</option>
+            {damageTypes.map((t) => (
               <option key={t} value={t}>
                 {DAMAGE_LABEL[t]}
               </option>
@@ -304,6 +334,7 @@ export function RollToolbar({
                 />
                 {r.name} (+{r.dice}
                 {r.oncePerTurn ? ', 1×/turno' : ''}
+                {r.forgoAdvantage ? ', sem Vantagem' : ''}
                 {r.cost ? ', gasta um uso' : ''})
               </label>
               {state.riders.has(r.id) && r.types.length > 1 && (

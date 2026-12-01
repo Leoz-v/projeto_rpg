@@ -692,7 +692,8 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
                       .filter((t) => t.mapId === view.state.activeMapId && t.characterId !== characterId)
                       .map((t) => ({ id: t.id, name: t.name }))}
                     riders={choiceRiders(load.view.sheet)}
-                    pactTypes={load.view.sheet.attacks.find((a) => a.pact)?.pact?.damageTypes ?? []}
+                    damageTypes={[...new Set(load.view.sheet.attacks.flatMap((a) => a.damageTypes ?? []))]}
+                    masterySwap={load.view.sheet.masterySwap}
                   />
                 )}
                 <Vitals

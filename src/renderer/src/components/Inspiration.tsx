@@ -82,7 +82,8 @@ export function D20InspirationActions({ entry, state, viewer }: { entry: Extract
   const kind = inspirationRollOf(entry.target);
   const failed: Failed = { fumble: entry.fumble, critical: entry.critical, death: entry.target.kind === 'death_save' };
   const open = latest && !done && controls(character, viewer) && !(kind === 'attack' && entry.critical);
-  const selves = useSelfInspirations(character, kind, open, failed);
+  // Acertar (Peerless Aim) só num ataque contra um alvo, que o Host julga (nota 0105).
+  const selves = useSelfInspirations(character, kind, open, failed).filter((s) => s.use !== 'hit');
   const heldHelps = helps(failed, kind, 'die');
   if (!open || !character || ((!character.inspiration || !heldHelps) && selves.length === 0)) return null;
   const use = (selfId?: string): void => {

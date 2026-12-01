@@ -65,6 +65,8 @@ export interface AttackInput {
   rolled?: D20RollResult | undefined;
   /** O ataque erra sozinho, mesmo com 20 natural (Greater Magic Resistance; nota 0093). */
   autoMiss?: boolean | undefined;
+  /** Acerta, sem ser crítico (Peerless Aim; nota 0105). */
+  autoHit?: boolean | undefined;
 }
 
 export interface AttackResult {
@@ -76,7 +78,7 @@ export interface AttackResult {
 
 export function resolveAttack(input: AttackInput, rng: Rng): AttackResult {
   const roll = input.rolled ?? rollD20(input.d20, rng);
-  const hit = input.autoMiss !== true && (roll.critical || (!roll.fumble && roll.total >= input.targetAc));
+  const hit = input.autoHit === true || (input.autoMiss !== true && (roll.critical || (!roll.fumble && roll.total >= input.targetAc)));
   if (!hit && input.onMiss !== 'half') return { roll, hit, critical: false };
   const critical = hit && (roll.critical || input.autoCritical === true);
   const { groups, bonus } = input.rollDamage(critical, hit, roll.natural);

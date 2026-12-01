@@ -3,7 +3,7 @@ import type { PendingSave, ChatEntry, Role, SessionState, SheetRollTarget } from
 import { tokenConditions } from '../canvas/conditions';
 import { sendIntent, useTable } from '../store/table';
 import { DamageReactionActions } from './DamageReactions';
-import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed, SKILL_LABEL } from './sheet-labels';
+import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, MASTERY_LABEL, signed, SKILL_LABEL } from './sheet-labels';
 
 /** Entradas do chat das rolagens da ficha (`d20_roll`, `damage_roll`). */
 
@@ -161,7 +161,6 @@ function GmProposalActions({ proposalId, amount }: { proposalId: string; amount:
   );
 }
 
-const MASTERY_LABEL = { cleave: 'Cleave', graze: 'Graze', nick: 'Nick', push: 'Push', sap: 'Sap', slow: 'Slow', topple: 'Topple', vex: 'Vex' } as const;
 
 /** O que a tela precisa para oferecer a maestria do ataque. */
 export interface MasteryView {

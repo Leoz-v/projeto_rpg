@@ -12,7 +12,7 @@ import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactor
 import { MonsterActionBody, MonsterReactionActions, MonsterReactionBody, type MonsterReactionOption, useMonsterReactions } from './MonsterReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody, TraitDamageBody } from './SheetRollEntries';
-import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
+import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from './sheet-labels';
 import { DeathSaveBody, DeathStateBody } from './DeathSaves';
 import { ConcentrationBody, ConcentrationSaveBody } from './Concentration';
 import { HitDieBody, RestBody } from './Rest';
@@ -222,7 +222,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         </li>
       );
     case 'timed_effect': {
-      const label = entry.effect === 'resistance' ? `Resistência a ${entry.damageType ? DAMAGE_LABEL[entry.damageType] : 'dano'}` : { sap: 'Sap', vex: 'Vex', slow: 'Slow', stunning: 'Stunning Strike' }[entry.effect];
+      const label = entry.effect === 'resistance' ? `Resistência a ${entry.damageType ? DAMAGE_LABEL[entry.damageType] : 'dano'}` : TIMED_LABEL[entry.effect];
       return (
         <li className="entry condition-event">
           <p>

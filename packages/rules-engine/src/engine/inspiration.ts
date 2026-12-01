@@ -16,7 +16,7 @@ const atLevel = (dice: string | { byLevel: string[] }, level: number): string =>
 export type InspirationRoll = 'check' | 'attack' | 'save';
 
 /** Como o uso próprio muda a rolagem: soma um dado, rola de novo com um bônus, ou vira 20 (nota 0087). */
-export type SelfUse = 'die' | 'reroll' | 'twenty';
+export type SelfUse = 'die' | 'reroll' | 'twenty' | 'hit';
 
 /** Uso próprio depois da falha (Peerless Skill, Indomitable, Stroke of Luck), com os números do personagem. */
 export interface SheetSelfInspiration {
@@ -91,6 +91,7 @@ export function inspirationUseless(roll: Pick<D20RollResult, 'steps' | 'critical
   if (roll.steps.some((s) => s.kind === 'auto_fail')) return 'Falha automática: o dado não muda o resultado';
   if (roll.steps.some((s) => s.kind === 'auto_success')) return 'Sucesso automático: não precisa do dado';
   if (kind === 'attack' && roll.critical) return 'O ataque já é um Acerto Crítico';
+  if (use === 'hit' && kind !== 'attack') return 'Só numa jogada de ataque contra um alvo';
   if (use === 'die' && roll.fumble && (kind === 'attack' || kind === 'death')) return kind === 'attack' ? 'O 1 natural sempre erra o ataque' : 'O 1 natural conta duas falhas';
   return undefined;
 }
@@ -123,6 +124,8 @@ export interface OwnRollResult {
  */
 export function applyOwnUse(roll: OwnRoll, use: Pick<SheetSelfInspiration, 'use' | 'dice' | 'bonus'>, rng: Rng): OwnRollResult {
   if (use.use === 'twenty') return { total: roll.total - roll.natural + 20, natural: undefined, value: 20, dice: [], expression: '20' };
+  // O acerto do Peerless Aim não muda o d20: quem decide o acerto é o Host (nota 0105).
+  if (use.use === 'hit') return { total: roll.total, natural: roll.natural, value: 0, dice: [], expression: 'acerta' };
   if (use.use === 'reroll') {
     const count = roll.mode === 'normal' ? 1 : 2;
     const dice = Array.from({ length: count }, () => rng.roll(20));
@@ -136,6 +139,7 @@ export function applyOwnUse(roll: OwnRoll, use: Pick<SheetSelfInspiration, 'use'
 /** O botão do uso: "Peerless Skill (1d6)", "Indomitable (rolar de novo, +9)", "Stroke of Luck (vira 20)". */
 export function selfUseLabel(use: Pick<SheetSelfInspiration, 'name' | 'use' | 'dice' | 'bonus'>): string {
   if (use.use === 'twenty') return `${use.name} (vira 20)`;
+  if (use.use === 'hit') return `${use.name} (acerta)`;
   if (use.use === 'reroll') return `${use.name} (rolar de novo${use.bonus !== 0 ? `, ${use.bonus > 0 ? '+' : ''}${String(use.bonus)}` : ''})`;
   return `${use.name} (${use.dice ?? ''})`;
 }

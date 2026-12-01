@@ -5,7 +5,8 @@
  * `rules-engine/resources`.
  */
 
-export type ResourceRechargeRule = 'long_rest' | 'short_rest' | 'short_rest_one';
+/** `turn_start`: todos no início do turno de quem tem, no combate, e em qualquer descanso (Peerless Aim; nota 0105). */
+export type ResourceRechargeRule = 'long_rest' | 'short_rest' | 'short_rest_one' | 'turn_start';
 
 /** Usos gastos por id do recurso. */
 export type ResourcesSpent = Readonly<Record<string, number>>;
@@ -17,7 +18,7 @@ export function availableUses(max: number, spent: ResourcesSpent, id: string): n
 
 /**
  * Os gastos depois de um descanso: o longo zera todos; o curto zera os
- * `short_rest` e devolve 1 de cada `short_rest_one`. Recursos que a ficha não
+ * `short_rest` (e os `turn_start`) e devolve 1 de cada `short_rest_one`. Recursos que a ficha não
  * tem mais saem do registro.
  */
 export function resourcesAfterRest(resources: readonly { id: string; recharge: ResourceRechargeRule }[], spent: ResourcesSpent, rest: 'short' | 'long'): Record<string, number> {
@@ -25,8 +26,14 @@ export function resourcesAfterRest(resources: readonly { id: string; recharge: R
   if (rest === 'long') return next;
   for (const { id, recharge } of resources) {
     const used = spent[id] ?? 0;
-    const left = recharge === 'short_rest' ? 0 : recharge === 'short_rest_one' ? used - 1 : used;
+    const left = recharge === 'short_rest' || recharge === 'turn_start' ? 0 : recharge === 'short_rest_one' ? used - 1 : used;
     if (left > 0) next[id] = left;
   }
   return next;
+}
+
+/** Os gastos no início do turno de quem tem: os recursos `turn_start` voltam todos (Peerless Aim; nota 0105). */
+export function resourcesAtTurnStart(resources: readonly { id: string; recharge: ResourceRechargeRule }[], spent: ResourcesSpent): Record<string, number> {
+  const refill = new Set(resources.filter((r) => r.recharge === 'turn_start').map((r) => r.id));
+  return Object.fromEntries(Object.entries(spent).filter(([id]) => !refill.has(id)));
 }
