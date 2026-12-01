@@ -68,6 +68,15 @@ import type {
 import type { LightingManager } from '../render/lightingSystem';
 import type { LiquidRenderer } from '../render/liquidRenderer';
 import { computeSnappedFootprint, getRotatedFootprint } from '../render/modelScalePolicy';
+import {
+  getGizmoRingBasis,
+  intersectRayGizmoPlane,
+  normalizeAngleDegrees,
+  pickRotationGizmoAxis,
+  type GizmoRingBasis,
+  type RotationAxis,
+  type Vec3,
+} from '../render/propTransform';
 import { resolveStackPlacement, type StackSnapResult } from '../render/surfaceStacking';
 import {
   isWallDecorEntry,
@@ -157,6 +166,10 @@ export interface AssetToolSettings {
   selectedAsset: WorldLabAssetEntry | null;
   selectedPlacedId: string | null;
   rotationDegrees: number;
+  rotationXDegrees: number;
+  rotationZDegrees: number;
+  flipX: boolean;
+  showRotationGizmo: boolean;
   scalePolicy: AssetScalePolicy;
   uniformScale: boolean;
   scaleX: number;
@@ -250,6 +263,10 @@ export class ToolController {
     selectedAsset: null,
     selectedPlacedId: null,
     rotationDegrees: 0,
+    rotationXDegrees: 0,
+    rotationZDegrees: 0,
+    flipX: false,
+    showRotationGizmo: true,
     scalePolicy: 'auto_dnd',
     uniformScale: true,
     scaleX: 1,
@@ -288,6 +305,16 @@ export class ToolController {
   private draggingPlacedProp = false;
   private dragActivated = false;
   private dragStartClient: { x: number; y: number } | null = null;
+  private hoveredGizmoAxis: RotationAxis | null = null;
+  private gizmoDrag: {
+    id: string;
+    axis: RotationAxis;
+    center: Vec3;
+    basis: GizmoRingBasis;
+    startAngleRad: number;
+    currentAngleRad: number;
+    startAxisDegrees: number;
+  } | null = null;
   private strokeRecorder: TerrainStrokeRecorder | null = null;
   private gradeStart: { vx: number; vz: number } | null = null;
   private measureStart: { x: number; y: number; z: number; tx: number; tz: number; hUnits: number } | null = null;
@@ -410,10 +437,14 @@ export class ToolController {
     this.measureStart = null;
     this.surfaceRenderer.setRulerLine(null, null);
     this.surfaceRenderer.setSelectionRing(null);
+    this.surfaceRenderer.setRotationGizmo(null);
     this.surfaceRenderer.setBrushPreview([], []);
     this.interiorRenderer.setRulerLine(null, null);
     this.interiorRenderer.setSelectionRing(null);
+    this.interiorRenderer.setRotationGizmo(null);
     this.interiorRenderer.setBrushPreview([], []);
+    this.hoveredGizmoAxis = null;
+    this.gizmoDrag = null;
     this.scene.setRulerLabel(null, '');
     this.assets.hideGhostPreview();
 
@@ -657,10 +688,14 @@ export class ToolController {
     this.interiorHistory.clear();
     this.surfaceRenderer.setRulerLine(null, null);
     this.surfaceRenderer.setSelectionRing(null);
+    this.surfaceRenderer.setRotationGizmo(null);
     this.surfaceRenderer.setBrushPreview([], []);
     this.interiorRenderer.setRulerLine(null, null);
     this.interiorRenderer.setSelectionRing(null);
+    this.interiorRenderer.setRotationGizmo(null);
     this.interiorRenderer.setBrushPreview([], []);
+    this.hoveredGizmoAxis = null;
+    this.gizmoDrag = null;
     this.scene.setRulerLabel(null, '');
   }
 
@@ -760,7 +795,11 @@ export class ToolController {
     }
     if (tool !== 'ASSET') {
       this.assets.hideGhostPreview();
+      this.hoveredGizmoAxis = null;
+      this.gizmoDrag = null;
+      this.scene.app.canvas.style.cursor = '';
       this.renderer.setSelectionRing(null);
+      this.renderer.setRotationGizmo(null);
     } else {
       this.refreshSelectionRing();
     }
@@ -853,9 +892,14 @@ export class ToolController {
 
   selectPlacedProp(id: string | null): void {
     this.assetTool.selectedPlacedId = id;
+    this.hoveredGizmoAxis = null;
+    this.gizmoDrag = null;
     const p = this.assets.getById(id);
     if (p) {
       this.assetTool.rotationDegrees = p.rotationDegrees;
+      this.assetTool.rotationXDegrees = p.rotationXDegrees;
+      this.assetTool.rotationZDegrees = p.rotationZDegrees;
+      this.assetTool.flipX = p.flipX;
       this.assetTool.scalePolicy = p.scalePolicy;
       this.assetTool.scaleX = p.scaleX;
       this.assetTool.scaleY = p.scaleY;
@@ -870,10 +914,67 @@ export class ToolController {
   refreshSelectionRing(): void {
     if (this.activeTool !== 'ASSET') {
       this.renderer.setSelectionRing(null);
+      this.renderer.setRotationGizmo(null);
       return;
     }
     const p = this.assets.getById(this.assetTool.selectedPlacedId);
     this.renderer.setSelectionRing(p ? this.assets.getWorldRing(p) : null);
+    if (p && this.assetTool.showRotationGizmo) {
+      const anchor = this.assets.getWorldGizmoAnchor(p);
+      this.renderer.setRotationGizmo({
+        x: anchor.x,
+        y: anchor.y,
+        z: anchor.z,
+        radius: anchor.radius,
+        rotationXDegrees: anchor.rotationXDegrees,
+        rotationDegrees: anchor.rotationDegrees,
+        hoveredAxis: this.hoveredGizmoAxis,
+        activeAxis: this.gizmoDrag?.axis ?? null,
+        activeAngleRad: this.gizmoDrag?.currentAngleRad,
+      });
+    } else {
+      this.renderer.setRotationGizmo(null);
+    }
+  }
+
+  /** Toggles horizontal mirror (`flipX`) on the selected prop or ghost preview. */
+  toggleAssetFlipX(): void {
+    this.assetTool.flipX = !this.assetTool.flipX;
+    this.applyAssetTransformChange();
+    this.onStateChange?.();
+  }
+
+  /** Rotates the selected prop or ghost preview by `deltaDegrees` around the specified axis (`x`, `y`, or `z`). */
+  rotateAssetAxis(axis: RotationAxis, deltaDegrees: number): void {
+    if (axis === 'x') {
+      this.assetTool.rotationXDegrees = normalizeAngleDegrees(this.assetTool.rotationXDegrees + deltaDegrees);
+    } else if (axis === 'y') {
+      this.assetTool.rotationDegrees = normalizeAngleDegrees(this.assetTool.rotationDegrees + deltaDegrees);
+    } else {
+      this.assetTool.rotationZDegrees = normalizeAngleDegrees(this.assetTool.rotationZDegrees + deltaDegrees);
+    }
+    this.applyAssetTransformChange();
+    this.onStateChange?.();
+  }
+
+  /** Resets rotation on a single axis (`x`, `y`, `z`) or all axes when omitted. */
+  resetAssetRotation(axis?: RotationAxis): void {
+    if (!axis || axis === 'x') this.assetTool.rotationXDegrees = 0;
+    if (!axis || axis === 'y') this.assetTool.rotationDegrees = 0;
+    if (!axis || axis === 'z') this.assetTool.rotationZDegrees = 0;
+    this.applyAssetTransformChange();
+    this.onStateChange?.();
+  }
+
+  /** Shows or hides the interactive 3D axis rotation gizmo on selected props. */
+  setShowRotationGizmo(show: boolean): void {
+    this.assetTool.showRotationGizmo = show;
+    if (!show) {
+      this.hoveredGizmoAxis = null;
+      this.gizmoDrag = null;
+    }
+    this.refreshSelectionRing();
+    this.onStateChange?.();
   }
 
   /** Refreshes ghost preview & selection ring without mutating any already-placed prop's transform. */
@@ -897,12 +998,15 @@ export class ToolController {
     this.updatePreview(this.lastHoverHit, this.lastHoverRay);
   }
 
-  /** Applies rotation/scale/policy sliders/buttons to the selected placed prop (preserving its stacked elevation) & refreshes ghost preview. */
+  /** Applies rotation/flip/scale/policy sliders/buttons to the selected placed prop (preserving its stacked elevation) & refreshes ghost preview. */
   applyAssetTransformChange(): void {
     const a = this.assetTool;
     if (a.selectedPlacedId) {
       this.assets.updatePlacedTransform(a.selectedPlacedId, {
         rotationDegrees: a.rotationDegrees,
+        rotationXDegrees: a.rotationXDegrees,
+        rotationZDegrees: a.rotationZDegrees,
+        flipX: a.flipX,
         scalePolicy: a.scalePolicy,
         scaleX: a.scaleX,
         scaleY: a.scaleY,
@@ -1082,12 +1186,36 @@ export class ToolController {
     const a = this.assetTool;
     return {
       rotationDegrees: a.rotationDegrees,
+      rotationXDegrees: a.rotationXDegrees,
+      rotationZDegrees: a.rotationZDegrees,
+      flipX: a.flipX,
       scalePolicy: a.scalePolicy,
       scaleX: a.scaleX,
       scaleY: a.scaleY,
       scaleZ: a.scaleZ,
       yOffsetFeet: a.yOffsetFeet,
     };
+  }
+
+  private pickSelectedPropGizmo(ray: Ray3): ReturnType<typeof pickRotationGizmoAxis> {
+    if (this.activeTool !== 'ASSET' || !this.assetTool.showRotationGizmo || !this.assetTool.selectedPlacedId) {
+      return null;
+    }
+    const p = this.assets.getById(this.assetTool.selectedPlacedId);
+    if (!p) return null;
+    const anchor = this.assets.getWorldGizmoAnchor(p);
+    const worldCenter: Vec3 = {
+      x: anchor.x,
+      y: anchor.y + this.activeLayerOffsetY,
+      z: anchor.z,
+    };
+    return pickRotationGizmoAxis(
+      ray,
+      worldCenter,
+      anchor.radius,
+      anchor.rotationXDegrees,
+      anchor.rotationDegrees
+    );
   }
 
   private attachPointerListeners(): void {
@@ -1114,6 +1242,32 @@ export class ToolController {
 
       if (this.activeTool === 'MEASURE' && this.measureStart && hit) {
         this.updateRuler(hit);
+        return;
+      }
+
+      if (this.gizmoDrag) {
+        const planeHit = intersectRayGizmoPlane(ray, this.gizmoDrag.center, this.gizmoDrag.basis);
+        if (planeHit) {
+          let deltaDeg = ((planeHit.angleRad - this.gizmoDrag.startAngleRad) * 180) / Math.PI;
+          const snapStep = e.shiftKey ? 15 : 1;
+          deltaDeg = Math.round(deltaDeg / snapStep) * snapStep;
+          const nextDeg = normalizeAngleDegrees(this.gizmoDrag.startAxisDegrees + deltaDeg);
+          this.gizmoDrag.currentAngleRad = planeHit.angleRad;
+
+          if (this.gizmoDrag.axis === 'x') {
+            this.assetTool.rotationXDegrees = nextDeg;
+            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationXDegrees: nextDeg });
+          } else if (this.gizmoDrag.axis === 'y') {
+            this.assetTool.rotationDegrees = nextDeg;
+            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationDegrees: nextDeg });
+          } else {
+            this.assetTool.rotationZDegrees = nextDeg;
+            this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationZDegrees: nextDeg });
+          }
+          this.isDirty = true;
+          this.refreshSelectionRing();
+          this.onStateChange?.();
+        }
         return;
       }
 
@@ -1196,6 +1350,15 @@ export class ToolController {
 
       if (this.isLeftDragging && hit) {
         this.handleDrag(hit, e);
+      }
+      if (this.activeTool === 'ASSET' && !this.draggingPlacedProp) {
+        const gizmoHit = this.pickSelectedPropGizmo(ray);
+        const nextHover = gizmoHit?.axis ?? null;
+        if (nextHover !== this.hoveredGizmoAxis) {
+          this.hoveredGizmoAxis = nextHover;
+          canvas.style.cursor = nextHover ? 'grab' : '';
+          this.refreshSelectionRing();
+        }
       }
       this.updatePreview(hit, ray);
     }, { signal });
@@ -1301,6 +1464,14 @@ export class ToolController {
         this.syncDynamicLights();
         this.onStateChange?.();
       }
+      if (this.gizmoDrag) {
+        this.gizmoDrag = null;
+        canvas.style.cursor = this.hoveredGizmoAxis ? 'grab' : '';
+        this.refreshSelectionRing();
+        this.syncDynamicLights();
+        this.scene.fitSunShadows();
+        this.onStateChange?.();
+      }
       if (this.draggingPlacedProp) {
         const moved = this.dragActivated;
         this.draggingPlacedProp = false;
@@ -1390,10 +1561,18 @@ export class ToolController {
           this.onStateChange?.();
         } else if (this.activeTool === 'ASSET') {
           const step = e.shiftKey ? 15 : 90;
-          this.assetTool.rotationDegrees = (this.assetTool.rotationDegrees + step) % 360;
-          this.applyAssetTransformChange();
-          this.onStateChange?.();
+          this.rotateAssetAxis('y', step);
         }
+      } else if (e.code === 'KeyF' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+        this.toggleAssetFlipX();
+      } else if (e.code === 'KeyX' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+        const step = e.shiftKey ? 15 : 90;
+        this.rotateAssetAxis('x', step);
+      } else if (e.code === 'KeyZ' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+        const step = e.shiftKey ? 15 : 90;
+        this.rotateAssetAxis('z', step);
+      } else if (e.code === 'KeyG' && this.activeTool === 'ASSET' && !e.ctrlKey && !e.metaKey) {
+        this.setShowRotationGizmo(!this.assetTool.showRotationGizmo);
       } else if (e.code === 'BracketLeft' || e.code === 'Minus') {
         if (this.activeTool === 'LIQUID') {
           this.nudgeLiquidLevel(e.shiftKey ? -0.25 : -0.5);
@@ -1729,6 +1908,41 @@ export class ToolController {
       }
       this.isLeftDragging = false;
       return;
+    }
+
+    // Grab an axis ring on the 3D Rotation Gizmo if a prop is selected and hovered
+    const gizmoPick = this.pickSelectedPropGizmo(ray);
+    if (gizmoPick && this.assetTool.selectedPlacedId) {
+      const p = this.assets.getById(this.assetTool.selectedPlacedId);
+      if (p) {
+        const anchor = this.assets.getWorldGizmoAnchor(p);
+        const worldCenter: Vec3 = {
+          x: anchor.x,
+          y: anchor.y + this.activeLayerOffsetY,
+          z: anchor.z,
+        };
+        const basis = getGizmoRingBasis(gizmoPick.axis, p.rotationXDegrees, p.rotationDegrees);
+        const startAxisDegrees =
+          gizmoPick.axis === 'x'
+            ? p.rotationXDegrees
+            : gizmoPick.axis === 'y'
+              ? p.rotationDegrees
+              : p.rotationZDegrees;
+        this.gizmoDrag = {
+          id: p.id,
+          axis: gizmoPick.axis,
+          center: worldCenter,
+          basis,
+          startAngleRad: gizmoPick.angleRad,
+          currentAngleRad: gizmoPick.angleRad,
+          startAxisDegrees,
+        };
+        this.hoveredGizmoAxis = gizmoPick.axis;
+        this.scene.app.canvas.style.cursor = 'grabbing';
+        this.refreshSelectionRing();
+        this.isLeftDragging = false;
+        return;
+      }
     }
 
     // Select / Drag mode (or Ctrl+Click from Place mode) — 3D raycast selects top stacked model accurately!

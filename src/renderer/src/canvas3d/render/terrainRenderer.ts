@@ -19,9 +19,22 @@ import type { TerrainGrid } from '../terrain/terrainGrid';
 import { getTileShape } from '../terrain/tileSurface';
 import { shapeContainsOverlayPoint } from '../tools/shapeFitter';
 import { worldlabTerrainBit, worldlabTerrainEmissiveBit } from './terrainShader';
+import { getGizmoRingBasis, type RotationAxis } from './propTransform';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 
 export type TerrainShadingMode = 'worldlab_flat' | 'rs2_gouraud' | 'pbr_shadows';
+
+export interface RotationGizmoVisual {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly rotationXDegrees: number;
+  readonly rotationDegrees: number;
+  readonly hoveredAxis: RotationAxis | null;
+  readonly activeAxis: RotationAxis | null;
+  readonly activeAngleRad?: number;
+}
 
 export interface BrushMarker {
   readonly x: number;
@@ -41,6 +54,7 @@ export class TerrainRenderer {
   private readonly skirtMaterial: FlatMaterial;
   private readonly gridMaterial: FlatMaterial;
   private readonly lineMaterial: FlatMaterial;
+  private readonly gizmoLineMaterial: FlatMaterial;
 
   private chunkMeshes: (Mesh3D | null)[];
   private chunkCache: (BuiltChunkMesh | null)[];
@@ -51,6 +65,7 @@ export class TerrainRenderer {
   private brushPreviewMesh: Mesh3D | null = null;
   private rulerMesh: Mesh3D | null = null;
   private selectionRingMesh: Mesh3D | null = null;
+  private rotationGizmoMesh: Mesh3D | null = null;
 
   private shadingMode: TerrainShadingMode = 'pbr_shadows';
   private showGrid = true;
@@ -97,6 +112,15 @@ export class TerrainRenderer {
       baseColor: 0xffffff,
       vertexColors: true,
     });
+
+    this.gizmoLineMaterial = new FlatMaterial({
+      baseColor: 0xffffff,
+      vertexColors: true,
+      alphaMode: 'blend',
+      alpha: 0.96,
+    });
+    this.gizmoLineMaterial.state.depthTest = false;
+    this.gizmoLineMaterial.state.depthMask = false;
 
     const totalChunks = grid.chunksX * grid.chunksZ;
     this.chunkMeshes = new Array<Mesh3D | null>(totalChunks).fill(null);
@@ -210,6 +234,7 @@ export class TerrainRenderer {
     this.setBrushPreview([], []);
     this.setRulerLine(null, null);
     this.setSelectionRing(null);
+    this.setRotationGizmo(null);
 
     nextGrid.markAllDirty();
     this.syncDirtyChunks();
@@ -794,6 +819,136 @@ export class TerrainRenderer {
     }
   }
 
+  /** Renders an interactive 3-axis rotation gizmo (Red X, Green Y, Blue Z) around the selected prop. */
+  setRotationGizmo(gizmo: RotationGizmoVisual | null): void {
+    if (!gizmo) {
+      if (this.rotationGizmoMesh) this.rotationGizmoMesh.visible = false;
+      return;
+    }
+
+    const segments = 48;
+    const positions: number[] = [];
+    const colors: number[] = [];
+
+    const pushSeg = (
+      x0: number,
+      y0: number,
+      z0: number,
+      x1: number,
+      y1: number,
+      z1: number,
+      r: number,
+      g: number,
+      b: number,
+      a = 1
+    ): void => {
+      positions.push(x0, y0, z0, x1, y1, z1);
+      colors.push(r, g, b, a, r, g, b, a);
+    };
+
+    const axisSpecs: readonly { axis: RotationAxis; color: readonly [number, number, number] }[] = [
+      { axis: 'x', color: [0.96, 0.28, 0.28] },
+      { axis: 'y', color: [0.26, 0.92, 0.44] },
+      { axis: 'z', color: [0.30, 0.62, 1.0] },
+    ];
+
+    for (const spec of axisSpecs) {
+      const basis = getGizmoRingBasis(spec.axis, gizmo.rotationXDegrees, gizmo.rotationDegrees);
+      const isActive = gizmo.activeAxis === spec.axis;
+      const isHovered = gizmo.hoveredAxis === spec.axis;
+      const dimmed = gizmo.activeAxis !== null && !isActive;
+
+      const r = isActive || isHovered ? 1.0 : spec.color[0];
+      const g = isActive || isHovered ? 0.95 : spec.color[1];
+      const b = isActive || isHovered ? 0.42 : spec.color[2];
+      const alpha = dimmed ? 0.28 : 1.0;
+
+      const radii = isActive || isHovered
+        ? [gizmo.radius * 0.985, gizmo.radius, gizmo.radius * 1.015]
+        : [gizmo.radius];
+
+      for (const rad of radii) {
+        for (let i = 0; i < segments; i++) {
+          const a0 = (i / segments) * Math.PI * 2;
+          const a1 = ((i + 1) / segments) * Math.PI * 2;
+          const c0 = Math.cos(a0) * rad;
+          const s0 = Math.sin(a0) * rad;
+          const c1 = Math.cos(a1) * rad;
+          const s1 = Math.sin(a1) * rad;
+
+          pushSeg(
+            gizmo.x + basis.tangent.x * c0 + basis.bitangent.x * s0,
+            gizmo.y + basis.tangent.y * c0 + basis.bitangent.y * s0,
+            gizmo.z + basis.tangent.z * c0 + basis.bitangent.z * s0,
+            gizmo.x + basis.tangent.x * c1 + basis.bitangent.x * s1,
+            gizmo.y + basis.tangent.y * c1 + basis.bitangent.y * s1,
+            gizmo.z + basis.tangent.z * c1 + basis.bitangent.z * s1,
+            r,
+            g,
+            b,
+            alpha
+          );
+        }
+      }
+
+      // Short axis handle stem from center to indicate axis direction clearly
+      const stemLen = gizmo.radius * 0.42;
+      pushSeg(
+        gizmo.x,
+        gizmo.y,
+        gizmo.z,
+        gizmo.x + basis.normal.x * stemLen,
+        gizmo.y + basis.normal.y * stemLen,
+        gizmo.z + basis.normal.z * stemLen,
+        spec.color[0],
+        spec.color[1],
+        spec.color[2],
+        dimmed ? 0.22 : 0.85
+      );
+
+      // Active radial angle pointer when dragging this axis
+      if (isActive && gizmo.activeAngleRad !== undefined) {
+        const ca = Math.cos(gizmo.activeAngleRad) * gizmo.radius;
+        const sa = Math.sin(gizmo.activeAngleRad) * gizmo.radius;
+        pushSeg(
+          gizmo.x,
+          gizmo.y,
+          gizmo.z,
+          gizmo.x + basis.tangent.x * ca + basis.bitangent.x * sa,
+          gizmo.y + basis.tangent.y * ca + basis.bitangent.y * sa,
+          gizmo.z + basis.tangent.z * ca + basis.bitangent.z * sa,
+          1.0,
+          0.98,
+          0.55,
+          1.0
+        );
+      }
+    }
+
+    const geometry = new Geometry3D({
+      positions: new Float32Array(positions),
+      colors: new Float32Array(colors),
+      topology: 'line-list',
+      dynamic: true,
+    });
+
+    if (this.rotationGizmoMesh) {
+      const old = this.rotationGizmoMesh.geometry;
+      this.rotationGizmoMesh.geometry = geometry;
+      this.rotationGizmoMesh.visible = true;
+      old.destroy(true);
+    } else {
+      this.rotationGizmoMesh = new Mesh3D({
+        geometry,
+        material: this.gizmoLineMaterial,
+        castShadow: false,
+        receiveShadow: false,
+        label: 'asset_rotation_gizmo',
+      });
+      this.overlayRoot.addChild(this.rotationGizmoMesh);
+    }
+  }
+
   destroy(): void {
     for (let i = 0; i < this.chunkMeshes.length; i++) {
       const mesh = this.chunkMeshes[i];
@@ -819,11 +974,13 @@ export class TerrainRenderer {
     this.brushPreviewMesh = disposeMesh(this.brushPreviewMesh, this.overlayRoot);
     this.rulerMesh = disposeMesh(this.rulerMesh, this.overlayRoot);
     this.selectionRingMesh = disposeMesh(this.selectionRingMesh, this.overlayRoot);
+    this.rotationGizmoMesh = disposeMesh(this.rotationGizmoMesh, this.overlayRoot);
 
     this.rs2Material.destroy();
     this.pbrMaterial.destroy();
     this.skirtMaterial.destroy();
     this.gridMaterial.destroy();
     this.lineMaterial.destroy();
+    this.gizmoLineMaterial.destroy();
   }
 }
