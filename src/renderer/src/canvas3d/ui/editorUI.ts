@@ -20,7 +20,21 @@ import {
 import { OVERLAY_SHAPE_NAMES, getShapeById } from '../terrain/tileSurface';
 import type { MapLayerId } from '../map/mapDocument';
 import { describeSaveTarget } from '../map/mapStorage';
-import type { AssetScalePolicy } from '../render/assetManager';
+import type { AssetScalePolicy, WorldLabAssetEntry } from '../render/assetManager';
+import { AssetThumbnailRenderer } from '../render/assetThumbnails';
+import {
+  ASSET_PAGE_SIZE,
+  computeAnchoredScrollTop,
+  countAssetsByPack,
+  escapeHtml,
+  filterCatalogAssets,
+  getAvailableCategories,
+  getCategoryShortLabel,
+  getCycledAsset,
+  pushRecentAssetKey,
+  type AssetCategoryFilter,
+  type AssetRoleFilter,
+} from './assetBrowserHelpers';
 import { isCaveMouthEntry } from '../render/caveSystem';
 import {
   classifyPropLightSource,
@@ -121,7 +135,19 @@ export class EditorUI {
 
   private assetSearch = '';
   private assetPackFilter = 'ALL';
-  private assetRoleFilter: 'ALL' | 'WALL' | 'ANIM' = 'ALL';
+  private assetCategoryFilter: AssetCategoryFilter = 'ALL';
+  private assetRoleFilter: AssetRoleFilter = 'ALL';
+  private assetVisibleLimit = ASSET_PAGE_SIZE;
+  private assetViewMode: 'list' | 'grid' = 'list';
+  private assetTransformCollapsed = false;
+  private recentAssetKeys: string[] = [];
+  private lastRenderedTool: ActiveToolId | null = null;
+  private pendingScrollToSelectedAsset = false;
+  private preserveAssetLibraryAnchor = false;
+  private resetAssetListScroll = false;
+  private keydownAbort: AbortController | null = null;
+  private thumbnailRenderer: AssetThumbnailRenderer | null = null;
+  private thumbObserver: IntersectionObserver | null = null;
 
   constructor(
     rootEl: HTMLElement,
@@ -154,6 +180,7 @@ export class EditorUI {
     };
     this.controller.onSaveAsShortcut = () => { this.mapModals.openSaveAsMap(); };
     this.controller.onLoadShortcut = () => { this.mapModals.openLoadMap(); };
+    this.bindGlobalShortcuts();
 
     this.render();
     this.renderStatus({
@@ -198,7 +225,19 @@ export class EditorUI {
       vttSaving: false,
       assetSearch: '',
       assetPackFilter: 'ALL',
+      assetCategoryFilter: 'ALL',
       assetRoleFilter: 'ALL',
+      assetVisibleLimit: ASSET_PAGE_SIZE,
+      assetViewMode: 'list',
+      assetTransformCollapsed: false,
+      recentAssetKeys: [] as string[],
+      lastRenderedTool: null as ActiveToolId | null,
+      pendingScrollToSelectedAsset: false,
+      preserveAssetLibraryAnchor: false,
+      resetAssetListScroll: false,
+      keydownAbort: null as AbortController | null,
+      thumbnailRenderer: null as AssetThumbnailRenderer | null,
+      thumbObserver: null as IntersectionObserver | null,
     });
     controller.onStateChange = () => { ui.render(); };
     controller.onHoverChange = (telemetry) => { ui.renderStatus(telemetry); };
@@ -211,6 +250,7 @@ export class EditorUI {
     };
     controller.onSaveAsShortcut = () => { ui.mapModals.openSaveAsMap(); };
     controller.onLoadShortcut = () => { ui.mapModals.openLoadMap(); };
+    ui.bindGlobalShortcuts();
     ui.render();
     ui.renderStatus({
       hit: null,
@@ -240,11 +280,208 @@ export class EditorUI {
   }
 
   destroy(): void {
+    this.keydownAbort?.abort();
+    this.keydownAbort = null;
+    this.thumbObserver?.disconnect();
+    this.thumbObserver = null;
+    this.thumbnailRenderer?.destroy();
+    this.thumbnailRenderer = null;
     this.controller.onStateChange = undefined;
     this.controller.onHoverChange = undefined;
     this.controller.onSaveShortcut = undefined;
     this.controller.onSaveAsShortcut = undefined;
     this.controller.onLoadShortcut = undefined;
+  }
+
+  private bindGlobalShortcuts(): void {
+    this.keydownAbort?.abort();
+    const ac = new AbortController();
+    this.keydownAbort = ac;
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (this.controller.activeTool !== 'ASSET') return;
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.code === 'Comma') {
+          e.preventDefault();
+          this.cycleFilteredCatalogAsset(-1);
+        } else if (e.code === 'Period') {
+          e.preventDefault();
+          this.cycleFilteredCatalogAsset(1);
+        } else if (e.key === '/') {
+          e.preventDefault();
+          const searchInput = this.inspectorEl.querySelector<HTMLInputElement>('#as-search');
+          if (searchInput) {
+            searchInput.focus();
+            searchInput.select();
+          }
+        }
+      },
+      { signal: ac.signal }
+    );
+  }
+
+  private getFilteredCatalogAssets(): WorldLabAssetEntry[] {
+    return filterCatalogAssets(this.controller.assets.entries, {
+      pack: this.assetPackFilter,
+      category: this.assetCategoryFilter,
+      role: this.assetRoleFilter,
+      search: this.assetSearch,
+    });
+  }
+
+  private selectCatalogModel(
+    entry: WorldLabAssetEntry | null,
+    opts?: { anchorLibrary?: boolean; scrollIntoView?: boolean }
+  ): void {
+    if (entry) {
+      this.recentAssetKeys = pushRecentAssetKey(this.recentAssetKeys, entry.key);
+    }
+    this.preserveAssetLibraryAnchor = opts?.anchorLibrary ?? true;
+    this.pendingScrollToSelectedAsset = opts?.scrollIntoView ?? false;
+    this.controller.selectCatalogAsset(entry);
+  }
+
+  private ensureVisibleIndex(index: number): void {
+    if (index >= this.assetVisibleLimit) {
+      this.assetVisibleLimit = Math.ceil((index + 1) / ASSET_PAGE_SIZE) * ASSET_PAGE_SIZE;
+    }
+  }
+
+  private cycleFilteredCatalogAsset(delta: -1 | 1): void {
+    const filtered = this.getFilteredCatalogAssets();
+    const cycled = getCycledAsset(filtered, this.controller.assetTool.selectedAsset?.key, delta);
+    if (!cycled) return;
+    this.ensureVisibleIndex(cycled.index);
+    this.selectCatalogModel(cycled.entry, { anchorLibrary: true, scrollIntoView: true });
+  }
+
+  private locateSelectedCatalogAsset(): void {
+    const selected = this.controller.assetTool.selectedAsset;
+    if (!selected) return;
+    let filtered = this.getFilteredCatalogAssets();
+    let idx = filtered.findIndex((e) => e.key === selected.key);
+    if (idx === -1) {
+      this.assetPackFilter = 'ALL';
+      this.assetCategoryFilter = 'ALL';
+      this.assetRoleFilter = 'ALL';
+      this.assetSearch = '';
+      filtered = this.getFilteredCatalogAssets();
+      idx = filtered.findIndex((e) => e.key === selected.key);
+    }
+    if (idx >= 0) {
+      this.ensureVisibleIndex(idx);
+    }
+    this.preserveAssetLibraryAnchor = true;
+    this.pendingScrollToSelectedAsset = true;
+    this.renderInspector();
+  }
+
+  private getThumbnailRenderer(): AssetThumbnailRenderer {
+    if (!this.thumbnailRenderer) {
+      this.thumbnailRenderer = new AssetThumbnailRenderer();
+    }
+    return this.thumbnailRenderer;
+  }
+
+  private renderAssetThumbHtml(entry: WorldLabAssetEntry | null, extraClass = ''): string {
+    const cls = extraClass ? `asset-thumb ${extraClass}` : 'asset-thumb';
+    if (!entry) {
+      return `<div class="${cls} empty"><span class="asset-thumb-icon" aria-hidden="true">◇</span></div>`;
+    }
+    const renderer = this.getThumbnailRenderer();
+    const cached = renderer.getCached(entry.key);
+    if (cached) {
+      return `<div class="${cls}"><img class="asset-thumb-img loaded" src="${cached}" alt="" loading="lazy" /></div>`;
+    }
+    const failed = renderer.hasFailed(entry.key);
+    return `<div class="${cls} ${failed ? 'failed' : 'pending'}" data-thumb-key="${escapeHtml(entry.key)}"><span class="asset-thumb-icon" aria-hidden="true">◇</span></div>`;
+  }
+
+  private applyRenderedThumbnail(key: string, dataUrl: string | null): void {
+    const placeholders = this.inspectorEl.querySelectorAll<HTMLElement>('[data-thumb-key]');
+    placeholders.forEach((el) => {
+      if (el.dataset.thumbKey !== key) return;
+      el.removeAttribute('data-thumb-key');
+      el.classList.remove('pending');
+      if (dataUrl) {
+        const img = document.createElement('img');
+        img.className = 'asset-thumb-img';
+        img.src = dataUrl;
+        img.alt = '';
+        el.replaceChildren(img);
+        window.requestAnimationFrame(() => {
+          img.classList.add('loaded');
+        });
+      } else {
+        el.classList.add('failed');
+      }
+    });
+  }
+
+  private observeAssetThumbnails(): void {
+    this.thumbObserver?.disconnect();
+    this.thumbObserver = null;
+
+    const renderer = this.getThumbnailRenderer();
+    const entriesByKey = new Map<string, WorldLabAssetEntry>();
+    for (const entry of this.controller.assets.entries) {
+      entriesByKey.set(entry.key, entry);
+    }
+
+    const selected = this.controller.assetTool.selectedAsset;
+    if (selected && !renderer.getCached(selected.key) && !renderer.hasFailed(selected.key)) {
+      renderer.request(
+        selected,
+        (key, dataUrl) => {
+          this.applyRenderedThumbnail(key, dataUrl);
+        },
+        true
+      );
+    }
+
+    const assetList = this.inspectorEl.querySelector<HTMLElement>('.asset-list');
+    if (!assetList) return;
+    const pendingNodes = assetList.querySelectorAll<HTMLElement>('[data-thumb-key]');
+    if (pendingNodes.length === 0) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      pendingNodes.forEach((node) => {
+        const key = node.dataset.thumbKey;
+        const entry = key ? entriesByKey.get(key) : undefined;
+        if (!entry) return;
+        renderer.request(entry, (readyKey, dataUrl) => {
+          this.applyRenderedThumbnail(readyKey, dataUrl);
+        });
+      });
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (records) => {
+        for (const rec of records) {
+          if (!rec.isIntersecting) continue;
+          const el = rec.target as HTMLElement;
+          observer.unobserve(el);
+          const key = el.dataset.thumbKey;
+          const entry = key ? entriesByKey.get(key) : undefined;
+          if (!entry) continue;
+          renderer.request(entry, (readyKey, dataUrl) => {
+            this.applyRenderedThumbnail(readyKey, dataUrl);
+          });
+        }
+      },
+      { root: assetList, rootMargin: '140px 0px', threshold: 0.01 }
+    );
+
+    pendingNodes.forEach((node) => {
+      observer.observe(node);
+    });
+    this.thumbObserver = observer;
   }
 
   render(): void {
@@ -462,7 +699,27 @@ export class EditorUI {
   }
 
   private renderInspector(): void {
+    this.thumbObserver?.disconnect();
+    this.thumbObserver = null;
     const tool = this.controller.activeTool;
+    const sameTool = this.lastRenderedTool === tool;
+    const prevInspectorScrollTop = sameTool ? this.inspectorEl.scrollTop : 0;
+    const prevAssetList = sameTool ? this.inspectorEl.querySelector<HTMLElement>('.asset-list') : null;
+    const prevAssetListScrollTop = prevAssetList ? prevAssetList.scrollTop : 0;
+    const prevSwatchGrid = sameTool ? this.inspectorEl.querySelector<HTMLElement>('.swatch-grid') : null;
+    const prevSwatchGridScrollTop = prevSwatchGrid ? prevSwatchGrid.scrollTop : 0;
+    const prevLibrarySection = sameTool
+      ? this.inspectorEl.querySelector<HTMLElement>('#as-library-section')
+      : null;
+    const prevLibraryOffsetTop = prevLibrarySection ? prevLibrarySection.offsetTop : null;
+    const shouldAnchorLibrary = this.preserveAssetLibraryAnchor;
+    const shouldScrollToSelected = this.pendingScrollToSelectedAsset;
+    const shouldResetAssetListScroll = this.resetAssetListScroll;
+    this.preserveAssetLibraryAnchor = false;
+    this.pendingScrollToSelectedAsset = false;
+    this.resetAssetListScroll = false;
+    this.lastRenderedTool = tool;
+
     if (tool === 'SCULPT') {
       this.renderSculptInspector();
     } else if (tool === 'PAINT') {
@@ -497,6 +754,52 @@ export class EditorUI {
           </div>
         </div>
       `;
+    }
+
+    if (sameTool) {
+      const nextSwatchGrid = this.inspectorEl.querySelector<HTMLElement>('.swatch-grid');
+      if (nextSwatchGrid) {
+        nextSwatchGrid.scrollTop = prevSwatchGridScrollTop;
+      }
+      const nextAssetList = this.inspectorEl.querySelector<HTMLElement>('.asset-list');
+      if (nextAssetList) {
+        nextAssetList.scrollTop = shouldResetAssetListScroll ? 0 : prevAssetListScrollTop;
+      }
+      if (shouldAnchorLibrary && tool === 'ASSET') {
+        const nextLibrarySection = this.inspectorEl.querySelector<HTMLElement>('#as-library-section');
+        const nextLibraryOffsetTop = nextLibrarySection ? nextLibrarySection.offsetTop : null;
+        this.inspectorEl.scrollTop = computeAnchoredScrollTop(
+          prevInspectorScrollTop,
+          prevLibraryOffsetTop,
+          nextLibraryOffsetTop
+        );
+      } else {
+        this.inspectorEl.scrollTop = prevInspectorScrollTop;
+      }
+    } else {
+      this.inspectorEl.scrollTop = 0;
+    }
+
+    if (shouldScrollToSelected && tool === 'ASSET') {
+      const assetList = this.inspectorEl.querySelector<HTMLElement>('.asset-list');
+      const activeItem = assetList?.querySelector<HTMLElement>('.asset-item.active');
+      if (assetList && activeItem) {
+        const listRect = assetList.getBoundingClientRect();
+        const itemRect = activeItem.getBoundingClientRect();
+        const itemTop = itemRect.top - listRect.top + assetList.scrollTop;
+        const itemBottom = itemTop + itemRect.height;
+        const viewTop = assetList.scrollTop;
+        const viewBottom = viewTop + assetList.clientHeight;
+        if (itemTop < viewTop) {
+          assetList.scrollTop = Math.max(0, itemTop - 6);
+        } else if (itemBottom > viewBottom) {
+          assetList.scrollTop = Math.max(0, itemBottom - assetList.clientHeight + 6);
+        }
+      }
+    }
+
+    if (tool === 'ASSET') {
+      this.observeAssetThumbnails();
     }
   }
 
@@ -1082,23 +1385,31 @@ export class EditorUI {
     const a = this.controller.assetTool;
     const mgr = this.controller.assets;
     const packs = mgr.getPacks();
-    const query = this.assetSearch.trim().toLowerCase();
+    const packCounts = countAssetsByPack(mgr.entries);
+    const availableCategories = getAvailableCategories(mgr.entries, this.assetPackFilter);
+    if (this.assetCategoryFilter !== 'ALL' && !availableCategories.includes(this.assetCategoryFilter)) {
+      this.assetCategoryFilter = 'ALL';
+    }
     const selectedProp = mgr.getById(a.selectedPlacedId);
     const sameTypeCount = selectedProp
       ? mgr.placedAssets.filter((p) => p.entry.key === selectedProp.entry.key).length
       : 0;
 
-    const filtered = mgr.entries.filter((entry) => {
-      if (this.assetPackFilter !== 'ALL' && entry.pack !== this.assetPackFilter) return false;
-      if (this.assetRoleFilter === 'WALL' && !isWallDecorEntry(entry)) return false;
-      if (this.assetRoleFilter === 'ANIM' && classifyAmbientAnimation(entry) === 'none') return false;
-      if (query.length > 0 && !entry.name.toLowerCase().includes(query) && !entry.key.toLowerCase().includes(query)) {
-        return false;
-      }
-      return true;
-    });
-
-    const visibleSlice = filtered.slice(0, 80);
+    const filtered = this.getFilteredCatalogAssets();
+    const visibleSlice = filtered.slice(0, this.assetVisibleLimit);
+    const remainingCount = Math.max(0, filtered.length - visibleSlice.length);
+    const selectedAsset = a.selectedAsset;
+    const selectedFilteredIndex = selectedAsset
+      ? filtered.findIndex((entry) => entry.key === selectedAsset.key)
+      : -1;
+    const recentEntries = this.recentAssetKeys
+      .map((key) => mgr.entries.find((entry) => entry.key === key))
+      .filter((entry): entry is WorldLabAssetEntry => entry !== undefined);
+    const hasActiveFilters =
+      this.assetPackFilter !== 'ALL' ||
+      this.assetCategoryFilter !== 'ALL' ||
+      this.assetRoleFilter !== 'ALL' ||
+      this.assetSearch.trim().length > 0;
     const scalePresets = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0];
 
     const activeLayer = this.controller.activeLayer;
@@ -1221,10 +1532,14 @@ export class EditorUI {
       }
 
       <div class="section">
-        <div class="section-title">
-          <span>Resize & Transform</span>
-          <span>${selectedProp ? 'Live Edit' : 'Ghost Preview'}</span>
-        </div>
+        <button type="button" class="section-title section-toggle" id="as-toggle-transform" aria-expanded="${!this.assetTransformCollapsed}">
+          <span>${this.assetTransformCollapsed ? '▸' : '▾'} Resize & Transform</span>
+          <span>${this.assetTransformCollapsed ? `${a.scaleX.toFixed(2)}× · ${Math.round(a.rotationDegrees)}°` : selectedProp ? 'Live Edit' : 'Ghost Preview'}</span>
+        </button>
+        ${
+          this.assetTransformCollapsed
+            ? ''
+            : `
         <div class="field">
           <div class="field-row"><span>Scale Policy</span></div>
           <select id="as-scale-policy">
@@ -1288,53 +1603,159 @@ export class EditorUI {
         <div class="grid-2">
           <button class="btn small" id="as-undo">Undo Last Prop</button>
           <button class="btn small danger" id="as-clear">Clear ${layerLabel}</button>
-        </div>
+        </div>`
+        }
       </div>
 
-      <div class="section">
+      <div class="section" id="as-library-section">
         <div class="section-title">
           <span>Local GLB Library</span>
-          <span>${filtered.length} / ${mgr.entries.length}</span>
+          <span class="asset-title-actions">
+            <span>${filtered.length} / ${mgr.entries.length}</span>
+            <span class="asset-view-toggle" role="group" aria-label="Library view mode">
+              <button type="button" class="btn tiny ${this.assetViewMode === 'list' ? 'active' : ''}" data-aview="list" title="List view">List</button>
+              <button type="button" class="btn tiny ${this.assetViewMode === 'grid' ? 'active' : ''}" data-aview="grid" title="Thumbnail grid view">Grid</button>
+            </span>
+            ${hasActiveFilters ? `<button type="button" class="btn tiny" id="as-reset-filters" title="Reset pack, category, role, and search filters">Reset</button>` : ''}
+          </span>
         </div>
+
+        <div class="asset-active-card">
+          <div class="asset-active-head">
+            ${this.renderAssetThumbHtml(selectedAsset, 'active-thumb')}
+            <div class="asset-active-info">
+              <div class="asset-active-name" title="${selectedAsset ? escapeHtml(selectedAsset.name) : 'No model selected'}">
+                ${selectedAsset ? escapeHtml(selectedAsset.name) : 'No model selected'}
+              </div>
+              <div class="asset-active-meta">
+                ${
+                  selectedAsset
+                    ? `<span>${escapeHtml(selectedAsset.pack)} · ${selectedAsset.nominalWidthTiles}×${selectedAsset.nominalLengthTiles} tile (${selectedAsset.nominalWidthTiles * 5}×${selectedAsset.nominalLengthTiles * 5} ft)</span>`
+                    : `<span>Pick a model below to place</span>`
+                }
+              </div>
+            </div>
+          </div>
+          <div class="asset-active-nav">
+            <button type="button" class="btn small" id="as-prev" ${filtered.length === 0 ? 'disabled' : ''} title="Previous model in list (,)">‹</button>
+            <span class="asset-nav-pos" title="Position in current filtered list">
+              ${selectedFilteredIndex >= 0 ? `${selectedFilteredIndex + 1}/${filtered.length}` : selectedAsset ? 'hidden' : `0/${filtered.length}`}
+            </span>
+            <button type="button" class="btn small" id="as-next" ${filtered.length === 0 ? 'disabled' : ''} title="Next model in list (.)">›</button>
+            <button type="button" class="btn small" id="as-locate" ${selectedAsset ? '' : 'disabled'} title="Scroll to selected model in library (clears filters if hidden)">Locate</button>
+          </div>
+        </div>
+
+        ${
+          recentEntries.length > 1
+            ? `
+          <div class="asset-recent-strip">
+            <span class="asset-recent-label">Recent</span>
+            <div class="asset-recent-chips">
+              ${recentEntries
+                .map(
+                  (entry) => `
+                <button type="button" class="asset-recent-chip ${selectedAsset?.key === entry.key ? 'active' : ''}" data-recent-key="${escapeHtml(entry.key)}" title="${escapeHtml(entry.name)} (${escapeHtml(entry.pack)})">
+                  ${escapeHtml(entry.name)}
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>`
+            : ''
+        }
+
         <select id="as-pack">
           <option value="ALL" ${this.assetPackFilter === 'ALL' ? 'selected' : ''}>All Packs (${mgr.entries.length})</option>
-          ${packs.map((pk) => `<option value="${pk}" ${this.assetPackFilter === pk ? 'selected' : ''}>${pk}</option>`).join('')}
+          ${packs
+            .map(
+              (pk) =>
+                `<option value="${escapeHtml(pk)}" ${this.assetPackFilter === pk ? 'selected' : ''}>${escapeHtml(pk)} (${packCounts.get(pk) ?? 0})</option>`
+            )
+            .join('')}
         </select>
+
+        ${
+          availableCategories.length > 1
+            ? `
+          <div class="asset-cat-pills">
+            <button type="button" class="btn tiny ${this.assetCategoryFilter === 'ALL' ? 'active' : ''}" data-acat="ALL">All</button>
+            ${availableCategories
+              .map(
+                (cat) =>
+                  `<button type="button" class="btn tiny ${this.assetCategoryFilter === cat ? 'active' : ''}" data-acat="${cat}">${getCategoryShortLabel(cat)}</button>`
+              )
+              .join('')}
+          </div>`
+            : ''
+        }
+
         <div class="grid-3">
-          <button class="btn small ${this.assetRoleFilter === 'ALL' ? 'active' : ''}" data-arole="ALL">All</button>
-          <button class="btn small ${this.assetRoleFilter === 'WALL' ? 'active' : ''}" data-arole="WALL">Wall Decor</button>
-          <button class="btn small ${this.assetRoleFilter === 'ANIM' ? 'active' : ''}" data-arole="ANIM">Animated</button>
+          <button type="button" class="btn small ${this.assetRoleFilter === 'ALL' ? 'active' : ''}" data-arole="ALL">All</button>
+          <button type="button" class="btn small ${this.assetRoleFilter === 'WALL' ? 'active' : ''}" data-arole="WALL">Wall Decor</button>
+          <button type="button" class="btn small ${this.assetRoleFilter === 'ANIM' ? 'active' : ''}" data-arole="ANIM">Animated</button>
         </div>
-        <input type="text" id="as-search" placeholder="Search local GLBs (wall torch, banner, arch...)" value="${this.assetSearch.replace(/"/g, '&quot;')}" />
-        <div class="asset-list">
+
+        <div class="asset-search-wrap">
+          <input type="text" id="as-search" placeholder="Search GLBs (multi-word, e.g. stone wall) · /" value="${escapeHtml(this.assetSearch)}" />
+          ${this.assetSearch.length > 0 ? `<button type="button" class="asset-search-clear" id="as-search-clear" title="Clear search (Esc)">×</button>` : ''}
+        </div>
+
+        <div class="asset-list ${this.assetViewMode === 'grid' ? 'grid-view' : ''} ${this.assetTransformCollapsed ? 'expanded' : ''}">
           ${
             visibleSlice.length === 0
-              ? `<div class="hint-box">No matching assets in D:\\Games\\projects\\vtt-3d-proto\\assets.</div>`
+              ? `<div class="hint-box">No matching GLB models.${hasActiveFilters ? ' Try clearing filters or search.' : ''}</div>`
               : visibleSlice
                   .map((entry) => {
                     const isWall = isWallDecorEntry(entry);
                     const animKind = classifyAmbientAnimation(entry);
-                    return `
-                  <button class="asset-item ${a.selectedAsset?.key === entry.key ? 'active' : ''}" data-asset-key="${entry.key}">
-                    <div class="asset-item-top">
-                      <span>${entry.name}</span>
+                    const activeCls = selectedAsset?.key === entry.key ? 'active' : '';
+                    if (this.assetViewMode === 'grid') {
+                      return `
+                  <button type="button" class="asset-item grid-card ${activeCls}" data-asset-key="${escapeHtml(entry.key)}" title="${escapeHtml(entry.name)} · ${escapeHtml(entry.pack)} (${entry.nominalWidthTiles}×${entry.nominalLengthTiles} tile)">
+                    ${this.renderAssetThumbHtml(entry, 'grid-thumb')}
+                    <div class="asset-grid-name">${escapeHtml(entry.name)}</div>
+                    <div class="asset-grid-meta">
+                      <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles}</span>
                       <span class="badge-row">
-                        ${isWall ? `<span class="cat-badge wall" title="Wall-mounted decoration">WALL</span>` : ''}
-                        ${animKind !== 'none' ? `<span class="cat-badge anim" title="Embedded glTF animation">ANIM</span>` : ''}
-                        <span class="cat-badge">${entry.category}</span>
+                        ${isWall ? `<span class="cat-badge wall">W</span>` : ''}
+                        ${animKind !== 'none' ? `<span class="cat-badge anim">A</span>` : ''}
+                        <span class="cat-badge">${getCategoryShortLabel(entry.category)}</span>
                       </span>
                     </div>
-                    <div class="asset-item-meta">
-                      <span>${entry.pack}</span>
-                      <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles} tile · ${entry.nominalWidthTiles * 5}×${entry.nominalLengthTiles * 5} ft</span>
+                  </button>`;
+                    }
+                    return `
+                  <button type="button" class="asset-item list-row ${activeCls}" data-asset-key="${escapeHtml(entry.key)}">
+                    ${this.renderAssetThumbHtml(entry, 'list-thumb')}
+                    <div class="asset-item-body">
+                      <div class="asset-item-top">
+                        <span class="asset-item-name">${escapeHtml(entry.name)}</span>
+                        <span class="badge-row">
+                          ${isWall ? `<span class="cat-badge wall" title="Wall-mounted decoration">WALL</span>` : ''}
+                          ${animKind !== 'none' ? `<span class="cat-badge anim" title="Embedded glTF animation">ANIM</span>` : ''}
+                          <span class="cat-badge">${escapeHtml(entry.category)}</span>
+                        </span>
+                      </div>
+                      <div class="asset-item-meta">
+                        <span>${escapeHtml(entry.pack)}</span>
+                        <span>${entry.nominalWidthTiles}×${entry.nominalLengthTiles} tile · ${entry.nominalWidthTiles * 5}×${entry.nominalLengthTiles * 5} ft</span>
+                      </div>
                     </div>
                   </button>`;
                   })
-                  .join('')
+                  .join('') +
+                (remainingCount > 0
+                  ? `
+                <div class="asset-list-more">
+                  <button type="button" class="btn small" id="as-load-more">Show +${Math.min(ASSET_PAGE_SIZE, remainingCount)} more (${remainingCount} left)</button>
+                  <button type="button" class="btn small" id="as-show-all">Show all</button>
+                </div>`
+                  : '')
           }
         </div>
         <div class="hint-box">
-          <strong>Place:</strong> live 3D ghost preview · <strong>Select:</strong> click/drag props to move & resize · <strong>Replace:</strong> click any placed prop to swap it with catalog pick · <strong>Alt+Click:</strong> delete.
+          <strong>Navigate:</strong> <code>,</code> / <code>.</code> prev/next model · <code>/</code> search · <strong>Place:</strong> live 3D ghost · <strong>Alt+Click:</strong> delete.
         </div>
       </div>
     `;
@@ -1404,9 +1825,74 @@ export class EditorUI {
         this.renderInspector();
       };
     }
+    const toggleTransformBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-toggle-transform');
+    if (toggleTransformBtn) {
+      toggleTransformBtn.onclick = () => {
+        this.assetTransformCollapsed = !this.assetTransformCollapsed;
+        this.renderInspector();
+      };
+    }
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-aview]').forEach((btn) => {
+      btn.onclick = () => {
+        const nextMode = btn.dataset.aview === 'grid' ? 'grid' : 'list';
+        if (nextMode === this.assetViewMode) return;
+        this.assetViewMode = nextMode;
+        this.preserveAssetLibraryAnchor = true;
+        this.renderInspector();
+      };
+    });
+    const resetFiltersBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-reset-filters');
+    if (resetFiltersBtn) {
+      resetFiltersBtn.onclick = () => {
+        this.assetPackFilter = 'ALL';
+        this.assetCategoryFilter = 'ALL';
+        this.assetRoleFilter = 'ALL';
+        this.assetSearch = '';
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
+        this.renderInspector();
+      };
+    }
+    const prevBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-prev');
+    if (prevBtn) {
+      prevBtn.onclick = () => {
+        this.cycleFilteredCatalogAsset(-1);
+      };
+    }
+    const nextBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-next');
+    if (nextBtn) {
+      nextBtn.onclick = () => {
+        this.cycleFilteredCatalogAsset(1);
+      };
+    }
+    const locateBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-locate');
+    if (locateBtn) {
+      locateBtn.onclick = () => {
+        this.locateSelectedCatalogAsset();
+      };
+    }
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-recent-key]').forEach((btn) => {
+      btn.onclick = () => {
+        const found = mgr.entries.find((e) => e.key === btn.dataset.recentKey) ?? null;
+        this.selectCatalogModel(found, { anchorLibrary: true, scrollIntoView: false });
+      };
+    });
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-acat]').forEach((btn) => {
+      btn.onclick = () => {
+        this.assetCategoryFilter = btn.dataset.acat as AssetCategoryFilter;
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
+        this.renderInspector();
+      };
+    });
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-arole]').forEach((btn) => {
       btn.onclick = () => {
-        this.assetRoleFilter = btn.dataset.arole as 'ALL' | 'WALL' | 'ANIM';
+        this.assetRoleFilter = btn.dataset.arole as AssetRoleFilter;
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
         this.renderInspector();
       };
     });
@@ -1570,6 +2056,9 @@ export class EditorUI {
     if (packSel) {
       packSel.onchange = () => {
         this.assetPackFilter = packSel.value;
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
         this.renderInspector();
       };
     }
@@ -1577,6 +2066,9 @@ export class EditorUI {
     if (searchInput) {
       searchInput.oninput = () => {
         this.assetSearch = searchInput.value;
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
         const caret = searchInput.selectionStart ?? searchInput.value.length;
         this.renderInspector();
         const nextInput = this.inspectorEl.querySelector<HTMLInputElement>('#as-search');
@@ -1585,12 +2077,64 @@ export class EditorUI {
           nextInput.setSelectionRange(caret, caret);
         }
       };
+      searchInput.onkeydown = (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const caret = searchInput.selectionStart ?? searchInput.value.length;
+          this.cycleFilteredCatalogAsset(e.key === 'ArrowDown' ? 1 : -1);
+          const nextInput = this.inspectorEl.querySelector<HTMLInputElement>('#as-search');
+          if (nextInput) {
+            nextInput.focus();
+            nextInput.setSelectionRange(caret, caret);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          if (this.assetSearch.length > 0) {
+            this.assetSearch = '';
+            this.assetVisibleLimit = ASSET_PAGE_SIZE;
+            this.preserveAssetLibraryAnchor = true;
+            this.resetAssetListScroll = true;
+            this.renderInspector();
+            const nextInput = this.inspectorEl.querySelector<HTMLInputElement>('#as-search');
+            nextInput?.focus();
+          } else {
+            searchInput.blur();
+          }
+        }
+      };
+    }
+    const searchClearBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-search-clear');
+    if (searchClearBtn) {
+      searchClearBtn.onclick = () => {
+        this.assetSearch = '';
+        this.assetVisibleLimit = ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.resetAssetListScroll = true;
+        this.renderInspector();
+        const nextInput = this.inspectorEl.querySelector<HTMLInputElement>('#as-search');
+        nextInput?.focus();
+      };
+    }
+    const loadMoreBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-load-more');
+    if (loadMoreBtn) {
+      loadMoreBtn.onclick = () => {
+        this.assetVisibleLimit += ASSET_PAGE_SIZE;
+        this.preserveAssetLibraryAnchor = true;
+        this.renderInspector();
+      };
+    }
+    const showAllBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-show-all');
+    if (showAllBtn) {
+      showAllBtn.onclick = () => {
+        this.assetVisibleLimit = filtered.length;
+        this.preserveAssetLibraryAnchor = true;
+        this.renderInspector();
+      };
     }
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-asset-key]').forEach((btn) => {
       btn.onclick = () => {
         const found = mgr.entries.find((e) => e.key === btn.dataset.assetKey) ?? null;
-        this.controller.selectCatalogAsset(found);
-        this.renderInspector();
+        this.selectCatalogModel(found, { anchorLibrary: true, scrollIntoView: false });
       };
     });
   }
