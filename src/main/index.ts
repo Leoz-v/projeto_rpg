@@ -1,14 +1,14 @@
-import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, inventoryEntryProblems, loadSrdCompendium, pruneSelections, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
-import { type AppInfo, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
+import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
-import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, create3dAssetHandler, type StoredAsset, VTT_3D_SCHEME } from './assets';
+import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { characterSheet, creationOptions } from './character-sheet';
 import { monsterActions, monsterBlock, searchItems, searchMonsters } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
@@ -126,13 +126,63 @@ async function importAsset(assets: AssetStore): Promise<StoredAsset | null> {
   return assets.put(readFileSync(file));
 }
 
-function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore): void {
+function isExistingDir(dirPath: string): boolean {
+  try {
+    return existsSync(dirPath) && statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function listAsset3dFolders(appDb: AppDb): Asset3dFolder[] {
+  const folders = appDb.preferences().asset3dFolders ?? [];
+  return folders.map((folderPath) => ({
+    path: folderPath,
+    name: basename(folderPath) || folderPath,
+    exists: isExistingDir(folderPath),
+  }));
+}
+
+async function addAsset3dFolder(appDb: AppDb, catalog3d: Catalog3dController): Promise<Asset3dFolder[] | null> {
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.OpenDialogOptions = {
+    title: 'Adicionar pasta de modelos 3D',
+    properties: ['openDirectory'],
+  };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const selected = result.filePaths[0];
+  if (result.canceled || selected === undefined) return null;
+  const resolved = resolve(selected);
+  const existing = appDb.preferences().asset3dFolders ?? [];
+  const alreadyPresent = existing.some((p) => resolve(p).toLowerCase() === resolved.toLowerCase());
+  if (!alreadyPresent) {
+    appDb.savePreferences({ asset3dFolders: [...existing, resolved] });
+  }
+  catalog3d.invalidate();
+  return listAsset3dFolders(appDb);
+}
+
+function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
   handle(IpcChannel.importAsset, () => importAsset(assets));
   handle(IpcChannel.save3dMapAsset, (payload) => {
     const json = parse(z.string().min(2).max(MAX_ASSET_BYTES), payload);
     const bytes = Buffer.from(json, 'utf8');
     if (bytes.length > MAX_ASSET_BYTES) throw new AssetError('Mapa 3D maior que 32 MiB');
     return assets.put(bytes);
+  });
+  handle(IpcChannel.list3dAssetFolders, () => listAsset3dFolders(appDb));
+  handle(IpcChannel.add3dAssetFolder, () => addAsset3dFolder(appDb, catalog3d));
+  handle(IpcChannel.remove3dAssetFolder, (payload) => {
+    const folderPath = resolve(parse(z.string().min(1).max(1024), payload));
+    const existing = appDb.preferences().asset3dFolders ?? [];
+    const next = existing.filter((p) => resolve(p).toLowerCase() !== folderPath.toLowerCase());
+    appDb.savePreferences({ asset3dFolders: next });
+    catalog3d.invalidate();
+    return listAsset3dFolders(appDb);
+  });
+  handle(IpcChannel.reload3dAssets, () => {
+    catalog3d.invalidate();
+    return null;
   });
   handle(IpcChannel.getAppInfo, (): AppInfo => ({ appVersion: app.getVersion(), protocolVersion: PROTOCOL_VERSION, rulesEngineVersion: RULES_ENGINE_VERSION }));
   handle(IpcChannel.getPreferences, () => appDb.preferences());
@@ -244,8 +294,10 @@ void app.whenReady().then(() => {
   table = controller;
   protocol.handle(ASSET_SCHEME, (request) => assetResponse(request, (sha) => controller.asset(sha)));
   const bundled3dAssetsDir = app.isPackaged ? join(process.resourcesPath, '3d-assets') : join(app.getAppPath(), 'resources', '3d-assets');
-  protocol.handle(VTT_3D_SCHEME, create3dAssetHandler(bundled3dAssetsDir));
-  registerIpc(appDb, controller, library, assets);
+  const user3dAssetsDir = join(app.getPath('userData'), '3d-assets');
+  const catalog3d = create3dAssetController(bundled3dAssetsDir, () => [user3dAssetsDir, ...(appDb.preferences().asset3dFolders ?? [])]);
+  protocol.handle(VTT_3D_SCHEME, catalog3d.handler);
+  registerIpc(appDb, controller, library, assets, catalog3d);
   const updates = createUpdateService(controller);
   handle(IpcChannel.getUpdateStatus, () => updates.status);
   handle(IpcChannel.installUpdate, () => {

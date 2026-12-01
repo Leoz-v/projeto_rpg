@@ -51,6 +51,7 @@ import type {
   PaintLayer,
   ToolController,
 } from '../tools/toolController';
+import type { Asset3dFolder } from '../../../../shared/ipc';
 import { MapModalsController } from './mapModals';
 
 const SCULPT_MODES: readonly TerrainBrushMode[] = [
@@ -122,6 +123,23 @@ export class EditorUI {
   private assetSearch = '';
   private assetPackFilter = 'ALL';
   private assetRoleFilter: 'ALL' | 'WALL' | 'ANIM' = 'ALL';
+  private assetFolders: Asset3dFolder[] = [];
+  private assetFoldersLoaded = false;
+  private assetFoldersBusy = false;
+
+  private escapeHtml(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  private async loadAssetFolders(): Promise<void> {
+    if (this.assetFoldersLoaded) return;
+    this.assetFoldersLoaded = true;
+    const res = await window.vtt.list3dAssetFolders();
+    if (res.ok) {
+      this.assetFolders = res.value;
+      if (this.controller.activeTool === 'ASSET') this.renderInspector();
+    }
+  }
 
   constructor(
     rootEl: HTMLElement,
@@ -1296,6 +1314,25 @@ export class EditorUI {
           <span>Local GLB Library</span>
           <span>${filtered.length} / ${mgr.entries.length}</span>
         </div>
+        <div class="grid-2">
+          <button class="btn small" id="as-add-folder" ${this.assetFoldersBusy ? 'disabled' : ''}>+ Add Folder</button>
+          <button class="btn small" id="as-reload-folders" ${this.assetFoldersBusy ? 'disabled' : ''}>Reload</button>
+        </div>
+        ${
+          this.assetFolders.length > 0
+            ? `<div class="field" style="gap:4px">
+                ${this.assetFolders
+                  .map(
+                    (f) => `
+                  <div class="field-row" style="gap:6px;align-items:center" title="${this.escapeHtml(f.path)}">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${this.escapeHtml(f.name)}${f.exists ? '' : ' (missing)'}</span>
+                    <button class="btn small" style="padding:2px 6px" data-remove-folder="${this.escapeHtml(f.path)}" title="Remove folder">×</button>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
         <select id="as-pack">
           <option value="ALL" ${this.assetPackFilter === 'ALL' ? 'selected' : ''}>All Packs (${mgr.entries.length})</option>
           ${packs.map((pk) => `<option value="${pk}" ${this.assetPackFilter === pk ? 'selected' : ''}>${pk}</option>`).join('')}
@@ -1309,7 +1346,7 @@ export class EditorUI {
         <div class="asset-list">
           ${
             visibleSlice.length === 0
-              ? `<div class="hint-box">No matching assets in D:\\Games\\projects\\vtt-3d-proto\\assets.</div>`
+              ? `<div class="hint-box">No matching assets. Add a folder with .glb files or adjust your filters.</div>`
               : visibleSlice
                   .map((entry) => {
                     const isWall = isWallDecorEntry(entry);
@@ -1591,6 +1628,75 @@ export class EditorUI {
         const found = mgr.entries.find((e) => e.key === btn.dataset.assetKey) ?? null;
         this.controller.selectCatalogAsset(found);
         this.renderInspector();
+      };
+    });
+
+    if (!this.assetFoldersLoaded) {
+      void this.loadAssetFolders();
+    }
+
+    const addFolderBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-add-folder');
+    if (addFolderBtn) {
+      addFolderBtn.onclick = () => {
+        if (this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .add3dAssetFolder()
+          .then(async (res) => {
+            if (res.ok && res.value !== null) {
+              this.assetFolders = res.value;
+              await mgr.loadCatalog();
+            }
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
+      };
+    }
+
+    const reloadBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-reload-folders');
+    if (reloadBtn) {
+      reloadBtn.onclick = () => {
+        if (this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .reload3dAssets()
+          .then(async () => {
+            const foldersRes = await window.vtt.list3dAssetFolders();
+            if (foldersRes.ok) this.assetFolders = foldersRes.value;
+            await mgr.loadCatalog();
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
+      };
+    }
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-remove-folder]').forEach((btn) => {
+      btn.onclick = () => {
+        const folderPath = btn.dataset.removeFolder;
+        if (!folderPath || this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .remove3dAssetFolder(folderPath)
+          .then(async (res) => {
+            if (res.ok) {
+              this.assetFolders = res.value;
+              await mgr.loadCatalog();
+              if (this.assetPackFilter !== 'ALL' && !mgr.getPacks().includes(this.assetPackFilter)) {
+                this.assetPackFilter = 'ALL';
+              }
+            }
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
       };
     });
   }
