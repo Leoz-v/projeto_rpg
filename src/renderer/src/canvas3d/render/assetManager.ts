@@ -12,16 +12,17 @@ import type {
 import {
   CylinderGeometry,
   FlatMaterial,
-  Material3D,
   Mesh3D,
   Model3D,
   type BaseMaterial3D,
+  type Material3D,
   type Scene3DSource,
 } from '@pixi/3d';
-import { Assets, Texture, type Ticker } from 'pixi.js';
+import { Assets, type Texture, type Ticker } from 'pixi.js';
 import { propLightId, type PropLightOverrides } from '../../../../shared/protocol';
 import type { MapLayerId, SerializedProp } from '../map/mapDocument';
 import { classifyPropLightSource } from './lightingSystem';
+import { cloneNormalizedGlbMaterial } from './materialAlpha';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import {
   METERS_PER_FOOT,
@@ -29,10 +30,7 @@ import {
   TILE_SIZE_METERS,
 } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
-import {
-  normalizeSceneSourceWinding,
-  resolveUnlitEmissiveFallbackColor,
-} from './meshWinding';
+import { normalizeSceneSourceWinding } from './meshWinding';
 import {
   computeModelBaseScales,
   getRotatedFootprint,
@@ -429,64 +427,19 @@ export class AssetManager {
   }
 
   /**
-   * Normalizes loaded GLB materials for crisp WorldLab flat-faceted shading without inverted faces:
-   *  - Opaque closed solids force `doubleSided: false` so hardware back-face culling runs cleanly.
-   *  - Textured alpha-blended foliage cards upgrade to `alphaMode: 'mask'` (`depthMask = true`).
-   *  - Blender emission-fallback materials (black baseColor + white emissive, e.g. greyvein)
-   *    convert to lit matte stone/wood/iron colors.
-   *  - Flame materials (`Flame rim`, `Flame body`, `Flame core`) receive a warm self-lit glow.
+   * Normalizes loaded GLB materials for crisp WorldLab flat-faceted shading without inverted faces,
+   * preserving GLB alpha-channel transparency (`mask` and `blend`) and repairing materials whose
+   * `alphaMode` was coerced to `'opaque'` by `@pixi/3d` due to `KHR_materials_transmission`.
    */
   private cloneNormalizedMaterial(
     mat: BaseMaterial3D,
     ghost = false,
     flameOut?: Material3D[]
   ): BaseMaterial3D {
-    const baseTex = mat.textures.baseColor;
-    const hasBaseTex = baseTex !== undefined && baseTex !== Texture.WHITE;
-    const isAlphaFoliage = hasBaseTex && (mat.alphaMode === 'blend' || mat.alphaMode === 'mask');
-    const label = mat.label ?? '';
-    const isFlameMat = /\b(flame|fire|ember|embers)\b/i.test(label);
-
-    const extraBits =
-      !ghost && !mat.extraBits.includes(visionLighting3dBit)
-        ? [...mat.extraBits, visionLighting3dBit]
-        : mat.extraBits;
-
-    if (mat instanceof Material3D) {
-      const hasBlackBase = !hasBaseTex && mat.baseColor === 0x000000;
-      const hasEmissive = mat.emissive !== undefined && mat.emissive.color !== 0x000000 && mat.emissive.strength > 0;
-      const fallbackStone = hasBlackBase && hasEmissive ? resolveUnlitEmissiveFallbackColor(label) : null;
-
-      const copy = mat.clone({
-        flatShading: true,
-        roughness: 0.98,
-        metallic: 0.0,
-        doubleSided: isAlphaFoliage ? true : false,
-        extraBits,
-        ...(isAlphaFoliage && !ghost
-          ? { alphaMode: 'mask', alphaCutoff: Math.max(0.45, mat.alphaCutoff || 0.45) }
-          : {}),
-        ...(ghost ? { alphaMode: 'blend', alpha: 0.55 } : {}),
-        ...(fallbackStone !== null
-          ? { baseColor: fallbackStone, emissive: { color: 0x000000, strength: 0 } }
-          : isFlameMat && !ghost
-            ? { emissive: { color: mat.baseColor || 0xff7b1c, strength: 1.75 } }
-            : {}),
-      });
-      if (isFlameMat && !ghost && flameOut && copy instanceof Material3D) {
-        flameOut.push(copy);
-      }
-      return copy;
-    }
-
-    return mat.clone({
-      flatShading: true,
-      doubleSided: isAlphaFoliage ? true : false,
-      extraBits,
-      ...(isAlphaFoliage && !ghost
-        ? { alphaMode: 'mask', alphaCutoff: Math.max(0.45, mat.alphaCutoff || 0.45) }
-        : {}),
-      ...(ghost ? { alphaMode: 'blend', alpha: 0.55 } : {}),
+    return cloneNormalizedGlbMaterial(mat, {
+      ghost,
+      visionBit: visionLighting3dBit,
+      ...(flameOut !== undefined ? { flameOut } : {}),
     });
   }
 
