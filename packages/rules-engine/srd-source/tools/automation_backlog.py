@@ -38,6 +38,8 @@ FEATURE = {
     # Mecânica já modelada por escolha, concessão ou conjuração no mesmo nível da fonte (o teste de guarda confere
     # que o nível tem alguma concessão além da característica).
     "structural": [
+        # A escolha do truque reforçado (`known_spell`) fica na própria opção da invocação (nota 0103).
+        "class:warlock/agonizing_blast", "class:warlock/repelling_blast", "class:warlock/eldritch_spear",
         "species:dragonborn/draconic_ancestry_trait", "species:dragonborn/damage_resistance", "species:elf/elven_lineage_trait",
         "species:elf/keen_senses_trait", "species:gnome/gnomish_lineage_trait",
         "species:human/skillful_trait", "species:human/versatile_trait", "species:tiefling/fiendish_legacy_trait",

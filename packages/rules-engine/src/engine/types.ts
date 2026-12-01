@@ -7,7 +7,7 @@ import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
 import type { ChoiceOptions, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
-import type { ResourceRecharge, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
+import type { ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
 import type { VisionProfile } from './vision';
 import type { z } from 'zod';
 
@@ -340,6 +340,8 @@ export interface DerivedSheet {
   damageReactions: SheetDamageReaction[];
   /** Usos na rolagem de outra criatura (Cutting Words, Improve Fate; nota 0090). */
   rollReactions: SheetRollReaction[];
+  /** Reforços das magias ao conjurar, com os números já calculados (`spell_boost`; nota 0103). */
+  spellBoosts: SheetSpellBoost[];
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];
@@ -349,6 +351,21 @@ export interface DerivedSheet {
   triggers: SheetTrigger[];
   /** Recursos de uso limitado, já com o máximo (efeito `resource`; nota 0052). */
   resources: SheetResource[];
+}
+
+/** Um reforço de magia (`spell_boost`) com o modificador ou o alcance já calculados (nota 0103). */
+export interface SheetSpellBoost {
+  spell: SpellBoostFilter;
+  bonus:
+    | { kind: 'damage'; value: number; once: boolean }
+    | { kind: 'half_on_miss' }
+    | { kind: 'healing'; base: number }
+    | { kind: 'max_healing' }
+    | { kind: 'self_heal'; base: number }
+    | { kind: 'temp_hp'; amount: number }
+    | { kind: 'range'; feet: number }
+    | { kind: 'note'; text: string };
+  source: SourceLabel;
 }
 
 export interface SheetResource {

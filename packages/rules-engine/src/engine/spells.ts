@@ -1,6 +1,7 @@
 import type { Effect } from '../schemas/effect';
 import type { DamageType } from '../schemas/common';
 import type { Spell, SpellPart } from '../schemas/spell';
+import type { SheetSpellBoost } from './types';
 
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;
 
@@ -104,8 +105,9 @@ export interface ResolvedSpellOption {
  * ele não há limite. A cura vem como expressão de dados ou `full`.
  */
 export type ResolvedSpellPart =
-  | (Omit<PartOf<'attack'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number })
-  | (Omit<PartOf<'damage'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number })
+  /** `bonusOnce`: somado à primeira rolagem de dano só (Empowered Evocation num ataque de vários raios; nota 0103). */
+  | (Omit<PartOf<'attack'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
+  | (Omit<PartOf<'damage'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
   | (Omit<PartOf<'save'>, 'damage' | 'count' | 'options'> & { options: ResolvedSpellOption[]; damage: ResolvedSpellDamage[]; count?: number | undefined })
   | (Omit<PartOf<'heal'>, 'healing' | 'count'> & { /** Expressão de dados, ou `full` (todos os PV). */ healing: string; count?: number | undefined })
   | (Omit<PartOf<'condition'>, 'count'> & { count?: number | undefined })
@@ -168,4 +170,119 @@ export function spellDamageWith(damage: readonly ResolvedSpellDamage[], chosen: 
     else return undefined;
   }
   return result;
+}
+
+/** O valor máximo da expressão, sem dados: `2d8+3` = `19` (Supreme Healing). */
+export function maxDice(expression: string): string {
+  const terms = parseTerms(expression);
+  let max = terms.flat;
+  for (const [sides, count] of terms.dice) max += sides * count;
+  return String(Math.max(0, max));
+}
+
+// --- Reforços ao conjurar (nota 0103) ------------------------------------------
+
+/** Como a magia foi conjurada, para os filtros dos reforços. */
+export interface SpellBoostCast {
+  /** Classes da ficha que têm a magia (truque ou magia da classe): "Cleric cantrip", "Wizard spell". */
+  classIds: readonly string[];
+  /** Círculo do espaço gasto; ausente sem espaço (truque, ritual, uso gratuito). */
+  slotLevel?: number | undefined;
+}
+
+/** O reforço vale para esta magia, conjurada assim. */
+function boostApplies(boost: SheetSpellBoost, spell: Spell, cast: SpellBoostCast): boolean {
+  const filter = boost.spell;
+  if (filter.spellId !== undefined && filter.spellId !== spell.id) return false;
+  if (filter.classId !== undefined && !cast.classIds.includes(filter.classId)) return false;
+  if (filter.school !== undefined && filter.school !== spell.school) return false;
+  if (filter.cantrip && spell.level !== 0) return false;
+  if (filter.slot && cast.slotLevel === undefined) return false;
+  return true;
+}
+
+const damaging = (part: ResolvedSpellPart): boolean => (part.kind === 'attack' || part.kind === 'damage' || part.kind === 'save') && part.damage.length > 0;
+/** Cura que restaura PV rolando dados: não os PV temporários nem a cura total. */
+const restoring = (part: ResolvedSpellPart): part is Extract<ResolvedSpellPart, { kind: 'heal' }> => part.kind === 'heal' && part.healing !== 'full' && part.temporary !== true;
+const MAX_HEALING_FIRST: Record<SheetSpellBoost['bonus']['kind'], number> = { max_healing: 0, damage: 1, half_on_miss: 1, healing: 1, self_heal: 1, temp_hp: 1, range: 1, note: 1 };
+
+/**
+ * Os reforços das características na magia conjurada (`spell_boost`; nota
+ * 0103): dano e cura a mais, metade do dano no erro do truque, a cura no
+ * máximo e as partes de cura que a característica acrescenta (Blessed Healer,
+ * Improved Blessed Strikes). `notes`: o que cada reforço fez, para o registro.
+ */
+export function applySpellBoosts(spell: Spell, parts: readonly ResolvedSpellPart[], boosts: readonly SheetSpellBoost[], cast: SpellBoostCast): { parts: ResolvedSpellPart[]; notes: string[] } {
+  let out = [...parts];
+  const notes: string[] = [];
+  const active = boosts.filter((b) => boostApplies(b, spell, cast)).sort((a, b) => MAX_HEALING_FIRST[a.bonus.kind] - MAX_HEALING_FIRST[b.bonus.kind]);
+  const slot = cast.slotLevel;
+  /** Troca as partes que `change` devolve; diz se alguma mudou. */
+  const changeParts = (change: (part: ResolvedSpellPart) => ResolvedSpellPart | undefined): boolean => {
+    const next = out.map(change);
+    out = out.map((part, i) => next[i] ?? part);
+    return next.some((part) => part !== undefined);
+  };
+  for (const { bonus, source } of active) {
+    const name = source.name;
+    switch (bonus.kind) {
+      case 'damage': {
+        if (bonus.value <= 0) break;
+        let first = true;
+        const changed = changeParts((part) => {
+          if (!damaging(part) || (bonus.once && !first)) return undefined;
+          first = false;
+          if (bonus.once && (part.kind === 'attack' || part.kind === 'damage') && part.count > 1) return { ...part, bonusOnce: (part.bonusOnce ?? 0) + bonus.value };
+          if (part.kind !== 'attack' && part.kind !== 'damage' && part.kind !== 'save') return undefined;
+          const [head, ...rest] = part.damage;
+          return head ? { ...part, damage: [{ ...head, dice: addFlat(head.dice, bonus.value) }, ...rest] } : undefined;
+        });
+        if (changed) notes.push(`${name}: +${bonus.value} de dano${bonus.once ? ' (uma rolagem)' : ''}`);
+        break;
+      }
+      case 'half_on_miss': {
+        if (spell.level !== 0) break;
+        const changed = changeParts((part) => {
+          if (part.kind === 'attack' && part.damage.length > 0 && part.onMiss === undefined) return { ...part, onMiss: 'half' };
+          if (part.kind === 'save' && part.damage.length > 0 && part.onSuccess === 'none') return { ...part, onSuccess: 'half' };
+          return undefined;
+        });
+        if (changed) notes.push(`${name}: metade do dano no erro ou no sucesso da salvaguarda, sem outro efeito`);
+        break;
+      }
+      case 'max_healing': {
+        if (changeParts((part) => (restoring(part) ? { ...part, healing: maxDice(part.healing) } : undefined))) notes.push(`${name}: dados de cura no máximo`);
+        break;
+      }
+      case 'healing': {
+        if (slot === undefined) break;
+        const amount = bonus.base + slot;
+        if (changeParts((part) => (restoring(part) ? { ...part, healing: addFlat(part.healing, amount) } : undefined))) notes.push(`${name}: +${amount} PV em cada alvo`);
+        break;
+      }
+      case 'self_heal': {
+        if (slot === undefined || !out.some(restoring)) break;
+        const amount = bonus.base + slot;
+        out.push({ kind: 'heal', label: name.slice(0, 100), healing: String(amount), count: 1, endConditions: [] });
+        notes.push(`${name}: ${amount} PV para quem conjura, se curar outra criatura`);
+        break;
+      }
+      case 'temp_hp': {
+        if (bonus.amount <= 0 || !out.some(damaging)) break;
+        out.push({ kind: 'heal', label: name.slice(0, 100), healing: String(bonus.amount), temporary: true, count: 1, endConditions: [] });
+        notes.push(`${name}: ${bonus.amount} PV temporários a você ou a uma criatura a até 60 ft, se causar dano`);
+        break;
+      }
+      case 'range': {
+        // Só magias com alcance de 10 ft ou mais (Eldritch Spear, Improved Elemental Fury).
+        const feet = /^(\d+) feet/.exec(spell.range);
+        if (bonus.feet > 0 && feet && Number(feet[1]) >= 10) notes.push(`${name}: alcance +${bonus.feet} ft (${Number(feet[1]) + bonus.feet} ft)`);
+        break;
+      }
+      case 'note':
+        notes.push(`${name}: ${bonus.text}`);
+        break;
+    }
+  }
+  return { parts: out, notes };
 }

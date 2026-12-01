@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, SpellSchoolSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -9,16 +9,7 @@ import { EffectSchema } from './effect';
  * como texto, classificadas no backlog de automação.
  */
 
-export const SpellSchoolSchema = z.enum([
-  'abjuration',
-  'conjuration',
-  'divination',
-  'enchantment',
-  'evocation',
-  'illusion',
-  'necromancy',
-  'transmutation',
-]);
+export { SpellSchoolSchema } from './common';
 
 /**
  * Dano de uma parte da magia, no círculo dela (ou no primeiro patamar do

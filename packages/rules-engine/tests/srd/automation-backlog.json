@@ -3,15 +3,15 @@
   "entries": {
     "feature:class:barbarian/brutal_strike#effects": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:barbarian/extra_attack": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:barbarian/improved_brutal_strike": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:barbarian/instinctive_pounce": {
       "category": "gm",
@@ -27,7 +27,7 @@
     },
     "feature:class:barbarian/reckless_attack#advantage": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:barbarian/weapon_mastery_feature": {
       "category": "structural",
@@ -65,10 +65,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "feature:class:cleric/improved_potent_spellcasting": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
-    },
     "feature:class:cleric/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -84,10 +80,6 @@
     "feature:class:druid/elemental_fury": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:druid/improved_potent_spellcasting": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
     },
     "feature:class:druid/primal_order": {
       "category": "structural",
@@ -111,23 +103,23 @@
     },
     "feature:class:fighter/action_surge#use": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/extra_attack": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/studied_attacks": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/tactical_master": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/tactical_mind": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/tactical_shift": {
       "category": "gm",
@@ -135,11 +127,11 @@
     },
     "feature:class:fighter/three_extra_attacks": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:fighter/two_extra_attacks": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/acrobatic_movement": {
       "category": "gm",
@@ -151,23 +143,23 @@
     },
     "feature:class:monk/empowered_strikes": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/extra_attack": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/heightened_focus": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/monks_focus#use": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/slow_fall": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:paladin/aura_expansion": {
       "category": "features",
@@ -179,7 +171,7 @@
     },
     "feature:class:paladin/extra_attack": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:paladin/fighting_style_feature": {
       "category": "structural",
@@ -199,7 +191,7 @@
     },
     "feature:class:ranger/extra_attack": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:ranger/fighting_style_feature": {
       "category": "structural",
@@ -207,11 +199,11 @@
     },
     "feature:class:ranger/foe_slayer": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:ranger/precise_hunter": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:ranger/spellcasting": {
       "category": "structural",
@@ -235,7 +227,7 @@
     },
     "feature:class:rogue/steady_aim": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:rogue/weapon_mastery_feature": {
       "category": "structural",
@@ -306,8 +298,8 @@
       "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:warlock/agonizing_blast": {
-      "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "category": "structural",
+      "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/devils_sight": {
       "category": "gm",
@@ -315,7 +307,7 @@
     },
     "feature:class:warlock/devouring_blade": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:warlock/eldritch_invocations": {
       "category": "structural",
@@ -323,11 +315,11 @@
     },
     "feature:class:warlock/eldritch_master": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:warlock/eldritch_spear": {
-      "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "category": "structural",
+      "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/gaze_of_two_minds": {
       "category": "gm",
@@ -335,7 +327,7 @@
     },
     "feature:class:warlock/gift_of_the_protectors": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:warlock/investment_of_the_chain_master": {
       "category": "gm",
@@ -347,11 +339,11 @@
     },
     "feature:class:warlock/lifedrinker#heal": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:warlock/magical_cunning#use": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:warlock/mystic_arcanum": {
       "category": "structural",
@@ -363,19 +355,19 @@
     },
     "feature:class:warlock/pact_of_the_blade": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:warlock/pact_of_the_tome": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/repelling_blast": {
-      "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "category": "structural",
+      "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:warlock/thirsting_blade": {
       "category": "features",
-      "reason": "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:wizard/arcane_recovery#use": {
       "category": "features",
@@ -403,7 +395,7 @@
     },
     "feature:feat:boon_of_combat_prowess/peerless_aim": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:feat:boon_of_dimensional_travel/blink_steps": {
       "category": "gm",
@@ -411,11 +403,11 @@
     },
     "feature:feat:boon_of_irresistible_offense/overcome_defenses": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:feat:boon_of_irresistible_offense/overwhelming_strike": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:feat:boon_of_spell_recall/free_casting": {
       "category": "features",
@@ -431,7 +423,7 @@
     },
     "feature:feat:grappler/attack_advantage": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:feat:grappler/fast_wrestler": {
       "category": "gm",
@@ -439,11 +431,11 @@
     },
     "feature:feat:grappler/punch_and_grab": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:feat:two_weapon_fighting/two_weapon_fighting": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:species:dragonborn/damage_resistance": {
       "category": "structural",
@@ -479,15 +471,15 @@
     },
     "feature:species:goliath/giant_ancestry_trait#use": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:species:goliath/hills_tumble": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:species:goliath/storms_thunder": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:species:halfling/halfling_nimbleness": {
       "category": "gm",
@@ -515,11 +507,11 @@
     },
     "feature:subclass:berserker/mindless_rage#immunity": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:berserker/retaliation": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:circle_of_the_land/circle_of_the_land_spells": {
       "category": "structural",
@@ -553,21 +545,13 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:subclass:evoker/empowered_evocation": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
-    },
     "feature:subclass:evoker/evocation_savant_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:subclass:evoker/overchannel": {
       "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
-    },
-    "feature:subclass:evoker/potent_cantrip": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
+      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:subclass:evoker/sculpt_spells": {
       "category": "features",
@@ -591,7 +575,7 @@
     },
     "feature:subclass:hunter/horde_breaker": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:hunter/hunters_lore": {
       "category": "gm",
@@ -603,19 +587,11 @@
     },
     "feature:subclass:hunter/multiattack_defense": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:hunter/superior_hunters_prey": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
-    },
-    "feature:subclass:life_domain/blessed_healer": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
-    },
-    "feature:subclass:life_domain/disciple_of_life": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:life_domain/life_domain_spells": {
       "category": "structural",
@@ -623,11 +599,7 @@
     },
     "feature:subclass:life_domain/preserve_life": {
       "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
-    },
-    "feature:subclass:life_domain/supreme_healing": {
-      "category": "features",
-      "reason": "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain)."
+      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:subclass:oath_of_devotion/holy_nimbus": {
       "category": "features",
@@ -639,7 +611,7 @@
     },
     "feature:subclass:oath_of_devotion/smite_of_protection": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque."
+      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:thief/fast_hands": {
       "category": "gm",

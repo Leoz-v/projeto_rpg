@@ -2044,7 +2044,16 @@ describe('HostSession: casting spells (note 0053)', () => {
   it('casts a cantrip for free and a leveled spell with a slot, the cost in the same chat entry', () => {
     const w = wizard();
     expect(applied(w.cast('fire_bolt', 'free'))).toBe(true);
-    expect(w.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_cast', spellName: 'Fire Bolt', level: 0, using: 'free', concentration: false, notes: [] });
+    // Elara é Evoker: o Potent Cantrip dá metade do dano no erro do truque (nota 0103).
+    expect(w.session.state.chat.at(-1)).toMatchObject({
+      kind: 'spell_cast',
+      spellName: 'Fire Bolt',
+      level: 0,
+      using: 'free',
+      concentration: false,
+      notes: ['Potent Cantrip (Evoker): metade do dano no erro ou no sucesso da salvaguarda, sem outro efeito'],
+      effect: { parts: [{ kind: 'attack', onMiss: 'half' }] },
+    });
     expect(w.character().spellSlotsSpent).toEqual({ byLevel: {}, pact: 0 });
     expect(applied(w.cast('magic_missile', { slot: { level: 1 } }))).toBe(true);
     expect(w.character().spellSlotsSpent).toEqual({ byLevel: { '1': 1 }, pact: 0 });
@@ -2315,6 +2324,16 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     expect(t.character().conditions.active).toEqual([{ condition: 'invisible', spell: { characterId: t.id, spellId: 'invisibility' } }]);
     t.cast('hold_person', { slot: 'pact' });
     expect(t.character().conditions.active).toEqual([]);
+  });
+
+  it('Agonizing Blast adds Charisma to each Eldritch Blast beam (nota 0103)', () => {
+    // d20 15 + 7 acerta; o raio tira 6 no d10, +4 de Carisma.
+    const t = table([15, 6]);
+    const { entryId } = t.cast('eldritch_blast', 'free');
+    const entry = t.session.state.chat.find((e) => e.id === entryId);
+    expect(entry).toMatchObject({ kind: 'spell_cast', notes: ['Agonizing Blast (Warlock): +4 de dano'], effect: { parts: [{ kind: 'attack', count: 2, damage: [{ dice: '1d10+4', type: 'force' }] }] } });
+    expect(applied(t.use(entryId, [t.goblin1]))).toBe(true);
+    expect(t.session.state.chat.find((e) => e.kind === 'attack_roll')).toMatchObject({ hit: true, damage: { total: 10 } });
   });
 
   it('Cure Wounds heals the target directly, rolled by the Host', () => {

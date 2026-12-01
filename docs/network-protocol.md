@@ -2,7 +2,7 @@
 
 > **Contrato fechado.** Só existem as mensagens e os tipos de `Intent` listados aqui. Para criar um novo, primeiro atualize este documento (e `PROTOCOL_VERSION`, se a mudança for incompatível) e só depois o código. Os schemas Zod em `src/shared/protocol/` devem seguir este arquivo exatamente.
 
-- **Versão do protocolo:** `PROTOCOL_VERSION = 63` (a 61 traz o efeito `aura` no catálogo, nota 0100; a 62, as auras ao morrer e passivas, nota 0101; a 63, a área e as cargas dos usos de item, nota 0102)
+- **Versão do protocolo:** `PROTOCOL_VERSION = 64` (a 61 traz o efeito `aura` no catálogo, nota 0100; a 62, as auras ao morrer e passivas, nota 0101; a 63, a área e as cargas dos usos de item, nota 0102; a 64, o efeito `spell_boost` e o `bonusOnce` das partes de magia, nota 0103)
 - **Transporte:** WebSocket puro (`ws://`) sobre rede virtual (Tailscale/ZeroTier). Porta padrão do Host: `47820`.
 - **Formato:** um objeto JSON (UTF-8) por frame de texto. Frames binários não são usados.
 - **Validação:** toda mensagem recebida, nos dois lados, passa pelo schema Zod antes de qualquer processamento. Mensagem inválida gera `Error` com `code: "invalid_message"` e é descartada. A conexão **não** cai por causa disso.
@@ -480,6 +480,7 @@ Cada `kind` tem schema próprio para `data`. A lista cresce conforme as fases do
   - `ability`: o atributo de conjuração, quando a magia vem de mais de uma fonte (`castable.casters`: atributo, CD e bônus de ataque de cada uma). Sem ele, o de maior CD. Um atributo que a magia não tem, `rule_violation`.
   - Registra `spell_cast` no chat, com o texto da magia. O gasto do espaço ou do uso vai nessa entrada, sem `spell_slot` ou `resource` à parte.
   - **Magia estruturada** (nota 0055): com `resolution` no compêndio, o `spell_cast` leva `effect`: a magia (`spellId`), o atributo, a CD, o bônus de ataque e as partes já calculadas no círculo usado e no nível do personagem (dados com a escala por círculo e a melhoria do truque, o modificador somado, a quantidade de ataques ou projéteis). As magias só de texto continuam sem `effect`: o efeito fica com a mesa (formulário de salvaguarda, ataque).
+  - **Reforços das características** (nota 0103, versão 64): as partes já vêm com os `spell_boost` da ficha aplicados pelo motor (o modificador no dano, a metade no erro do truque, a cura a mais ou no máximo, e partes `heal` a mais para o Blessed Healer e o Improved Blessed Strikes), e cada reforço deixa uma nota no `spell_cast`. Nas partes `attack` e `damage`, `bonusOnce` soma só na primeira rolagem de dano (o primeiro alvo da lista; Empowered Evocation).
   - **`spell.effect`:** usa a parte `part` do `effect` do `spell_cast` `entryId` contra os tokens `targetTokenIds`, com a CD e o bônus gravados na entrada. O Host recalcula a ficha só para as Vantagens e Desvantagens do ataque. Recusa com `rule_violation`:
     - entrada que não é `spell_cast` ou não tem `effect`, ou parte que não existe;
     - magia instantânea (`duration` "Instantaneous") cuja parte já foi usada (alguma entrada com `spellOf` igual a `{ entryId, part }`);

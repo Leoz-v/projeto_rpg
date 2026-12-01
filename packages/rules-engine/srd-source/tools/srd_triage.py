@@ -57,20 +57,12 @@ GROUPS = [
         "feature:class:sorcerer/twinned_spell", "feature:class:sorcerer/font_of_magic#use",
         "feature:class:sorcerer/sorcerous_restoration#use", "feature:class:sorcerer/sorcery_incarnate",
         "feature:class:sorcerer/arcane_apotheosis",
+        # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).
+        "feature:subclass:evoker/overchannel",
     ]),
-    ("features", "Eldritch Invocations e o Pacto da Lâmina: dano a mais nos truques e ataques, cura e reações.", [
-        "feature:class:warlock/agonizing_blast", "feature:class:warlock/repelling_blast", "feature:class:warlock/eldritch_spear",
+    ("features", "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque.", [
         "feature:class:warlock/pact_of_the_blade", "feature:class:warlock/thirsting_blade", "feature:class:warlock/devouring_blade",
-        "feature:class:warlock/lifedrinker#heal", "feature:class:warlock/gift_of_the_protectors",
-        "feature:class:warlock/eldritch_master", "feature:class:warlock/magical_cunning#use",
-    ]),
-    ("features", "Dano e cura de magia a mais (Evoker, Potent Spellcasting, Life Domain).", [
-        "feature:subclass:evoker/potent_cantrip", "feature:subclass:evoker/empowered_evocation", "feature:subclass:evoker/overchannel",
-        "feature:class:cleric/improved_potent_spellcasting", "feature:class:druid/improved_potent_spellcasting",
-        "feature:subclass:life_domain/disciple_of_life", "feature:subclass:life_domain/blessed_healer",
-        "feature:subclass:life_domain/preserve_life", "feature:subclass:life_domain/supreme_healing",
-    ]),
-    ("features", "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting e o que muda um ataque.", [
+        "feature:class:warlock/lifedrinker#heal",
         "feature:class:barbarian/extra_attack", "feature:class:fighter/extra_attack", "feature:class:fighter/two_extra_attacks",
         "feature:class:fighter/three_extra_attacks", "feature:class:monk/extra_attack", "feature:class:paladin/extra_attack",
         "feature:class:ranger/extra_attack", "feature:class:fighter/action_surge#use", "feature:feat:two_weapon_fighting/two_weapon_fighting",
@@ -92,6 +84,8 @@ GROUPS = [
         "feature:class:wizard/arcane_recovery#use", "feature:subclass:circle_of_the_land/natural_recovery#use",
         "feature:class:wizard/memorize_spell", "feature:class:wizard/ritual_adept", "feature:feat:boon_of_spell_recall/free_casting",
         "feature:species:human/resourceful", "feature:class:ranger/tireless#exhaustion",
+        "feature:class:warlock/magical_cunning#use", "feature:class:warlock/eldritch_master",
+        "feature:subclass:life_domain/preserve_life", "feature:class:warlock/gift_of_the_protectors",
     ]),
     # --- Itens ------------------------------------------------------------------------------------
     ("items", "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer).", [

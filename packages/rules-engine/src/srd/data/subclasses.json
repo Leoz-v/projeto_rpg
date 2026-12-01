@@ -164,7 +164,18 @@
             "feature": {
               "id": "potent_cantrip",
               "name": "Potent Cantrip",
-              "description": "When you cast a cantrip at a creature and you miss with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the cantrip's damage (if any) but suffers no additional effect from the cantrip."
+              "description": "When you cast a cantrip at a creature and you miss with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the cantrip's damage (if any) but suffers no additional effect from the cantrip.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "cantrip": true
+                  },
+                  "bonus": {
+                    "kind": "half_on_miss"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -247,7 +258,21 @@
             "feature": {
               "id": "empowered_evocation",
               "name": "Empowered Evocation",
-              "description": "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell."
+              "description": "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "classId": "wizard",
+                    "school": "evocation"
+                  },
+                  "bonus": {
+                    "kind": "damage",
+                    "ability": "int",
+                    "once": true
+                  }
+                }
+              ]
             }
           }
         ]
@@ -657,7 +682,19 @@
             "feature": {
               "id": "disciple_of_life",
               "name": "Disciple of Life",
-              "description": "When a spell you cast with a spell slot restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell. The additional Hit Points equal 2 plus the spell slot's level."
+              "description": "When a spell you cast with a spell slot restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell. The additional Hit Points equal 2 plus the spell slot's level.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "slot": true
+                  },
+                  "bonus": {
+                    "kind": "healing",
+                    "base": 2
+                  }
+                }
+              ]
             }
           },
           {
@@ -745,7 +782,19 @@
             "feature": {
               "id": "blessed_healer",
               "name": "Blessed Healer",
-              "description": "Immediately after you cast a spell with a spell slot that restores Hit Points to one or more creatures other than yourself, you regain Hit Points equal to 2 plus the spell slot's level."
+              "description": "Immediately after you cast a spell with a spell slot that restores Hit Points to one or more creatures other than yourself, you regain Hit Points equal to 2 plus the spell slot's level.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {
+                    "slot": true
+                  },
+                  "bonus": {
+                    "kind": "self_heal",
+                    "base": 2
+                  }
+                }
+              ]
             }
           }
         ]
@@ -804,7 +853,16 @@
             "feature": {
               "id": "supreme_healing",
               "name": "Supreme Healing",
-              "description": "When you would normally roll one or more dice to restore Hit Points to a creature with a spell or Channel Divinity, don't roll those dice for the healing; instead use the highest number possible for each die."
+              "description": "When you would normally roll one or more dice to restore Hit Points to a creature with a spell or Channel Divinity, don't roll those dice for the healing; instead use the highest number possible for each die.",
+              "effects": [
+                {
+                  "type": "spell_boost",
+                  "spell": {},
+                  "bonus": {
+                    "kind": "max_healing"
+                  }
+                }
+              ]
             }
           }
         ]

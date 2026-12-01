@@ -168,3 +168,15 @@ export type Damage = z.infer<typeof DamageSchema>;
 
 /** Texto exibido na UI. Conteúdo do SRD vem em inglês; tradução é feita depois. */
 export const TextSchema = z.string().min(1);
+
+/** Escola de magia (SRD 5.2.1). */
+export const SpellSchoolSchema = z.enum([
+  'abjuration',
+  'conjuration',
+  'divination',
+  'enchantment',
+  'evocation',
+  'illusion',
+  'necromancy',
+  'transmutation',
+]);
