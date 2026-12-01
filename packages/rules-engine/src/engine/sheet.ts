@@ -44,6 +44,7 @@ import type {
   DerivedSheet,
   CastableSpell,
   SheetResource,
+  SheetAttackAdvantage,
   SheetSpellBoost,
   SheetTrigger,
   GrantedSpell,
@@ -679,6 +680,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
         injured: effect.injured === true,
         natural20: effect.natural20 === true,
         sneak: effect.sneak === true,
+        forgoAdvantage: effect.forgoAdvantage === true,
+        ...(effect.requiresUse !== undefined ? { requiresUse: effect.requiresUse } : {}),
         ...(cost ? { cost: 'resource' in cost ? { kind: 'resource' as const, resourceId: cost.resource } : 'charges' in cost ? { kind: 'charges' as const, amount: cost.charges } : { kind: 'pact_slot' as const } } : {}),
         ...(effect.note !== undefined ? { note: effect.note } : {}),
         source: namedSource(e),
@@ -703,7 +706,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     // Toda criatura é proficiente com o Ataque Desarmado (SRD 5.2.1, "Unarmed Strike").
     const proficient = unarmed || pact !== undefined || weaponProficient(weapon, instanceId);
     const attackCtx: RollContext = {
-      attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id, twoHanded: weapon.properties.includes('two_handed') },
+      attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id, twoHanded: weapon.properties.includes('two_handed'), ability },
     };
     const versatileCtx: RollContext | undefined = weapon.versatileDice && attackCtx.attack ? { attack: { ...attackCtx.attack, twoHanded: true } } : undefined;
     /** O maior `damage_die_minimum` que vale no contexto (Great Weapon Fighting). */
@@ -730,6 +733,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...bonuses([`damage.${weapon.attackKind}`], attackCtx),
       ...weaponBonuses('damage.weapon', instanceId, attackCtx),
     ];
+    // Os outros tipos de dano à escolha: os do pacto, ou os do Ataque Desarmado (Empowered Strikes; nota 0105).
+    const choosable = pact ? pact.damageTypes : unarmed ? effectsOf('unarmed_damage_type', attackCtx).flatMap((e) => e.effect.damageTypes) : [];
+    const otherTypes = [...new Set(choosable)].filter((t) => t !== weapon.damage.type);
     // Savage Attacker: só com arma (o Ataque Desarmado não é arma).
     const twice = unarmed ? undefined : effectsOf('damage_twice', attackCtx)[0];
     return {
@@ -753,7 +759,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       reach: weapon.attackKind === 'melee' ? DEFAULT_REACH + (weapon.properties.includes('reach') ? REACH_BONUS : 0) : 0,
       ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: weaponMasteries.includes(weapon.id) } }),
       light: weapon.properties.includes('light'),
-      ...(pact ? { pact: { damageTypes: pact.damageTypes.filter((t) => t !== weapon.damage.type) } } : {}),
+      ...(pact ? { pact: true } : {}),
+      ...(otherTypes.length > 0 ? { damageTypes: otherTypes } : {}),
     };
   };
   /** O dado do Ataque Desarmado: 1, ou o maior `unarmed_damage` que vale (Martial Arts sem armadura nem escudo). */
@@ -889,7 +896,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   // --- Recursos (nota 0052) --------------------------------------------------
 
   /** Mesmo recurso de várias fontes: o maior máximo e a recarga mais generosa. */
-  const RECHARGE_RANK = { long_rest: 0, short_rest_one: 1, short_rest: 2 } as const;
+  const RECHARGE_RANK = { long_rest: 0, short_rest_one: 1, short_rest: 2, turn_start: 3 } as const;
   const resourceMap = new Map<string, SheetResource>();
   for (const e of effectsOf('resource')) {
     const { max } = e.effect;
@@ -1035,6 +1042,12 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       pactAttacks: Math.max(1, ...effectsOf('extra_attack').map((e) => e.effect.attacks)),
       twoWeaponFighting: effectsOf('two_weapon_fighting').length > 0,
     },
+    attackAdvantages: [
+      ...new Map(
+        effectsOf('attack_advantage').map((e): [string, SheetAttackAdvantage] => [e.effect.id, { id: e.effect.id, name: e.effect.name, against: e.effect.against, source: namedSource(e) }]),
+      ).values(),
+    ],
+    masterySwap: [...new Set(effectsOf('mastery_swap').flatMap((e) => e.effect.masteries))],
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

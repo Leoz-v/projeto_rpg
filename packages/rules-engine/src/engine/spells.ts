@@ -204,7 +204,7 @@ function boostApplies(boost: SheetSpellBoost, spell: Spell, cast: SpellBoostCast
 const damaging = (part: ResolvedSpellPart): boolean => (part.kind === 'attack' || part.kind === 'damage' || part.kind === 'save') && part.damage.length > 0;
 /** Cura que restaura PV rolando dados: não os PV temporários nem a cura total. */
 const restoring = (part: ResolvedSpellPart): part is Extract<ResolvedSpellPart, { kind: 'heal' }> => part.kind === 'heal' && part.healing !== 'full' && part.temporary !== true;
-const MAX_HEALING_FIRST: Record<SheetSpellBoost['bonus']['kind'], number> = { max_healing: 0, damage: 1, half_on_miss: 1, healing: 1, self_heal: 1, temp_hp: 1, range: 1, note: 1 };
+const MAX_HEALING_FIRST: Record<SheetSpellBoost['bonus']['kind'], number> = { max_healing: 0, damage: 1, half_on_miss: 1, healing: 1, self_heal: 1, temp_hp: 1, range: 1, note: 1, die: 1 };
 
 /**
  * Os reforços das características na magia conjurada (`spell_boost`; nota
@@ -282,6 +282,16 @@ export function applySpellBoosts(spell: Spell, parts: readonly ResolvedSpellPart
       case 'note':
         notes.push(`${name}: ${bonus.text}`);
         break;
+      case 'die': {
+        // O dado da marca (Foe Slayer: o d6 do Hunter's Mark vira d10).
+        const sides = String(bonus.sides);
+        const changed = changeParts((part) => {
+          if (part.kind !== 'buff' || !part.effects.some((e) => e.type === 'target_damage')) return undefined;
+          return { ...part, effects: part.effects.map((e) => (e.type === 'target_damage' ? { ...e, dice: e.dice.replace(/d\d+/g, `d${sides}`) } : e)) };
+        });
+        if (changed) notes.push(`${name}: o dano extra usa d${sides}`);
+        break;
+      }
     }
   }
   return { parts: out, notes };

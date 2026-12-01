@@ -1,5 +1,5 @@
 import type { Armor } from '../schemas/item';
-import type { Condition } from '../schemas/common';
+import type { Ability, Condition } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
 
 /** Predicados `when` (docs/effects-spec.md, seção 2): o contexto e a avaliação. */
@@ -16,6 +16,8 @@ export interface RollContext {
         twoHanded?: boolean | undefined;
         /** Corpo a corpo ou à distância, também num ataque de magia (`attackRange`). */
         range?: 'melee' | 'ranged' | undefined;
+        /** O atributo do ataque com arma (`attackAbility`). */
+        ability?: Ability | undefined;
       }
     | undefined;
   /** O alvo do ataque (`targetInjured`, `allyNearTarget`); `undefined` em cada campo que o Host não sabe. */
@@ -74,6 +76,7 @@ export function evaluatePredicate(p: Predicate, ctx: PredicateContext): boolean 
     return near === undefined ? undefined : near === p.allyNearTarget;
   }
   if ('attackRange' in p) return roll ? (roll.attack?.range === undefined ? undefined : roll.attack.range === p.attackRange) : undefined;
+  if ('attackAbility' in p) return roll ? (roll.attack?.ability === undefined ? undefined : roll.attack.ability === p.attackAbility) : undefined;
   if ('not' in p) {
     const inner = evaluatePredicate(p.not, ctx);
     return inner === undefined ? undefined : !inner;

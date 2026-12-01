@@ -87,12 +87,13 @@ function take(ctx: SessionContext, playerId: string, role: Role, character: Sess
 /** O que o uso fez, para as notas: "+4 (1d6)", "rolou de novo, 15 (+9)", "o d20 vira 20". */
 function usedNote(taken: Taken, result: OwnRollResult): string {
   if (taken.use === 'twenty') return `${taken.name}: o d20 vira 20 (sem os efeitos do 20 natural)`;
+  if (taken.use === 'hit') return `${taken.name}: o ataque acerta`;
   if (taken.use === 'reroll') return `${taken.name}: rolou de novo, ${String(result.value)}${taken.self && taken.self.bonus !== 0 ? ` (+${String(taken.self.bonus)})` : ''}`;
   return `${taken.name}${taken.giverName !== undefined ? ` (${taken.giverName})` : ''}: +${String(result.value)} (${result.expression})`;
 }
 
 /** Na entrada `inspiration_roll`: o uso que não soma um dado. */
-const effectOf = (use: SelfUse): { effect?: 'reroll' | 'twenty' } => (use === 'die' ? {} : { effect: use });
+const effectOf = (use: Exclude<SelfUse, 'hit'>): { effect?: 'reroll' | 'twenty' } => (use === 'die' ? {} : { effect: use });
 
 /** Usa o dado ou o uso próprio numa rolagem da ficha (`d20_roll`): o total novo vai no chat; quem julga o resultado é a mesa. */
 export function useInspiration(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inspiration.use'>): PatchOp[] {
@@ -104,6 +105,9 @@ export function useInspiration(ctx: SessionContext, playerId: string, role: Role
   const taken = take(ctx, playerId, role, character, sheet, data.selfId, kind);
   const useless = inspirationUseless({ steps: [], critical: entry.critical, fumble: entry.fumble }, entry.target.kind === 'death_save' ? 'death' : kind, taken.use);
   if (useless !== undefined) throw violation(useless);
+  // Acertar só vale num ataque contra um alvo, que o Host julga (Peerless Aim; nota 0105).
+  if (taken.use === 'hit') throw violation(`${taken.name}: só num ataque contra um alvo`);
+  const use = taken.use;
   const result = taken.apply({ mode: entry.mode, natural: entry.natural, total: entry.total });
   const notes = [
     ...(taken.use === 'die' ? [] : [usedNote(taken, result)]),
@@ -122,7 +126,7 @@ export function useInspiration(ctx: SessionContext, playerId: string, role: Role
       dice: result.expression,
       value: result.value,
       total: result.total,
-      ...effectOf(taken.use),
+      ...effectOf(use),
       notes,
     }),
     ...taken.spend(),
@@ -171,6 +175,7 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
   const ops: PatchOp[] = [{ op: 'remove', path: toPointer('pendingAttacks', pending.id) }];
   let roll: D20RollResult = { dice: pending.roll.dice, natural: pending.roll.natural, die: pending.roll.die, total: pending.roll.total, critical: false, fumble: pending.roll.natural === 1, steps: [] };
   const notes = [...pending.roll.notes];
+  let forcedHit = false;
   if (data.inspiration) {
     const sheet = ctx.deps.characterSheet(character);
     if (!sheet) throw violation('O personagem ainda não tem ficha');
@@ -178,7 +183,11 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
     const taken = take(ctx, playerId, 'gm', character, sheet, data.inspiration.selfId, 'attack');
     const useless = inspirationUseless(roll, 'attack', taken.use);
     if (useless !== undefined) throw violation(useless);
-    if (taken.use === 'die') {
+    if (taken.use === 'hit') {
+      // Peerless Aim: o erro vira acerto, sem mudar o d20 (nota 0105).
+      forcedHit = true;
+      notes.push(usedNote(taken, taken.apply({ mode: pending.roll.mode, natural: pending.roll.natural, total: pending.roll.total })));
+    } else if (taken.use === 'die') {
       // O dado vira um passo do d20, com a fonte nas notas da rolagem (nota 0079).
       roll = addInspirationDie(roll, taken.dice ?? '0', inspirationSource(taken.giverName !== undefined ? `${taken.name} (${taken.giverName})` : taken.name), ctx.deps.rng);
     } else {
@@ -187,7 +196,7 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
       roll = { ...roll, total: result.total, natural: result.natural ?? roll.natural, dice: result.dice.length > 0 ? result.dice : roll.dice, critical: result.natural === 20, fumble: result.natural === 1 };
       notes.push(usedNote(taken, result));
     }
-    const hit = roll.critical || (!roll.fumble && roll.total >= targetOf(ctx, ctx.token(pending.targetTokenId)).ac);
+    const hit = forcedHit || roll.critical || (!roll.fumble && roll.total >= targetOf(ctx, ctx.token(pending.targetTokenId)).ac);
     if (hit || taken.self?.keepOnFailure !== true) ops.push(...taken.spend());
     else notes.push(`${taken.name}: ainda errou, o uso não foi gasto`);
   }
@@ -204,9 +213,10 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
       ...(pending.riders ? { riders: pending.riders } : {}),
       ...(pending.use !== undefined ? { use: pending.use } : {}),
       ...(pending.damageType !== undefined ? { damageType: pending.damageType } : {}),
+      ...(pending.mastery !== undefined ? { mastery: pending.mastery } : {}),
     },
     pending.cleaveOf,
-    { roll, notes },
+    { roll, notes, ...(forcedHit ? { hit: true } : {}) },
   );
   return [...attack, ...ops];
 }
@@ -263,6 +273,8 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
     const taken = take(ctx, playerId, role, character, sheet, data.inspiration.selfId, 'save');
     const useless = inspirationUseless({ steps: [], critical: false, fumble: pending.roll.natural === 1 }, death ? 'death' : 'save', taken.use);
     if (useless !== undefined) throw violation(useless);
+    const use = taken.use === 'hit' ? undefined : taken.use;
+    if (use === undefined) throw violation(`${taken.name}: só numa jogada de ataque`);
     const result = taken.apply(pending.roll);
     ops.push(...taken.spend());
     total = result.total;
@@ -286,7 +298,7 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
           value: result.value,
           total,
           success,
-          ...effectOf(taken.use),
+          ...effectOf(use),
           notes: [`${pending.label}: CD ${pending.dc}, ${success ? 'passou' : 'ainda falhou'}`.slice(0, 200)],
         }),
       );

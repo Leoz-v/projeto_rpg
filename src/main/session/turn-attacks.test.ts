@@ -138,7 +138,7 @@ describe('HostSession: attacks in the turn (note 0104)', () => {
     const sheet = characterSheet(t.character(), compendium).sheet;
     const attack = sheet?.attacks.find((a) => a.instanceId === sword);
     // CAR +4, proficiência +3: +7; dano 2d6+4.
-    expect(attack).toMatchObject({ ability: 'cha', proficient: true, attack: { total: 7 }, pact: { damageTypes: ['necrotic', 'psychic', 'radiant'] } });
+    expect(attack).toMatchObject({ ability: 'cha', proficient: true, attack: { total: 7 }, pact: true, damageTypes: ['necrotic', 'psychic', 'radiant'] });
     expect(sheet?.attackAction).toEqual({ attacks: 1, pactAttacks: 2, twoWeaponFighting: false });
     expect(t.attack(sword, undefined, { damageType: 'necrotic' }).entry?.damage?.groups[0]?.type).toBe('necrotic');
     // Vincular outra desfaz a anterior; desvincular tira.
@@ -147,7 +147,7 @@ describe('HostSession: attacks in the turn (note 0104)', () => {
     expect(t.character().inventory.items.filter((i) => i.pact === true).map((i) => i.instanceId)).toEqual([other]);
     t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId: other, pact: false } });
     expect(t.character().inventory.items.some((i) => i.pact === true)).toBe(false);
-    expect(reason(t.attack(sword, undefined, { damageType: 'necrotic' }).outcome)).toBe('Este tipo de dano não é da arma do pacto');
+    expect(reason(t.attack(sword, undefined, { damageType: 'necrotic' }).outcome)).toBe('Este ataque não causa esse tipo de dano');
     expect(t.valid()).toBe(true);
   });
 

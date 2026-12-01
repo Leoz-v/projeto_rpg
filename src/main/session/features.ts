@@ -36,6 +36,8 @@ interface Using {
   root?: string | undefined;
   /** Os ataques do turno com a ação a mais (Action Surge; nota 0104), gravados com o combate no fim. */
   turnAttacks?: Combat['turnAttacks'];
+  /** Efeitos do combate gastos pelas salvaguardas do uso (Staggering Blow; nota 0105), que não voltam com o combate gravado no fim. */
+  consumed?: ReadonlySet<string>;
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
@@ -208,7 +210,9 @@ export function useRiderOption(ctx: SessionContext, playerId: string, attack: { 
   if (!character || !target) return [];
   const use: SheetFeatureUse = { id: option.id, name: `${attack.riderName}: ${option.name}`.slice(0, 100), targets: 'one', forbidHeavyArmor: false, parts: option.parts, source: option.source };
   const using: Using = { playerId, character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId };
-  return applyFeature(ctx, using, { notes: [`${String(option.dice)} dado(s) de ${attack.riderName}`], attackOf: attack.entryId });
+  // Os efeitos do combate que a opção deixa (Brutal Strike; nota 0105).
+  const notes = option.dice > 0 ? [`${String(option.dice)} dado(s) de ${attack.riderName}`] : [];
+  return [...applyFeature(ctx, using, { notes, attackOf: attack.entryId }), ...combatOps(ctx, playerId, using, undefined)];
 }
 
 /** O alvo marcado pela característica (Quivering Palm), que ainda precisa estar no mapa. */
@@ -224,12 +228,15 @@ function markedTarget(ctx: SessionContext, character: SessionCharacter, use: She
 /** No combate: o uso anotado no turno (uma vez por turno, o Flurry of Blows) e os efeitos temporários que começam. */
 function combatOps(ctx: SessionContext, playerId: string, using: Using, turn: ReturnType<typeof turnOf>): PatchOp[] {
   const combat = ctx.current.combat;
-  if (!combat || (!turn && using.timed.length === 0 && !using.turnAttacks)) return [];
+  const consumed = using.consumed ?? new Set<string>();
+  if (!combat || (!turn && using.timed.length === 0 && !using.turnAttacks && consumed.size === 0)) return [];
+  // Um efeito novo do mesmo tipo no mesmo alvo e da mesma fonte substitui o anterior (Hamstring Blow de novo).
+  const replaced = (e: TimedEffect): boolean => using.timed.some((t) => t.kind === e.kind && t.targetTokenId === e.targetTokenId && t.sourceTokenId === e.sourceTokenId);
   return [
     ...using.timed.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))),
     ctx.replaceCombat({
       ...combat,
-      effects: [...combat.effects, ...using.timed],
+      effects: [...combat.effects.filter((e) => !consumed.has(e.id) && !replaced(e)), ...using.timed],
       ...(turn ? { usedRiders: [...turn.current, { ...turn.mark, riderId: using.use.id }] } : {}),
       ...(using.turnAttacks ? { turnAttacks: using.turnAttacks } : {}),
     }),
@@ -286,7 +293,33 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
       using.turnAttacks = added.turnAttacks;
       return { ops: [], notes: [added.note] };
     }
+    case 'combat_effect':
+      return { ops: [], notes: combatEffect(ctx, using, part.effect) };
   }
+}
+
+const COMBAT_EFFECT_TEXT: Record<Extract<ResolvedFeaturePart, { kind: 'combat_effect' }>['effect'], string> = {
+  steady: 'Vantagem no próximo ataque neste turno',
+  hamstring: 'deslocamento −15 ft até o início do seu próximo turno',
+  staggering: 'Desvantagem na próxima salvaguarda, até o início do seu próximo turno',
+  sundering: '+5 no próximo ataque de outra criatura contra o alvo, até o início do seu próximo turno',
+};
+
+/**
+ * Efeito temporário do combate (nota 0105): `steady` em quem usa, até o fim
+ * do turno (Steady Aim); os outros no alvo, até o início do próximo turno de
+ * quem usou (Brutal Strike). Fora do combate, fica com a mesa.
+ */
+function combatEffect(ctx: SessionContext, using: Using, kind: Extract<ResolvedFeaturePart, { kind: 'combat_effect' }>['effect']): string[] {
+  const combat = ctx.current.combat;
+  const own = combat?.combatants.map((c) => ctx.current.tokens[c.tokenId]).find((t) => t?.characterId === using.character.id);
+  if (!combat || !own) return [`Fora do combate: ${COMBAT_EFFECT_TEXT[kind]} fica com a mesa`];
+  const ownTurn = combat.combatants[combat.turn]?.tokenId === own.id;
+  const until: TurnExpiry =
+    kind === 'steady' ? (ownTurn ? { at: 'turn_end', tokenId: own.id, round: combat.round } : untilNextTurn(ctx, 'turn_end', own.id)) : untilNextTurn(ctx, 'turn_start', own.id);
+  const target = kind === 'steady' ? own : using.target;
+  using.timed.push({ id: ctx.deps.newId(), kind, sourceTokenId: own.id, targetTokenId: target.id, until });
+  return [];
 }
 
 /**
@@ -335,6 +368,7 @@ function forceSave(ctx: SessionContext, using: Using, part: Extract<ResolvedFeat
     ...(except ? { skipDamage: (t: Token) => { const type = creatureTypeOf(ctx, t); return type !== undefined && except.includes(type); } } : {}),
   });
   using.failed = saves.failed;
+  using.consumed = new Set([...(using.consumed ?? []), ...saves.consumed]);
   if (part.successEffect === 'stunning') notes.push(...stunning(ctx, using, saves.succeeded));
   const ops = [...saves.ops, ...(item && saves.failed.length > 0 ? applyItemFailure(ctx, playerId, item, saves.failed, saves.entryId) : [])];
   return { ops, notes };

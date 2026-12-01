@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS } from './constants';
@@ -254,8 +254,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       riders: z.array(ChosenRiderSchema).max(10).optional(),
       /** De onde vem o ataque, num personagem (nota 0104): a ação Attack (padrão, conta), o ataque extra da Light ou outro (não conta). */
       use: AttackUseSchema.optional(),
-      /** Outro tipo de dano da arma do pacto (Pact of the Blade). */
+      /** Outro tipo de dano do ataque: o da arma do pacto (Pact of the Blade) ou o Force do Empowered Strikes (nota 0105). */
       damageType: DamageTypeSchema.optional(),
+      /** A maestria que troca a da arma neste ataque (Tactical Master; nota 0105). */
+      mastery: WeaponMasterySchema.optional(),
     }),
   }),
   /** Multiattack de um monstro: os usos em ordem, cada um com a ação e os alvos (um no ataque). */

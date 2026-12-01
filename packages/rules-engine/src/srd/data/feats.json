@@ -324,7 +324,25 @@
         "feature": {
           "id": "punch_and_grab",
           "name": "Punch and Grab",
-          "description": "When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn."
+          "description": "When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.",
+          "effects": [
+            {
+              "type": "feature_use",
+              "id": "punch_and_grab",
+              "name": "Punch and Grab",
+              "onHit": {
+                "attacks": "unarmed",
+                "oncePerTurn": true
+              },
+              "parts": [
+                {
+                  "kind": "note",
+                  "text": "Use também a opção Grapple do Ataque Desarmado (salvaguarda de FOR ou DES, à escolha do alvo, CD 8 + FOR + proficiência)"
+                }
+              ],
+              "note": "Só num Ataque Desarmado da ação Attack no seu turno."
+            }
+          ]
         }
       },
       {
@@ -332,7 +350,17 @@
         "feature": {
           "id": "attack_advantage",
           "name": "Attack Advantage",
-          "description": "You have Advantage on attack rolls against a creature Grappled by you."
+          "description": "You have Advantage on attack rolls against a creature Grappled by you.",
+          "effects": [
+            {
+              "type": "attack_advantage",
+              "id": "grappler",
+              "name": "Grappler",
+              "against": {
+                "grappledByYou": true
+              }
+            }
+          ]
         }
       },
       {
@@ -477,7 +505,26 @@
         "feature": {
           "id": "peerless_aim",
           "name": "Peerless Aim",
-          "description": "When you miss with an attack roll, you can hit instead. Once you use this benefit, you can't use it again until the start of your next turn."
+          "description": "When you miss with an attack roll, you can hit instead. Once you use this benefit, you can't use it again until the start of your next turn.",
+          "effects": [
+            {
+              "type": "resource",
+              "id": "peerless_aim",
+              "name": "Peerless Aim",
+              "max": 1,
+              "recharge": "turn_start"
+            },
+            {
+              "type": "self_inspiration",
+              "id": "peerless_aim",
+              "name": "Peerless Aim",
+              "resource": "peerless_aim",
+              "use": "hit",
+              "rolls": [
+                "attack"
+              ]
+            }
+          ]
         }
       }
     ]

@@ -27,6 +27,10 @@ export interface AttackRider {
   natural20: boolean;
   /** A regra do Sneak Attack: Vantagem, ou aliado a até 5 ft sem Desvantagem. Sem ela, aviso. */
   sneak: boolean;
+  /** Abre mão de toda Vantagem do ataque; não pode com Desvantagem (Brutal Strike; nota 0105). */
+  forgoAdvantage: boolean;
+  /** Só enquanto dura o estado desta característica (Reckless Attack). */
+  requiresUse?: string | undefined;
   cost?: { kind: 'resource'; resourceId: string } | { kind: 'pact_slot' } | { kind: 'charges'; amount: number } | undefined;
   note?: string | undefined;
   /** O que dá para trocar pelos dados dele, até `max` por ataque (Cunning Strike; nota 0085). */

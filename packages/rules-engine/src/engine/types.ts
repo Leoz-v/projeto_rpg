@@ -121,8 +121,10 @@ export interface WeaponAttack {
   mastery?: { property: WeaponMastery; available: boolean } | undefined;
   /** A arma tem a propriedade Light: pode fazer o ataque extra dela (nota 0104). */
   light: boolean;
-  /** A arma do pacto (nota 0104): os outros tipos de dano à escolha no ataque. */
-  pact?: { damageTypes: DamageType[] } | undefined;
+  /** A arma do pacto (nota 0104). */
+  pact?: true | undefined;
+  /** Outros tipos de dano à escolha no ataque: os da arma do pacto (nota 0104) ou o Force do Empowered Strikes (nota 0105). */
+  damageTypes?: DamageType[] | undefined;
 }
 
 export interface GrantedSpell {
@@ -354,6 +356,10 @@ export interface DerivedSheet {
   pactWeapon?: { ability: Ability; instanceId?: string | undefined; source: SourceLabel } | undefined;
   /** Reforços das magias ao conjurar, com os números já calculados (`spell_boost`; nota 0103). */
   spellBoosts: SheetSpellBoost[];
+  /** Vantagem nos ataques contra certos alvos (`attack_advantage`; nota 0105). Um de mesmo id que vem depois substitui. */
+  attackAdvantages: SheetAttackAdvantage[];
+  /** As maestrias que podem trocar a da arma num ataque (Tactical Master; nota 0105). */
+  masterySwap: WeaponMastery[];
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];
@@ -363,6 +369,14 @@ export interface DerivedSheet {
   triggers: SheetTrigger[];
   /** Recursos de uso limitado, já com o máximo (efeito `resource`; nota 0052). */
   resources: SheetResource[];
+}
+
+/** Vantagem nos ataques contra um alvo (nota 0105): marcado pela magia, Agarrado por você, ou que você errou antes. */
+export interface SheetAttackAdvantage {
+  id: string;
+  name: string;
+  against: { markedBy: string } | { grappledByYou: true } | { missed: true };
+  source: SourceLabel;
 }
 
 /** Um reforço de magia (`spell_boost`) com o modificador ou o alcance já calculados (nota 0103). */
@@ -376,7 +390,8 @@ export interface SheetSpellBoost {
     | { kind: 'self_heal'; base: number }
     | { kind: 'temp_hp'; amount: number }
     | { kind: 'range'; feet: number }
-    | { kind: 'note'; text: string };
+    | { kind: 'note'; text: string }
+    | { kind: 'die'; sides: number };
   source: SourceLabel;
 }
 

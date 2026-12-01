@@ -1,14 +1,6 @@
 {
   "mechanics": {},
   "entries": {
-    "feature:class:barbarian/brutal_strike#effects": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:class:barbarian/improved_brutal_strike": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:class:barbarian/instinctive_pounce": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -20,10 +12,6 @@
     "feature:class:barbarian/primal_knowledge": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:barbarian/reckless_attack#advantage": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:barbarian/weapon_mastery_feature": {
       "category": "structural",
@@ -97,14 +85,6 @@
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
-    "feature:class:fighter/studied_attacks": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:class:fighter/tactical_master": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:class:fighter/tactical_mind": {
       "category": "features",
       "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
@@ -120,10 +100,6 @@
     "feature:class:monk/body_and_mind": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:monk/empowered_strikes": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:monk/heightened_focus": {
       "category": "features",
@@ -165,14 +141,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:ranger/foe_slayer": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:class:ranger/precise_hunter": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:class:ranger/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -192,10 +160,6 @@
     "feature:class:rogue/expertise_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:rogue/steady_aim": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:rogue/weapon_mastery_feature": {
       "category": "structural",
@@ -349,10 +313,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:feat:boon_of_combat_prowess/peerless_aim": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:feat:boon_of_dimensional_travel/blink_steps": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -377,17 +337,9 @@
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
-    "feature:feat:grappler/attack_advantage": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:feat:grappler/fast_wrestler": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
-    },
-    "feature:feat:grappler/punch_and_grab": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:species:dragonborn/damage_resistance": {
       "category": "structural",
@@ -417,15 +369,7 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:species:goliath/clouds_jaunt": {
-      "category": "gm",
-      "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
     "feature:species:goliath/giant_ancestry_trait#use": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:species:goliath/hills_tumble": {
       "category": "features",
       "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },

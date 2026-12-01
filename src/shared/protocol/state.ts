@@ -6,6 +6,10 @@ import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
 import { MapFogSchema, VisionFeetSchema } from './fog';
 
+/** Os efeitos temporários do combate (notas 0042, 0083, 0088 e 0105). */
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering']);
+export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
+
 /** `SessionState` (docs/network-protocol.md, seção 5). */
 
 export const RoleSchema = z.enum(['gm', 'player']);
@@ -475,7 +479,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('timed_effect'),
     ...entryBase,
     event: z.enum(['started', 'ended']),
-    effect: z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance']),
+    effect: TimedEffectKindSchema,
     /** O tipo da Resistência (nota 0088). */
     damageType: DamageTypeSchema.optional(),
     sourceName: NameSchema,
@@ -1087,6 +1091,7 @@ export const PendingAttackSchema = z.strictObject({
   /** De onde vem o ataque e o tipo de dano do pacto (nota 0104). */
   use: AttackUseSchema.optional(),
   damageType: DamageTypeSchema.optional(),
+  mastery: WeaponMasterySchema.optional(),
   /** O d20 rolado e o que as regras do d20 fizeram; o modo, para rolar de novo (nota 0087). */
   roll: z.strictObject({
     mode: z.enum(['normal', 'advantage', 'disadvantage']),
@@ -1147,8 +1152,12 @@ export const TimedEffectSchema = z
     /**
      * `stunning`: o sucesso do Stunning Strike, Vantagem no próximo ataque de qualquer um contra o alvo (nota 0083).
      * `resistance`: Resistência do alvo a `damageType` até o fim do turno (Superior Hunter's Defense, nota 0088).
+     * Nota 0105: `studied` (Vantagem no próximo ataque de quem errou contra o alvo; Studied Attacks), `steady`
+     * (Vantagem no próximo ataque de quem usou, que é a fonte e o alvo; Steady Aim), `hamstring` (−15 ft),
+     * `staggering` (Desvantagem na próxima salvaguarda do alvo) e `sundering` (+5 no próximo ataque de outra
+     * criatura contra o alvo), do Brutal Strike.
      */
-    kind: z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance']),
+    kind: TimedEffectKindSchema,
     sourceTokenId: UuidSchema,
     targetTokenId: UuidSchema,
     until: TurnExpirySchema,

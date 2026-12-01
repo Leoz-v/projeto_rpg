@@ -108,3 +108,19 @@ export function nameOf(id: string, names: Readonly<Record<string, string>>): str
 export function signed(value: number): string {
   return value < 0 ? `−${-value}` : `+${value}`;
 }
+
+/** Efeitos temporários do combate, como aparecem acima do token e no chat (notas 0042, 0083 e 0105). */
+export const TIMED_LABEL = {
+  sap: 'Sap',
+  vex: 'Vex',
+  slow: 'Slow −10 ft',
+  stunning: 'Stunning Strike',
+  studied: 'Studied Attacks',
+  steady: 'Steady Aim',
+  hamstring: 'Hamstring Blow −15 ft',
+  staggering: 'Staggering Blow',
+  sundering: 'Sundering Blow',
+} as const;
+
+/** As maestrias das armas, pelo nome do SRD. */
+export const MASTERY_LABEL = { cleave: 'Cleave', graze: 'Graze', nick: 'Nick', push: 'Push', sap: 'Sap', slow: 'Slow', topple: 'Topple', vex: 'Vex' } as const;

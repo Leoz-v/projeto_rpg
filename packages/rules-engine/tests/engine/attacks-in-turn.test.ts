@@ -24,7 +24,7 @@ describe('attacks per Attack action', () => {
     const sheet = derive({ adjustments: [adjustment([{ type: 'extra_attack', attacks: 2 }, { type: 'extra_attack', attacks: 3, pactWeapon: true }])] });
     expect(sheet.attackAction).toEqual({ attacks: 2, pactAttacks: 3, twoWeaponFighting: false });
     expect(attacksPerAction(sheet.attackAction, {})).toBe(2);
-    expect(attacksPerAction(sheet.attackAction, { pact: { damageTypes: [] } })).toBe(3);
+    expect(attacksPerAction(sheet.attackAction, { pact: true })).toBe(3);
   });
 
   it('the Fighter gets 2 attacks at level 5, 3 at 11 and 4 at 20', () => {
@@ -68,7 +68,7 @@ describe('the pact weapon', () => {
       inventory: { items: [{ instanceId: 'w', itemId: 'warhammer', equipped: true, pact: true }, { instanceId: 'm', itemId: 'mace', equipped: true }] },
     });
     expect(sheet.pactWeapon).toMatchObject({ ability: 'cha', instanceId: 'w' });
-    expect(sheet.attacks.find((a) => a.instanceId === 'w')).toMatchObject({ ability: 'cha', proficient: true, pact: { damageTypes: ['necrotic', 'psychic', 'radiant'] } });
+    expect(sheet.attacks.find((a) => a.instanceId === 'w')).toMatchObject({ ability: 'cha', proficient: true, pact: true, damageTypes: ['necrotic', 'psychic', 'radiant'] });
     expect(sheet.attacks.find((a) => a.instanceId === 'm')).toMatchObject({ ability: 'str' });
     expect(sheet.attacks.find((a) => a.instanceId === 'm')?.pact).toBeUndefined();
   });

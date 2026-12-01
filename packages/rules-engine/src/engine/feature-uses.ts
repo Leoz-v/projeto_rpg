@@ -21,6 +21,7 @@ export type ResolvedFeaturePart =
   | PartOf<'condition'>
   | PartOf<'regain'>
   | PartOf<'extra_action'>
+  | PartOf<'combat_effect'>
   | { kind: 'inspire'; dice: string }
   | {
       kind: 'save';

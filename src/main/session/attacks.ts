@@ -106,6 +106,8 @@ export interface AttackCircumstances {
   noAdvantage: string[];
   /** O ataque erra sozinho (Greater Magic Resistance; nota 0093). */
   miss: string[];
+  /** Bônus no d20 (Sundering Blow: +5; nota 0105). */
+  bonus: { label: string; value: number }[];
 }
 
 /** `attacks_against` que pesam no token: da ficha do personagem ligado, ou dos efeitos de magia e dos traços do monstro (nota 0093). */
@@ -148,6 +150,7 @@ export function attackCircumstances(
     used: new Set(),
     noAdvantage: effects.noAdvantage,
     miss: effects.miss,
+    bonus: [],
   };
   const combat = ctx.current.combat;
   if (combat && attackerToken) {
@@ -164,6 +167,18 @@ export function attackCircumstances(
         // O sucesso do Stunning Strike: o próximo ataque de qualquer um contra o alvo (nota 0083).
         result.advantage.push(`Stunning Strike (${source})`);
         result.used.add(effect.id);
+      } else if (effect.kind === 'studied' && effect.sourceTokenId === attackerToken.id && effect.targetTokenId === target.id) {
+        // Studied Attacks: errou antes, o próximo contra ele tem Vantagem (nota 0105).
+        result.advantage.push('Studied Attacks');
+        result.used.add(effect.id);
+      } else if (effect.kind === 'steady' && effect.sourceTokenId === attackerToken.id) {
+        // Steady Aim: o próximo ataque de quem usou, contra qualquer alvo.
+        result.advantage.push('Steady Aim');
+        result.used.add(effect.id);
+      } else if (effect.kind === 'sundering' && effect.targetTokenId === target.id && effect.sourceTokenId !== attackerToken.id) {
+        // Sundering Blow: o próximo ataque de outra criatura contra o alvo ganha +5.
+        result.bonus.push({ label: `Sundering Blow (${source})`, value: SUNDERING_BONUS });
+        result.used.add(effect.id);
       }
     }
   }
@@ -178,7 +193,15 @@ export function withCircumstances(d20: SheetD20, around: AttackCircumstances): S
   const advantage = blocked ? [] : sources;
   const disadvantage = [...d20.disadvantage, ...around.disadvantage];
   const reminders = [...d20.reminders, ...around.reminders, ...(blocked ? [`${around.noAdvantage.join(', ')}: sem Vantagem (${sources.join(', ')})`] : [])];
-  return { ...d20, input: { ...d20.input, mode: d20Mode(advantage.length > 0, disadvantage.length > 0) }, advantage, disadvantage, reminders };
+  const bonus = around.bonus.reduce((sum, b) => sum + b.value, 0);
+  return {
+    ...d20,
+    input: { ...d20.input, modifier: d20.input.modifier + bonus, mode: d20Mode(advantage.length > 0, disadvantage.length > 0) },
+    parts: [...d20.parts, ...around.bonus],
+    advantage,
+    disadvantage,
+    reminders,
+  };
 }
 
 /** O dano extra do conjurador contra o alvo: as marcas dele no alvo e os efeitos nele mesmo que dependem da distância. */
@@ -258,6 +281,43 @@ function allyNear(ctx: SessionContext, attacker: Token | undefined, target: Toke
   });
 }
 
+/** O bônus do Sundering Blow no próximo ataque de outra criatura contra o alvo (SRD 5.2.1). */
+const SUNDERING_BONUS = 5;
+
+/**
+ * A Vantagem do personagem contra o alvo (`attack_advantage`; nota 0105): a
+ * marca da magia dele no alvo (Precise Hunter) e o alvo Agarrado por ele
+ * (Grappler). Sem saber quem agarrou, lembrete. `studied`: ele tem o Studied
+ * Attacks (o erro deixa a Vantagem no próximo).
+ */
+function attackAdvantages(ctx: SessionContext, characterId: string, sheet: DerivedSheet, attackerToken: Token | undefined, target: Token): { advantage: string[]; reminders: string[]; studied: boolean } {
+  const advantage: string[] = [];
+  const reminders: string[] = [];
+  const marks = target.characterId !== null ? (ctx.current.characters[target.characterId]?.adjustments ?? []) : target.spellEffects;
+  const conditions = target.characterId !== null ? (ctx.current.characters[target.characterId]?.conditions.active ?? []) : target.conditions.active;
+  for (const a of sheet.attackAdvantages) {
+    const { against } = a;
+    if ('markedBy' in against) {
+      if (marks.some((m) => m.spell?.spellId === against.markedBy && sameCaster(m.spell, { characterId, spellId: against.markedBy }))) advantage.push(a.name);
+    } else if ('grappledByYou' in against) {
+      const grappled = conditions.find((c) => c.condition === 'grappled');
+      if (!grappled) continue;
+      if (grappled.by === undefined) reminders.push(`${a.name}: Vantagem se foi você quem agarrou ${target.name}`);
+      else if (grappled.by === attackerToken?.id) advantage.push(a.name);
+    }
+  }
+  return { advantage, reminders, studied: sheet.attackAdvantages.some((a) => 'missed' in a.against) };
+}
+
+/** Studied Attacks (nota 0105): o efeito do combate até o fim do próximo turno de quem atacou, ou a nota para a mesa fora dele. */
+function studiedEffect(ctx: SessionContext, combat: Combat | null, attackerToken: Token | undefined, attackerIndex: number, target: Token): { effect?: TimedEffect; note?: string } {
+  if (!combat || !attackerToken || attackerIndex < 0) return { note: `Studied Attacks: Vantagem no próximo ataque contra ${target.name} até o fim do seu próximo turno (fora do combate, fica com a mesa)` };
+  return {
+    effect: { id: ctx.deps.newId(), kind: 'studied', sourceTokenId: attackerToken.id, targetTokenId: target.id, until: { at: 'turn_end', tokenId: attackerToken.id, round: nextTurnRound(combat, attackerIndex) } },
+    note: `Studied Attacks: Vantagem no próximo ataque contra ${target.name}`,
+  };
+}
+
 /**
  * Ataque contra um token: o Host rola contra a CA do alvo e, no acerto,
  * rola o dano e aplica as defesas do alvo com o motor. O dano vira uma
@@ -270,7 +330,7 @@ export function makeAttack(
   data: IntentData<'attack.make'>,
   cleaveOf?: string,
   /** O ataque que esperou a inspiração (nota 0079): o d20 já rolado, com as notas da rolagem. */
-  resume?: { roll: D20RollResult; notes: string[] },
+  resume?: { roll: D20RollResult; notes: string[]; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
@@ -291,7 +351,11 @@ export function makeAttack(
   /** Savage Attacker (nota 0086): os dois totais dos dados da arma, se rolou duas vezes. */
   let savage: { name: string; kept: number; discarded: number; oncePerTurn: boolean } | undefined;
   /** Arma da ficha: o que a maestria dela permite depois do resultado. */
-  let weapon: { ref: { characterId: string; instanceId: string }; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
+  let weapon: { ref: { characterId: string; instanceId: string }; swapped?: string; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
+  /** O dano extra que abre mão da Vantagem (Brutal Strike; nota 0105). */
+  const forgo: string[] = [];
+  /** A Vantagem do personagem contra o alvo (Precise Hunter, Grappler) e se ele tem o Studied Attacks (nota 0105). */
+  let advantageAgainst: ((target: Token) => ReturnType<typeof attackAdvantages>) | undefined;
 
   /** O ataque, para os traços do alvo e do monstro que ataca (nota 0093). */
   let incoming: IncomingAttack | undefined;
@@ -307,7 +371,11 @@ export function makeAttack(
     const use = data.use ?? 'attack';
     if (use === 'light' && !attack.light) throw violation('O ataque extra é de uma arma Light');
     const pactType = data.damageType;
-    if (pactType !== undefined && !attack.pact?.damageTypes.includes(pactType)) throw violation('Este tipo de dano não é da arma do pacto');
+    if (pactType !== undefined && attack.damageTypes?.includes(pactType) !== true) throw violation('Este ataque não causa esse tipo de dano');
+    // Tactical Master: a maestria trocada neste ataque (nota 0105).
+    const swap = data.mastery;
+    if (swap !== undefined && attack.mastery?.available !== true) throw violation('Só troca a maestria de uma arma cuja maestria você usa');
+    if (swap !== undefined && !sheet.masterySwap.includes(swap)) throw violation(`${character.name} não troca a maestria por ${MASTERY_NAME[swap]}`);
     // Conta na hora do d20; o ataque que esperou a inspiração e o segundo do Cleave já contaram ou não contam.
     if (!resume && cleaveOf === undefined) counted = countAttack(ctx, character, use, attacksPerAction(sheet.attackAction, attack));
     d20 = roll;
@@ -317,6 +385,18 @@ export function makeAttack(
     label = attack.name;
     inspirable = { character, sheet, instanceId };
     riders = riderUse(ctx, playerId, role, { characterId: character.id, instanceId, riders: attack.riders, chosen: data.riders ?? [] });
+    // Brutal Strike: só com o estado do Reckless Attack, e abre mão da Vantagem (nota 0105).
+    for (const { id } of riders.chosen) {
+      const rider = attack.riders.find((r) => r.id === id);
+      if (!rider?.forgoAdvantage) continue;
+      const needed = rider.requiresUse;
+      if (needed !== undefined && !character.adjustments.some((a) => a.feature?.id === needed)) {
+        throw violation(`${rider.name}: só com ${sheet.featureUses.find((f) => f.id === needed)?.name ?? needed} ativo`);
+      }
+      forgo.push(rider.name);
+    }
+    const own = attackerToken;
+    advantageAgainst = (token) => attackAdvantages(ctx, character.id, sheet, own, token);
     const abilityModifier = sheet.abilities[attack.ability].modifier;
     const twice = attack.damageTwice;
     // "Uma vez por turno" pelos usos do turno no combate, como o dano extra (nota 0077).
@@ -333,10 +413,11 @@ export function makeAttack(
     };
     weapon = {
       ref: { characterId: character.id, instanceId },
+      ...(swap !== undefined && attack.mastery ? { swapped: `Tactical Master: ${MASTERY_NAME[swap]} no lugar de ${MASTERY_NAME[attack.mastery.property]}` } : {}),
       mastery: (hit, damaged) =>
         attack.mastery?.available === true
           ? masteryOutcome({
-              property: attack.mastery.property,
+              property: swap ?? attack.mastery.property,
               hit,
               damaged,
               abilityModifier,
@@ -349,7 +430,7 @@ export function makeAttack(
     };
   } else {
     if (data.riders !== undefined && data.riders.length > 0) throw violation('Só as armas da ficha têm dano extra à escolha');
-    if (data.use !== undefined || data.damageType !== undefined) throw violation('Só os ataques de personagem dizem de onde vêm e o tipo do pacto');
+    if (data.use !== undefined || data.damageType !== undefined || data.mastery !== undefined) throw violation('Só os ataques de personagem dizem de onde vêm, o tipo de dano e a maestria');
     const token = ctx.token(data.attacker.tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
     const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
@@ -384,7 +465,22 @@ export function makeAttack(
     return { ...rolled, groups: [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)] };
   };
   around.reminders.push(...extra.reminders);
+  const against = advantageAgainst?.(target);
+  if (against) {
+    around.advantage.push(...against.advantage);
+    around.reminders.push(...against.reminders);
+  }
   d20 = withCircumstances(d20, around);
+  if (forgo.length > 0) {
+    // Brutal Strike: sem nenhuma Vantagem, e não com Desvantagem.
+    if (d20.disadvantage.length > 0) throw violation(`${forgo.join(', ')}: não num ataque com Desvantagem (${d20.disadvantage.join(', ')})`);
+    d20 = {
+      ...d20,
+      input: { ...d20.input, mode: 'normal' },
+      advantage: [],
+      reminders: [...d20.reminders, ...(d20.advantage.length > 0 ? [`${forgo.join(', ')}: sem a Vantagem (${d20.advantage.join(', ')})`] : [])],
+    };
+  }
   const rolled = resume?.roll ?? rollD20(d20.input, ctx.deps.rng);
   // Errou com algo à mão que mude o resultado: o resto espera quem atacou decidir (notas 0079 e 0087; o 1 natural, só o Stroke of Luck). Só ataques públicos contra tokens visíveis.
   const missed = !rolled.critical && (rolled.fumble || rolled.total < defender.ac);
@@ -405,12 +501,13 @@ export function makeAttack(
         ...(cleaveOf !== undefined ? { cleaveOf } : {}),
         ...(data.use !== undefined ? { use: data.use } : {}),
         ...(data.damageType !== undefined ? { damageType: data.damageType } : {}),
+        ...(data.mastery !== undefined ? { mastery: data.mastery } : {}),
         roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
       }),
     ];
   }
   const result = resolveAttack(
-    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0 },
+    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0, autoHit: resume?.hit === true },
     ctx.deps.rng,
   );
   const autoCriticalNote = [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`)];
@@ -441,6 +538,13 @@ export function makeAttack(
     effects = [...effects, effect];
     started.push(effect);
     mastery = { ...mastery, notes: [timedMasteryNote(timed, attackerName, target.name)] };
+  }
+  // Studied Attacks: errou, o próximo ataque contra o alvo tem Vantagem até o fim do próximo turno de quem atacou (nota 0105).
+  const studied = !result.hit && against?.studied === true ? studiedEffect(ctx, combat, attackerToken, attackerIndex, target) : undefined;
+  if (studied?.effect && combat) {
+    const { effect } = studied;
+    effects = [...effects.filter((e) => !(e.kind === 'studied' && e.sourceTokenId === effect.sourceTokenId && e.targetTokenId === target.id)), effect];
+    started.push(effect);
   }
   const imposed = onHit && result.hit ? imposeFromAction(ctx, playerId, onHit.imposes, onHit.actor, target, `${label} (${attackerName})`) : { ops: [], notes: [] };
   const entryId = ctx.deps.newId();
@@ -485,6 +589,8 @@ export function makeAttack(
       ...(resume?.notes ?? []),
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,
+      ...(weapon?.swapped !== undefined ? [weapon.swapped] : []),
+      ...(studied?.note !== undefined ? [studied.note] : []),
       ...imposed.notes.map((n) => `No acerto: ${n}`),
       ...sneakWarning,
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
@@ -773,8 +879,11 @@ export function rollSaves(
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
   },
-): { ops: PatchOp[]; failed: Token[]; succeeded: Token[]; entryId: string } {
+): { ops: PatchOp[]; failed: Token[]; succeeded: Token[]; entryId: string; consumed: Set<string> } {
   const { actorName, effect, targets, against } = options;
+  const combat = ctx.current.combat;
+  /** A Staggering Blow gasta na salvaguarda (nota 0105). */
+  const consumed = new Set<string>();
   const failed: Token[] = [];
   const succeeded: Token[] = [];
   // A Vantagem ou Desvantagem declarada fica na entrada, para rolar de novo (nota 0091).
@@ -789,7 +898,12 @@ export function rollSaves(
   const ops: PatchOp[] = [];
 
   const results = targets.map((target) => {
-    const save = saveOf(ctx, target, effect.ability, against, options.declared);
+    // Staggering Blow: Desvantagem na próxima salvaguarda do alvo (nota 0105).
+    const staggering = combat?.effects.find((e) => e.kind === 'staggering' && e.targetTokenId === target.id && !consumed.has(e.id));
+    if (staggering) consumed.add(staggering.id);
+    const sheetSave = saveOf(ctx, target, effect.ability, against, options.declared);
+    const staggered = staggering ? [...sheetSave.disadvantage, `Staggering Blow (${ctx.current.tokens[staggering.sourceTokenId]?.name ?? 'Token removido'})`] : sheetSave.disadvantage;
+    const save = staggering ? { ...sheetSave, input: { ...sheetSave.input, mode: d20Mode(sheetSave.advantage.length > 0, true) }, disadvantage: staggered } : sheetSave;
     const skipped = options.skipDamage?.(target) === true;
     const result = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, ctx.deps.rng);
     if (result.success) succeeded.push(target);
@@ -878,7 +992,8 @@ export function rollSaves(
     ...(options.pending && Object.keys(options.pending).length > 0 ? { failure: options.pending } : {}),
     results,
   };
-  return { ops: [ctx.appendChat(entry), ...ops], failed, succeeded, entryId };
+  const combatOps = combat && consumed.size > 0 ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter((e) => !consumed.has(e.id)) })] : [];
+  return { ops: [ctx.appendChat(entry), ...ops, ...combatOps], failed, succeeded, entryId, consumed };
 }
 
 /** A salvaguarda de um token: a da ficha do personagem ligado ou a do bloco do monstro, com as defesas dele. */

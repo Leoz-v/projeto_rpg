@@ -10,7 +10,7 @@ import { sendIntent } from '../store/table';
  * quantidade. Os descansos devolvem no Host.
  */
 
-const RECHARGE_LABEL = { long_rest: 'descanso longo', short_rest: 'descanso curto ou longo', short_rest_one: '1 no curto, todos no longo' } as const;
+const RECHARGE_LABEL = { long_rest: 'descanso longo', short_rest: 'descanso curto ou longo', short_rest_one: '1 no curto, todos no longo', turn_start: 'início do seu turno' } as const;
 /** Acima disso, mostra o número em vez das marcas e aceita quantidade. */
 const PIPS_LIMIT = 8;
 
