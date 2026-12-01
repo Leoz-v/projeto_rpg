@@ -5,7 +5,7 @@ import { applyDamage, type DamageInstance, type DamageResult } from './damage';
 import { abilityModifier } from './math';
 import { type Rng, rollDice } from './dice';
 import type { DamageGroup } from './sheet-roll';
-import type { Defenses, SourceLabel } from './types';
+import type { DerivedSheet, Defenses, SourceLabel, WeaponAttack } from './types';
 
 /**
  * Ataque contra um alvo (SRD 5.2.1, "Making an Attack" e "Critical Hits"): o
@@ -132,4 +132,20 @@ export function saveDamage(input: Pick<SaveInput, 'damage' | 'onSuccess' | 'defe
   const share = (amount: number): number => (success ? (evading || input.onSuccess === 'none' ? 0 : Math.floor(amount / 2)) : evading ? Math.floor(amount / 2) : amount);
   const incoming = input.damage.map((d) => ({ type: d.type, amount: share(d.amount) }));
   return applyDamage(input.defenses, incoming, rng);
+}
+
+// --- Ataques no turno (nota 0104) ----------------------------------------------
+
+/** Quantos ataques a ação Attack permite com esta arma: Extra Attack, ou o Thirsting Blade só na arma do pacto. */
+export function attacksPerAction(action: DerivedSheet['attackAction'], attack: Pick<WeaponAttack, 'pact'>): number {
+  return attack.pact ? action.pactAttacks : action.attacks;
+}
+
+/**
+ * O bônus de dano do ataque extra da propriedade Light (SRD 5.2.1, "Light"):
+ * sem o modificador de atributo, a menos que seja negativo; com Two-Weapon
+ * Fighting, fica com ele.
+ */
+export function lightAttackDamageBonus(bonus: number, abilityModifier: number, twoWeaponFighting: boolean): number {
+  return twoWeaponFighting ? bonus : bonus - Math.max(0, abilityModifier);
 }

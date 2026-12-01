@@ -649,12 +649,16 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     }
     return undefined;
   };
+  /** A arma do pacto (nota 0104): o último `pact_weapon` que vale, e a entrada do inventário vinculada. */
+  const pactEffect = effectsOf('pact_weapon').at(-1);
+  const pactInstance = pactEffect ? inventory.items.find((i) => i.pact === true)?.instanceId : undefined;
   /** Dano extra condicional (nota 0077); o de mesmo id que vem depois substitui, no lugar do anterior. */
   const attackRiders = (weapon: Weapon, instanceId: string, ability: Ability, roll: RollContext): AttackRider[] => {
     const found = new Map<string, AttackRider>();
     for (const e of effectsOf('attack_rider', roll)) {
       const { effect } = e;
       if (effect.scope === 'weapon' && e.refKey !== `item:${instanceId}`) continue;
+      if (effect.pactWeapon && instanceId !== pactInstance) continue;
       if (effect.ability !== undefined && effect.ability !== ability) continue;
       const pact = effect.cost && 'pactSlot' in effect.cost ? effect.cost : undefined;
       const pactLevel = pact ? pactSlotLevel() : undefined;
@@ -691,10 +695,13 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     for (const { effect, refKey } of effectsOf('attack_ability', ctxForAbility)) {
       if (effect.scope !== 'weapon' || refKey === `item:${instanceId}`) allowed.push(effect.ability);
     }
+    // A arma do pacto: o atributo do pacto, proficiência e os tipos de dano à escolha (Pact of the Blade; nota 0104).
+    const pact = !unarmed && instanceId === pactInstance && weapon.attackKind === 'melee' ? pactEffect?.effect : undefined;
+    if (pact) allowed.push(pact.ability);
     // O maior modificador entre os permitidos; empate fica com o primeiro (o atributo normal da arma).
     const ability = allowed.reduce((best, a) => (mod(a) > mod(best) ? a : best));
     // Toda criatura é proficiente com o Ataque Desarmado (SRD 5.2.1, "Unarmed Strike").
-    const proficient = unarmed || weaponProficient(weapon, instanceId);
+    const proficient = unarmed || pact !== undefined || weaponProficient(weapon, instanceId);
     const attackCtx: RollContext = {
       attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id, twoHanded: weapon.properties.includes('two_handed') },
     };
@@ -745,6 +752,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       range: weapon.range,
       reach: weapon.attackKind === 'melee' ? DEFAULT_REACH + (weapon.properties.includes('reach') ? REACH_BONUS : 0) : 0,
       ...(unarmed ? {} : { mastery: { property: weapon.mastery, available: weaponMasteries.includes(weapon.id) } }),
+      light: weapon.properties.includes('light'),
+      ...(pact ? { pact: { damageTypes: pact.damageTypes.filter((t) => t !== weapon.damage.type) } } : {}),
     };
   };
   /** O dado do Ataque Desarmado: 1, ou o maior `unarmed_damage` que vale (Martial Arts sem armadura nem escudo). */
@@ -1021,6 +1030,12 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       effectsOf('damage_reaction').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       bonusValue,
     ),
+    attackAction: {
+      attacks: Math.max(1, ...effectsOf('extra_attack').flatMap((e) => (e.effect.pactWeapon ? [] : [e.effect.attacks]))),
+      pactAttacks: Math.max(1, ...effectsOf('extra_attack').map((e) => e.effect.attacks)),
+      twoWeaponFighting: effectsOf('two_weapon_fighting').length > 0,
+    },
+    ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;
       const source = namedSource(e);

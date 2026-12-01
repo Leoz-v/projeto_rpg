@@ -24,6 +24,8 @@ export const InventoryEntrySchema = z.strictObject({
   spellId: IdSchema.optional(),
   /** Cargas gastas desta cópia (nota 0075); ausente, nenhuma. */
   chargesSpent: z.int().nonnegative().max(1000).optional(),
+  /** A arma vinculada ao pacto (Pact of the Blade; nota 0104): só uma por inventário. */
+  pact: z.literal(true).optional(),
 });
 export type InventoryEntry = z.infer<typeof InventoryEntrySchema>;
 

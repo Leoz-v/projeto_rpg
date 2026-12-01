@@ -254,6 +254,20 @@
                     ]
                   },
                   "recharge": "short_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "action_surge",
+                  "name": "Action Surge",
+                  "cost": {
+                    "resource": "action_surge"
+                  },
+                  "parts": [
+                    {
+                      "kind": "extra_action"
+                    }
+                  ],
+                  "note": "Qualquer ação menos Magic; uma vez por turno."
                 }
               ]
             }
@@ -316,7 +330,13 @@
             "feature": {
               "id": "extra_attack",
               "name": "Extra Attack",
-              "description": "You can attack twice instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 2
+                }
+              ]
             }
           },
           {
@@ -456,7 +476,13 @@
             "feature": {
               "id": "two_extra_attacks",
               "name": "Two Extra Attacks",
-              "description": "You can attack three times instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack three times instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 3
+                }
+              ]
             }
           }
         ]
@@ -566,7 +592,13 @@
             "feature": {
               "id": "three_extra_attacks",
               "name": "Three Extra Attacks",
-              "description": "You can attack four times instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack four times instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 4
+                }
+              ]
             }
           }
         ]
@@ -1651,7 +1683,13 @@
             "feature": {
               "id": "extra_attack",
               "name": "Extra Attack",
-              "description": "You can attack twice instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 2
+                }
+              ]
             }
           },
           {
@@ -4690,7 +4728,13 @@
             "feature": {
               "id": "extra_attack",
               "name": "Extra Attack",
-              "description": "You can attack twice instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 2
+                }
+              ]
             }
           },
           {
@@ -5664,7 +5708,13 @@
             "feature": {
               "id": "extra_attack",
               "name": "Extra Attack",
-              "description": "You can attack twice instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 2
+                }
+              ]
             }
           },
           {
@@ -6300,7 +6350,13 @@
             "feature": {
               "id": "extra_attack",
               "name": "Extra Attack",
-              "description": "You can attack twice instead of once whenever you take the Attack action on your turn."
+              "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+              "effects": [
+                {
+                  "type": "extra_attack",
+                  "attacks": 2
+                }
+              ]
             }
           }
         ]
@@ -8598,7 +8654,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -8888,7 +8951,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -9035,7 +9099,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -9166,7 +9242,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -9423,7 +9506,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -9713,7 +9803,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -9860,7 +9951,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -9991,7 +10094,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -10281,7 +10391,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -10571,7 +10688,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -10718,7 +10836,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -10849,7 +10979,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -11087,7 +11224,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -11377,7 +11521,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -11524,7 +11669,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -11655,7 +11812,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -11927,7 +12091,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -12217,7 +12388,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -12364,7 +12536,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -12495,7 +12679,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -12792,7 +12983,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -13082,7 +13280,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -13229,7 +13428,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -13360,7 +13571,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -13625,7 +13843,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -13915,7 +14140,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -14062,7 +14288,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -14193,7 +14431,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -14470,7 +14715,14 @@
                       "feature": {
                         "id": "devouring_blade",
                         "name": "Devouring Blade",
-                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one."
+                        "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 3,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],
@@ -14760,7 +15012,8 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "Só com a arma do pacto. O Dado de Vida para recuperar PV fica com a mesa."
+                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
+                            "pactWeapon": true
                           }
                         ]
                       }
@@ -14907,7 +15160,19 @@
                       "feature": {
                         "id": "pact_of_the_blade",
                         "name": "Pact of the Blade",
-                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die."
+                        "description": "As a Bonus Action, you can conjure a pact weapon in your hand (a Simple or Martial Melee weapon of your choice with which you bond) or create a bond with a magic weapon you touch. Until the bond ends, you have proficiency with the weapon and can use it as a Spellcasting Focus. Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of Strength or Dexterity, and you can cause it to deal Necrotic, Psychic, or Radiant damage or its normal type. The bond ends if you use this Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die.",
+                        "effects": [
+                          {
+                            "type": "pact_weapon",
+                            "ability": "cha",
+                            "damageTypes": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ],
+                            "note": "Vincule a arma no inventário. Também serve de foco de conjuração."
+                          }
+                        ]
                       }
                     }
                   ]
@@ -15038,7 +15303,14 @@
                       "feature": {
                         "id": "thirsting_blade",
                         "name": "Thirsting Blade",
-                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn."
+                        "description": "You gain the Extra Attack feature for your pact weapon only: you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
+                        "effects": [
+                          {
+                            "type": "extra_attack",
+                            "attacks": 2,
+                            "pactWeapon": true
+                          }
+                        ]
                       }
                     }
                   ],

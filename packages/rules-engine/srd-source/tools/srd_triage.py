@@ -61,11 +61,7 @@ GROUPS = [
         "feature:subclass:evoker/overchannel",
     ]),
     ("features", "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque.", [
-        "feature:class:warlock/pact_of_the_blade", "feature:class:warlock/thirsting_blade", "feature:class:warlock/devouring_blade",
         "feature:class:warlock/lifedrinker#heal",
-        "feature:class:barbarian/extra_attack", "feature:class:fighter/extra_attack", "feature:class:fighter/two_extra_attacks",
-        "feature:class:fighter/three_extra_attacks", "feature:class:monk/extra_attack", "feature:class:paladin/extra_attack",
-        "feature:class:ranger/extra_attack", "feature:class:fighter/action_surge#use", "feature:feat:two_weapon_fighting/two_weapon_fighting",
         "feature:class:barbarian/reckless_attack#advantage", "feature:class:barbarian/brutal_strike#effects",
         "feature:class:barbarian/improved_brutal_strike", "feature:class:fighter/studied_attacks", "feature:class:fighter/tactical_master",
         "feature:class:fighter/tactical_mind", "feature:class:monk/empowered_strikes", "feature:class:monk/heightened_focus",

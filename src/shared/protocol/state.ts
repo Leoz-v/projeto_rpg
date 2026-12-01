@@ -1,7 +1,7 @@
 import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
 import { MapFogSchema, VisionFeetSchema } from './fog';
@@ -1084,6 +1084,9 @@ export const PendingAttackSchema = z.strictObject({
   riders: z.array(ChosenRiderSchema).max(10).optional(),
   /** Segundo ataque do Cleave: o `attack_roll` de origem. */
   cleaveOf: UuidSchema.optional(),
+  /** De onde vem o ataque e o tipo de dano do pacto (nota 0104). */
+  use: AttackUseSchema.optional(),
+  damageType: DamageTypeSchema.optional(),
   /** O d20 rolado e o que as regras do d20 fizeram; o modo, para rolar de novo (nota 0087). */
   roll: z.strictObject({
     mode: z.enum(['normal', 'advantage', 'disadvantage']),
@@ -1166,6 +1169,14 @@ export const CombatSchema = z
     effects: z.array(TimedEffectSchema).max(MAX_COMBATANTS * 4).default([]),
     /** Dano extra e características de uma vez por turno já usados, no turno da rodada e do combatente anotados (notas 0077 e 0083). */
     usedRiders: z.array(z.strictObject({ characterId: UuidSchema, riderId: IdSchema, round: z.int().min(1), turnTokenId: UuidSchema })).max(200).optional(),
+    /**
+     * Os ataques do personagem da vez no turno (nota 0104): os da ação Attack,
+     * as ações a mais (Action Surge) e se já fez o ataque extra da Light. Vale
+     * só no turno anotado (a rodada e o token).
+     */
+    turnAttacks: z
+      .strictObject({ characterId: UuidSchema, round: z.int().min(1), turnTokenId: UuidSchema, attacks: z.int().min(0).max(50), actions: z.int().min(1).max(10), light: z.boolean() })
+      .optional(),
     /** Quem já usou a Reação: um personagem (nota 0088) ou um monstro (`tokenId`, nota 0095); volta no início do próprio turno. */
     usedReactions: z
       .array(

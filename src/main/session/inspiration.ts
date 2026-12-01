@@ -202,6 +202,8 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
       ...(pending.advantage !== undefined ? { advantage: pending.advantage } : {}),
       ...(pending.disadvantage !== undefined ? { disadvantage: pending.disadvantage } : {}),
       ...(pending.riders ? { riders: pending.riders } : {}),
+      ...(pending.use !== undefined ? { use: pending.use } : {}),
+      ...(pending.damageType !== undefined ? { damageType: pending.damageType } : {}),
     },
     pending.cleaveOf,
     { roll, notes },

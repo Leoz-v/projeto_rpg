@@ -42,9 +42,11 @@ export {
 export {
   type AttackInput,
   type AttackResult,
+  attacksPerAction,
   creatureDefenses,
   creatureSaveBonus,
   criticalDice,
+  lightAttackDamageBonus,
   resolveAttack,
   resolveSave,
   saveDamage,

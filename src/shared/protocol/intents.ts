@@ -1,6 +1,6 @@
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, TimeOfDaySchema } from '../lighting';
@@ -133,8 +133,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         equipped: z.boolean().optional(),
         attuned: z.boolean().optional(),
         quantity: QuantitySchema.optional(),
+        /** Vincula a arma ao pacto (`true`, desfazendo o vínculo anterior) ou desfaz (nota 0104). */
+        pact: z.boolean().optional(),
       })
-      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined, { message: 'nada para alterar' }),
+      .refine((d) => d.equipped !== undefined || d.attuned !== undefined || d.quantity !== undefined || d.pact !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({
     kind: z.literal('feature.use'),
@@ -250,6 +252,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       disadvantage: z.boolean().optional(),
       visibility: VisibilitySchema,
       riders: z.array(ChosenRiderSchema).max(10).optional(),
+      /** De onde vem o ataque, num personagem (nota 0104): a ação Attack (padrão, conta), o ataque extra da Light ou outro (não conta). */
+      use: AttackUseSchema.optional(),
+      /** Outro tipo de dano da arma do pacto (Pact of the Blade). */
+      damageType: DamageTypeSchema.optional(),
     }),
   }),
   /** Multiattack de um monstro: os usos em ordem, cada um com a ação e os alvos (um no ataque). */

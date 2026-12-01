@@ -119,6 +119,10 @@ export interface WeaponAttack {
   reach: number;
   /** Ausente no Ataque Desarmado, que não tem maestria. */
   mastery?: { property: WeaponMastery; available: boolean } | undefined;
+  /** A arma tem a propriedade Light: pode fazer o ataque extra dela (nota 0104). */
+  light: boolean;
+  /** A arma do pacto (nota 0104): os outros tipos de dano à escolha no ataque. */
+  pact?: { damageTypes: DamageType[] } | undefined;
 }
 
 export interface GrantedSpell {
@@ -340,6 +344,14 @@ export interface DerivedSheet {
   damageReactions: SheetDamageReaction[];
   /** Usos na rolagem de outra criatura (Cutting Words, Improve Fate; nota 0090). */
   rollReactions: SheetRollReaction[];
+  /**
+   * Ataques por ação Attack no seu turno (Extra Attack; nota 0104): `attacks`
+   * com qualquer arma, `pactAttacks` com a arma do pacto (Thirsting Blade).
+   * `twoWeaponFighting`: o ataque extra da Light soma o modificador ao dano.
+   */
+  attackAction: { attacks: number; pactAttacks: number; twoWeaponFighting: boolean };
+  /** Pode vincular uma arma ao pacto (Pact of the Blade); `instanceId`: a vinculada. */
+  pactWeapon?: { ability: Ability; instanceId?: string | undefined; source: SourceLabel } | undefined;
   /** Reforços das magias ao conjurar, com os números já calculados (`spell_boost`; nota 0103). */
   spellBoosts: SheetSpellBoost[];
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
