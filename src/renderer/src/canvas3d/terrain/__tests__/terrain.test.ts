@@ -937,7 +937,38 @@ describe('WorldLab Wall Decoration mounting and Object Animations', () => {
     expect(edgeSnap.attachedToPropId).toBeNull();
     expect(edgeSnap.wallSide).toBe('N');
     expect(edgeSnap.rotationDegrees).toBe(0);
+    expect(edgeSnap.tileX).toBe(5.5);
     expect(edgeSnap.tileZ).toBeCloseTo(8 + DEFAULT_WALL_WIDTH_TILES, 4);
+
+    // Corner edge alignment snaps along the edge to the nearest tile corner (for 2-tile-wide models)
+    const northCornerRight = resolveWallSnap(5, 8, 5.8, 8.12, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(northCornerRight.wallSide).toBe('N');
+    expect(northCornerRight.tileX).toBe(6);
+    expect(northCornerRight.tileZ).toBe(8);
+    expect(northCornerRight.edgeStart).toEqual({ x: 5, z: 8 });
+    expect(northCornerRight.edgeEnd).toEqual({ x: 7, z: 8 });
+
+    const northCornerLeft = resolveWallSnap(5, 8, 5.2, 8.12, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(northCornerLeft.tileX).toBe(5);
+    expect(northCornerLeft.edgeStart).toEqual({ x: 4, z: 8 });
+    expect(northCornerLeft.edgeEnd).toEqual({ x: 6, z: 8 });
+
+    const southCorner = resolveWallSnap(5, 8, 5.7, 8.9, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(southCorner.wallSide).toBe('S');
+    expect(southCorner.tileX).toBe(6);
+    expect(southCorner.tileZ).toBe(9);
+
+    const westCorner = resolveWallSnap(5, 8, 5.1, 8.8, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(westCorner.wallSide).toBe('W');
+    expect(westCorner.tileX).toBe(5);
+    expect(westCorner.tileZ).toBe(9);
+    expect(westCorner.edgeStart).toEqual({ x: 5, z: 8 });
+    expect(westCorner.edgeEnd).toEqual({ x: 5, z: 10 });
+
+    const eastCorner = resolveWallSnap(5, 8, 5.9, 8.2, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(eastCorner.wallSide).toBe('E');
+    expect(eastCorner.tileX).toBe(6);
+    expect(eastCorner.tileZ).toBe(8);
 
     // Canonical diagonal pose matches WorldLab +45 deg offset
     const diag = resolveCanonicalWallDecorPose('diagonal_offset', 0);
