@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AbilitySchema, CreatureTypeSchema, FeetSchema, IdSchema, SizeSchema, SkillSchema, TextSchema } from './common';
-import { type AbilityRef, AbilityRefSchema, EffectSchema, SpellUsesSchema } from './effect';
+import { type AbilityRef, AbilityRefSchema, EffectSchema, type SpellBoostBonus, SpellBoostBonusSchema, SpellUsesSchema } from './effect';
 import { SpellSchoolSchema } from './spell';
 
 /**
@@ -59,6 +59,13 @@ export type ChoiceOptions =
       ritual?: boolean | undefined;
       grantAs?: SpellGrantTemplate | undefined;
     }
+  /**
+   * Uma magia que o personagem já conhece pela classe `classId`, até
+   * `maxLevel` (0 = truque), que ganha o reforço `boost` (`spell_boost` com
+   * a magia escolhida; nota 0103). `requires`: a magia causa dano, ou faz
+   * jogada de ataque (Agonizing Blast, Repelling Blast).
+   */
+  | { pick: 'known_spell'; classId: string; maxLevel: number; requires?: 'damage' | 'attack' | undefined; boost: SpellBoostBonus }
   /**
    * `group`: escolhas com o mesmo grupo na mesma fonte não podem repetir uma
    * opção (a menos que ela seja `repeatable`), ex.: Eldritch Invocations.
@@ -134,6 +141,13 @@ export const ChoiceOptionsSchema: z.ZodType<ChoiceOptions> = z.lazy(() =>
         grantAs: z.strictObject({ ability: AbilityRefSchema, uses: SpellUsesSchema }).optional(),
       })
       .refine((c) => c.minLevel <= c.maxLevel, { message: 'minLevel maior que maxLevel' }),
+    z.strictObject({
+      pick: z.literal('known_spell'),
+      classId: IdSchema,
+      maxLevel: z.int().min(0).max(9),
+      requires: z.enum(['damage', 'attack']).optional(),
+      boost: SpellBoostBonusSchema,
+    }),
     z.strictObject({
       pick: z.literal('option'),
       group: IdSchema.optional(),

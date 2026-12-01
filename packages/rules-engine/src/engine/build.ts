@@ -90,6 +90,10 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
   const expertiseChecks: { skill: Skill; stepIndex: number; choiceId: string }[] = [];
   const masteredWeapons = new Set<string>();
   const masteryChecks: { weapon: Weapon; stepIndex: number; choiceId: string }[] = [];
+  /** Magias escolhidas para um reforço (`known_spell`; nota 0103): conferidas no fim, quando todas as magias da classe já entraram. */
+  const knownSpellChecks: { spell: Spell; classId: string; maxLevel: number; stepIndex: number; choiceId: string }[] = [];
+  /** As magias já reforçadas por cada escolha (a fonte e o reforço): repetir a invocação pede outra magia. */
+  const boostedSpells = new Map<string, string[]>();
   /** Opções já escolhidas por grupo (`fonte:grupo`), para unicidade e pré-requisitos. */
   const optionGroups = new Map<string, string[]>();
 
@@ -141,7 +145,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
           acquireFeat(grant.featId, source);
           break;
         case 'choice':
-          processChoice(grant, source, refKey, scale);
+          processChoice(grant, source, refKey, scale, detail);
           break;
         case 'ability_increase':
           increaseScore(grant.ability, grant.amount, grant.max, detail ?? source.name, source);
@@ -197,7 +201,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
     return selections[index];
   };
 
-  const processChoice = (grant: Extract<Grant, { kind: 'choice' }>, source: SourceLabel, refKey: string, scale: Scale): void => {
+  const processChoice = (grant: Extract<Grant, { kind: 'choice' }>, source: SourceLabel, refKey: string, scale: Scale, detail?: string): void => {
     const { options } = grant;
     if (options.pick === 'feat' && options.categories.includes('fighting_style')) offersFightingStyle = true;
 
@@ -219,7 +223,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
       fail('escolha repetida.');
       return;
     }
-    applyPicks(options, picks, grant.id, source, refKey, scale, fail);
+    applyPicks(options, picks, grant.id, source, refKey, scale, fail, detail);
   };
 
   const applyPicks = (
@@ -230,6 +234,8 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
     refKey: string,
     scale: Scale,
     fail: (message: string) => void,
+    /** A opção ou a característica que fez a escolha, para o nome do efeito ("Agonizing Blast"). */
+    detail?: string,
   ): void => {
     const notAllowed = (from: readonly string[] | undefined): string[] => (from ? picks.filter((p) => !from.includes(p)) : []);
     switch (options.pick) {
@@ -360,6 +366,31 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         if (unknown.length) {
           error('unknown_reference', `Magia(s) desconhecida(s): ${unknown.join(', ')}.`, choiceId);
         }
+        return;
+      }
+      case 'known_spell': {
+        const key = boostKey(source, options);
+        const boosted = boostedSpells.get(key) ?? [];
+        for (const spellId of picks) {
+          const spell: Spell | undefined = find(compendium.spells, spellId);
+          if (!spell) {
+            error('unknown_reference', `Magia desconhecida: ${spellId}.`, choiceId);
+            continue;
+          }
+          if (boosted.includes(spellId)) {
+            fail(`${spell.name} já foi escolhida.`);
+            continue;
+          }
+          const problem = knownSpellProblem(spell, options);
+          if (problem !== undefined) {
+            fail(problem);
+            continue;
+          }
+          boosted.push(spellId);
+          knownSpellChecks.push({ spell, classId: options.classId, maxLevel: options.maxLevel, stepIndex, choiceId });
+          effects.push({ effect: { type: 'spell_boost', spell: { spellId }, bonus: options.boost }, source, refKey, detail, classId: classOf(scale) });
+        }
+        boostedSpells.set(key, boosted);
         return;
       }
       case 'option': {
@@ -559,6 +590,14 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
           .filter((sp) => options.grantAs !== undefined || !known.has(sp.id))
           .map((sp) => sp.id);
       }
+      case 'known_spell': {
+        const list = classSpells.get(options.classId);
+        const boosted = boostedSpells.get(boostKey(choice.source, options)) ?? [];
+        return [...(list?.cantrips ?? []), ...(list?.spells ?? [])].filter((id) => {
+          const spell = find(compendium.spells, id);
+          return spell !== undefined && !boosted.includes(id) && knownSpellProblem(spell, options) === undefined;
+        });
+      }
       case 'option': {
         const groupKey = options.group ? `${choice.source.kind}:${choice.source.id}:${options.group}` : undefined;
         const taken = groupKey ? (optionGroups.get(groupKey) ?? []) : [];
@@ -581,6 +620,18 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         severity: 'error',
         code: 'invalid_selection',
         message: `Maestria em ${check.weapon.name} exige proficiência com a arma.`,
+        stepIndex: check.stepIndex,
+        choiceId: check.choiceId,
+      });
+    }
+  }
+  for (const check of knownSpellChecks) {
+    const list = classSpells.get(check.classId);
+    if (![...(list?.cantrips ?? []), ...(list?.spells ?? [])].includes(check.spell.id)) {
+      issues.push({
+        severity: 'error',
+        code: 'invalid_selection',
+        message: `${check.spell.name} não é uma magia conhecida da classe.`,
         stepIndex: check.stepIndex,
         choiceId: check.choiceId,
       });
@@ -628,6 +679,20 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
     unusedSelections,
     levelUp,
   };
+}
+
+type KnownSpellChoice = Extract<ChoiceOptions, { pick: 'known_spell' }>;
+
+/** Chave das magias já reforçadas: a fonte e o reforço (Agonizing Blast duas vezes pede dois truques). */
+const boostKey = (source: SourceLabel, options: KnownSpellChoice): string => `${source.kind}:${source.id}:${JSON.stringify(options.boost)}`;
+
+/** Por que a magia não serve para o reforço (o círculo, o dano ou a jogada de ataque); `undefined` se serve. */
+function knownSpellProblem(spell: Spell, options: KnownSpellChoice): string | undefined {
+  if (spell.level > options.maxLevel) return `${spell.name} é de nível ${spell.level}.`;
+  const damaging = spell.resolution.some((p) => (p.kind === 'attack' || p.kind === 'damage' || p.kind === 'save') && p.damage.length > 0);
+  if (options.requires === 'damage' && !damaging) return `${spell.name} não causa dano.`;
+  if (options.requires === 'attack' && !spell.resolution.some((p) => p.kind === 'attack')) return `${spell.name} não faz jogada de ataque.`;
+  return undefined;
 }
 
 /** Valores neutros para resolver só a estrutura da construção (os atributos não mudam quais seleções são usadas). */

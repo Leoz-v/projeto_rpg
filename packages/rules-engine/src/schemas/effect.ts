@@ -13,6 +13,7 @@ import {
   SenseSchema,
   SizeSchema,
   SkillSchema,
+  SpellSchoolSchema,
   WeaponPropertySchema,
 } from './common';
 import { PredicateSchema } from './predicate';
@@ -875,6 +876,45 @@ const AuraSchema = z
   .refine((a) => a.save !== undefined || (a.conditions === undefined && a.immuneOnSuccess === undefined && a.onSuccess === undefined), { message: 'condições, imunidade e sucesso só com salvaguarda' });
 export type Aura = z.infer<typeof AuraSchema>;
 
+// --- spell_boost (3.48) ------------------------------------------------------
+
+/** O que o reforço muda na magia ao conjurar (nota 0103). */
+export const SpellBoostBonusSchema = z.discriminatedUnion('kind', [
+  /** Soma o modificador do atributo ao dano; `once`: a uma rolagem só (Empowered Evocation). */
+  z.strictObject({ kind: z.literal('damage'), ability: Ability, once: z.literal(true).optional() }),
+  /** Truque: metade do dano no erro do ataque ou no sucesso da salvaguarda (Potent Cantrip). */
+  z.strictObject({ kind: z.literal('half_on_miss') }),
+  /** Cura a mais em cada alvo: `base` mais o círculo do espaço (Disciple of Life). */
+  z.strictObject({ kind: z.literal('healing'), base: z.int().min(0).max(20) }),
+  /** Os dados da cura no máximo (Supreme Healing). */
+  z.strictObject({ kind: z.literal('max_healing') }),
+  /** Quem conjura recupera `base` mais o círculo do espaço (Blessed Healer): uma parte de cura a mais. */
+  z.strictObject({ kind: z.literal('self_heal'), base: z.int().min(0).max(20) }),
+  /** PV temporários de `times` vezes o modificador, se a magia causa dano (Improved Blessed Strikes): uma parte a mais. */
+  z.strictObject({ kind: z.literal('temp_hp'), ability: Ability, times: z.int().min(1).max(5) }),
+  /** Alcance a mais: `feet`, mais `perLevel` vezes o nível da classe que concede (Eldritch Spear). */
+  z
+    .strictObject({ kind: z.literal('range'), feet: FeetSchema.optional(), perLevel: z.int().min(1).max(60).optional() })
+    .refine((r) => r.feet !== undefined || r.perLevel !== undefined, { message: 'feet ou perLevel' }),
+  /** Só um texto no registro da magia (Repelling Blast). */
+  z.strictObject({ kind: z.literal('note'), text: z.string().min(1).max(200) }),
+]);
+export type SpellBoostBonus = z.infer<typeof SpellBoostBonusSchema>;
+
+/** A quais magias o reforço vale: todas as chaves presentes precisam valer. */
+export const SpellBoostFilterSchema = z.strictObject({
+  spellId: IdSchema.optional(),
+  /** A magia é desta classe na ficha: truque ou magia dela ("Cleric cantrip", "Wizard spell"). */
+  classId: IdSchema.optional(),
+  school: SpellSchoolSchema.optional(),
+  cantrip: z.literal(true).optional(),
+  /** Conjurada com um espaço de magia. */
+  slot: z.literal(true).optional(),
+});
+export type SpellBoostFilter = z.infer<typeof SpellBoostFilterSchema>;
+
+const SpellBoostSchema = z.strictObject({ type: z.literal('spell_boost'), spell: SpellBoostFilterSchema, bonus: SpellBoostBonusSchema, ...common });
+
 const EffectUnionSchema = z.discriminatedUnion('type', [
   ...BaseEffectSchema.options,
   FeatureUseSchema,
@@ -892,6 +932,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
   ContactDamageSchema,
   TurnStartRollSchema,
   AuraSchema,
+  SpellBoostSchema,
 ]);
 
 /**
@@ -900,7 +941,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
  * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
  * passava do tamanho que ele escreve, TS7056).
  */
-export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema>;
-export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema>;
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema>;
 export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

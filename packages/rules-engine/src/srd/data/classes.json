@@ -3407,10 +3407,40 @@
                           "feature": {
                             "id": "improved_potent_spellcasting",
                             "name": "Improved Blessed Strikes (Potent Spellcasting)",
-                            "description": "When you cast a Cleric cantrip and deal damage to a creature with it, you can give vitality to yourself or another creature within 60 feet of yourself, granting a number of Temporary Hit Points equal to twice your Wisdom modifier."
+                            "description": "When you cast a Cleric cantrip and deal damage to a creature with it, you can give vitality to yourself or another creature within 60 feet of yourself, granting a number of Temporary Hit Points equal to twice your Wisdom modifier.",
+                            "effects": [
+                              {
+                                "type": "spell_boost",
+                                "spell": {
+                                  "classId": "cleric",
+                                  "cantrip": true
+                                },
+                                "bonus": {
+                                  "kind": "temp_hp",
+                                  "ability": "wis",
+                                  "times": 2
+                                }
+                              }
+                            ]
                           }
                         }
                       ]
+                    }
+                  ],
+                  "grants": [
+                    {
+                      "kind": "effect",
+                      "effect": {
+                        "type": "spell_boost",
+                        "spell": {
+                          "classId": "cleric",
+                          "cantrip": true
+                        },
+                        "bonus": {
+                          "kind": "damage",
+                          "ability": "wis"
+                        }
+                      }
                     }
                   ]
                 }
@@ -3933,10 +3963,39 @@
                           "feature": {
                             "id": "improved_potent_spellcasting",
                             "name": "Improved Elemental Fury (Potent Spellcasting)",
-                            "description": "When you cast a Druid cantrip with a range of 10 feet or greater, the spell's range increases by 300 feet."
+                            "description": "When you cast a Druid cantrip with a range of 10 feet or greater, the spell's range increases by 300 feet.",
+                            "effects": [
+                              {
+                                "type": "spell_boost",
+                                "spell": {
+                                  "classId": "druid",
+                                  "cantrip": true
+                                },
+                                "bonus": {
+                                  "kind": "range",
+                                  "feet": 300
+                                }
+                              }
+                            ]
                           }
                         }
                       ]
+                    }
+                  ],
+                  "grants": [
+                    {
+                      "kind": "effect",
+                      "effect": {
+                        "type": "spell_boost",
+                        "spell": {
+                          "classId": "druid",
+                          "cantrip": true
+                        },
+                        "bonus": {
+                          "kind": "damage",
+                          "ability": "wis"
+                        }
+                      }
                     }
                   ]
                 },
@@ -8444,6 +8503,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_1_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -8624,6 +8698,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_1_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -9046,6 +9135,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_1_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -9223,6 +9327,21 @@
                         "id": "agonizing_blast",
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_2_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
                       }
                     }
                   ],
@@ -9404,6 +9523,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_2_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -9826,6 +9960,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_2_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -10037,6 +10186,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_5_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -10217,6 +10381,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_5_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -10639,6 +10818,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_5_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -10797,6 +10991,21 @@
                         "id": "agonizing_blast",
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_7_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
                       }
                     }
                   ],
@@ -10978,6 +11187,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_7_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -11400,6 +11624,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_7_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -11593,6 +11832,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_9_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -11773,6 +12027,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_9_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -12195,6 +12464,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_9_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -12413,6 +12697,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_12_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -12593,6 +12892,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_12_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -13015,6 +13329,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_12_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -13201,6 +13530,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_15_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -13381,6 +13725,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_15_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -13803,6 +14162,21 @@
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_15_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -14001,6 +14375,21 @@
                         "name": "Agonizing Blast",
                         "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
                       }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_18_agonizing_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "damage",
+                          "ability": "cha"
+                        }
+                      }
                     }
                   ],
                   "prerequisite": {
@@ -14181,6 +14570,21 @@
                         "id": "eldritch_spear",
                         "name": "Eldritch Spear",
                         "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_18_eldritch_spear_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "damage",
+                        "boost": {
+                          "kind": "range",
+                          "perLevel": 30
+                        }
                       }
                     }
                   ],
@@ -14602,6 +15006,21 @@
                         "id": "repelling_blast",
                         "name": "Repelling Blast",
                         "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you. Repeatable: choose a different eligible cantrip each time. Prerequisite: a Warlock cantrip that deals damage (checked by the GM)."
+                      }
+                    },
+                    {
+                      "kind": "choice",
+                      "id": "invocations_18_repelling_blast_spell",
+                      "count": 1,
+                      "options": {
+                        "pick": "known_spell",
+                        "classId": "warlock",
+                        "maxLevel": 0,
+                        "requires": "attack",
+                        "boost": {
+                          "kind": "note",
+                          "text": "no acerto, pode empurrar o alvo Grande ou menor até 10 ft para longe"
+                        }
                       }
                     }
                   ],

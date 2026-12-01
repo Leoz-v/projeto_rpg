@@ -78,6 +78,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     onMiss: z.literal('half').optional(),
     onHitConditions: SpellEffectConditionsSchema,
     conditionsEnd: SpellConditionEndSchema.optional(),
+    /** Somado à primeira rolagem de dano só (Empowered Evocation; nota 0103). */
+    bonusOnce: z.int().min(1).max(30).optional(),
   }),
   z.strictObject({
     label: LabelSchema.optional(),
@@ -92,7 +94,7 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     options: z.array(z.strictObject({ label: LabelSchema, effects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS) })).max(MAX_SPELL_OPTIONS).default([]),
     conditionsEnd: SpellConditionEndSchema.optional(),
   }),
-  z.strictObject({ label: LabelSchema.optional(), kind: z.literal('damage'), damage: SpellEffectDamageSchema, count: SpellEffectCountSchema }),
+  z.strictObject({ label: LabelSchema.optional(), kind: z.literal('damage'), damage: SpellEffectDamageSchema, count: SpellEffectCountSchema, bonusOnce: z.int().min(1).max(30).optional() }),
   z.strictObject({
     label: LabelSchema.optional(),
     kind: z.literal('heal'),

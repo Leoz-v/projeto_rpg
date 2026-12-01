@@ -713,6 +713,28 @@ Só em traço de monstro (nota 0100): uma Emanação de `radius` ft em volta do 
 { "type": "aura", "radius": 10, "on": "passive", "notWhileIncapacitated": true, "effects": [{ "type": "advantage", "target": "attack.all" }, { "type": "advantage", "target": "save.all" }] }
 ```
 
+### 3.48 `spell_boost`
+
+Reforço de uma característica na magia que o personagem conjura (nota 0103). O motor aplica ao conjurar (`applySpellBoosts`, sobre as partes já resolvidas) e registra o que fez nas notas do `spell_cast`.
+
+```json
+{ "type": "spell_boost", "spell": { "classId": "cleric", "cantrip": true }, "bonus": { "kind": "damage", "ability": "wis" } }
+{ "type": "spell_boost", "spell": { "classId": "wizard", "school": "evocation" }, "bonus": { "kind": "damage", "ability": "int", "once": true } }
+{ "type": "spell_boost", "spell": { "slot": true }, "bonus": { "kind": "healing", "base": 2 } }
+```
+
+- `spell`: o filtro; todas as chaves presentes precisam valer. `spellId` (a magia), `classId` (a magia é truque ou magia dessa classe na ficha: "Cleric cantrip", "Wizard spell"), `school`, `cantrip` (truque) e `slot` (conjurada com um espaço de magia; não vale em ritual nem uso gratuito).
+- `bonus.kind`:
+  - `damage`: soma o modificador de `ability` à primeira expressão de dano de cada parte com dano (cada raio do Eldritch Blast). Com `once`, só a uma rolagem: na primeira parte com dano; se ela tem vários raios ou projéteis, só no primeiro (`bonusOnce` na parte). Modificador 0 ou menor não soma.
+  - `half_on_miss`: só truques. O ataque que erra causa metade do dano, e a salvaguarda bem-sucedida também, sem outro efeito (Potent Cantrip).
+  - `healing`: cada alvo de uma cura que restaura PV (não PV temporários nem a cura total) recupera `base` mais o círculo do espaço a mais (Disciple of Life).
+  - `max_healing`: os dados dessa cura no máximo, antes do `healing` (Supreme Healing).
+  - `self_heal`: uma parte de cura a mais, de `base` mais o círculo do espaço, para quem conjura aplicar em si se curou outra criatura (Blessed Healer).
+  - `temp_hp`: numa magia com dano, uma parte de PV temporários de `times` vezes o modificador de `ability`, para você ou uma criatura a até 60 ft (Improved Blessed Strikes).
+  - `range`: alcance a mais, `feet` mais `perLevel` vezes o nível da classe que concede, só em magias de 10 ft ou mais. Vai como nota (Eldritch Spear, Improved Elemental Fury).
+  - `note`: só um texto no registro (Repelling Blast: empurrar fica com a mesa).
+- A escolha `known_spell` (uma magia que o personagem já conhece pela classe, com `requires: "damage"` ou `"attack"`) gera este efeito com o `spellId` escolhido (Agonizing Blast, Repelling Blast, Eldritch Spear).
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.

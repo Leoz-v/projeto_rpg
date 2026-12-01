@@ -1,4 +1,4 @@
-import { applyDamage, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith } from 'rules-engine';
+import { addFlat, applyDamage, applySpellBoosts, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -64,8 +64,14 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     if (slotLevel > castable.level) notes.push(`Conjurada em círculo maior (${slotLevel}º)`);
     castLevel = slotLevel;
   }
-  // Magia estruturada: as partes com os dados no círculo usado e no nível do personagem (truques).
-  const parts = resolveSpellParts(spell, { slotLevel: castLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier });
+  // Magia estruturada: as partes com os dados no círculo usado e no nível do personagem (truques),
+  // com os reforços das características (Agonizing Blast, Disciple of Life; nota 0103).
+  const boosted = applySpellBoosts(spell, resolveSpellParts(spell, { slotLevel: castLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier }), sheet.spellBoosts, {
+    classIds: spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId),
+    slotLevel: typeof using === 'object' ? castLevel : undefined,
+  });
+  const parts = boosted.parts;
+  notes.push(...boosted.notes.map((n) => n.slice(0, 200)));
 
   // Concentração: a magia nova substitui a anterior; a mesma magia de novo mantém.
   if (castable.concentration && character.concentration?.spellId !== spell.id) {
@@ -206,6 +212,10 @@ type CastEntry = Extract<ChatEntry, { kind: 'spell_cast' }>;
 type SpellOf = { entryId: string; part: number };
 type SpellDamage = { dice: string; type: DamageType }[];
 
+/** O dano com o bônus de uma rolagem só (Empowered Evocation num ataque de vários raios; nota 0103) somado ao primeiro tipo. */
+const withBonusOnce = (damage: SpellDamage, bonus: number | undefined): SpellDamage =>
+  bonus === undefined ? damage : damage.map((d, i) => (i === 0 ? { ...d, dice: addFlat(d.dice, bonus) } : d));
+
 /** Nome de uma parte no log: a magia, e a parte quando ela tem nome ("Ice Knife: Explosão"). */
 const partLabel = (entry: CastEntry, part: SpellEffectPart): string => (part.label ? `${entry.spellName}: ${part.label}` : entry.spellName).slice(0, 100);
 
@@ -307,7 +317,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
     return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
   }
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
-  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets });
+  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets, bonusOnce: part.bonusOnce });
   return spellAttacks(ctx, playerId, { user, entry: { ...entry, effect }, part, label, spellOf, damage, targets, declared, link });
 }
 
@@ -393,9 +403,10 @@ function spellAttacks(
   const spent = new Set<string>();
   const ops: PatchOp[] = [];
   const proposals: PatchOp[] = [];
-  for (const target of targets) {
+  for (const [index, target] of targets.entries()) {
     const attackerToken = user.tokenOn(target.mapId);
     const defender = targetOf(ctx, target);
+    const rolled = index === 0 ? withBonusOnce(damage, part.bonusOnce) : damage;
     const around = attackCircumstances(ctx, attackerToken, target, spent, { kind: 'spell', range: part.attackKind });
     for (const id of around.used) spent.add(id);
     // Hex e Hunter's Mark também valem nos ataques de magia (nota 0063).
@@ -406,7 +417,7 @@ function spellAttacks(
       {
         d20: d20.input,
         targetAc: defender.ac,
-        rollDamage: (critical, hit) => ({ groups: [...rollActionDamage(damage, critical, ctx.deps.rng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])], bonus: 0 }),
+        rollDamage: (critical, hit) => ({ groups: [...rollActionDamage(rolled, critical, ctx.deps.rng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])], bonus: 0 }),
         defenses: defender.defenses,
         autoCritical: around.autoCritical.length > 0,
         onMiss: part.onMiss,
@@ -470,14 +481,14 @@ function spellAttacks(
 function directDamage(
   ctx: SessionContext,
   playerId: string,
-  options: { user: SpellUser; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[] },
+  options: { user: SpellUser; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[]; bonusOnce: number | undefined },
 ): PatchOp[] {
   const { user, label, spellOf, damage, targets } = options;
   const base = ctx.entryBase(playerId);
   const proposals: PatchOp[] = [];
-  const results = targets.map((target) => {
+  const results = targets.map((target, index) => {
     const defender = targetOf(ctx, target);
-    const groups = rollActionDamage(damage, false, ctx.deps.rng);
+    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, ctx.deps.rng);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId) {

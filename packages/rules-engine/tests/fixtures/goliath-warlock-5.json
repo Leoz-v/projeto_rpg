@@ -40,6 +40,7 @@
         "classId": "warlock",
         "selections": [
           { "source": { "kind": "class", "id": "warlock" }, "choiceId": "invocations_2", "picks": ["agonizing_blast", "devils_sight"] },
+          { "source": { "kind": "class", "id": "warlock" }, "choiceId": "invocations_2_agonizing_blast_spell", "picks": ["eldritch_blast"] },
           { "source": { "kind": "class", "id": "warlock" }, "choiceId": "prepared_2", "picks": ["expeditious_retreat"] }
         ]
       },

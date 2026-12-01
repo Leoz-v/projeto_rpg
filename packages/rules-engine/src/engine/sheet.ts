@@ -44,6 +44,7 @@ import type {
   DerivedSheet,
   CastableSpell,
   SheetResource,
+  SheetSpellBoost,
   SheetTrigger,
   GrantedSpell,
   InventoryLine,
@@ -1020,6 +1021,20 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       effectsOf('damage_reaction').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       bonusValue,
     ),
+    spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
+      const { bonus } = e.effect;
+      const source = namedSource(e);
+      switch (bonus.kind) {
+        case 'damage':
+          return { spell: e.effect.spell, bonus: { kind: 'damage', value: mod(bonus.ability), once: bonus.once === true }, source };
+        case 'temp_hp':
+          return { spell: e.effect.spell, bonus: { kind: 'temp_hp', amount: bonus.times * mod(bonus.ability) }, source };
+        case 'range':
+          return { spell: e.effect.spell, bonus: { kind: 'range', feet: (bonus.feet ?? 0) + (bonus.perLevel ?? 0) * scaleLevel(e.classId) }, source };
+        default:
+          return { spell: e.effect.spell, bonus, source };
+      }
+    }),
     attunement: { used: attuned, limit: attunementLimit },
     level,
     classes: build.classes,

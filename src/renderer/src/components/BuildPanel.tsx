@@ -65,6 +65,8 @@ function choiceTitle(choice: PendingChoice): string {
       return 'Subclasse';
     case 'spell':
       return options.maxLevel === 0 ? 'Truques' : options.minLevel === options.maxLevel ? `Magias de nível ${options.maxLevel}` : `Magias (até o nível ${options.maxLevel})`;
+    case 'known_spell':
+      return options.maxLevel === 0 ? 'Truque conhecido' : 'Magia conhecida';
     case 'option':
       return humanizeId(choice.choiceId);
   }
