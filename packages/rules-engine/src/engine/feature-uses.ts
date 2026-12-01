@@ -22,6 +22,9 @@ export type ResolvedFeaturePart =
   | PartOf<'regain'>
   | PartOf<'extra_action'>
   | PartOf<'combat_effect'>
+  | PartOf<'hit_die'>
+  | PartOf<'weapon_attack'>
+  | PartOf<'mark_damage'>
   | { kind: 'inspire'; dice: string }
   | {
       kind: 'save';
@@ -55,7 +58,21 @@ export interface SheetFeatureUse {
   forbidHeavyArmor: boolean;
   note?: string | undefined;
   /** Usada a partir de um ataque que acertou (nota 0083). */
-  onHit?: { attacks: 'any' | 'unarmed' | 'monk'; oncePerTurn: boolean; rider?: string | undefined; afterUse?: string | undefined; group?: string | undefined } | undefined;
+  onHit?:
+    | {
+        attacks: 'any' | 'unarmed' | 'monk';
+        oncePerTurn: boolean;
+        rider?: string | undefined;
+        afterUse?: string | undefined;
+        group?: string | undefined;
+        /** Também num ataque que errou (nota 0106). */
+        miss?: true | undefined;
+        /** O alvo do ataque tem a marca desta magia de quem usa. */
+        markedBy?: string | undefined;
+        /** Age num segundo alvo a até `within` ft do alvo do ataque. */
+        secondTarget?: { within: number } | undefined;
+      }
+    | undefined;
   /** O alvo é o marcado com este id, e a marca sai com o uso (nota 0085). */
   marked?: string | undefined;
   parts: ResolvedFeaturePart[];
@@ -151,6 +168,9 @@ export function resolveFeatureUses(uses: readonly Sourced<FeatureUse>[], extensi
               ...(effect.onHit.rider !== undefined ? { rider: effect.onHit.rider } : {}),
               ...(effect.onHit.afterUse !== undefined ? { afterUse: effect.onHit.afterUse } : {}),
               ...(effect.onHit.group !== undefined ? { group: effect.onHit.group } : {}),
+              ...(effect.onHit.miss ? { miss: true as const } : {}),
+              ...(effect.onHit.markedBy !== undefined ? { markedBy: effect.onHit.markedBy } : {}),
+              ...(effect.onHit.secondTarget ? { secondTarget: { within: effect.onHit.secondTarget.within } } : {}),
             },
           }
         : {}),

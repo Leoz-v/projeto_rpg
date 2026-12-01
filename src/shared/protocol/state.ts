@@ -7,7 +7,7 @@ import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, Prop
 import { MapFogSchema, VisionFeetSchema } from './fog';
 
 /** Os efeitos temporários do combate (notas 0042, 0083, 0088 e 0105). */
-export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering']);
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended']);
 export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
 
 /** `SessionState` (docs/network-protocol.md, seção 5). */
@@ -1155,7 +1155,8 @@ export const TimedEffectSchema = z
      * Nota 0105: `studied` (Vantagem no próximo ataque de quem errou contra o alvo; Studied Attacks), `steady`
      * (Vantagem no próximo ataque de quem usou, que é a fonte e o alvo; Steady Aim), `hamstring` (−15 ft),
      * `staggering` (Desvantagem na próxima salvaguarda do alvo) e `sundering` (+5 no próximo ataque de outra
-     * criatura contra o alvo), do Brutal Strike.
+     * criatura contra o alvo), do Brutal Strike. Nota 0106: `defended`, o alvo (quem acertou) tem Desvantagem nos
+     * ataques contra a fonte até o fim do turno (Multiattack Defense).
      */
     kind: TimedEffectKindSchema,
     sourceTokenId: UuidSchema,

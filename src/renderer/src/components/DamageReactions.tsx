@@ -17,9 +17,16 @@ interface Viewer {
   role: Role;
 }
 
-/** As reações da ficha (calculada no processo main) com usos do recurso à mão. */
-function useDamageReactions(characterId: string | undefined, spent: string): SheetDamageReaction[] {
+/** Uma arma corpo a corpo da ficha, para o ataque de revide (Retaliation; nota 0106). */
+interface MeleeWeapon {
+  instanceId: string;
+  name: string;
+}
+
+/** As reações da ficha (calculada no processo main) com usos do recurso à mão, e as armas corpo a corpo. */
+function useDamageReactions(characterId: string | undefined, spent: string): { reactions: SheetDamageReaction[]; melee: MeleeWeapon[] } {
   const [found, setFound] = useState<SheetDamageReaction[]>([]);
+  const [melee, setMelee] = useState<MeleeWeapon[]>([]);
   useEffect(() => {
     let alive = true;
     if (characterId === undefined) return;
@@ -27,6 +34,7 @@ function useDamageReactions(characterId: string | undefined, spent: string): She
       if (!alive || !result.ok) return;
       const sheet = result.value.sheet;
       const spentNow = JSON.parse(spent) as Record<string, number>;
+      setMelee((sheet?.attacks ?? []).filter((a) => a.kind === 'melee').map((a) => ({ instanceId: a.instanceId, name: a.name })));
       setFound(
         (sheet?.damageReactions ?? []).filter((r) => {
           if (r.resourceId === undefined) return true;
@@ -39,17 +47,18 @@ function useDamageReactions(characterId: string | undefined, spent: string): She
       alive = false;
     };
   }, [characterId, spent]);
-  return characterId === undefined ? [] : found;
+  return characterId === undefined ? { reactions: [], melee: [] } : { reactions: found, melee };
 }
 
 export function DamageReactionActions({ proposal, state, viewer }: { proposal: DamageProposal; state: SessionState; viewer: Viewer }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [type, setType] = useState('');
+  const [weapon, setWeapon] = useState('');
   const characterId = state.tokens[proposal.targetTokenId]?.characterId ?? undefined;
   const character = characterId !== undefined ? state.characters[characterId] : undefined;
   const controls = character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
-  const reactions = useDamageReactions(controls ? characterId : undefined, JSON.stringify(character?.resourcesSpent ?? {}));
+  const { reactions, melee } = useDamageReactions(controls ? characterId : undefined, JSON.stringify(character?.resourcesSpent ?? {}));
   if (!character || !controls) return null;
   if (proposal.reaction) return <p className="hint">{proposal.reaction.name} usada neste dano.</p>;
   const source = state.chat.find((e) => e.id === proposal.entryId);
@@ -61,8 +70,9 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   const types = resistibleTypes(proposal.parts);
   const send = (reaction: SheetDamageReaction): void => {
     setBusy(true);
-    const damageType = reaction.reduce.kind === 'resistance' && types.length > 1 ? types.find((t) => t === type) : undefined;
-    void sendIntent({ kind: 'damage.react', data: { proposalId: proposal.id, reactionId: reaction.id, ...(damageType ? { damageType } : {}) } }).then((refused) => {
+    const damageType = reaction.reduce?.kind === 'resistance' && types.length > 1 ? types.find((t) => t === type) : undefined;
+    const instanceId = reaction.strikeBack?.kind === 'attack' ? (melee.find((m) => m.instanceId === weapon) ?? melee[0])?.instanceId : undefined;
+    void sendIntent({ kind: 'damage.react', data: { proposalId: proposal.id, reactionId: reaction.id, ...(damageType ? { damageType } : {}), ...(instanceId !== undefined ? { instanceId } : {}) } }).then((refused) => {
       setBusy(false);
       setError(refused);
     });
@@ -70,7 +80,16 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   return (
     <div className="proposal">
       {used && <p className="hint">{character.name} já usou a Reação nesta rodada.</p>}
-      {usable.some((r) => r.reduce.kind === 'resistance') && types.length > 1 && (
+      {usable.some((r) => r.strikeBack?.kind === 'attack') && melee.length > 1 && (
+        <select aria-label="Arma do revide" value={weapon} onChange={(e) => { setWeapon(e.target.value); }}>
+          {melee.map((m) => (
+            <option key={m.instanceId} value={m.instanceId}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {usable.some((r) => r.reduce?.kind === 'resistance') && types.length > 1 && (
         <select aria-label="Tipo de dano da Resistência" value={type} onChange={(e) => { setType(e.target.value); }}>
           <option value="">Resistência a…</option>
           {types.map((t) => (
@@ -86,7 +105,7 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
           type="button"
           className="secondary small"
           title={r.note}
-          disabled={busy || used || (r.reduce.kind === 'resistance' && types.length > 1 && type === '')}
+          disabled={busy || used || (r.reduce?.kind === 'resistance' && types.length > 1 && type === '')}
           onClick={() => { send(r); }}
         >
           Reação: {r.name}

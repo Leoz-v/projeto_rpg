@@ -120,6 +120,7 @@ export const TIMED_LABEL = {
   hamstring: 'Hamstring Blow −15 ft',
   staggering: 'Staggering Blow',
   sundering: 'Sundering Blow',
+  defended: 'Multiattack Defense',
 } as const;
 
 /** As maestrias das armas, pelo nome do SRD. */

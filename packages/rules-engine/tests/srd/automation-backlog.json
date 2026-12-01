@@ -85,10 +85,6 @@
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
     },
-    "feature:class:fighter/tactical_mind": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:class:fighter/tactical_shift": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -100,18 +96,6 @@
     "feature:class:monk/body_and_mind": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:monk/heightened_focus": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:class:monk/monks_focus#use": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:class:monk/slow_fall": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:class:paladin/aura_expansion": {
       "category": "features",
@@ -265,10 +249,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:warlock/lifedrinker#heal": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:class:warlock/magical_cunning#use": {
       "category": "features",
       "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
@@ -317,13 +297,9 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "feature:feat:boon_of_irresistible_offense/overcome_defenses": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:feat:boon_of_irresistible_offense/overwhelming_strike": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
+      "reason": "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage)."
     },
     "feature:feat:boon_of_spell_recall/free_casting": {
       "category": "features",
@@ -369,14 +345,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:species:goliath/giant_ancestry_trait#use": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:species:goliath/storms_thunder": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:species:halfling/halfling_nimbleness": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
@@ -403,11 +371,7 @@
     },
     "feature:subclass:berserker/mindless_rage#immunity": {
       "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:subclass:berserker/retaliation": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
+      "reason": "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage)."
     },
     "feature:subclass:circle_of_the_land/circle_of_the_land_spells": {
       "category": "structural",
@@ -469,10 +433,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "feature:subclass:hunter/horde_breaker": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
     "feature:subclass:hunter/hunters_lore": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
@@ -480,14 +440,6 @@
     "feature:subclass:hunter/hunters_prey": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:hunter/multiattack_defense": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
-    },
-    "feature:subclass:hunter/superior_hunters_prey": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:life_domain/life_domain_spells": {
       "category": "structural",
@@ -504,10 +456,6 @@
     "feature:subclass:oath_of_devotion/oath_of_devotion_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:oath_of_devotion/smite_of_protection": {
-      "category": "features",
-      "reason": "Ataques no turno: Extra Attack, Action Surge, Two-Weapon Fighting, o Pacto da Lâmina e o que muda um ataque."
     },
     "feature:subclass:thief/fast_hands": {
       "category": "gm",

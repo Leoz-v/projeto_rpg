@@ -222,6 +222,13 @@ const MasterySwapSchema = z.strictObject({ type: z.literal('mastery_swap'), mast
 /** O Ataque Desarmado pode causar um destes tipos no lugar do normal (Empowered Strikes; nota 0105). */
 const UnarmedDamageTypeSchema = z.strictObject({ type: z.literal('unarmed_damage_type'), damageTypes: z.array(DamageTypeSchema).min(1).max(5), ...common });
 
+// --- hit_defense (3.55), ignore_resistance (3.56) -----------------------------
+
+/** Quem acerta você com uma jogada de ataque tem Desvantagem nos outros ataques contra você neste turno (Multiattack Defense; nota 0106). */
+const HitDefenseSchema = z.strictObject({ type: z.literal('hit_defense'), ...common });
+/** O dano destes tipos que você causa com ataques ignora a Resistência do alvo (Overcome Defenses; nota 0106). */
+const IgnoreResistanceSchema = z.strictObject({ type: z.literal('ignore_resistance'), damageTypes: z.array(DamageTypeSchema).min(1).max(13), ...common });
+
 const VisionRangeSchema = z.strictObject({
   type: z.literal('vision_range'),
   range: z.union([FeetSchema, z.literal('unlimited')]),
@@ -577,6 +584,8 @@ export const BaseEffectSchema = z.discriminatedUnion('type', [
   AttackAdvantageSchema,
   MasterySwapSchema,
   UnarmedDamageTypeSchema,
+  HitDefenseSchema,
+  IgnoreResistanceSchema,
 ]);
 export type BaseEffect = z.infer<typeof BaseEffectSchema>;
 
@@ -618,6 +627,12 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
    * início do próximo turno de quem usou (Brutal Strike).
    */
   z.strictObject({ kind: z.literal('combat_effect'), effect: z.enum(['steady', 'hamstring', 'staggering', 'sundering']) }),
+  /** Quem usa gasta o maior Dado de Vida disponível e recupera o rolado mais CON, no mínimo 1 (Lifedrinker; nota 0106). */
+  z.strictObject({ kind: z.literal('hit_die') }),
+  /** Outro ataque com a mesma arma do ataque de origem, contra o segundo alvo, que não conta na ação Attack (Horde Breaker). */
+  z.strictObject({ kind: z.literal('weapon_attack') }),
+  /** O dano extra da marca desta magia (o do alvo do ataque) no segundo alvo, como proposta (Superior Hunter's Prey). */
+  z.strictObject({ kind: z.literal('mark_damage'), spellId: IdSchema }),
   /** Recupera todos os usos de outro recurso (Uncanny Metabolism). */
   z.strictObject({ kind: z.literal('regain'), resource: IdSchema }),
   /**
@@ -703,6 +718,12 @@ const FeatureUseSchema = z.strictObject({
       rider: IdSchema.optional(),
       afterUse: IdSchema.optional(),
       group: IdSchema.optional(),
+      /** Também num ataque que errou (Horde Breaker; nota 0106). */
+      miss: z.literal(true).optional(),
+      /** Só se o alvo do ataque tem a marca desta magia de quem usa (Superior Hunter's Prey). */
+      markedBy: IdSchema.optional(),
+      /** Age num segundo alvo, outra criatura a até `within` ft do alvo do ataque (Horde Breaker, Superior Hunter's Prey). */
+      secondTarget: z.strictObject({ within: FeetSchema.positive() }).optional(),
     })
     .optional(),
   /** O alvo é o que a parte `mark` deste id marcou, e a marca sai com o uso (encerrar o Quivering Palm; nota 0085). */
@@ -778,17 +799,32 @@ const DamageReactionSchema = z.strictObject({
   id: IdSchema,
   name: z.string().min(1).max(100),
   trigger: z.enum(['attack_hit', 'damage']),
-  reduce: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('halve') }),
-    z.strictObject({ kind: z.literal('roll'), dice: DiceSchema, bonus: z.array(BonusValueSchema).default([]) }),
-    z.strictObject({ kind: z.literal('resistance') }),
-  ]),
+  reduce: z
+    .discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('halve') }),
+      z.strictObject({ kind: z.literal('roll'), dice: DiceSchema, bonus: z.array(BonusValueSchema).default([]) }),
+      z.strictObject({ kind: z.literal('resistance') }),
+      /** Reduz a soma dos `bonus` (Slow Fall: 5 por nível; nota 0106). */
+      z.strictObject({ kind: z.literal('flat'), bonus: z.array(BonusValueSchema).min(1) }),
+    ])
+    .optional(),
+  /**
+   * Revida em quem causou o dano, a até `within` ft (nota 0106): `damage` rola
+   * o dano nele, como proposta (Storm's Thunder); `attack` faz um ataque
+   * corpo a corpo com a arma escolhida (Retaliation).
+   */
+  strikeBack: z
+    .discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('damage'), dice: DiceSchema, damageType: DamageTypeSchema, within: FeetSchema.positive() }),
+      z.strictObject({ kind: z.literal('attack'), within: FeetSchema.positive() }),
+    ])
+    .optional(),
   damageTypes: z.array(DamageTypeSchema).min(1).optional(),
   /** Gasta um uso deste recurso, além da Reação. */
   resource: IdSchema.optional(),
   /** `note` (de `common`): o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks). */
   ...common,
-});
+}).refine((r) => r.reduce !== undefined || r.strikeBack !== undefined, { message: 'reduce ou strikeBack' });
 export type DamageReaction = z.infer<typeof DamageReactionSchema>;
 
 /**

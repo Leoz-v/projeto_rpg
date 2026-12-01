@@ -277,7 +277,20 @@
             "feature": {
               "id": "tactical_mind",
               "name": "Tactical Mind",
-              "description": "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended."
+              "description": "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended.",
+              "effects": [
+                {
+                  "type": "self_inspiration",
+                  "id": "tactical_mind",
+                  "name": "Tactical Mind",
+                  "resource": "second_wind",
+                  "dice": "1d10",
+                  "rolls": [
+                    "check"
+                  ],
+                  "keepOnFailure": true
+                }
+              ]
             }
           }
         ]
@@ -4580,6 +4593,38 @@
                       "text": "Dois Ataques Desarmados"
                     }
                   ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "patient_defense",
+                  "name": "Patient Defense",
+                  "action": "Ação Bônus",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Disengage e Dodge"
+                    }
+                  ],
+                  "note": "Sem gastar Focus, só o Disengage."
+                },
+                {
+                  "type": "feature_use",
+                  "id": "step_of_the_wind",
+                  "name": "Step of the Wind",
+                  "action": "Ação Bônus",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Disengage e Dash, com a distância de salto dobrada no turno"
+                    }
+                  ],
+                  "note": "Sem gastar Focus, só o Dash."
                 }
               ]
             }
@@ -4806,7 +4851,27 @@
             "feature": {
               "id": "slow_fall",
               "name": "Slow Fall",
-              "description": "You can take a Reaction when you fall to reduce any damage you take from the fall by an amount equal to five times your Monk level."
+              "description": "You can take a Reaction when you fall to reduce any damage you take from the fall by an amount equal to five times your Monk level.",
+              "effects": [
+                {
+                  "type": "damage_reaction",
+                  "id": "slow_fall",
+                  "name": "Slow Fall",
+                  "trigger": "damage",
+                  "damageTypes": [
+                    "bludgeoning"
+                  ],
+                  "reduce": {
+                    "kind": "flat",
+                    "bonus": [
+                      {
+                        "perLevel": 5
+                      }
+                    ]
+                  },
+                  "note": "Só no dano de uma queda."
+                }
+              ]
             }
           }
         ]
@@ -4977,7 +5042,84 @@
             "feature": {
               "id": "heightened_focus",
               "name": "Heightened Focus",
-              "description": "Flurry of Blows: you can expend 1 Focus Point to make three Unarmed Strikes instead of two. Patient Defense: when you expend a Focus Point to use it, you gain Temporary Hit Points equal to two rolls of your Martial Arts die. Step of the Wind: when you expend a Focus Point to use it, you can move a willing Large or smaller creature within 5 feet of yourself with you until the end of your turn, without provoking Opportunity Attacks."
+              "description": "Flurry of Blows: you can expend 1 Focus Point to make three Unarmed Strikes instead of two. Patient Defense: when you expend a Focus Point to use it, you gain Temporary Hit Points equal to two rolls of your Martial Arts die. Step of the Wind: when you expend a Focus Point to use it, you can move a willing Large or smaller creature within 5 feet of yourself with you until the end of your turn, without provoking Opportunity Attacks.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "flurry_of_blows",
+                  "name": "Flurry of Blows",
+                  "action": "Ação Bônus",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Três Ataques Desarmados"
+                    }
+                  ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "patient_defense",
+                  "name": "Patient Defense",
+                  "action": "Ação Bônus",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Disengage e Dodge"
+                    },
+                    {
+                      "kind": "heal",
+                      "dice": {
+                        "byLevel": [
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d8",
+                          "2d10",
+                          "2d10",
+                          "2d10",
+                          "2d10",
+                          "2d10",
+                          "2d10",
+                          "2d12",
+                          "2d12",
+                          "2d12",
+                          "2d12"
+                        ]
+                      },
+                      "temporary": true
+                    }
+                  ],
+                  "note": "Sem gastar Focus, só o Disengage (sem os PV temporários)."
+                },
+                {
+                  "type": "feature_use",
+                  "id": "step_of_the_wind",
+                  "name": "Step of the Wind",
+                  "action": "Ação Bônus",
+                  "cost": {
+                    "resource": "focus_points"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Disengage e Dash, com a distância de salto dobrada no turno; pode levar uma criatura voluntária Grande ou menor a até 5 ft"
+                    }
+                  ],
+                  "note": "Sem gastar Focus, só o Dash."
+                }
+              ]
             }
           },
           {
@@ -9091,8 +9233,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -9943,8 +10097,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -10828,8 +10994,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -11661,8 +11839,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -12528,8 +12718,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -13420,8 +13622,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -14280,8 +14494,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -15152,8 +15378,20 @@
                               "radiant"
                             ],
                             "oncePerTurn": true,
-                            "note": "O Dado de Vida para recuperar PV fica com a mesa.",
                             "pactWeapon": true
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "lifedrinker_heal",
+                            "name": "Lifedrinker (Dado de Vida)",
+                            "onHit": {
+                              "rider": "lifedrinker"
+                            },
+                            "parts": [
+                              {
+                                "kind": "hit_die"
+                              }
+                            ]
                           }
                         ]
                       }

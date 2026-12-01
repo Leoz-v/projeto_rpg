@@ -1,4 +1,4 @@
-import { type Ability, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
 import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -175,6 +175,9 @@ export function attackCircumstances(
         // Steady Aim: o próximo ataque de quem usou, contra qualquer alvo.
         result.advantage.push('Steady Aim');
         result.used.add(effect.id);
+      } else if (effect.kind === 'defended' && effect.sourceTokenId === target.id && effect.targetTokenId === attackerToken.id) {
+        // Multiattack Defense: quem acertou o alvo neste turno ataca de novo com Desvantagem (nota 0106); não se gasta.
+        result.disadvantage.push('Multiattack Defense');
       } else if (effect.kind === 'sundering' && effect.targetTokenId === target.id && effect.sourceTokenId !== attackerToken.id) {
         // Sundering Blow: o próximo ataque de outra criatura contra o alvo ganha +5.
         result.bonus.push({ label: `Sundering Blow (${source})`, value: SUNDERING_BONUS });
@@ -290,15 +293,20 @@ const SUNDERING_BONUS = 5;
  * (Grappler). Sem saber quem agarrou, lembrete. `studied`: ele tem o Studied
  * Attacks (o erro deixa a Vantagem no próximo).
  */
+/** O alvo tem o efeito da magia `spellId` conjurada pelo personagem (a marca do Hunter's Mark; notas 0105 e 0106). */
+export function hasMark(ctx: SessionContext, characterId: string, target: Token, spellId: string): boolean {
+  const marks = target.characterId !== null ? (ctx.current.characters[target.characterId]?.adjustments ?? []) : target.spellEffects;
+  return marks.some((m) => m.spell?.spellId === spellId && sameCaster(m.spell, { characterId, spellId }));
+}
+
 function attackAdvantages(ctx: SessionContext, characterId: string, sheet: DerivedSheet, attackerToken: Token | undefined, target: Token): { advantage: string[]; reminders: string[]; studied: boolean } {
   const advantage: string[] = [];
   const reminders: string[] = [];
-  const marks = target.characterId !== null ? (ctx.current.characters[target.characterId]?.adjustments ?? []) : target.spellEffects;
   const conditions = target.characterId !== null ? (ctx.current.characters[target.characterId]?.conditions.active ?? []) : target.conditions.active;
   for (const a of sheet.attackAdvantages) {
     const { against } = a;
     if ('markedBy' in against) {
-      if (marks.some((m) => m.spell?.spellId === against.markedBy && sameCaster(m.spell, { characterId, spellId: against.markedBy }))) advantage.push(a.name);
+      if (hasMark(ctx, characterId, target, against.markedBy)) advantage.push(a.name);
     } else if ('grappledByYou' in against) {
       const grappled = conditions.find((c) => c.condition === 'grappled');
       if (!grappled) continue;
@@ -307,6 +315,20 @@ function attackAdvantages(ctx: SessionContext, characterId: string, sheet: Deriv
     }
   }
   return { advantage, reminders, studied: sheet.attackAdvantages.some((a) => 'missed' in a.against) };
+}
+
+/** A nota do Overcome Defenses: as Resistências ignoradas nos tipos do dano do ataque (nota 0106). */
+function ignoredNote(ignored: readonly DamageType[], dealt: readonly DamageType[], targetName: string): string[] {
+  const types = ignored.filter((t) => dealt.includes(t));
+  return types.length > 0 ? [`Ignora a Resistência de ${targetName} (${types.map((t) => DAMAGE_NAME[t]).join(', ')})`] : [];
+}
+
+/** O efeito do Multiattack Defense no alvo que foi acertado, até o fim do turno da vez (nota 0106). */
+function hitDefenseEffect(ctx: SessionContext, combat: Combat, attackerToken: Token, target: Token): TimedEffect | undefined {
+  const character = target.characterId !== null ? ctx.current.characters[target.characterId] : undefined;
+  const turnTokenId = combat.combatants[combat.turn]?.tokenId;
+  if (!character || turnTokenId === undefined || attackerToken.id === target.id || ctx.deps.characterSheet(character)?.hitDefense !== true) return undefined;
+  return { id: ctx.deps.newId(), kind: 'defended', sourceTokenId: target.id, targetTokenId: attackerToken.id, until: { at: 'turn_end', tokenId: turnTokenId, round: combat.round } };
 }
 
 /** Studied Attacks (nota 0105): o efeito do combate até o fim do próximo turno de quem atacou, ou a nota para a mesa fora dele. */
@@ -354,6 +376,8 @@ export function makeAttack(
   let weapon: { ref: { characterId: string; instanceId: string }; swapped?: string; mastery: (hit: boolean, damaged: boolean) => ReturnType<typeof masteryOutcome> | undefined } | undefined;
   /** O dano extra que abre mão da Vantagem (Brutal Strike; nota 0105). */
   const forgo: string[] = [];
+  /** Os tipos do dano do personagem que ignoram a Resistência do alvo (Overcome Defenses; nota 0106). */
+  let ignoreResistance: readonly DamageType[] = [];
   /** A Vantagem do personagem contra o alvo (Precise Hunter, Grappler) e se ele tem o Studied Attacks (nota 0105). */
   let advantageAgainst: ((target: Token) => ReturnType<typeof attackAdvantages>) | undefined;
 
@@ -395,6 +419,7 @@ export function makeAttack(
       }
       forgo.push(rider.name);
     }
+    ignoreResistance = sheet.ignoreResistance;
     const own = attackerToken;
     advantageAgainst = (token) => attackAdvantages(ctx, character.id, sheet, own, token);
     const abilityModifier = sheet.abilities[attack.ability].modifier;
@@ -448,7 +473,12 @@ export function makeAttack(
     label = action.name;
     rollDamage = (critical) => ({ groups: rollActionDamage(action.damage, critical, ctx.deps.rng), bonus: 0 });
   }
-  const defender = targetOf(ctx, target);
+  const targetDefenses = targetOf(ctx, target);
+  const ignored = targetDefenses.defenses.resistances.filter((r) => ignoreResistance.includes(r.damageType));
+  const defender =
+    ignored.length > 0
+      ? { ...targetDefenses, defenses: { ...targetDefenses.defenses, resistances: targetDefenses.defenses.resistances.filter((r) => !ignoreResistance.includes(r.damageType)) } }
+      : targetDefenses;
   const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
   const used = around.used;
   // Dano extra de quem conjurou contra este alvo (Hex, Hunter's Mark; nota 0063).
@@ -546,6 +576,12 @@ export function makeAttack(
     effects = [...effects.filter((e) => !(e.kind === 'studied' && e.sourceTokenId === effect.sourceTokenId && e.targetTokenId === target.id)), effect];
     started.push(effect);
   }
+  // Multiattack Defense: quem acertou tem Desvantagem nos outros ataques contra o alvo neste turno (nota 0106).
+  const defended = result.hit && combat && attackerToken ? hitDefenseEffect(ctx, combat, attackerToken, target) : undefined;
+  if (defended && !effects.some((e) => e.kind === 'defended' && e.sourceTokenId === target.id && e.targetTokenId === defended.targetTokenId)) {
+    effects = [...effects, defended];
+    started.push(defended);
+  }
   const imposed = onHit && result.hit ? imposeFromAction(ctx, playerId, onHit.imposes, onHit.actor, target, `${label} (${attackerName})`) : { ops: [], notes: [] };
   const entryId = ctx.deps.newId();
   // Os traços do alvo atingido: o dano em quem acerta (Corrosive Form; nota 0094).
@@ -590,6 +626,7 @@ export function makeAttack(
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,
       ...(weapon?.swapped !== undefined ? [weapon.swapped] : []),
+      ...ignoredNote(ignored.map((r) => r.damageType), result.damage?.groups.map((g) => g.type) ?? [], target.name),
       ...(studied?.note !== undefined ? [studied.note] : []),
       ...imposed.notes.map((n) => `No acerto: ${n}`),
       ...sneakWarning,

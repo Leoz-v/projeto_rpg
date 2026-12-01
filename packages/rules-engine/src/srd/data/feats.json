@@ -637,7 +637,17 @@
         "feature": {
           "id": "overcome_defenses",
           "name": "Overcome Defenses",
-          "description": "The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance."
+          "description": "The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.",
+          "effects": [
+            {
+              "type": "ignore_resistance",
+              "damageTypes": [
+                "bludgeoning",
+                "piercing",
+                "slashing"
+              ]
+            }
+          ]
         }
       },
       {

@@ -428,7 +428,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Uso ao cair a 0 PV (nota 0089): com `featureId`, usa essa opção; sem, não usa. */
   z.strictObject({ kind: z.literal('zero_hp.resolve'), data: z.strictObject({ pendingId: UuidSchema, featureId: IdSchema.optional() }) }),
   /** Reação ao sofrer dano numa proposta (nota 0088): `damageType` escolhe o tipo da Resistência quando há mais de um. */
-  z.strictObject({ kind: z.literal('damage.react'), data: z.strictObject({ proposalId: UuidSchema, reactionId: IdSchema, damageType: DamageTypeSchema.optional() }) }),
+  /** `instanceId`: a arma do ataque de revide (Retaliation; nota 0106). */
+  z.strictObject({ kind: z.literal('damage.react'), data: z.strictObject({ proposalId: UuidSchema, reactionId: IdSchema, damageType: DamageTypeSchema.optional(), instanceId: InstanceIdSchema.optional() }) }),
   z.strictObject({
     kind: z.literal('hp.change'),
     data: z.strictObject({

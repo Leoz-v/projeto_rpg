@@ -360,6 +360,10 @@ export interface DerivedSheet {
   attackAdvantages: SheetAttackAdvantage[];
   /** As maestrias que podem trocar a da arma num ataque (Tactical Master; nota 0105). */
   masterySwap: WeaponMastery[];
+  /** Quem acerta o personagem tem Desvantagem nos outros ataques contra ele no turno (Multiattack Defense; nota 0106). */
+  hitDefense: boolean;
+  /** Os tipos de dano dos ataques do personagem que ignoram a Resistência do alvo (Overcome Defenses; nota 0106). */
+  ignoreResistance: DamageType[];
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];

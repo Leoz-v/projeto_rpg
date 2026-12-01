@@ -18,7 +18,7 @@ export function timedEffectLabels(token: Token, state: Pick<SessionState, 'comba
   return (state.combat?.effects ?? [])
     .filter((e) => e.targetTokenId === token.id)
     .map((e) => {
-      if (e.kind === 'vex' || e.kind === 'studied') return `${TIMED_LABEL[e.kind]} (${state.tokens[e.sourceTokenId]?.name ?? '?'})`;
+      if (e.kind === 'vex' || e.kind === 'studied' || e.kind === 'defended') return `${TIMED_LABEL[e.kind]} (${state.tokens[e.sourceTokenId]?.name ?? '?'})`;
       if (e.kind === 'resistance') return `Resistência a ${e.damageType ? DAMAGE_LABEL[e.damageType] : 'dano'}`;
       return TIMED_LABEL[e.kind];
     });

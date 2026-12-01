@@ -245,10 +245,12 @@ export function StrikeFeatureActions({ entry, state, viewer }: { entry: Extract<
   /** O nome de cada dano extra do ataque, pelo id (o `rider` da característica). */
   const [riders, setRiders] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  /** O segundo alvo (Horde Breaker, Superior Hunter's Prey; nota 0106). */
+  const [second, setSecond] = useState('');
   const characterId = entry.weapon?.characterId;
   const character = characterId !== undefined ? state.characters[characterId] : undefined;
   const recent = state.chat.slice(-RECENT_ENTRIES).some((e) => e.id === entry.id);
-  const open = entry.hit && recent && character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
+  const open = recent && character !== undefined && (viewer.role === 'gm' || character.ownerId === viewer.playerId);
   const spent = JSON.stringify(character?.resourcesSpent ?? {});
   useEffect(() => {
     let alive = true;
@@ -273,22 +275,38 @@ export function StrikeFeatureActions({ entry, state, viewer }: { entry: Extract<
   const shown = uses.filter((u) => {
     const onHit = u.onHit;
     if (!onHit || usedGroups.has(groupOf(u))) return false;
+    if (!entry.hit && onHit.miss !== true) return false;
     if (onHit.attacks === 'unarmed' && !unarmed) return false;
     const rider = onHit.rider !== undefined ? riders[onHit.rider] : undefined;
     return onHit.rider === undefined || (rider !== undefined && sources.has(rider));
   });
   if (shown.length === 0) return null;
+  const original = state.tokens[entry.targetTokenId];
+  const others = Object.values(state.tokens).filter((t) => t.id !== entry.targetTokenId && t.mapId === original?.mapId && !t.dead);
+  const needsSecond = shown.some((u) => u.onHit?.secondTarget !== undefined);
   return (
     <li className="entry">
       <div className="proposal">
+        {needsSecond && (
+          <select aria-label="Outra criatura" value={second} onChange={(e) => { setSecond(e.target.value); }}>
+            <option value="">Outra criatura…</option>
+            {others.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        )}
         {shown.map((u) => (
           <button
             key={u.id}
             type="button"
             className="small"
             title={u.note}
+            disabled={u.onHit?.secondTarget !== undefined && second === ''}
             onClick={() => {
-              void sendIntent({ kind: 'feature.use', data: { characterId: character.id, featureId: u.id, entryId: entry.id } }).then(setError);
+              const targetTokenId = u.onHit?.secondTarget !== undefined && second !== '' ? second : undefined;
+              void sendIntent({ kind: 'feature.use', data: { characterId: character.id, featureId: u.id, entryId: entry.id, ...(targetTokenId !== undefined ? { targetTokenId } : {}) } }).then(setError);
             }}
           >
             {u.name}
