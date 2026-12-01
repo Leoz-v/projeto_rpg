@@ -593,7 +593,7 @@ describe('WorldLab ImportedModelScalePolicy & multi-tile footprints', () => {
     ...overrides,
   });
 
-  it('auto-fits tiny BOUNDS_MIN 2x2 nature trees to true WorldLab D&D scale (~3m canopy, ~5.9m height)', () => {
+  it('auto-fits tiny BOUNDS_MIN 2x2 nature trees uniformly to preserve native proportions (~3m canopy, ~5m height)', () => {
     const evergreen = makeEntry({
       key: 'nature.arctic.evergreen',
       pack: 'nature',
@@ -606,17 +606,19 @@ describe('WorldLab ImportedModelScalePolicy & multi-tile footprints', () => {
     expect(classifySceneryKind(evergreen)).toBe('TREE');
     const scales = computeModelBaseScales(evergreen, { x: 0.26, y: 0.45, z: 0.27 }, 'auto_dnd');
     expect(scales.mode).toBe('auto_fit');
+    expect(scales.x).toBeCloseTo(scales.y, 6);
+    expect(scales.y).toBeCloseTo(scales.z, 6);
 
     const worldWidthM = 0.26 * scales.x;
     const worldHeightM = 0.45 * scales.y;
     const worldDepthM = 0.27 * scales.z;
-    // 2x2 tiles * 1.5 m/tile = 3.0 m canopy width, height = (3.6 + 0.35) * 1.5 = 5.925 m
+    // 2x2 tiles * 1.5 m/tile = 3.0 m canopy depth; height scales uniformly to 3.0 * (0.45 / 0.27) = 5.0 m
     expect(worldWidthM).toBeGreaterThan(2.8);
     expect(worldDepthM).toBeCloseTo(3.0, 1);
-    expect(worldHeightM).toBeCloseTo(5.925, 1);
+    expect(worldHeightM).toBeCloseTo(5.0, 1);
   });
 
-  it('auto-fits legacy promoted ChunkWorld 3x3 boulders to ~2.64 tiles (~3.96m) wide', () => {
+  it('auto-fits legacy promoted ChunkWorld 3x3 boulders uniformly without squishing vertically', () => {
     const boulder = makeEntry({
       key: 'chunkworld.arctic_3x3_boulder',
       pack: 'chunkworld',
@@ -629,9 +631,85 @@ describe('WorldLab ImportedModelScalePolicy & multi-tile footprints', () => {
     expect(classifySceneryKind(boulder)).toBe('ROCK');
     const scales = computeModelBaseScales(boulder, { x: 0.38, y: 0.22, z: 0.38 }, 'auto_dnd');
     expect(scales.mode).toBe('auto_fit');
-    // Rock ref width for 3x3 = min(3*0.88, max(0.58, 3-0.12)) = 2.64 tiles * 1.5 m = 3.96 m
-    expect(0.38 * scales.x).toBeCloseTo(3.96, 1);
-    expect(0.22 * scales.y).toBeGreaterThan(1.5);
+    expect(scales.x).toBeCloseTo(scales.y, 6);
+    expect(scales.y).toBeCloseTo(scales.z, 6);
+    // Bounded by 3x3 rock height (1.25 tiles * 1.5 m = 1.875 m) while keeping native 0.38:0.22 proportion
+    expect(0.22 * scales.y).toBeCloseTo(1.875, 2);
+    expect(0.38 * scales.x).toBeCloseTo(1.875 * (0.38 / 0.22), 2);
+  });
+
+  it('never squishes or stretches auto-fitted GLB props, trees, or architecture non-uniformly', () => {
+    const cases: readonly {
+      entry: WorldLabAssetEntry;
+      bounds: { x: number; y: number; z: number };
+      expectedKind: ReturnType<typeof classifySceneryKind>;
+    }[] = [
+      {
+        // Tall narrow chair previously had sy < sx/sz and got squished >2x vertically
+        entry: makeEntry({ key: 'mothprops.chair', pack: 'mothprops', name: 'chair', category: 'prop' }),
+        bounds: { x: 0.498, y: 1.044, z: 0.498 },
+        expectedKind: 'FURNITURE',
+      },
+      {
+        // Tall generic prop previously got squished vertically
+        entry: makeEntry({
+          key: 'mothprops.standingcoffin',
+          pack: 'mothprops',
+          name: 'standingcoffin',
+          category: 'prop',
+        }),
+        bounds: { x: 0.975, y: 2.05, z: 0.462 },
+        expectedKind: 'GENERIC',
+      },
+      {
+        // Stout tree previously had independent sy and got stretched >2x taller
+        entry: makeEntry({ key: 'mothprops.tree', pack: 'mothprops', name: 'tree', category: 'nature' }),
+        bounds: { x: 1.41, y: 1.836, z: 1.41 },
+        expectedKind: 'TREE',
+      },
+      {
+        // Uncalibrated architecture previously scaled X, Y, Z independently
+        entry: makeEntry({
+          key: 'external.wall_corner',
+          pack: 'external',
+          name: 'Wall Corner',
+          category: 'architecture',
+        }),
+        bounds: { x: 1.07, y: 1.34, z: 1.05 },
+        expectedKind: 'WALL',
+      },
+      {
+        // Steep roof previously got crushed flat to 0.6 tiles tall
+        entry: makeEntry({
+          key: 'external.steep_roof',
+          pack: 'external',
+          name: 'Steep Roof',
+          category: 'architecture',
+        }),
+        bounds: { x: 2.0, y: 2.0, z: 2.0 },
+        expectedKind: 'ROOF',
+      },
+      {
+        // Column previously scaled X/Z independently from Y
+        entry: makeEntry({
+          key: 'external.stone_pillar',
+          pack: 'external',
+          name: 'Stone Pillar',
+          category: 'architecture',
+        }),
+        bounds: { x: 0.8, y: 2.0, z: 0.8 },
+        expectedKind: 'COLUMN',
+      },
+    ];
+
+    for (const c of cases) {
+      expect(classifySceneryKind(c.entry)).toBe(c.expectedKind);
+      const scales = computeModelBaseScales(c.entry, c.bounds, 'auto_dnd');
+      expect(scales.mode).toBe('auto_fit');
+      expect(scales.x).toBeGreaterThan(0);
+      expect(scales.x).toBeCloseTo(scales.y, 6);
+      expect(scales.y).toBeCloseTo(scales.z, 6);
+    }
   });
 
   it('preserves exact AUTHORED multi-tile dimensions (4x4 greyvein, 2x1 alderwatch, 1x2 rustic bed)', () => {

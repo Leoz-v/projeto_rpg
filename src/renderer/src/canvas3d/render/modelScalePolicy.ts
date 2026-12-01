@@ -233,17 +233,17 @@ function sceneryReference(kind: SceneryKind, w: number, l: number): ReferenceDim
     case 'GROUND_DETAIL':
       return { width: Math.min(w, 0.6), height: 0.35, length: Math.min(l, 0.6) };
     case 'WALL':
-      return { width: Math.min(w, 0.22), height: kit, length: Math.max(0.9, l) };
+      return { width: Math.max(w, 0.9), height: kit, length: Math.max(l, 0.9) };
     case 'ROOF':
-      return { width: Math.max(w, 1), height: 0.6, length: Math.max(l, 1) };
+      return { width: Math.max(w, 1), height: Math.max(0.6, Math.min(w, l)), length: Math.max(l, 1) };
     case 'ENTRANCE':
     case 'DOOR':
     case 'WINDOW':
-      return { width: Math.max(w, 0.9), height: kit, length: Math.max(l, 0.15) };
+      return { width: Math.max(w, 0.9), height: kit, length: Math.max(l, 0.9) };
     case 'COLUMN':
       return { width: Math.min(w, 0.45), height: kit, length: Math.min(l, 0.45) };
     case 'BEAM':
-      return { width: Math.max(w, 0.9), height: 0.2, length: Math.min(l, 0.25) };
+      return { width: Math.max(w, 0.9), height: 0.25, length: Math.max(l, 0.9) };
     case 'FURNITURE':
       return { width: Math.min(w, 0.88), height: 0.85, length: Math.min(l, 0.88) };
     case 'GENERIC':
@@ -254,34 +254,6 @@ function sceneryReference(kind: SceneryKind, w: number, l: number): ReferenceDim
         length: Math.min(l, 0.88),
       };
   }
-}
-
-function effectiveReference(
-  kind: SceneryKind,
-  w: number,
-  l: number,
-  dWidth: number,
-  dLength: number
-): ReferenceDims {
-  const ref = sceneryReference(kind, w, l);
-  let x = ref.width;
-  const y = ref.height;
-  let z = ref.length;
-
-  const isEdgeModule =
-    kind === 'WALL' || kind === 'DOOR' || kind === 'WINDOW' || kind === 'ENTRANCE' || kind === 'BEAM';
-  if (isEdgeModule && dWidth > 1e-5 && dLength > 1e-5) {
-    const xThin = dWidth <= dLength * 0.6;
-    const zThin = dLength <= dWidth * 0.6;
-    if (xThin) {
-      x = Math.min(w, 0.22);
-      z = l;
-    } else if (zThin) {
-      x = w;
-      z = Math.min(l, 0.22);
-    }
-  }
-  return { width: x, height: y, length: z };
 }
 
 function fitWithin(
@@ -363,36 +335,22 @@ export function computeModelBaseScales(
 
   const w = Math.max(1, entry.nominalWidthTiles);
   const l = Math.max(1, entry.nominalLengthTiles);
-  const target = effectiveReference(kind, w, l, dWidth, dLength);
+  const target = sceneryReference(kind, w, l);
 
   // Allow up to 80x for ultra-small cm/mm external exports (e.g. 0.02m poly-pizza assets),
   // matching WorldLab's [0.04, 24] range identically for all standard WorldLab meshes.
-  let sx = clamp(target.width / Math.max(1e-5, dWidth), 0.02, 80);
-  let sy = clamp(target.height / Math.max(1e-5, dHeight), 0.02, 80);
-  let sz = clamp(target.length / Math.max(1e-5, dLength), 0.02, 80);
+  const sx = clamp(target.width / Math.max(1e-5, dWidth), 0.02, 80);
+  const sy = clamp(target.height / Math.max(1e-5, dHeight), 0.02, 80);
+  const sz = clamp(target.length / Math.max(1e-5, dLength), 0.02, 80);
 
-  const isArchitecture =
-    kind === 'WALL' ||
-    kind === 'ROOF' ||
-    kind === 'ENTRANCE' ||
-    kind === 'DOOR' ||
-    kind === 'WINDOW' ||
-    kind === 'COLUMN' ||
-    kind === 'BEAM';
-
-  if (!isArchitecture) {
-    const proportional = Math.min(sx, sz);
-    sx = proportional;
-    sz = proportional;
-    if (kind !== 'TREE' && kind !== 'SHRUB') {
-      sy = Math.min(sy, proportional);
-    }
-  }
+  // Always scale uniformly so auto-fitted GLB models preserve their native 3D proportions
+  // instead of being squished vertically or stretched taller when editor scale is 1x1x1.
+  const uniform = Math.min(sx, sy, sz);
 
   return {
-    x: authored * sx,
-    y: authored * sy,
-    z: authored * sz,
+    x: authored * uniform,
+    y: authored * uniform,
+    z: authored * uniform,
     mode: 'auto_fit',
     kind,
   };
