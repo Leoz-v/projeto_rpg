@@ -283,6 +283,13 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         const outside = picks.filter((p) => !from.includes(p));
         if (outside.length) { fail(`atributo fora das opções: ${outside.join(', ')}.`); return; }
         for (const a of picks as Ability[]) increaseScore(a, 1, options.max, source.name, source, choiceId);
+        // O atributo aumentado, para os efeitos da mesma fonte que dependem dele (Overwhelming Strike; nota 0112).
+        const [only] = picks;
+        if (picks.length === 1 && only !== undefined) {
+          const map = abilityChoices.get(refKey) ?? new Map<string, Ability>();
+          map.set(choiceId, only as Ability);
+          abilityChoices.set(refKey, map);
+        }
         return;
       }
       case 'feat': {

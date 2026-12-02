@@ -345,6 +345,18 @@ function studiedEffect(ctx: SessionContext, combat: Combat | null, attackerToken
  * rola o dano e aplica as defesas do alvo com o motor. O dano vira uma
  * proposta: só muda os PV quando o mestre aplica (override manual).
  */
+/**
+ * O dano extra de um 20 natural que acerta: o valor do atributo, do tipo do
+ * dano do ataque (Overwhelming Strike; nota 0112).
+ */
+export function natural20Groups(ctx: SessionContext, characterId: string, natural: number, groups: readonly { type: DamageType }[]): ReturnType<typeof rollActionDamage> {
+  const character = ctx.current.characters[characterId];
+  const extra = character && natural === 20 ? ctx.deps.characterSheet(character)?.natural20Damage : undefined;
+  const type = groups[0]?.type;
+  if (!extra || type === undefined || extra.amount <= 0) return [];
+  return [{ dice: String(extra.amount), type, source: extra.name, rolls: [], total: extra.amount }];
+}
+
 export function makeAttack(
   ctx: SessionContext,
   playerId: string,
@@ -492,7 +504,8 @@ export function makeAttack(
     if (riders) onHitRiders = ridersOnHit(riders.riders, riders.chosen, { target: riderTarget, natural, used: riders.used });
     // Sem os dados trocados pelas opções (Cunning Strike; nota 0085); trocados todos, o dano extra não rola.
     const riderDamage = onHitRiders.applied.flatMap((a) => (a.dice === '0' ? [] : [{ dice: a.dice, type: a.type, source: a.rider.name }]));
-    return { ...rolled, groups: [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)] };
+    const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)];
+    return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
   around.reminders.push(...extra.reminders);
   const against = advantageAgainst?.(target);

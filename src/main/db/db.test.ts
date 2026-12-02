@@ -180,6 +180,7 @@ describe('CampaignDb', () => {
         resourcesSpent: { rage: 1 },
         inspiration: null,
         marks: { quivering_palm: { tokenId: TOKEN, targetName: 'Goblin 1' } },
+        heroicInspiration: true,
       },
     },
     ...overrides,

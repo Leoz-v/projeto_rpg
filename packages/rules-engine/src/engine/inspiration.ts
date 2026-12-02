@@ -143,3 +143,21 @@ export function selfUseLabel(use: Pick<SheetSelfInspiration, 'name' | 'use' | 'd
   if (use.use === 'reroll') return `${use.name} (rolar de novo${use.bonus !== 0 ? `, ${use.bonus > 0 ? '+' : ''}${String(use.bonus)}` : ''})`;
   return `${use.name} (${use.dice ?? ''})`;
 }
+
+/**
+ * Inspiração Heroica (nota 0112): rola de novo um d20 do personagem, como um
+ * uso próprio, mas guardada no personagem (dada pelo mestre ou no descanso
+ * longo, com o Resourceful) em vez de vir de um recurso.
+ */
+export const HEROIC_INSPIRATION_ID = 'heroic_inspiration';
+
+export const HEROIC_INSPIRATION: SheetSelfInspiration = {
+  id: HEROIC_INSPIRATION_ID,
+  name: 'Inspiração Heroica',
+  resourceId: HEROIC_INSPIRATION_ID,
+  use: 'reroll',
+  bonus: 0,
+  rolls: ['check', 'attack', 'save'],
+  keepOnFailure: false,
+  source: { kind: 'rule', id: HEROIC_INSPIRATION_ID, name: 'Inspiração Heroica' },
+};

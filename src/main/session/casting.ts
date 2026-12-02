@@ -27,7 +27,7 @@ import {
 } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
-import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
+import { attackCircumstances, autoCriticalNotes, natural20Groups, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
@@ -649,7 +649,11 @@ function spellAttack(
     {
       d20: d20.input,
       targetAc: defender.ac,
-      rollDamage: (critical, hit) => ({ groups: [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])], bonus: 0 }),
+      rollDamage: (critical, hit, natural) => {
+        const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])];
+        // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
+        return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
+      },
       defenses: defender.defenses,
       autoCritical: around.autoCritical.length > 0,
       onMiss: part.onMiss,

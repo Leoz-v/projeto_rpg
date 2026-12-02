@@ -6,6 +6,7 @@ import { canInspire, pendingInspiration } from './inspiration';
 import { tokenDamaged } from './monster-concentration';
 import { liftSpellConditions } from './spell-effects';
 import { zeroHpWait } from './zero-hp';
+import { zeroHpWard } from './protector';
 import { deathBurst } from './monster-auras';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -165,7 +166,16 @@ export function changeCharacterHp(
 ): { ops: PatchOp[]; result: HitPointResult; after: SessionCharacter } {
   if (change.kind === 'healing' && character.deathSaves.dead) throw violation(`${character.name} está morto: o mestre o revive antes de curar`);
   const max = sheet.hpMax.total;
-  const result = applyHitPointChange(max, character.hp, change);
+  let result = applyHitPointChange(max, character.hp, change);
+  const warded: PatchOp[] = [];
+  // Gift of the Protectors (nota 0112): caiu a 0 sem morrer, com a marca de quem protege, fica com 1 PV.
+  if (change.kind === 'damage' && result.droppedToZero && !result.massiveDamage) {
+    const ward = zeroHpWard(ctx, Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id).map((t) => t.id));
+    if (ward) {
+      result = { ...result, state: { ...result.state, damage: max - ward.hp }, droppedToZero: false };
+      warded.push(...ward.ops(playerId, character.name));
+    }
+  }
   let { conditions, deathSaves } = character;
   const notes: string[] = [];
   const hasUnconscious = conditions.active.some((c) => c.condition === 'unconscious');
@@ -190,7 +200,7 @@ export function changeCharacterHp(
     notes.push('Recuperou PV: contagem zerada');
   }
   const deathChanged = JSON.stringify(deathSaves) !== JSON.stringify(character.deathSaves);
-  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('characters', character.id, 'hp'), value: result.state }];
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('characters', character.id, 'hp'), value: result.state }, ...warded];
   if (condition) {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions'), value: conditions });
     ops.push(

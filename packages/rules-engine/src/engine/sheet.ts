@@ -990,6 +990,18 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const create = e.effect.create.filter((c) => c.minLevel <= level).map((c) => ({ slotLevel: c.slotLevel, cost: c.cost }));
     return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
   };
+  /** Gift of the Protectors (nota 0112): o último vale. */
+  const zeroHpWardOf = (e: Of<'zero_hp_ward'> | undefined): Pick<DerivedSheet, 'zeroHpWard'> =>
+    e ? { zeroHpWard: { name: e.detail ?? e.source.name, mark: e.effect.mark, resourceId: e.effect.resource, hp: e.effect.hp, source: namedSource(e) } } : {};
+  /** Overwhelming Strike (nota 0112): o valor do atributo (fixo ou o escolhido na fonte); o maior vale. */
+  const natural20DamageOf = (all: Of<'natural_20_damage'>[]): Pick<DerivedSheet, 'natural20Damage'> => {
+    const found = all.flatMap((e) => {
+      const ability = typeof e.effect.ability === 'string' ? e.effect.ability : build.abilityChoices.get(e.refKey)?.get(e.effect.ability.choice);
+      return ability ? [{ name: e.detail ?? e.source.name, amount: abilities[ability].total, source: namedSource(e) }] : [];
+    });
+    const best = found.sort((a, b) => b.amount - a.amount)[0];
+    return best ? { natural20Damage: best } : {};
+  };
   /** Free Casting (nota 0111): o último vale. */
   const slotRefundOf = (e: Of<'slot_refund'> | undefined): Pick<DerivedSheet, 'slotRefund'> =>
     e ? { slotRefund: { name: e.detail ?? e.source.name, maxSlotLevel: e.effect.maxSlotLevel, die: e.effect.die, source: namedSource(e) } } : {};
@@ -1082,6 +1094,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     ...slotConversionOf(effectsOf('slot_conversion').at(-1)),
     ...overchannelOf(effectsOf('overchannel').at(-1)),
     ...slotRefundOf(effectsOf('slot_refund').at(-1)),
+    restRecovery: effectsOf('rest_recovery').map((e) => ({ rest: e.effect.rest, exhaustion: e.effect.exhaustion ?? 0, heroicInspiration: e.effect.heroicInspiration === true, source: namedSource(e) })),
+    ...zeroHpWardOf(effectsOf('zero_hp_ward').at(-1)),
+    ...natural20DamageOf(effectsOf('natural_20_damage')),
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

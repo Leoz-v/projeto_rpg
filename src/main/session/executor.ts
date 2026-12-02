@@ -245,6 +245,17 @@ export class HostSession extends SessionContext {
         return useInspiration(this, playerId, role, intent.data);
       case 'inspiration.discard':
         return discardInspiration(this, playerId, role, intent.data);
+      case 'heroic.set': {
+        // Inspiração Heroica: o mestre dá ou tira (nota 0112).
+        this.requireGm(role);
+        const character = this.current.characters[intent.data.characterId];
+        if (!character) throw violation('Personagem não encontrado');
+        if (character.heroicInspiration === intent.data.value) throw violation(intent.data.value ? `${character.name} já tem Inspiração Heroica` : `${character.name} não tem Inspiração Heroica`);
+        return [
+          { op: 'replace', path: toPointer('characters', character.id, 'heroicInspiration'), value: intent.data.value },
+          this.appendChat({ kind: 'message', ...this.entryBase(playerId), text: `${character.name} ${intent.data.value ? 'ganhou' : 'perdeu'} a Inspiração Heroica` }),
+        ];
+      }
       case 'attack.resolve':
         return resolvePendingAttack(this, playerId, role, intent.data);
       case 'inspiration.save':

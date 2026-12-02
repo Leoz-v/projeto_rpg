@@ -145,6 +145,13 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const [recovering, setRecovering] = useState<Record<number, number>>({});
   const recoverLevels = Object.entries(recovering).flatMap(([level, count]) => Array.from({ length: count }, () => Number(level)));
   const recoverTotal = recoverLevels.reduce((sum, l) => sum + l, 0);
+  // Cura dividida (Preserve Life; nota 0112): quanto cada alvo marcado recebe.
+  const split = use.parts.find((p) => p.kind === 'split_heal');
+  const splitTotal = split?.kind === 'split_heal' ? split.total : 0;
+  const [shares, setShares] = useState<Record<string, number>>({});
+  const shareSum = picked.reduce((sum, id) => sum + (shares[id] ?? 0), 0);
+  // A cura dividida pode incluir quem usa ("which can include you").
+  const candidates = split ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
   return (
     <form
       className="item-use stack"
@@ -160,6 +167,7 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           ...(paying ? { slot: paying.slot } : {}),
           ...(perUse ? { amount: value } : {}),
           ...(recover ? { slots: recoverLevels } : {}),
+          ...(split ? { amounts: picked.map((id) => shares[id] ?? 0) } : {}),
         });
       }}
     >
@@ -182,8 +190,8 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           <legend>
             Alvos{use.maxTargets !== undefined && ` (até ${use.maxTargets})`}
           </legend>
-          {others.length === 0 && <p className="hint">Nenhum outro token no mapa</p>}
-          {others.map((t) => (
+          {candidates.length === 0 && <p className="hint">Nenhum outro token no mapa</p>}
+          {candidates.map((t) => (
             <label key={t.id} className="check">
               <input
                 type="checkbox"
@@ -240,6 +248,27 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           </select>
         </label>
       )}
+      {split && picked.length > 0 && (
+        <fieldset className="stack">
+          <legend>
+            Cura de cada um ({shareSum}/{splitTotal} PV)
+          </legend>
+          {picked.map((id) => (
+            <label key={id}>
+              {candidates.find((t) => t.id === id)?.name ?? id}
+              <input
+                type="number"
+                min={0}
+                max={splitTotal}
+                value={shares[id] ?? 0}
+                onChange={(e) => {
+                  setShares({ ...shares, [id]: Math.max(0, Math.floor(Number(e.target.value) || 0)) });
+                }}
+              />
+            </label>
+          ))}
+        </fieldset>
+      )}
       {use.slotCost && (
         <label>
           Espaço de magia
@@ -293,7 +322,8 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           (many && picked.length === 0) ||
           (use.slotCost !== undefined && !paying) ||
           (perUse !== undefined && (value < 1 || value > perUseLeft || value * perUse.levels > 9)) ||
-          (recover !== undefined && (recoverLevels.length === 0 || recoverTotal > recoverBudget))
+          (recover !== undefined && (recoverLevels.length === 0 || recoverTotal > recoverBudget)) ||
+          (split !== undefined && (shareSum < 1 || shareSum > splitTotal))
         }
       >
         Confirmar{pool && ` (gasta ${total})`}
