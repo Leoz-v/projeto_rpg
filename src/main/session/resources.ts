@@ -1,5 +1,5 @@
 import { availableUses } from 'rules-engine';
-import { type Intent, type PatchOp, type Role, toPointer } from '../../shared/protocol';
+import { type Intent, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 
 /** Recursos de uso limitado (nota 0052). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -31,4 +31,18 @@ export function changeResource(ctx: SessionContext, playerId: string, role: Role
       max: resource.max,
     }),
   ];
+}
+
+/** Os usos gastos do personagem depois das operações desta intenção (a última troca deles vale). */
+export function latestSpent(character: SessionCharacter, ops: readonly PatchOp[]): SessionCharacter['resourcesSpent'] {
+  const pathOf = toPointer('characters', character.id, 'resourcesSpent');
+  const last = ops.findLast((op) => op.path === pathOf);
+  return (last && 'value' in last ? last.value : character.resourcesSpent) as SessionCharacter['resourcesSpent'];
+}
+
+/** Os espaços de magia gastos do personagem depois das operações desta intenção (nota 0111). */
+export function latestSlots(character: SessionCharacter, ops: readonly PatchOp[]): SessionCharacter['spellSlotsSpent'] {
+  const pathOf = toPointer('characters', character.id, 'spellSlotsSpent');
+  const last = ops.findLast((op) => op.path === pathOf);
+  return (last && 'value' in last ? last.value : character.spellSlotsSpent) as SessionCharacter['spellSlotsSpent'];
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { DamageType, DerivedSheet, SheetFeatureUse } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
+import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { ChatEntry, IntentData, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
@@ -37,7 +38,7 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
           const enough = left === undefined || left >= (use.cost?.amount ?? 0) || onFallback;
           // O alvo de quem age no marcado (Quivering Palm; nota 0085) já está decidido.
           const mark = use.marked !== undefined ? character.marks[use.marked] : undefined;
-          const simple = use.marked !== undefined || (use.targets === 'self' && !isPool(use) && !needsWeapon(use));
+          const simple = use.marked !== undefined || (use.targets === 'self' && !isPool(use) && !needsWeapon(use) && !converts(use));
           return (
             <li key={use.id} className={active ? 'active' : ''}>
               <span className="item-name" title={use.note}>
@@ -101,6 +102,9 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
 
 const isPool = (use: SheetFeatureUse): boolean => use.parts.some((p) => p.kind === 'pool_heal' || p.kind === 'pool_restore');
 const needsWeapon = (use: SheetFeatureUse): boolean => use.parts.some((p) => p.kind === 'buff' && p.weapon === true);
+/** Pede uma escolha de espaço ou de quantidade (nota 0111): o espaço que paga, os usos convertidos, os espaços a recuperar. */
+const converts = (use: SheetFeatureUse): boolean =>
+  use.slotCost !== undefined || use.parts.some((p) => (p.kind === 'create_slot' && p.perUse !== undefined) || (p.kind === 'recover_slots' && p.levels !== undefined));
 
 type UseData = Omit<IntentData<'feature.use'>, 'characterId' | 'featureId'>;
 type PoolCondition = NonNullable<UseData['conditions']>[number];
@@ -123,6 +127,24 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const restores = use.parts.flatMap((p) => (p.kind === 'pool_restore' ? p.conditions.map((c) => ({ condition: c, cost: p.cost })) : []));
   const value = Math.max(0, Math.floor(Number(amount) || 0));
   const total = value + conditions.reduce((sum, c) => sum + (restores.find((r) => r.condition === c)?.cost ?? 0), 0);
+  // Recursos convertidos (nota 0111): o espaço que paga, os usos convertidos num espaço, os espaços a recuperar.
+  const pools = availableSpellSlots(sheet.spellcasting, character.spellSlotsSpent);
+  const payable = use.slotCost
+    ? [...pools.levels.map((p) => ({ key: String(p.level), slot: { level: p.level } as const, level: p.level, available: p.available })), ...(pools.pact ? [{ key: 'pact', slot: 'pact' as const, level: pools.pact.level, available: pools.pact.available }] : [])].filter(
+        (p) => p.available > 0 && use.slotCost !== undefined && p.level >= use.slotCost.minLevel && p.level <= use.slotCost.maxLevel,
+      )
+    : [];
+  const [slotKey, setSlotKey] = useState(payable[0]?.key ?? '');
+  const paying = payable.find((p) => p.key === slotKey);
+  const perUse = use.parts.find((p) => p.kind === 'create_slot')?.perUse;
+  const perUseResource = perUse ? sheet.resources.find((r) => r.id === perUse.resource) : undefined;
+  const perUseLeft = perUseResource ? availableUses(perUseResource.max, character.resourcesSpent, perUseResource.id) : 0;
+  const recover = use.parts.find((p) => p.kind === 'recover_slots' && p.levels !== undefined);
+  const recoverBudget = recover?.kind === 'recover_slots' ? (recover.levels ?? 0) : 0;
+  const spentPools = recover?.kind === 'recover_slots' ? pools.levels.filter((p) => p.available < p.total && p.level <= (recover.maxSlotLevel ?? 9)) : [];
+  const [recovering, setRecovering] = useState<Record<number, number>>({});
+  const recoverLevels = Object.entries(recovering).flatMap(([level, count]) => Array.from({ length: count }, () => Number(level)));
+  const recoverTotal = recoverLevels.reduce((sum, l) => sum + l, 0);
   return (
     <form
       className="item-use stack"
@@ -135,6 +157,9 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           ...(damageChoices.length > 0 && damageType !== '' ? { damageType } : {}),
           ...(pool ? { amount: value, conditions } : {}),
           ...(needsWeapon(use) && weapon !== '' ? { weaponId: weapon } : {}),
+          ...(paying ? { slot: paying.slot } : {}),
+          ...(perUse ? { amount: value } : {}),
+          ...(recover ? { slots: recoverLevels } : {}),
         });
       }}
     >
@@ -215,7 +240,62 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           </select>
         </label>
       )}
-      <button type="submit" className="small" disabled={(pool && (total < 1 || (left !== undefined && total > left))) || (inspires && target === '') || (many && picked.length === 0)}>
+      {use.slotCost && (
+        <label>
+          Espaço de magia
+          <select value={slotKey} onChange={(e) => { setSlotKey(e.target.value); }}>
+            {payable.length === 0 && <option value="">nenhum espaço disponível</option>}
+            {payable.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.key === 'pact' ? `Pacto (${p.level}º)` : `${p.level}º círculo`} ({p.available})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {perUse && perUseResource && (
+        <label>
+          Usos de {perUseResource.name} (até {perUseLeft}; {perUse.levels} círculo(s) cada)
+          <input type="number" min={1} max={perUseLeft} value={amount} onChange={(e) => { setAmount(e.target.value); }} />
+        </label>
+      )}
+      {recover && (
+        <fieldset className="stack">
+          <legend>
+            Espaços a recuperar ({recoverTotal}/{recoverBudget} círculos)
+          </legend>
+          {spentPools.length === 0 && <p className="hint">Nenhum espaço gasto que possa voltar</p>}
+          {spentPools.map((p) => {
+            const count = recovering[p.level] ?? 0;
+            return (
+              <label key={p.level}>
+                {p.level}º círculo (gastos: {p.total - p.available})
+                <input
+                  type="number"
+                  min={0}
+                  max={p.total - p.available}
+                  value={count}
+                  onChange={(e) => {
+                    setRecovering({ ...recovering, [p.level]: Math.max(0, Math.min(p.total - p.available, Math.floor(Number(e.target.value) || 0))) });
+                  }}
+                />
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      <button
+        type="submit"
+        className="small"
+        disabled={
+          (pool && (total < 1 || (left !== undefined && total > left))) ||
+          (inspires && target === '') ||
+          (many && picked.length === 0) ||
+          (use.slotCost !== undefined && !paying) ||
+          (perUse !== undefined && (value < 1 || value > perUseLeft || value * perUse.levels > 9)) ||
+          (recover !== undefined && (recoverLevels.length === 0 || recoverTotal > recoverBudget))
+        }
+      >
         Confirmar{pool && ` (gasta ${total})`}
       </button>
     </form>

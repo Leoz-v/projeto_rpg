@@ -491,6 +491,7 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
+- **Recursos convertidos** (nota 0111): `slotCost` (`minLevel` e `maxLevel`, padrão 1 e 9) faz o uso custar um espaço de magia que quem usa escolhe (Font of Inspiration); `whenEmpty` só deixa usar sem usos desse recurso, e `oncePerTurn`, uma vez em cada turno de quem usa, no combate (Wild Resurgence). Partes: `spend` (gasta `amount` usos de outro `resource`), `create_slot` (cria um espaço de `level`, ou com `perUse`, `levels` círculos por uso gasto do `resource`, quantos quem usa escolher: Nature Magician; o espaço criado some no descanso longo) e `recover_slots` (`pact`: os da Magia de Pacto, `half` arredondada para cima ou `all`; ou `levels`, um `BonusValue` ou `byLevel`, e `maxSlotLevel`: os espaços gastos que quem usa escolhe, somando até esse número de círculos: Arcane Recovery). `create_slot` e `recover_slots` exigem exatamente uma das duas formas.
 - `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
 - `hit_die` (nota 0106): quem usa gasta o maior Dado de Vida disponível e recupera o rolado mais o modificador de CON, no mínimo 1 (Lifedrinker). Sem Dado de Vida, recusado.
 - `weapon_attack` (nota 0106): outro ataque com a arma do ataque de origem, contra o alvo do uso, que não conta na ação Attack (Horde Breaker).
@@ -829,6 +830,14 @@ Numa magia só de texto, as opções que dependem das partes valem com nota. Uma
 ### 3.61 `overchannel`
 
 `{ "type": "overchannel", "spell": { "classId": "wizard" }, "maxSlotLevel": 5, "backlash": { "die": 12, "damageType": "necrotic" } }`: ao conjurar uma magia do filtro `spell` (as chaves do `spell_boost`) com um espaço de 1º até `maxSlotLevel` círculo, que causa dano, quem conjura escolhe o dano máximo (`spell.cast` com `overchannel`; nota 0110). Os dados de dano da magia saem no máximo no turno em que ela foi conjurada. O primeiro uso desde o descanso longo não tem custo; do segundo em diante, quem conjura sofre `backlash`, tantos dados por círculo do espaço quanto o número do uso (2d12 por círculo no segundo, 3d12 no terceiro), ignorando Resistência e Imunidade, como proposta para o mestre. O último vale.
+
+### 3.62 `slot_refund`
+
+`{ "type": "slot_refund", "maxSlotLevel": 4, "die": 4 }`: ao conjurar com um espaço de até `maxSlotLevel` círculo, o Host rola um d`die`; se der o círculo do espaço, ele não é gasto (Free Casting; nota 0111). O último vale.
+
+### 3.63 `free_cast`
+
+`{ "type": "free_cast", "resource": "natural_recovery_spell", "source": "circle_of_the_land" }`: as magias de 1º círculo ou mais concedidas (`grant_spell`) pela fonte de id `source` (classe, subclasse ou talento) podem ser conjuradas sem espaço, gastando um uso do `resource` (Natural Recovery; nota 0111). Uma magia que já tem um uso sem espaço próprio fica com ele.
 
 ### Efeitos numa arma
 

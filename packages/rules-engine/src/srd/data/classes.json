@@ -775,6 +775,45 @@
                   "name": "Arcane Recovery",
                   "max": 1,
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "arcane_recovery",
+                  "name": "Arcane Recovery",
+                  "cost": {
+                    "resource": "arcane_recovery"
+                  },
+                  "during": "short_rest",
+                  "parts": [
+                    {
+                      "kind": "recover_slots",
+                      "levels": {
+                        "byLevel": [
+                          1,
+                          1,
+                          2,
+                          2,
+                          3,
+                          3,
+                          4,
+                          4,
+                          5,
+                          5,
+                          6,
+                          6,
+                          7,
+                          7,
+                          8,
+                          8,
+                          9,
+                          9,
+                          10,
+                          10
+                        ]
+                      },
+                      "maxSlotLevel": 5
+                    }
+                  ]
                 }
               ]
             }
@@ -2569,6 +2608,20 @@
                     "min": 1
                   },
                   "recharge": "short_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "font_of_inspiration",
+                  "name": "Font of Inspiration",
+                  "action": "Nenhuma",
+                  "slotCost": {},
+                  "parts": [
+                    {
+                      "kind": "regain",
+                      "resource": "bardic_inspiration",
+                      "amount": 1
+                    }
+                  ]
                 }
               ]
             }
@@ -4070,7 +4123,51 @@
             "feature": {
               "id": "wild_resurgence",
               "name": "Wild Resurgence",
-              "description": "Once on each of your turns, if you have no uses of Wild Shape left, you can give yourself one use by expending a spell slot (no action required). In addition, you can expend one use of Wild Shape (no action required) to give yourself a level 1 spell slot, but you can't do so again until you finish a Long Rest."
+              "description": "Once on each of your turns, if you have no uses of Wild Shape left, you can give yourself one use by expending a spell slot (no action required). In addition, you can expend one use of Wild Shape (no action required) to give yourself a level 1 spell slot, but you can't do so again until you finish a Long Rest.",
+              "effects": [
+                {
+                  "type": "resource",
+                  "id": "wild_resurgence",
+                  "name": "Wild Resurgence",
+                  "max": 1,
+                  "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "wild_resurgence",
+                  "name": "Wild Resurgence: Wild Shape",
+                  "action": "Nenhuma",
+                  "slotCost": {},
+                  "whenEmpty": "wild_shape",
+                  "oncePerTurn": true,
+                  "parts": [
+                    {
+                      "kind": "regain",
+                      "resource": "wild_shape",
+                      "amount": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "wild_resurgence_slot",
+                  "name": "Wild Resurgence: espaço",
+                  "action": "Nenhuma",
+                  "cost": {
+                    "resource": "wild_resurgence"
+                  },
+                  "parts": [
+                    {
+                      "kind": "spend",
+                      "resource": "wild_shape"
+                    },
+                    {
+                      "kind": "create_slot",
+                      "level": 1
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -4327,6 +4424,30 @@
                   "type": "reminder",
                   "on": "initiative",
                   "note": "Evergreen Wild Shape: sem usos de Wild Shape, recupera 1."
+                },
+                {
+                  "type": "resource",
+                  "id": "nature_magician",
+                  "name": "Nature Magician",
+                  "max": 1,
+                  "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "nature_magician",
+                  "name": "Nature Magician",
+                  "cost": {
+                    "resource": "nature_magician"
+                  },
+                  "parts": [
+                    {
+                      "kind": "create_slot",
+                      "perUse": {
+                        "resource": "wild_shape",
+                        "levels": 2
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -5908,6 +6029,22 @@
                     ]
                   },
                   "recharge": "short_rest_one"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "divine_sense",
+                  "name": "Divine Sense",
+                  "action": "Ação Bônus",
+                  "duration": "10 minutos",
+                  "cost": {
+                    "resource": "channel_divinity"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Sabe onde estão e o tipo dos Celestiais, Corruptores e Mortos-vivos a até 60 ft, e os lugares e objetos consagrados ou profanados; acaba se ficar Incapacitado"
+                    }
+                  ]
                 }
               ]
             }
@@ -10042,6 +10179,21 @@
                   "name": "Magical Cunning",
                   "max": 1,
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "magical_cunning",
+                  "name": "Magical Cunning",
+                  "action": "1 minuto",
+                  "cost": {
+                    "resource": "magical_cunning"
+                  },
+                  "parts": [
+                    {
+                      "kind": "recover_slots",
+                      "pact": "half"
+                    }
+                  ]
                 }
               ]
             }
@@ -16178,7 +16330,24 @@
             "feature": {
               "id": "eldritch_master",
               "name": "Eldritch Master",
-              "description": "When you use your Magical Cunning feature, you regain all your expended Pact Magic spell slots."
+              "description": "When you use your Magical Cunning feature, you regain all your expended Pact Magic spell slots.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "magical_cunning",
+                  "name": "Magical Cunning",
+                  "action": "1 minuto",
+                  "cost": {
+                    "resource": "magical_cunning"
+                  },
+                  "parts": [
+                    {
+                      "kind": "recover_slots",
+                      "pact": "all"
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]

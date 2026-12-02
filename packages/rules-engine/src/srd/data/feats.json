@@ -688,7 +688,14 @@
         "feature": {
           "id": "free_casting",
           "name": "Free Casting",
-          "description": "Whenever you cast a spell with a level 1-4 spell slot, roll 1d4. If the number you roll is the same as the slot's level, the slot isn't expended."
+          "description": "Whenever you cast a spell with a level 1-4 spell slot, roll 1d4. If the number you roll is the same as the slot's level, the slot isn't expended.",
+          "effects": [
+            {
+              "type": "slot_refund",
+              "maxSlotLevel": 4,
+              "die": 4
+            }
+          ]
         }
       }
     ]

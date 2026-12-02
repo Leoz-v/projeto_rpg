@@ -639,6 +639,34 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
    * (Sorcerous Restoration: metade do nível de Feiticeiro; nota 0109).
    */
   z.strictObject({ kind: z.literal('regain'), resource: IdSchema, amount: z.union([BonusValueSchema, z.strictObject({ byLevel: z.array(z.int().nonnegative()).length(20) })]).optional() }),
+  /** Gasta usos de outro recurso, além do custo (Wild Resurgence: um uso de Wild Shape; nota 0111). */
+  z.strictObject({ kind: z.literal('spend'), resource: IdSchema, amount: z.int().positive().max(20).default(1) }),
+  /**
+   * Cria um espaço de magia, que some no descanso longo (nota 0111): de
+   * `level`, ou com `perUse`, gastando os usos que quem usa escolhe desse
+   * recurso, `levels` círculos por uso (Nature Magician: 2 por Wild Shape).
+   */
+  z
+    .strictObject({
+      kind: z.literal('create_slot'),
+      level: z.int().min(1).max(9).optional(),
+      perUse: z.strictObject({ resource: IdSchema, levels: z.int().min(1).max(9) }).optional(),
+    })
+    .refine((p) => (p.level === undefined) !== (p.perUse === undefined), { message: 'level ou perUse' }),
+  /**
+   * Recupera espaços de magia gastos (nota 0111): os da Magia de Pacto
+   * (`pact`: até a metade do máximo, arredondada para cima, ou todos), ou os
+   * círculos que quem usa escolhe, somando até `levels` e nenhum acima de
+   * `maxSlotLevel` (Arcane Recovery).
+   */
+  z
+    .strictObject({
+      kind: z.literal('recover_slots'),
+      pact: z.enum(['half', 'all']).optional(),
+      levels: z.union([BonusValueSchema, z.strictObject({ byLevel: z.array(z.int().nonnegative()).length(20) })]).optional(),
+      maxSlotLevel: z.int().min(1).max(9).optional(),
+    })
+    .refine((p) => (p.pact === undefined) !== (p.levels === undefined), { message: 'pact ou levels' }),
   /**
    * Salvaguarda dos alvos (nota 0082): CD de magia da classe da fonte (`spell`)
    * ou 8 + proficiência + atributo; dano rolado uma vez, metade ou nada no
@@ -734,6 +762,12 @@ const FeatureUseSchema = z.strictObject({
   marked: IdSchema.optional(),
   /** Só durante um descanso curto de quem usa (Sorcerous Restoration; nota 0109). */
   during: z.literal('short_rest').optional(),
+  /** Custa um espaço de magia que quem usa escolhe, entre esses círculos (Font of Inspiration; nota 0111). */
+  slotCost: z.strictObject({ minLevel: z.int().min(1).max(9).optional(), maxLevel: z.int().min(1).max(9).optional() }).optional(),
+  /** Só sem usos deste recurso (Wild Resurgence: sem Wild Shape). */
+  whenEmpty: IdSchema.optional(),
+  /** Uma vez em cada turno de quem usa, no combate (Wild Resurgence). */
+  oncePerTurn: z.literal(true).optional(),
   parts: z.array(FeatureUsePartSchema).min(1).max(6),
   ...common,
 });
@@ -1086,6 +1120,19 @@ const OverchannelSchema = z.strictObject({
   ...common,
 });
 
+/**
+ * Ao conjurar com um espaço de até `maxSlotLevel`, rola um d`die`: se der o
+ * círculo do espaço, ele não é gasto (Free Casting; 3.62, nota 0111).
+ */
+const SlotRefundSchema = z.strictObject({ type: z.literal('slot_refund'), maxSlotLevel: z.int().min(1).max(9), die: z.int().min(2).max(20), ...common });
+
+/**
+ * As magias de 1º círculo ou mais concedidas por `source` (o id da classe,
+ * subclasse ou talento que as concede) podem ser conjuradas sem espaço,
+ * gastando um uso do recurso (Natural Recovery; 3.63, nota 0111).
+ */
+const FreeCastSchema = z.strictObject({ type: z.literal('free_cast'), resource: IdSchema, source: IdSchema, ...common });
+
 const EffectUnionSchema = z.discriminatedUnion('type', [
   ...BaseEffectSchema.options,
   FeatureUseSchema,
@@ -1109,6 +1156,8 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
   SlotConversionSchema,
   FeatureUseCostSchema,
   OverchannelSchema,
+  SlotRefundSchema,
+  FreeCastSchema,
 ]);
 
 /**
@@ -1117,7 +1166,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
  * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
  * passava do tamanho que ele escreve, TS7056).
  */
-export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema>;
-export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema>;
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema> | z.infer<typeof SlotRefundSchema> | z.infer<typeof FreeCastSchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema> | z.input<typeof SlotRefundSchema> | z.input<typeof FreeCastSchema>;
 export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

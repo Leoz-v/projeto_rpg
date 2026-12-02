@@ -1302,6 +1302,57 @@
                   "name": "Natural Recovery",
                   "max": 1,
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "natural_recovery",
+                  "name": "Natural Recovery",
+                  "cost": {
+                    "resource": "natural_recovery"
+                  },
+                  "during": "short_rest",
+                  "parts": [
+                    {
+                      "kind": "recover_slots",
+                      "levels": {
+                        "byLevel": [
+                          1,
+                          1,
+                          2,
+                          2,
+                          3,
+                          3,
+                          4,
+                          4,
+                          5,
+                          5,
+                          6,
+                          6,
+                          7,
+                          7,
+                          8,
+                          8,
+                          9,
+                          9,
+                          10,
+                          10
+                        ]
+                      },
+                      "maxSlotLevel": 5
+                    }
+                  ]
+                },
+                {
+                  "type": "resource",
+                  "id": "natural_recovery_spell",
+                  "name": "Natural Recovery (magia)",
+                  "max": 1,
+                  "recharge": "long_rest"
+                },
+                {
+                  "type": "free_cast",
+                  "resource": "natural_recovery_spell",
+                  "source": "circle_of_the_land"
                 }
               ]
             }

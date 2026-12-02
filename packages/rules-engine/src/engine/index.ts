@@ -20,7 +20,7 @@ export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHeali
 export { concentrationDc } from './concentration';
 export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith, spellMatches } from './spells';
 export { availableHitDice, exhaustionAfterLongRest, type HitDiceSpent, hitDieHealing, MIN_HP_TO_REST } from './rest';
-export { availableSpellSlots, NO_SPELL_SLOTS_SPENT, type SlotPool, type SpellSlotsSpent, spellSlotsAfterRest } from './spell-slots';
+export { availableSpellSlots, NO_SPELL_SLOTS_SPENT, recoverChosenSlots, recoverPactSlots, type SlotPool, type SpellSlotsSpent, spellSlotsAfterRest, withCreatedSlot, withSpentSlot } from './spell-slots';
 export { availableUses, type ResourceRechargeRule, type ResourcesSpent, resourcesAfterRest, resourcesAtTurnStart } from './resources';
 export {
   abilityCheckD20,
