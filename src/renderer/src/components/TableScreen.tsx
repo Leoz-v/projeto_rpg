@@ -5,7 +5,7 @@ import { leaveTable } from '../store/table';
 import { AboutButton } from './About';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
-import { CharacterSheet } from './CharacterSheet';
+import { TidyCharacterSheet } from './tidy-sheet/TidyCharacterSheet';
 import { Characters } from './Characters';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
@@ -213,7 +213,7 @@ export function TableScreen({ view }: { view: TableView }) {
         />
       )}
       <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} />
-      {openCharacterId !== null && <CharacterSheet view={view} characterId={openCharacterId} onClose={closeSheet} />}
+      {openCharacterId !== null && <TidyCharacterSheet view={view} characterId={openCharacterId} onClose={closeSheet} />}
       {blockToken && <MonsterBlock key={blockToken.id} token={blockToken} isGm={view.info.role === 'gm'} onClose={closeBlock} />}
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
     </div>

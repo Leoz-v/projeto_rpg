@@ -10,7 +10,7 @@ const nodeBuiltins = {
 };
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**'] },
+  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'tidy-5e-sheets/**'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
