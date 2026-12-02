@@ -385,10 +385,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:boots_of_levitation": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:boots_of_speed": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -413,10 +409,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:cape_of_the_mountebank": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:carpet_of_flying": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -425,14 +417,6 @@
       "category": "summons",
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
-    "item:chime_of_opening": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:circlet_of_blasting": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:cloak_of_displacement": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -440,26 +424,6 @@
     "item:cloak_of_invisibility": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:crystal_ball": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:crystal_ball_of_mind_reading": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:crystal_ball_of_telepathy": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:crystal_ball_of_true_seeing": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:cube_of_force": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:dancing_sword": {
       "category": "items",
@@ -501,10 +465,6 @@
       "category": "gm",
       "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
     },
-    "item:eyes_of_charming": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:feather_token": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -533,10 +493,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:hat_of_disguise": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:hat_of_many_spells": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -544,10 +500,6 @@
     "item:helm_of_brilliance": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:helm_of_comprehending_languages": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:helm_of_telepathy": {
       "category": "gm",
@@ -617,10 +569,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:necklace_of_prayer_beads": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:oathbow#sworn_enemy": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
@@ -665,25 +613,9 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:potion_of_animal_friendship": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:potion_of_clairvoyance": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
-    "item:potion_of_gaseous_form": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:potion_of_longevity": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "item:potion_of_mind_reading": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:potion_of_vitality#hit_dice": {
       "category": "items",
@@ -717,10 +649,6 @@
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
-    "item:ring_of_jumping": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:ring_of_mind_shielding": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -737,10 +665,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:ring_of_telekinesis": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
-    },
     "item:ring_of_the_ram": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
@@ -748,10 +672,6 @@
     "item:ring_of_three_wishes": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:ring_of_water_walking": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:ring_of_x_ray_vision": {
       "category": "gm",
@@ -768,10 +688,6 @@
     "item:rod_of_absorption": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:rod_of_resurrection": {
-      "category": "items",
-      "reason": "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer)."
     },
     "item:rod_of_security": {
       "category": "gm",

@@ -225,9 +225,20 @@ export interface InventoryLine {
         available: number;
         /** Dados recuperados ao amanhecer. */
         regain?: string | undefined;
-        spells: { spellId: string; name: string; level: number; note?: string | undefined; costs: { charges: number; level: number }[] }[];
+        spells: ItemLineSpell[];
       }
     | undefined;
+  /** As magias de um item sem cargas, que custam 0 (Wind Fan, os itens à vontade e as poções; nota 0115). */
+  spells?: ItemLineSpell[] | undefined;
+}
+
+/** Uma magia que o item conjura, com os custos possíveis (nota 0075). */
+export interface ItemLineSpell {
+  spellId: string;
+  name: string;
+  level: number;
+  note?: string | undefined;
+  costs: { charges: number; level: number }[];
 }
 
 export interface PendingChoice {

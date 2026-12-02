@@ -81,7 +81,7 @@ const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 
 describe('automation backlog (Fase 1.5)', () => {
   it('classifies every feature, magic item, monster trait, text action and spell without effects', () => {
     const required = [...features.keys(), ...itemKeys, ...traitKeys, ...actionKeys, ...spellKeys];
-    expect(required.length).toBeGreaterThan(500);
+    expect(required.length).toBeGreaterThan(450);
     expect(required.filter((k) => !(k in entries))).toEqual([]);
   });
 
