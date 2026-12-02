@@ -958,6 +958,13 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     else if (g.uses === 'slot') addCastable(g.spellId, true, undefined, g.ability);
     else addCastable(g.spellId, g.uses.slots === true, { resourceId: `spell_${g.spellId}` }, g.ability);
   }
+  // Sem espaço, com um uso do recurso: as magias de 1º círculo ou mais concedidas pela fonte (Natural Recovery; nota 0111).
+  for (const { effect } of effectsOf('free_cast')) {
+    for (const g of granted) {
+      const known = castableMap.get(g.spellId);
+      if (g.source.id === effect.source && known && known.level > 0 && known.free === undefined) castableMap.set(g.spellId, { ...known, free: { resourceId: effect.resource } });
+    }
+  }
   const castable = [...castableMap.values()];
   // Ataque de magia: as Vantagens e Desvantagens de `attack.spell` e `attack.all`, e as condições de quem conjura.
   const spellAttackRoll = rollState(['attack.spell', 'attack.all'], { attack: { kind: 'spell', properties: [] } }, [], [], { kind: 'attack' });
@@ -983,6 +990,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const create = e.effect.create.filter((c) => c.minLevel <= level).map((c) => ({ slotLevel: c.slotLevel, cost: c.cost }));
     return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
   };
+  /** Free Casting (nota 0111): o último vale. */
+  const slotRefundOf = (e: Of<'slot_refund'> | undefined): Pick<DerivedSheet, 'slotRefund'> =>
+    e ? { slotRefund: { name: e.detail ?? e.source.name, maxSlotLevel: e.effect.maxSlotLevel, die: e.effect.die, source: namedSource(e) } } : {};
   /** Overchannel (nota 0110): o último vale. */
   const overchannelOf = (e: Of<'overchannel'> | undefined): Pick<DerivedSheet, 'overchannel'> =>
     e ? { overchannel: { name: e.detail ?? e.source.name, spell: e.effect.spell, maxSlotLevel: e.effect.maxSlotLevel, backlash: e.effect.backlash, source: namedSource(e) } } : {};
@@ -1071,6 +1081,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     },
     ...slotConversionOf(effectsOf('slot_conversion').at(-1)),
     ...overchannelOf(effectsOf('overchannel').at(-1)),
+    ...slotRefundOf(effectsOf('slot_refund').at(-1)),
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

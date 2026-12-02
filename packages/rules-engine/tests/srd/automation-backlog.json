@@ -21,10 +21,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:bard/font_of_inspiration#use": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:bard/magical_secrets": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -53,10 +49,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:druid/archdruid#nature_magician": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:druid/beast_spells": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
@@ -77,10 +69,6 @@
       "category": "summons",
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
-    "feature:class:druid/wild_resurgence": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:druid/wild_shape#use": {
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
@@ -100,10 +88,6 @@
     "feature:class:paladin/aura_expansion": {
       "category": "features",
       "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
-    },
-    "feature:class:paladin/channel_divinity#use": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:paladin/fighting_style_feature": {
       "category": "structural",
@@ -169,10 +153,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:warlock/eldritch_master": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:warlock/eldritch_spear": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -193,10 +173,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:warlock/magical_cunning#use": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:warlock/mystic_arcanum": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -212,10 +188,6 @@
     "feature:class:warlock/repelling_blast": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:wizard/arcane_recovery#use": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:class:wizard/memorize_spell": {
       "category": "features",
@@ -244,10 +216,6 @@
     "feature:feat:boon_of_irresistible_offense/overwhelming_strike": {
       "category": "features",
       "reason": "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage)."
-    },
-    "feature:feat:boon_of_spell_recall/free_casting": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:feat:boon_of_the_night_spirit/merge_with_shadows": {
       "category": "gm",
@@ -324,10 +292,6 @@
     "feature:subclass:circle_of_the_land/lands_aid": {
       "category": "features",
       "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
-    },
-    "feature:subclass:circle_of_the_land/natural_recovery#use": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:subclass:circle_of_the_land/natures_sanctuary": {
       "category": "features",

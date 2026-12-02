@@ -21,6 +21,11 @@ export type ResolvedFeaturePart =
   | PartOf<'condition'>
   /** Sem `amount`, todos os usos gastos. */
   | { kind: 'regain'; resource: string; amount?: number | undefined }
+  | { kind: 'spend'; resource: string; amount: number }
+  /** Um espaço de `level`, ou de `perUse.levels` por uso gasto de `perUse.resource` (nota 0111). */
+  | { kind: 'create_slot'; level?: number | undefined; perUse?: { resource: string; levels: number } | undefined }
+  /** Os da Magia de Pacto (`pact`), ou os círculos escolhidos somando até `levels`, nenhum acima de `maxSlotLevel` (nota 0111). */
+  | { kind: 'recover_slots'; pact?: 'half' | 'all' | undefined; levels?: number | undefined; maxSlotLevel?: number | undefined }
   | PartOf<'extra_action'>
   | PartOf<'combat_effect'>
   | PartOf<'hit_die'>
@@ -55,6 +60,12 @@ export interface SheetFeatureUse {
   cost?: { resourceId: string; amount: number; fallback?: { resourceId: string; amount: number } | undefined } | undefined;
   /** Só durante um descanso curto de quem usa (Sorcerous Restoration; nota 0109). */
   during?: 'short_rest' | undefined;
+  /** Custa um espaço de magia entre esses círculos, que quem usa escolhe (nota 0111). */
+  slotCost?: { minLevel: number; maxLevel: number } | undefined;
+  /** Só sem usos deste recurso (Wild Resurgence). */
+  whenEmpty?: string | undefined;
+  /** Uma vez em cada turno de quem usa, no combate. */
+  oncePerTurn?: true | undefined;
   targets: 'self' | 'one' | 'many';
   /** Com `many`: quantos alvos no máximo (Abjure Foes); ausente, os da área. */
   maxTargets?: number | undefined;
@@ -147,6 +158,13 @@ export function resolveFeaturePart(part: FeatureUsePart, classId: string | undef
   }
   if (part.kind === 'inspire') return { kind: 'inspire', dice: atLevel(part.dice, numbers.scaleLevel(classId)) };
   if (part.kind === 'buff') return { ...part, effects: part.effects.map((e) => concreteEffect(e, classId, numbers)) };
+  if (part.kind === 'recover_slots') {
+    if (part.pact !== undefined) return { kind: 'recover_slots', pact: part.pact };
+    const { levels } = part;
+    const value = levels === undefined ? 0 : typeof levels === 'object' && 'byLevel' in levels ? (levels.byLevel[Math.max(1, numbers.scaleLevel(classId)) - 1] ?? 0) : numbers.bonus(levels, classId);
+    return { kind: 'recover_slots', levels: Math.max(0, value), maxSlotLevel: part.maxSlotLevel ?? 9 };
+  }
+  if (part.kind === 'create_slot') return { kind: 'create_slot', ...(part.level !== undefined ? { level: part.level } : {}), ...(part.perUse ? { perUse: part.perUse } : {}) };
   if (part.kind === 'regain') {
     const { amount } = part;
     if (amount === undefined) return { kind: 'regain', resource: part.resource };
@@ -178,6 +196,9 @@ export function resolveFeatureUses(
         ? { cost: { resourceId: effect.cost.resource, amount: effect.cost.amount, ...(fallback ? { fallback: { resourceId: fallback.resource, amount: fallback.amount } } : {}) } }
         : {}),
       ...(effect.during !== undefined ? { during: effect.during } : {}),
+      ...(effect.slotCost ? { slotCost: { minLevel: effect.slotCost.minLevel ?? 1, maxLevel: effect.slotCost.maxLevel ?? 9 } } : {}),
+      ...(effect.whenEmpty !== undefined ? { whenEmpty: effect.whenEmpty } : {}),
+      ...(effect.oncePerTurn ? { oncePerTurn: true as const } : {}),
       targets: effect.targets,
       ...(effect.maxTargets !== undefined ? { maxTargets: Math.max(1, numbers.bonus(effect.maxTargets, classId)) } : {}),
       ...(effect.duration !== undefined ? { duration: effect.duration } : {}),

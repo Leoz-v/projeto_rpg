@@ -368,6 +368,8 @@ export interface DerivedSheet {
   metamagic: SheetMetamagic;
   /** Troca entre espaços de magia e pontos (Font of Magic; nota 0109): os círculos que já se pode criar. */
   slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
+  /** Ao conjurar com espaço até `maxSlotLevel`, um d`die` igual ao círculo devolve o espaço (Free Casting; nota 0111). O último vale. */
+  slotRefund?: { name: string; maxSlotLevel: number; die: number; source: SourceLabel } | undefined;
   /** Dano máximo numa magia conjurada com espaço (Overchannel; nota 0110). O último vale. */
   overchannel?: SheetOverchannel | undefined;
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */

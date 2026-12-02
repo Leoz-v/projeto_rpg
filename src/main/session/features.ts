@@ -1,5 +1,5 @@
 import { addAction } from './turn-attacks';
-import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, hitDieHealing, featureEnded, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
+import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, HitDieSchema, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, sameCaster, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
@@ -7,9 +7,10 @@ import { applyItemFailure, selfTarget } from './items';
 import { creatureTypeOf, hasMark, makeAttack, rollSaves, targetOf } from './attacks';
 import { changeCharacterHp } from './vitality';
 import { timedEffectEntry } from './combat';
-import { changeResource } from './resources';
+import { changeResource, latestSlots, latestSpent } from './resources';
 import { applyConditionPart, applyHealing, ConditionLedger, liftConditions } from './spell-effects';
 import { endConcentration } from './vitality';
+import { changeSpellSlot } from './spell-slots';
 import { proposalOp } from './proposals';
 import { worthProposing } from './monster-damage';
 
@@ -44,6 +45,9 @@ interface Using {
   origin?: { target: Token; weapon: { characterId: string; instanceId: string } } | undefined;
   /** O que roda depois, a partir do estado deixado pelo uso (o ataque do Horde Breaker). */
   then?: (() => PatchOp[]) | undefined;
+  /** Os usos gastos e os espaços gastos depois do custo, que as partes vão mudando (nota 0111). */
+  spent: Record<string, number>;
+  slots: SessionCharacter['spellSlotsSpent'];
 }
 
 type UsedRider = NonNullable<Combat['usedRiders']>[number];
@@ -184,7 +188,10 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
     if (costs.some((c) => c === undefined)) throw violation(`${use.name} não termina essa condição`);
     amount = (data.amount ?? 0) + costs.reduce<number>((sum, c) => sum + (c ?? 0), 0);
     if (amount < 1) throw violation(`${use.name}: escolha quanto gastar`);
-  } else if (data.amount !== undefined || data.conditions !== undefined) throw violation(`${use.name} não gasta uma quantidade à escolha`);
+  } else if ((data.amount !== undefined && !use.parts.some((p) => p.kind === 'create_slot' && p.perUse)) || data.conditions !== undefined) {
+    throw violation(`${use.name} não gasta uma quantidade à escolha`);
+  }
+  checkConversion(ctx, character, sheet, use, data, turn);
 
   const ops: PatchOp[] = [];
   const notes: string[] = [...(hit?.notes ?? [])];
@@ -200,10 +207,28 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
     const resource = sheet.resources.find((r) => r.id === paid.resourceId);
     if (resource) notes.push(`${resource.name}: ${left(resource.id) - paid.amount}/${resource.max}`);
   }
+  // O espaço de magia que paga o uso (Font of Inspiration; nota 0111).
+  if (use.slotCost && data.slot) {
+    ops.push(...withoutChat(changeSpellSlot(ctx, playerId, role, { kind: 'spell_slot.spend', data: { characterId: character.id, slot: data.slot } })));
+    notes.push(data.slot === 'pact' ? 'Gastou um espaço da Magia de Pacto' : `Gastou um espaço de ${data.slot.level}º círculo`);
+  }
   // A marca sai com o uso (encerrar o Quivering Palm).
   const marks = use.marked !== undefined ? Object.fromEntries(Object.entries(character.marks).filter(([id]) => id !== use.marked)) : undefined;
   if (marks) ops.push({ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: marks });
-  const using: Using = { playerId, role, character, use, data, target, targets, failed: [], timed: [], ...(hit ? { origin: hit.origin } : {}) };
+  const using: Using = {
+    playerId,
+    role,
+    character,
+    use,
+    data,
+    target,
+    targets,
+    failed: [],
+    timed: [],
+    spent: { ...latestSpent(character, ops) },
+    slots: latestSlots(character, ops),
+    ...(hit ? { origin: hit.origin } : {}),
+  };
   const done = [...applyFeature(ctx, using, { notes, ...(hit ? { attackOf: hit.entryId } : {}) }, ops), ...combatOps(ctx, playerId, using, turn)];
   return using.then ? ctx.inSequence(done, [using.then]) : done;
 }
@@ -247,7 +272,7 @@ export function useRiderOption(ctx: SessionContext, playerId: string, attack: { 
   const target = ctx.current.tokens[attack.targetTokenId];
   if (!character || !target) return [];
   const use: SheetFeatureUse = { id: option.id, name: `${attack.riderName}: ${option.name}`.slice(0, 100), targets: 'one', forbidHeavyArmor: false, parts: option.parts, source: option.source };
-  const using: Using = { playerId, role: 'gm', character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId };
+  const using: Using = { playerId, role: 'gm', character, use, data: { characterId: character.id, featureId: option.id }, target, targets: [target], failed: [], timed: [], root: attack.entryId, spent: { ...character.resourcesSpent }, slots: character.spellSlotsSpent };
   // Os efeitos do combate que a opção deixa (Brutal Strike; nota 0105).
   const notes = option.dice > 0 ? [`${String(option.dice)} dado(s) de ${attack.riderName}`] : [];
   return [...applyFeature(ctx, using, { notes, attackOf: attack.entryId }), ...combatOps(ctx, playerId, using, undefined)];
@@ -312,15 +337,16 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
         notes: [`${target.name} está marcado`],
       };
     case 'regain': {
-      const spent = character.resourcesSpent[part.resource] ?? 0;
+      const spent = using.spent[part.resource] ?? 0;
       if (spent === 0) return { ops: [], notes: [] };
       // Todos os gastos, ou até `amount` (Sorcerous Restoration: metade do nível; nota 0109).
       const regained = part.amount === undefined ? spent : Math.min(spent, part.amount);
-      const rest = Object.fromEntries(Object.entries(character.resourcesSpent).filter(([id]) => id !== part.resource && id !== use.cost?.resourceId));
-      const own = use.cost ? { [use.cost.resourceId]: (character.resourcesSpent[use.cost.resourceId] ?? 0) + use.cost.amount } : {};
-      const still = spent - regained > 0 ? { [part.resource]: spent - regained } : {};
-      return { ops: [{ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: { ...rest, ...still, ...own } }], notes: [`Recuperou ${regained} uso(s)`] };
+      return { ops: [setSpent(using, part.resource, spent - regained)], notes: [`Recuperou ${regained} uso(s)`] };
     }
+    case 'spend':
+    case 'create_slot':
+    case 'recover_slots':
+      return convert(ctx, using, part);
     case 'inspire':
       return inspire(ctx, using, part.dice);
     case 'save':
@@ -588,4 +614,95 @@ export function endedFeatures(ctx: SessionContext, playerId: string, state: Sess
       ...over.map((a) => ctx.appendChat({ kind: 'spell_effect_ended', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, effectName: a.name, reason: 'broken' })),
     ];
   });
+}
+
+// --- Recursos convertidos (nota 0111) -------------------------------------------
+
+/** Troca os usos gastos de um recurso no estado do uso e devolve a operação. */
+function setSpent(using: Using, resourceId: string, count: number): PatchOp {
+  const rest = Object.fromEntries(Object.entries(using.spent).filter(([id]) => id !== resourceId));
+  using.spent = count > 0 ? { ...rest, [resourceId]: count } : rest;
+  return { op: 'replace', path: toPointer('characters', using.character.id, 'resourcesSpent'), value: using.spent };
+}
+
+/** Troca os espaços gastos no estado do uso e devolve a operação. */
+function setSlots(using: Using, slots: SessionCharacter['spellSlotsSpent']): PatchOp {
+  using.slots = slots;
+  return { op: 'replace', path: toPointer('characters', using.character.id, 'spellSlotsSpent'), value: slots };
+}
+
+/**
+ * O que a conversão exige antes de gastar (nota 0111): o espaço que paga o
+ * uso, sem usos do recurso de `whenEmpty`, uma vez por turno, os espaços a
+ * recuperar e algo a recuperar.
+ */
+function checkConversion(ctx: SessionContext, character: SessionCharacter, sheet: DerivedSheet, use: SheetFeatureUse, data: IntentData<'feature.use'>, turn: ReturnType<typeof turnOf>): void {
+  const left = (id: string): number => {
+    const resource = sheet.resources.find((r) => r.id === id);
+    return resource ? availableUses(resource.max, character.resourcesSpent, id) : 0;
+  };
+  const resourceName = (id: string): string => sheet.resources.find((r) => r.id === id)?.name ?? id;
+  if (use.whenEmpty !== undefined && left(use.whenEmpty) > 0) throw violation(`${use.name}: só sem usos de ${resourceName(use.whenEmpty)}`);
+  if (use.oncePerTurn && turn?.current.some((u) => u.characterId === character.id && u.riderId === use.id)) throw violation(`${use.name}: uma vez por turno`);
+  if (use.slotCost) {
+    const { slot } = data;
+    if (!slot) throw violation(`${use.name}: escolha o espaço de magia que paga`);
+    const level = slot === 'pact' ? sheet.spellcasting.pactSlots?.level : slot.level;
+    if (level === undefined || level < use.slotCost.minLevel || level > use.slotCost.maxLevel) {
+      throw violation(`${use.name}: o espaço precisa ser de ${use.slotCost.minLevel}º a ${use.slotCost.maxLevel}º círculo`);
+    }
+  } else if (data.slot !== undefined) throw violation(`${use.name} não gasta espaço de magia`);
+  const choosing = use.parts.some((p) => p.kind === 'recover_slots' && p.levels !== undefined);
+  if (data.slots !== undefined && !choosing) throw violation(`${use.name} não recupera espaços à escolha`);
+  if (choosing && data.slots === undefined) throw violation(`${use.name}: escolha os espaços para recuperar`);
+  // Recuperar usos que não foram gastos desperdiçaria o custo (Font of Inspiration com tudo cheio).
+  const regains = use.parts.filter((p) => p.kind === 'regain');
+  if (regains.length > 0 && regains.length === use.parts.length && regains.every((p) => (character.resourcesSpent[p.resource] ?? 0) === 0)) {
+    throw violation(`${use.name}: nada a recuperar`);
+  }
+}
+
+/** Gasta usos de outro recurso, cria um espaço ou recupera espaços (nota 0111). */
+function convert(ctx: SessionContext, using: Using, part: Extract<ResolvedFeaturePart, { kind: 'spend' | 'create_slot' | 'recover_slots' }>): { ops: PatchOp[]; notes: string[] } {
+  const { character, use, data } = using;
+  const sheet = ctx.deps.characterSheet(character);
+  if (!sheet) throw violation('O personagem ainda não tem ficha');
+  const spendFrom = (resourceId: string, amount: number): PatchOp => {
+    const resource = sheet.resources.find((r) => r.id === resourceId);
+    const left = resource ? availableUses(resource.max, using.spent, resourceId) : 0;
+    if (!resource || left < amount) throw violation(`${use.name}: precisa de ${amount} uso(s) de ${resource?.name ?? resourceId} e restam ${left}`);
+    return setSpent(using, resourceId, Math.min(using.spent[resourceId] ?? 0, resource.max) + amount);
+  };
+  const nameOf = (resourceId: string): string => sheet.resources.find((r) => r.id === resourceId)?.name ?? resourceId;
+  switch (part.kind) {
+    case 'spend':
+      return { ops: [spendFrom(part.resource, part.amount)], notes: [`Gastou ${part.amount} uso(s) de ${nameOf(part.resource)}`] };
+    case 'create_slot': {
+      let level = part.level ?? 0;
+      const ops: PatchOp[] = [];
+      const notes: string[] = [];
+      if (part.perUse) {
+        // Nature Magician: os usos que quem usa escolhe, `levels` círculos cada.
+        const uses = data.amount ?? 0;
+        if (uses < 1) throw violation(`${use.name}: escolha quantos usos de ${nameOf(part.perUse.resource)} converter`);
+        level = uses * part.perUse.levels;
+        if (level > 9) throw violation(`${use.name}: o espaço passaria do 9º círculo`);
+        ops.push(spendFrom(part.perUse.resource, uses));
+        notes.push(`Gastou ${uses} uso(s) de ${nameOf(part.perUse.resource)}`);
+      }
+      ops.push(setSlots(using, withCreatedSlot(using.slots, level)));
+      return { ops, notes: [...notes, `Ganhou um espaço de ${level}º círculo (some no descanso longo)`] };
+    }
+    case 'recover_slots': {
+      if (part.pact !== undefined) {
+        const done = recoverPactSlots(sheet.spellcasting, using.slots, part.pact);
+        if (!done.ok) throw violation(`${use.name}: ${done.error}`);
+        return { ops: [setSlots(using, done.spent)], notes: [`Recuperou ${done.recovered} espaço(s) da Magia de Pacto`] };
+      }
+      const levels = data.slots ?? [];
+      const done = recoverChosenSlots(sheet.spellcasting, using.slots, levels, { budget: part.levels ?? 0, maxSlotLevel: part.maxSlotLevel ?? 9 });
+      if (!done.ok) throw violation(`${use.name}: ${done.error}`);
+      return { ops: [setSlots(using, done.spent)], notes: [`Recuperou ${levels.length} espaço(s): ${[...levels].sort((a, b) => a - b).map((l) => `${l}º`).join(', ')}`] };
+    }
+  }
 }

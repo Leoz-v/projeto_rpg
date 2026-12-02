@@ -33,7 +33,7 @@ import { monsterTraitRoll } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
 import { concentrateToken } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
-import { changeResource } from './resources';
+import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
@@ -86,7 +86,13 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     const pools = availableSpellSlots(spellcasting, character.spellSlotsSpent);
     const pool = using.slot === 'pact' ? pools.pact : pools.levels.find((p) => p.level === slotLevel);
     const label = using.slot === 'pact' ? `Espaço de Pacto (${slotLevel}º)` : `Espaço de ${slotLevel}º círculo`;
-    if (pool) notes.push(`${label}: ${pool.available - 1}/${pool.total}`);
+    // Free Casting (nota 0111): um d4 igual ao círculo do espaço devolve o espaço.
+    const refund = sheet.slotRefund;
+    const refunded = refund !== undefined && slotLevel <= refund.maxSlotLevel ? ctx.deps.rng.roll(refund.die) : undefined;
+    const kept = refunded === slotLevel;
+    if (refund && refunded !== undefined) notes.push(`${refund.name}: d${refund.die} = ${refunded}${kept ? ', o espaço não é gasto' : ''}`);
+    if (kept) ops = ops.filter((op) => op.path !== toPointer('characters', character.id, 'spellSlotsSpent'));
+    if (pool) notes.push(`${label}: ${kept ? pool.available : pool.available - 1}/${pool.total}`);
     if (slotLevel > castable.level) notes.push(`Conjurada em círculo maior (${slotLevel}º)`);
     castLevel = slotLevel;
   }
@@ -209,13 +215,6 @@ function castMetamagic(
     notes.push(...used.notes);
   }
   return { ops, notes, levelBonus: checked.levelBonus, transmute: checked.transmute, extendedConcentration: checked.extendedConcentration };
-}
-
-/** Os usos gastos do personagem depois das operações desta intenção (a última troca deles vale). */
-export function latestSpent(character: SessionCharacter, ops: readonly PatchOp[]): SessionCharacter['resourcesSpent'] {
-  const pathOf = toPointer('characters', character.id, 'resourcesSpent');
-  const last = ops.findLast((op) => op.path === pathOf);
-  return (last && 'value' in last ? last.value : character.resourcesSpent) as SessionCharacter['resourcesSpent'];
 }
 
 /** As características com o estado ativo agora (o Innate Sorcery). */

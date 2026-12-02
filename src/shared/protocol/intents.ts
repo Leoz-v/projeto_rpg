@@ -156,6 +156,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       conditions: z.array(TableConditionSchema).max(15).optional(),
       /** Arma da característica (Sacred Weapon). */
       weaponId: InstanceIdSchema.optional(),
+      /** O espaço de magia que paga o uso (Font of Inspiration; nota 0111). */
+      slot: SpellSlotRefSchema.optional(),
+      /** Os círculos dos espaços a recuperar, um por espaço (Arcane Recovery; nota 0111). */
+      slots: z.array(z.int().min(1).max(9)).min(1).max(20).optional(),
     }),
   }),
   z.strictObject({ kind: z.literal('item.read'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }) }),
