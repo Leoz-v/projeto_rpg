@@ -12,16 +12,17 @@ import type {
 import {
   CylinderGeometry,
   FlatMaterial,
-  Material3D,
   Mesh3D,
   Model3D,
   type BaseMaterial3D,
+  type Material3D,
   type Scene3DSource,
 } from '@pixi/3d';
-import { Assets, Texture, type Ticker } from 'pixi.js';
+import { Assets, type Texture, type Ticker } from 'pixi.js';
 import { propLightId, type PropLightOverrides } from '../../../../shared/protocol';
 import type { MapLayerId, SerializedProp } from '../map/mapDocument';
 import { classifyPropLightSource } from './lightingSystem';
+import { cloneNormalizedGlbMaterial } from './materialAlpha';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import {
   METERS_PER_FOOT,
@@ -29,10 +30,7 @@ import {
   TILE_SIZE_METERS,
 } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
-import {
-  normalizeSceneSourceWinding,
-  resolveUnlitEmissiveFallbackColor,
-} from './meshWinding';
+import { normalizeSceneSourceWinding } from './meshWinding';
 import {
   computeModelBaseScales,
   getRotatedFootprint,
@@ -50,6 +48,11 @@ import {
   computePlacedWorldBounds,
   type StackablePropBounds,
 } from './surfaceStacking';
+import {
+  buildPropRotationQuaternion,
+  computePropAnchorOffset,
+  normalizeAngleDegrees,
+} from './propTransform';
 import {
   isWallDecorEntry,
   preservesAuthoredMountHeight,
@@ -70,6 +73,9 @@ export interface AssetTransformOptions {
   layer?: MapLayerId;
   docPropIndex?: number;
   rotationDegrees: number;
+  rotationXDegrees?: number;
+  rotationZDegrees?: number;
+  flipX?: boolean;
   scalePolicy: AssetScalePolicy;
   scaleX: number;
   scaleY: number;
@@ -106,6 +112,9 @@ export interface PlacedAsset {
   tileX: number;
   tileZ: number;
   rotationDegrees: number;
+  rotationXDegrees: number;
+  rotationZDegrees: number;
+  flipX: boolean;
   scalePolicy: AssetScalePolicy;
   baseScaleX: number;
   baseScaleY: number;
@@ -169,6 +178,7 @@ export class AssetManager {
   private ghostKey: string | null = null;
   private ghostMaterials: BaseMaterial3D[] = [];
   private ghostMetrics: ModelMetrics | null = null;
+  private ghostFlipX = false;
   private ghostLoadToken = 0;
 
   // Shared grounding shadow disc & optional unlit dark cave void material
@@ -429,64 +439,19 @@ export class AssetManager {
   }
 
   /**
-   * Normalizes loaded GLB materials for crisp WorldLab flat-faceted shading without inverted faces:
-   *  - Opaque closed solids force `doubleSided: false` so hardware back-face culling runs cleanly.
-   *  - Textured alpha-blended foliage cards upgrade to `alphaMode: 'mask'` (`depthMask = true`).
-   *  - Blender emission-fallback materials (black baseColor + white emissive, e.g. greyvein)
-   *    convert to lit matte stone/wood/iron colors.
-   *  - Flame materials (`Flame rim`, `Flame body`, `Flame core`) receive a warm self-lit glow.
+   * Normalizes loaded GLB materials for crisp WorldLab flat-faceted shading without inverted faces,
+   * preserving GLB alpha-channel transparency (`mask` and `blend`) and repairing materials whose
+   * `alphaMode` was coerced to `'opaque'` by `@pixi/3d` due to `KHR_materials_transmission`.
    */
   private cloneNormalizedMaterial(
     mat: BaseMaterial3D,
     ghost = false,
     flameOut?: Material3D[]
   ): BaseMaterial3D {
-    const baseTex = mat.textures.baseColor;
-    const hasBaseTex = baseTex !== undefined && baseTex !== Texture.WHITE;
-    const isAlphaFoliage = hasBaseTex && (mat.alphaMode === 'blend' || mat.alphaMode === 'mask');
-    const label = mat.label ?? '';
-    const isFlameMat = /\b(flame|fire|ember|embers)\b/i.test(label);
-
-    const extraBits =
-      !ghost && !mat.extraBits.includes(visionLighting3dBit)
-        ? [...mat.extraBits, visionLighting3dBit]
-        : mat.extraBits;
-
-    if (mat instanceof Material3D) {
-      const hasBlackBase = !hasBaseTex && mat.baseColor === 0x000000;
-      const hasEmissive = mat.emissive !== undefined && mat.emissive.color !== 0x000000 && mat.emissive.strength > 0;
-      const fallbackStone = hasBlackBase && hasEmissive ? resolveUnlitEmissiveFallbackColor(label) : null;
-
-      const copy = mat.clone({
-        flatShading: true,
-        roughness: 0.98,
-        metallic: 0.0,
-        doubleSided: isAlphaFoliage ? true : false,
-        extraBits,
-        ...(isAlphaFoliage && !ghost
-          ? { alphaMode: 'mask', alphaCutoff: Math.max(0.45, mat.alphaCutoff || 0.45) }
-          : {}),
-        ...(ghost ? { alphaMode: 'blend', alpha: 0.55 } : {}),
-        ...(fallbackStone !== null
-          ? { baseColor: fallbackStone, emissive: { color: 0x000000, strength: 0 } }
-          : isFlameMat && !ghost
-            ? { emissive: { color: mat.baseColor || 0xff7b1c, strength: 1.75 } }
-            : {}),
-      });
-      if (isFlameMat && !ghost && flameOut && copy instanceof Material3D) {
-        flameOut.push(copy);
-      }
-      return copy;
-    }
-
-    return mat.clone({
-      flatShading: true,
-      doubleSided: isAlphaFoliage ? true : false,
-      extraBits,
-      ...(isAlphaFoliage && !ghost
-        ? { alphaMode: 'mask', alphaCutoff: Math.max(0.45, mat.alphaCutoff || 0.45) }
-        : {}),
-      ...(ghost ? { alphaMode: 'blend', alpha: 0.55 } : {}),
+    return cloneNormalizedGlbMaterial(mat, {
+      ghost,
+      visionBit: visionLighting3dBit,
+      ...(flameOut !== undefined ? { flameOut } : {}),
     });
   }
 
@@ -708,12 +673,49 @@ export class AssetManager {
     return promise;
   }
 
+  private invalidateModelMeshes(node: Container3D): void {
+    if (node instanceof Mesh3D) {
+      node.invalidate();
+    }
+    for (const child of node.children) {
+      if (child instanceof Mesh3D) {
+        child.invalidate();
+      } else if ('children' in child && Array.isArray(child.children)) {
+        this.invalidateModelMeshes(child);
+      }
+    }
+  }
+
+  /**
+   * Synchronizes front-face winding when a model is horizontally mirrored (`flipX`),
+   * keeping hardware back-face culling outward-facing without inside-out artifacts.
+   */
+  private syncModelFlipWinding(
+    model: Model3D,
+    materials: readonly BaseMaterial3D[],
+    flipX: boolean
+  ): void {
+    let changed = false;
+    for (const mat of materials) {
+      if (mat.state.clockwiseFrontFace !== flipX) {
+        mat.state.clockwiseFrontFace = flipX;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.invalidateModelMeshes(model);
+    }
+  }
+
   private applyModelTransform(
     model: Model3D,
     entry: WorldLabAssetEntry,
     tileX: number,
     tileZ: number,
     rotationDegrees: number,
+    rotationXDegrees: number,
+    rotationZDegrees: number,
+    flipX: boolean,
     baseScaleX: number,
     baseScaleY: number,
     baseScaleZ: number,
@@ -731,29 +733,33 @@ export class AssetManager {
     const groundY = this.gridForLayer(layer).sampleHeightAtTileCoord(tileX, tileZ) * METERS_PER_HEIGHT_UNIT;
     const extraY = yOffsetFeet * METERS_PER_FOOT;
 
-    const sx = baseScaleX * scaleX;
+    const sx = (flipX ? -1 : 1) * baseScaleX * scaleX;
     const sy = baseScaleY * scaleY;
     const sz = baseScaleZ * scaleZ;
-    const yaw = (rotationDegrees * Math.PI) / 180;
+    const q = buildPropRotationQuaternion(rotationXDegrees, rotationDegrees, rotationZDegrees);
 
     model.scale.set(sx, sy, sz);
-    model.rotation.set(0, yaw, 0);
+    model.quaternion.set(q.x, q.y, q.z, q.w);
 
     // Preserve authored wall/roof mount heights (e.g. wall_torch minY=0.67, wall_cresset minY=1.14)
     // instead of slamming elevated wall fixtures down to the floor!
     const keepAuthoredY = preservesAuthoredMountHeight(entry);
-    const posY = keepAuthoredY ? groundY + extraY : groundY + extraY - localMinY * sy;
-
-    // For wall decorations, keep local Z = 0 (the authored mounting backplate!) flush on the
-    // wall face while centering horizontally along local X. For ground/arch assets, center both X & Z.
     const anchorX = localCenterX;
+    const anchorY = keepAuthoredY ? 0 : localMinY;
     const anchorZ = isWallDecorEntry(entry) ? 0 : localCenterZ;
 
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
-    const offX = anchorX * sx * cos + anchorZ * sz * sin;
-    const offZ = -anchorX * sx * sin + anchorZ * sz * cos;
-    model.position.set(worldX - offX, posY, worldZ - offZ);
+    const off = computePropAnchorOffset(
+      anchorX,
+      anchorY,
+      anchorZ,
+      sx,
+      sy,
+      sz,
+      rotationXDegrees,
+      rotationDegrees,
+      rotationZDegrees
+    );
+    model.position.set(worldX - off.x, groundY + extraY - off.y, worldZ - off.z);
   }
 
   private startEmbeddedAnimations(model: Model3D, source: Scene3DSource, phase01: number): void {
@@ -789,6 +795,7 @@ export class AssetManager {
     this.ghostMaterials = [];
     this.ghostKey = null;
     this.ghostMetrics = null;
+    this.ghostFlipX = false;
   }
 
   updateGhostPreview(
@@ -802,6 +809,10 @@ export class AssetManager {
       return;
     }
 
+    const rotX = normalizeAngleDegrees(transform.rotationXDegrees ?? 0);
+    const rotZ = normalizeAngleDegrees(transform.rotationZDegrees ?? 0);
+    const flipX = Boolean(transform.flipX);
+
     if (this.ghostModel && this.ghostKey === entry.key && this.ghostMetrics) {
       const scales = computeModelBaseScales(
         entry,
@@ -813,12 +824,19 @@ export class AssetManager {
         transform.scalePolicy
       );
       this.ghostModel.visible = true;
+      if (this.ghostFlipX !== flipX) {
+        this.ghostFlipX = flipX;
+        this.syncModelFlipWinding(this.ghostModel, this.ghostMaterials, flipX);
+      }
       this.applyModelTransform(
         this.ghostModel,
         entry,
         tileX,
         tileZ,
         transform.rotationDegrees,
+        rotX,
+        rotZ,
+        flipX,
         scales.x,
         scales.y,
         scales.z,
@@ -856,6 +874,10 @@ export class AssetManager {
         this.ghostParent = targetRoot;
         this.ghostMaterials = materials;
         this.ghostMetrics = metrics;
+        this.ghostFlipX = flipX;
+        if (flipX) {
+          this.syncModelFlipWinding(model, materials, true);
+        }
         targetRoot.addChild(model);
 
         this.applyModelTransform(
@@ -864,6 +886,9 @@ export class AssetManager {
           tileX,
           tileZ,
           transform.rotationDegrees,
+          rotX,
+          rotZ,
+          flipX,
           metrics.baseScaleX,
           metrics.baseScaleY,
           metrics.baseScaleZ,
@@ -943,7 +968,10 @@ export class AssetManager {
       roofLayer,
       tileX,
       tileZ,
-      rotationDegrees: (((transform.rotationDegrees ?? 0) % 360) + 360) % 360,
+      rotationDegrees: normalizeAngleDegrees(transform.rotationDegrees ?? 0),
+      rotationXDegrees: normalizeAngleDegrees(transform.rotationXDegrees ?? 0),
+      rotationZDegrees: normalizeAngleDegrees(transform.rotationZDegrees ?? 0),
+      flipX: Boolean(transform.flipX),
       scalePolicy: policy,
       baseScaleX: metrics.baseScaleX,
       baseScaleY: metrics.baseScaleY,
@@ -1027,12 +1055,16 @@ export class AssetManager {
 
   private applyPlacedTransform(p: PlacedAsset): void {
     const layerGrid = this.gridForLayer(p.layer);
+    this.syncModelFlipWinding(p.model, p.flatMaterials, p.flipX);
     this.applyModelTransform(
       p.model,
       p.entry,
       p.tileX,
       p.tileZ,
       p.rotationDegrees,
+      p.rotationXDegrees,
+      p.rotationZDegrees,
+      p.flipX,
       p.baseScaleX,
       p.baseScaleY,
       p.baseScaleZ,
@@ -1050,12 +1082,12 @@ export class AssetManager {
       const worldZ = p.tileZ * TILE_SIZE_METERS;
       const groundY = layerGrid.sampleHeightAtTileCoord(p.tileX, p.tileZ) * METERS_PER_HEIGHT_UNIT;
       const extraY = p.yOffsetFeet * METERS_PER_FOOT;
-      const sx = p.baseScaleX * p.scaleX;
+      const sx = (p.flipX ? -1 : 1) * p.baseScaleX * p.scaleX;
       const sy = p.baseScaleY * p.scaleY;
       const sz = p.baseScaleZ * p.scaleZ;
-      const yaw = (p.rotationDegrees * Math.PI) / 180;
+      const q = buildPropRotationQuaternion(p.rotationXDegrees, p.rotationDegrees, p.rotationZDegrees);
       p.caveVoidMesh.position.set(worldX, groundY + extraY, worldZ);
-      p.caveVoidMesh.rotation.set(0, yaw, 0);
+      p.caveVoidMesh.quaternion.set(q.x, q.y, q.z, q.w);
       p.caveVoidMesh.scale.set(sx, sy, sz);
       p.caveVoidMesh.visible = p.caveVoidEnabled && p.model.visible;
     }
@@ -1120,6 +1152,9 @@ export class AssetManager {
       tileX: number;
       tileZ: number;
       rotationDegrees: number;
+      rotationXDegrees: number;
+      rotationZDegrees: number;
+      flipX: boolean;
       scalePolicy: AssetScalePolicy;
       scaleX: number;
       scaleY: number;
@@ -1135,7 +1170,16 @@ export class AssetManager {
     if (patch.tileX !== undefined) p.tileX = patch.tileX;
     if (patch.tileZ !== undefined) p.tileZ = patch.tileZ;
     if (patch.rotationDegrees !== undefined) {
-      p.rotationDegrees = ((patch.rotationDegrees % 360) + 360) % 360;
+      p.rotationDegrees = normalizeAngleDegrees(patch.rotationDegrees);
+    }
+    if (patch.rotationXDegrees !== undefined) {
+      p.rotationXDegrees = normalizeAngleDegrees(patch.rotationXDegrees);
+    }
+    if (patch.rotationZDegrees !== undefined) {
+      p.rotationZDegrees = normalizeAngleDegrees(patch.rotationZDegrees);
+    }
+    if (patch.flipX !== undefined) {
+      p.flipX = patch.flipX;
     }
     if (patch.scalePolicy !== undefined && patch.scalePolicy !== p.scalePolicy) {
       const scales = computeModelBaseScales(
@@ -1248,6 +1292,9 @@ export class AssetManager {
     return this.placeAsset(src.entry, nextX, nextZ, {
       layer: src.layer,
       rotationDegrees: src.rotationDegrees,
+      rotationXDegrees: src.rotationXDegrees,
+      rotationZDegrees: src.rotationZDegrees,
+      flipX: src.flipX,
       scalePolicy: src.scalePolicy,
       scaleX: src.scaleX,
       scaleY: src.scaleY,
@@ -1274,6 +1321,35 @@ export class AssetManager {
       Math.hypot(p.entry.nominalWidthTiles * 0.5, p.entry.nominalLengthTiles * 0.5) * TILE_SIZE_METERS;
     const radius = Math.max(0.55, Math.max(geomRadius, footprintRadius * 0.9));
     return { x, y, z, radius };
+  }
+
+  getWorldGizmoAnchor(p: PlacedAsset): {
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+    rotationXDegrees: number;
+    rotationDegrees: number;
+    rotationZDegrees: number;
+  } {
+    const grid = this.gridForLayer(p.layer);
+    const bounds = computePlacedWorldBounds(grid, p, 0);
+    const x = (bounds.minX + bounds.maxX) * 0.5;
+    const y = (bounds.minY + bounds.maxY) * 0.5;
+    const z = (bounds.minZ + bounds.maxZ) * 0.5;
+    const hx = (bounds.maxX - bounds.minX) * 0.5;
+    const hy = (bounds.maxY - bounds.minY) * 0.5;
+    const hz = (bounds.maxZ - bounds.minZ) * 0.5;
+    const radius = Math.max(0.85, Math.min(5.0, Math.hypot(hx, hy, hz) * 0.95));
+    return {
+      x,
+      y,
+      z,
+      radius,
+      rotationXDegrees: p.rotationXDegrees,
+      rotationDegrees: p.rotationDegrees,
+      rotationZDegrees: p.rotationZDegrees,
+    };
   }
 
   /** Re-seats placed assets onto updated terrain heights after sculpting. */
@@ -1352,6 +1428,9 @@ export class AssetManager {
       tileX: p.tileX,
       tileZ: p.tileZ,
       rotationDegrees: p.rotationDegrees,
+      ...(p.rotationXDegrees !== 0 ? { rotationXDegrees: p.rotationXDegrees } : {}),
+      ...(p.rotationZDegrees !== 0 ? { rotationZDegrees: p.rotationZDegrees } : {}),
+      ...(p.flipX ? { flipX: true } : {}),
       scalePolicy: p.scalePolicy,
       scaleX: p.scaleX,
       scaleY: p.scaleY,
@@ -1401,6 +1480,9 @@ export class AssetManager {
           layer: item.layer ?? 'surface',
           docPropIndex,
           rotationDegrees: item.rotationDegrees,
+          rotationXDegrees: item.rotationXDegrees,
+          rotationZDegrees: item.rotationZDegrees,
+          flipX: item.flipX,
           scalePolicy: item.scalePolicy,
           scaleX: item.scaleX,
           scaleY: item.scaleY,

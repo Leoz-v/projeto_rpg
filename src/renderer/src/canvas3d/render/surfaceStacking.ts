@@ -17,6 +17,11 @@ import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../te
 import type { Ray3 } from '../terrain/raycast';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import { getRotatedFootprint, type WorldLabAssetEntry } from './modelScalePolicy';
+import {
+  buildPropRotationQuaternion,
+  computeRotatedAabbHalfExtents,
+  rotateVec3ByQuat,
+} from './propTransform';
 import { isWallDecorEntry, preservesAuthoredMountHeight } from './wallDecoration';
 
 export interface StackablePropBounds {
@@ -70,6 +75,8 @@ export function computePlacedWorldBounds(
     readonly tileX: number;
     readonly tileZ: number;
     readonly rotationDegrees: number;
+    readonly rotationXDegrees?: number;
+    readonly rotationZDegrees?: number;
     readonly baseScaleX: number;
     readonly baseScaleY: number;
     readonly baseScaleZ: number;
@@ -84,23 +91,43 @@ export function computePlacedWorldBounds(
   },
   layerOffsetY = 0
 ): StackablePropBounds {
-  const sx = prop.baseScaleX * prop.scaleX;
-  const sy = prop.baseScaleY * prop.scaleY;
-  const sz = prop.baseScaleZ * prop.scaleZ;
+  const sx = Math.abs(prop.baseScaleX * prop.scaleX);
+  const sy = Math.abs(prop.baseScaleY * prop.scaleY);
+  const sz = Math.abs(prop.baseScaleZ * prop.scaleZ);
   const worldX = prop.tileX * TILE_SIZE_METERS;
   const worldZ = prop.tileZ * TILE_SIZE_METERS;
   const groundY = grid.sampleHeightAtTileCoord(prop.tileX, prop.tileZ) * METERS_PER_HEIGHT_UNIT + layerOffsetY;
   const extraY = prop.yOffsetFeet * METERS_PER_FOOT;
 
-  const keepAuthoredY = preservesAuthoredMountHeight(prop.entry);
-  const minY = keepAuthoredY ? groundY + extraY + prop.localMinY * sy : groundY + extraY;
-  const maxY = minY + prop.localSizeY * sy;
+  const rotX = prop.rotationXDegrees ?? 0;
+  const rotY = prop.rotationDegrees;
+  const rotZ = prop.rotationZDegrees ?? 0;
 
-  const rad = (prop.rotationDegrees * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(rad));
-  const sin = Math.abs(Math.sin(rad));
-  const halfX = Math.max(0.15, (prop.localSizeX * sx * cos + prop.localSizeZ * sz * sin) * 0.5);
-  const halfZ = Math.max(0.15, (prop.localSizeX * sx * sin + prop.localSizeZ * sz * cos) * 0.5);
+  const keepAuthoredY = preservesAuthoredMountHeight(prop.entry);
+  const centerRelY = keepAuthoredY
+    ? (prop.localMinY + prop.localSizeY * 0.5) * sy
+    : prop.localSizeY * 0.5 * sy;
+
+  const q = buildPropRotationQuaternion(rotX, rotY, rotZ);
+  const centerOffset = rotateVec3ByQuat({ x: 0, y: centerRelY, z: 0 }, q);
+  const half = computeRotatedAabbHalfExtents(
+    prop.localSizeX,
+    prop.localSizeY,
+    prop.localSizeZ,
+    sx,
+    sy,
+    sz,
+    rotX,
+    rotY,
+    rotZ
+  );
+
+  const centerX = worldX + centerOffset.x;
+  const centerY = groundY + extraY + centerOffset.y;
+  const centerZ = worldZ + centerOffset.z;
+  const halfX = Math.max(0.15, half.x);
+  const halfY = Math.max(0.05, half.y);
+  const halfZ = Math.max(0.15, half.z);
 
   return {
     id: prop.id,
@@ -108,12 +135,12 @@ export function computePlacedWorldBounds(
     tileX: prop.tileX,
     tileZ: prop.tileZ,
     rotationDegrees: prop.rotationDegrees,
-    minX: worldX - halfX,
-    maxX: worldX + halfX,
-    minY,
-    maxY,
-    minZ: worldZ - halfZ,
-    maxZ: worldZ + halfZ,
+    minX: centerX - halfX,
+    maxX: centerX + halfX,
+    minY: centerY - halfY,
+    maxY: centerY + halfY,
+    minZ: centerZ - halfZ,
+    maxZ: centerZ + halfZ,
   };
 }
 
@@ -215,15 +242,21 @@ export function resolveStackPlacement(
   if (snapMode === 'free') {
     tileX = topHitX / TILE_SIZE_METERS;
     tileZ = topHitZ / TILE_SIZE_METERS;
-  } else if (sameFootprint || largerOrEqualFootprint || (snapMode === 'center' && supFoot.widthTiles <= 2 && supFoot.lengthTiles <= 2 && placingEntry.category === 'architecture')) {
+  } else if (snapMode === 'corner') {
+    // Always honor explicit Corner snap on stacked surfaces (e.g. placing a 2-tile-wide
+    // model onto tile corners over 1x1 floor tiles instead of forcing it onto one tile center).
+    tileX = Math.max(0, Math.min(grid.width, Math.round(topHitX / TILE_SIZE_METERS)));
+    tileZ = Math.max(0, Math.min(grid.length, Math.round(topHitZ / TILE_SIZE_METERS)));
+  } else if (
+    sameFootprint ||
+    largerOrEqualFootprint ||
+    (supFoot.widthTiles <= 2 && supFoot.lengthTiles <= 2 && placingEntry.category === 'architecture')
+  ) {
     // Lock matching modular pieces (e.g. tower crown on tower drum, smock storey on roundhouse,
     // crenellation on wall, crate on plinth) straight onto the support's exact horizontal center!
     tileX = box.tileX;
     tileZ = box.tileZ;
     alignedToSupportCenter = true;
-  } else if (snapMode === 'corner') {
-    tileX = Math.round(topHitX / TILE_SIZE_METERS);
-    tileZ = Math.round(topHitZ / TILE_SIZE_METERS);
   } else {
     // Small prop on a wider support (e.g. barrel/box/brazier on a 2x2 tower or 4x4 passage):
     // snap to the nearest half-tile / tile center within the support's top bounds!

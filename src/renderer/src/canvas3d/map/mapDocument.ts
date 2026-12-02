@@ -66,7 +66,14 @@ export interface SerializedProp {
   layer?: MapLayerId;
   tileX: number;
   tileZ: number;
+  /** Yaw rotation around the vertical Y axis in degrees `[0, 360)`. */
   rotationDegrees: number;
+  /** Optional Pitch rotation around the local X axis in degrees `[0, 360)`. */
+  rotationXDegrees?: number;
+  /** Optional Roll rotation around the local Z axis in degrees `[0, 360)`. */
+  rotationZDegrees?: number;
+  /** Optional horizontal mirror along the prop's local X axis. */
+  flipX?: boolean;
   scalePolicy: AssetScalePolicy;
   scaleX: number;
   scaleY: number;
@@ -370,6 +377,15 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
     const tileX = typeof p.tileX === 'number' && Number.isFinite(p.tileX) ? p.tileX : 0.5;
     const tileZ = typeof p.tileZ === 'number' && Number.isFinite(p.tileZ) ? p.tileZ : 0.5;
     const rotationDegrees = typeof p.rotationDegrees === 'number' && Number.isFinite(p.rotationDegrees) ? p.rotationDegrees : 0;
+    const rotationXDegrees =
+      typeof p.rotationXDegrees === 'number' && Number.isFinite(p.rotationXDegrees)
+        ? ((p.rotationXDegrees % 360) + 360) % 360
+        : undefined;
+    const rotationZDegrees =
+      typeof p.rotationZDegrees === 'number' && Number.isFinite(p.rotationZDegrees)
+        ? ((p.rotationZDegrees % 360) + 360) % 360
+        : undefined;
+    const flipX = typeof p.flipX === 'boolean' && p.flipX ? true : undefined;
     const scalePolicy: AssetScalePolicy = isValidScalePolicy(p.scalePolicy) ? p.scalePolicy : 'auto_dnd';
     const scaleX = typeof p.scaleX === 'number' && Number.isFinite(p.scaleX) ? Math.max(0.1, Math.min(8, p.scaleX)) : 1;
     const scaleY = typeof p.scaleY === 'number' && Number.isFinite(p.scaleY) ? Math.max(0.1, Math.min(8, p.scaleY)) : 1;
@@ -397,6 +413,9 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       tileX,
       tileZ,
       rotationDegrees,
+      ...(rotationXDegrees !== undefined && rotationXDegrees !== 0 ? { rotationXDegrees } : {}),
+      ...(rotationZDegrees !== undefined && rotationZDegrees !== 0 ? { rotationZDegrees } : {}),
+      ...(flipX ? { flipX: true } : {}),
       scalePolicy,
       scaleX,
       scaleY,

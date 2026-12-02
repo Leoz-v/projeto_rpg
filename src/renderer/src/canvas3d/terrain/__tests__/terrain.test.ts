@@ -1015,7 +1015,38 @@ describe('WorldLab Wall Decoration mounting and Object Animations', () => {
     expect(edgeSnap.attachedToPropId).toBeNull();
     expect(edgeSnap.wallSide).toBe('N');
     expect(edgeSnap.rotationDegrees).toBe(0);
+    expect(edgeSnap.tileX).toBe(5.5);
     expect(edgeSnap.tileZ).toBeCloseTo(8 + DEFAULT_WALL_WIDTH_TILES, 4);
+
+    // Corner edge alignment snaps along the edge to the nearest tile corner (for 2-tile-wide models)
+    const northCornerRight = resolveWallSnap(5, 8, 5.8, 8.12, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(northCornerRight.wallSide).toBe('N');
+    expect(northCornerRight.tileX).toBe(6);
+    expect(northCornerRight.tileZ).toBe(8);
+    expect(northCornerRight.edgeStart).toEqual({ x: 5, z: 8 });
+    expect(northCornerRight.edgeEnd).toEqual({ x: 7, z: 8 });
+
+    const northCornerLeft = resolveWallSnap(5, 8, 5.2, 8.12, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(northCornerLeft.tileX).toBe(5);
+    expect(northCornerLeft.edgeStart).toEqual({ x: 4, z: 8 });
+    expect(northCornerLeft.edgeEnd).toEqual({ x: 6, z: 8 });
+
+    const southCorner = resolveWallSnap(5, 8, 5.7, 8.9, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(southCorner.wallSide).toBe('S');
+    expect(southCorner.tileX).toBe(6);
+    expect(southCorner.tileZ).toBe(9);
+
+    const westCorner = resolveWallSnap(5, 8, 5.1, 8.8, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(westCorner.wallSide).toBe('W');
+    expect(westCorner.tileX).toBe(5);
+    expect(westCorner.tileZ).toBe(9);
+    expect(westCorner.edgeStart).toEqual({ x: 5, z: 8 });
+    expect(westCorner.edgeEnd).toEqual({ x: 5, z: 10 });
+
+    const eastCorner = resolveWallSnap(5, 8, 5.9, 8.2, 'straight_no_offset', [], 0, 'corner', 2);
+    expect(eastCorner.wallSide).toBe('E');
+    expect(eastCorner.tileX).toBe(6);
+    expect(eastCorner.tileZ).toBe(8);
 
     // Canonical diagonal pose matches WorldLab +45 deg offset
     const diag = resolveCanonicalWallDecorPose('diagonal_offset', 0);
@@ -1116,6 +1147,104 @@ describe('WorldLab Wall Decoration mounting and Object Animations', () => {
     expect(brazierStack).not.toBeNull();
     expect(brazierStack!.supportId).toBe('crown_1');
     expect(brazierStack!.yOffsetFeet).toBeCloseTo(13.4, 1);
+  });
+
+  it('honors corner vs center snap when placing 2-tile-wide models on a 1x1 floor tile', () => {
+    const grid = new TerrainGrid(16, 16);
+    const floorTileEntry = {
+      key: 'alderwatch.floor_slab',
+      pack: 'alderwatch',
+      name: 'Floor slab',
+      glbUrl: '/local-assets/models/alderwatch/floor_slab.glb',
+      unitsPerTile: 1,
+      nominalWidthTiles: 1,
+      nominalLengthTiles: 1,
+      fitFootprint: false,
+      anchor: 'AUTHORED',
+      category: 'architecture' as const,
+      placementRole: 'ground' as const,
+    };
+    const wideArchEntry = {
+      ...floorTileEntry,
+      key: 'alderwatch.carriage_arch',
+      name: 'Carriage arch',
+      nominalWidthTiles: 2,
+      nominalLengthTiles: 1,
+    };
+    const wideTowerEntry = {
+      ...floorTileEntry,
+      key: 'dunmere.arrow_tower_drum',
+      name: 'Arrow tower drum',
+      nominalWidthTiles: 2,
+      nominalLengthTiles: 2,
+    };
+    const pillarEntry = {
+      ...floorTileEntry,
+      key: 'alderwatch.corner_pier',
+      name: 'Corner pier',
+      nominalWidthTiles: 1,
+      nominalLengthTiles: 1,
+    };
+
+    // 1x1 floor tile centered at tile (5.5, 5.5) -> world X/Z in [7.5, 9.0]
+    const floorBox = computePlacedWorldBounds(grid, {
+      id: 'floor_5_5',
+      entry: floorTileEntry,
+      tileX: 5.5,
+      tileZ: 5.5,
+      rotationDegrees: 0,
+      baseScaleX: 1.5,
+      baseScaleY: 1.5,
+      baseScaleZ: 1.5,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
+      yOffsetFeet: 0,
+      localMinY: 0,
+      localSizeX: 1,
+      localSizeY: 0.2,
+      localSizeZ: 1,
+    });
+
+    // Aim near the NE corner (6, 6) of floor tile (5, 5): tile (5.8, 5.8) -> world (8.7, 8.7)
+    const rayNE = { originX: 5.8 * 1.5, originY: 10, originZ: 5.8 * 1.5, dirX: 0, dirY: -1, dirZ: 0 };
+    // Aim near the SW corner (5, 5) of floor tile (5, 5): tile (5.2, 5.2) -> world (7.8, 7.8)
+    const raySW = { originX: 5.2 * 1.5, originY: 10, originZ: 5.2 * 1.5, dirX: 0, dirY: -1, dirZ: 0 };
+
+    // 2x2 model on 1x1 floor tile: 'center' centers on (5.5, 5.5), 'corner' snaps to tile vertex (6, 6) / (5, 5)
+    const towerCenter = resolveStackPlacement(rayNE, grid, wideTowerEntry, 0, 'center', [floorBox]);
+    expect(towerCenter).not.toBeNull();
+    expect(towerCenter!.tileX).toBe(5.5);
+    expect(towerCenter!.tileZ).toBe(5.5);
+    expect(towerCenter!.alignedToSupportCenter).toBe(true);
+
+    const towerCornerNE = resolveStackPlacement(rayNE, grid, wideTowerEntry, 0, 'corner', [floorBox]);
+    expect(towerCornerNE).not.toBeNull();
+    expect(towerCornerNE!.tileX).toBe(6);
+    expect(towerCornerNE!.tileZ).toBe(6);
+    expect(towerCornerNE!.alignedToSupportCenter).toBe(false);
+
+    const towerCornerSW = resolveStackPlacement(raySW, grid, wideTowerEntry, 0, 'corner', [floorBox]);
+    expect(towerCornerSW).not.toBeNull();
+    expect(towerCornerSW!.tileX).toBe(5);
+    expect(towerCornerSW!.tileZ).toBe(5);
+    expect(towerCornerSW!.alignedToSupportCenter).toBe(false);
+
+    // 2x1 model on 1x1 floor tile: 'center' centers on (5.5, 5.5), 'corner' snaps to tile vertex (6, 6)
+    const archCenter = resolveStackPlacement(rayNE, grid, wideArchEntry, 0, 'center', [floorBox]);
+    expect(archCenter!.tileX).toBe(5.5);
+    expect(archCenter!.tileZ).toBe(5.5);
+
+    const archCorner = resolveStackPlacement(rayNE, grid, wideArchEntry, 0, 'corner', [floorBox]);
+    expect(archCorner!.tileX).toBe(6);
+    expect(archCorner!.tileZ).toBe(6);
+    expect(archCorner!.alignedToSupportCenter).toBe(false);
+
+    // 1x1 model on 1x1 floor tile: 'corner' also honors vertex snapping instead of forcing center
+    const pillarCorner = resolveStackPlacement(rayNE, grid, pillarEntry, 0, 'corner', [floorBox]);
+    expect(pillarCorner!.tileX).toBe(6);
+    expect(pillarCorner!.tileZ).toBe(6);
+    expect(pillarCorner!.alignedToSupportCenter).toBe(false);
   });
 });
 
