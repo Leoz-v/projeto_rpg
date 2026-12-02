@@ -78,6 +78,52 @@ describe('collision geometry 2D', () => {
     expect(isMovementBlocked({ x: 11.5, y: 2.5 }, { x: 12.5, y: 2.5 }, walls)).toBeNull();
   });
 
+  it('supports invisible_wall, ethereal_wall, secret_door, terrain_wall movement, and one_way directional blocking', () => {
+    const walls = [
+      wall(3, 0, 3, 6, { kind: 'invisible_wall' }),
+      wall(6, 0, 6, 6, { kind: 'ethereal_wall' }),
+      wall(9, 0, 9, 6, { kind: 'secret_door', open: false }),
+      wall(12, 0, 12, 6, { kind: 'secret_door', open: true }),
+      wall(15, 0, 15, 6, { kind: 'terrain_wall' }),
+      // Segmento de (18,0) -> (18,6): esquerda (x > 18) vê/passa; direita (x < 18) bloqueia.
+      wall(18, 0, 18, 6, { kind: 'one_way' }),
+    ];
+
+    // invisible_wall: blocks movement, allows vision & light
+    expect(isMovementBlocked({ x: 2, y: 3 }, { x: 4, y: 3 }, walls)?.kind).toBe('invisible_wall');
+    expect(hasLineOfSight2D({ x: 2, y: 3 }, { x: 4, y: 3 }, walls, { mode: 'vision' })).toBe(true);
+    expect(hasLineOfSight2D({ x: 2, y: 3 }, { x: 4, y: 3 }, walls, { mode: 'light' })).toBe(true);
+
+    // ethereal_wall: allows movement, blocks vision & light
+    expect(isMovementBlocked({ x: 5, y: 3 }, { x: 7, y: 3 }, walls)).toBeNull();
+    expect(hasLineOfSight2D({ x: 5, y: 3 }, { x: 7, y: 3 }, walls, { mode: 'vision' })).toBe(false);
+    expect(hasLineOfSight2D({ x: 5, y: 3 }, { x: 7, y: 3 }, walls, { mode: 'light' })).toBe(false);
+
+    // secret_door: blocks when closed, allows when open
+    expect(isMovementBlocked({ x: 8, y: 3 }, { x: 10, y: 3 }, walls)?.kind).toBe('secret_door');
+    expect(hasLineOfSight2D({ x: 8, y: 3 }, { x: 10, y: 3 }, walls)).toBe(false);
+    expect(isMovementBlocked({ x: 11, y: 3 }, { x: 13, y: 3 }, walls)).toBeNull();
+    expect(hasLineOfSight2D({ x: 11, y: 3 }, { x: 13, y: 3 }, walls)).toBe(true);
+
+    // terrain_wall: blocks movement (Foundry Terrain Wall)
+    expect(isMovementBlocked({ x: 14, y: 3 }, { x: 16, y: 3 }, walls)?.kind).toBe('terrain_wall');
+
+    // one_way: blocked from x=17 (right side), open from x=19 (left side)
+    expect(hasLineOfSight2D({ x: 17, y: 3 }, { x: 19, y: 3 }, walls, { mode: 'vision' })).toBe(false);
+    expect(hasLineOfSight2D({ x: 19, y: 3 }, { x: 17, y: 3 }, walls, { mode: 'vision' })).toBe(true);
+    expect(isMovementBlocked({ x: 17, y: 3 }, { x: 19, y: 3 }, walls)?.kind).toBe('one_way');
+    expect(isMovementBlocked({ x: 19, y: 3 }, { x: 17, y: 3 }, walls)).toBeNull();
+
+    // computeVisibilityPolygon respects one_way side
+    const polyBlocked = computeVisibilityPolygon({ x: 17, y: 3 }, 5, [wall(18, 0, 18, 6, { kind: 'one_way' })]);
+    const eastBlocked = polyBlocked.filter((p) => Math.abs(p.y - 3) < 0.1 && p.x > 17);
+    expect(eastBlocked.every((p) => p.x <= 18.05)).toBe(true);
+
+    const polyOpen = computeVisibilityPolygon({ x: 19, y: 3 }, 5, [wall(18, 0, 18, 6, { kind: 'one_way' })]);
+    const westOpen = polyOpen.filter((p) => Math.abs(p.y - 3) < 0.1 && p.x < 19);
+    expect(westOpen.some((p) => p.x < 15)).toBe(true);
+  });
+
   it('computes visibility polygons clipped by walls and directional cones', () => {
     const poly = computeVisibilityPolygon({ x: 2, y: 5 }, 10, [wall(5, 3, 5, 7)]);
     expect(poly.length).toBeGreaterThan(20);
@@ -184,5 +230,57 @@ describe('3D heightfield occlusion and wall extraction', () => {
     expect(mergedWall).toMatchObject({ x1: 2, y1: 2, x2: 6, y2: 2, source: 'baked_3d' });
     expect(extracted.some((w) => w.kind === 'door' && !w.open)).toBe(true);
     expect(extracted.some((w) => w.kind === 'window')).toBe(true);
+  });
+
+  it('matches 3D YXZ yaw orientation, Z-axis models, real bounds, scalePolicy, and boxy OBBs', () => {
+    const doc = {
+      terrain: { width: 20, length: 20, heights: new Array<number>(21 * 21).fill(0), holes: new Array<number>(20 * 20).fill(0) },
+      props: [
+        // 1. 45° yaw wall: in right-handed +Y up, +X rotates to (+cos 45, -sin 45) -> NE-SW diagonal
+        { key: 'custom.stone_wall', tileX: 5, tileZ: 5, rotationDegrees: 45, scaleX: 1, scaleZ: 1, boundsTiles: [2, 1.5, 0.25] },
+        // 2. Z-axis authored wall (longer along Z than X): at 0° yaw must run North-South, not East-West!
+        { key: 'custom.z_wall', tileX: 10, tileZ: 5, rotationDegrees: 0, scaleX: 1, scaleZ: 1, boundsTiles: [0.25, 1.5, 3] },
+        // 3. Catalog metrics lookup: alderwatch.curtain_wall is 1 tile wide (not 2!), metric_1_0m scales to 2/3 tile
+        { key: 'alderwatch.curtain_wall', tileX: 15, tileZ: 5, rotationDegrees: 0, scalePolicy: 'metric_1_0m', scaleX: 1, scaleZ: 1 },
+        // 4. Boxy 2x2 tower drum emits 4 perimeter edges instead of a single line
+        { key: 'dunmere.arrow_tower_drum', tileX: 10, tileZ: 14, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+      ],
+    };
+
+    const metricsByKey: Record<string, { rawBounds: [number, number, number]; unitsPerTile: number; anchor: string; category: 'architecture' }> = {
+      'alderwatch.curtain_wall': { rawBounds: [1, 1.5, 0.21], unitsPerTile: 1, anchor: 'AUTHORED', category: 'architecture' },
+      'dunmere.arrow_tower_drum': { rawBounds: [2, 1.875, 2], unitsPerTile: 1, anchor: 'AUTHORED', category: 'architecture' },
+    };
+
+    const extracted = extractWallsFrom3dMapDocument(doc, undefined, (k) => metricsByKey[k]);
+
+    // 1. 45° NE-SW diagonal centered at (5,5), length 2: endpoints near (5 - 0.707, 5 + 0.707) and (5 + 0.707, 5 - 0.707)
+    const diag = extracted.find((w) => Math.abs((w.x1 + w.x2) * 0.5 - 5) < 0.05 && Math.abs((w.y1 + w.y2) * 0.5 - 5) < 0.05);
+    expect(diag).toBeDefined();
+    if (diag) {
+      const dx = diag.x2 - diag.x1;
+      const dy = diag.y2 - diag.y1;
+      expect(Math.hypot(dx, dy)).toBeCloseTo(2, 2);
+      // Must slope NE-SW (dx and dy have OPPOSITE signs in +X East / +Y South map coordinates!)
+      expect(dx * dy).toBeLessThan(-0.9);
+    }
+
+    // 2. Z-axis wall centered at (10,5), length 3 along Y (Z): x=10, y=3.5..6.5
+    const zWall = extracted.find((w) => Math.abs(w.x1 - 10) < 0.05 && Math.abs(w.x2 - 10) < 0.05 && Math.abs((w.y1 + w.y2) * 0.5 - 5) < 0.05);
+    expect(zWall).toBeDefined();
+    if (zWall) {
+      expect(Math.abs(zWall.y2 - zWall.y1)).toBeCloseTo(3, 2);
+    }
+
+    // 3. alderwatch.curtain_wall with metric_1_0m: length = 1 * (1.0 / 1.5) = 0.667 tiles
+    const curtain = extracted.find((w) => Math.abs((w.x1 + w.x2) * 0.5 - 15) < 0.05 && Math.abs((w.y1 + w.y2) * 0.5 - 5) < 0.05);
+    expect(curtain).toBeDefined();
+    if (curtain) {
+      expect(Math.hypot(curtain.x2 - curtain.x1, curtain.y2 - curtain.y1)).toBeCloseTo(1 / 1.5, 2);
+    }
+
+    // 4. Tower drum at (10, 14) with 2x2 bounds emits 4 perimeter walls (x=9..11, y=13..15)
+    const towerEdges = extracted.filter((w) => w.x1 >= 8.9 && w.x2 <= 11.1 && w.y1 >= 12.9 && w.y2 <= 15.1);
+    expect(towerEdges.length).toBe(4);
   });
 });

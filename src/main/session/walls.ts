@@ -8,6 +8,7 @@ import {
   type PatchOp,
   pointToSegmentDistance,
   type Role,
+  wallIsDoor,
   type WallSegment,
   WORLD_UNITS_PER_CELL,
   toPointer,
@@ -122,9 +123,10 @@ export function toggleDoor(ctx: SessionContext, playerId: string, role: Role, da
   const index = map.walls.findIndex((w) => w.id === data.wallId);
   const door = map.walls[index];
   if (!door) throw violation('Porta não encontrada');
-  if (door.kind !== 'door') throw violation('Este segmento não é uma porta');
+  if (!wallIsDoor(door)) throw violation('Este segmento não é uma porta');
 
   if (role !== 'gm') {
+    if (door.kind === 'secret_door' && !door.open) throw notAllowed('Esta porta secreta só pode ser aberta pelo mestre');
     if (door.locked) throw notAllowed('Esta porta está trancada');
     const near = Object.values(ctx.current.tokens).some((t) => {
       if (t.mapId !== map.id || !ctx.controls(playerId, t)) return false;
