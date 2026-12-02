@@ -242,15 +242,21 @@ export function resolveStackPlacement(
   if (snapMode === 'free') {
     tileX = topHitX / TILE_SIZE_METERS;
     tileZ = topHitZ / TILE_SIZE_METERS;
-  } else if (sameFootprint || largerOrEqualFootprint || (snapMode === 'center' && supFoot.widthTiles <= 2 && supFoot.lengthTiles <= 2 && placingEntry.category === 'architecture')) {
+  } else if (snapMode === 'corner') {
+    // Always honor explicit Corner snap on stacked surfaces (e.g. placing a 2-tile-wide
+    // model onto tile corners over 1x1 floor tiles instead of forcing it onto one tile center).
+    tileX = Math.max(0, Math.min(grid.width, Math.round(topHitX / TILE_SIZE_METERS)));
+    tileZ = Math.max(0, Math.min(grid.length, Math.round(topHitZ / TILE_SIZE_METERS)));
+  } else if (
+    sameFootprint ||
+    largerOrEqualFootprint ||
+    (supFoot.widthTiles <= 2 && supFoot.lengthTiles <= 2 && placingEntry.category === 'architecture')
+  ) {
     // Lock matching modular pieces (e.g. tower crown on tower drum, smock storey on roundhouse,
     // crenellation on wall, crate on plinth) straight onto the support's exact horizontal center!
     tileX = box.tileX;
     tileZ = box.tileZ;
     alignedToSupportCenter = true;
-  } else if (snapMode === 'corner') {
-    tileX = Math.round(topHitX / TILE_SIZE_METERS);
-    tileZ = Math.round(topHitZ / TILE_SIZE_METERS);
   } else {
     // Small prop on a wider support (e.g. barrel/box/brazier on a 2x2 tower or 4x4 passage):
     // snap to the nearest half-tile / tile center within the support's top bounds!

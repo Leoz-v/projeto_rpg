@@ -82,6 +82,7 @@ import {
   isWallDecorEntry,
   resolveWallSnap,
   type WallDecorMode,
+  type WallEdgeAlign,
   type WallSnapResult,
 } from '../render/wallDecoration';
 import type { SceneManager } from '../render/sceneManager';
@@ -179,6 +180,7 @@ export interface AssetToolSettings {
   snapMode: 'center' | 'corner' | 'wall' | 'free';
   stackOnModels: boolean;
   wallDecorMode: WallDecorMode;
+  wallEdgeAlign: WallEdgeAlign;
   wallOffsetFeet: number;
   preserveScaleOnReplace: boolean;
 }
@@ -276,6 +278,7 @@ export class ToolController {
     snapMode: 'center',
     stackOnModels: true,
     wallDecorMode: 'straight_offset',
+    wallEdgeAlign: 'center',
     wallOffsetFeet: 0,
     preserveScaleOnReplace: true,
   };
@@ -1096,6 +1099,7 @@ export class ToolController {
     wallSnap: WallSnapResult | null;
   } {
     if (this.assetTool.snapMode === 'wall') {
+      const spanTiles = entry ? Math.max(entry.nominalWidthTiles, entry.nominalLengthTiles) : 1;
       const ws = resolveWallSnap(
         hit.tileX,
         hit.tileZ,
@@ -1103,16 +1107,27 @@ export class ToolController {
         hit.tileFloatZ,
         this.assetTool.wallDecorMode,
         this.assets.getWallSupportCandidates(),
-        this.assetTool.wallOffsetFeet / TILE_SIZE_FEET
+        this.assetTool.wallOffsetFeet / TILE_SIZE_FEET,
+        this.assetTool.wallEdgeAlign,
+        spanTiles
       );
+      const rot = entry ? getRotatedFootprint(entry, ws.rotationDegrees) : { widthTiles: 1, lengthTiles: 1 };
+      const startX =
+        rot.widthTiles > 1 || this.assetTool.wallEdgeAlign === 'corner'
+          ? Math.round(ws.tileX - rot.widthTiles * 0.5)
+          : ws.edgeTileX;
+      const startZ =
+        rot.lengthTiles > 1 || this.assetTool.wallEdgeAlign === 'corner'
+          ? Math.round(ws.tileZ - rot.lengthTiles * 0.5)
+          : ws.edgeTileZ;
       return {
         x: ws.tileX,
         z: ws.tileZ,
         rotationDegrees: ws.rotationDegrees,
-        startX: ws.edgeTileX,
-        startZ: ws.edgeTileZ,
-        widthTiles: 1,
-        lengthTiles: 1,
+        startX,
+        startZ,
+        widthTiles: rot.widthTiles,
+        lengthTiles: rot.lengthTiles,
         wallSnap: ws,
       };
     }

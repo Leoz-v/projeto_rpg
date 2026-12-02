@@ -45,7 +45,7 @@ import {
 import { classifyAmbientAnimation } from '../render/objectAnimator';
 import type { CameraViewMode } from '../render/sceneManager';
 import type { TerrainShadingMode } from '../render/terrainRenderer';
-import { isWallDecorEntry, type WallDecorMode } from '../render/wallDecoration';
+import { isWallDecorEntry, type WallDecorMode, type WallEdgeAlign } from '../render/wallDecoration';
 import { resolveAllAutoSeeds } from '../tools/autoTiler';
 import type { TerrainCliffMode } from '../tools/cliffTool';
 import {
@@ -1455,6 +1455,13 @@ export class EditorUI {
             </div>
           </div>
           <div class="field">
+            <div class="field-row"><span>Edge Alignment</span><strong>${a.wallEdgeAlign === 'corner' ? 'Corner' : 'Center'}</strong></div>
+            <div class="grid-2">
+              <button class="btn small ${a.wallEdgeAlign === 'center' ? 'active' : ''}" data-walign="center" title="Center along the hovered tile edge (1-tile / odd-width models)">Center</button>
+              <button class="btn small ${a.wallEdgeAlign === 'corner' ? 'active' : ''}" data-walign="corner" title="Snap to tile corner along the edge (2-tile / even-width models)">Corner</button>
+            </div>
+          </div>
+          <div class="field">
             <div class="field-row"><span>Extra Face Offset</span><strong>${a.wallOffsetFeet >= 0 ? '+' : ''}${a.wallOffsetFeet.toFixed(1)} ft</strong></div>
             <input type="range" id="as-woff" min="-1" max="2" step="0.2" value="${a.wallOffsetFeet}" />
           </div>
@@ -1873,6 +1880,14 @@ export class EditorUI {
     this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-wmode]').forEach((btn) => {
       btn.onclick = () => {
         a.wallDecorMode = btn.dataset.wmode as WallDecorMode;
+        this.controller.refreshAssetPreview();
+        this.renderInspector();
+      };
+    });
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-walign]').forEach((btn) => {
+      btn.onclick = () => {
+        a.wallEdgeAlign = btn.dataset.walign as WallEdgeAlign;
+        this.controller.refreshAssetPreview();
         this.renderInspector();
       };
     });

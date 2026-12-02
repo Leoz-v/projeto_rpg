@@ -24,6 +24,8 @@ export type WallDecorMode =
   | 'diagonal_offset'
   | 'diagonal_no_offset';
 
+export type WallEdgeAlign = 'center' | 'corner';
+
 export interface WallSupportCandidate {
   readonly id: string;
   readonly entry: WorldLabAssetEntry;
@@ -163,7 +165,9 @@ export function resolveWallSnap(
   tileFloatZ: number,
   mode: WallDecorMode,
   supports: readonly WallSupportCandidate[],
-  extraOffsetTiles = 0
+  extraOffsetTiles = 0,
+  edgeAlign: WallEdgeAlign = 'center',
+  footprintSpanTiles = 1
 ): WallSnapResult {
   // 1. Check nearby placed wall/tower/structure faces first for flush mounting!
   if (mode === 'straight_offset' || mode === 'straight_no_offset') {
@@ -294,10 +298,13 @@ export function resolveWallSnap(
   const dEast = 1 - u; // x = tileX + 1 (edge at East/+X side, facing -X = 270°)
   const minD = Math.min(dNorth, dSouth, dWest, dEast);
   const offset = (mode === 'straight_offset' ? DEFAULT_WALL_WIDTH_TILES : 0) + extraOffsetTiles;
+  const halfSpan = Math.max(1, footprintSpanTiles) * 0.5;
+  const alignedX = edgeAlign === 'corner' ? Math.round(tileFloatX) : tileX + 0.5;
+  const alignedZ = edgeAlign === 'corner' ? Math.round(tileFloatZ) : tileZ + 0.5;
 
   if (minD === dNorth) {
     return {
-      tileX: tileX + 0.5,
+      tileX: alignedX,
       tileZ: tileZ + offset,
       rotationDegrees: 0,
       edgeTileX: tileX,
@@ -305,13 +312,13 @@ export function resolveWallSnap(
       wallSide: 'N',
       attachedToPropId: null,
       wallOffsetTiles: offset,
-      edgeStart: { x: tileX, z: tileZ },
-      edgeEnd: { x: tileX + 1, z: tileZ },
+      edgeStart: { x: alignedX - halfSpan, z: tileZ },
+      edgeEnd: { x: alignedX + halfSpan, z: tileZ },
     };
   }
   if (minD === dSouth) {
     return {
-      tileX: tileX + 0.5,
+      tileX: alignedX,
       tileZ: tileZ + 1 - offset,
       rotationDegrees: 180,
       edgeTileX: tileX,
@@ -319,34 +326,34 @@ export function resolveWallSnap(
       wallSide: 'S',
       attachedToPropId: null,
       wallOffsetTiles: offset,
-      edgeStart: { x: tileX, z: tileZ + 1 },
-      edgeEnd: { x: tileX + 1, z: tileZ + 1 },
+      edgeStart: { x: alignedX - halfSpan, z: tileZ + 1 },
+      edgeEnd: { x: alignedX + halfSpan, z: tileZ + 1 },
     };
   }
   if (minD === dWest) {
     return {
       tileX: tileX + offset,
-      tileZ: tileZ + 0.5,
+      tileZ: alignedZ,
       rotationDegrees: 90,
       edgeTileX: tileX,
       edgeTileZ: tileZ,
       wallSide: 'W',
       attachedToPropId: null,
       wallOffsetTiles: offset,
-      edgeStart: { x: tileX, z: tileZ },
-      edgeEnd: { x: tileX, z: tileZ + 1 },
+      edgeStart: { x: tileX, z: alignedZ - halfSpan },
+      edgeEnd: { x: tileX, z: alignedZ + halfSpan },
     };
   }
   return {
     tileX: tileX + 1 - offset,
-    tileZ: tileZ + 0.5,
+    tileZ: alignedZ,
     rotationDegrees: 270,
     edgeTileX: tileX,
     edgeTileZ: tileZ,
     wallSide: 'E',
     attachedToPropId: null,
     wallOffsetTiles: offset,
-    edgeStart: { x: tileX + 1, z: tileZ },
-    edgeEnd: { x: tileX + 1, z: tileZ + 1 },
+    edgeStart: { x: tileX + 1, z: alignedZ - halfSpan },
+    edgeEnd: { x: tileX + 1, z: alignedZ + halfSpan },
   };
 }
