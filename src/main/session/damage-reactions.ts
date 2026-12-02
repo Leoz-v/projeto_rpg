@@ -31,7 +31,9 @@ export function reactToDamage(ctx: SessionContext, playerId: string, role: Role,
   if (effectiveConditions(character.conditions.active.map((c) => c.condition)).has('incapacitated')) throw violation(`${character.name} está Incapacitado: sem Reação`);
   const source = ctx.current.chat.find((e) => e.id === proposal.entryId);
   const attackHit = source?.kind === 'attack_roll' && source.hit;
-  const problem = damageReactionProblem(reaction, { attackHit, parts: proposal.parts, amount: proposal.amount });
+  // O alcance do ataque e se foi com arma (o de magia tem `spellOf`; nota 0117).
+  const attack = source?.kind === 'attack_roll' ? { attackRange: source.range, weaponAttack: source.spellOf === undefined } : {};
+  const problem = damageReactionProblem(reaction, { attackHit, parts: proposal.parts, amount: proposal.amount, ...attack });
   if (problem) throw violation(problem);
   if (data.damageType !== undefined && reaction.reduce?.kind !== 'resistance') throw violation(`${reaction.name} não escolhe tipo de dano`);
   if (data.instanceId !== undefined && reaction.strikeBack?.kind !== 'attack') throw violation(`${reaction.name} não ataca`);

@@ -190,6 +190,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       templateId: UuidSchema.optional(),
       /** A arma do alvo que recebe os efeitos (Oil of Sharpness; nota 0116). */
       weaponId: InstanceIdSchema.optional(),
+      /** As cargas gastas, quando o uso deixa escolher (Ring of the Ram: 1 a 3; nota 0117). */
+      charges: z.int().min(1).max(10).optional(),
     }),
   }),
   z.strictObject({

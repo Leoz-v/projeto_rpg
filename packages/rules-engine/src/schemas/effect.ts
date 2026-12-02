@@ -215,7 +215,15 @@ const AttackAdvantageSchema = z.strictObject({
   type: z.literal('attack_advantage'),
   id: IdSchema,
   name: z.string().min(1).max(100),
-  against: z.union([z.strictObject({ markedBy: IdSchema }), z.strictObject({ grappledByYou: z.literal(true) }), z.strictObject({ missed: z.literal(true) })]),
+  against: z.union([
+    z.strictObject({ markedBy: IdSchema }),
+    z.strictObject({ grappledByYou: z.literal(true) }),
+    z.strictObject({ missed: z.literal(true) }),
+    /** O alvo que quem ataca marcou com esta marca de característica ou item (Oathbow; nota 0117). */
+    z.strictObject({ marked: IdSchema }),
+  ]),
+  /** Só nos ataques com a arma que concede (Oathbow). */
+  scope: z.literal('weapon').optional(),
   ...common,
 });
 /** Num ataque com uma arma de maestria que você usa, troca a maestria por uma destas (Tactical Master; nota 0105). */
@@ -288,6 +296,21 @@ const AttackRiderSchema = z.strictObject({
   forgoAdvantage: z.literal(true).optional(),
   /** Só enquanto o estado desta característica dura (Brutal Strike: Reckless Attack; nota 0105). */
   requiresUse: IdSchema.optional(),
+  /** Só contra o alvo que quem ataca marcou com esta marca (Oathbow: o inimigo jurado; nota 0117). */
+  marked: IdSchema.optional(),
+  /**
+   * No acerto em que o dano extra entra, o alvo rola esta salvaguarda (nota
+   * 0117): as `conditions` na falha e `failNote`, o que mais a falha faz
+   * (Staff of Withering, Sword of Wounding).
+   */
+  onHitSave: z
+    .strictObject({
+      ability: Ability,
+      dc: z.int().min(1).max(40),
+      conditions: z.array(ConditionSchema.exclude(['exhaustion'])).default([]),
+      failNote: z.string().min(1).max(200).optional(),
+    })
+    .optional(),
   /** O que gasta no acerto: um uso do recurso, o espaço de Pacto (`perSlotLevel` por círculo) ou cargas da arma. */
   cost: z
     .union([
@@ -919,6 +942,9 @@ const DamageReactionSchema = z.strictObject({
     ])
     .optional(),
   damageTypes: z.array(DamageTypeSchema).min(1).optional(),
+  /** Só no dano de um ataque deste alcance, e com `weaponOnly`, com arma (Gloves of Missile Snaring; nota 0117). */
+  attackRange: z.enum(['melee', 'ranged']).optional(),
+  weaponOnly: z.literal(true).optional(),
   /** Gasta um uso deste recurso, além da Reação. */
   resource: IdSchema.optional(),
   /** `note` (de `common`): o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks). */

@@ -684,6 +684,23 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
         sneak: effect.sneak === true,
         forgoAdvantage: effect.forgoAdvantage === true,
         ...(effect.requiresUse !== undefined ? { requiresUse: effect.requiresUse } : {}),
+        ...(effect.marked !== undefined ? { marked: effect.marked } : {}),
+        // A salvaguarda no acerto (nota 0117), como uma parte de característica com a CD fixa.
+        ...(effect.onHitSave
+          ? {
+              onHit: [
+                {
+                  kind: 'save' as const,
+                  ability: effect.onHitSave.ability,
+                  dc: effect.onHitSave.dc,
+                  onSuccess: 'none' as const,
+                  conditions: effect.onHitSave.conditions,
+                  endsOnDamage: false,
+                  ...(effect.onHitSave.failNote !== undefined ? { failNote: effect.onHitSave.failNote } : {}),
+                },
+              ],
+            }
+          : {}),
         ...(cost ? { cost: 'resource' in cost ? { kind: 'resource' as const, resourceId: cost.resource } : 'charges' in cost ? { kind: 'charges' as const, amount: cost.charges } : { kind: 'pact_slot' as const } } : {}),
         ...(effect.note !== undefined ? { note: effect.note } : {}),
         source: namedSource(e),
@@ -887,6 +904,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
               options: itemUseOptions(use),
               ...(use.area ? { area: use.area } : {}),
               ...(use.charges !== undefined ? { charges: use.charges } : {}),
+              ...(use.maxCharges !== undefined ? { maxCharges: use.maxCharges } : {}),
               ...(use.parts.some((p) => p.kind === 'buff' && p.weapon !== undefined) ? { weapon: true as const } : {}),
             },
           }
@@ -1121,7 +1139,17 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     },
     attackAdvantages: [
       ...new Map(
-        effectsOf('attack_advantage').map((e): [string, SheetAttackAdvantage] => [e.effect.id, { id: e.effect.id, name: e.effect.name, against: e.effect.against, source: namedSource(e) }]),
+        effectsOf('attack_advantage').map((e): [string, SheetAttackAdvantage] => [
+          e.effect.id,
+          {
+            id: e.effect.id,
+            name: e.effect.name,
+            against: e.effect.against,
+            // Só com a arma que concede (Oathbow; nota 0117).
+            ...(e.effect.scope === 'weapon' && e.refKey.startsWith('item:') ? { instanceId: e.refKey.slice('item:'.length) } : {}),
+            source: namedSource(e),
+          },
+        ]),
       ).values(),
     ],
     masterySwap: [...new Set(effectsOf('mastery_swap').flatMap((e) => e.effect.masteries))],

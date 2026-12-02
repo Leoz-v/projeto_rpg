@@ -330,8 +330,8 @@
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
     "item:ammunition_of_slaying": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "O tipo de criatura é escolhido pelo mestre; a salvaguarda de 6d10 fica com a mesa (nota 0117)."
     },
     "item:amulet_of_proof_against_detection_and_location": {
       "category": "gm",
@@ -410,8 +410,8 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:dancing_sword": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "Narrativo: a espada voa e ataca com o seu bônus; os ataques dela ficam com a mesa (nota 0117)."
     },
     "item:decanter_of_endless_water": {
       "category": "gm",
@@ -469,10 +469,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:gloves_of_missile_snaring": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:handy_haversack": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -509,10 +505,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:iron_bands": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:iron_flask": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -522,8 +514,8 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:mace_of_disruption#destroy": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "Destruir com 25 PV ou menos depois do dano fica com o mestre ao aplicar o dano (nota 0117)."
     },
     "item:manual_of_bodily_health": {
       "category": "gm",
@@ -552,10 +544,6 @@
     "item:mysterious_deck": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:oathbow#sworn_enemy": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:oil_of_etherealness": {
       "category": "gm",
@@ -621,10 +609,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:ring_of_the_ram": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:ring_of_three_wishes": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -642,8 +626,8 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:rod_of_absorption": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "A energia absorvida e os espaços criados com ela ficam com a mesa (nota 0117)."
     },
     "item:rod_of_security": {
       "category": "gm",
@@ -652,10 +636,6 @@
     "item:rope_of_climbing": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "item:rope_of_entanglement": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:sending_stones": {
       "category": "gm",
@@ -670,8 +650,8 @@
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
     "item:staff_of_charming#enchantment": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "Refletir e resistir a magias de Encantamento ficam com a mesa (nota 0117)."
     },
     "item:staff_of_swarming_insects#insect_cloud": {
       "category": "gm",
@@ -681,17 +661,9 @@
       "category": "summons",
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
-    "item:staff_of_withering#save": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:stone_of_controlling_earth_elementals": {
       "category": "summons",
       "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
-    "item:sword_of_wounding#save": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:talisman_of_pure_good": {
       "category": "gm",
@@ -720,10 +692,6 @@
     "item:wand_of_enemy_detection": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "item:wand_of_paralysis": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:wand_of_secrets": {
       "category": "gm",

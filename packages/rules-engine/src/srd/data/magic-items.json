@@ -2217,7 +2217,27 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand."
+    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand.",
+    "effects": [
+      {
+        "type": "damage_reaction",
+        "id": "gloves_of_missile_snaring",
+        "name": "Gloves of Missile Snaring",
+        "trigger": "attack_hit",
+        "reduce": {
+          "kind": "roll",
+          "dice": "1d10",
+          "bonus": [
+            {
+              "ability": "dex"
+            }
+          ]
+        },
+        "attackRange": "ranged",
+        "weaponOnly": true,
+        "note": "Com uma mão livre; reduzido a 0, você pega a munição ou a arma"
+      }
+    ]
   },
   {
     "id": "gloves_of_swimming_and_climbing",
@@ -2744,7 +2764,34 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn."
+    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
+    "use": {
+      "charges": 1,
+      "duration": "Até você soltar com uma Ação Bônus (teste de FOR CD 20 para quebrar)",
+      "parts": [
+        {
+          "kind": "attack",
+          "range": "ranged",
+          "bonusFrom": [
+            {
+              "ability": "dex"
+            },
+            {
+              "proficiency": 1
+            }
+          ],
+          "onHitConditions": [
+            "restrained"
+          ],
+          "maxSize": "huge"
+        }
+      ]
+    }
   },
   {
     "id": "iron_flask",
@@ -3238,10 +3285,34 @@
         "id": "oathbow",
         "name": "Oathbow",
         "dice": "3d6",
-        "mode": "choice",
+        "mode": "auto",
         "scope": "weapon",
         "damageType": "piercing",
-        "note": "Só contra o inimigo jurado."
+        "note": "Desvantagem nos ataques com outras armas enquanto o inimigo jurado vive",
+        "marked": "oathbow"
+      },
+      {
+        "type": "feature_use",
+        "id": "oathbow",
+        "name": "Oathbow: inimigo jurado",
+        "targets": "one",
+        "note": "Até ele morrer ou até o amanhecer 7 dias depois; um de cada vez",
+        "parts": [
+          {
+            "kind": "mark",
+            "id": "oathbow"
+          }
+        ]
+      },
+      {
+        "type": "attack_advantage",
+        "id": "oathbow",
+        "name": "Oathbow",
+        "against": {
+          "marked": "oathbow"
+        },
+        "scope": "weapon",
+        "note": "Contra o inimigo jurado, sem cobertura parcial nem a Desvantagem do longo alcance"
       }
     ],
     "description": "When you nock an arrow on this bow, it whispers in Elvish, \"Swift defeat to my enemies.\" When you use this weapon to make a ranged attack, you can utter or sign the following command words: \"Swift death to you who have wronged me.\" The target of your attack becomes your sworn enemy until it dies or until dawn 7 days later. You can have only one such sworn enemy at a time. When your sworn enemy dies, you can choose a new one after the next dawn.\nWhen you make a ranged attack roll with this weapon against your sworn enemy, you have Advantage on the roll. In addition, your target gains no benefit from Half Cover or Three-Quarters Cover, and you suffer no Disadvantage due to long range.\nIf the attack hits, your sworn enemy takes an extra 3d6 Piercing damage.\nWhile your sworn enemy lives, you have Disadvantage on attack rolls with all other weapons."
@@ -4739,7 +4810,26 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend."
+    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend.",
+    "use": {
+      "charges": 1,
+      "maxCharges": 3,
+      "parts": [
+        {
+          "kind": "attack",
+          "range": "ranged",
+          "spell": true,
+          "bonus": 7,
+          "damage": [
+            {
+              "dice": "2d10",
+              "type": "force"
+            }
+          ],
+          "perCharge": true
+        }
+      ]
+    }
   },
   {
     "id": "ring_of_three_wishes",
@@ -5044,7 +5134,20 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed."
+    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed.",
+    "use": {
+      "duration": "Até soltar a corda (teste de FOR ou DES CD 15 para escapar)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "dex",
+          "dc": 15,
+          "onFailConditions": [
+            "restrained"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "scarab_of_protection",
@@ -6059,7 +6162,11 @@
         "cost": {
           "charges": 1
         },
-        "note": "Salvaguarda de Constituição CD 15 ou Desvantagem em testes e salvaguardas de Força e Constituição por 1 hora."
+        "onHitSave": {
+          "ability": "con",
+          "dc": 15,
+          "failNote": "Desvantagem em testes e salvaguardas de Força e Constituição por 1 hora"
+        }
       }
     ],
     "description": "This staff has 3 charges and regains 1d3 expended charges daily at dawn.\nThe staff can be wielded as a magic Quarterstaff.\nOn a hit, it deals damage as a normal Quarterstaff, and you can expend 1 charge to deal an extra 2d10 Necrotic damage to the target and force it to make a DC 15 Constitution saving throw. On a failed save, the target has Disadvantage for 1 hour on any ability check or saving throw that uses Strength or Constitution."
@@ -6261,10 +6368,18 @@
     },
     "effects": [
       {
-        "type": "extra_damage",
+        "type": "attack_rider",
+        "id": "sword_of_wounding",
+        "name": "Sword of Wounding",
         "dice": "2d6",
+        "mode": "auto",
+        "scope": "weapon",
         "damageType": "necrotic",
-        "scope": "weapon"
+        "onHitSave": {
+          "ability": "con",
+          "dc": 15,
+          "failNote": "Não recupera PV por 1 hora; repete a salvaguarda no fim de cada turno dele"
+        }
       }
     ],
     "description": "When you hit a creature with an attack using this magic weapon, the target takes an extra 2d6 Necrotic damage and must succeed on a DC 15 Constitution saving throw or be unable to regain Hit Points for 1 hour. The target repeats the save at the end of each of its turns, ending the effect on itself on a success."
@@ -6656,7 +6771,21 @@
       "regainDice": "1d6+1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed."
+    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed.",
+    "use": {
+      "charges": 1,
+      "duration": "1 minuto (repete a salvaguarda no fim de cada turno dele)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 15,
+          "onFailConditions": [
+            "paralyzed"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "wand_of_polymorph",

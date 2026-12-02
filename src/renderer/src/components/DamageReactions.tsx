@@ -62,7 +62,8 @@ export function DamageReactionActions({ proposal, state, viewer }: { proposal: D
   if (!character || !controls) return null;
   if (proposal.reaction) return <p className="hint">{proposal.reaction.name} usada neste dano.</p>;
   const source = state.chat.find((e) => e.id === proposal.entryId);
-  const context = { attackHit: source?.kind === 'attack_roll' && source.hit, parts: proposal.parts, amount: proposal.amount };
+  const attack = source?.kind === 'attack_roll' ? { attackRange: source.range, weaponAttack: source.spellOf === undefined } : {};
+  const context = { attackHit: source?.kind === 'attack_roll' && source.hit, parts: proposal.parts, amount: proposal.amount, ...attack };
   const usable = reactions.filter((r) => damageReactionProblem(r, context) === undefined);
   if (usable.length === 0) return null;
   const fighting = state.combat?.combatants.some((c) => state.tokens[c.tokenId]?.characterId === character.id) === true;

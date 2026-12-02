@@ -31,6 +31,10 @@ export interface AttackRider {
   forgoAdvantage: boolean;
   /** Só enquanto dura o estado desta característica (Reckless Attack). */
   requiresUse?: string | undefined;
+  /** Só contra o alvo marcado por quem ataca com esta marca (Oathbow; nota 0117). */
+  marked?: string | undefined;
+  /** O que o acerto faz no alvo quando o dano extra entra: a salvaguarda (Staff of Withering; nota 0117). */
+  onHit?: ResolvedFeaturePart[] | undefined;
   cost?: { kind: 'resource'; resourceId: string } | { kind: 'pact_slot' } | { kind: 'charges'; amount: number } | undefined;
   note?: string | undefined;
   /** O que dá para trocar pelos dados dele, até `max` por ataque (Cunning Strike; nota 0085). */
@@ -87,6 +91,8 @@ export interface RiderTarget {
   /** `undefined`: o Host não sabe (token sem bloco). */
   type: CreatureType | undefined;
   injured: boolean | undefined;
+  /** As marcas de quem ataca no alvo (Oathbow; nota 0117). */
+  marks?: readonly string[] | undefined;
 }
 
 /** Por que o que foi marcado não pode: desconhecido, já usado no turno ou sem tipo escolhido. */
@@ -131,6 +137,7 @@ export function ridersOnHit(
     if (rider.mode === 'choice' && !pick) continue;
     if (rider.oncePerTurn && context.used.has(rider.id)) continue;
     if (rider.natural20 && context.natural !== 20) continue;
+    if (rider.marked !== undefined && !(context.target.marks ?? []).includes(rider.marked)) continue;
     const { type, injured } = context.target;
     if (type !== undefined && ((rider.onlyTypes && !rider.onlyTypes.includes(type)) || rider.exceptTypes?.includes(type))) continue;
     const unknown = (type === undefined && (rider.onlyTypes ?? rider.exceptTypes) !== undefined) || (rider.injured && injured === undefined);
