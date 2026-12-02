@@ -471,6 +471,7 @@ Dano extra do ataque com arma que depende do alvo, do d20 ou da escolha de quem 
 - `cost`: gasto só no acerto: `resource` (um uso), `pactSlot` (um espaço de Pacto, com `perSlotLevel` por círculo) ou `charges` da arma.
 - `scope: "weapon"`: como no `extra_damage`. Os dados dobram no Acerto Crítico; um número fixo, não. `note` vira lembrete no ataque.
 - `pactWeapon`: só nos ataques com a arma do pacto (Lifedrinker; nota 0104).
+- Nota 0117: `marked` só entra contra o alvo que quem ataca marcou com essa marca (a parte `mark` de um uso; Oathbow). `onHitSave` (`ability`, `dc`, `conditions`, `failNote`): no acerto em que o dano extra entra, o alvo rola a salvaguarda, como uma parte `save` de característica (Staff of Withering, Sword of Wounding).
 
 ### 3.30 `feature_use`
 
@@ -601,6 +602,7 @@ Reação ao sofrer dano, usada na proposta de dano antes de o mestre aplicar (no
 ```
 
 - `trigger`: `attack_hit` (só no dano de uma jogada de ataque que acertou) ou `damage` (qualquer dano). `damageTypes`: só se o dano tiver um desses tipos.
+- Nota 0117: `attackRange` (`melee` ou `ranged`) só no dano de um ataque desse alcance, e `weaponOnly` só de um ataque com arma, não de magia (Gloves of Missile Snaring).
 - `reduce`: `halve` (o total pela metade, para baixo), `roll` (o total menos os dados e os `bonus` somados, até 0; um total negativo não aumenta o dano), `resistance` (Resistência ao tipo escolhido neste dano e, no combate, nos outros do tipo até o fim do turno; não soma com a que o alvo já tem) ou `flat` (o total menos a soma dos `bonus`, até 0: Slow Fall, 5 por nível; nota 0106).
 - `strikeBack` (nota 0106): revida em quem causou o dano, o atacante do `attack_roll` da proposta, a até `within` ft (mais longe, recusado; sem a distância no mapa, nota). `damage` rola `dice` do `damageType` nele, como proposta para o mestre (Storm's Thunder); `attack` faz um ataque corpo a corpo com a arma escolhida no `damage.react`, que não conta na ação Attack (Retaliation). A reação precisa de `reduce`, de `strikeBack` ou dos dois; só com `strikeBack`, o dano da proposta não muda.
 - `resource`: gasta um uso desse recurso. `note`: o que mais a reação permite, para a mesa (o redirecionamento do Deflect Attacks, que é um `feature_use` à parte).
@@ -782,8 +784,11 @@ Reforço de uma característica na magia que o personagem conjura (nota 0103). O
 ```json
 { "type": "attack_advantage", "id": "precise_hunter", "name": "Precise Hunter", "against": { "markedBy": "hunters_mark" } }
 { "type": "attack_advantage", "id": "grappler", "name": "Grappler", "against": { "grappledByYou": true } }
+{ "type": "attack_advantage", "id": "oathbow", "name": "Oathbow", "against": { "marked": "oathbow" }, "scope": "weapon" }
 { "type": "attack_advantage", "id": "studied_attacks", "name": "Studied Attacks", "against": { "missed": true } }
 ```
+
+- Nota 0117: `against.marked` é o alvo que quem ataca marcou com essa marca de característica ou de item (a parte `mark`), e `scope: "weapon"` só vale nos ataques com a arma que concede (Oathbow).
 
 Vantagem nos ataques do personagem contra certos alvos (nota 0105); a ficha lista em `attackAdvantages`, e o de mesmo `id` que vem depois substitui. O Host aplica no `attack.make`:
 

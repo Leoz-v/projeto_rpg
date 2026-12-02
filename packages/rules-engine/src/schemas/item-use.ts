@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, SizeSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -30,6 +30,26 @@ export const ItemUsePartSchema = z.discriminatedUnion('kind', [
      */
     weapon: z.strictObject({ nonmagical: z.literal(true).optional(), damageTypes: z.array(DamageTypeSchema).min(1).optional() }).optional(),
   }),
+  /**
+   * Uma jogada de ataque de quem usa contra o alvo (nota 0117): o bônus é
+   * fixo (`bonus`, o do item: Ring of the Ram +7) ou a soma de `bonusFrom`
+   * (Iron Bands: DES + proficiência). No acerto, o dano (vezes as cargas
+   * gastas, com `perCharge`) vira proposta e as condições entram direto;
+   * `maxSize`: só em alvos desse tamanho ou menores.
+   */
+  z
+    .strictObject({
+      kind: z.literal('attack'),
+      range: z.enum(['melee', 'ranged']),
+      spell: z.literal(true).optional(),
+      bonus: z.int().min(-5).max(20).optional(),
+      bonusFrom: z.array(z.union([z.strictObject({ ability: AbilitySchema }), z.strictObject({ proficiency: z.literal(1) })])).min(1).optional(),
+      damage: z.array(DamageSchema).default([]),
+      perCharge: z.literal(true).optional(),
+      onHitConditions: z.array(ConditionSchema.exclude(['exhaustion'])).default([]),
+      maxSize: SizeSchema.optional(),
+    })
+    .refine((p) => (p.bonus === undefined) !== (p.bonusFrom === undefined), { message: 'bonus ou bonusFrom' }),
   /** Recupera o maior espaço de magia gasto até `maxLevel` (Pearl of Power; nota 0116). */
   z.strictObject({ kind: z.literal('recover_slot'), maxLevel: z.int().min(1).max(9) }),
   /** Dano sem salvaguarda: proposta para o mestre. */
@@ -60,5 +80,7 @@ export const ItemUseSchema = z.strictObject({
   area: AreaSchema.optional(),
   /** Cargas do item gastas a cada uso (Mace of Terror; nota 0102). */
   charges: z.int().min(1).max(10).optional(),
+  /** Quem usa escolhe gastar de `charges` até esta quantidade (Ring of the Ram: 1 a 3; nota 0117). */
+  maxCharges: z.int().min(2).max(10).optional(),
 });
 export type ItemUse = z.infer<typeof ItemUseSchema>;

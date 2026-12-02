@@ -23,6 +23,9 @@ export interface SheetDamageReaction {
   /** Revida em quem causou o dano, a até `within` ft: o dano rolado nele, ou um ataque corpo a corpo (nota 0106). */
   strikeBack?: { kind: 'damage'; dice: string; damageType: DamageType; within: number } | { kind: 'attack'; within: number } | undefined;
   damageTypes?: DamageType[] | undefined;
+  /** Só no dano de um ataque deste alcance, e com `weaponOnly`, com arma (Gloves of Missile Snaring; nota 0117). */
+  attackRange?: 'melee' | 'ranged' | undefined;
+  weaponOnly?: boolean | undefined;
   resourceId?: string | undefined;
   note?: string | undefined;
   source: SourceLabel;
@@ -69,6 +72,8 @@ export function resolveDamageReactions(
       ...(reduce ? { reduce } : {}),
       ...(effect.strikeBack ? { strikeBack: { ...effect.strikeBack } } : {}),
       ...(effect.damageTypes ? { damageTypes: [...effect.damageTypes] } : {}),
+      ...(effect.attackRange !== undefined ? { attackRange: effect.attackRange } : {}),
+      ...(effect.weaponOnly ? { weaponOnly: true } : {}),
       ...(effect.resource !== undefined ? { resourceId: effect.resource } : {}),
       ...(effect.note !== undefined ? { note: effect.note } : {}),
       source,
@@ -81,14 +86,19 @@ export function resolveDamageReactions(
 export interface DamageReactionContext {
   /** O dano veio de uma jogada de ataque que acertou. */
   attackHit: boolean;
+  /** O alcance do ataque e se foi com arma (não de magia), quando se sabe (nota 0117). */
+  attackRange?: 'melee' | 'ranged' | undefined;
+  weaponAttack?: boolean | undefined;
   parts: readonly DamagePart[];
   amount: number;
 }
 
 /** Por que a reação não vale nesta proposta (pt-BR), ou `undefined` se vale. */
-export function damageReactionProblem(reaction: Pick<SheetDamageReaction, 'name' | 'trigger' | 'damageTypes'>, context: DamageReactionContext): string | undefined {
+export function damageReactionProblem(reaction: Pick<SheetDamageReaction, 'name' | 'trigger' | 'damageTypes' | 'attackRange' | 'weaponOnly'>, context: DamageReactionContext): string | undefined {
   if (context.amount <= 0) return 'Não há dano a reduzir';
   if (reaction.trigger === 'attack_hit' && !context.attackHit) return `${reaction.name} só vale no dano de um ataque que acertou`;
+  if (reaction.attackRange !== undefined && context.attackRange !== reaction.attackRange) return `${reaction.name} só vale num ataque ${reaction.attackRange === 'ranged' ? 'à distância' : 'corpo a corpo'}`;
+  if (reaction.weaponOnly && context.weaponAttack !== true) return `${reaction.name} só vale num ataque com arma`;
   const types = reaction.damageTypes;
   if (types && !context.parts.some((p) => p.amount > 0 && types.includes(p.type))) {
     return `${reaction.name} só vale contra dano ${types.map((t) => DAMAGE_NAME[t]).join(', ')}`;

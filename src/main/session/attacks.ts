@@ -122,6 +122,12 @@ export function withDefenseAgainst<T extends { ac: number; defenses: Defenses; r
   return { ...base, ac, defenses, reminders: [...base.reminders, ...notes], critImmune: sheet.critImmunity };
 }
 
+/** As marcas que o personagem pôs neste token (Quivering Palm, o inimigo jurado do Oathbow; nota 0117), pelo id sem o número. */
+export function marksOn(ctx: SessionContext, characterId: string, target: Token): string[] {
+  const marks = ctx.current.characters[characterId]?.marks ?? {};
+  return Object.entries(marks).flatMap(([key, mark]) => (mark.tokenId === target.id ? [key.replace(/_\d+$/, '')] : []));
+}
+
 /** O que pesa num ataque além da ficha do atacante: as condições do alvo e os efeitos de maestria do combate. */
 export interface AttackCircumstances {
   advantage: string[];
@@ -328,13 +334,17 @@ export function hasMark(ctx: SessionContext, characterId: string, target: Token,
   return marks.some((m) => m.spell?.spellId === spellId && sameCaster(m.spell, { characterId, spellId }));
 }
 
-function attackAdvantages(ctx: SessionContext, characterId: string, sheet: DerivedSheet, attackerToken: Token | undefined, target: Token): { advantage: string[]; reminders: string[]; studied: boolean } {
+function attackAdvantages(ctx: SessionContext, characterId: string, sheet: DerivedSheet, attackerToken: Token | undefined, target: Token, instanceId?: string): { advantage: string[]; reminders: string[]; studied: boolean } {
   const advantage: string[] = [];
   const reminders: string[] = [];
   const conditions = target.characterId !== null ? (ctx.current.characters[target.characterId]?.conditions.active ?? []) : target.conditions.active;
   for (const a of sheet.attackAdvantages) {
     const { against } = a;
-    if ('markedBy' in against) {
+    // Só com a arma que concede (Oathbow; nota 0117).
+    if (a.instanceId !== undefined && a.instanceId !== instanceId) continue;
+    if ('marked' in against) {
+      if (marksOn(ctx, characterId, target).includes(against.marked)) advantage.push(a.name);
+    } else if ('markedBy' in against) {
       if (hasMark(ctx, characterId, target, against.markedBy)) advantage.push(a.name);
     } else if ('grappledByYou' in against) {
       const grappled = conditions.find((c) => c.condition === 'grappled');
@@ -462,7 +472,7 @@ export function makeAttack(
     }
     ignoreResistance = sheet.ignoreResistance;
     const own = attackerToken;
-    advantageAgainst = (token) => attackAdvantages(ctx, character.id, sheet, own, token);
+    advantageAgainst = (token) => attackAdvantages(ctx, character.id, sheet, own, token, instanceId);
     const abilityModifier = sheet.abilities[attack.ability].modifier;
     const twice = attack.damageTwice;
     // "Uma vez por turno" pelos usos do turno no combate, como o dano extra (nota 0077).
@@ -526,7 +536,7 @@ export function makeAttack(
   // Dano extra de quem conjurou contra este alvo (Hex, Hunter's Mark; nota 0063).
   const extra = targetDamageOf(ctx, 'characterId' in data.attacker ? { characterId: data.attacker.characterId } : { tokenId: data.attacker.tokenId }, attackerToken, target);
   const baseDamage = rollDamage;
-  const riderTarget = { type: creatureTypeOf(ctx, target), injured: isInjured(ctx, target) };
+  const riderTarget = { type: creatureTypeOf(ctx, target), injured: isInjured(ctx, target), marks: 'characterId' in data.attacker ? marksOn(ctx, data.attacker.characterId, target) : [] };
   /** O que entrou no acerto, com os lembretes. */
   let onHitRiders: ReturnType<typeof ridersOnHit> = { applied: [], reminders: [] };
   rollDamage = (critical, hit, natural) => {
@@ -701,7 +711,13 @@ export function makeAttack(
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   const characterId = inspirable?.character.id;
   if (characterId === undefined) return done;
-  const options = onHitRiders.applied.flatMap((a) => a.options.map((option) => () => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, option)));
+  const options = onHitRiders.applied.flatMap((a) => [
+    ...a.options.map((option) => () => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, option)),
+    // A salvaguarda no acerto do dano extra (Staff of Withering, Sword of Wounding; nota 0117).
+    ...(a.rider.onHit && result.hit
+      ? [() => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, { id: `${a.rider.id}_hit`, name: 'acerto', dice: 0, available: true, parts: a.rider.onHit ?? [], source: a.rider.source })]
+      : []),
+  ]);
   return options.length > 0 ? ctx.inSequence(done, options) : done;
 }
 

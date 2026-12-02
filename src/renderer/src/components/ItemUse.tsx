@@ -24,6 +24,9 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   // A arma corpo a corpo de quem usa que recebe os efeitos (Oil of Sharpness; nota 0116); o Host confere.
   const weapons = useOwnMeleeWeapons(character.id, use.weapon === true);
   const [weaponId, setWeaponId] = useState('');
+  // As cargas à escolha (Ring of the Ram: 1 a 3; nota 0117).
+  const minCharges = use.charges ?? 1;
+  const [charges, setCharges] = useState(minCharges);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = [{ id: SELF, name: `${character.name} (quem usa)` }, ...others];
@@ -51,6 +54,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         ...(use.options.length > 0 ? { option } : {}),
         ...(template ? { templateId: template.id } : {}),
         ...(use.weapon && weaponId !== '' ? { weaponId } : {}),
+        ...(use.maxCharges !== undefined ? { charges } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -68,6 +72,18 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         send();
       }}
     >
+      {use.maxCharges !== undefined && (
+        <label>
+          Cargas
+          <select value={charges} onChange={(e) => { setCharges(Number(e.target.value)); }}>
+            {Array.from({ length: use.maxCharges - minCharges + 1 }, (_, i) => minCharges + i).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {use.weapon && (
         <label>
           Arma

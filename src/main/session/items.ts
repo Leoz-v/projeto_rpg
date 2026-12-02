@@ -1,7 +1,7 @@
-import { applyDamage, availableSpellSlots, damageNotes, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { spendUseCharges } from './item-charges';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
-import { rollSaves, targetOf } from './attacks';
+import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
 import { type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
@@ -28,6 +28,8 @@ interface Using {
   option: number | undefined;
   /** A arma do alvo que recebe os efeitos (Oil of Sharpness; nota 0116). */
   weaponId?: string | undefined;
+  /** As cargas gastas no uso, para o dano por carga (Ring of the Ram; nota 0117). */
+  charges: number;
 }
 
 /**
@@ -94,7 +96,12 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
 
   const base = ctx.entryBase(playerId);
   const name = usedItemName(item, entry.variantId);
-  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId };
+  // As cargas do uso: fixas, ou à escolha até `maxCharges` (Ring of the Ram; nota 0117).
+  const charges = data.charges ?? use.charges;
+  if (data.charges !== undefined && (use.charges === undefined || use.maxCharges === undefined || data.charges < use.charges || data.charges > use.maxCharges)) {
+    throw violation(use.maxCharges !== undefined ? `${item.name}: de ${use.charges ?? 1} a ${use.maxCharges} cargas` : `${item.name} não deixa escolher as cargas`);
+  }
+  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1 };
   // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
@@ -114,7 +121,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   };
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
-  if (use.charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, use.charges));
+  if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
   return [ctx.appendChat(used), ...spend, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
 }
 
@@ -144,6 +151,8 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
     }
     case 'recover_slot':
       return recoverSlot(ctx, using, part.maxLevel);
+    case 'attack':
+      return itemAttack(ctx, using, part);
     case 'damage':
       return directDamage(ctx, using, part, spellOf);
     case 'save':
@@ -273,3 +282,77 @@ function recoverSlot(ctx: SessionContext, using: Using, maxLevel: number): Patch
   const slot = level !== undefined && (!pact || level >= pact.level) ? { level } : ('pact' as const);
   return changeSpellSlot(ctx, using.playerId, 'gm', { kind: 'spell_slot.restore', data: { characterId: character.id, slot } });
 }
+
+/**
+ * O ataque de um item (Iron Bands, Ring of the Ram; nota 0117): o d20 com o
+ * bônus do item (ou o de quem usa), contra a CA do alvo; no acerto, o dano
+ * (vezes as cargas, com `perCharge`) vira proposta e as condições entram.
+ */
+function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart, { kind: 'attack' }>): PatchOp[] {
+  const { playerId, character } = using;
+  const sheet = ctx.deps.characterSheet(character);
+  if (!sheet) throw violation('O personagem ainda não tem ficha');
+  const bonus = part.bonus ?? (part.bonusFrom ?? []).reduce((sum, b) => sum + ('ability' in b ? sheet.abilities[b.ability].modifier : sheet.proficiencyBonus), 0);
+  const ledger = new ConditionLedger(ctx);
+  const ops: PatchOp[] = [];
+  for (const target of using.targets) {
+    // Só em alvos até o tamanho (Iron Bands: Enorme ou menor).
+    if (part.maxSize !== undefined && SIZES.indexOf(target.size) > SIZES.indexOf(part.maxSize)) throw violation(`${using.name}: ${target.name} é grande demais`);
+    const attackerToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === target.mapId);
+    const defender = withDefenseAgainst(ctx, target, targetOf(ctx, target), part.range, part.spell !== true);
+    const d20 = spellAttackD20(sheet, { ability: 'int', saveDc: 8, attack: { total: bonus, parts: [{ label: using.name, value: bonus }] } });
+    const damage = part.perCharge ? part.damage.map((d) => ({ ...d, dice: multiplyDice(d.dice, using.charges) })) : part.damage;
+    const result = resolveAttack(
+      {
+        d20: d20.input,
+        targetAc: defender.ac,
+        rollDamage: (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }),
+        defenses: defender.defenses,
+        noCritical: defender.critImmune,
+      },
+      ctx.deps.rng,
+    );
+    const entryId = ctx.deps.newId();
+    const proposals: PatchOp[] = [];
+    let damageField: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
+    if (result.hit && result.damage && result.damage.groups.length > 0) {
+      const proposalId = ctx.deps.newId();
+      damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+      proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
+    }
+    const imposed = result.hit && part.onHitConditions.length > 0 ? imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, {}, using.name) : { ops: [], notes: [] };
+    ops.push(
+      ctx.appendChat({
+        kind: 'attack_roll',
+        id: entryId,
+        at: ctx.deps.now(),
+        authorId: playerId,
+        attackerName: character.name,
+        ...(attackerToken ? { attackerTokenId: attackerToken.id } : {}),
+        range: part.range,
+        label: using.name.slice(0, 100),
+        targetTokenId: target.id,
+        targetName: target.name,
+        visibility: 'public',
+        mode: d20.input.mode,
+        dice: result.roll.dice,
+        natural: result.roll.natural,
+        modifier: d20.input.modifier,
+        total: result.roll.total,
+        critical: result.critical,
+        fumble: result.roll.fumble,
+        advantage: d20.advantage,
+        disadvantage: d20.disadvantage,
+        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
+        reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
+        hit: result.hit,
+        ...(damageField ? { damage: damageField } : {}),
+      }),
+      ...proposals,
+      ...imposed.ops,
+    );
+  }
+  return ops;
+}
+
+const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
