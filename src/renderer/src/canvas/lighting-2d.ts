@@ -117,7 +117,7 @@ function fillLightLevelBuffer(
   const scratch = document.createElement('canvas');
   scratch.width = pxW;
   scratch.height = pxH;
-  const sCtx = scratch.getContext('2d');
+  const sCtx = scratch.getContext('2d', { willReadFrequently: true });
   if (!sCtx) return;
 
   // Inicializa luz ambiente por pixel de subcélula.
@@ -231,7 +231,7 @@ function buildObserverRasters(
   const scratch = document.createElement('canvas');
   scratch.width = pxW;
   scratch.height = pxH;
-  const sCtx = scratch.getContext('2d');
+  const sCtx = scratch.getContext('2d', { willReadFrequently: true });
   if (!sCtx) return [];
 
   const bounds = { width: map.width, height: map.height };
