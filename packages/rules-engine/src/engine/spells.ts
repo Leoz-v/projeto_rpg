@@ -1,4 +1,4 @@
-import type { Effect } from '../schemas/effect';
+import type { Effect, SpellBoostFilter } from '../schemas/effect';
 import type { DamageType } from '../schemas/common';
 import type { Spell, SpellPart } from '../schemas/spell';
 import type { SheetSpellBoost } from './types';
@@ -192,7 +192,11 @@ export interface SpellBoostCast {
 
 /** O reforço vale para esta magia, conjurada assim. */
 function boostApplies(boost: SheetSpellBoost, spell: Spell, cast: SpellBoostCast): boolean {
-  const filter = boost.spell;
+  return spellMatches(boost.spell, spell, cast);
+}
+
+/** A magia, conjurada assim, passa no filtro (`spell_boost`, `overchannel`): todas as chaves presentes valem. */
+export function spellMatches(filter: SpellBoostFilter, spell: Spell, cast: SpellBoostCast): boolean {
   if (filter.spellId !== undefined && filter.spellId !== spell.id) return false;
   if (filter.classId !== undefined && !cast.classIds.includes(filter.classId)) return false;
   if (filter.school !== undefined && filter.school !== spell.school) return false;

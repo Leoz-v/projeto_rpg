@@ -1,8 +1,10 @@
 import type { DamageType } from '../schemas/common';
 import type { MetamagicOption } from '../schemas/effect';
 import type { Spell } from '../schemas/spell';
-import type { ResolvedSpellPart } from './spells';
-import type { SheetMetamagic } from './types';
+import type { Rng } from './dice';
+import type { DamageGroup } from './sheet-roll';
+import { type ResolvedSpellPart, type SpellBoostCast, spellMatches } from './spells';
+import type { SheetMetamagic, SheetOverchannel } from './types';
 
 /**
  * Metamagic ao conjurar (SRD 5.2.1, "Metamagic Options"; nota 0109): confere
@@ -51,7 +53,7 @@ export type MetamagicResult =
       freeUsed: boolean;
     };
 
-const fail = (error: string): MetamagicResult => ({ ok: false, error });
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 /** A duração em minutos ("Concentration, up to 10 minutes" → 10), ou `undefined` (instantânea, até ser dissipada, especial). */
 export function durationMinutes(duration: string): number | undefined {
@@ -195,4 +197,90 @@ export function transmuteParts(parts: readonly ResolvedSpellPart[], to: DamageTy
     });
     return { ...part, damage };
   });
+}
+
+// --- Depois da rolagem: Empowered e Seeking Spell (nota 0110) -----------------
+
+export type AfterRollOption = 'empowered' | 'seeking';
+
+export interface AfterRollContext {
+  known: SheetMetamagic;
+  activeFeatures: ReadonlySet<string>;
+  /** A opção sem custo do turno ainda não foi usada (Arcane Apotheosis). */
+  freeAvailable: boolean;
+  available: (resourceId: string) => number;
+}
+
+export type AfterRollResult =
+  | { ok: false; error: string }
+  | { ok: true; name: string; cost?: { resourceId: string; amount: number } | undefined; freeUsed: boolean; notes: string[] };
+
+/**
+ * Empowered ou Seeking Spell depois da rolagem: a opção conhecida e os pontos.
+ * Valem mesmo com outra opção já usada na conjuração; com a opção sem custo
+ * do turno à mão (Arcane Apotheosis), saem de graça.
+ */
+export function checkAfterRoll(option: AfterRollOption, ctx: AfterRollContext): AfterRollResult {
+  const known = ctx.known.options.find((o) => o.option === option);
+  if (!known) return fail(`Você não conhece essa opção de Metamagic (${option})`);
+  const free = ctx.freeAvailable ? ctx.known.boosts.find((b) => b.boost === 'free_once_per_turn' && ctx.activeFeatures.has(b.whileFeature)) : undefined;
+  if (free) return { ok: true, name: known.name, freeUsed: true, notes: [`${free.name}: ${known.name} sem custo`] };
+  const left = ctx.available(known.resourceId);
+  if (left < known.cost) return fail(`${known.name}: precisa de ${known.cost} ponto(s) e restam ${left}`);
+  return { ok: true, name: known.name, cost: { resourceId: known.resourceId, amount: known.cost }, freeUsed: false, notes: [] };
+}
+
+/** Quantos dados o Empowered Spell rola de novo: o modificador de CAR, mínimo 1. */
+export const empoweredDice = (charismaModifier: number): number => Math.max(1, charismaModifier);
+
+/** Um dado de um grupo de dano: o grupo e a posição do dado nele. */
+export interface DiePick {
+  group: number;
+  die: number;
+}
+
+export type RerollResult =
+  | { ok: false; error: string }
+  | { ok: true; groups: DamageGroup[]; rerolled: { group: number; die: number; sides: number; before: number; after: number }[] };
+
+/** Rola de novo os dados escolhidos (Empowered Spell): vale o novo valor, e o total do grupo muda pela diferença. */
+export function rerollDamageDice(groups: readonly DamageGroup[], picks: readonly DiePick[], rng: Rng): RerollResult {
+  if (new Set(picks.map((p) => `${p.group}:${p.die}`)).size !== picks.length) return fail('Dado repetido');
+  const next = groups.map((g) => ({ ...g, rolls: [...g.rolls] }));
+  const rerolled: Extract<RerollResult, { ok: true }>['rerolled'] = [];
+  for (const pick of picks) {
+    const group = next[pick.group];
+    const die = group?.rolls[pick.die];
+    if (!group || !die) return fail('Esse dado não está na rolagem');
+    const after = rng.roll(die.sides);
+    group.rolls[pick.die] = { sides: die.sides, value: after };
+    group.total = Math.max(0, group.total + after - die.value);
+    rerolled.push({ group: pick.group, die: pick.die, sides: die.sides, before: die.value, after });
+  }
+  return { ok: true, groups: next, rerolled };
+}
+
+// --- Overchannel (nota 0110) ----------------------------------------------------
+
+/** A contagem dos usos do Overchannel desde o descanso longo, nos usos gastos do personagem. */
+export const OVERCHANNEL_COUNTER = 'overchannel';
+
+/**
+ * Confere o Overchannel numa conjuração: uma magia do filtro, com espaço de
+ * 1º até o maior círculo, que causa dano. Numa magia só de texto, vale com nota.
+ */
+export function checkOverchannel(spell: Spell, overchannel: SheetOverchannel | undefined, cast: SpellBoostCast): { ok: false; error: string } | { ok: true; notes: string[] } {
+  if (!overchannel) return fail('Você não tem o Overchannel');
+  const { name } = overchannel;
+  if (cast.slotLevel === undefined) return fail(`${name}: só conjurando com um espaço de magia`);
+  if (cast.slotLevel > overchannel.maxSlotLevel) return fail(`${name}: só com espaço de 1º a ${overchannel.maxSlotLevel}º círculo`);
+  if (!spellMatches(overchannel.spell, spell, cast)) return fail(`${name} não vale em ${spell.name}`);
+  if (spell.resolution.length === 0) return { ok: true, notes: [`${name}: dano máximo (magia só de texto: a mesa aplica)`] };
+  if (!spell.resolution.some((p) => 'damage' in p && p.damage.length > 0)) return fail(`${name}: ${spell.name} não causa dano`);
+  return { ok: true, notes: [`${name}: dano máximo no turno em que conjura`] };
+}
+
+/** O dano em quem conjura no uso `use` (o 1º não tem): `use` dados por círculo do espaço. */
+export function overchannelBacklash(overchannel: Pick<SheetOverchannel, 'backlash'>, use: number, slotLevel: number): string | undefined {
+  return use < 2 ? undefined : `${use * slotLevel}d${overchannel.backlash.die}`;
 }

@@ -7922,7 +7922,16 @@
                       "feature": {
                         "id": "empowered_spell",
                         "name": "Empowered Spell",
-                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "empowered",
+                            "name": "Empowered Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8005,7 +8014,16 @@
                       "feature": {
                         "id": "seeking_spell",
                         "name": "Seeking Spell",
-                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "seeking",
+                            "name": "Seeking Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8414,7 +8432,16 @@
                       "feature": {
                         "id": "empowered_spell",
                         "name": "Empowered Spell",
-                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "empowered",
+                            "name": "Empowered Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8497,7 +8524,16 @@
                       "feature": {
                         "id": "seeking_spell",
                         "name": "Seeking Spell",
-                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "seeking",
+                            "name": "Seeking Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8759,7 +8795,16 @@
                       "feature": {
                         "id": "empowered_spell",
                         "name": "Empowered Spell",
-                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. When you roll damage for a spell, you can reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "empowered",
+                            "name": "Empowered Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8842,7 +8887,16 @@
                       "feature": {
                         "id": "seeking_spell",
                         "name": "Seeking Spell",
-                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."
+                        "description": "Cost: 1 Sorcery Point. If you make an attack roll for a spell and miss, you can reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "seeking",
+                            "name": "Seeking Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]

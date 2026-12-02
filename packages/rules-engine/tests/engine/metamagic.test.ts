@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkMetamagic, durationMinutes, type MetamagicContext, transmuteParts } from '../../src/engine/metamagic';
+import { MAX_RNG, rollDice, seededRng } from '../../src/engine/dice';
+import { checkAfterRoll, checkMetamagic, checkOverchannel, durationMinutes, empoweredDice, type MetamagicContext, overchannelBacklash, rerollDamageDice, transmuteParts } from '../../src/engine/metamagic';
 import { resolveSpellParts } from '../../src/engine/spells';
 import { availableSpellSlots, spellSlotsAfterRest } from '../../src/engine/spell-slots';
 import type { SheetMetamagic } from '../../src/engine/types';
@@ -123,5 +124,71 @@ describe('the sheet', () => {
     ]);
     expect(spellSlotsAfterRest(spent, 'short').created).toEqual({ '1': 1, '3': 1 });
     expect(spellSlotsAfterRest(spent, 'long').created).toBeUndefined();
+  });
+});
+
+describe('after the roll: Empowered and Seeking Spell (note 0110)', () => {
+  const after = { known: KNOWN, activeFeatures: new Set<string>(), freeAvailable: true, available: () => 5 };
+
+  it('costs the option points, even with another option used at casting; free with Arcane Apotheosis', () => {
+    expect(checkAfterRoll('empowered', after)).toEqual({ ok: true, name: 'empowered spell', cost: { resourceId: 'sorcery_points', amount: 1 }, freeUsed: false, notes: [] });
+    expect(checkAfterRoll('seeking', { ...after, available: () => 0 })).toEqual({ ok: false, error: 'seeking spell: precisa de 1 ponto(s) e restam 0' });
+    expect(checkAfterRoll('seeking', { ...after, known: { options: [], boosts: [] } })).toEqual({ ok: false, error: 'Você não conhece essa opção de Metamagic (seeking)' });
+    const free = checkAfterRoll('seeking', { ...after, activeFeatures: new Set(['innate_sorcery']), available: () => 0 });
+    expect(free).toEqual({ ok: true, name: 'seeking spell', freeUsed: true, notes: ['Arcane Apotheosis: seeking spell sem custo'] });
+    expect(checkAfterRoll('seeking', { ...after, activeFeatures: new Set(['innate_sorcery']), freeAvailable: false })).toMatchObject({ freeUsed: false, cost: { amount: 1 } });
+  });
+
+  it('Empowered rerolls the chosen dice, up to the Charisma modifier (minimum 1)', () => {
+    expect(empoweredDice(-1)).toBe(1);
+    expect(empoweredDice(4)).toBe(4);
+    const groups = [
+      { dice: '8d6', type: 'fire' as const, rolls: [1, 2, 6, 6, 6, 6, 6, 6].map((value) => ({ sides: 6, value })), total: 39 },
+      { dice: '1d4+1', type: 'force' as const, rolls: [{ sides: 4, value: 1 }], total: 2 },
+    ];
+    const rng = { roll: (sides: number) => sides };
+    const result = rerollDamageDice(groups, [{ group: 0, die: 0 }, { group: 0, die: 1 }, { group: 1, die: 0 }], rng);
+    expect(result.ok && result.groups.map((g) => g.total)).toEqual([48, 5]);
+    expect(result.ok && result.rerolled).toEqual([
+      { group: 0, die: 0, sides: 6, before: 1, after: 6 },
+      { group: 0, die: 1, sides: 6, before: 2, after: 6 },
+      { group: 1, die: 0, sides: 4, before: 1, after: 4 },
+    ]);
+    // A rolagem original não muda.
+    expect(groups[0]?.total).toBe(39);
+    expect(rerollDamageDice(groups, [{ group: 0, die: 8 }], rng)).toEqual({ ok: false, error: 'Esse dado não está na rolagem' });
+    expect(rerollDamageDice(groups, [{ group: 0, die: 0 }, { group: 0, die: 0 }], rng)).toEqual({ ok: false, error: 'Dado repetido' });
+  });
+});
+
+describe('Overchannel (note 0110)', () => {
+  const overchannel = { name: 'Overchannel', spell: { classId: 'wizard' }, maxSlotLevel: 5, backlash: { die: 12, damageType: 'necrotic' as const }, source };
+  const wizard = { classIds: ['wizard'] };
+
+  it('a Wizard spell that deals damage, with a slot of levels 1 to 5', () => {
+    expect(checkOverchannel(spell('fireball'), overchannel, { ...wizard, slotLevel: 3 })).toEqual({ ok: true, notes: ['Overchannel: dano máximo no turno em que conjura'] });
+    expect(checkOverchannel(spell('fireball'), undefined, { ...wizard, slotLevel: 3 })).toEqual({ ok: false, error: 'Você não tem o Overchannel' });
+    expect(checkOverchannel(spell('fireball'), overchannel, { ...wizard, slotLevel: 6 })).toEqual({ ok: false, error: 'Overchannel: só com espaço de 1º a 5º círculo' });
+    expect(checkOverchannel(spell('fire_bolt'), overchannel, wizard)).toEqual({ ok: false, error: 'Overchannel: só conjurando com um espaço de magia' });
+    expect(checkOverchannel(spell('fireball'), overchannel, { classIds: ['sorcerer'], slotLevel: 3 })).toEqual({ ok: false, error: 'Overchannel não vale em Fireball' });
+    expect(checkOverchannel(spell('mage_armor'), overchannel, { ...wizard, slotLevel: 1 })).toEqual({ ok: false, error: 'Overchannel: Mage Armor não causa dano' });
+  });
+
+  it('no backlash the first time; then the use number in d12 per slot level', () => {
+    expect(overchannelBacklash(overchannel, 1, 3)).toBeUndefined();
+    expect(overchannelBacklash(overchannel, 2, 3)).toBe('6d12');
+    expect(overchannelBacklash(overchannel, 3, 5)).toBe('15d12');
+  });
+
+  it('the maximum rolls every die at its highest', () => {
+    expect(rollDice('8d6+2', MAX_RNG)).toMatchObject({ total: 50 });
+    expect(rollDice('8d6', seededRng(1)).total).toBeLessThan(48);
+  });
+
+  it('the Evoker gets it at level 14', () => {
+    const grant = srd.subclasses.find((s) => s.id === 'evoker')?.levels.find((l) => l.level === 14)?.grants[0];
+    const effects = grant?.kind === 'feature' ? grant.feature.effects : [];
+    const sheet = derive({ steps: CharacterSchema.shape.steps.parse(sorcerer.character.steps), baseScores: CharacterSchema.shape.baseScores.parse(sorcerer.character.baseScores), adjustments: [{ id: 'a', name: 'Teste', effects }] });
+    expect(sheet.overchannel).toMatchObject({ spell: { classId: 'wizard' }, maxSlotLevel: 5, backlash: { die: 12, damageType: 'necrotic' } });
   });
 });

@@ -1,4 +1,4 @@
-import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, hitDieHealing, MIN_HP_TO_REST, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
+import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { expireInspirations } from './inspiration';
@@ -47,8 +47,11 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
       result.recovered.push(`${slotsBack} espaço(s) de magia`);
     }
     // Recursos da ficha: o longo devolve todos; o curto, conforme a recarga de cada um (nota 0052).
-    const resources = ctx.deps.characterSheet(character)?.resources ?? [];
-    const after = resourcesAfterRest(resources, character.resourcesSpent, rest.kind);
+    const sheet = ctx.deps.characterSheet(character);
+    const resources = sheet?.resources ?? [];
+    // A contagem do Overchannel (nota 0110) só volta no descanso longo.
+    const counters = sheet?.overchannel ? [{ id: OVERCHANNEL_COUNTER, recharge: 'long_rest' as const }] : [];
+    const after = resourcesAfterRest([...resources, ...counters], character.resourcesSpent, rest.kind);
     const back = resources.flatMap((r) => {
       const returned = (character.resourcesSpent[r.id] ?? 0) - (after[r.id] ?? 0);
       return returned > 0 ? [`${r.name} +${returned}`] : [];

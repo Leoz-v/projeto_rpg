@@ -1,4 +1,4 @@
-import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
 import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -918,6 +918,8 @@ export function rollSaves(
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */
     careful?: ReadonlySet<string>;
     heightened?: string | undefined;
+    /** O RNG do dano: o do dano máximo no Overchannel (nota 0110). */
+    damageRng?: Rng | undefined;
   },
 ): { ops: PatchOp[]; failed: Token[]; succeeded: Token[]; entryId: string; consumed: Set<string> } {
   const { actorName, effect, targets, against } = options;
@@ -932,7 +934,7 @@ export function rollSaves(
     ...(options.declared?.disadvantage === true ? { disadvantage: true as const } : {}),
   };
   // Dano rolado uma vez para todos os alvos (SRD 5.2.1, "Damage against Multiple Targets").
-  const groups = rollActionDamage(effect.damage, false, ctx.deps.rng);
+  const groups = rollActionDamage(effect.damage, false, options.damageRng ?? ctx.deps.rng);
   const rolled = groups.map((g) => ({ amount: g.total, type: g.type }));
   const entryId = ctx.deps.newId();
   const ops: PatchOp[] = [];

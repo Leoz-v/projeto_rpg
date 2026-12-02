@@ -3,7 +3,7 @@ export * from './types';
 export { pruneSelections, resolveBuild, type ResolvedBuild, type SourcedEffect } from './build';
 export { deriveSheet, evaluatePredicate, type PredicateContext, type RollContext, type SheetInput, TABLE_CONDITION_SOURCE, type TableConditions, UNARMED_INSTANCE_ID } from './sheet';
 export { applyDamage, damageNotes, type AppliedDamage, type DamageInstance, type DamageResult, type DamageStep } from './damage';
-export { type DiceRoll, type Rng, type RollDiceOptions, rollDice, seededRng } from './dice';
+export { type DiceRoll, MAX_RNG, type Rng, type RollDiceOptions, rollDice, seededRng } from './dice';
 export { type D20RollInput, type D20RollResult, type D20Step, rollD20 } from './d20';
 export { cellDistanceFeet, distanceFeet, FEET_PER_SQUARE, type Footprint, type GridCell, sizeAtMost, SPACE_FEET, spaceSquares } from './space';
 export { isConsumed, itemSaveApplies, itemSaveDc, itemUse, itemUseDamages, itemUseOptions, usedItemName } from './item-use';
@@ -18,7 +18,7 @@ export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbility
 export { applyHitPointChange, clampHitPoints, currentHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
 export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, zeroHpDc } from './death';
 export { concentrationDc } from './concentration';
-export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith } from './spells';
+export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith, spellMatches } from './spells';
 export { availableHitDice, exhaustionAfterLongRest, type HitDiceSpent, hitDieHealing, MIN_HP_TO_REST } from './rest';
 export { availableSpellSlots, NO_SPELL_SLOTS_SPENT, type SlotPool, type SpellSlotsSpent, spellSlotsAfterRest } from './spell-slots';
 export { availableUses, type ResourceRechargeRule, type ResourcesSpent, resourcesAfterRest, resourcesAtTurnStart } from './resources';
@@ -146,4 +146,24 @@ export {
   type VisionProfile,
 } from './vision';
 export { areaCells, type AreaTemplate, cellInArea, CONE_HALF_ANGLE, footprintCells, footprintInArea, type GridPoint, placeArea } from './areas';
-export { checkMetamagic, durationMinutes, METAMAGIC_AFTER_ROLL, type MetamagicContext, type MetamagicRequest, type MetamagicResult, TRANSMUTABLE_DAMAGE, transmuteParts } from './metamagic';
+export {
+  type AfterRollContext,
+  type AfterRollOption,
+  type AfterRollResult,
+  checkAfterRoll,
+  checkMetamagic,
+  checkOverchannel,
+  type DiePick,
+  durationMinutes,
+  empoweredDice,
+  METAMAGIC_AFTER_ROLL,
+  type MetamagicContext,
+  type MetamagicRequest,
+  type MetamagicResult,
+  OVERCHANNEL_COUNTER,
+  overchannelBacklash,
+  rerollDamageDice,
+  type RerollResult,
+  TRANSMUTABLE_DAMAGE,
+  transmuteParts,
+} from './metamagic';

@@ -346,6 +346,27 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       metamagic: z
         .strictObject({ options: z.array(MetamagicOptionSchema).min(1).max(2), damageType: DamageTypeSchema.optional() })
         .optional(),
+      /** Overchannel (nota 0110): o dano máximo no turno em que conjura. */
+      overchannel: z.literal(true).optional(),
+    }),
+  }),
+  /**
+   * Metamagic depois da rolagem (nota 0110), na entrada `entryId` de uma magia
+   * de quem conjurou: `empowered` rola de novo os dados `dice` do dano
+   * (`result`: o projétil, num `spell_damage`); `seeking`, o d20 do ataque que
+   * errou (`damageType`: o tipo escolhido, quando a parte deixa a escolha).
+   */
+  z.strictObject({
+    kind: z.literal('spell.metamagic'),
+    data: z.strictObject({
+      entryId: UuidSchema,
+      option: z.enum(['empowered', 'seeking']),
+      dice: z
+        .array(z.strictObject({ result: z.int().min(0).max(MAX_SAVE_TARGETS - 1).optional(), group: z.int().min(0).max(19), die: z.int().min(0).max(199) }))
+        .min(1)
+        .max(20)
+        .optional(),
+      damageType: DamageTypeSchema.optional(),
     }),
   }),
   z.strictObject({

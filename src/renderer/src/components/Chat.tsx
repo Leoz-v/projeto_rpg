@@ -9,6 +9,7 @@ import { D20InspirationActions, InspirationRollBody, PendingAttackEntry, Pending
 import { DawnBody, ItemChargesBody, ScrollCheckBody } from './ItemCharges';
 import { ItemUsedBody } from './ItemUse';
 import { RollReactionActions, RollReactionBody, type RollReactor, useRollReactors } from './RollReactions';
+import { type AfterRollCaster, MetamagicActions, MetamagicRollBody, useAfterRollCasters } from './MetamagicAfterRoll';
 import { MonsterActionBody, MonsterReactionActions, MonsterReactionBody, type MonsterReactionOption, useMonsterReactions } from './MonsterReactions';
 import { PendingZeroHpEntry, ZeroHpBody } from './ZeroHp';
 import { PendingSaveActions, AttackRollBody, D20RollBody, DamageAppliedBody, DamageReactionBody, DamageRollBody, MasteryDamageBody, SaveRollBody, TraitDamageBody } from './SheetRollEntries';
@@ -58,6 +59,8 @@ interface EntryContext {
   reactors: RollReactor[];
   /** As reações dos monstros que quem olha controla, por bloco (nota 0095). */
   monsters: ReadonlyMap<string, MonsterReactionOption[]>;
+  /** Os personagens de quem olha com Empowered ou Seeking Spell (nota 0110). */
+  casters: ReadonlyMap<string, AfterRollCaster>;
   recent: ReadonlySet<string>;
   state: SessionState;
   viewer: ChatViewer;
@@ -125,6 +128,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     case 'roll_reaction':
       return <RollReactionBody entry={entry} header={header} />;
+    case 'metamagic_roll':
+      return <MetamagicRollBody entry={entry} header={header} />;
     case 'monster_reaction':
       return <MonsterReactionBody entry={entry} header={header} />;
     case 'monster_action':
@@ -145,6 +150,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
           }}
         />
         <StrikeFeatureActions entry={entry} state={context.state} viewer={context.viewer} />
+        <MetamagicActions entry={entry} state={context.state} casters={context.casters} />
         {react('roll')}
         {react('damage')}
         </>
@@ -160,6 +166,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return (
         <>
           <SaveRollBody entry={entry} header={header} viewer={context.viewer} state={context.state} react={(tokenId) => react('roll', tokenId)} />
+          <MetamagicActions entry={entry} state={context.state} casters={context.casters} />
           {react('damage')}
         </>
       );
@@ -245,6 +252,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return (
         <>
           <SpellDamageBody entry={entry} header={header} proposals={proposals} />
+          <MetamagicActions entry={entry} state={context.state} casters={context.casters} />
           {react('damage')}
         </>
       );
@@ -372,8 +380,9 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
   const masteryUsed = useMemo(() => new Set(entries.flatMap((e) => ('masteryOf' in e && e.masteryOf !== undefined ? [e.masteryOf] : []))), [entries]);
   const reactors = useRollReactors(state, viewer);
   const monsters = useMonsterReactions(state, viewer);
+  const casters = useAfterRollCasters(state, viewer);
   const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
-  const context: EntryContext = { state, viewer, masteryUsed, reactors, monsters, recent };
+  const context: EntryContext = { state, viewer, masteryUsed, reactors, monsters, casters, recent };
   const lastId = state.chat.at(-1)?.id;
 
   useEffect(() => {

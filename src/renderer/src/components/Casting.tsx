@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
-import { METAMAGIC_AFTER_ROLL, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
+import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
@@ -55,6 +55,7 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
   const [ability, setAbility] = useState<Ability | ''>('');
   const [metamagic, setMetamagic] = useState<MetamagicOption[]>([]);
   const [transmuteTo, setTransmuteTo] = useState<DamageType | ''>('');
+  const [overchannel, setOverchannel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (castable.length === 0) return null;
@@ -72,16 +73,23 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
   const casters = castable.find((c) => c.spellId === spellId)?.casters ?? [];
   const caster = casters.find((c) => c.ability === ability);
+  // Overchannel (nota 0110): com espaço de 1º até o máximo; do segundo uso, o dano em quem conjura.
+  const slotLevel = way && typeof way.using === 'object' ? (way.using.slot === 'pact' ? sheet.spellcasting.pactSlots?.level : way.using.slot.level) : undefined;
+  const overchannelFits = sheet.overchannel !== undefined && slotLevel !== undefined && slotLevel <= sheet.overchannel.maxSlotLevel;
+  const overchannelUse = (character.resourcesSpent[OVERCHANNEL_COUNTER] ?? 0) + 1;
+  const backlash = sheet.overchannel && slotLevel !== undefined ? overchannelBacklash(sheet.overchannel, overchannelUse, slotLevel) : undefined;
   const cast = (): void => {
     if (!way) return;
     setBusy(true);
     const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
-    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}), ...meta } }).then((refused) => {
+    const over = overchannel && overchannelFits ? { overchannel: true as const } : {};
+    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}), ...meta, ...over } }).then((refused) => {
       setBusy(false);
       setError(refused);
       if (!refused) {
         setMetamagic([]);
         setTransmuteTo('');
+        setOverchannel(false);
       }
     });
   };
@@ -96,6 +104,7 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
           setAbility('');
           setMetamagic([]);
           setTransmuteTo('');
+          setOverchannel(false);
           setError(null);
         }}
       >
@@ -153,6 +162,13 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
                 )}
                 {metaCost > 0 && <span className="hint">Custo: {metaCost}</span>}
               </fieldset>
+            )}
+            {sheet.overchannel && overchannelFits && (
+              <label className="overchannel" title="Dano máximo no turno em que conjura">
+                <input type="checkbox" checked={overchannel} onChange={() => { setOverchannel(!overchannel); }} />
+                {sheet.overchannel.name}
+                {overchannel && <span className="hint"> {backlash ? `${overchannelUse}º uso: ${backlash} ${DAMAGE_LABEL[sheet.overchannel.backlash.damageType].toLowerCase()} em você` : 'primeiro uso: sem dano'}</span>}
+              </label>
             )}
           </>
         ) : (
@@ -586,10 +602,25 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
         <span className="tag">{levelLabel(entry.level)}</span>
         <span className="tag">{usingLabel(entry)}</span>
         {entry.concentration && <span className="tag">Concentração</span>}
+        {entry.overchannel && <span className="tag">Overchannel</span>}
       </p>
       <p className="hint">
         {entry.castingTime} · {entry.range} · {entry.duration}
       </p>
+      {entry.overchannel?.backlash && (
+        <p className="roll-result">
+          <span className="roll-label">Em {entry.characterName}:</span>
+          {entry.overchannel.backlash.rolls.map((r, i) => (
+            <span key={i} className="die">
+              {r.value}
+            </span>
+          ))}
+          <span className="total">
+            = {entry.overchannel.backlash.total} {DAMAGE_LABEL[entry.overchannel.backlash.type].toLowerCase()}
+          </span>
+          {entry.overchannel.backlash.proposalId !== undefined && entry.overchannel.backlash.proposalId in state.proposals && <span className="tag">proposto</span>}
+        </p>
+      )}
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">
           {n}

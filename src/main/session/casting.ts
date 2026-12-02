@@ -1,4 +1,30 @@
-import { addFlat, applyDamage, applySpellBoosts, checkMetamagic, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith, transmuteParts } from 'rules-engine';
+import {
+  addFlat,
+  applyDamage,
+  applySpellBoosts,
+  availableSpellSlots,
+  availableUses,
+  checkMetamagic,
+  checkOverchannel,
+  creatureD20,
+  type DamageType,
+  damageNotes,
+  MAX_RNG,
+  monsterSpells,
+  OVERCHANNEL_COUNTER,
+  overchannelBacklash,
+  resolveAttack,
+  resolveSpellParts,
+  type Rng,
+  rollActionDamage,
+  rollD20,
+  rollDice,
+  type SheetD20,
+  spellAttackD20,
+  type SpellBoostCast,
+  spellDamageWith,
+  transmuteParts,
+} from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -71,10 +97,18 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     notes.push(...meta.notes);
   }
   const partsLevel = castLevel + (meta?.levelBonus ?? 0);
+  const classIds = spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
+  const base = ctx.entryBase(playerId);
+  // Overchannel (nota 0110): com o espaço gasto (o círculo dele, antes do Twinned).
+  const over = data.overchannel ? castOverchannel(ctx, character, sheet, spell, { classIds, ...(typeof using === 'object' ? { slotLevel: castLevel } : {}) }, ops, base.id) : undefined;
+  if (over) {
+    ops = over.ops;
+    notes.push(...over.notes);
+  }
   // Magia estruturada: as partes com os dados no círculo usado e no nível do personagem (truques),
   // com os reforços das características (Agonizing Blast, Disciple of Life; nota 0103).
   const boosted = applySpellBoosts(spell, resolveSpellParts(spell, { slotLevel: partsLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier }), sheet.spellBoosts, {
-    classIds: spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId),
+    classIds,
     slotLevel: typeof using === 'object' ? partsLevel : undefined,
   });
   const parts = meta?.transmute !== undefined ? transmuteParts(boosted.parts, meta.transmute) : boosted.parts;
@@ -94,7 +128,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   return [
     ctx.appendChat({
       kind: 'spell_cast',
-      ...ctx.entryBase(playerId),
+      ...base,
       characterId: character.id,
       characterName: character.name,
       spellName: spell.name.slice(0, 100),
@@ -107,6 +141,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       description: spell.description.slice(0, 6000),
       notes: notes.slice(0, 50),
       ...(data.metamagic ? { metamagic: data.metamagic.options } : {}),
+      ...(over ? { overchannel: over.field } : {}),
       ...(parts.length > 0
         ? {
             effect: {
@@ -143,17 +178,12 @@ function castMetamagic(
 ): { ops: PatchOp[]; notes: string[]; levelBonus: number; transmute?: DamageType | undefined; extendedConcentration: boolean } {
   // Os usos já gastos nesta conjuração (o uso gratuito da magia) entram na conta.
   const pathOf = toPointer('characters', character.id, 'resourcesSpent');
-  const lastSpent = before.findLast((op) => op.path === pathOf);
-  const spentNow = (lastSpent && 'value' in lastSpent ? lastSpent.value : character.resourcesSpent) as SessionCharacter['resourcesSpent'];
-  const combat = ctx.current.combat;
-  const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
-  const inCombat = combat?.combatants.some((c) => ctx.current.tokens[c.tokenId]?.characterId === character.id) === true;
-  const myTurn = turnTokenId !== undefined && ctx.current.tokens[turnTokenId]?.characterId === character.id;
-  const usedFree = combat?.usedRiders?.some((u) => u.characterId === character.id && u.riderId === FREE_METAMAGIC && u.round === combat.round && u.turnTokenId === turnTokenId) === true;
+  const spentNow = latestSpent(character, before);
+  const free = freeMetamagic(ctx, character);
   const checked = checkMetamagic(spell, request, {
     known: sheet.metamagic,
-    activeFeatures: new Set(character.adjustments.flatMap((a) => (a.feature ? [a.feature.id] : []))),
-    freeAvailable: !inCombat || (myTurn && !usedFree),
+    activeFeatures: activeFeatures(character),
+    freeAvailable: free.available,
     castLevel,
     available: (id) => {
       const resource = sheet.resources.find((r) => r.id === id);
@@ -174,12 +204,89 @@ function castMetamagic(
     ops.push({ op: 'replace', path: pathOf, value: next });
   }
   if (checked.freeUsed) {
-    if (combat && inCombat && turnTokenId !== undefined) {
-      const current = (combat.usedRiders ?? []).filter((u) => u.round === combat.round && u.turnTokenId === turnTokenId);
-      ops.push(ctx.replaceCombat({ ...combat, usedRiders: [...current, { characterId: character.id, riderId: FREE_METAMAGIC, round: combat.round, turnTokenId }] }));
-    } else notes.push('Fora do combate: confira a opção sem custo, uma por turno');
+    const used = free.use();
+    ops.push(...used.ops);
+    notes.push(...used.notes);
   }
   return { ops, notes, levelBonus: checked.levelBonus, transmute: checked.transmute, extendedConcentration: checked.extendedConcentration };
+}
+
+/** Os usos gastos do personagem depois das operações desta intenção (a última troca deles vale). */
+export function latestSpent(character: SessionCharacter, ops: readonly PatchOp[]): SessionCharacter['resourcesSpent'] {
+  const pathOf = toPointer('characters', character.id, 'resourcesSpent');
+  const last = ops.findLast((op) => op.path === pathOf);
+  return (last && 'value' in last ? last.value : character.resourcesSpent) as SessionCharacter['resourcesSpent'];
+}
+
+/** As características com o estado ativo agora (o Innate Sorcery). */
+export const activeFeatures = (character: SessionCharacter): Set<string> => new Set(character.adjustments.flatMap((a) => (a.feature ? [a.feature.id] : [])));
+
+/**
+ * A opção sem custo do turno (Arcane Apotheosis; nota 0109): no combate, só no
+ * turno de quem conjura e uma vez; fora dele, sempre, com nota. `use` a anota.
+ */
+export function freeMetamagic(ctx: SessionContext, character: SessionCharacter): { available: boolean; use: () => { ops: PatchOp[]; notes: string[] } } {
+  const combat = ctx.current.combat;
+  const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
+  const inCombat = combat?.combatants.some((c) => ctx.current.tokens[c.tokenId]?.characterId === character.id) === true;
+  const myTurn = turnTokenId !== undefined && ctx.current.tokens[turnTokenId]?.characterId === character.id;
+  const usedFree = combat?.usedRiders?.some((u) => u.characterId === character.id && u.riderId === FREE_METAMAGIC && u.round === combat.round && u.turnTokenId === turnTokenId) === true;
+  return {
+    available: !inCombat || (myTurn && !usedFree),
+    use: () => {
+      if (combat && inCombat && turnTokenId !== undefined) {
+        const current = (combat.usedRiders ?? []).filter((u) => u.round === combat.round && u.turnTokenId === turnTokenId);
+        return { ops: [ctx.replaceCombat({ ...combat, usedRiders: [...current, { characterId: character.id, riderId: FREE_METAMAGIC, round: combat.round, turnTokenId }] })], notes: [] };
+      }
+      return { ops: [], notes: ['Fora do combate: confira a opção sem custo, uma por turno'] };
+    },
+  };
+}
+
+/**
+ * O Overchannel de uma conjuração (nota 0110): o motor confere a magia e o
+ * espaço; o Host conta o uso desde o descanso longo e, do segundo em diante,
+ * rola o dano Necrótico em quem conjura, que vira proposta para o mestre e
+ * ignora Resistência e Imunidade.
+ */
+function castOverchannel(
+  ctx: SessionContext,
+  character: SessionCharacter,
+  sheet: ReturnType<SessionContext['sheetOf']>['sheet'],
+  spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>,
+  cast: SpellBoostCast,
+  before: PatchOp[],
+  entryId: string,
+): { ops: PatchOp[]; notes: string[]; field: NonNullable<CastEntry['overchannel']> } {
+  const checked = checkOverchannel(spell, sheet.overchannel, cast);
+  if (!checked.ok) throw violation(checked.error);
+  const { overchannel } = sheet;
+  if (!overchannel || cast.slotLevel === undefined) throw violation('Você não tem o Overchannel');
+  const spentNow = latestSpent(character, before);
+  const use = (spentNow[OVERCHANNEL_COUNTER] ?? 0) + 1;
+  const ops: PatchOp[] = [...before, { op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: { ...spentNow, [OVERCHANNEL_COUNTER]: use } }];
+  const notes = [...checked.notes, `${overchannel.name}: ${use}º uso desde o descanso longo`];
+  const combat = ctx.current.combat;
+  const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
+  const field: NonNullable<CastEntry['overchannel']> = { use, ...(combat && turnTokenId !== undefined ? { turn: { round: combat.round, turnTokenId } } : {}) };
+  const dice = overchannelBacklash(overchannel, use, cast.slotLevel);
+  if (dice === undefined) return { ops, notes, field };
+  const roll = rollDice(dice, ctx.deps.rng);
+  const type = overchannel.backlash.damageType;
+  const tokens = Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id);
+  const token = tokens.find((t) => t.mapId === ctx.current.activeMapId) ?? tokens[0];
+  let proposalId: string | undefined;
+  if (token) {
+    const { defenses } = targetOf(ctx, token);
+    // O dano ignora Resistência e Imunidade.
+    const applied = applyDamage({ ...defenses, resistances: [], damageImmunities: [] }, [{ amount: Math.max(0, roll.total), type }], ctx.deps.rng);
+    if (worthProposing(ctx, token, applied)) {
+      proposalId = ctx.deps.newId();
+      ops.push(proposalOp(proposalId, entryId, token, applied));
+    }
+  } else notes.push(`${overchannel.name}: sem token no mapa, o mestre aplica o dano`);
+  field.backlash = { dice, type, rolls: roll.rolls.map((r) => ({ sides: r.sides, value: r.value })), total: Math.max(0, roll.total), ...(proposalId !== undefined ? { proposalId } : {}) };
+  return { ops, notes, field };
 }
 
 /** Conjura uma magia do bloco de um monstro (nota 0067): gasta o uso por dia e publica a magia, com a CD e o bônus do bloco. */
@@ -364,6 +471,9 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   }
   const damage = spellDamageWith(part.damage, data.damageType);
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
+  // Overchannel (nota 0110): o dano da magia no máximo, no turno em que foi conjurada.
+  const over = overchannelNow(ctx, entry);
+  const damageRng = over.max ? MAX_RNG : ctx.deps.rng;
 
   if (part.kind === 'save') {
     let conditions = part.onFailConditions;
@@ -383,14 +493,15 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
       declared,
       pending: { spell: { ...spellOf, ...(data.option !== undefined ? { option: data.option } : {}), ...(data.condition !== undefined ? { condition: data.condition } : {}) } },
       ...metamagic,
+      damageRng,
     });
     if (saves.failed.length === 0) return saves.ops;
     const failure = { part, option, conditions, user, label, spellOf };
     return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
   }
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
-  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets, bonusOnce: part.bonusOnce });
-  return spellAttacks(ctx, playerId, { user, entry: { ...entry, effect }, part, label, spellOf, damage, targets, declared, link });
+  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
+  return spellAttacks(ctx, playerId, { user, effect, part, label, spellOf, damage, targets, declared, link, damageRng, notes: over.note !== undefined ? [over.note] : [] });
 }
 
 /**
@@ -487,116 +598,211 @@ export function applySpellFailure(ctx: SessionContext, playerId: string, spell: 
   );
 }
 
-/** Ataques de magia, um por alvo (pode repetir: dois raios no mesmo alvo), cada um com o próprio d20 e o próprio dano. */
-function spellAttacks(
+type AttackPart = Extract<SpellEffectPart, { kind: 'attack' }>;
+type AttackEntry = Extract<ChatEntry, { kind: 'attack_roll' }>;
+
+/** O que os ataques de uma parte de magia têm em comum. */
+interface SpellAttackShared {
+  user: SpellUser;
+  effect: NonNullable<CastEntry['effect']>;
+  part: AttackPart;
+  label: string;
+  spellOf: SpellOf;
+  damage: SpellDamage;
+  declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined };
+  timing: ReturnType<typeof conditionTiming> | Record<string, never>;
+  ledger: ConditionLedger;
+  /** O RNG do dano da magia: o de sempre, ou o do dano máximo (Overchannel; nota 0110). */
+  damageRng: Rng;
+  /** Notas para cada ataque (o Overchannel). */
+  notes: string[];
+}
+
+/**
+ * Um ataque de magia contra um alvo: o d20, o acerto, o dano proposto e as
+ * condições do acerto. Com `reroll`, o d20 do ataque que errou é rolado de
+ * novo (Seeking Spell; nota 0110): o mesmo modo, o resto do total igual, e
+ * os efeitos de combate já gastos no ataque original não se gastam de novo.
+ */
+function spellAttack(
   ctx: SessionContext,
   playerId: string,
-  options: {
-    user: SpellUser;
-    entry: CastEntry & { effect: NonNullable<CastEntry['effect']> };
-    part: Extract<SpellEffectPart, { kind: 'attack' }>;
-    label: string;
-    spellOf: SpellOf;
-    damage: SpellDamage;
-    targets: Token[];
-    declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined };
-    link: SpellLink;
-  },
-): PatchOp[] {
-  const { user, entry, part, label, spellOf, damage, targets, declared } = options;
-  const ledger = new ConditionLedger(ctx);
-  const timing = part.onHitConditions.length > 0 ? conditionTiming(ctx, part.conditionsEnd, options.link) : {};
+  shared: SpellAttackShared,
+  target: Token,
+  options: { first: boolean; spent: Set<string>; reroll?: { of: AttackEntry; notes: string[] } },
+): { entry: PatchOp; proposals: PatchOp[]; imposed: PatchOp[] } {
+  const { user, effect, part, label, spellOf, damage, declared, ledger } = shared;
+  const { reroll } = options;
+  const attackerToken = user.tokenOn(target.mapId);
+  const defender = targetOf(ctx, target);
+  const rolled = options.first ? withBonusOnce(damage, part.bonusOnce) : damage;
+  const around = attackCircumstances(ctx, attackerToken, target, reroll ? new Set(options.spent) : options.spent, { kind: 'spell', range: part.attackKind });
+  if (!reroll) for (const id of around.used) options.spent.add(id);
+  // Hex e Hunter's Mark também valem nos ataques de magia (nota 0063).
+  const extra = targetDamageOf(ctx, 'tokenId' in user.link ? { tokenId: user.link.tokenId } : { characterId: user.link.characterId }, attackerToken, target);
+  around.reminders.push(...extra.reminders);
+  const d20 = reroll
+    ? { input: { mode: reroll.of.mode, modifier: reroll.of.modifier }, advantage: reroll.of.advantage, disadvantage: reroll.of.disadvantage, reminders: [] }
+    : withCircumstances(user.attackD20(effect.attackBonus, declared, { target, range: part.attackKind }), around);
+  // Seeking: só o d20 muda; o resto do total (o modificador, os dados do Bless) fica.
+  const again = reroll ? rollD20({ mode: reroll.of.mode, modifier: reroll.of.total - reroll.of.natural }, ctx.deps.rng) : undefined;
+  const result = resolveAttack(
+    {
+      d20: d20.input,
+      targetAc: defender.ac,
+      rollDamage: (critical, hit) => ({ groups: [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])], bonus: 0 }),
+      defenses: defender.defenses,
+      autoCritical: around.autoCritical.length > 0,
+      onMiss: part.onMiss,
+      autoMiss: around.miss.length > 0,
+      rolled: again,
+    },
+    ctx.deps.rng,
+  );
+  // No acerto, as condições entram direto (nota 0058).
+  let conditionNotes: string[] = [];
   const imposed: PatchOp[] = [];
-  const { effect } = entry;
+  if (result.hit && part.onHitConditions.length > 0) {
+    const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, shared.timing, label);
+    imposed.push(...done.ops);
+    conditionNotes = done.notes.map((n) => `No acerto: ${n}`);
+  }
+  const entryId = ctx.deps.newId();
+  const proposals: PatchOp[] = [];
+  let damageField: AttackEntry['damage'];
+  if (result.damage && result.damage.groups.length > 0) {
+    const proposalId = ctx.deps.newId();
+    damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+    proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
+  }
+  // O dano em quem acerta o monstro corpo a corpo (Corrosive Form; nota 0094).
+  const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, part.attackKind, { entryId, visibility: 'public' }) : { ops: [], reminders: [] };
+  proposals.push(...contact.ops);
+  const entry = ctx.appendChat({
+    kind: 'attack_roll',
+    id: entryId,
+    at: ctx.deps.now(),
+    authorId: playerId,
+    attackerName: user.name,
+    ...(attackerToken ? { attackerTokenId: attackerToken.id } : {}),
+    range: part.attackKind,
+    label,
+    targetTokenId: target.id,
+    targetName: target.name,
+    visibility: 'public',
+    mode: d20.input.mode,
+    dice: result.roll.dice,
+    natural: result.roll.natural,
+    modifier: d20.input.modifier,
+    total: result.roll.total,
+    critical: result.critical,
+    fumble: result.roll.fumble,
+    advantage: d20.advantage,
+    disadvantage: d20.disadvantage,
+    notes: [
+      ...(reroll?.notes ?? []),
+      ...shared.notes,
+      ...autoCriticalNotes(result, around.autoCritical),
+      ...around.miss.map((m) => `Erra sozinho: ${m}`),
+      ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []),
+      ...conditionNotes,
+    ].slice(0, 50),
+    reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders].slice(0, 50),
+    hit: result.hit,
+    ...(damageField ? { damage: damageField } : {}),
+    spellOf,
+    ...(reroll ? { rerollOf: reroll.of.id } : {}),
+  });
+  return { entry, proposals, imposed };
+}
+
+/** Ataques de magia, um por alvo (pode repetir: dois raios no mesmo alvo), cada um com o próprio d20 e o próprio dano. */
+function spellAttacks(ctx: SessionContext, playerId: string, options: Omit<SpellAttackShared, 'timing' | 'ledger'> & { targets: Token[]; link: SpellLink }): PatchOp[] {
+  const { part, targets } = options;
+  const shared: SpellAttackShared = { ...options, ledger: new ConditionLedger(ctx), timing: part.onHitConditions.length > 0 ? conditionTiming(ctx, part.conditionsEnd, options.link) : {} };
   const spent = new Set<string>();
   const ops: PatchOp[] = [];
   const proposals: PatchOp[] = [];
+  const imposed: PatchOp[] = [];
   for (const [index, target] of targets.entries()) {
-    const attackerToken = user.tokenOn(target.mapId);
-    const defender = targetOf(ctx, target);
-    const rolled = index === 0 ? withBonusOnce(damage, part.bonusOnce) : damage;
-    const around = attackCircumstances(ctx, attackerToken, target, spent, { kind: 'spell', range: part.attackKind });
-    for (const id of around.used) spent.add(id);
-    // Hex e Hunter's Mark também valem nos ataques de magia (nota 0063).
-    const extra = targetDamageOf(ctx, 'tokenId' in user.link ? { tokenId: user.link.tokenId } : { characterId: user.link.characterId }, attackerToken, target);
-    around.reminders.push(...extra.reminders);
-    const d20 = withCircumstances(user.attackD20(effect.attackBonus, declared, { target, range: part.attackKind }), around);
-    const result = resolveAttack(
-      {
-        d20: d20.input,
-        targetAc: defender.ac,
-        rollDamage: (critical, hit) => ({ groups: [...rollActionDamage(rolled, critical, ctx.deps.rng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])], bonus: 0 }),
-        defenses: defender.defenses,
-        autoCritical: around.autoCritical.length > 0,
-        onMiss: part.onMiss,
-        autoMiss: around.miss.length > 0,
-      },
-      ctx.deps.rng,
-    );
-    // No acerto, as condições entram direto (nota 0058).
-    let conditionNotes: string[] = [];
-    if (result.hit && part.onHitConditions.length > 0) {
-      const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, timing, label);
-      imposed.push(...done.ops);
-      conditionNotes = done.notes.map((n) => `No acerto: ${n}`);
-    }
-    const entryId = ctx.deps.newId();
-    let damageField: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
-    if (result.damage && result.damage.groups.length > 0) {
-      const proposalId = ctx.deps.newId();
-      damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
-      proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
-    }
-    // O dano em quem acerta o monstro corpo a corpo (Corrosive Form; nota 0094).
-    const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, part.attackKind, { entryId, visibility: 'public' }) : { ops: [], reminders: [] };
-    proposals.push(...contact.ops);
-    ops.push(
-      ctx.appendChat({
-        kind: 'attack_roll',
-        id: entryId,
-        at: ctx.deps.now(),
-        authorId: playerId,
-        attackerName: user.name,
-        ...(attackerToken ? { attackerTokenId: attackerToken.id } : {}),
-        range: part.attackKind,
-        label,
-        targetTokenId: target.id,
-        targetName: target.name,
-        visibility: 'public',
-        mode: d20.input.mode,
-        dice: result.roll.dice,
-        natural: result.roll.natural,
-        modifier: d20.input.modifier,
-        total: result.roll.total,
-        critical: result.critical,
-        fumble: result.roll.fumble,
-        advantage: d20.advantage,
-        disadvantage: d20.disadvantage,
-        notes: [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`), ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []), ...conditionNotes].slice(0, 50),
-        reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders].slice(0, 50),
-        hit: result.hit,
-        ...(damageField ? { damage: damageField } : {}),
-        spellOf,
-      }),
-    );
+    const done = spellAttack(ctx, playerId, shared, target, { first: index === 0, spent });
+    ops.push(done.entry);
+    proposals.push(...done.proposals);
+    imposed.push(...done.imposed);
   }
   const combat = ctx.current.combat;
   const combatOps: PatchOp[] = combat && spent.size > 0 ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter((e) => !spent.has(e.id)) })] : [];
   return [...ops, ...proposals, ...combatOps, ...imposed];
 }
 
+/**
+ * Seeking Spell (nota 0110): o ataque de magia que errou, com o d20 rolado de
+ * novo contra o mesmo alvo. Uma entrada `attack_roll` nova, com `rerollOf`; no
+ * acerto vêm o dano e as condições, como num ataque que acertou.
+ */
+export function seekSpellAttack(ctx: SessionContext, playerId: string, role: Role, of: AttackEntry, damageType: DamageType | undefined, notes: string[]): PatchOp[] {
+  const spellOf = of.spellOf;
+  const cast = spellOf ? ctx.current.chat.find((e) => e.id === spellOf.entryId) : undefined;
+  if (cast?.kind !== 'spell_cast' || !cast.effect || !spellOf) throw violation('A magia não está mais no chat');
+  const { effect } = cast;
+  const part = effect.parts[spellOf.part];
+  if (part?.kind !== 'attack') throw violation('Seeking Spell: só num ataque de magia');
+  const user = spellUser(ctx, playerId, role, cast, effect);
+  if (cast.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${cast.spellName}`);
+  const damage = spellDamageWith(part.damage, damageType);
+  if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
+  const target = ctx.current.tokens[of.targetTokenId];
+  if (!target) throw violation('O alvo não está mais no mapa');
+  // O bônus de uma rolagem só (Empowered Evocation) é do primeiro ataque da parte.
+  const first = ctx.current.chat.find((e) => e.kind === 'attack_roll' && e.rerollOf === undefined && e.spellOf?.entryId === cast.id && e.spellOf.part === spellOf.part);
+  const over = overchannelNow(ctx, cast);
+  const shared: SpellAttackShared = {
+    user,
+    effect,
+    part,
+    label: of.label,
+    spellOf,
+    damage,
+    declared: {},
+    timing: part.onHitConditions.length > 0 ? conditionTiming(ctx, part.conditionsEnd, user.link) : {},
+    ledger: new ConditionLedger(ctx),
+    damageRng: over.max ? MAX_RNG : ctx.deps.rng,
+    notes: over.note !== undefined ? [over.note] : [],
+  };
+  const done = spellAttack(ctx, playerId, shared, target, { first: first?.id === of.id, spent: new Set(), reroll: { of, notes } });
+  return [done.entry, ...done.proposals, ...done.imposed];
+}
+
+/**
+ * O Overchannel na hora do efeito (nota 0110): o dano é máximo no turno em
+ * que a magia foi conjurada. Fora do combate, vale, com nota para a mesa conferir.
+ */
+export function overchannelNow(ctx: SessionContext, cast: CastEntry): { max: boolean; note?: string } {
+  const { overchannel } = cast;
+  if (!overchannel) return { max: false };
+  const combat = ctx.current.combat;
+  const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
+  const offTurn = { max: false, note: 'Overchannel: fora do turno em que foi conjurada, dano normal' };
+  if (combat && turnTokenId !== undefined) {
+    const same = overchannel.turn?.round === combat.round && overchannel.turn.turnTokenId === turnTokenId;
+    return same ? { max: true, note: 'Overchannel: dano máximo' } : offTurn;
+  }
+  if (overchannel.turn) return offTurn;
+  return { max: true, note: 'Overchannel: dano máximo (fora do combate: confiram se é o turno em que foi conjurada)' };
+}
+
 /** Dano direto (Magic Missile): cada projétil rolado à parte contra o alvo dele, com as defesas, como proposta. */
 function directDamage(
   ctx: SessionContext,
   playerId: string,
-  options: { user: SpellUser; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[]; bonusOnce: number | undefined },
+  options: { user: SpellUser; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[]; bonusOnce: number | undefined; damageRng: Rng },
 ): PatchOp[] {
   const { user, label, spellOf, damage, targets } = options;
   const base = ctx.entryBase(playerId);
   const proposals: PatchOp[] = [];
   const results = targets.map((target, index) => {
     const defender = targetOf(ctx, target);
-    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, ctx.deps.rng);
+    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, options.damageRng);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId) {

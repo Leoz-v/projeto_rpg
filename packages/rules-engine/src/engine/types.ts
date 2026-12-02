@@ -368,6 +368,8 @@ export interface DerivedSheet {
   metamagic: SheetMetamagic;
   /** Troca entre espaços de magia e pontos (Font of Magic; nota 0109): os círculos que já se pode criar. */
   slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
+  /** Dano máximo numa magia conjurada com espaço (Overchannel; nota 0110). O último vale. */
+  overchannel?: SheetOverchannel | undefined;
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];
@@ -383,6 +385,15 @@ export interface DerivedSheet {
 export interface SheetMetamagic {
   options: { option: MetamagicOption; name: string; resourceId: string; cost: number; source: SourceLabel }[];
   boosts: { boost: 'second_option' | 'free_once_per_turn'; name: string; whileFeature: string; source: SourceLabel }[];
+}
+
+/** Overchannel (nota 0110): as magias que aceita, o maior círculo do espaço e o dano em quem conjura do segundo uso em diante. */
+export interface SheetOverchannel {
+  name: string;
+  spell: SpellBoostFilter;
+  maxSlotLevel: number;
+  backlash: { die: number; damageType: DamageType };
+  source: SourceLabel;
 }
 
 /** Vantagem nos ataques contra um alvo (nota 0105): marcado pela magia, Agarrado por você, ou que você errou antes. */

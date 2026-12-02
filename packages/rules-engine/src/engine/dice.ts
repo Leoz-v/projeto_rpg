@@ -24,6 +24,9 @@ export function seededRng(seed: number): Rng {
   return { roll: (sides) => 1 + Math.floor(next() * sides) };
 }
 
+/** Todo dado sai no máximo (Overchannel; nota 0110): a rolagem fica registrada como as outras. */
+export const MAX_RNG: Rng = { roll: (sides) => sides };
+
 export interface DiceRoll {
   expression: Dice;
   /** Cada dado rolado, na ordem da expressão; `rolled` é o valor do dado quando `minimumDie` o subiu. */
