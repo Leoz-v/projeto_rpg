@@ -7,6 +7,7 @@
  * (/local-assets/catalog.json & /local-assets/models/...).
  */
 
+import './loaders/registerModelLoaders';
 import type {
   Container3D} from '@pixi/3d';
 import {

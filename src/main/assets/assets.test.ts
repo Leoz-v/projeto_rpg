@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES } from '../../shared/protocol';
 import { type ChunkPayload, ChunkAssembler, toChunks } from './chunks';
 import { assetHashOf, assetResponse } from './protocol';
-import { create3dAssetController, create3dAssetHandler } from './catalog-3d';
+import { create3dAssetController, create3dAssetHandler, scan3dAssets } from './catalog-3d';
 import { AssetError, AssetStore, sha256Hex, sniffMime } from './store';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -195,5 +196,149 @@ describe('vtt-3d protocol', () => {
     const folderId = entry.glbUrl.split('/')[3];
     expect(controller.handler(new Request(`vtt-3d://custom/${folderId}/%2e%2e%2fsecret.glb`)).status).toBe(403);
     expect(controller.handler(new Request('vtt-3d://custom/unknownid/my%20chair.glb')).status).toBe(404);
+  });
+
+  it('scans OBJ and FBX (ASCII & binary) alongside GLB and serves companion MTL/textures with proper MIME types', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-formats-'));
+    dirs.push(dir);
+    const packDir = join(dir, 'custom_pack');
+    mkdirSync(packDir, { recursive: true });
+
+    // 1. OBJ + MTL + sidecar + texture
+    writeFileSync(
+      join(packDir, 'stone_pillar.obj'),
+      'mtllib stone_pillar.mtl\nv -0.5 0 -0.5\nv 0.5 0 -0.5\nv 0.5 2.0 0.5\nv -0.5 2.0 0.5\nf 1 2 3 4\n',
+      'utf8'
+    );
+    writeFileSync(join(packDir, 'stone_pillar.mtl'), 'newmtl Stone\nKd 0.6 0.6 0.6\nmap_Kd stone.png\n', 'utf8');
+    writeFileSync(join(packDir, 'stone.png'), image(PNG));
+
+    // 2. ASCII FBX with AnimationStack and cm coordinates (200cm tall -> 2.0m)
+    writeFileSync(
+      join(packDir, 'banner_wave.fbx'),
+      `; FBX 7.4.0 project file
+GlobalSettings:  {
+  Properties70:  {
+    P: "UnitScaleFactor", "double", "Number", "", 1
+    P: "UpAxis", "int", "Integer", "", 1
+  }
+}
+Objects:  {
+  Geometry: 100, "Geometry::Banner", "Mesh" {
+    Vertices: *12 {
+      a: -50,0,-10, 50,0,-10, 50,200,10, -50,200,10
+    }
+    PolygonVertexIndex: *4 {
+      a: 0,1,2,-4
+    }
+  }
+  AnimationStack: 200, "AnimStack::WindWave", "" {
+  }
+}
+`,
+      'utf8'
+    );
+
+    // 3. Binary FBX v7400 with zlib-compressed Vertices and AnimationStack
+    const buildBinNode = (name: string, props: Buffer[], children: Buffer[], startOffset: number): Buffer => {
+      const nameBuf = Buffer.from(name, 'utf8');
+      const propsBuf = Buffer.concat(props);
+      const headerSize = 13 + nameBuf.length + propsBuf.length;
+      const childrenBuf = children.length > 0 ? Buffer.concat([...children, Buffer.alloc(13)]) : Buffer.alloc(0);
+      const endOffset = startOffset + headerSize + childrenBuf.length;
+      const head = Buffer.alloc(13);
+      head.writeUInt32LE(endOffset, 0);
+      head.writeUInt32LE(props.length, 4);
+      head.writeUInt32LE(propsBuf.length, 8);
+      head.writeUInt8(nameBuf.length, 12);
+      return Buffer.concat([head, nameBuf, propsBuf, childrenBuf]);
+    };
+    const propStr = (s: string): Buffer => {
+      const b = Buffer.from(s, 'utf8');
+      const out = Buffer.alloc(5 + b.length);
+      out.writeUInt8(0x53, 0); // 'S'
+      out.writeUInt32LE(b.length, 1);
+      b.copy(out, 5);
+      return out;
+    };
+    const propI64 = (v: bigint): Buffer => {
+      const out = Buffer.alloc(9);
+      out.writeUInt8(0x4c, 0); // 'L'
+      out.writeBigInt64LE(v, 1);
+      return out;
+    };
+    const propF64ArrCompressed = (vals: number[]): Buffer => {
+      const raw = Buffer.alloc(vals.length * 8);
+      vals.forEach((v, i) => raw.writeDoubleLE(v, i * 8));
+      const comp = deflateSync(raw);
+      const out = Buffer.alloc(13 + comp.length);
+      out.writeUInt8(0x64, 0); // 'd'
+      out.writeUInt32LE(vals.length, 1);
+      out.writeUInt32LE(1, 5); // zlib encoding
+      out.writeUInt32LE(comp.length, 9);
+      comp.copy(out, 13);
+      return out;
+    };
+    // Build minimal Binary FBX: Objects -> [Geometry -> [Vertices], AnimationStack]
+    const magic = Buffer.concat([Buffer.from('Kaydara FBX Binary  \0\x1a\0', 'latin1'), Buffer.alloc(4)]);
+    magic.writeUInt32LE(7400, 23);
+    const objectsHeaderLen = 13 + 'Objects'.length;
+    const geomStart = 27 + objectsHeaderLen;
+    const geomHeaderLen = 13 + 'Geometry'.length + 9 + (5 + 4) + (5 + 4);
+    const vertsNode = buildBinNode(
+      'Vertices',
+      [propF64ArrCompressed([-100, 50, -100, 100, 50, -100, 100, 350, 100])],
+      [],
+      geomStart + geomHeaderLen
+    );
+    const geomNode = buildBinNode('Geometry', [propI64(1n), propStr('Mesh'), propStr('Mesh')], [vertsNode], geomStart);
+    const animNode = buildBinNode(
+      'AnimationStack',
+      [propI64(2n), propStr('AnimStack::Spin\0\x01AnimStack'), propStr('')],
+      [],
+      geomStart + geomNode.length
+    );
+    const objectsNode = buildBinNode('Objects', [], [geomNode, animNode], 27);
+    const binFbx = Buffer.concat([magic, objectsNode, Buffer.alloc(13)]);
+    writeFileSync(join(packDir, 'crystal_orb.fbx'), binFbx);
+
+    const entries = scan3dAssets(dir);
+    expect(entries).toHaveLength(3);
+
+    const objEntry = entries.find((e) => e.key === 'custom_pack.stone_pillar');
+    expect(objEntry).toBeDefined();
+    expect(objEntry?.format).toBe('obj');
+    expect(objEntry?.glbUrl).toBe('vtt-3d://models/custom_pack/stone_pillar.obj');
+    expect(objEntry?.rawBounds).toEqual([1, 2, 1]);
+    expect(objEntry?.rawMinY).toBe(0);
+    expect(objEntry?.hasAnimation).toBe(false);
+
+    const asciiFbxEntry = entries.find((e) => e.key === 'custom_pack.banner_wave');
+    expect(asciiFbxEntry).toBeDefined();
+    expect(asciiFbxEntry?.format).toBe('fbx');
+    expect(asciiFbxEntry?.rawBounds).toEqual([1, 2, 0.2]);
+    expect(asciiFbxEntry?.hasAnimation).toBe(true);
+    expect(asciiFbxEntry?.animations).toEqual(['WindWave']);
+
+    const binFbxEntry = entries.find((e) => e.key === 'custom_pack.crystal_orb');
+    expect(binFbxEntry).toBeDefined();
+    expect(binFbxEntry?.format).toBe('fbx');
+    expect(binFbxEntry?.rawBounds).toEqual([2, 3, 2]);
+    expect(binFbxEntry?.rawMinY).toBe(0.5);
+    expect(binFbxEntry?.hasAnimation).toBe(true);
+    expect(binFbxEntry?.animations).toEqual(['Spin']);
+
+    // Verify vtt-3d:// handler serves OBJ, MTL, FBX, and PNG with expected Content-Types
+    const handler = create3dAssetHandler(dir);
+    expect(handler(new Request('vtt-3d://models/custom_pack/stone_pillar.obj')).headers.get('Content-Type')).toContain(
+      'text/plain'
+    );
+    expect(handler(new Request('vtt-3d://models/custom_pack/stone_pillar.mtl')).headers.get('Content-Type')).toContain(
+      'text/plain'
+    );
+    expect(handler(new Request('vtt-3d://models/custom_pack/stone.png')).headers.get('Content-Type')).toBe('image/png');
+    expect(handler(new Request('vtt-3d://models/custom_pack/crystal_orb.fbx')).headers.get('Content-Type')).toBe(
+      'application/octet-stream'
+    );
   });
 });

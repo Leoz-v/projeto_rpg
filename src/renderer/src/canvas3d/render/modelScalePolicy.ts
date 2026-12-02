@@ -29,11 +29,14 @@ export type SceneryKind =
   | 'FURNITURE'
   | 'GENERIC';
 
+export type Model3dFormat = 'glb' | 'fbx' | 'obj';
+
 export interface WorldLabAssetEntry {
   readonly key: string;
   readonly pack: string;
   readonly name: string;
   readonly glbUrl: string;
+  readonly format?: Model3dFormat;
   readonly unitsPerTile: number;
   readonly nominalWidthTiles: number;
   readonly nominalLengthTiles: number;

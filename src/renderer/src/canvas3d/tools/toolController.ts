@@ -2020,7 +2020,7 @@ export class ToolController {
           this.onStateChange?.();
         })
         .catch((err: unknown) => {
-          console.error('Failed to stack GLB on model:', entry.glbUrl, err);
+          console.error('Failed to stack 3D model on model:', entry.glbUrl, err);
         });
       this.isLeftDragging = false;
       return;
@@ -2052,7 +2052,7 @@ export class ToolController {
         this.onStateChange?.();
       })
       .catch((err: unknown) => {
-        console.error('Failed to place local GLB:', entry.glbUrl, err);
+        console.error('Failed to place local 3D model:', entry.glbUrl, err);
       });
     this.isLeftDragging = false;
   }
