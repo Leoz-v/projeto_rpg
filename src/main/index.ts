@@ -271,6 +271,9 @@ void app.whenReady().then(() => {
   }
   const library = new CampaignLibrary(appDb, join(app.getPath('userData'), 'campaigns'), Date.now, (file) => shell.trashItem(file));
   const assets = new AssetStore(join(app.getPath('userData'), 'assets'));
+  const bundled3dAssetsDir = app.isPackaged ? join(process.resourcesPath, '3d-assets') : join(app.getAppPath(), 'resources', '3d-assets');
+  const user3dAssetsDir = join(app.getPath('userData'), '3d-assets');
+  const catalog3d = create3dAssetController(bundled3dAssetsDir, () => [user3dAssetsDir, ...(appDb.preferences().asset3dFolders ?? [])]);
   const controller = new TableController({
     assets,
     appVersion: app.getVersion(),
@@ -285,6 +288,7 @@ void app.whenReady().then(() => {
     item: (id) => getCompendium().items.find((i) => i.id === id),
     spell: (id) => getCompendium().spells.find((s) => s.id === id),
     itemProblems: (entry) => inventoryEntryProblems(entry, getCompendium()),
+    resolve3dAssetMetrics: (key) => catalog3d.getEntry(key),
     addresses: localAddresses,
     emit,
     log: (message) => {
@@ -293,9 +297,6 @@ void app.whenReady().then(() => {
   });
   table = controller;
   protocol.handle(ASSET_SCHEME, (request) => assetResponse(request, (sha) => controller.asset(sha)));
-  const bundled3dAssetsDir = app.isPackaged ? join(process.resourcesPath, '3d-assets') : join(app.getAppPath(), 'resources', '3d-assets');
-  const user3dAssetsDir = join(app.getPath('userData'), '3d-assets');
-  const catalog3d = create3dAssetController(bundled3dAssetsDir, () => [user3dAssetsDir, ...(appDb.preferences().asset3dFolders ?? [])]);
   protocol.handle(VTT_3D_SCHEME, catalog3d.handler);
   registerIpc(appDb, controller, library, assets, catalog3d);
   const updates = createUpdateService(controller);

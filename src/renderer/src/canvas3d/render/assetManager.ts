@@ -1423,26 +1423,34 @@ export class AssetManager {
   }
 
   serializePlacedProps(): SerializedProp[] {
-    return this.placed.map((p) => ({
-      key: p.entry.key,
-      ...(p.layer === 'interior' ? { layer: 'interior' as const } : {}),
-      tileX: p.tileX,
-      tileZ: p.tileZ,
-      rotationDegrees: p.rotationDegrees,
-      ...(p.rotationXDegrees !== 0 ? { rotationXDegrees: p.rotationXDegrees } : {}),
-      ...(p.rotationZDegrees !== 0 ? { rotationZDegrees: p.rotationZDegrees } : {}),
-      ...(p.flipX ? { flipX: true } : {}),
-      scalePolicy: p.scalePolicy,
-      scaleX: p.scaleX,
-      scaleY: p.scaleY,
-      scaleZ: p.scaleZ,
-      yOffsetFeet: p.yOffsetFeet,
-      ...(p.wallDecorMode ? { wallDecorMode: p.wallDecorMode } : {}),
-      ...(p.wallSide ? { wallSide: p.wallSide } : {}),
-      ...(p.caveVoidEnabled ? { caveVoid: true } : {}),
-      ...(p.roofLayer ? { roofLayer: true } : {}),
-      ...(p.lightColor ? { lightColor: p.lightColor } : {}),
-    }));
+    const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+    return this.placed.map((p) => {
+      const bx = round3((p.localSizeX * Math.abs(p.baseScaleX) * p.scaleX) / TILE_SIZE_METERS);
+      const by = round3((p.localSizeY * Math.abs(p.baseScaleY) * p.scaleY) / TILE_SIZE_METERS);
+      const bz = round3((p.localSizeZ * Math.abs(p.baseScaleZ) * p.scaleZ) / TILE_SIZE_METERS);
+      const hasBounds = bx > 0 && by > 0 && bz > 0;
+      return {
+        key: p.entry.key,
+        ...(p.layer === 'interior' ? { layer: 'interior' as const } : {}),
+        tileX: p.tileX,
+        tileZ: p.tileZ,
+        rotationDegrees: p.rotationDegrees,
+        ...(p.rotationXDegrees !== 0 ? { rotationXDegrees: p.rotationXDegrees } : {}),
+        ...(p.rotationZDegrees !== 0 ? { rotationZDegrees: p.rotationZDegrees } : {}),
+        ...(p.flipX ? { flipX: true } : {}),
+        scalePolicy: p.scalePolicy,
+        scaleX: p.scaleX,
+        scaleY: p.scaleY,
+        scaleZ: p.scaleZ,
+        yOffsetFeet: p.yOffsetFeet,
+        ...(p.wallDecorMode ? { wallDecorMode: p.wallDecorMode } : {}),
+        ...(p.wallSide ? { wallSide: p.wallSide } : {}),
+        ...(p.caveVoidEnabled ? { caveVoid: true } : {}),
+        ...(p.roofLayer ? { roofLayer: true } : {}),
+        ...(p.lightColor ? { lightColor: p.lightColor } : {}),
+        ...(hasBounds ? { boundsTiles: [bx, by, bz] as [number, number, number] } : {}),
+      };
+    });
   }
 
   /** Sets or clears a custom hex light color override (`#rrggbb`) on a placed light-emitting prop. */
