@@ -783,6 +783,7 @@ const CATALOG_HEADERS = {
 
 export interface Catalog3dController {
   handler: (request: Request) => Response;
+  getEntry: (key: string) => Catalog3dEntry | undefined;
   invalidate: () => void;
 }
 
@@ -810,6 +811,7 @@ function serveFileFromRoot(rootResolved: string, relPath: string): Response {
 export function create3dAssetController(rootDir: string, getExtraDirs?: () => readonly string[]): Catalog3dController {
   const rootResolved = resolve(rootDir);
   let cachedCatalogJson: string | null = null;
+  let cachedByKey: Map<string, Catalog3dEntry> | null = null;
 
   const resolveExtraDirs = (): Map<string, string> => {
     const map = new Map<string, string>();
@@ -824,6 +826,37 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     return map;
   };
 
+  const ensureCatalogLoaded = (): { json: string; byKey: Map<string, Catalog3dEntry> } => {
+    if (cachedCatalogJson !== null && cachedByKey !== null) {
+      return { json: cachedCatalogJson, byKey: cachedByKey };
+    }
+    const entries = scan3dAssets(rootResolved);
+    const usedKeys = new Set(entries.map((e) => e.key));
+    const extraMap = resolveExtraDirs();
+    const roots = [rootResolved];
+
+    for (const [id, extraDir] of extraMap) {
+      roots.push(extraDir);
+      const customEntries = scan3dAssets(extraDir, {
+        urlPrefix: `${VTT_3D_SCHEME}://custom/${id}/`,
+        defaultPackName: basename(extraDir) || 'custom',
+      });
+      for (const entry of customEntries) {
+        let finalKey = entry.key;
+        if (usedKeys.has(finalKey)) {
+          finalKey = `${id}.${entry.key}`;
+        }
+        usedKeys.add(finalKey);
+        entries.push(finalKey === entry.key ? entry : { ...entry, key: finalKey });
+      }
+    }
+
+    entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
+    cachedByKey = new Map(entries.map((e) => [e.key, e]));
+    cachedCatalogJson = JSON.stringify({ root: rootResolved, roots, count: entries.length, assets: entries });
+    return { json: cachedCatalogJson, byKey: cachedByKey };
+  };
+
   const handler = (request: Request): Response => {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     let parsed: URL;
@@ -835,32 +868,8 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     if (parsed.protocol !== `${VTT_3D_SCHEME}:`) return new Response(null, { status: 400 });
 
     if (parsed.hostname === 'catalog.json' && (parsed.pathname === '' || parsed.pathname === '/')) {
-      if (cachedCatalogJson === null) {
-        const entries = scan3dAssets(rootResolved);
-        const usedKeys = new Set(entries.map((e) => e.key));
-        const extraMap = resolveExtraDirs();
-        const roots = [rootResolved];
-
-        for (const [id, extraDir] of extraMap) {
-          roots.push(extraDir);
-          const customEntries = scan3dAssets(extraDir, {
-            urlPrefix: `${VTT_3D_SCHEME}://custom/${id}/`,
-            defaultPackName: basename(extraDir) || 'custom',
-          });
-          for (const entry of customEntries) {
-            let finalKey = entry.key;
-            if (usedKeys.has(finalKey)) {
-              finalKey = `${id}.${entry.key}`;
-            }
-            usedKeys.add(finalKey);
-            entries.push(finalKey === entry.key ? entry : { ...entry, key: finalKey });
-          }
-        }
-
-        entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
-        cachedCatalogJson = JSON.stringify({ root: rootResolved, roots, count: entries.length, assets: entries });
-      }
-      return new Response(cachedCatalogJson, {
+      const { json } = ensureCatalogLoaded();
+      return new Response(json, {
         status: 200,
         headers: { 'Content-Type': 'application/json; charset=utf-8', ...CATALOG_HEADERS },
       });
@@ -887,8 +896,10 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
 
   return {
     handler,
+    getEntry: (key: string) => ensureCatalogLoaded().byKey.get(key),
     invalidate: () => {
       cachedCatalogJson = null;
+      cachedByKey = null;
     },
   };
 }

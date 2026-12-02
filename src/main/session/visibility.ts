@@ -23,6 +23,7 @@ import {
   TokenSchema,
   toPointer,
   NO_MONSTER_USES,
+  type WallSegment,
 } from '../../shared/protocol';
 import { createSessionVisionResolver, isTokenControlledBy, type SessionVisionResolver } from './vision';
 
@@ -197,9 +198,19 @@ function visibleLights(map: GameMap, tokens: SessionState['tokens']): GameMap['l
   return map.lights.filter((l) => l.attach.kind !== 'token' || tokens[l.attach.tokenId]?.hidden !== true);
 }
 
+/** Portas secretas fechadas aparecem como paredes comuns para jogadores (não revelam ícone nem tipo). */
+function redactWalls(walls: readonly WallSegment[]): WallSegment[] {
+  return walls.map((w) => (w.kind === 'secret_door' && !w.open ? { ...w, kind: 'wall', open: false, locked: false } : w));
+}
+
 function redactMap(map: GameMap, viewer: Viewer, tokens: SessionState['tokens']): GameMap {
   if (viewer.role === 'gm') return map;
-  return { ...map, fog: redactFog(map.fog, viewer.playerId), lights: visibleLights(map, tokens) };
+  return {
+    ...map,
+    fog: redactFog(map.fog, viewer.playerId),
+    walls: redactWalls(map.walls),
+    lights: visibleLights(map, tokens),
+  };
 }
 
 /**
@@ -339,6 +350,7 @@ const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
+const MAP_WALLS_PATH = /^\/maps\/([^/]+)\/walls$/;
 const MAP_LIGHTS_PATH = /^\/maps\/([^/]+)\/lights(?:\/|$)/;
 const MAP_FOG_PATH = /^\/maps\/([^/]+)\/fog$/;
 const MAP_EXPLORED_PATH = /^\/maps\/([^/]+)\/fog\/explored$/;
@@ -425,6 +437,11 @@ export function opsFor(
     if (MAP_PATH.test(op.path) && op.op !== 'remove') {
       const parsed = MapSchema.safeParse(op.value);
       return [parsed.success ? { ...op, value: redactMap(parsed.data, viewer, state.tokens) } : op];
+    }
+    const wallsPath = MAP_WALLS_PATH.exec(op.path);
+    if (wallsPath?.[1] !== undefined && op.op !== 'remove') {
+      const map = state.maps[wallsPath[1]];
+      return map ? [{ ...op, value: redactWalls(map.walls) }] : [];
     }
     // Luzes: sem as de tokens ocultos. Com o estado anterior, a lista vai inteira no fim (esconder um token também a muda).
     const lights = MAP_LIGHTS_PATH.exec(op.path);

@@ -185,4 +185,44 @@ describe('HostSession: walls, doors, and token movement collision', () => {
     expect(extracted.some((w) => w.kind === 'wall')).toBe(true);
     expect(extracted.some((w) => w.kind === 'door')).toBe(true);
   });
+
+  it('masks closed secret_door as wall for players, blocks player toggle while closed, and reveals when GM opens it', () => {
+    const session = setup();
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cripta', width: 10, height: 10 } });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    session.handle(GM.playerId, {
+      kind: 'token.create',
+      data: { mapId, name: 'Ana', position: { x: 2 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, size: 'medium', ownerIds: [ANA.playerId] },
+    });
+
+    let anaView: SessionState = session.viewFor(ANA.playerId);
+    const applyAndCheck = (actorId: string, intent: Intent) => {
+      const out = session.handle(actorId, intent);
+      expect(out.result.status).toBe('applied');
+      if (out.change) {
+        const p = session.patchFor(out.change, ANA.playerId);
+        anaView = applyPatch(anaView, p.ops);
+        expect(anaView).toEqual(session.viewFor(ANA.playerId));
+      }
+    };
+
+    applyAndCheck(GM.playerId, {
+      kind: 'wall.add',
+      data: { mapId, walls: [{ x1: 3, y1: 1, x2: 3, y2: 3, kind: 'secret_door', open: false, locked: false }] },
+    });
+    const secretId = session.state.maps[mapId]?.walls[0]?.id ?? '';
+
+    // GM sees secret_door, player sees normal wall
+    expect(session.viewFor(GM.playerId).maps[mapId]?.walls[0]?.kind).toBe('secret_door');
+    expect(session.viewFor(ANA.playerId).maps[mapId]?.walls[0]?.kind).toBe('wall');
+
+    // Player cannot open closed secret_door
+    const playerToggle = session.handle(ANA.playerId, { kind: 'door.toggle', data: { mapId, wallId: secretId } });
+    expect(playerToggle.result.status).toBe('rejected');
+    if (playerToggle.result.status === 'rejected') expect(playerToggle.result.code).toBe('not_allowed');
+
+    // GM opens secret_door -> now visible as open secret_door to player
+    applyAndCheck(GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: secretId } });
+    expect(session.viewFor(ANA.playerId).maps[mapId]?.walls[0]).toMatchObject({ kind: 'secret_door', open: true });
+  });
 });

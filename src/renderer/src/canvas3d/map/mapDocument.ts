@@ -87,6 +87,8 @@ export interface SerializedProp {
   roofLayer?: boolean;
   /** Optional custom hex light color (`#rrggbb`) overriding the default profile color for light-emitting props. */
   lightColor?: string;
+  /** Optional baked unrotated world dimensions `(sizeX, sizeY, sizeZ)` in tiles for accurate wall/collision extraction. */
+  boundsTiles?: [number, number, number];
 }
 
 export interface SerializedPointLight {
@@ -407,6 +409,20 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       typeof p.lightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.lightColor.trim())
         ? p.lightColor.trim().toLowerCase()
         : undefined;
+    const rawBoundsTiles = Array.isArray(p.boundsTiles) && p.boundsTiles.length >= 3 ? p.boundsTiles : null;
+    const boundsTiles: [number, number, number] | undefined =
+      rawBoundsTiles &&
+      typeof rawBoundsTiles[0] === 'number' &&
+      typeof rawBoundsTiles[1] === 'number' &&
+      typeof rawBoundsTiles[2] === 'number' &&
+      Number.isFinite(rawBoundsTiles[0]) &&
+      Number.isFinite(rawBoundsTiles[1]) &&
+      Number.isFinite(rawBoundsTiles[2]) &&
+      rawBoundsTiles[0] > 0 &&
+      rawBoundsTiles[1] > 0 &&
+      rawBoundsTiles[2] > 0
+        ? [rawBoundsTiles[0], rawBoundsTiles[1], rawBoundsTiles[2]]
+        : undefined;
     props.push({
       key: p.key,
       ...(layer ? { layer } : {}),
@@ -426,6 +442,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       ...(typeof p.caveVoid === 'boolean' ? { caveVoid: p.caveVoid } : {}),
       ...(typeof p.roofLayer === 'boolean' ? { roofLayer: p.roofLayer } : {}),
       ...(lightColor ? { lightColor } : {}),
+      ...(boundsTiles ? { boundsTiles } : {}),
     });
   }
 

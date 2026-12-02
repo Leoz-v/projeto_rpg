@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE, SRD_LIGHT_GEAR_PRESETS, SRD_LIGHT_SPELL_PRESETS } from 'rules-engine/vision';
-import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, snapWallCoord } from './lighting-hud-helpers';
+import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
 
 describe('lighting-hud-helpers', () => {
   it('snaps wall coordinates to 0.5-cell increments clamped to map bounds', () => {
@@ -8,6 +8,33 @@ describe('lighting-hud-helpers', () => {
     expect(snapWallCoord(2.26, 10)).toBe(2.5);
     expect(snapWallCoord(-1.3, 10)).toBe(0);
     expect(snapWallCoord(12.4, 10)).toBe(10);
+  });
+
+  it('supports free wall placement with magnetic snap to grid anchors and existing endpoints, plus Shift bypass', () => {
+    // Free placement away from 0.5-cell grid points
+    expect(snapWallPoint(2.23, 3.74, 10, 10)).toEqual({ x: 2.23, y: 3.74, snapped: 'none' });
+
+    // Magnetic pull onto nearest corner / edge-center / tile-center when within radius
+    expect(snapWallPoint(2.07, 3.46, 10, 10)).toEqual({ x: 2, y: 3.5, snapped: 'grid' });
+    expect(snapWallPoint(4.53, 4.48, 10, 10)).toEqual({ x: 4.5, y: 4.5, snapped: 'grid' });
+
+    // Existing wall endpoint magnet takes priority over grid and free coords
+    const existing = [{ x1: 2.22, y1: 3.71, x2: 5.81, y2: 3.71 }];
+    expect(snapWallPoint(2.3, 3.75, 10, 10, { existingWalls: existing })).toEqual({
+      x: 2.22,
+      y: 3.71,
+      snapped: 'endpoint',
+    });
+
+    // Shift (disableMagnet) bypasses both endpoint and grid magnets
+    expect(snapWallPoint(2.05, 3.48, 10, 10, { existingWalls: existing, disableMagnet: true })).toEqual({
+      x: 2.05,
+      y: 3.48,
+      snapped: 'none',
+    });
+
+    // Clamps cleanly to map bounds
+    expect(snapWallPoint(-0.4, 12.2, 10, 10, { disableMagnet: true })).toEqual({ x: 0, y: 10, snapped: 'none' });
   });
 
   it('builds runtime light inputs from SRD gear and spell presets with optional concentration link', () => {

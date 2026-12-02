@@ -1,9 +1,9 @@
-import type { GameMap } from '../../../shared/protocol';
+import { type GameMap, wallIsDoor } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import type { WallTool } from './lighting-hud-helpers';
 
 /**
- * Barra flutuante para desenhar paredes, portas, janelas e penhascos no mapa 2D (exclusiva do mestre).
+ * Barra flutuante para desenhar paredes, portas, janelas e barreiras no mapa 2D (exclusiva do mestre).
  */
 
 interface Props {
@@ -14,16 +14,20 @@ interface Props {
 }
 
 const WALL_TOOLS: readonly { id: Exclude<WallTool, 'none'>; label: string; title: string }[] = [
-  { id: 'wall', label: 'Parede', title: 'Traçar parede sólida (bloqueia movimento, luz e visão)' },
-  { id: 'door', label: 'Porta', title: 'Traçar porta clicável (bloqueia quando fechada)' },
-  { id: 'window', label: 'Janela', title: 'Traçar janela (bloqueia movimento, permite visão e luz)' },
-  { id: 'terrain_wall', label: 'Penhasco', title: 'Traçar borda de terreno elevado' },
+  { id: 'wall', label: 'Parede', title: 'Parede sólida (bloqueia movimento, luz e visão)' },
+  { id: 'terrain_wall', label: 'Terreno', title: 'Parede de terreno (bloqueia movimento; permite ver a face, bloqueia o que está atrás)' },
+  { id: 'invisible_wall', label: 'Invisível', title: 'Parede invisível (bloqueia movimento; permite luz e visão)' },
+  { id: 'ethereal_wall', label: 'Etérea', title: 'Parede etérea (permite movimento; bloqueia luz e visão)' },
+  { id: 'window', label: 'Janela', title: 'Janela (bloqueia movimento; permite luz e visão)' },
+  { id: 'one_way', label: 'Mão única', title: 'Parede direcional (permite ver/passar pelo lado da seta; bloqueia pelo outro)' },
+  { id: 'door', label: 'Porta', title: 'Porta clicável (bloqueia quando fechada; jogadores próximos podem abrir)' },
+  { id: 'secret_door', label: 'Secreta', title: 'Porta secreta (parece parede comum aos jogadores até o mestre abrir)' },
   { id: 'erase', label: 'Apagar', title: 'Clicar em um segmento existente para removê-lo' },
 ];
 
 export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
-  const doors = map.walls.filter((w) => w.kind === 'door');
-  const wallCount = map.walls.filter((w) => w.kind !== 'door').length;
+  const doors = map.walls.filter((w) => wallIsDoor(w));
+  const wallCount = map.walls.filter((w) => !wallIsDoor(w)).length;
   const manualCount = map.walls.filter((w) => w.source === 'manual').length;
   const anyClosedDoor = doors.some((d) => !d.open);
 
@@ -40,7 +44,7 @@ export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
     <div className="fog-popover" role="group" aria-label="Controles de paredes e portas">
       <div className="fog-popover-row">
         <span className="ruler-hint">Segmentos</span>
-        <div className="map3d-hud-group" role="group" aria-label="Ferramenta de paredes e portas">
+        <div className="map3d-hud-group" role="group" aria-label="Ferramenta de paredes e portas" style={{ flexWrap: 'wrap' }}>
           {WALL_TOOLS.map((t) => (
             <button
               key={t.id}
@@ -67,6 +71,21 @@ export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
             {anyClosedDoor ? 'Abrir portas' : 'Fechar portas'}
           </button>
         )}
+        {map.scene3d !== null && (
+          <button
+            type="button"
+            title="Recalcula as paredes automáticas a partir dos modelos 3D (mantém paredes manuais)"
+            onClick={() => {
+              if (!map.scene3d) return;
+              void sendIntent({
+                kind: 'map.update',
+                data: { mapId: map.id, scene3d: map.scene3d },
+              }).then(onError);
+            }}
+          >
+            Reextrair 3D
+          </button>
+        )}
         <button
           type="button"
           disabled={manualCount === 0}
@@ -82,7 +101,7 @@ export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
       </div>
 
       <p className="hint" style={{ margin: 0, fontSize: '0.74rem' }}>
-        Arraste para traçar segmentos no grid; clique em portas para abrir/fechar; Esc sai.
+        Arraste para traçar livremente (ímã nos cantos/pontas; segure Shift para soltar o ímã); clique em portas; Esc sai.
       </p>
     </div>
   );

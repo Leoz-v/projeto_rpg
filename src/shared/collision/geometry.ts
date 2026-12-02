@@ -1,4 +1,4 @@
-import { type MapLayer, type WallSegment, wallBlocksLight, wallBlocksMovement, wallBlocksVision } from './types';
+import { type MapLayer, type WallSegment, wallBlocksFromPoint, wallBlocksLight, wallBlocksMovement, wallBlocksVision } from './types';
 
 /**
  * Geometria 2D de oclusão e colisão em coordenadas de células do grid (nota 0081).
@@ -107,7 +107,7 @@ export function hasLineOfSight2D(
   for (const w of walls) {
     if (w.layer !== layer) continue;
     const blocks = mode === 'light' ? wallBlocksLight(w) : wallBlocksVision(w);
-    if (!blocks) continue;
+    if (!blocks || !wallBlocksFromPoint(w, from)) continue;
     const hit = segmentIntersectsSegment(from, to, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
     if (!hit || hit.t <= 1e-4 || hit.t >= 1 - 1e-4) continue;
     if (w.kind !== 'terrain_wall') return false;
@@ -128,7 +128,7 @@ export function isMovementBlocked(
 ): WallSegment | null {
   if (Math.hypot(toCenter.x - fromCenter.x, toCenter.y - fromCenter.y) < 1e-5) return null;
   for (const w of walls) {
-    if (w.layer !== layer || !wallBlocksMovement(w)) continue;
+    if (w.layer !== layer || !wallBlocksMovement(w) || !wallBlocksFromPoint(w, fromCenter)) continue;
     const hit = segmentIntersectsSegment(fromCenter, toCenter, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
     if (hit && hit.t > 1e-4 && hit.t <= 1 - 1e-4) {
       return w;
@@ -199,7 +199,7 @@ export function computeVisibilityPolygon(
   const activeWalls: WallSegment[] = walls.filter((w) => {
     if (w.layer !== layer) return false;
     const blocks = mode === 'light' ? wallBlocksLight(w) : wallBlocksVision(w);
-    if (!blocks) return false;
+    if (!blocks || !wallBlocksFromPoint(w, origin)) return false;
     return pointToSegmentDistance(origin, w) <= maxRadiusCells + 0.05;
   });
 

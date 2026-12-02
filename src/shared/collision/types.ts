@@ -10,7 +10,16 @@ import { MAX_MAP_CELLS } from '../protocol/constants';
 export const MapLayerSchema = z.enum(['surface', 'interior']);
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
-export const WallKindSchema = z.enum(['wall', 'door', 'window', 'terrain_wall']);
+export const WallKindSchema = z.enum([
+  'wall',
+  'door',
+  'secret_door',
+  'window',
+  'terrain_wall',
+  'invisible_wall',
+  'ethereal_wall',
+  'one_way',
+]);
 export type WallKind = z.infer<typeof WallKindSchema>;
 
 export const WallSourceSchema = z.enum(['manual', 'baked_3d']);
@@ -47,14 +56,51 @@ export const NewWallSegmentSchema = z.strictObject({
 });
 export type NewWallSegment = z.infer<typeof NewWallSegmentSchema>;
 
+export function wallIsDoor(w: Pick<WallSegment, 'kind'>): boolean {
+  return w.kind === 'door' || w.kind === 'secret_door';
+}
+
 export function wallBlocksVision(w: Pick<WallSegment, 'kind' | 'open'>): boolean {
-  return w.kind === 'wall' || w.kind === 'terrain_wall' || (w.kind === 'door' && !w.open);
+  return (
+    w.kind === 'wall' ||
+    w.kind === 'terrain_wall' ||
+    w.kind === 'ethereal_wall' ||
+    w.kind === 'one_way' ||
+    (wallIsDoor(w) && !w.open)
+  );
 }
 
 export function wallBlocksLight(w: Pick<WallSegment, 'kind' | 'open'>): boolean {
-  return w.kind === 'wall' || w.kind === 'terrain_wall' || (w.kind === 'door' && !w.open);
+  return (
+    w.kind === 'wall' ||
+    w.kind === 'terrain_wall' ||
+    w.kind === 'ethereal_wall' ||
+    w.kind === 'one_way' ||
+    (wallIsDoor(w) && !w.open)
+  );
 }
 
 export function wallBlocksMovement(w: Pick<WallSegment, 'kind' | 'open'>): boolean {
-  return w.kind === 'wall' || w.kind === 'window' || (w.kind === 'door' && !w.open);
+  return (
+    w.kind === 'wall' ||
+    w.kind === 'terrain_wall' ||
+    w.kind === 'invisible_wall' ||
+    w.kind === 'window' ||
+    w.kind === 'one_way' ||
+    (wallIsDoor(w) && !w.open)
+  );
+}
+
+/**
+ * Para paredes `one_way`, o lado esquerdo do segmento dirigido `(x1, y1) → (x2, y2)` (produto vetorial `< 0`
+ * em coordenadas de tela/mapa com `+Y` para baixo) é o lado transparente (pode ver através);
+ * o lado direito (`>= 0`) é bloqueado. Para os demais tipos, bloqueia dos dois lados.
+ */
+export function wallBlocksFromPoint(
+  w: Pick<WallSegment, 'x1' | 'y1' | 'x2' | 'y2' | 'kind'>,
+  origin: { readonly x: number; readonly y: number },
+): boolean {
+  if (w.kind !== 'one_way') return true;
+  const cross = (w.x2 - w.x1) * (origin.y - w.y1) - (w.y2 - w.y1) * (origin.x - w.x1);
+  return cross >= 0;
 }

@@ -17,6 +17,7 @@ import {
   pointToSegmentDistance,
   segmentIntersectsSegment,
   type TerrainHeightfield,
+  wallBlocksFromPoint,
   wallBlocksLight,
   wallBlocksVision,
   type WallSegment,
@@ -81,6 +82,7 @@ function hasLineOfSight2DFast(from: Point2D, to: Point2D, indexedWalls: readonly
   for (const entry of indexedWalls) {
     if (entry.maxX < rMinX || entry.minX > rMaxX || entry.maxY < rMinY || entry.minY > rMaxY) continue;
     const w = entry.wall;
+    if (!wallBlocksFromPoint(w, from)) continue;
     const hit = segmentIntersectsSegment(from, to, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
     if (!hit || hit.t <= 1e-4 || hit.t >= 1 - 1e-4) continue;
     if (w.kind !== 'terrain_wall') return false;

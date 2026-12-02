@@ -49,7 +49,7 @@ function readScene3dJson(ctx: SessionContext, scene3d: string | undefined): unkn
 
 function extractBakedWalls(ctx: SessionContext, sceneDoc: unknown): WallSegment[] {
   if (sceneDoc === undefined) return [];
-  return extractWallsFrom3dMapDocument(sceneDoc, () => ctx.deps.newId());
+  return extractWallsFrom3dMapDocument(sceneDoc, () => ctx.deps.newId(), ctx.deps.resolve3dAssetMetrics);
 }
 
 export function moveToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.move'>): PatchOp[] {
