@@ -415,6 +415,6 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
     };
   } finally {
     assets?.destroy();
-    app.destroy(true, { children: true });
+    app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
   }
 }

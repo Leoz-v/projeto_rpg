@@ -416,7 +416,7 @@ export class MapStage {
     this.lightTintTexture?.destroy(true);
     this.app.canvas.removeEventListener('wheel', this.onWheel);
     this.app.canvas.removeEventListener('contextmenu', this.onContextMenu);
-    this.app.destroy({ removeView: true }, { children: true, texture: true });
+    this.app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true, texture: true });
   }
 
   /** Centro da área visível, no mundo: onde o mestre coloca um token novo. */

@@ -201,7 +201,7 @@ export class AssetThumbnailRenderer {
     this.clearPending();
     if (this.app) {
       try {
-        this.app.destroy(true, { children: true });
+        this.app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
       } catch {
         // Ignore cleanup errors on lost WebGL context
       }
@@ -230,7 +230,7 @@ export class AssetThumbnailRenderer {
           preserveDrawingBuffer: true,
         });
         if (this.destroyed) {
-          app.destroy(true, { children: true });
+          app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
           return false;
         }
 
