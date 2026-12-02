@@ -207,7 +207,15 @@
             "feature": {
               "id": "sculpt_spells",
               "name": "Sculpt Spells",
-              "description": "When you cast an Evocation spell that affects other creatures that you can see, you can choose a number of them equal to 1 plus the spell's level. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save."
+              "description": "When you cast an Evocation spell that affects other creatures that you can see, you can choose a number of them equal to 1 plus the spell's level. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save.",
+              "effects": [
+                {
+                  "type": "sculpt_spells",
+                  "spell": {
+                    "school": "evocation"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -1321,7 +1329,83 @@
             "feature": {
               "id": "lands_aid",
               "name": "Land's Aid",
-              "description": "As a Magic action, you can expend a use of your Wild Shape and choose a point within 60 feet of yourself. Each creature of your choice in a 10-foot-radius Sphere centered on that point must make a Constitution saving throw against your spell save DC, taking 2d6 Necrotic damage on a failed save or half as much on a success. One creature of your choice in that area regains 2d6 Hit Points. The damage and healing increase by 1d6 at Druid levels 10 (3d6) and 14 (4d6)."
+              "description": "As a Magic action, you can expend a use of your Wild Shape and choose a point within 60 feet of yourself. Each creature of your choice in a 10-foot-radius Sphere centered on that point must make a Constitution saving throw against your spell save DC, taking 2d6 Necrotic damage on a failed save or half as much on a success. One creature of your choice in that area regains 2d6 Hit Points. The damage and healing increase by 1d6 at Druid levels 10 (3d6) and 14 (4d6).",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "lands_aid",
+                  "name": "Land's Aid",
+                  "action": "Ação de Magia",
+                  "cost": {
+                    "resource": "wild_shape"
+                  },
+                  "targets": "many",
+                  "note": "Esfera de 10 ft num ponto a até 60 ft: as criaturas à sua escolha",
+                  "parts": [
+                    {
+                      "kind": "save",
+                      "ability": "con",
+                      "dc": "spell",
+                      "damage": {
+                        "dice": {
+                          "byLevel": [
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "2d6",
+                            "3d6",
+                            "3d6",
+                            "3d6",
+                            "3d6",
+                            "4d6",
+                            "4d6",
+                            "4d6",
+                            "4d6",
+                            "4d6",
+                            "4d6",
+                            "4d6"
+                          ]
+                        },
+                        "type": "necrotic"
+                      },
+                      "onSuccess": "half"
+                    },
+                    {
+                      "kind": "heal",
+                      "dice": {
+                        "byLevel": [
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "2d6",
+                          "3d6",
+                          "3d6",
+                          "3d6",
+                          "3d6",
+                          "4d6",
+                          "4d6",
+                          "4d6",
+                          "4d6",
+                          "4d6",
+                          "4d6",
+                          "4d6"
+                        ]
+                      },
+                      "chosen": true
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -1426,7 +1510,35 @@
             "feature": {
               "id": "natures_sanctuary",
               "name": "Nature's Sanctuary",
-              "description": "As a Magic action, you can expend a use of your Wild Shape and cause spectral trees and vines to appear in a 15-foot Cube on the ground within 120 feet of yourself for 1 minute. You and your allies have Half Cover while in that area, and your allies gain the current Resistance of your Nature's Ward while there. As a Bonus Action, you can move the Cube up to 60 feet."
+              "description": "As a Magic action, you can expend a use of your Wild Shape and cause spectral trees and vines to appear in a 15-foot Cube on the ground within 120 feet of yourself for 1 minute. You and your allies have Half Cover while in that area, and your allies gain the current Resistance of your Nature's Ward while there. As a Bonus Action, you can move the Cube up to 60 feet.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "natures_sanctuary",
+                  "name": "Nature's Sanctuary",
+                  "action": "Ação de Magia",
+                  "duration": "1 minuto",
+                  "cost": {
+                    "resource": "wild_shape"
+                  },
+                  "note": "Cubo de 15 ft no chão a até 120 ft; mover até 60 ft é uma Ação Bônus (pôr a área de novo)",
+                  "area": {
+                    "shape": "cube",
+                    "size": 15,
+                    "origin": "point"
+                  },
+                  "areaAllies": {
+                    "resistancesFrom": "circle_of_the_land",
+                    "reminder": "meia cobertura (+2 na CA e nas salvaguardas de DES)"
+                  },
+                  "parts": [
+                    {
+                      "kind": "note",
+                      "text": "Árvores e trepadeiras espectrais no Cubo"
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -1766,6 +1878,16 @@
                       "hasCondition": "incapacitated"
                     }
                   }
+                },
+                {
+                  "type": "ally_aura",
+                  "id": "aura_of_protection",
+                  "effects": [
+                    {
+                      "type": "immunity",
+                      "condition": "charmed"
+                    }
+                  ]
                 }
               ]
             }
@@ -1874,7 +1996,66 @@
             "feature": {
               "id": "holy_nimbus",
               "name": "Holy Nimbus",
-              "description": "As a Bonus Action, you can imbue your Aura of Protection with holy power for 10 minutes or until you end it: you have Advantage on any saving throw you are forced to make by a Fiend or an Undead; whenever an enemy starts its turn in the aura, it takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus; and the aura is filled with Bright Light that is sunlight. Once per Long Rest, or restore the use by expending a level 5 spell slot."
+              "description": "As a Bonus Action, you can imbue your Aura of Protection with holy power for 10 minutes or until you end it: you have Advantage on any saving throw you are forced to make by a Fiend or an Undead; whenever an enemy starts its turn in the aura, it takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus; and the aura is filled with Bright Light that is sunlight. Once per Long Rest, or restore the use by expending a level 5 spell slot.",
+              "effects": [
+                {
+                  "type": "resource",
+                  "id": "holy_nimbus",
+                  "name": "Holy Nimbus",
+                  "max": 1,
+                  "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "holy_nimbus",
+                  "name": "Holy Nimbus",
+                  "action": "Ação Bônus",
+                  "duration": "10 minutos",
+                  "cost": {
+                    "resource": "holy_nimbus"
+                  },
+                  "note": "Vantagem nas salvaguardas forçadas por Corruptores ou Mortos-vivos; a aura é Luz Plena, luz do sol",
+                  "parts": [
+                    {
+                      "kind": "buff",
+                      "effects": [
+                        {
+                          "type": "ally_aura",
+                          "id": "aura_of_protection",
+                          "enemyTurnStart": {
+                            "bonus": [
+                              {
+                                "ability": "cha"
+                              },
+                              {
+                                "proficiency": 1
+                              }
+                            ],
+                            "type": "radiant"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "feature_use",
+                  "id": "holy_nimbus_restore",
+                  "name": "Holy Nimbus: recuperar",
+                  "action": "Nenhuma",
+                  "slotCost": {
+                    "minLevel": 5,
+                    "maxLevel": 5
+                  },
+                  "parts": [
+                    {
+                      "kind": "regain",
+                      "resource": "holy_nimbus",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]

@@ -6139,6 +6139,21 @@
                       "hasCondition": "incapacitated"
                     }
                   }
+                },
+                {
+                  "type": "ally_aura",
+                  "id": "aura_of_protection",
+                  "radius": 10,
+                  "effects": [
+                    {
+                      "type": "flat_bonus",
+                      "target": "save.all",
+                      "value": {
+                        "ability": "cha",
+                        "min": 1
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -6224,6 +6239,16 @@
                       "hasCondition": "incapacitated"
                     }
                   }
+                },
+                {
+                  "type": "ally_aura",
+                  "id": "aura_of_protection",
+                  "effects": [
+                    {
+                      "type": "immunity",
+                      "condition": "frightened"
+                    }
+                  ]
                 }
               ]
             }
@@ -6330,7 +6355,14 @@
             "feature": {
               "id": "aura_expansion",
               "name": "Aura Expansion",
-              "description": "Your Aura of Protection is now a 30-foot Emanation."
+              "description": "Your Aura of Protection is now a 30-foot Emanation.",
+              "effects": [
+                {
+                  "type": "ally_aura",
+                  "id": "aura_of_protection",
+                  "radius": 30
+                }
+              ]
             }
           }
         ]

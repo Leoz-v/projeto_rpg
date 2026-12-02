@@ -6,6 +6,7 @@ import { proposalOp } from './proposals';
 import { timedEffectEntry } from './combat';
 import { type SessionContext, violation } from './context';
 import { changeResource } from './resources';
+import { withAreaWards } from './area-wards';
 import { inCombat } from './vitality';
 
 /**
@@ -169,7 +170,9 @@ export function regainReaction(ctx: SessionContext, combat: Combat, tokenId: str
 }
 
 /** As defesas com a Resistência temporária do combate (Superior Hunter's Defense), que não soma com a que já existe. */
-export function withTimedResistance(ctx: SessionContext, token: Token, defenses: Defenses): Defenses {
+export function withTimedResistance(ctx: SessionContext, token: Token, base: Defenses): Defenses {
+  // E as áreas que protegem o token (Nature's Sanctuary; nota 0114).
+  const defenses = withAreaWards(ctx, token, base);
   const timed = (ctx.current.combat?.effects ?? []).filter((e) => e.kind === 'resistance' && e.targetTokenId === token.id);
   const added = timed.flatMap((e) => (e.damageType !== undefined && !defenses.resistances.some((r) => r.damageType === e.damageType) ? [e.damageType] : []));
   if (added.length === 0) return defenses;

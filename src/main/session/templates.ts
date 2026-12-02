@@ -67,6 +67,14 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
         : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
     return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
   }
+  if (source && 'featureId' in source) {
+    // A área de uma característica usada (Nature's Sanctuary; nota 0114): dura até alguém tirar.
+    const { character, sheet } = ctx.sheetOf(playerId, role, source.characterId);
+    const use = sheet.featureUses.find((f) => f.id === source.featureId);
+    if (!use?.area) throw violation('Característica sem área de efeito');
+    const caster = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId);
+    return { area: use.area, label: use.name, lasting: true, caster };
+  }
   if (source && 'characterId' in source) {
     // Um item do inventário com área no uso (Horn of Blasting; nota 0102).
     const character = ctx.ownCharacter(playerId, role, source.characterId);

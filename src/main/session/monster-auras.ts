@@ -7,6 +7,7 @@ import { traitDamage } from './monster-damage';
 import { sideOf, traitsOf } from './monster-traits';
 import { ConditionLedger, imposeConditions } from './spell-effects';
 import { footprintOf } from './templates';
+import { activeAuras, inEmanation } from './character-auras';
 
 /**
  * Auras dos monstros (nota 0100), pela distância no mapa (escolha do
@@ -111,4 +112,18 @@ export function auraSaves(ctx: SessionContext, playerId: string, state: SessionS
     }
   }
   return ops;
+}
+
+/**
+ * O dano das auras dos personagens em quem é inimigo e começa o turno dentro
+ * delas (Holy Nimbus; nota 0114): um valor fixo, proposto ao mestre.
+ */
+export function characterAuraDamage(ctx: SessionContext, playerId: string, state: SessionState, tokenId: string): PatchOp[] {
+  const target = state.tokens[tokenId];
+  if (!target || target.dead) return [];
+  return activeAuras(state, (c) => ctx.deps.characterSheet(c)).flatMap(({ owner, character, aura }) => {
+    const damage = aura.enemyTurnStart;
+    if (!damage || damage.amount <= 0 || sideOf(owner) === sideOf(target) || !inEmanation(owner, target, aura.radius)) return [];
+    return traitDamage(ctx, playerId, owner, `${damage.name} (${character.name})`, [{ dice: String(damage.amount), type: damage.type }], [target], { visibility: 'public' });
+  });
 }

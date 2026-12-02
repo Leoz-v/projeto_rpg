@@ -18,6 +18,7 @@ import {
   WeaponPropertySchema,
 } from './common';
 import { PredicateSchema } from './predicate';
+import { AreaSchema } from './area';
 
 /**
  * Catálogo fechado de efeitos (docs/effects-spec.md). Para criar um tipo novo,
@@ -537,10 +538,28 @@ const KeepConcentrationSchema = z.strictObject({
   ...common,
 });
 
+/**
+ * Aura de um personagem para os aliados (3.67, nota 0114): uma Emanação de
+ * `radius` ft em volta dele, pela distância no mapa. As de mesmo `id` se
+ * juntam: vale o maior raio (Aura Expansion) e os efeitos somam (Aura of
+ * Courage, Aura of Devotion). Os `effects` valem nos aliados dentro dela;
+ * `enemyTurnStart` causa dano a cada inimigo que começa o turno dentro (Holy
+ * Nimbus). Inativa com o dono Incapacitado.
+ */
+const AllyAuraSchema = z.strictObject({
+  type: z.literal('ally_aura'),
+  id: IdSchema,
+  radius: FeetSchema.positive().optional(),
+  effects: z.array(z.discriminatedUnion('type', [FlatBonusSchema, ResistanceSchema, ImmunitySchema])).max(10).default([]),
+  enemyTurnStart: z.strictObject({ bonus: z.array(BonusValueSchema).min(1), type: DamageTypeSchema }).optional(),
+  ...common,
+});
+
 // --- União -------------------------------------------------------------------
 
 /** Todos os efeitos, menos os de usar características (que contêm efeitos). */
 export const BaseEffectSchema = z.discriminatedUnion('type', [
+  AllyAuraSchema,
   FlatBonusSchema,
   SetBaseAcSchema,
   AdvantageSchema,
@@ -595,8 +614,19 @@ const LevelDiceSchema = z.union([DiceSchema, z.strictObject({ byLevel: z.array(D
 const UntilTurnSchema = z.enum(['user_turn_start', 'user_turn_end']).optional();
 
 export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
-  /** Cura (ou PV temporários): dados e bônus somados, com o mínimo. */
-  z.strictObject({ kind: z.literal('heal'), dice: LevelDiceSchema.optional(), bonus: z.array(BonusValueSchema).default([]), minimum: z.int().optional(), temporary: z.literal(true).optional() }),
+  /**
+   * Cura (ou PV temporários): dados e bônus somados, com o mínimo. `chosen`:
+   * na criatura escolhida à parte (`targetTokenId`), e não nos alvos do uso
+   * (Land's Aid: uma criatura na área recupera PV; nota 0114).
+   */
+  z.strictObject({
+    kind: z.literal('heal'),
+    dice: LevelDiceSchema.optional(),
+    bonus: z.array(BonusValueSchema).default([]),
+    minimum: z.int().optional(),
+    temporary: z.literal(true).optional(),
+    chosen: z.literal(true).optional(),
+  }),
   /** Cura da reserva, na quantidade que quem usa escolher (Lay On Hands). */
   z.strictObject({ kind: z.literal('pool_heal') }),
   /** Condições que a reserva termina, com o custo de cada uma. */
@@ -779,6 +809,14 @@ const FeatureUseSchema = z.strictObject({
   whenEmpty: IdSchema.optional(),
   /** Uma vez em cada turno de quem usa, no combate (Wild Resurgence). */
   oncePerTurn: z.literal(true).optional(),
+  /**
+   * A área que o uso põe no mapa, como gabarito que dura até alguém tirar
+   * (Nature's Sanctuary; nota 0114). `allies`: quem é do lado de quem usa e
+   * está dentro ganha as Resistências da ficha de quem usa que vêm da fonte
+   * `resistancesFrom`, e o `reminder` nos ataques contra ele (meia cobertura).
+   */
+  area: AreaSchema.optional(),
+  areaAllies: z.strictObject({ resistancesFrom: IdSchema.optional(), reminder: z.string().min(1).max(200).optional() }).optional(),
   parts: z.array(FeatureUsePartSchema).min(1).max(6),
   ...common,
 });
@@ -1169,6 +1207,13 @@ const ZeroHpWardSchema = z.strictObject({ type: z.literal('zero_hp_ward'), mark:
  */
 const Natural20DamageSchema = z.strictObject({ type: z.literal('natural_20_damage'), ability: AbilityRefSchema, ...common });
 
+/**
+ * Nas magias do filtro, quem conjura escolhe até 1 + o círculo da magia
+ * criaturas que passam sozinhas na salvaguarda e não sofrem dano no
+ * sucesso com metade (Sculpt Spells; 3.68, nota 0114).
+ */
+const SculptSpellsSchema = z.strictObject({ type: z.literal('sculpt_spells'), spell: SpellBoostFilterSchema, ...common });
+
 const EffectUnionSchema = z.discriminatedUnion('type', [
   ...BaseEffectSchema.options,
   FeatureUseSchema,
@@ -1197,6 +1242,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
   RestRecoverySchema,
   ZeroHpWardSchema,
   Natural20DamageSchema,
+  SculptSpellsSchema,
 ]);
 
 /**
@@ -1205,7 +1251,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
  * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
  * passava do tamanho que ele escreve, TS7056).
  */
-export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema> | z.infer<typeof SlotRefundSchema> | z.infer<typeof FreeCastSchema> | z.infer<typeof RestRecoverySchema> | z.infer<typeof ZeroHpWardSchema> | z.infer<typeof Natural20DamageSchema>;
-export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema> | z.input<typeof SlotRefundSchema> | z.input<typeof FreeCastSchema> | z.input<typeof RestRecoverySchema> | z.input<typeof ZeroHpWardSchema> | z.input<typeof Natural20DamageSchema>;
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema> | z.infer<typeof SlotRefundSchema> | z.infer<typeof FreeCastSchema> | z.infer<typeof RestRecoverySchema> | z.infer<typeof ZeroHpWardSchema> | z.infer<typeof Natural20DamageSchema> | z.infer<typeof SculptSpellsSchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema> | z.input<typeof SlotRefundSchema> | z.input<typeof FreeCastSchema> | z.input<typeof RestRecoverySchema> | z.input<typeof ZeroHpWardSchema> | z.input<typeof Natural20DamageSchema> | z.input<typeof SculptSpellsSchema>;
 export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

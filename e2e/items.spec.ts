@@ -155,12 +155,14 @@ test('Bardic Inspiration on a missed attack: the attack waits and the player add
   await send(gm, { kind: 'token.create', data: { mapId, name: 'Thorin', position: { x: 100, y: 0 }, size: 'medium', characterId: fighter } });
   const thorin = Object.values((await stateOf(gm)).tokens).find((t) => t.name === 'Thorin')?.id ?? '';
   await send(gm, { kind: 'feature.use', data: { characterId: bard, featureId: 'bardic_inspiration', targetTokenId: thorin } });
+  // Para o ataque errar sem depender da sorte (+7 contra CA 15 acerta 65% das vezes): só o 20 natural acerta.
+  await send(gm, { kind: 'adjustment.add', data: { characterId: fighter, name: 'Erra', effects: [{ type: 'flat_bonus', target: 'attack.melee', value: -20 }] } });
 
   const inventory = await openInventory(player, 'Thorin');
   await inventory.getByLabel('equipado').click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
   const attack = player.page.getByRole('region', { name: 'Ataques' }).getByRole('row').filter({ hasText: 'Longsword' }).getByRole('button', { name: 'atacar' });
-  // Até errar: no acerto o dado continua guardado.
+  // Até errar (o 20 natural ainda acerta): no acerto o dado continua guardado.
   await expect(async () => {
     await attack.click();
     await expect.poll(async () => Object.keys((await stateOf(gm)).pendingAttacks).length, { timeout: 1500 }).toBe(1);

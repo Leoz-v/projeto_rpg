@@ -1,6 +1,7 @@
 import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
 
 export type IntentResultPayload = z.infer<typeof IntentResultSchema>['payload'];
@@ -81,7 +82,17 @@ export class SessionContext {
   current!: SessionState;
   readonly vision: SessionVisionResolver;
 
-  constructor(readonly deps: SessionDeps) {
+  readonly deps: SessionDeps;
+
+  constructor(deps: SessionDeps) {
+    // A ficha do personagem, com as auras dos aliados que o alcançam no mapa (nota 0114).
+    // O cálculo sem as auras fica guardado por objeto: o estado troca o objeto quando o personagem muda.
+    const cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
+    const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {
+      if (!cache.has(character)) cache.set(character, deps.characterSheet(character));
+      return cache.get(character);
+    };
+    this.deps = { ...deps, characterSheet: (character) => raw(withAllyAuras(this.current, raw, character)) };
     this.vision = createSessionVisionResolver(deps);
   }
 

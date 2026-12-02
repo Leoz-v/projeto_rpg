@@ -7,7 +7,7 @@ import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
 import type { ChoiceOptions, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
-import type { MetamagicOption, ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
+import type { Effect, MetamagicOption, ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
 import type { VisionProfile } from './vision';
 import type { z } from 'zod';
 
@@ -368,6 +368,10 @@ export interface DerivedSheet {
   metamagic: SheetMetamagic;
   /** Troca entre espaços de magia e pontos (Font of Magic; nota 0109): os círculos que já se pode criar. */
   slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
+  /** As magias em que quem conjura protege criaturas da salvaguarda (Sculpt Spells; nota 0114). O último vale. */
+  sculptSpells?: { name: string; spell: SpellBoostFilter; source: SourceLabel } | undefined;
+  /** As auras do personagem para os aliados, juntadas por id (Aura of Protection; nota 0114). */
+  allyAuras: SheetAllyAura[];
   /** O que cada descanso devolve além do normal (Tireless, Resourceful; nota 0112). */
   restRecovery: { rest: 'short' | 'long'; exhaustion: number; heroicInspiration: boolean; source: SourceLabel }[];
   /** Quem tem a marca deste personagem cai a 0 PV e fica com `hp` (Gift of the Protectors; nota 0112). O último vale. */
@@ -393,6 +397,19 @@ export interface DerivedSheet {
 export interface SheetMetamagic {
   options: { option: MetamagicOption; name: string; resourceId: string; cost: number; source: SourceLabel }[];
   boosts: { boost: 'second_option' | 'free_once_per_turn'; name: string; whileFeature: string; source: SourceLabel }[];
+}
+
+/**
+ * Uma aura para os aliados (nota 0114): o raio (o maior das fontes), os
+ * efeitos com os números do dono e o dano em quem é inimigo e começa o turno dentro.
+ */
+export interface SheetAllyAura {
+  id: string;
+  name: string;
+  radius: number;
+  effects: Effect[];
+  enemyTurnStart?: { amount: number; type: DamageType; name: string } | undefined;
+  source: SourceLabel;
 }
 
 /** Overchannel (nota 0110): as magias que aceita, o maior círculo do espaço e o dano em quem conjura do segundo uso em diante. */

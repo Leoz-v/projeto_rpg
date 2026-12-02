@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { DamageType, DerivedSheet, SheetFeatureUse } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
+import { startAreaPlacement } from '../store/area-placement';
 import type { ChatEntry, IntentData, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
@@ -67,6 +68,21 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
                 >
                   Usar
                 </button>
+                {use.area && (
+                  <button
+                    type="button"
+                    className="small secondary"
+                    title="Pôr a área no mapa (de novo, para mover)"
+                    onClick={() => {
+                      const area = use.area;
+                      if (!area) return;
+                      const own = Object.values(state.tokens).find((t) => t.characterId === character.id && t.mapId === state.activeMapId);
+                      startAreaPlacement({ area, label: use.name, source: { characterId: character.id, featureId: use.id }, ...(own ? { fromTokenId: own.id } : {}) });
+                    }}
+                  >
+                    Área no mapa
+                  </button>
+                )}
                 {active && (
                   <button type="button" className="small secondary" aria-label={`Encerrar ${use.name}`} onClick={() => { run({ kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: active.id } }); }}>
                     Encerrar
@@ -150,8 +166,11 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const splitTotal = split?.kind === 'split_heal' ? split.total : 0;
   const [shares, setShares] = useState<Record<string, number>>({});
   const shareSum = picked.reduce((sum, id) => sum + (shares[id] ?? 0), 0);
+  // Land's Aid (nota 0114): a cura vai numa criatura escolhida à parte.
+  const chosenHeal = use.parts.some((p) => p.kind === 'heal' && p.chosen);
+  const [healed, setHealed] = useState('');
   // A cura dividida pode incluir quem usa ("which can include you").
-  const candidates = split ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
+  const candidates = split || chosenHeal ? [...Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId === character.id), ...others] : others;
   return (
     <form
       className="item-use stack"
@@ -168,6 +187,7 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           ...(perUse ? { amount: value } : {}),
           ...(recover ? { slots: recoverLevels } : {}),
           ...(split ? { amounts: picked.map((id) => shares[id] ?? 0) } : {}),
+          ...(chosenHeal && healed !== '' ? { targetTokenId: healed } : {}),
         });
       }}
     >
@@ -248,6 +268,19 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           </select>
         </label>
       )}
+      {chosenHeal && (
+        <label>
+          Quem recupera PV
+          <select value={healed} onChange={(e) => { setHealed(e.target.value); }}>
+            <option value="">escolha…</option>
+            {candidates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {split && picked.length > 0 && (
         <fieldset className="stack">
           <legend>
@@ -323,7 +356,8 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
           (use.slotCost !== undefined && !paying) ||
           (perUse !== undefined && (value < 1 || value > perUseLeft || value * perUse.levels > 9)) ||
           (recover !== undefined && (recoverLevels.length === 0 || recoverTotal > recoverBudget)) ||
-          (split !== undefined && (shareSum < 1 || shareSum > splitTotal))
+          (split !== undefined && (shareSum < 1 || shareSum > splitTotal)) ||
+          (chosenHeal && healed === '')
         }
       >
         Confirmar{pool && ` (gasta ${total})`}

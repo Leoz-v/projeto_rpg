@@ -85,10 +85,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:paladin/aura_expansion": {
-      "category": "features",
-      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
-    },
     "feature:class:paladin/fighting_style_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -269,14 +265,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:subclass:circle_of_the_land/lands_aid": {
-      "category": "features",
-      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
-    },
-    "feature:subclass:circle_of_the_land/natures_sanctuary": {
-      "category": "features",
-      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
-    },
     "feature:subclass:college_of_lore/bonus_proficiencies": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -296,10 +284,6 @@
     "feature:subclass:evoker/evocation_savant_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:evoker/sculpt_spells": {
-      "category": "features",
-      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:fiend_patron/fiend_spells": {
       "category": "structural",
@@ -328,10 +312,6 @@
     "feature:subclass:life_domain/life_domain_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:oath_of_devotion/holy_nimbus": {
-      "category": "features",
-      "reason": "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida)."
     },
     "feature:subclass:oath_of_devotion/oath_of_devotion_spells": {
       "category": "structural",

@@ -1,7 +1,7 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
-import { auraDamage, auraSaves } from './monster-auras';
+import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { regainReaction } from './damage-reactions';
@@ -238,7 +238,7 @@ export function turnStart(ctx: SessionContext, playerId: string, state: SessionS
       ? [{ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: refill }]
       : [];
   // As auras dos monstros em quem começa o turno nelas (Fear Aura, Stench; nota 0100).
-  return [...save, ...refilled, ...recharge, ...triggers(ctx, playerId, save.length > 0 ? applyPatch(state, save) : state, 'turn_start', tokenId), ...auraSaves(ctx, playerId, state, tokenId)];
+  return [...save, ...refilled, ...recharge, ...triggers(ctx, playerId, save.length > 0 ? applyPatch(state, save) : state, 'turn_start', tokenId), ...auraSaves(ctx, playerId, state, tokenId), ...characterAuraDamage(ctx, playerId, state, tokenId)];
 }
 
 /**

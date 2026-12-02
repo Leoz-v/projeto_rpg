@@ -2,6 +2,7 @@ import type { Ability, Condition, CreatureType, DamageType, Size } from '../sche
 import type { BaseEffect, BonusValue, Effect, FeatureUse, FeatureUseExtension, FeatureUsePart } from '../schemas/effect';
 import type { Inventory } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
+import type { Area } from '../schemas/area';
 import { effectiveConditions } from './conditions';
 import { addFlat } from './spells';
 import type { SourceLabel } from './types';
@@ -14,7 +15,7 @@ import type { SourceLabel } from './types';
 type PartOf<K extends FeatureUsePart['kind']> = Extract<FeatureUsePart, { kind: K }>;
 
 export type ResolvedFeaturePart =
-  | { kind: 'heal'; dice: string; minimum: number; temporary: boolean }
+  | { kind: 'heal'; dice: string; minimum: number; temporary: boolean; chosen: boolean }
   | PartOf<'pool_heal'>
   | PartOf<'pool_restore'>
   | PartOf<'restore'>
@@ -68,6 +69,9 @@ export interface SheetFeatureUse {
   whenEmpty?: string | undefined;
   /** Uma vez em cada turno de quem usa, no combate. */
   oncePerTurn?: true | undefined;
+  /** A área que o uso põe no mapa e o que ela dá aos aliados dentro (Nature's Sanctuary; nota 0114). */
+  area?: Area | undefined;
+  areaAllies?: { resistancesFrom?: string | undefined; reminder?: string | undefined } | undefined;
   targets: 'self' | 'one' | 'many';
   /** Com `many`: quantos alvos no máximo (Abjure Foes); ausente, os da área. */
   maxTargets?: number | undefined;
@@ -126,7 +130,7 @@ export function resolveFeaturePart(part: FeatureUsePart, classId: string | undef
   if (part.kind === 'heal') {
     const dice = atLevel(part.dice ?? '0', numbers.scaleLevel(classId));
     const bonus = part.bonus.reduce<number>((sum, b) => sum + numbers.bonus(b, classId), 0);
-    return { kind: 'heal', dice: addFlat(dice, bonus), minimum: part.minimum ?? 0, temporary: part.temporary === true };
+    return { kind: 'heal', dice: addFlat(dice, bonus), minimum: part.minimum ?? 0, temporary: part.temporary === true, chosen: part.chosen === true };
   }
   if (part.kind === 'save') {
     // CD de magia da classe, ou 8 + proficiência + atributo (Breath Weapon, Intimidating Presence).
@@ -202,6 +206,8 @@ export function resolveFeatureUses(
       ...(effect.slotCost ? { slotCost: { minLevel: effect.slotCost.minLevel ?? 1, maxLevel: effect.slotCost.maxLevel ?? 9 } } : {}),
       ...(effect.whenEmpty !== undefined ? { whenEmpty: effect.whenEmpty } : {}),
       ...(effect.oncePerTurn ? { oncePerTurn: true as const } : {}),
+      ...(effect.area ? { area: effect.area } : {}),
+      ...(effect.areaAllies ? { areaAllies: effect.areaAllies } : {}),
       targets: effect.targets,
       ...(effect.maxTargets !== undefined ? { maxTargets: Math.max(1, numbers.bonus(effect.maxTargets, classId)) } : {}),
       ...(effect.duration !== undefined ? { duration: effect.duration } : {}),
