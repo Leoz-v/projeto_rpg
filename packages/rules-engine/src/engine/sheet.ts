@@ -44,6 +44,7 @@ import type {
   DerivedSheet,
   CastableSpell,
   SheetResource,
+  SheetAllyAura,
   SheetAttackAdvantage,
   SheetSpellBoost,
   SheetTrigger,
@@ -990,6 +991,34 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const create = e.effect.create.filter((c) => c.minLevel <= level).map((c) => ({ slotLevel: c.slotLevel, cost: c.cost }));
     return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
   };
+  /**
+   * As auras para os aliados (nota 0113), juntadas por id: o maior raio
+   * (Aura Expansion), os efeitos somados com os números do dono (o +CAR da
+   * Aura of Protection) e o dano em inimigos do Holy Nimbus.
+   */
+  const allyAurasOf = (all: Of<'ally_aura'>[]): SheetAllyAura[] => {
+    const found = new Map<string, SheetAllyAura>();
+    for (const e of all) {
+      const { effect } = e;
+      const known = found.get(effect.id);
+      // Os números do dono (o +CAR); um `when` vale no aliado, com a situação dele.
+      const effects: Effect[] = effect.effects.map((x): Effect => (x.type === 'flat_bonus' ? { ...x, value: bonusValue(x.value, e.classId) } : x));
+      const damage = effect.enemyTurnStart
+        ? { amount: effect.enemyTurnStart.bonus.reduce<number>((sum, b) => sum + bonusValue(b, e.classId), 0), type: effect.enemyTurnStart.type, name: e.detail ?? e.source.name }
+        : undefined;
+      found.set(effect.id, {
+        id: effect.id,
+        name: known?.name ?? e.detail ?? e.source.name,
+        radius: Math.max(known?.radius ?? 0, effect.radius ?? 0),
+        effects: [...(known?.effects ?? []), ...effects],
+        ...((damage ?? known?.enemyTurnStart) ? { enemyTurnStart: damage ?? known?.enemyTurnStart } : {}),
+        source: known?.source ?? namedSource(e),
+      });
+    }
+    return [...found.values()].filter((a) => a.radius > 0);
+  };
+  /** Sculpt Spells (nota 0113): o último vale. */
+  const sculptOf = (e: Of<'sculpt_spells'> | undefined): Pick<DerivedSheet, 'sculptSpells'> => (e ? { sculptSpells: { name: e.detail ?? e.source.name, spell: e.effect.spell, source: namedSource(e) } } : {});
   /** Gift of the Protectors (nota 0112): o último vale. */
   const zeroHpWardOf = (e: Of<'zero_hp_ward'> | undefined): Pick<DerivedSheet, 'zeroHpWard'> =>
     e ? { zeroHpWard: { name: e.detail ?? e.source.name, mark: e.effect.mark, resourceId: e.effect.resource, hp: e.effect.hp, source: namedSource(e) } } : {};
@@ -1094,6 +1123,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     ...slotConversionOf(effectsOf('slot_conversion').at(-1)),
     ...overchannelOf(effectsOf('overchannel').at(-1)),
     ...slotRefundOf(effectsOf('slot_refund').at(-1)),
+    allyAuras: allyAurasOf(effectsOf('ally_aura')),
+    ...sculptOf(effectsOf('sculpt_spells').at(-1)),
     restRecovery: effectsOf('rest_recovery').map((e) => ({ rest: e.effect.rest, exhaustion: e.effect.exhaustion ?? 0, heroicInspiration: e.effect.heroicInspiration === true, source: namedSource(e) })),
     ...zeroHpWardOf(effectsOf('zero_hp_ward').at(-1)),
     ...natural20DamageOf(effectsOf('natural_20_damage')),

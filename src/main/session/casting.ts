@@ -23,6 +23,7 @@ import {
   spellAttackD20,
   type SpellBoostCast,
   spellDamageWith,
+  spellMatches,
   transmuteParts,
 } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
@@ -514,13 +515,14 @@ function metamagicTargets(
   part: SpellEffectPart,
   data: IntentData<'spell.effect'>,
   targets: Token[],
-): { careful?: ReadonlySet<string>; heightened?: string } {
-  const { careful, heightened } = data;
-  if (careful === undefined && heightened === undefined) return {};
-  if (part.kind !== 'save') throw violation('Careful e Heightened Spell só valem numa salvaguarda');
+): { careful?: ReadonlyMap<string, string>; heightened?: string } {
+  const { careful, heightened, sculpt } = data;
+  if (careful === undefined && heightened === undefined && sculpt === undefined) return {};
+  if (part.kind !== 'save') throw violation('Careful, Heightened e Sculpt Spells só valem numa salvaguarda');
   const used = entry.metamagic ?? [];
   const ids = new Set(targets.map((t) => t.id));
-  const result: { careful?: ReadonlySet<string>; heightened?: string } = {};
+  const protectedBy = new Map<string, string>();
+  const result: { careful?: ReadonlyMap<string, string>; heightened?: string } = {};
   if (careful !== undefined) {
     if (!used.includes('careful')) throw violation(`${entry.spellName} não foi conjurada com Careful Spell`);
     if (new Set(careful).size !== careful.length) throw violation('Careful Spell: alvo repetido');
@@ -529,8 +531,24 @@ function metamagicTargets(
     const sheet = caster ? ctx.deps.characterSheet(caster) : undefined;
     const max = Math.max(1, sheet?.abilities.cha.modifier ?? 1);
     if (careful.length > max) throw violation(`Careful Spell: até ${max} criatura(s)`);
-    result.careful = new Set(careful);
+    for (const id of careful) protectedBy.set(id, 'Careful Spell');
   }
+  // Sculpt Spells (nota 0113): até 1 + o círculo da magia, numa magia do filtro.
+  if (sculpt !== undefined) {
+    const caster = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : undefined;
+    const sheet = caster ? ctx.deps.characterSheet(caster) : undefined;
+    const sculpting = sheet?.sculptSpells;
+    const spell = entry.effect ? ctx.deps.spell(entry.effect.spellId) : undefined;
+    if (!sheet || !sculpting || !spell) throw violation('Quem conjurou não tem Sculpt Spells');
+    const classIds = sheet.spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
+    if (!spellMatches(sculpting.spell, spell, { classIds })) throw violation(`${sculpting.name} não vale em ${entry.spellName}`);
+    if (new Set(sculpt).size !== sculpt.length) throw violation(`${sculpting.name}: alvo repetido`);
+    if (sculpt.some((id) => !ids.has(id))) throw violation(`${sculpting.name}: escolha entre os alvos da salvaguarda`);
+    const max = 1 + entry.level;
+    if (sculpt.length > max) throw violation(`${sculpting.name}: até ${max} criatura(s)`);
+    for (const id of sculpt) protectedBy.set(id, sculpting.name);
+  }
+  if (protectedBy.size > 0) result.careful = protectedBy;
   if (heightened !== undefined) {
     if (!used.includes('heightened')) throw violation(`${entry.spellName} não foi conjurada com Heightened Spell`);
     if (!ids.has(heightened)) throw violation('Heightened Spell: escolha um dos alvos da salvaguarda');

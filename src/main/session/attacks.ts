@@ -14,6 +14,8 @@ import { hasLegendaryResistance, spendMonsterUse } from './monsters';
 import { changeCharacterHp } from './vitality';
 import { pendingDamage, proposalOp } from './proposals';
 import { withTimedResistance } from './damage-reactions';
+import { areaWards } from './area-wards';
+import { characterAurasOnToken } from './character-auras';
 import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
 import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
 import { checkSwallow, swallowOne } from './monster-actions';
@@ -86,11 +88,11 @@ export function targetOf(ctx: SessionContext, token: Token): { ac: number; defen
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
     if (!sheet) throw violation('O personagem do alvo ainda não tem ficha');
-    return { ac: sheet.ac.total, defenses: withTimedResistance(ctx, token, sheet.defenses), reminders: [] };
+    return { ac: sheet.ac.total, defenses: withTimedResistance(ctx, token, sheet.defenses), reminders: areaWards(ctx, token).reminders };
   }
   const block = ctx.creatureOf(token);
   if (!block) throw violation('O alvo não tem CA conhecida (não é personagem nem monstro do compêndio)');
-  return { ac: block.ac, defenses: withTimedResistance(ctx, token, block.defenses), reminders: block.reminders };
+  return { ac: block.ac, defenses: withTimedResistance(ctx, token, block.defenses), reminders: [...block.reminders, ...areaWards(ctx, token).reminders] };
 }
 
 /** O que pesa num ataque além da ficha do atacante: as condições do alvo e os efeitos de maestria do combate. */
@@ -929,7 +931,7 @@ export function rollSaves(
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */
-    careful?: ReadonlySet<string>;
+    careful?: ReadonlyMap<string, string>;
     heightened?: string | undefined;
     /** O RNG do dano: o do dano máximo no Overchannel (nota 0110). */
     damageRng?: Rng | undefined;
@@ -962,7 +964,8 @@ export function rollSaves(
       ...(options.heightened === target.id ? ['Heightened Spell'] : []),
     ];
     const save = forced.length > 0 ? { ...sheetSave, input: { ...sheetSave.input, mode: d20Mode(sheetSave.advantage.length > 0, true) }, disadvantage: [...sheetSave.disadvantage, ...forced] } : sheetSave;
-    const careful = options.careful?.has(target.id) === true;
+    const protector = options.careful?.get(target.id);
+    const careful = protector !== undefined;
     const skipped = careful || options.skipDamage?.(target) === true;
     const resolved = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, ctx.deps.rng);
     // Careful Spell: passa sozinho, sem o dano.
@@ -1029,7 +1032,7 @@ export function rollSaves(
       advantage: save.advantage,
       disadvantage: save.disadvantage,
       notes: [
-        ...(careful ? ['Careful Spell: sucesso automático, sem dano'] : []),
+        ...(protector !== undefined ? [`${protector}: sucesso automático, sem dano`] : []),
         ...d20StepNotes(result.roll.steps),
         ...conditionNotes,
         ...(skipped && !careful && rolled.length > 0 ? ['Sem o dano (tipo de criatura)'] : []),
@@ -1085,7 +1088,9 @@ export function saveOf(
   // Bônus do bloco, com a Exaustão e as condições (Paralisado falha em FOR e DES).
   // Os traços do bloco (Magic Resistance, Bloodied Frenzy; nota 0093).
   const traits = monsterTraitRoll(ctx, token, { kind: 'save', ability }, { against });
-  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, token.spellEffects, traits);
+  // As auras dos personagens aliados que alcançam o monstro (Aura of Protection; nota 0113).
+  const auras = characterAurasOnToken(ctx.current, (c) => ctx.deps.characterSheet(c), token);
+  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras], traits);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
   const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
   return { ...roll, reminders: [...roll.reminders, ...reminders], defenses: withTimedResistance(ctx, token, defenses), evasion };

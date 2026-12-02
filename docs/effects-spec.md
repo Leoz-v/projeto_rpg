@@ -491,6 +491,8 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
+- `heal` com `chosen: true` (nota 0113): a cura vai na criatura escolhida à parte (`targetTokenId`), não nos alvos do uso (Land's Aid).
+- `area` e `areaAllies` (nota 0113): a área que o uso põe no mapa, como gabarito que dura até alguém tirar (posicionar de novo move). Quem é do lado de quem usa e está dentro ganha as Resistências da ficha de quem usou que vêm da fonte `areaAllies.resistancesFrom` e o lembrete `areaAllies.reminder` nos ataques contra ele (Nature's Sanctuary: a Resistência do Nature's Ward e a meia cobertura).
 - `split_heal` (nota 0112): `{ "kind": "split_heal", "total": { "perLevel": 5 }, "bloodied": true, "upToHalf": true }` cura os alvos na quantidade que quem usa escolhe para cada um, somando até `total`; `bloodied`: só em quem está Sangrando; `upToHalf`: ninguém passa da metade dos PV máximos (Preserve Life).
 - **Recursos convertidos** (nota 0111): `slotCost` (`minLevel` e `maxLevel`, padrão 1 e 9) faz o uso custar um espaço de magia que quem usa escolhe (Font of Inspiration); `whenEmpty` só deixa usar sem usos desse recurso, e `oncePerTurn`, uma vez em cada turno de quem usa, no combate (Wild Resurgence). Partes: `spend` (gasta `amount` usos de outro `resource`), `create_slot` (cria um espaço de `level`, ou com `perUse`, `levels` círculos por uso gasto do `resource`, quantos quem usa escolher: Nature Magician; o espaço criado some no descanso longo) e `recover_slots` (`pact`: os da Magia de Pacto, `half` arredondada para cima ou `all`; ou `levels`, um `BonusValue` ou `byLevel`, e `maxSlotLevel`: os espaços gastos que quem usa escolhe, somando até esse número de círculos: Arcane Recovery). `create_slot` e `recover_slots` exigem exatamente uma das duas formas.
 - `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
@@ -851,6 +853,20 @@ Numa magia só de texto, as opções que dependem das partes valem com nota. Uma
 ### 3.66 `natural_20_damage`
 
 `{ "type": "natural_20_damage", "ability": { "choice": "ability_score_increase" } }`: num ataque com 20 natural que acerta, dano extra igual ao valor do atributo (não o modificador), do tipo do primeiro dano do ataque (Overwhelming Strike; nota 0112). `ability` é fixo ou o atributo escolhido numa escolha `ability_score` da mesma fonte. O maior vale.
+
+### 3.67 `ally_aura`
+
+```json
+{ "type": "ally_aura", "id": "aura_of_protection", "radius": 10, "effects": [{ "type": "flat_bonus", "target": "save.all", "value": { "ability": "cha", "min": 1 } }] }
+{ "type": "ally_aura", "id": "aura_of_protection", "radius": 30 }
+{ "type": "ally_aura", "id": "aura_of_protection", "enemyTurnStart": { "bonus": [{ "ability": "cha" }, { "proficiency": 1 }], "type": "radiant" } }
+```
+
+Aura de um personagem para os aliados (nota 0113): uma Emanação de `radius` ft em volta do token dele, pela distância no mapa, inativa com o dono morto ou Incapacitado. As de mesmo `id` se juntam: vale o maior raio (Aura Expansion), os `effects` somam (`flat_bonus`, `resistance` e `immunity`; Aura of Courage, Aura of Devotion) e o `flat_bonus` usa os números do dono. Os efeitos valem na ficha que o Host calcula para os aliados dentro (do mesmo lado da mesa) e nas salvaguardas que ele rola para um monstro aliado. `enemyTurnStart`: cada inimigo que começa o turno dentro sofre o dano (a soma dos bônus) do tipo, como proposta (Holy Nimbus, num `buff`). Uma aura sem raio em nenhuma fonte não vale. O próprio dono recebe os efeitos pelos efeitos dele, não pela aura.
+
+### 3.68 `sculpt_spells`
+
+`{ "type": "sculpt_spells", "spell": { "school": "evocation" } }`: nas magias do filtro (as chaves do `spell_boost`), quem conjura escolhe até 1 + o círculo da magia criaturas que passam sozinhas na salvaguarda e não sofrem dano no sucesso (`sculpt` no `spell.effect`; Sculpt Spells, nota 0113). O último vale.
 
 ### Efeitos numa arma
 

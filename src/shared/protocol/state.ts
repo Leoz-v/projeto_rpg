@@ -1263,7 +1263,7 @@ export const AreaTemplateSchema = z.strictObject({
   area: AreaSchema,
   at: GridPointSchema,
   fromTokenId: UuidSchema.optional(),
-  source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema })]).optional(),
+  source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
   targets: z.array(UuidSchema).max(500),
   lasting: z.boolean(),
 });

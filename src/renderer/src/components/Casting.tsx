@@ -283,8 +283,12 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const [mode, setMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
   const [careful, setCareful] = useState<string[]>([]);
   const [heightened, setHeightened] = useState('');
+  const [sculpt, setSculpt] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Sculpt Spells (nota 0113): quem conjurou tem, numa salvaguarda; o Host confere a magia.
+  const sculptName = useSculptSpells(part.kind === 'save' ? entry.characterId : undefined);
+  const sculptMax = 1 + entry.level;
   // Metamagic da conjuração (nota 0109): Careful e Heightened Spell nas salvaguardas.
   const withCareful = part.kind === 'save' && entry.metamagic?.includes('careful') === true;
   const withHeightened = part.kind === 'save' && entry.metamagic?.includes('heightened') === true;
@@ -327,6 +331,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
         ...(template ? { templateId: template.id } : {}),
         ...(withCareful && careful.some((id) => chosen.includes(id)) ? { careful: careful.filter((id) => chosen.includes(id)) } : {}),
         ...(withHeightened && heightened !== '' && chosen.includes(heightened) ? { heightened } : {}),
+        ...(sculptName !== undefined && sculpt.some((id) => chosen.includes(id)) ? { sculpt: sculpt.filter((id) => chosen.includes(id)) } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -423,8 +428,30 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
           {verb}
         </button>
       </div>
-      {(withCareful || withHeightened) && chosen.length > 0 && (
+      {(withCareful || withHeightened || sculptName !== undefined) && chosen.length > 0 && (
         <div className="row">
+          {sculptName !== undefined && (
+            <fieldset>
+              <legend>
+                {sculptName}: passam sozinhos (até {sculptMax})
+              </legend>
+              {targets
+                .filter((t) => chosen.includes(t.id))
+                .map((t) => (
+                  <label key={t.id}>
+                    <input
+                      type="checkbox"
+                      checked={sculpt.includes(t.id)}
+                      disabled={!sculpt.includes(t.id) && sculpt.filter((id) => chosen.includes(id)).length >= sculptMax}
+                      onChange={() => {
+                        setSculpt(sculpt.includes(t.id) ? sculpt.filter((id) => id !== t.id) : [...sculpt, t.id]);
+                      }}
+                    />
+                    {t.name}
+                  </label>
+                ))}
+            </fieldset>
+          )}
           {withCareful && (
             <fieldset>
               <legend>Careful Spell: passam sozinhos</legend>
@@ -633,4 +660,20 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
       </details>
     </li>
   );
+}
+
+/** O nome do Sculpt Spells de quem conjurou, se a ficha tem (nota 0113). */
+function useSculptSpells(characterId: string | undefined): string | undefined {
+  const [name, setName] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    if (characterId === undefined) return;
+    void window.vtt.characterSheet(characterId).then((result) => {
+      if (alive) setName(result.ok ? result.value.sheet?.sculptSpells?.name : undefined);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [characterId]);
+  return characterId === undefined ? undefined : name;
 }
