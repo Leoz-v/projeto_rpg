@@ -307,6 +307,10 @@ export class SceneManager {
     });
   }
 
+  get isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
   get viewMode(): CameraViewMode {
     return this.currentViewMode;
   }
@@ -469,6 +473,7 @@ export class SceneManager {
     fogNear: number;
     fogFar: number;
   }): void {
+    if (this.destroyed) return;
     this.view.environment = {
       skyColor: opts.skyColor,
       groundColor: opts.groundColor,
@@ -490,6 +495,7 @@ export class SceneManager {
   }
 
   fitSunShadows(): void {
+    if (this.destroyed) return;
     this.sun.fitShadowBounds();
   }
 

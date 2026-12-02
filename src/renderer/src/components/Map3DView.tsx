@@ -321,6 +321,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         ruler3d: null,
         fog3d,
         syncLightingAndVision: (nextMap, tokens, viewerInfo, profiles, characters) => {
+          if (isCancelled() || scene.isDestroyed) return;
           fog3d.setScene(nextMap, tokens, viewerInfo, {
             ...(profiles ? { visionProfiles: profiles } : {}),
             characters,
@@ -521,6 +522,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         profiles: Readonly<Record<string, VisionProfile>> | undefined,
         characters: Readonly<Record<string, SessionCharacter>>,
       ): void => {
+        if (isCancelled() || scene.isDestroyed) return;
         latestSync = { nextMap, tokens, viewerInfo, profiles, characters };
         const cfgSig = `${nextMap.lighting.environment}:${nextMap.lighting.timeOfDay}:${nextMap.lighting.ambientOverride ?? ''}`;
         if (cfgSig !== lastLightingConfigSig) {
@@ -636,9 +638,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const showFogHud = isGm && (fogHudOpen || fogTool !== 'none');
 
   useEffect(() => {
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
     const tokens = Object.values(state.tokens);
     const viewerInfo = { role: info.role, playerId: info.playerId, previewTokenId: isGm && previewTokenVision ? primarySelectedId : null };
-    viewer?.tokens3d.setScene({
+    viewer.tokens3d.setScene({
       map,
       tokens,
       canDrag: (token) => info.role === 'gm' || token.ownerIds.includes(info.playerId),
@@ -655,11 +658,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       viewer: viewerInfo,
       fogTool: isGm ? fogTool : 'none',
     });
-    viewer?.syncLightingAndVision(map, tokens, viewerInfo, visionProfiles, state.characters);
+    viewer.syncLightingAndVision(map, tokens, viewerInfo, visionProfiles, state.characters);
   }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, selectedIds, targetedIds, primarySelectedId, isGm, previewTokenVision, fogTool]);
 
   useEffect(() => {
-    if (!viewer) return;
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
     const activeFog = isGm && fogTool !== 'none';
     const activeRuler = rulerActive && !activeFog;
     viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog);
@@ -674,7 +677,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   }, [viewer, rulerActive, isGm, fogTool]);
 
   useEffect(() => {
-    viewer?.ruler3d?.setOptions(rulerOptions);
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
+    viewer.ruler3d?.setOptions(rulerOptions);
   }, [viewer, rulerOptions]);
 
   useEffect(() => {
