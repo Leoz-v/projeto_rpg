@@ -6,6 +6,7 @@
  * inspector re-renders and tool switches without re-rendering WebGL frames.
  */
 
+import './loaders/registerModelLoaders';
 import {
   Container3D,
   DirectionalLight,

@@ -1,23 +1,46 @@
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 /**
- * Protocolo `vtt-3d://` para servir os modelos GLB embutidos no app (`resources/3d-assets/`)
- * e o catálogo gerado a partir dos cabeçalhos GLB + arquivos `.model.json`.
+ * Protocolo `vtt-3d://` para servir os modelos 3D (GLB, FBX e OBJ) embutidos no app (`resources/3d-assets/`)
+ * e o catálogo gerado a partir dos metadados dos modelos + arquivos `.model.json`.
  * Funciona de forma idêntica em desenvolvimento e no build empacotado.
  */
 
 export const VTT_3D_SCHEME = 'vtt-3d';
 
+export type Model3dFormat = 'glb' | 'fbx' | 'obj';
 type AssetCategory = 'architecture' | 'nature' | 'prop' | 'creature' | 'fx';
 type PlacementRole = 'ground' | 'wall_decor' | 'elevated';
+
+const SUPPORTED_MODEL_FORMATS: Record<string, Model3dFormat> = {
+  '.glb': 'glb',
+  '.fbx': 'fbx',
+  '.obj': 'obj',
+};
+
+const CONTENT_TYPES_BY_EXT: Record<string, string> = {
+  '.glb': 'model/gltf-binary',
+  '.fbx': 'application/octet-stream',
+  '.obj': 'text/plain; charset=utf-8',
+  '.mtl': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+};
 
 export interface Catalog3dEntry {
   key: string;
   pack: string;
   name: string;
   glbUrl: string;
+  format: Model3dFormat;
   unitsPerTile: number;
   nominalWidthTiles: number;
   nominalLengthTiles: number;
@@ -38,7 +61,7 @@ interface ParsedCatalogMeta {
   displayName?: string;
 }
 
-interface GlbHeaderInfo {
+interface ModelHeaderInfo {
   bounds: [number, number, number];
   minY: number;
   animations: string[];
@@ -105,7 +128,7 @@ function loadCatalogFootprints(rootDir: string): Map<string, ParsedCatalogMeta> 
 }
 
 /** Lê apenas o cabeçalho JSON de um arquivo GLB para extrair bounds, minY e animações. */
-function readGlbInfo(filePath: string): GlbHeaderInfo | null {
+function readGlbInfo(filePath: string): ModelHeaderInfo | null {
   try {
     const fd = openSync(filePath, 'r');
     const header = Buffer.alloc(20);
@@ -216,6 +239,347 @@ function readGlbInfo(filePath: string): GlbHeaderInfo | null {
   }
 }
 
+/** Lê os vértices (`v x y z`) de um arquivo OBJ para extrair bounds e minY. */
+function readObjInfo(filePath: string): ModelHeaderInfo | null {
+  try {
+    const text = readFileSync(filePath, 'utf8');
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    const lines = text.split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (line.length < 7 || line.charCodeAt(0) !== 118 /* 'v' */) continue;
+      const second = line.charCodeAt(1);
+      if (second !== 32 /* ' ' */ && second !== 9 /* '\t' */) continue;
+      const parts = line.split(/\s+/);
+      if (parts.length < 4) continue;
+      const x = Number(parts[1]);
+      const y = Number(parts[2]);
+      const z = Number(parts[3]);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+    }
+
+    if (!Number.isFinite(minX)) return null;
+    return {
+      bounds: [Number((maxX - minX).toFixed(3)), Number((maxY - minY).toFixed(3)), Number((maxZ - minZ).toFixed(3))],
+      minY: Number(minY.toFixed(3)),
+      animations: [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+const FBX_BINARY_MAGIC = 'Kaydara FBX Binary  \0';
+
+function cleanFbxObjectName(raw: string): string {
+  const nullIdx = raw.indexOf('\0');
+  const head = nullIdx >= 0 ? raw.slice(0, nullIdx) : raw;
+  const sepIdx = head.indexOf('::');
+  return (sepIdx >= 0 ? head.slice(sepIdx + 2) : head).trim();
+}
+
+function readFbxBinaryInfo(buf: Buffer): ModelHeaderInfo | null {
+  if (buf.length < 27) return null;
+  const version = buf.readUInt32LE(23);
+  const is64 = version >= 7500;
+  const nullRecordSize = is64 ? 25 : 13;
+
+  let unitScaleFactor = 1;
+  let upAxis = 1;
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  const animations: string[] = [];
+
+  const readOffset = (pos: number): number => {
+    if (is64) {
+      return Number(buf.readBigUInt64LE(pos));
+    }
+    return buf.readUInt32LE(pos);
+  };
+
+  const readProperty = (pos: number): { type: string; value: unknown; next: number } | null => {
+    if (pos >= buf.length) return null;
+    const typeCode = buf[pos];
+    if (typeCode === undefined) return null;
+    const type = String.fromCharCode(typeCode);
+    let cursor = pos + 1;
+    switch (type) {
+      case 'Y':
+        return { type, value: buf.readInt16LE(cursor), next: cursor + 2 };
+      case 'C':
+        return { type, value: (buf[cursor] ?? 0) !== 0, next: cursor + 1 };
+      case 'I':
+        return { type, value: buf.readInt32LE(cursor), next: cursor + 4 };
+      case 'F':
+        return { type, value: buf.readFloatLE(cursor), next: cursor + 4 };
+      case 'D':
+        return { type, value: buf.readDoubleLE(cursor), next: cursor + 8 };
+      case 'L':
+        return { type, value: Number(buf.readBigInt64LE(cursor)), next: cursor + 8 };
+      case 'S':
+      case 'R': {
+        const len = buf.readUInt32LE(cursor);
+        cursor += 4;
+        const slice = buf.subarray(cursor, cursor + len);
+        return {
+          type,
+          value: type === 'S' ? slice.toString('utf8') : slice,
+          next: cursor + len,
+        };
+      }
+      case 'f':
+      case 'd':
+      case 'l':
+      case 'i':
+      case 'b': {
+        const arrayLen = buf.readUInt32LE(cursor);
+        const encoding = buf.readUInt32LE(cursor + 4);
+        const compressedLen = buf.readUInt32LE(cursor + 8);
+        cursor += 12;
+        const rawSlice = buf.subarray(cursor, cursor + compressedLen);
+        return {
+          type,
+          value: { arrayLen, encoding, rawSlice, type },
+          next: cursor + compressedLen,
+        };
+      }
+      default:
+        return null;
+    }
+  };
+
+  const expandVertexArray = (prop: { arrayLen: number; encoding: number; rawSlice: Buffer; type: string }): Float64Array | Float32Array | null => {
+    if (prop.type !== 'd' && prop.type !== 'f') return null;
+    const data = prop.encoding === 1 ? inflateSync(prop.rawSlice) : prop.rawSlice;
+    const elemSize = prop.type === 'd' ? 8 : 4;
+    if (data.byteLength < prop.arrayLen * elemSize) return null;
+    const ab = data.buffer.slice(data.byteOffset, data.byteOffset + prop.arrayLen * elemSize);
+    return prop.type === 'd' ? new Float64Array(ab) : new Float32Array(ab);
+  };
+
+  const scanVertices = (arr: Float64Array | Float32Array): void => {
+    for (let i = 0; i + 2 < arr.length; i += 3) {
+      const x = arr[i];
+      const y = arr[i + 1];
+      const z = arr[i + 2];
+      if (x === undefined || y === undefined || z === undefined) continue;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+    }
+  };
+
+  const walk = (start: number, limit: number, parentName: string): void => {
+    let pos = start;
+    while (pos + nullRecordSize <= limit) {
+      const endOffset = readOffset(pos);
+      const numProps = readOffset(pos + (is64 ? 8 : 4));
+      const propListLen = readOffset(pos + (is64 ? 16 : 8));
+      const nameLen = buf[pos + (is64 ? 24 : 12)] ?? 0;
+      if (endOffset === 0 && numProps === 0 && propListLen === 0 && nameLen === 0) break;
+      if (endOffset <= pos || endOffset > buf.length) break;
+
+      const nameStart = pos + nullRecordSize;
+      const name = buf.subarray(nameStart, nameStart + nameLen).toString('utf8');
+      const propsStart = nameStart + nameLen;
+      const childrenStart = propsStart + propListLen;
+
+      if (name === 'P' && parentName === 'Properties70' && numProps >= 5) {
+        const p0 = readProperty(propsStart);
+        if (p0 && typeof p0.value === 'string' && (p0.value === 'UnitScaleFactor' || p0.value === 'UpAxis')) {
+          let cur = p0.next;
+          let lastNum: number | null = null;
+          for (let i = 1; i < numProps; i++) {
+            const p = readProperty(cur);
+            if (!p) break;
+            if (typeof p.value === 'number') lastNum = p.value;
+            cur = p.next;
+          }
+          if (p0.value === 'UnitScaleFactor' && lastNum !== null && lastNum > 0) {
+            unitScaleFactor = lastNum;
+          } else if (p0.value === 'UpAxis' && lastNum !== null) {
+            upAxis = Math.round(lastNum);
+          }
+        }
+      } else if (name === 'Vertices' && parentName === 'Geometry' && numProps >= 1) {
+        const p0 = readProperty(propsStart);
+        if (p0 && typeof p0.value === 'object' && p0.value !== null && 'rawSlice' in p0.value) {
+          const arr = expandVertexArray(p0.value as { arrayLen: number; encoding: number; rawSlice: Buffer; type: string });
+          if (arr) scanVertices(arr);
+        }
+      } else if (name === 'AnimationStack' && parentName === 'Objects' && numProps >= 2) {
+        const p0 = readProperty(propsStart);
+        const p1 = p0 ? readProperty(p0.next) : null;
+        if (p1 && typeof p1.value === 'string') {
+          const clean = cleanFbxObjectName(p1.value);
+          animations.push(clean.length > 0 ? clean : `anim_${animations.length}`);
+        }
+      }
+
+      if (childrenStart < endOffset && (name === 'GlobalSettings' || name === 'Properties70' || name === 'Objects' || name === 'Geometry')) {
+        walk(childrenStart, endOffset, name);
+      }
+
+      pos = endOffset;
+    }
+  };
+
+  walk(27, buf.length, '');
+
+  if (!Number.isFinite(minX)) {
+    return animations.length > 0 ? { bounds: [1, 1, 1], minY: 0, animations } : null;
+  }
+
+  const unitScale = unitScaleFactor * 0.01;
+  if (upAxis === 2) {
+    // Z-up -> Y-up (-90 deg around X): (x, y, z) -> (x, z, -y)
+    const rMinX = minX * unitScale;
+    const rMaxX = maxX * unitScale;
+    const rMinY = minZ * unitScale;
+    const rMaxY = maxZ * unitScale;
+    const rMinZ = -maxY * unitScale;
+    const rMaxZ = -minY * unitScale;
+    return {
+      bounds: [Number((rMaxX - rMinX).toFixed(3)), Number((rMaxY - rMinY).toFixed(3)), Number((rMaxZ - rMinZ).toFixed(3))],
+      minY: Number(rMinY.toFixed(3)),
+      animations,
+    };
+  }
+
+  return {
+    bounds: [
+      Number(((maxX - minX) * unitScale).toFixed(3)),
+      Number(((maxY - minY) * unitScale).toFixed(3)),
+      Number(((maxZ - minZ) * unitScale).toFixed(3)),
+    ],
+    minY: Number((minY * unitScale).toFixed(3)),
+    animations,
+  };
+}
+
+function readFbxAsciiInfo(text: string): ModelHeaderInfo | null {
+  let unitScaleFactor = 1;
+  let upAxis = 1;
+  const unitMatch = /P:\s*"UnitScaleFactor"\s*,[^,\n]*,[^,\n]*,[^,\n]*,\s*([-+0-9.eE]+)/.exec(text);
+  if (unitMatch) {
+    const v = Number(unitMatch[1]);
+    if (Number.isFinite(v) && v > 0) unitScaleFactor = v;
+  }
+  const upMatch = /P:\s*"UpAxis"\s*,[^,\n]*,[^,\n]*,[^,\n]*,\s*([-+0-9]+)/.exec(text);
+  if (upMatch) {
+    const v = Number(upMatch[1]);
+    if (Number.isFinite(v)) upAxis = Math.round(v);
+  }
+
+  const animations: string[] = [];
+  const animRegex = /AnimationStack:\s*\d+\s*,\s*"([^"]*)"/g;
+  let animMatch = animRegex.exec(text);
+  while (animMatch !== null) {
+    const clean = cleanFbxObjectName(animMatch[1] ?? '');
+    animations.push(clean.length > 0 ? clean : `anim_${animations.length}`);
+    animMatch = animRegex.exec(text);
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  const vertRegex = /Vertices:\s*\*\d+\s*\{\s*a:\s*([^}]+)\}/g;
+  let vertMatch = vertRegex.exec(text);
+  while (vertMatch !== null) {
+    const nums = (vertMatch[1] ?? '').split(',');
+    for (let i = 0; i + 2 < nums.length; i += 3) {
+      const x = Number(nums[i]);
+      const y = Number(nums[i + 1]);
+      const z = Number(nums[i + 2]);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+    }
+    vertMatch = vertRegex.exec(text);
+  }
+
+  if (!Number.isFinite(minX)) {
+    return animations.length > 0 ? { bounds: [1, 1, 1], minY: 0, animations } : null;
+  }
+
+  const unitScale = unitScaleFactor * 0.01;
+  if (upAxis === 2) {
+    const rMinX = minX * unitScale;
+    const rMaxX = maxX * unitScale;
+    const rMinY = minZ * unitScale;
+    const rMaxY = maxZ * unitScale;
+    const rMinZ = -maxY * unitScale;
+    const rMaxZ = -minY * unitScale;
+    return {
+      bounds: [Number((rMaxX - rMinX).toFixed(3)), Number((rMaxY - rMinY).toFixed(3)), Number((rMaxZ - rMinZ).toFixed(3))],
+      minY: Number(rMinY.toFixed(3)),
+      animations,
+    };
+  }
+
+  return {
+    bounds: [
+      Number(((maxX - minX) * unitScale).toFixed(3)),
+      Number(((maxY - minY) * unitScale).toFixed(3)),
+      Number(((maxZ - minZ) * unitScale).toFixed(3)),
+    ],
+    minY: Number((minY * unitScale).toFixed(3)),
+    animations,
+  };
+}
+
+/** Lê metadados (bounds, minY e animações) de um arquivo FBX binário ou ASCII. */
+function readFbxInfo(filePath: string): ModelHeaderInfo | null {
+  try {
+    const buf = readFileSync(filePath);
+    if (buf.length >= FBX_BINARY_MAGIC.length && buf.subarray(0, FBX_BINARY_MAGIC.length).toString('latin1') === FBX_BINARY_MAGIC) {
+      return readFbxBinaryInfo(buf);
+    }
+    return readFbxAsciiInfo(buf.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function readModelInfo(filePath: string, format: Model3dFormat): ModelHeaderInfo | null {
+  switch (format) {
+    case 'glb':
+      return readGlbInfo(filePath);
+    case 'obj':
+      return readObjInfo(filePath);
+    case 'fbx':
+      return readFbxInfo(filePath);
+  }
+}
+
 function inferPlacementRole(stemAndName: string, anchor: string, minY: number | undefined): PlacementRole {
   const lower = stemAndName.toLowerCase();
   if (/wall_torch|wall_cresset|castle_banner|sun_pennon|forktower_pennon|fish_trade_sign|bracketed_canopy|sheared_wall_pipe|socketed_wall_pipe|shutter|wall_lantern|wall_banner/.test(lower)) {
@@ -296,6 +660,7 @@ export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Ca
   const defaultPackName = options?.defaultPackName ?? 'general';
   const footprintIndex = loadCatalogFootprints(rootDir);
   const entries: Catalog3dEntry[] = [];
+  const seenKeys = new Set<string>();
 
   const stack: string[] = [rootDir];
   while (stack.length > 0) {
@@ -313,12 +678,14 @@ export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Ca
         stack.push(fullPath);
         continue;
       }
-      if (!item.name.toLowerCase().endsWith('.glb')) continue;
+      const ext = extname(item.name).toLowerCase();
+      const format = SUPPORTED_MODEL_FORMATS[ext];
+      if (!format) continue;
 
       const relFromAssets = relative(rootDir, fullPath).replace(/\\/g, '/');
       const parts = relFromAssets.split('/');
       const packName = parts.length > 1 && parts[0] ? parts[0] : defaultPackName;
-      const baseNoExt = fullPath.slice(0, -4);
+      const baseNoExt = fullPath.slice(0, -ext.length);
       const sidecarPath = `${baseNoExt}.model.json`;
       let meta: Record<string, unknown> = {};
       if (existsSync(sidecarPath)) {
@@ -329,19 +696,23 @@ export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Ca
         }
       }
 
-      const stem = basename(fullPath, '.glb');
-      const relKey = relFromAssets.slice(0, -4).replace(/\//g, '.');
-      const key = typeof meta['key'] === 'string' && meta['key'].length > 0 ? meta['key'] : relKey;
+      const stem = basename(fullPath).slice(0, -ext.length);
+      const relKey = relFromAssets.slice(0, -ext.length).replace(/\//g, '.');
+      let key = typeof meta['key'] === 'string' && meta['key'].length > 0 ? meta['key'] : relKey;
+      if (seenKeys.has(key)) {
+        key = `${key}.${format}`;
+      }
+      seenKeys.add(key);
       const unitsPerTile = typeof meta['unitsPerTile'] === 'number' && meta['unitsPerTile'] > 0 ? meta['unitsPerTile'] : 1;
       const anchor = typeof meta['anchor'] === 'string' ? meta['anchor'].toUpperCase() : 'BOUNDS_MIN';
       const assetKind = typeof meta['assetKind'] === 'string' ? meta['assetKind'].toUpperCase() : 'AUTO';
       const fitFootprint = Boolean(meta['fitFootprint']);
 
       const catMeta = footprintIndex.get(key) ?? footprintIndex.get(relKey);
-      const glbInfo = readGlbInfo(fullPath);
-      const rawBounds = glbInfo?.bounds;
-      const rawMinY = glbInfo?.minY;
-      const animations = glbInfo?.animations ?? [];
+      const modelInfo = readModelInfo(fullPath, format);
+      const rawBounds = modelInfo?.bounds;
+      const rawMinY = modelInfo?.minY;
+      const animations = modelInfo?.animations ?? [];
 
       let widthTiles = 1;
       let lengthTiles = 1;
@@ -379,6 +750,7 @@ export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Ca
         pack: packName,
         name: displayName,
         glbUrl: `${urlPrefix}${encodeRelPath(relFromAssets)}`,
+        format,
         unitsPerTile,
         nominalWidthTiles: widthTiles,
         nominalLengthTiles: lengthTiles,
@@ -422,12 +794,8 @@ function serveFileFromRoot(rootResolved: string, relPath: string): Response {
   if (!existsSync(target) || !statSync(target).isFile()) {
     return new Response('Not found', { status: 404 });
   }
-  const lower = target.toLowerCase();
-  const contentType = lower.endsWith('.glb')
-    ? 'model/gltf-binary'
-    : lower.endsWith('.json')
-      ? 'application/json; charset=utf-8'
-      : 'application/octet-stream';
+  const ext = extname(target).toLowerCase();
+  const contentType = CONTENT_TYPES_BY_EXT[ext] ?? 'application/octet-stream';
   const bytes = readFileSync(target);
   return new Response(new Uint8Array(bytes), {
     status: 200,

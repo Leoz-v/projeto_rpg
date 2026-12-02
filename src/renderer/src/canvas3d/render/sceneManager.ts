@@ -4,6 +4,7 @@
  */
 
 import './pixi3dUnsafeEval';
+import './loaders/registerModelLoaders';
 import {
   Container3D,
   DirectionalLight,

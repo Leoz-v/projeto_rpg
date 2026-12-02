@@ -615,7 +615,7 @@ export class EditorUI {
           <span class="topbar-divider"></span>
           <div class="toolbar-group" data-group="view">
             <button class="btn small ${c.renderer.gridVisible ? 'active' : ''}" data-action="toggle-grid" title="Toggle 5ft Tactical Grid">Grid</button>
-            <button class="btn small ${c.assets.animationsActive ? 'active' : ''}" data-action="toggle-anim" title="Toggle glTF & ambient object animations (torches, braziers, banners)">Anim</button>
+            <button class="btn small ${c.assets.animationsActive ? 'active' : ''}" data-action="toggle-anim" title="Toggle embedded 3D model & ambient object animations (torches, braziers, banners)">Anim</button>
             <button class="btn small" data-action="cycle-light" title="Cycle lighting preset: Daylight / Golden Hour / Twilight / Night / Dungeon (open 5. Light for full controls)">☀ ${lightPresetLabel}</button>
             <button class="btn small" data-action="toggle-shading" title="Cycle terrain shading: Flat + Lit / Flat RS2 / Gouraud RS2">${
               shading === 'pbr_shadows'
@@ -1446,7 +1446,7 @@ export class EditorUI {
         <div class="grid-3">
           <button class="btn small ${a.subMode === 'place' ? 'active' : ''}" data-asub="place" title="Hover shows live 3D ghost preview; click places asset">Place</button>
           <button class="btn small ${a.subMode === 'select' ? 'active' : ''}" data-asub="select" title="Click placed prop to select/resize; drag to move">Select</button>
-          <button class="btn small ${a.subMode === 'replace' ? 'active' : ''}" data-asub="replace" title="Click any placed prop to swap it with the selected catalog GLB">Replace</button>
+          <button class="btn small ${a.subMode === 'replace' ? 'active' : ''}" data-asub="replace" title="Click any placed prop to swap it with the selected catalog model">Replace</button>
         </div>
         <div class="grid-4">
           <button class="btn small ${a.snapMode === 'center' ? 'active' : ''}" data-snap="center" title="Snap to tile/footprint center">Center</button>
@@ -1695,7 +1695,7 @@ export class EditorUI {
 
       <div class="section" id="as-library-section">
         <div class="section-title">
-          <span>Local GLB Library</span>
+          <span>Local 3D Model Library</span>
           <span class="asset-title-actions">
             <span>${filtered.length} / ${mgr.entries.length}</span>
             <span class="asset-view-toggle" role="group" aria-label="Library view mode">
@@ -1802,14 +1802,14 @@ export class EditorUI {
         </div>
 
         <div class="asset-search-wrap">
-          <input type="text" id="as-search" placeholder="Search GLBs (multi-word, e.g. stone wall) · /" value="${escapeHtml(this.assetSearch)}" />
+          <input type="text" id="as-search" placeholder="Search 3D models (GLB/FBX/OBJ, e.g. stone wall) · /" value="${escapeHtml(this.assetSearch)}" />
           ${this.assetSearch.length > 0 ? `<button type="button" class="asset-search-clear" id="as-search-clear" title="Clear search (Esc)">×</button>` : ''}
         </div>
 
         <div class="asset-list ${this.assetViewMode === 'grid' ? 'grid-view' : ''} ${this.assetTransformCollapsed ? 'expanded' : ''}">
           ${
             visibleSlice.length === 0
-              ? `<div class="hint-box">No matching GLB models.${hasActiveFilters ? ' Try clearing filters or search.' : ' Add a folder with .glb files.'}</div>`
+              ? `<div class="hint-box">No matching 3D models.${hasActiveFilters ? ' Try clearing filters or search.' : ' Add a folder with .glb, .fbx, or .obj files.'}</div>`
               : visibleSlice
                   .map((entry) => {
                     const isWall = isWallDecorEntry(entry);
@@ -1838,7 +1838,7 @@ export class EditorUI {
                         <span class="asset-item-name">${escapeHtml(entry.name)}</span>
                         <span class="badge-row">
                           ${isWall ? `<span class="cat-badge wall" title="Wall-mounted decoration">WALL</span>` : ''}
-                          ${animKind !== 'none' ? `<span class="cat-badge anim" title="Embedded glTF animation">ANIM</span>` : ''}
+                          ${animKind !== 'none' ? `<span class="cat-badge anim" title="Embedded 3D animation">ANIM</span>` : ''}
                           <span class="cat-badge">${escapeHtml(entry.category)}</span>
                         </span>
                       </div>
