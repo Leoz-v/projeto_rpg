@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { z } from 'zod';
 import { App } from './App';
 import './styles.css';
+
+// Evita a sondagem `new Function("")` do JIT do Zod v4 sob a CSP restritiva do Electron.
+z.config({ jitless: true });
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento #root não encontrado');
