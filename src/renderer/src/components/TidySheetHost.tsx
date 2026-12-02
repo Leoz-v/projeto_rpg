@@ -1,0 +1,303 @@
+import { useMemo } from 'react';
+import type { DerivedSheet, InventoryLine } from 'rules-engine';
+import 'tidy5e-sheet/styles.css';
+import {
+  TidyCharacterSheet,
+  TidyNpcSheet,
+  type RollState as TidyRollState,
+  type SessionToken as TidySessionToken,
+  type TableView as TidyTableView,
+  type TidyHostSlots,
+} from 'tidy5e-sheet';
+import type { CharacterSheetView, TableView } from '../../../shared/ipc';
+import type { SessionCharacter, Token } from '../../../shared/protocol';
+import { AbilityScoresEditor } from './AbilityScoresEditor';
+import { Adjustments } from './Adjustments';
+import { BuildPanel } from './BuildPanel';
+import { CastSpellForm } from './Casting';
+import { ConcentrationControl } from './Concentration';
+import { ConditionsControl } from './Conditions';
+import { DeathSavesPanel } from './DeathSaves';
+import { FeatureUses } from './FeatureUses';
+import { HeldInspiration } from './Inspiration';
+import { Inventory } from './Inventory';
+import { ItemChargesControl } from './ItemCharges';
+import { ItemUseForm } from './ItemUse';
+import { ResourcesControl } from './Resources';
+import { HitDiceControl } from './Rest';
+import { SaveEffectForm } from './SaveEffect';
+import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
+import { SpellSlotsControl } from './SpellSlots';
+
+/**
+ * Conecta `TidyCharacterSheet` (do pacote `tidy5e-sheet`) aos painéis nativos
+ * e ao `useRoller` do `projeto_rpg`, sem duplicar código do Tidy neste repositório.
+ */
+export function TidyCharacterSheetHost({
+  view,
+  characterId,
+  floating = false,
+  onClose,
+}: {
+  view: TableView;
+  characterId: string;
+  floating?: boolean;
+  onClose: () => void;
+}) {
+  const rolls = useRoller(characterId);
+
+  const rollState = useMemo<TidyRollState>(
+    () => ({
+      roller: {
+        roll: (target) => {
+          rolls.roller.roll(target);
+        },
+        attack: (attack) => {
+          rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
+        },
+        damage: (instanceId, critical) => {
+          rolls.roller.damage(instanceId, critical);
+        },
+      },
+      error: rolls.error,
+    }),
+    [rolls],
+  );
+
+  const slots = useMemo<TidyHostSlots>(() => {
+    const record = view.state.characters[characterId];
+    return {
+      abilityScoresEditor: ({ isGm, onDone }) =>
+        record ? (
+          <AbilityScoresEditor
+            key={record.baseScores?.method ?? 'none'}
+            character={record}
+            isGm={isGm}
+            onDone={onDone}
+          />
+        ) : null,
+
+      rollToolbar: ({ ctx, targets }) => {
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <RollToolbar
+            state={rolls}
+            hasVersatile={sheet.attacks.some((a) => a.versatileDice !== undefined)}
+            targets={[...targets]}
+            riders={choiceRiders(sheet)}
+            damageTypes={[...new Set(sheet.attacks.flatMap((a) => a.damageTypes ?? []))]}
+            masterySwap={sheet.masterySwap}
+          />
+        );
+      },
+
+      deathSavesPanel: ({ ctx, currentHp, inCombat }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        return (
+          <DeathSavesPanel
+            characterId={character.id}
+            state={character.deathSaves}
+            currentHp={currentHp}
+            canRoll={ctx.roller !== undefined}
+            inCombat={inCombat}
+            isGm={ctx.isGm}
+            onRoll={() => {
+              rolls.roller.roll({ kind: 'death_save' });
+            }}
+          />
+        );
+      },
+
+      hitDiceControl: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <HitDiceControl
+            character={character}
+            hitDice={sheet.hitDice}
+            state={view.state}
+            canEdit={ctx.canEdit}
+          />
+        );
+      },
+
+      resourcesControl: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <ResourcesControl
+            character={character}
+            resources={sheet.resources}
+            canEdit={ctx.canEdit}
+          />
+        );
+      },
+
+      heldInspiration: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        return <HeldInspiration character={character} canEdit={ctx.canEdit} />;
+      },
+
+      featureUses: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return <FeatureUses character={character} sheet={sheet} state={view.state} />;
+      },
+
+      saveEffectForm: ({ ctx, targets }) => {
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <SaveEffectForm
+            title="Magia ou efeito com salvaguarda"
+            defaultDc={sheet.spellcasting.classes[0]?.saveDc.total}
+            targets={[...targets]}
+          />
+        );
+      },
+
+      inventoryDrawer: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <Inventory
+            character={character}
+            sheet={sheet}
+            state={view.state}
+            canEdit={ctx.canEdit}
+          />
+        );
+      },
+
+      itemChargesControl: ({ ctx, line }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const typedLine = line as unknown as InventoryLine;
+        return typedLine.charges ? (
+          <ItemChargesControl
+            character={character}
+            line={typedLine}
+            charges={typedLine.charges}
+          />
+        ) : null;
+      },
+
+      itemUseForm: ({ ctx, line, onDone }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const typedLine = line as unknown as InventoryLine;
+        return typedLine.use ? (
+          <ItemUseForm
+            character={character}
+            line={typedLine}
+            use={typedLine.use}
+            state={view.state}
+            onDone={onDone}
+          />
+        ) : null;
+      },
+
+      concentrationControl: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        const { names } = ctx.sheetView;
+        return (
+          <ConcentrationControl
+            characterId={character.id}
+            current={character.concentration}
+            spells={sheet.spellcasting.concentration.map((id) => ({
+              id,
+              name: names[id] ?? id,
+            }))}
+            canEdit={ctx.canEdit}
+          />
+        );
+      },
+
+      spellSlotsControl: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <SpellSlotsControl
+            character={character}
+            spellcasting={sheet.spellcasting}
+            canEdit={ctx.canEdit}
+            conversion={sheet.slotConversion}
+            resources={sheet.resources}
+          />
+        );
+      },
+
+      castSpellForm: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return <CastSpellForm character={character} sheet={sheet} names={ctx.sheetView.names} />;
+      },
+
+      buildPanel: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheetView = ctx.sheetView as unknown as CharacterSheetView;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return (
+          <BuildPanel
+            record={character}
+            view={sheetView}
+            sheet={sheet}
+            onDetail={(title, text) => {
+              ctx.setDetail({ title, text });
+            }}
+          />
+        );
+      },
+
+      conditionsControl: ({ ctx, combatants }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        return (
+          <ConditionsControl
+            target={{ characterId: character.id }}
+            state={character.conditions}
+            canEdit={ctx.canEdit}
+            combatants={[...combatants]}
+          />
+        );
+      },
+
+      adjustments: ({ ctx }) => {
+        const character = ctx.character as unknown as SessionCharacter;
+        return <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} />;
+      },
+    };
+  }, [characterId, rolls, view.state]);
+
+  return (
+    <TidyCharacterSheet
+      view={view as unknown as TidyTableView}
+      characterId={characterId}
+      floating={floating}
+      onClose={onClose}
+      slots={slots}
+      rollState={rollState}
+    />
+  );
+}
+
+/**
+ * Conecta `TidyNpcSheet` (do pacote `tidy5e-sheet`) aos tokens de monstros do `projeto_rpg`.
+ */
+export function TidyNpcSheetHost({
+  token,
+  isGm,
+  floating = false,
+  onClose,
+}: {
+  token: Token;
+  isGm: boolean;
+  floating?: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <TidyNpcSheet
+      token={token as unknown as TidySessionToken}
+      isGm={isGm}
+      floating={floating}
+      onClose={onClose}
+    />
+  );
+}

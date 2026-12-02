@@ -25,6 +25,7 @@
     "@pixi/3d": "^0.1.0",
     "electron-updater": "^6.8.11",
     "pixi.js": "^8.23.0",
+    "tidy5e-sheet": "link:../tidy-5e-sheets",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },

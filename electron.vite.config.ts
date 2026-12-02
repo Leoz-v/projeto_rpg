@@ -16,8 +16,17 @@ export default defineConfig({
     },
   },
   renderer: {
+    server: {
+      fs: {
+        allow: [
+          resolve(import.meta.dirname),
+          resolve(import.meta.dirname, '../tidy-5e-sheets'),
+        ],
+      },
+    },
     resolve: {
       alias: { '@renderer': resolve(import.meta.dirname, 'src/renderer/src') },
+      dedupe: ['react', 'react-dom'],
     },
     plugins: [react()],
   },

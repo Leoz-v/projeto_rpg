@@ -20,6 +20,9 @@ importers:
       pixi.js:
         specifier: ^8.23.0
         version: 8.23.0
+      tidy5e-sheet:
+        specifier: link:../tidy-5e-sheets
+        version: link:../tidy-5e-sheets
       ws:
         specifier: ^8.23.0
         version: 8.23.0

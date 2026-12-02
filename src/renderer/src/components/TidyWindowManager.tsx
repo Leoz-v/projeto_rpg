@@ -1,0 +1,327 @@
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
+import { TidyWorldSettingsDialog } from 'tidy5e-sheet';
+import type { TableView } from '../../../shared/ipc';
+import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
+
+export type TidyWindowSpec =
+  | { id: string; kind: 'character'; characterId: string }
+  | { id: string; kind: 'npc'; tokenId: string }
+  | { id: string; kind: 'world-settings' };
+
+interface ManagedWindow {
+  spec: TidyWindowSpec;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zIndex: number;
+  minimized: boolean;
+}
+
+const DEFAULT_WIDTH = 920;
+const DEFAULT_HEIGHT = 760;
+
+/**
+ * Gerenciador multi-janelas flutuantes para fichas Tidy 5e no `projeto_rpg`.
+ * Permite abrir múltiplas fichas (PCs, PdMs/Monstros e Configurações Tidy 5e)
+ * simultaneamente sobre o mapa, com arraste, redimensionamento, minimização e foco por z-index.
+ */
+export function useTidyWindowManager() {
+  const [windows, setWindows] = useState<ManagedWindow[]>([]);
+  const nextZRef = useRef(70);
+
+  const openWindow = useCallback((spec: TidyWindowSpec) => {
+    setWindows((prev) => {
+      const existing = prev.find((w) => w.spec.id === spec.id);
+      const z = ++nextZRef.current;
+      if (existing) {
+        return prev.map((w) =>
+          w.spec.id === spec.id ? { ...w, zIndex: z, minimized: false } : w,
+        );
+      }
+      const offset = (prev.length % 6) * 28;
+      const maxX = Math.max(24, window.innerWidth - DEFAULT_WIDTH - 24);
+      const maxY = Math.max(48, window.innerHeight - DEFAULT_HEIGHT - 24);
+      const x = Math.min(maxX, 72 + offset);
+      const y = Math.min(maxY, 56 + offset);
+      return [
+        ...prev,
+        {
+          spec,
+          x,
+          y,
+          width: Math.min(DEFAULT_WIDTH, Math.max(680, window.innerWidth - 48)),
+          height: Math.min(DEFAULT_HEIGHT, Math.max(520, window.innerHeight - 80)),
+          zIndex: z,
+          minimized: false,
+        },
+      ];
+    });
+  }, []);
+
+  const closeWindow = useCallback((id: string) => {
+    setWindows((prev) => prev.filter((w) => w.spec.id !== id));
+  }, []);
+
+  const focusWindow = useCallback((id: string) => {
+    setWindows((prev) => {
+      const z = ++nextZRef.current;
+      return prev.map((w) => (w.spec.id === id ? { ...w, zIndex: z } : w));
+    });
+  }, []);
+
+  const moveWindow = useCallback((id: string, x: number, y: number) => {
+    setWindows((prev) => prev.map((w) => (w.spec.id === id ? { ...w, x, y } : w)));
+  }, []);
+
+  const toggleMinimize = useCallback((id: string) => {
+    setWindows((prev) =>
+      prev.map((w) => (w.spec.id === id ? { ...w, minimized: !w.minimized } : w)),
+    );
+  }, []);
+
+  const openCharacter = useCallback(
+    (characterId: string) => {
+      openWindow({ id: `char:${characterId}`, kind: 'character', characterId });
+    },
+    [openWindow],
+  );
+
+  const openNpc = useCallback(
+    (tokenId: string) => {
+      openWindow({ id: `npc:${tokenId}`, kind: 'npc', tokenId });
+    },
+    [openWindow],
+  );
+
+  const openWorldSettings = useCallback(() => {
+    openWindow({ id: 'tidy:world-settings', kind: 'world-settings' });
+  }, [openWindow]);
+
+  return {
+    windows,
+    openCharacter,
+    openNpc,
+    openWorldSettings,
+    closeWindow,
+    focusWindow,
+    moveWindow,
+    toggleMinimize,
+  };
+}
+
+function FloatingFrame({
+  win,
+  label,
+  onFocus,
+  onMove,
+  onToggleMinimize,
+  onClose,
+  children,
+}: {
+  win: ManagedWindow;
+  label: string;
+  onFocus: () => void;
+  onMove: (x: number, y: number) => void;
+  onToggleMinimize: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+
+  const onPointerDownBar = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    onFocus();
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: win.x, origY: win.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMoveBar = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    const nextX = Math.max(-win.width + 180, Math.min(window.innerWidth - 180, dragRef.current.origX + dx));
+    const nextY = Math.max(0, Math.min(window.innerHeight - 40, dragRef.current.origY + dy));
+    onMove(nextX, nextY);
+  };
+
+  const onPointerUpBar = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (dragRef.current) {
+      dragRef.current = null;
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        left: `${win.x}px`,
+        top: `${win.y}px`,
+        width: win.minimized ? '20rem' : `${win.width}px`,
+        height: win.minimized ? 'auto' : `${win.height}px`,
+        zIndex: win.zIndex,
+        display: 'flex',
+        flexDirection: 'column',
+        resize: win.minimized ? 'none' : 'both',
+        overflow: 'hidden',
+        borderRadius: '7px',
+        boxShadow: '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
+      }}
+      onPointerDown={onFocus}
+    >
+      {/* Draggable Floating Window Chrome */}
+      <div
+        onPointerDown={onPointerDownBar}
+        onPointerMove={onPointerMoveBar}
+        onPointerUp={onPointerUpBar}
+        onDoubleClick={onToggleMinimize}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.5rem',
+          padding: '0.2rem 0.55rem',
+          background: '#111318',
+          borderBottom: '1px solid rgba(159, 146, 117, 0.3)',
+          color: '#d8ccb0',
+          fontSize: '0.72rem',
+          cursor: 'grab',
+          userSelect: 'none',
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          ⋮⋮ {label}
+        </span>
+        <div style={{ display: 'flex', gap: '0.25rem' }}>
+          <button
+            type="button"
+            title={win.minimized ? 'Restaurar janela' : 'Minimizar janela'}
+            aria-label={win.minimized ? 'Restaurar janela' : 'Minimizar janela'}
+            onClick={onToggleMinimize}
+            style={{
+              background: 'transparent',
+              color: 'inherit',
+              padding: '0.1rem 0.35rem',
+              borderRadius: '3px',
+              fontSize: '0.72rem',
+            }}
+          >
+            {win.minimized ? '▢' : '—'}
+          </button>
+          <button
+            type="button"
+            title="Fechar janela"
+            aria-label="Fechar janela"
+            onClick={onClose}
+            style={{
+              background: 'transparent',
+              color: 'inherit',
+              padding: '0.1rem 0.35rem',
+              borderRadius: '3px',
+              fontSize: '0.72rem',
+            }}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      {!win.minimized && (
+        <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TidyWindowLayer({
+  view,
+  manager,
+}: {
+  view: TableView;
+  manager: ReturnType<typeof useTidyWindowManager>;
+}) {
+  return (
+    <>
+      {manager.windows.map((win) => {
+        if (win.spec.kind === 'world-settings') {
+          return (
+            <TidyWorldSettingsDialog
+              key={win.spec.id}
+              onClose={() => {
+                manager.closeWindow(win.spec.id);
+              }}
+            />
+          );
+        }
+
+        if (win.spec.kind === 'character') {
+          const character = view.state.characters[win.spec.characterId];
+          if (!character) return null;
+          return (
+            <FloatingFrame
+              key={win.spec.id}
+              win={win}
+              label={character.name}
+              onFocus={() => {
+                manager.focusWindow(win.spec.id);
+              }}
+              onMove={(x, y) => {
+                manager.moveWindow(win.spec.id, x, y);
+              }}
+              onToggleMinimize={() => {
+                manager.toggleMinimize(win.spec.id);
+              }}
+              onClose={() => {
+                manager.closeWindow(win.spec.id);
+              }}
+            >
+              <TidyCharacterSheetHost
+                view={view}
+                characterId={win.spec.characterId}
+                floating
+                onClose={() => {
+                  manager.closeWindow(win.spec.id);
+                }}
+              />
+            </FloatingFrame>
+          );
+        }
+
+        const token = view.state.tokens[win.spec.tokenId];
+        if (!token) return null;
+        return (
+          <FloatingFrame
+            key={win.spec.id}
+            win={win}
+            label={token.name}
+            onFocus={() => {
+              manager.focusWindow(win.spec.id);
+            }}
+            onMove={(x, y) => {
+              manager.moveWindow(win.spec.id, x, y);
+            }}
+            onToggleMinimize={() => {
+              manager.toggleMinimize(win.spec.id);
+            }}
+            onClose={() => {
+              manager.closeWindow(win.spec.id);
+            }}
+          >
+            <TidyNpcSheetHost
+              token={token}
+              isGm={view.info.role === 'gm'}
+              floating
+              onClose={() => {
+                manager.closeWindow(win.spec.id);
+              }}
+            />
+          </FloatingFrame>
+        );
+      })}
+    </>
+  );
+}
