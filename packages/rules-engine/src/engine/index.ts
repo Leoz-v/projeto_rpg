@@ -146,3 +146,4 @@ export {
   type VisionProfile,
 } from './vision';
 export { areaCells, type AreaTemplate, cellInArea, CONE_HALF_ANGLE, footprintCells, footprintInArea, type GridPoint, placeArea } from './areas';
+export { checkMetamagic, durationMinutes, METAMAGIC_AFTER_ROLL, type MetamagicContext, type MetamagicRequest, type MetamagicResult, TRANSMUTABLE_DAMAGE, transmuteParts } from './metamagic';

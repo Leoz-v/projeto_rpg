@@ -915,6 +915,9 @@ export function rollSaves(
     pending?: Pick<PendingSave, 'impose' | 'spell' | 'item'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
+    /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */
+    careful?: ReadonlySet<string>;
+    heightened?: string | undefined;
   },
 ): { ops: PatchOp[]; failed: Token[]; succeeded: Token[]; entryId: string; consumed: Set<string> } {
   const { actorName, effect, targets, against } = options;
@@ -939,10 +942,16 @@ export function rollSaves(
     const staggering = combat?.effects.find((e) => e.kind === 'staggering' && e.targetTokenId === target.id && !consumed.has(e.id));
     if (staggering) consumed.add(staggering.id);
     const sheetSave = saveOf(ctx, target, effect.ability, against, options.declared);
-    const staggered = staggering ? [...sheetSave.disadvantage, `Staggering Blow (${ctx.current.tokens[staggering.sourceTokenId]?.name ?? 'Token removido'})`] : sheetSave.disadvantage;
-    const save = staggering ? { ...sheetSave, input: { ...sheetSave.input, mode: d20Mode(sheetSave.advantage.length > 0, true) }, disadvantage: staggered } : sheetSave;
-    const skipped = options.skipDamage?.(target) === true;
-    const result = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, ctx.deps.rng);
+    const forced = [
+      ...(staggering ? [`Staggering Blow (${ctx.current.tokens[staggering.sourceTokenId]?.name ?? 'Token removido'})`] : []),
+      ...(options.heightened === target.id ? ['Heightened Spell'] : []),
+    ];
+    const save = forced.length > 0 ? { ...sheetSave, input: { ...sheetSave.input, mode: d20Mode(sheetSave.advantage.length > 0, true) }, disadvantage: [...sheetSave.disadvantage, ...forced] } : sheetSave;
+    const careful = options.careful?.has(target.id) === true;
+    const skipped = careful || options.skipDamage?.(target) === true;
+    const resolved = resolveSave({ d20: save.input, dc: effect.dc, damage: skipped ? [] : rolled, onSuccess: effect.onSuccess, defenses: save.defenses, evasion: save.evasion }, ctx.deps.rng);
+    // Careful Spell: passa sozinho, sem o dano.
+    const result = careful ? { ...resolved, success: true } : resolved;
     if (result.success) succeeded.push(target);
     // Com Resistência Lendária, as consequências da falha esperam o mestre (nota 0069);
     // com um dado de inspiração à mão, o dono do personagem (nota 0080).
@@ -1004,7 +1013,12 @@ export function rollSaves(
       success: result.success,
       advantage: save.advantage,
       disadvantage: save.disadvantage,
-      notes: [...d20StepNotes(result.roll.steps), ...conditionNotes, ...(skipped && rolled.length > 0 ? ['Sem o dano (tipo de criatura)'] : [])].slice(0, 50),
+      notes: [
+        ...(careful ? ['Careful Spell: sucesso automático, sem dano'] : []),
+        ...d20StepNotes(result.roll.steps),
+        ...conditionNotes,
+        ...(skipped && !careful && rolled.length > 0 ? ['Sem o dano (tipo de criatura)'] : []),
+      ].slice(0, 50),
       reminders: save.reminders.slice(0, 50),
       ...(damage ? { damage } : {}),
     };

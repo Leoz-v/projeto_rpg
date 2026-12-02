@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SizeSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS } from './constants';
@@ -342,6 +342,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual')]),
       /** Atributo de conjuração, se a magia vem de mais de uma fonte (sem isso, o de maior CD). */
       ability: AbilitySchema.optional(),
+      /** Metamagic (nota 0109): as opções, sem repetir, e o tipo novo do Transmuted Spell. */
+      metamagic: z
+        .strictObject({ options: z.array(MetamagicOptionSchema).min(1).max(2), damageType: DamageTypeSchema.optional() })
+        .optional(),
     }),
   }),
   z.strictObject({
@@ -366,6 +370,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       disadvantage: z.boolean().optional(),
       /** O gabarito de onde vieram os alvos (nota 0099): sai depois, se a magia é instantânea. */
       templateId: UuidSchema.optional(),
+      /** Salvaguarda com o Careful Spell (nota 0109): os alvos que passam sozinhos, sem dano. */
+      careful: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
+      /** Salvaguarda com o Heightened Spell: o alvo com Desvantagem. */
+      heightened: UuidSchema.optional(),
     }),
   }),
   /**
@@ -389,6 +397,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('resource.restore'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, amount: z.int().min(1).max(100).optional() }) }),
   z.strictObject({ kind: z.literal('spell_slot.spend'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.restore'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
+  /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
+  z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
+  z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
   z.strictObject({ kind: z.literal('rest.start'), data: z.strictObject({ kind: z.enum(['short', 'long']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine((ids) => new Set(ids).size === ids.length, { message: 'personagem repetido' }) }) }),
   z.strictObject({ kind: z.literal('rest.finish'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),

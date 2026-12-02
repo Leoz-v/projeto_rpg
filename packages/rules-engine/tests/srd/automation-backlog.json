@@ -149,69 +149,21 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:sorcerer/arcane_apotheosis": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/careful_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/distant_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
     "feature:class:sorcerer/empowered_spell": {
       "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/extended_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/font_of_magic#use": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/heightened_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
+      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
     },
     "feature:class:sorcerer/metamagic": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:sorcerer/quickened_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
     "feature:class:sorcerer/seeking_spell": {
       "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/sorcerous_restoration#use": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/sorcery_incarnate": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
+      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
     },
     "feature:class:sorcerer/spellcasting": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:sorcerer/subtle_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/transmuted_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
-    },
-    "feature:class:sorcerer/twinned_spell": {
-      "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
     },
     "feature:class:warlock/agonizing_blast": {
       "category": "structural",
@@ -411,7 +363,7 @@
     },
     "feature:subclass:evoker/overchannel": {
       "category": "features",
-      "reason": "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos."
+      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
     },
     "feature:subclass:evoker/sculpt_spells": {
       "category": "features",

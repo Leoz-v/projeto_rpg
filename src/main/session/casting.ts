@@ -1,6 +1,6 @@
-import { addFlat, applyDamage, applySpellBoosts, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith } from 'rules-engine';
+import { addFlat, applyDamage, applySpellBoosts, checkMetamagic, creatureD20, monsterSpells, type SheetD20, availableSpellSlots, availableUses, type DamageType, damageNotes, resolveAttack, resolveSpellParts, rollActionDamage, spellAttackD20, spellDamageWith, transmuteParts } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
-import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SpellEffectPart, type SpellLink, type Token } from '../../shared/protocol';
+import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll } from './monster-traits';
@@ -64,18 +64,29 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     if (slotLevel > castable.level) notes.push(`Conjurada em círculo maior (${slotLevel}º)`);
     castLevel = slotLevel;
   }
+  // Metamagic (nota 0109): confere as opções, gasta os pontos e muda as partes.
+  const meta = data.metamagic ? castMetamagic(ctx, character, sheet, spell, data.metamagic, castLevel, ops) : undefined;
+  if (meta) {
+    ops = meta.ops;
+    notes.push(...meta.notes);
+  }
+  const partsLevel = castLevel + (meta?.levelBonus ?? 0);
   // Magia estruturada: as partes com os dados no círculo usado e no nível do personagem (truques),
   // com os reforços das características (Agonizing Blast, Disciple of Life; nota 0103).
-  const boosted = applySpellBoosts(spell, resolveSpellParts(spell, { slotLevel: castLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier }), sheet.spellBoosts, {
+  const boosted = applySpellBoosts(spell, resolveSpellParts(spell, { slotLevel: partsLevel, characterLevel: sheet.level, modifier: sheet.abilities[caster.ability].modifier }), sheet.spellBoosts, {
     classIds: spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId),
-    slotLevel: typeof using === 'object' ? castLevel : undefined,
+    slotLevel: typeof using === 'object' ? partsLevel : undefined,
   });
-  const parts = boosted.parts;
+  const parts = meta?.transmute !== undefined ? transmuteParts(boosted.parts, meta.transmute) : boosted.parts;
   notes.push(...boosted.notes.map((n) => n.slice(0, 200)));
 
   // Concentração: a magia nova substitui a anterior; a mesma magia de novo mantém.
   if (castable.concentration && character.concentration?.spellId !== spell.id) {
     ops.push(...concentrate(ctx, playerId, role, character.id, spell.id));
+  }
+  // Extended Spell: Vantagem nas salvaguardas para manter esta Concentração.
+  if (castable.concentration && meta?.extendedConcentration) {
+    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId: spell.id, name: spell.name.slice(0, 100), advantage: true } });
   }
   // Conjurar uma magia que não seja truque interrompe o descanso (SRD 5.2.1, "Short Rest").
   if (castable.level > 0) ops.push(...ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale'));
@@ -94,7 +105,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       duration: spell.duration.slice(0, 100),
       concentration: castable.concentration,
       description: spell.description.slice(0, 6000),
-      notes,
+      notes: notes.slice(0, 50),
+      ...(data.metamagic ? { metamagic: data.metamagic.options } : {}),
       ...(parts.length > 0
         ? {
             effect: {
@@ -110,6 +122,64 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+}
+
+/** A opção sem custo do turno (Arcane Apotheosis), anotada com os usos do turno no combate. */
+const FREE_METAMAGIC = 'metamagic_free';
+
+/**
+ * A Metamagic de uma conjuração (nota 0109): o motor confere as opções; o Host
+ * gasta os pontos (somando ao que a conjuração já gastou) e anota a opção sem
+ * custo no turno. No combate, ela só vale no turno de quem conjura.
+ */
+function castMetamagic(
+  ctx: SessionContext,
+  character: SessionCharacter,
+  sheet: ReturnType<SessionContext['sheetOf']>['sheet'],
+  spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>,
+  request: NonNullable<IntentData<'spell.cast'>['metamagic']>,
+  castLevel: number,
+  before: PatchOp[],
+): { ops: PatchOp[]; notes: string[]; levelBonus: number; transmute?: DamageType | undefined; extendedConcentration: boolean } {
+  // Os usos já gastos nesta conjuração (o uso gratuito da magia) entram na conta.
+  const pathOf = toPointer('characters', character.id, 'resourcesSpent');
+  const lastSpent = before.findLast((op) => op.path === pathOf);
+  const spentNow = (lastSpent && 'value' in lastSpent ? lastSpent.value : character.resourcesSpent) as SessionCharacter['resourcesSpent'];
+  const combat = ctx.current.combat;
+  const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
+  const inCombat = combat?.combatants.some((c) => ctx.current.tokens[c.tokenId]?.characterId === character.id) === true;
+  const myTurn = turnTokenId !== undefined && ctx.current.tokens[turnTokenId]?.characterId === character.id;
+  const usedFree = combat?.usedRiders?.some((u) => u.characterId === character.id && u.riderId === FREE_METAMAGIC && u.round === combat.round && u.turnTokenId === turnTokenId) === true;
+  const checked = checkMetamagic(spell, request, {
+    known: sheet.metamagic,
+    activeFeatures: new Set(character.adjustments.flatMap((a) => (a.feature ? [a.feature.id] : []))),
+    freeAvailable: !inCombat || (myTurn && !usedFree),
+    castLevel,
+    available: (id) => {
+      const resource = sheet.resources.find((r) => r.id === id);
+      return resource ? availableUses(resource.max, spentNow, id) : 0;
+    },
+  });
+  if (!checked.ok) throw violation(checked.error);
+  const notes = [...checked.notes];
+  const ops = [...before];
+  if (checked.costs.length > 0) {
+    const next: Record<string, number> = { ...spentNow };
+    for (const cost of checked.costs) {
+      const resource = sheet.resources.find((r) => r.id === cost.resourceId);
+      const used = Math.min(next[cost.resourceId] ?? 0, resource?.max ?? 0) + cost.amount;
+      next[cost.resourceId] = used;
+      if (resource) notes.push(`${resource.name}: ${resource.max - used}/${resource.max}`);
+    }
+    ops.push({ op: 'replace', path: pathOf, value: next });
+  }
+  if (checked.freeUsed) {
+    if (combat && inCombat && turnTokenId !== undefined) {
+      const current = (combat.usedRiders ?? []).filter((u) => u.round === combat.round && u.turnTokenId === turnTokenId);
+      ops.push(ctx.replaceCombat({ ...combat, usedRiders: [...current, { characterId: character.id, riderId: FREE_METAMAGIC, round: combat.round, turnTokenId }] }));
+    } else notes.push('Fora do combate: confira a opção sem custo, uma por turno');
+  }
+  return { ops, notes, levelBonus: checked.levelBonus, transmute: checked.transmute, extendedConcentration: checked.extendedConcentration };
 }
 
 /** Conjura uma magia do bloco de um monstro (nota 0067): gasta o uso por dia e publica a magia, com a CD e o bônus do bloco. */
@@ -265,6 +335,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
   if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon)) throw violation('Esta parte não age numa arma');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
+  const metamagic = metamagicTargets(ctx, entry, part, data, targets);
   const spellOf: SpellOf = { entryId: entry.id, part: data.part };
   const label = partLabel(entry, part);
   const { link } = user;
@@ -311,6 +382,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
       spellOf,
       declared,
       pending: { spell: { ...spellOf, ...(data.option !== undefined ? { option: data.option } : {}), ...(data.condition !== undefined ? { condition: data.condition } : {}) } },
+      ...metamagic,
     });
     if (saves.failed.length === 0) return saves.ops;
     const failure = { part, option, conditions, user, label, spellOf };
@@ -319,6 +391,42 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
   if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets, bonusOnce: part.bonusOnce });
   return spellAttacks(ctx, playerId, { user, entry: { ...entry, effect }, part, label, spellOf, damage, targets, declared, link });
+}
+
+/**
+ * Careful e Heightened Spell numa salvaguarda (nota 0109): só se a magia foi
+ * conjurada com a opção. Careful: até o modificador de CAR de quem conjurou
+ * (mínimo 1) entre os alvos; Heightened: um dos alvos.
+ */
+function metamagicTargets(
+  ctx: SessionContext,
+  entry: CastEntry,
+  part: SpellEffectPart,
+  data: IntentData<'spell.effect'>,
+  targets: Token[],
+): { careful?: ReadonlySet<string>; heightened?: string } {
+  const { careful, heightened } = data;
+  if (careful === undefined && heightened === undefined) return {};
+  if (part.kind !== 'save') throw violation('Careful e Heightened Spell só valem numa salvaguarda');
+  const used = entry.metamagic ?? [];
+  const ids = new Set(targets.map((t) => t.id));
+  const result: { careful?: ReadonlySet<string>; heightened?: string } = {};
+  if (careful !== undefined) {
+    if (!used.includes('careful')) throw violation(`${entry.spellName} não foi conjurada com Careful Spell`);
+    if (new Set(careful).size !== careful.length) throw violation('Careful Spell: alvo repetido');
+    if (careful.some((id) => !ids.has(id))) throw violation('Careful Spell: escolha entre os alvos da salvaguarda');
+    const caster = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : undefined;
+    const sheet = caster ? ctx.deps.characterSheet(caster) : undefined;
+    const max = Math.max(1, sheet?.abilities.cha.modifier ?? 1);
+    if (careful.length > max) throw violation(`Careful Spell: até ${max} criatura(s)`);
+    result.careful = new Set(careful);
+  }
+  if (heightened !== undefined) {
+    if (!used.includes('heightened')) throw violation(`${entry.spellName} não foi conjurada com Heightened Spell`);
+    if (!ids.has(heightened)) throw violation('Heightened Spell: escolha um dos alvos da salvaguarda');
+    result.heightened = heightened;
+  }
+  return result;
 }
 
 /** O que a falha numa parte de magia faz em quem falhou: efeitos (nota 0062) e condições (nota 0058). */

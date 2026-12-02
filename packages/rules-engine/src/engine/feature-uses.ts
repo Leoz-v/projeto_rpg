@@ -1,5 +1,5 @@
 import type { Ability, Condition, CreatureType, DamageType, Size } from '../schemas/common';
-import type { BaseEffect, BonusValue, FeatureUse, FeatureUseExtension, FeatureUsePart } from '../schemas/effect';
+import type { BaseEffect, BonusValue, Effect, FeatureUse, FeatureUseExtension, FeatureUsePart } from '../schemas/effect';
 import type { Inventory } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
 import { effectiveConditions } from './conditions';
@@ -19,7 +19,8 @@ export type ResolvedFeaturePart =
   | PartOf<'pool_restore'>
   | PartOf<'restore'>
   | PartOf<'condition'>
-  | PartOf<'regain'>
+  /** Sem `amount`, todos os usos gastos. */
+  | { kind: 'regain'; resource: string; amount?: number | undefined }
   | PartOf<'extra_action'>
   | PartOf<'combat_effect'>
   | PartOf<'hit_die'>
@@ -50,7 +51,10 @@ export interface SheetFeatureUse {
   name: string;
   /** "Ação Bônus", "Ação de Magia". */
   action?: string | undefined;
-  cost?: { resourceId: string; amount: number } | undefined;
+  /** `fallback`: o custo quando os usos acabaram (Sorcery Incarnate; nota 0109). */
+  cost?: { resourceId: string; amount: number; fallback?: { resourceId: string; amount: number } | undefined } | undefined;
+  /** Só durante um descanso curto de quem usa (Sorcerous Restoration; nota 0109). */
+  during?: 'short_rest' | undefined;
   targets: 'self' | 'one' | 'many';
   /** Com `many`: quantos alvos no máximo (Abjure Foes); ausente, os da área. */
   maxTargets?: number | undefined;
@@ -143,18 +147,37 @@ export function resolveFeaturePart(part: FeatureUsePart, classId: string | undef
   }
   if (part.kind === 'inspire') return { kind: 'inspire', dice: atLevel(part.dice, numbers.scaleLevel(classId)) };
   if (part.kind === 'buff') return { ...part, effects: part.effects.map((e) => concreteEffect(e, classId, numbers)) };
+  if (part.kind === 'regain') {
+    const { amount } = part;
+    if (amount === undefined) return { kind: 'regain', resource: part.resource };
+    const value = typeof amount === 'object' && 'byLevel' in amount ? (amount.byLevel[Math.max(1, numbers.scaleLevel(classId)) - 1] ?? 0) : numbers.bonus(amount, classId);
+    return { kind: 'regain', resource: part.resource, amount: Math.max(0, value) };
+  }
   return part;
 }
 
-/** As características que o personagem pode usar; a de mesmo id que vem depois substitui, e as extensões somam partes. */
-export function resolveFeatureUses(uses: readonly Sourced<FeatureUse>[], extensions: readonly Sourced<FeatureUseExtension>[], numbers: FeatureNumbers): SheetFeatureUse[] {
+/**
+ * As características que o personagem pode usar; a de mesmo id que vem depois
+ * substitui, as extensões somam partes e `costs` dá o custo quando os usos
+ * acabam (o último vale).
+ */
+export function resolveFeatureUses(
+  uses: readonly Sourced<FeatureUse>[],
+  extensions: readonly Sourced<FeatureUseExtension>[],
+  numbers: FeatureNumbers,
+  costs: readonly Extract<Effect, { type: 'feature_use_cost' }>[] = [],
+): SheetFeatureUse[] {
   const found = new Map<string, SheetFeatureUse>();
   for (const { effect, classId, source } of uses) {
+    const fallback = costs.findLast((c) => c.use === effect.id);
     found.set(effect.id, {
       id: effect.id,
       name: effect.name,
       ...(effect.action !== undefined ? { action: effect.action } : {}),
-      ...(effect.cost ? { cost: { resourceId: effect.cost.resource, amount: effect.cost.amount } } : {}),
+      ...(effect.cost
+        ? { cost: { resourceId: effect.cost.resource, amount: effect.cost.amount, ...(fallback ? { fallback: { resourceId: fallback.resource, amount: fallback.amount } } : {}) } }
+        : {}),
+      ...(effect.during !== undefined ? { during: effect.during } : {}),
       targets: effect.targets,
       ...(effect.maxTargets !== undefined ? { maxTargets: Math.max(1, numbers.bonus(effect.maxTargets, classId)) } : {}),
       ...(effect.duration !== undefined ? { duration: effect.duration } : {}),
