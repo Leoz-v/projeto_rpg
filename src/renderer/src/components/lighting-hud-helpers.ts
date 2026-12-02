@@ -5,7 +5,17 @@ import type { AmbientLight, LightAttachment, NewMapLightSource } from '../../../
  * Tipos e auxiliares puros para os controles de iluminação, paredes/portas e visão na mesa (nota 0081).
  */
 
-export type WallTool = 'none' | 'wall' | 'door' | 'window' | 'terrain_wall' | 'erase';
+export type WallTool =
+  | 'none'
+  | 'wall'
+  | 'terrain_wall'
+  | 'invisible_wall'
+  | 'ethereal_wall'
+  | 'window'
+  | 'one_way'
+  | 'door'
+  | 'secret_door'
+  | 'erase';
 
 export const ENVIRONMENT_LABELS: Record<MapEnvironment, string> = {
   exterior: 'Exterior',
@@ -31,6 +41,92 @@ export const AMBIENT_OVERRIDE_LABELS: Record<'auto' | AmbientLight, string> = {
 export function snapWallCoord(cellCoord: number, maxCells: number): number {
   const snapped = Math.round(cellCoord * 2) / 2;
   return Math.max(0, Math.min(maxCells, snapped));
+}
+
+export type WallSnapKind = 'endpoint' | 'grid' | 'none';
+
+export interface SnappedWallPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly snapped: WallSnapKind;
+}
+
+export interface WallSnapOptions {
+  /** Segmentos existentes para atrair pontas e evitar frestas de luz/visão. */
+  readonly existingWalls?: readonly { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }[];
+  /** Desativa o ímã (ex.: segurando Shift) para posicionamento 100% livre. */
+  readonly disableMagnet?: boolean;
+  /** Raio de atração para pontas de paredes existentes, em células. */
+  readonly endpointRadius?: number;
+  /** Raio de atração para cantos, centros de aresta e centro de célula (`0.5`), em células. */
+  readonly gridRadius?: number;
+}
+
+const DEFAULT_ENDPOINT_MAGNET_RADIUS = 0.18;
+const DEFAULT_GRID_MAGNET_RADIUS = 0.12;
+
+function clampWallAxis(v: number, max: number): number {
+  const clamped = Math.max(0, Math.min(max, v));
+  return Math.round(clamped * 100) / 100;
+}
+
+/**
+ * Posicionamento livre de paredes com ímã opcional:
+ * 1. Atrai para pontas de paredes existentes dentro de `endpointRadius` (evita frestas de luz/visão).
+ * 2. Atrai para cantos, centros de aresta e centro da célula (grade `0.5`) dentro de `gridRadius`.
+ * 3. Fora dos raios (ou com `disableMagnet: true`), mantém a coordenada livre arredondada a `0.01` célula.
+ */
+export function snapWallPoint(
+  cellX: number,
+  cellY: number,
+  width: number,
+  height: number,
+  options?: WallSnapOptions,
+): SnappedWallPoint {
+  const freeX = clampWallAxis(cellX, width);
+  const freeY = clampWallAxis(cellY, height);
+  if (options?.disableMagnet) {
+    return { x: freeX, y: freeY, snapped: 'none' };
+  }
+
+  const endpointRadius = options?.endpointRadius ?? DEFAULT_ENDPOINT_MAGNET_RADIUS;
+  if (options?.existingWalls && endpointRadius > 0) {
+    let bestDist = endpointRadius;
+    let bestX: number | null = null;
+    let bestY: number | null = null;
+    for (const w of options.existingWalls) {
+      const d1 = Math.hypot(freeX - w.x1, freeY - w.y1);
+      if (d1 <= bestDist) {
+        bestDist = d1;
+        bestX = w.x1;
+        bestY = w.y1;
+      }
+      const d2 = Math.hypot(freeX - w.x2, freeY - w.y2);
+      if (d2 <= bestDist) {
+        bestDist = d2;
+        bestX = w.x2;
+        bestY = w.y2;
+      }
+    }
+    if (bestX !== null && bestY !== null) {
+      return {
+        x: Math.max(0, Math.min(width, bestX)),
+        y: Math.max(0, Math.min(height, bestY)),
+        snapped: 'endpoint',
+      };
+    }
+  }
+
+  const gridRadius = options?.gridRadius ?? DEFAULT_GRID_MAGNET_RADIUS;
+  if (gridRadius > 0) {
+    const gx = snapWallCoord(freeX, width);
+    const gy = snapWallCoord(freeY, height);
+    if (Math.hypot(freeX - gx, freeY - gy) <= gridRadius) {
+      return { x: gx, y: gy, snapped: 'grid' };
+    }
+  }
+
+  return { x: freeX, y: freeY, snapped: 'none' };
 }
 
 /** Constrói um `NewMapLightSource` a partir de uma predefinição SRD de equipamento ou magia. */

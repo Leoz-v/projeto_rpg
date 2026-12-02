@@ -16,10 +16,11 @@ import {
   type SessionState,
   type Token,
   type WallKind,
+  wallIsDoor,
   type WallSegment,
   WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
-import { snapWallCoord, type WallTool } from '../components/lighting-hud-helpers';
+import { snapWallPoint, type WallSnapKind, type WallTool } from '../components/lighting-hud-helpers';
 import {
   clampFogCell,
   fogSignature,
@@ -335,7 +336,18 @@ export class MapStage {
   private rulerPoints: GridCell[] = [];
   private fogBrush: { mapId: string; mode: FogMode; cells: Map<string, FogCell> } | undefined;
   private fogRect: { mapId: string; mode: FogMode; from: FogCell; to: FogCell } | undefined;
-  private wallDraft: { mapId: string; kind: WallKind; x1: number; y1: number; x2: number; y2: number } | undefined;
+  private wallDraft:
+    | {
+        mapId: string;
+        kind: WallKind;
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+        snap1: WallSnapKind;
+        snap2: WallSnapKind;
+      }
+    | undefined;
   private destroyed = false;
 
   private constructor(
@@ -1048,9 +1060,21 @@ export class MapStage {
         if (bestId !== null) this.events.onWallRemove?.(map.id, [bestId]);
         return;
       }
-      const x1 = snapWallCoord(cellX, map.width);
-      const y1 = snapWallCoord(cellY, map.height);
-      this.wallDraft = { mapId: map.id, kind: wallTool, x1, y1, x2: x1, y2: y1 };
+      const surfaceWalls = map.walls.filter((w) => w.layer === 'surface');
+      const start = snapWallPoint(cellX, cellY, map.width, map.height, {
+        existingWalls: surfaceWalls,
+        disableMagnet: e.shiftKey,
+      });
+      this.wallDraft = {
+        mapId: map.id,
+        kind: wallTool,
+        x1: start.x,
+        y1: start.y,
+        x2: start.x,
+        y2: start.y,
+        snap1: start.snapped,
+        snap2: start.snapped,
+      };
       this.drawWallPreview();
       return;
     }
@@ -1114,11 +1138,15 @@ export class MapStage {
       const map = this.scene.map;
       if (!map || map.id !== this.wallDraft.mapId) return;
       const world = screenToWorld(this.camera, e.global);
-      const x2 = snapWallCoord(world.x / WORLD_UNITS_PER_CELL, map.width);
-      const y2 = snapWallCoord(world.y / WORLD_UNITS_PER_CELL, map.height);
-      if (x2 !== this.wallDraft.x2 || y2 !== this.wallDraft.y2) {
-        this.wallDraft.x2 = x2;
-        this.wallDraft.y2 = y2;
+      const surfaceWalls = map.walls.filter((w) => w.layer === 'surface');
+      const end = snapWallPoint(world.x / WORLD_UNITS_PER_CELL, world.y / WORLD_UNITS_PER_CELL, map.width, map.height, {
+        existingWalls: surfaceWalls,
+        disableMagnet: e.shiftKey,
+      });
+      if (end.x !== this.wallDraft.x2 || end.y !== this.wallDraft.y2 || end.snapped !== this.wallDraft.snap2) {
+        this.wallDraft.x2 = end.x;
+        this.wallDraft.y2 = end.y;
+        this.wallDraft.snap2 = end.snapped;
         this.drawWallPreview();
       }
       return;
@@ -1234,7 +1262,7 @@ export class MapStage {
       const draft = this.wallDraft;
       this.wallDraft = undefined;
       this.fogPreviewLayer.clear();
-      if (Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) >= 0.25) {
+      if (Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) >= 0.1) {
         this.events.onWallAdd?.(draft.mapId, {
           x1: draft.x1,
           y1: draft.y1,
@@ -1399,19 +1427,69 @@ export class MapStage {
     g.stroke({ width: 6, color, alpha: 0.9 });
   }
 
+  private wallKindColor(kind: WallKind): number {
+    switch (kind) {
+      case 'door':
+        return 0xfb923c;
+      case 'secret_door':
+        return 0xeab308;
+      case 'window':
+        return 0x38bdf8;
+      case 'terrain_wall':
+        return 0xa3e635;
+      case 'invisible_wall':
+        return 0x22d3ee;
+      case 'ethereal_wall':
+        return 0xa855f7;
+      case 'one_way':
+        return 0xf472b6;
+      case 'wall':
+      default:
+        return 0xf59e0b;
+    }
+  }
+
+  private drawOneWayTick(g: Graphics, x1: number, y1: number, x2: number, y2: number, color: number): void {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-3) return;
+    // Normal do lado esquerdo (lado transparente de `wallBlocksFromPoint`): (dy/len, -dx/len).
+    const nx = dy / len;
+    const ny = -dx / len;
+    const mx = (x1 + x2) * 0.5;
+    const my = (y1 + y2) * 0.5;
+    const tipX = mx + nx * 18;
+    const tipY = my + ny * 18;
+    const ux = dx / len;
+    const uy = dy / len;
+    g.moveTo(mx, my).lineTo(tipX, tipY);
+    g.moveTo(tipX, tipY).lineTo(tipX - nx * 7 - ux * 6, tipY - ny * 7 - uy * 6);
+    g.moveTo(tipX, tipY).lineTo(tipX - nx * 7 + ux * 6, tipY - ny * 7 + uy * 6);
+    g.stroke({ width: 3.5, color, alpha: 0.92, cap: 'round' });
+  }
+
   private drawWallPreview(): void {
     const g = this.fogPreviewLayer.clear();
     if (!this.wallDraft) return;
-    const { kind, x1, y1, x2, y2 } = this.wallDraft;
-    const color =
-      kind === 'door' ? 0xfb923c : kind === 'window' ? 0x38bdf8 : kind === 'terrain_wall' ? 0xa3e635 : 0xf59e0b;
+    const { kind, x1, y1, x2, y2, snap1, snap2 } = this.wallDraft;
+    const color = this.wallKindColor(kind);
     const wx1 = x1 * WORLD_UNITS_PER_CELL;
     const wy1 = y1 * WORLD_UNITS_PER_CELL;
     const wx2 = x2 * WORLD_UNITS_PER_CELL;
     const wy2 = y2 * WORLD_UNITS_PER_CELL;
     g.circle(wx1, wy1, 10).fill({ color, alpha: 0.9 });
     g.circle(wx2, wy2, 10).fill({ color, alpha: 0.9 });
+    if (snap1 !== 'none') {
+      g.circle(wx1, wy1, 16).stroke({ width: 2.5, color: snap1 === 'endpoint' ? 0x34d399 : 0xf8fafc, alpha: 0.9 });
+    }
+    if (snap2 !== 'none') {
+      g.circle(wx2, wy2, 16).stroke({ width: 2.5, color: snap2 === 'endpoint' ? 0x34d399 : 0xf8fafc, alpha: 0.9 });
+    }
     g.moveTo(wx1, wy1).lineTo(wx2, wy2).stroke({ width: 8, color, alpha: 0.9, cap: 'round' });
+    if (kind === 'one_way') {
+      this.drawOneWayTick(g, wx1, wy1, wx2, wy2, color);
+    }
   }
 
   private isOverlayInteractive(): boolean {
@@ -1433,37 +1511,39 @@ export class MapStage {
         const wy1 = w.y1 * WORLD_UNITS_PER_CELL;
         const wx2 = w.x2 * WORLD_UNITS_PER_CELL;
         const wy2 = w.y2 * WORLD_UNITS_PER_CELL;
-        if (w.kind === 'door' && w.open) {
+        if (wallIsDoor(w) && w.open) {
           this.drawDashedLine(g, wx1, wy1, wx2, wy2, 0x34d399);
           continue;
         }
-        const color =
-          w.kind === 'door'
-            ? 0xfb923c
-            : w.kind === 'window'
-              ? 0x38bdf8
-              : w.kind === 'terrain_wall'
-                ? 0xa3e635
-                : 0xf59e0b;
-        g.moveTo(wx1, wy1).lineTo(wx2, wy2).stroke({ width: w.kind === 'terrain_wall' ? 4 : 6, color, alpha: 0.85 });
+        const color = this.wallKindColor(w.kind);
+        if (w.kind === 'invisible_wall' || w.kind === 'ethereal_wall' || w.kind === 'secret_door') {
+          this.drawDashedLine(g, wx1, wy1, wx2, wy2, color);
+          continue;
+        }
+        g.moveTo(wx1, wy1).lineTo(wx2, wy2).stroke({ width: w.kind === 'terrain_wall' ? 5 : 6, color, alpha: 0.85 });
+        if (w.kind === 'one_way') {
+          this.drawOneWayTick(g, wx1, wy1, wx2, wy2, color);
+        }
       }
       this.wallOverlayLayer.addChild(g);
     }
 
     for (const door of surfaceWalls) {
-      if (door.kind !== 'door') continue;
+      if (!wallIsDoor(door)) continue;
+      if (!isGm && (door.kind === 'secret_door' && !door.open)) continue;
       if (!isGm && !this.isDoorVisibleToPlayer(map, door)) continue;
       const mx = ((door.x1 + door.x2) * 0.5) * WORLD_UNITS_PER_CELL;
       const my = ((door.y1 + door.y2) * 0.5) * WORLD_UNITS_PER_CELL;
       const badge = new Container();
       badge.position.set(mx, my);
+      const isSecret = door.kind === 'secret_door';
       const bg = new Graphics()
         .roundRect(-13, -13, 26, 26, 6)
-        .fill({ color: door.open ? 0x123828 : door.locked ? 0x451a1a : 0x3f230d, alpha: 0.92 })
-        .stroke({ width: 2.5, color: door.open ? 0x34d399 : door.locked ? 0xf87171 : 0xfb923c });
+        .fill({ color: door.open ? 0x123828 : door.locked ? 0x451a1a : isSecret ? 0x422006 : 0x3f230d, alpha: 0.92 })
+        .stroke({ width: 2.5, color: door.open ? 0x34d399 : door.locked ? 0xf87171 : isSecret ? 0xeab308 : 0xfb923c });
       const symbol = new Text({
-        text: door.open ? '□' : door.locked ? '🔒' : '■',
-        style: { fill: 0xf8fafc, fontSize: 13, fontFamily: 'system-ui, sans-serif' },
+        text: door.open ? '□' : door.locked ? '🔒' : isSecret ? 'S' : '■',
+        style: { fill: 0xf8fafc, fontSize: 13, fontFamily: 'system-ui, sans-serif', fontWeight: isSecret ? '700' : '400' },
         resolution: 2,
       });
       symbol.anchor.set(0.5, 0.5);
