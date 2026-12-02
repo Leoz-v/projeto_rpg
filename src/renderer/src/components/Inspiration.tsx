@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetSelfInspiration } from 'rules-engine';
+import type { Ability } from 'rules-engine/schemas';
 import { HEROIC_INSPIRATION, type InspirationRoll, inspirationRollOf, inspirationUseless, selfUseLabel } from 'rules-engine/inspiration';
 import { availableUses } from 'rules-engine/resources';
 import type { ChatEntry, IntentData, PendingAttack, PendingInspiration, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
@@ -29,7 +30,7 @@ const helps = (failed: Failed, kind: InspirationRoll, use: SheetSelfInspiration[
   inspirationUseless({ steps: [], fumble: failed.fumble, critical: failed.critical }, failed.death === true ? 'death' : kind, use) === undefined;
 
 /** Os usos próprios com usos à mão que mudam esta rolagem, pela ficha calculada no processo main. */
-function useSelfInspirations(character: SessionCharacter | undefined, kind: InspirationRoll, enabled: boolean, failed: Failed): SheetSelfInspiration[] {
+function useSelfInspirations(character: SessionCharacter | undefined, kind: InspirationRoll, enabled: boolean, failed: Failed, ability?: Ability): SheetSelfInspiration[] {
   const [found, setFound] = useState<SheetSelfInspiration[]>([]);
   const id = character?.id;
   const spent = JSON.stringify(character?.resourcesSpent ?? {});
@@ -43,16 +44,21 @@ function useSelfInspirations(character: SessionCharacter | undefined, kind: Insp
       if (!alive || !result.ok) return;
       const sheet = result.value.sheet;
       const usable = (sheet?.selfInspirations ?? []).filter((s) => {
-        const resource = sheet?.resources.find((r) => r.id === s.resourceId);
         const spentNow = JSON.parse(spent) as Record<string, number>;
-        return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, spentNow, resource.id) > 0 && helps({ fumble, critical, death }, kind, s.use);
+        // Pago com os usos de um recurso, ou com as cargas de um item ativo (Ring of Evasion; nota 0116).
+        const cost = s.itemCharges;
+        const resource = sheet?.resources.find((r) => r.id === s.resourceId);
+        const paid = cost
+          ? (sheet?.inventory.some((l) => l.itemId === cost.itemId && l.active && (l.charges?.available ?? 0) >= cost.amount) ?? false)
+          : resource !== undefined && availableUses(resource.max, spentNow, resource.id) > 0;
+        return s.rolls.includes(kind) && (s.ability === undefined || s.ability === ability) && paid && helps({ fumble, critical, death }, kind, s.use);
       });
       setFound(heroic ? [...usable, HEROIC_INSPIRATION] : usable);
     });
     return () => {
       alive = false;
     };
-  }, [id, kind, enabled, spent, fumble, critical, death, heroic]);
+  }, [id, kind, enabled, spent, fumble, critical, death, heroic, ability]);
   return enabled ? found : [];
 }
 
@@ -147,7 +153,11 @@ export function PendingInspirationEntry({ pending, state, viewer }: { pending: P
   const character = state.characters[pending.characterId];
   const mine = controls(character, viewer);
   const failed: Failed = { fumble: pending.roll.natural === 1, critical: false, death: pending.wait.kind === 'death' };
-  const selves = useSelfInspirations(character, 'save', mine, failed);
+  // O atributo da salvaguarda (o Ring of Evasion só vale em DES): o da entrada, ou CON na Concentração.
+  const wait = pending.wait;
+  const saveEntry = wait.kind === 'save' ? state.chat.find((e) => e.id === wait.save.entryId) : undefined;
+  const ability = saveEntry?.kind === 'save_roll' ? saveEntry.ability : wait.kind === 'concentration' ? 'con' : undefined;
+  const selves = useSelfInspirations(character, 'save', mine, failed, ability);
   const decide = (inspiration?: { selfId?: string }): void => {
     void sendIntent({ kind: 'inspiration.save', data: { pendingId: pending.id, ...(inspiration ? { inspiration } : {}) } }).then(setError);
   };

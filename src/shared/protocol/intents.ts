@@ -188,6 +188,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       option: z.int().min(0).max(MAX_SPELL_OPTIONS - 1).optional(),
       /** O gabarito de onde vieram os alvos (nota 0102): sai depois. */
       templateId: UuidSchema.optional(),
+      /** A arma do alvo que recebe os efeitos (Oil of Sharpness; nota 0116). */
+      weaponId: InstanceIdSchema.optional(),
     }),
   }),
   z.strictObject({

@@ -1,9 +1,10 @@
-import { addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
+import { type Ability, addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
 import { type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, targetOf } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { settleSave } from './legendary';
 import { changeResource } from './resources';
+import { changeCharges } from './item-charges';
 import { applyDeathSave, endConcentration } from './vitality';
 
 /**
@@ -20,13 +21,32 @@ const inspirationSource = (name: string): SourceLabel => ({ kind: 'rule', id: 'i
 /** O dado guardado sai do personagem. */
 export const clearInspiration = (character: SessionCharacter): PatchOp => ({ op: 'replace', path: toPointer('characters', character.id, 'inspiration'), value: null });
 
-/** O uso próprio que vale nesta rolagem, com usos à mão. */
-function selfUse(sheet: DerivedSheet, character: SessionCharacter, selfId: string, kind: InspirationRoll): SheetSelfInspiration {
+const ABILITY_SHORT: Record<Ability, string> = { str: 'FOR', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR' };
+
+/**
+ * O item ativo que paga o uso com cargas (Ring of Evasion; nota 0116), com
+ * cargas bastantes: a linha do inventário da ficha.
+ */
+function chargedSource(sheet: DerivedSheet, self: SheetSelfInspiration): DerivedSheet['inventory'][number] | undefined {
+  const cost = self.itemCharges;
+  if (!cost) return undefined;
+  return sheet.inventory.find((l) => l.itemId === cost.itemId && l.active && (l.charges?.available ?? 0) >= cost.amount);
+}
+
+/** O uso próprio tem com o que pagar: os usos do recurso ou as cargas do item. */
+function selfUsable(character: SessionCharacter, sheet: DerivedSheet, self: SheetSelfInspiration): boolean {
+  if (self.itemCharges) return chargedSource(sheet, self) !== undefined;
+  const resource = sheet.resources.find((r) => r.id === self.resourceId);
+  return resource !== undefined && availableUses(resource.max, character.resourcesSpent, resource.id) > 0;
+}
+
+/** O uso próprio que vale nesta rolagem, com usos à mão. `ability`: o da salvaguarda, quando se sabe. */
+function selfUse(sheet: DerivedSheet, character: SessionCharacter, selfId: string, kind: InspirationRoll, ability?: Ability): SheetSelfInspiration {
   const self = sheet.selfInspirations.find((s) => s.id === selfId);
   if (!self) throw violation(`${character.name} não tem essa característica`);
   if (!self.rolls.includes(kind)) throw violation(`${self.name} não vale nesta rolagem`);
-  const resource = sheet.resources.find((r) => r.id === self.resourceId);
-  if (!resource || availableUses(resource.max, character.resourcesSpent, resource.id) < 1) throw violation(`${self.name}: sem usos de ${resource?.name ?? self.resourceId}`);
+  if (self.ability !== undefined && ability !== undefined && self.ability !== ability) throw violation(`${self.name}: só nas salvaguardas de ${ABILITY_SHORT[self.ability]}`);
+  if (!selfUsable(character, sheet, self)) throw violation(self.itemCharges ? `${self.name}: sem cargas` : `${self.name}: sem usos`);
   return self;
 }
 
@@ -37,14 +57,12 @@ type UselessRoll = Parameters<typeof inspirationUseless>[0];
  * com usos, que consiga mudar o resultado (`roll`; `death`: Salvaguarda
  * contra a Morte, em que o 1 natural só se salva mudando o d20; nota 0087).
  */
-export function canInspire(character: SessionCharacter, sheet: DerivedSheet, kind: InspirationRoll, roll?: UselessRoll, death = false): boolean {
+export function canInspire(character: SessionCharacter, sheet: DerivedSheet, kind: InspirationRoll, roll?: UselessRoll, death = false, ability?: Ability): boolean {
   const helps = (use: SelfUse): boolean => roll === undefined || inspirationUseless(roll, death ? 'death' : kind, use) === undefined;
   if (character.inspiration && helps('die')) return true;
   if (character.heroicInspiration && helps('reroll')) return true;
-  return sheet.selfInspirations.some((s) => {
-    const resource = sheet.resources.find((r) => r.id === s.resourceId);
-    return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, character.resourcesSpent, resource.id) > 0 && helps(s.use);
-  });
+  // Um uso só de um atributo (Ring of Evasion: Destreza) espera só nas salvaguardas dele.
+  return sheet.selfInspirations.some((s) => s.rolls.includes(kind) && (s.ability === undefined || s.ability === ability) && selfUsable(character, sheet, s) && helps(s.use));
 }
 
 /** O que se usa depois da falha: o dado guardado ou um uso próprio, com o gasto. */
@@ -61,7 +79,7 @@ interface Taken {
   spend: () => PatchOp[];
 }
 
-function take(ctx: SessionContext, playerId: string, role: Role, character: SessionCharacter, sheet: DerivedSheet, selfId: string | undefined, kind: InspirationRoll): Taken {
+function take(ctx: SessionContext, playerId: string, role: Role, character: SessionCharacter, sheet: DerivedSheet, selfId: string | undefined, kind: InspirationRoll, ability?: Ability): Taken {
   // A Inspiração Heroica: rola de novo, e sai do personagem (nota 0112).
   if (selfId === HEROIC_INSPIRATION_ID) {
     if (!character.heroicInspiration) throw violation(`${character.name} não tem Inspiração Heroica`);
@@ -74,14 +92,22 @@ function take(ctx: SessionContext, playerId: string, role: Role, character: Sess
     };
   }
   if (selfId !== undefined) {
-    const self = selfUse(sheet, character, selfId, kind);
+    const self = selfUse(sheet, character, selfId, kind, ability);
+    const line = chargedSource(sheet, self);
+    const resourceId = self.resourceId;
     return {
       name: self.name,
       use: self.use,
       self,
       dice: self.dice,
       apply: (roll) => applyOwnUse(roll, self, ctx.deps.rng),
-      spend: () => withoutChat(changeResource(ctx, playerId, role, { kind: 'resource.spend', data: { characterId: character.id, resourceId: self.resourceId } })),
+      // As cargas do item (com o registro delas) ou um uso do recurso.
+      spend: () =>
+        line && self.itemCharges
+          ? changeCharges(ctx, playerId, 'gm', { characterId: character.id, instanceId: line.instanceId, change: 'spend', amount: self.itemCharges.amount })
+          : resourceId !== undefined
+            ? withoutChat(changeResource(ctx, playerId, role, { kind: 'resource.spend', data: { characterId: character.id, resourceId } }))
+            : [],
     };
   }
   const held = character.inspiration;
@@ -100,12 +126,13 @@ function take(ctx: SessionContext, playerId: string, role: Role, character: Sess
 function usedNote(taken: Taken, result: OwnRollResult): string {
   if (taken.use === 'twenty') return `${taken.name}: o d20 vira 20 (sem os efeitos do 20 natural)`;
   if (taken.use === 'hit') return `${taken.name}: o ataque acerta`;
+  if (taken.use === 'succeed') return `${taken.name}: a salvaguarda passa`;
   if (taken.use === 'reroll') return `${taken.name}: rolou de novo, ${String(result.value)}${taken.self && taken.self.bonus !== 0 ? ` (+${String(taken.self.bonus)})` : ''}`;
   return `${taken.name}${taken.giverName !== undefined ? ` (${taken.giverName})` : ''}: +${String(result.value)} (${result.expression})`;
 }
 
 /** Na entrada `inspiration_roll`: o uso que não soma um dado. */
-const effectOf = (use: Exclude<SelfUse, 'hit'>): { effect?: 'reroll' | 'twenty' } => (use === 'die' ? {} : { effect: use });
+const effectOf = (use: Exclude<SelfUse, 'hit'>): { effect?: 'reroll' | 'twenty' } => (use === 'reroll' || use === 'twenty' ? { effect: use } : {});
 
 /** Usa o dado ou o uso próprio numa rolagem da ficha (`d20_roll`): o total novo vai no chat; quem julga o resultado é a mesa. */
 export function useInspiration(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'inspiration.use'>): PatchOp[] {
@@ -248,10 +275,10 @@ export function dropInspirationWaits(ctx: SessionContext, gone: { tokenId?: stri
 }
 
 /** O personagem do token que pode usar algo nesta salvaguarda que falhou (nota 0080). */
-export function inspirableHolder(ctx: SessionContext, token: Token, roll: D20RollResult): SessionCharacter | undefined {
+export function inspirableHolder(ctx: SessionContext, token: Token, roll: D20RollResult, ability?: Ability): SessionCharacter | undefined {
   const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
   const sheet = character ? ctx.deps.characterSheet(character) : undefined;
-  if (!character || !sheet || !canInspire(character, sheet, 'save', roll)) return undefined;
+  if (!character || !sheet || !canInspire(character, sheet, 'save', roll, false, ability)) return undefined;
   return character;
 }
 
@@ -282,7 +309,11 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
   let natural: number | undefined = pending.roll.natural;
   let dice = pending.roll.dice;
   if (data.inspiration) {
-    const taken = take(ctx, playerId, role, character, sheet, data.inspiration.selfId, 'save');
+    // O atributo da salvaguarda: o da entrada, a CON da Concentração; na Morte, nenhum.
+    const wait = pending.wait;
+    const saveEntry = wait.kind === 'save' ? ctx.current.chat.find((e) => e.id === wait.save.entryId) : undefined;
+    const ability = saveEntry?.kind === 'save_roll' ? saveEntry.ability : wait.kind === 'concentration' ? 'con' : undefined;
+    const taken = take(ctx, playerId, role, character, sheet, data.inspiration.selfId, 'save', ability);
     const useless = inspirationUseless({ steps: [], critical: false, fumble: pending.roll.natural === 1 }, death ? 'death' : 'save', taken.use);
     if (useless !== undefined) throw violation(useless);
     const use = taken.use === 'hit' ? undefined : taken.use;
@@ -292,7 +323,8 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
     total = result.total;
     natural = result.natural;
     if (result.dice.length > 0) dice = result.dice;
-    success = total >= pending.dc;
+    // Ring of Evasion (nota 0116): a salvaguarda passa, sem mudar o d20.
+    success = taken.use === 'succeed' || total >= pending.dc;
     notes.push(usedNote(taken, result));
     const entryOf = pending.wait.kind === 'save' ? pending.wait.save.entryId : pending.wait.kind === 'concentration' ? pending.wait.entryId : undefined;
     if (entryOf !== undefined) {

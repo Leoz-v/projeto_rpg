@@ -396,9 +396,9 @@ function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: str
     .sort((a, b) => b.die - a.die)[0];
   const die = HitDieSchema.safeParse(pool?.die);
   if (!pool || !die.success) throw violation(`${use.name}: ${character.name} não tem Dados de Vida disponíveis`);
-  const roll = ctx.deps.rng.roll(die.data);
+  const roll = sheet.hitDieHealing.maximum ? die.data : ctx.deps.rng.roll(die.data);
   const conModifier = sheet.abilities.con.modifier;
-  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier) });
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier, sheet.hitDieHealing.double) });
   const key = String(pool.die) as keyof SessionCharacter['hitDiceSpent'];
   return {
     ops: [

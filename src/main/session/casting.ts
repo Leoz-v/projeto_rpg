@@ -28,7 +28,7 @@ import {
 } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
-import { attackCircumstances, autoCriticalNotes, natural20Groups, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
+import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
@@ -651,7 +651,8 @@ function spellAttack(
   const { user, effect, part, label, spellOf, damage, declared, ledger } = shared;
   const { reroll } = options;
   const attackerToken = user.tokenOn(target.mapId);
-  const defender = targetOf(ctx, target);
+  // A defesa contra o alcance do ataque de magia, que não é com arma (nota 0116).
+  const defender = withDefenseAgainst(ctx, target, targetOf(ctx, target), part.attackKind, false);
   const rolled = options.first ? withBonusOnce(damage, part.bonusOnce) : damage;
   const around = attackCircumstances(ctx, attackerToken, target, reroll ? new Set(options.spent) : options.spent, { kind: 'spell', range: part.attackKind });
   if (!reroll) for (const id of around.used) options.spent.add(id);
@@ -677,6 +678,7 @@ function spellAttack(
       onMiss: part.onMiss,
       autoMiss: around.miss.length > 0,
       rolled: again,
+      noCritical: defender.critImmune,
     },
     ctx.deps.rng,
   );

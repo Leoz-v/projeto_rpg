@@ -18,7 +18,12 @@
         "plate_armor"
       ]
     },
-    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit."
+    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit.",
+    "effects": [
+      {
+        "type": "crit_immunity"
+      }
+    ]
   },
   {
     "id": "ammunition_plus",
@@ -40,19 +45,73 @@
         "id": "plus_1",
         "name": "Ammunition, +1",
         "rarity": "uncommon",
-        "effects": []
+        "effects": [
+          {
+            "type": "flat_bonus",
+            "target": "attack.ranged",
+            "value": 1,
+            "when": {
+              "weaponProperty": "ammunition"
+            },
+            "note": "Depois de acertar, a munição deixa de ser mágica (gaste uma)"
+          },
+          {
+            "type": "flat_bonus",
+            "target": "damage.ranged",
+            "value": 1,
+            "when": {
+              "weaponProperty": "ammunition"
+            }
+          }
+        ]
       },
       {
         "id": "plus_2",
         "name": "Ammunition, +2",
         "rarity": "rare",
-        "effects": []
+        "effects": [
+          {
+            "type": "flat_bonus",
+            "target": "attack.ranged",
+            "value": 2,
+            "when": {
+              "weaponProperty": "ammunition"
+            },
+            "note": "Depois de acertar, a munição deixa de ser mágica (gaste uma)"
+          },
+          {
+            "type": "flat_bonus",
+            "target": "damage.ranged",
+            "value": 2,
+            "when": {
+              "weaponProperty": "ammunition"
+            }
+          }
+        ]
       },
       {
         "id": "plus_3",
         "name": "Ammunition, +3",
         "rarity": "very_rare",
-        "effects": []
+        "effects": [
+          {
+            "type": "flat_bonus",
+            "target": "attack.ranged",
+            "value": 3,
+            "when": {
+              "weaponProperty": "ammunition"
+            },
+            "note": "Depois de acertar, a munição deixa de ser mágica (gaste uma)"
+          },
+          {
+            "type": "flat_bonus",
+            "target": "damage.ranged",
+            "value": 3,
+            "when": {
+              "weaponProperty": "ammunition"
+            }
+          }
+        ]
       }
     ],
     "description": "You have a bonus to attack rolls and damage rolls made with this piece of magic ammunition. The bonus is determined by the rarity of the ammunition.\nOnce it hits a target, the ammunition is no longer magical.\nThis ammunition is typically found or sold in quantities of ten or twenty pieces. Ten pieces of this ammunition are equivalent in value to a potion of the same rarity."
@@ -444,7 +503,15 @@
         "shield"
       ]
     },
-    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead."
+    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead.",
+    "effects": [
+      {
+        "type": "defense_against",
+        "range": "ranged",
+        "ac": 2,
+        "note": "Reação: tornar-se o alvo de um ataque à distância contra uma criatura a até 5 ft (o mestre troca o alvo)"
+      }
+    ]
   },
   {
     "id": "bag_of_beans",
@@ -1018,7 +1085,19 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak."
+    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak.",
+    "use": {
+      "duration": "1 hora, ou até baixar o capuz ou tirar a capa",
+      "charges": 1,
+      "parts": [
+        {
+          "kind": "condition",
+          "conditions": [
+            "invisible"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "cloak_of_protection",
@@ -3183,7 +3262,33 @@
     "category": "potion",
     "rarity": "very_rare",
     "consumable": true,
-    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards."
+    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards.",
+    "use": {
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "flat_bonus",
+              "target": "attack.weapon",
+              "value": 3
+            },
+            {
+              "type": "flat_bonus",
+              "target": "damage.weapon",
+              "value": 3
+            }
+          ],
+          "weapon": {
+            "nonmagical": true,
+            "damageTypes": [
+              "slashing",
+              "piercing"
+            ]
+          }
+        }
+      ]
+    }
   },
   {
     "id": "oil_of_slipperiness",
@@ -3205,7 +3310,21 @@
       "spellcaster": true
     },
     "activation": "attuned",
-    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn."
+    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
+    "use": {
+      "charges": 1,
+      "parts": [
+        {
+          "kind": "recover_slot",
+          "maxLevel": 3
+        }
+      ]
+    }
   },
   {
     "id": "periapt_of_health",
@@ -3215,7 +3334,32 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant."
+    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
+    "use": {
+      "charges": 1,
+      "parts": [
+        {
+          "kind": "heal",
+          "dice": "2d4+2"
+        }
+      ]
+    },
+    "effects": [
+      {
+        "type": "advantage",
+        "target": "save.all",
+        "when": {
+          "against": {
+            "condition": "poisoned"
+          }
+        }
+      }
+    ]
   },
   {
     "id": "periapt_of_proof_against_poison",
@@ -3245,7 +3389,19 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores."
+    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores.",
+    "effects": [
+      {
+        "type": "d20_rule",
+        "target": "death_save",
+        "rule": "minimum_die",
+        "value": 10
+      },
+      {
+        "type": "hit_die_healing",
+        "double": true
+      }
+    ]
   },
   {
     "id": "philter_of_love",
@@ -4024,6 +4180,15 @@
             "poisoned"
           ],
           "exhaustion": true
+        },
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "hit_die_healing",
+              "maximum": true
+            }
+          ]
         }
       ]
     },
@@ -4229,7 +4394,21 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead."
+    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead.",
+    "effects": [
+      {
+        "type": "self_inspiration",
+        "id": "ring_of_evasion",
+        "name": "Ring of Evasion",
+        "charges": 1,
+        "use": "succeed",
+        "rolls": [
+          "save"
+        ],
+        "ability": "dex",
+        "note": "Reação"
+      }
+    ]
   },
   {
     "id": "ring_of_feather_falling",
@@ -4259,7 +4438,18 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again."
+    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again.",
+    "use": {
+      "duration": "Até tirar o anel ou ficar visível com uma Ação Bônus",
+      "parts": [
+        {
+          "kind": "condition",
+          "conditions": [
+            "invisible"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "ring_of_jumping",
@@ -5011,7 +5201,16 @@
         "shield"
       ]
     },
-    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead."
+    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead.",
+    "effects": [
+      {
+        "type": "defense_against",
+        "range": "ranged",
+        "resistance": true,
+        "weaponOnly": true,
+        "note": "Maldição: um ataque com arma à distância contra uma criatura a até 10 ft muda para você (o mestre troca o alvo)"
+      }
+    ]
   },
   {
     "id": "shield_of_the_cavalier",

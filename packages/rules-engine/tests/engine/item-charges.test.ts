@@ -6,8 +6,8 @@ const compendium = loadSrdCompendium();
 const charged = compendium.items.flatMap((i) => chargedItem(i) ?? []);
 
 describe('item charges (note 0075)', () => {
-  it('52 SRD items have charges; a rechargeable one has its dice', () => {
-    expect(charged).toHaveLength(52);
+  it('54 SRD items have charges; a rechargeable one has its dice', () => {
+    expect(charged).toHaveLength(54);
     for (const c of charged) expect(c.item.charges?.regain === undefined, c.item.id).toBe(c.regain === undefined);
     expect(charged.find((c) => c.item.id === 'staff_of_the_magi')).toMatchObject({ max: 50, regain: '4d6+2' });
   });

@@ -329,15 +329,7 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "item:adamantine_armor": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:ammunition_of_slaying": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:ammunition_plus": {
       "category": "items",
       "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
@@ -350,16 +342,12 @@
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
     "item:animated_shield": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
+      "category": "gm",
+      "reason": "Narrativo: o escudo equipado já conta na CA; flutuar e deixar as mãos livres fica com a mesa (nota 0116)."
     },
     "item:apparatus_of_the_crab": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:arrow_catching_shield": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:bag_of_beans": {
       "category": "gm",
@@ -420,10 +408,6 @@
     "item:cloak_of_displacement": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:cloak_of_invisibility": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:dancing_sword": {
       "category": "items",
@@ -577,25 +561,9 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:oil_of_sharpness": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:oil_of_slipperiness": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "item:pearl_of_power": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:periapt_of_health": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
-    "item:periapt_of_wound_closure": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:philter_of_love": {
       "category": "gm",
@@ -617,10 +585,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:potion_of_vitality#hit_dice": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:potion_of_water_breathing": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -633,10 +597,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:ring_of_evasion": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
-    },
     "item:ring_of_feather_falling": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
@@ -644,10 +604,6 @@
     "item:ring_of_free_action": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:ring_of_invisibility": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:ring_of_mind_shielding": {
       "category": "gm",
@@ -704,10 +660,6 @@
     "item:sending_stones": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:shield_of_missile_attraction": {
-      "category": "items",
-      "reason": "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso)."
     },
     "item:sovereign_glue": {
       "category": "gm",

@@ -13,8 +13,9 @@ export function availableHitDice(hitDice: readonly { die: number; count: number 
 }
 
 /** PV de um Dado de Vida gasto: o valor rolado mais o modificador de Constituição, no mínimo 1. */
-export function hitDieHealing(roll: number, conModifier: number): number {
-  return Math.max(1, roll + conModifier);
+export function hitDieHealing(roll: number, conModifier: number, double = false): number {
+  // O dobro dos PV recuperados (Periapt of Wound Closure; nota 0116).
+  return Math.max(1, roll + conModifier) * (double ? 2 : 1);
 }
 
 /** O descanso longo reduz a Exaustão em 1. */

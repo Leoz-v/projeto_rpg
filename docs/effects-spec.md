@@ -529,7 +529,10 @@ Uso próprio depois de ver uma rolagem sua que falhou, gastando um uso do recurs
 { "type": "self_inspiration", "id": "indomitable", "name": "Indomitable", "resource": "indomitable", "use": "reroll", "bonus": [{ "perLevel": 1 }], "rolls": ["save"] }
 { "type": "self_inspiration", "id": "stroke_of_luck", "name": "Stroke of Luck", "resource": "stroke_of_luck", "use": "twenty", "rolls": ["check", "attack", "save"] }
 { "type": "self_inspiration", "id": "peerless_aim", "name": "Peerless Aim", "resource": "peerless_aim", "use": "hit", "rolls": ["attack"] }
+{ "type": "self_inspiration", "id": "ring_of_evasion", "name": "Ring of Evasion", "charges": 1, "use": "succeed", "rolls": ["save"], "ability": "dex" }
 ```
+
+- Nota 0116: no lugar do `resource`, `charges` gasta as cargas do item que concede o efeito (um item ativo com cargas bastantes; Ring of Evasion); exatamente um dos dois. `use: "succeed"` faz a salvaguarda que falhou passar, sem mudar o d20 (só com `rolls: ["save"]`). `ability`: só nas salvaguardas desse atributo (a salvaguarda forçada e a de Concentração esperam por ele; a contra a Morte, não).
 
 - `use`: `die` (o padrão; exige `dice`), `reroll` (rola o d20 de novo, no mesmo modo, mantém os outros modificadores e soma `bonus`; a nova rolagem vale, e o 20 e o 1 dela são naturais) ou `twenty` (o d20 passa a valer 20, sem os efeitos do 20 natural: o ataque não vira crítico, a Salvaguarda contra a Morte não recupera 1 PV; escolha do usuário, nota 0087). `bonus`: `BonusValue` somados, no `reroll`.
 - Um recurso por rolagem: o dado guardado ou um uso próprio. O 1 natural do ataque e da Salvaguarda contra a Morte só se salva com `reroll` ou `twenty`; a falha automática, com nada.
@@ -867,6 +870,18 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 ### 3.68 `sculpt_spells`
 
 `{ "type": "sculpt_spells", "spell": { "school": "evocation" } }`: nas magias do filtro (as chaves do `spell_boost`), quem conjura escolhe até 1 + o círculo da magia criaturas que passam sozinhas na salvaguarda e não sofrem dano no sucesso (`sculpt` no `spell.effect`; Sculpt Spells, nota 0114). O último vale.
+
+### 3.69 `defense_against`
+
+`{ "type": "defense_against", "range": "ranged", "ac": 2 }` ou `{ "type": "defense_against", "range": "ranged", "resistance": true, "weaponOnly": true }`: contra os ataques desse alcance (`melee` ou `ranged`), `ac` a mais na CA (Arrow-Catching Shield) e Resistência a todo o dano deles (Shield of Missile Attraction); `weaponOnly`: só ataques com arma, não os de magia (nota 0116). O Host aplica no ataque e deixa um lembrete no `attack_roll`.
+
+### 3.70 `crit_immunity`
+
+`{ "type": "crit_immunity" }`: um Acerto Crítico contra o personagem vira um acerto normal (Adamantine Armor; nota 0116).
+
+### 3.71 `hit_die_healing`
+
+`{ "type": "hit_die_healing", "double": true }` ou `{ "type": "hit_die_healing", "maximum": true }`: a cura de um Dado de Vida (no descanso curto ou numa característica, como o Lifedrinker) vale o dobro (Periapt of Wound Closure) ou usa o dado no máximo (Potion of Vitality; nota 0116).
 
 ### Efeitos numa arma
 
