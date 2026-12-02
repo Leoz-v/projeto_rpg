@@ -63,6 +63,7 @@ import type {
   AssetManager,
   AssetScalePolicy,
   AssetTransformOptions,
+  PlacedAsset,
   WorldLabAssetEntry,
 } from '../render/assetManager';
 import type { LightingManager } from '../render/lightingSystem';
@@ -91,6 +92,17 @@ import { autoPaintOverlaySeeds, paintManualOverlay } from './autoTiler';
 import { applyCliffBrush, createDefaultCliffSettings, type CliffSettings } from './cliffTool';
 import type { TerrainHistory} from './history';
 import { TerrainStrokeRecorder } from './history';
+import {
+  computeGroupDragUpdates,
+  computeGroupYawRotationUpdates,
+  mergeSelectionIds,
+  normalizeScreenRect,
+  normalizeSelectionIds,
+  selectItemsInScreenRect,
+  toggleSelectionId,
+  type PropPositionSnapshot,
+  type PropRotationSnapshot,
+} from './multiSelect';
 import {
   applyGradeStroke,
   applySlopeLimit,
@@ -166,6 +178,7 @@ export interface AssetToolSettings {
   subMode: AssetSubMode;
   selectedAsset: WorldLabAssetEntry | null;
   selectedPlacedId: string | null;
+  selectedPlacedIds: string[];
   rotationDegrees: number;
   rotationXDegrees: number;
   rotationZDegrees: number;
@@ -264,6 +277,7 @@ export class ToolController {
     subMode: 'place',
     selectedAsset: null,
     selectedPlacedId: null,
+    selectedPlacedIds: [],
     rotationDegrees: 0,
     rotationXDegrees: 0,
     rotationZDegrees: 0,
@@ -308,6 +322,17 @@ export class ToolController {
   private draggingPlacedProp = false;
   private dragActivated = false;
   private dragStartClient: { x: number; y: number } | null = null;
+  private dragAnchorId: string | null = null;
+  private dragPendingCollapseId: string | null = null;
+  private dragInitialSnapshots: PropPositionSnapshot[] = [];
+  private marqueeSelection: {
+    startCanvasX: number;
+    startCanvasY: number;
+    currentCanvasX: number;
+    currentCanvasY: number;
+    additive: boolean;
+    activated: boolean;
+  } | null = null;
   private hoveredGizmoAxis: RotationAxis | null = null;
   private gizmoDrag: {
     id: string;
@@ -317,6 +342,7 @@ export class ToolController {
     startAngleRad: number;
     currentAngleRad: number;
     startAxisDegrees: number;
+    snapshots: PropRotationSnapshot[];
   } | null = null;
   private strokeRecorder: TerrainStrokeRecorder | null = null;
   private gradeStart: { vx: number; vz: number } | null = null;
@@ -426,6 +452,12 @@ export class ToolController {
     const nextOffset = this.activeLayerOffsetY;
 
     this.assetTool.selectedPlacedId = null;
+    this.assetTool.selectedPlacedIds = [];
+    this.dragAnchorId = null;
+    this.dragPendingCollapseId = null;
+    this.dragInitialSnapshots = [];
+    this.marqueeSelection = null;
+    this.scene.setSelectionBox(null);
     this.lightTool.selectedLightId = null;
     this.draggingCustomLight = false;
     this.lighting.setSelectedCustomLightId(null);
@@ -676,6 +708,12 @@ export class ToolController {
     this.measureStart = null;
     this.lastHoverHit = null;
     this.assetTool.selectedPlacedId = null;
+    this.assetTool.selectedPlacedIds = [];
+    this.dragAnchorId = null;
+    this.dragPendingCollapseId = null;
+    this.dragInitialSnapshots = [];
+    this.marqueeSelection = null;
+    this.scene.setSelectionBox(null);
     this.lightTool.selectedLightId = null;
     this.draggingCustomLight = false;
     this.lighting.setSelectedCustomLightId(null);
@@ -800,8 +838,10 @@ export class ToolController {
       this.assets.hideGhostPreview();
       this.hoveredGizmoAxis = null;
       this.gizmoDrag = null;
+      this.marqueeSelection = null;
+      this.scene.setSelectionBox(null);
       this.scene.app.canvas.style.cursor = '';
-      this.renderer.setSelectionRing(null);
+      this.renderer.setSelectionRings([]);
       this.renderer.setRotationGizmo(null);
     } else {
       this.refreshSelectionRing();
@@ -893,11 +933,40 @@ export class ToolController {
     return { ...hit, worldY: hit.worldY + offsetY };
   }
 
+  /** Returns all currently selected placed props on the active layer. */
+  getSelectedPlacedProps(): PlacedAsset[] {
+    const out: PlacedAsset[] = [];
+    for (const id of this.assetTool.selectedPlacedIds) {
+      const p = this.assets.getById(id);
+      if (p && p.layer === this.activeLayer) {
+        out.push(p);
+      }
+    }
+    return out;
+  }
+
+  /** Selects a single placed prop (or clears selection when `id` is null). */
   selectPlacedProp(id: string | null): void {
-    this.assetTool.selectedPlacedId = id;
+    this.setSelectedPlacedProps(id ? [id] : [], id);
+  }
+
+  /** Replaces the current multi-selection with `ids` (filtered to existing props on the active layer). */
+  setSelectedPlacedProps(ids: readonly string[], primaryId?: string | null): void {
+    const layerIds = new Set(this.assets.getPlacedForLayer(this.activeLayer).map((p) => p.id));
+    const validIds = normalizeSelectionIds(ids, layerIds);
+    const resolvedPrimary =
+      primaryId && validIds.includes(primaryId)
+        ? primaryId
+        : validIds.length > 0
+          ? validIds[validIds.length - 1]!
+          : null;
+
+    this.assetTool.selectedPlacedIds = validIds;
+    this.assetTool.selectedPlacedId = resolvedPrimary;
     this.hoveredGizmoAxis = null;
     this.gizmoDrag = null;
-    const p = this.assets.getById(id);
+
+    const p = this.assets.getById(resolvedPrimary);
     if (p) {
       this.assetTool.rotationDegrees = p.rotationDegrees;
       this.assetTool.rotationXDegrees = p.rotationXDegrees;
@@ -914,16 +983,119 @@ export class ToolController {
     this.onStateChange?.();
   }
 
+  /** Toggles a placed prop in or out of the multi-selection (Shift+Click). */
+  togglePlacedPropSelection(id: string): void {
+    const nextIds = toggleSelectionId(this.assetTool.selectedPlacedIds, id);
+    const primary = nextIds.includes(id) ? id : nextIds[nextIds.length - 1] ?? null;
+    this.setSelectedPlacedProps(nextIds, primary);
+  }
+
+  /** Selects every placed prop on the currently active layer (Ctrl+A). */
+  selectAllPlacedProps(): void {
+    const layerProps = this.assets.getPlacedForLayer(this.activeLayer);
+    this.setSelectedPlacedProps(layerProps.map((p) => p.id));
+  }
+
+  /** Deletes all currently selected placed props. Returns the number removed. */
+  deleteSelectedPlacedProps(): number {
+    const ids = [...this.assetTool.selectedPlacedIds];
+    if (ids.length === 0) return 0;
+    let removedCount = 0;
+    for (const id of ids) {
+      if (this.assets.removeById(id)) {
+        removedCount++;
+      }
+    }
+    this.assetTool.selectedPlacedId = null;
+    this.assetTool.selectedPlacedIds = [];
+    this.hoveredGizmoAxis = null;
+    this.gizmoDrag = null;
+    if (removedCount > 0) {
+      this.isDirty = true;
+      this.refreshSelectionRing();
+      this.syncDynamicLights();
+      this.scene.fitSunShadows();
+      this.onStateChange?.();
+    }
+    return removedCount;
+  }
+
+  /** Duplicates all currently selected placed props as a group (+1 tile X) and selects the copies. */
+  async duplicateSelectedPlacedProps(): Promise<PlacedAsset[]> {
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length === 0) return [];
+    const copies: PlacedAsset[] = [];
+    for (const p of selected) {
+      const copy = await this.assets.duplicateAsset(p.id, 1, 0);
+      if (copy) copies.push(copy);
+    }
+    if (copies.length > 0) {
+      this.isDirty = true;
+      this.setSelectedPlacedProps(copies.map((c) => c.id));
+      this.syncDynamicLights();
+      this.scene.fitSunShadows();
+    }
+    return copies;
+  }
+
+  private getActiveGizmoAnchor(): {
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+    rotationXDegrees: number;
+    rotationDegrees: number;
+    rotationZDegrees: number;
+  } | null {
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length === 0) return null;
+    if (selected.length === 1) {
+      return this.assets.getWorldGizmoAnchor(selected[0]!);
+    }
+    const anchors = selected.map((p) => this.assets.getWorldGizmoAnchor(p));
+    let sumX = 0;
+    let sumY = 0;
+    let sumZ = 0;
+    for (const a of anchors) {
+      sumX += a.x;
+      sumY += a.y;
+      sumZ += a.z;
+    }
+    const cx = sumX / anchors.length;
+    const cy = sumY / anchors.length;
+    const cz = sumZ / anchors.length;
+    let maxExtent = 0;
+    for (const a of anchors) {
+      const dist = Math.hypot(a.x - cx, a.y - cy, a.z - cz) + a.radius * 0.45;
+      if (dist > maxExtent) maxExtent = dist;
+    }
+    const primary = this.assets.getById(this.assetTool.selectedPlacedId) ?? selected[selected.length - 1]!;
+    return {
+      x: cx,
+      y: cy,
+      z: cz,
+      radius: Math.max(1.1, Math.min(6.0, maxExtent)),
+      rotationXDegrees: primary.rotationXDegrees,
+      rotationDegrees: primary.rotationDegrees,
+      rotationZDegrees: primary.rotationZDegrees,
+    };
+  }
+
   refreshSelectionRing(): void {
     if (this.activeTool !== 'ASSET') {
-      this.renderer.setSelectionRing(null);
+      this.renderer.setSelectionRings([]);
       this.renderer.setRotationGizmo(null);
       return;
     }
-    const p = this.assets.getById(this.assetTool.selectedPlacedId);
-    this.renderer.setSelectionRing(p ? this.assets.getWorldRing(p) : null);
-    if (p && this.assetTool.showRotationGizmo) {
-      const anchor = this.assets.getWorldGizmoAnchor(p);
+    const selected = this.getSelectedPlacedProps();
+    const rings = selected.map((p) => ({
+      ...this.assets.getWorldRing(p),
+      primary: p.id === this.assetTool.selectedPlacedId,
+    }));
+    this.renderer.setSelectionRings(rings);
+
+    const anchor = this.assetTool.showRotationGizmo ? this.getActiveGizmoAnchor() : null;
+    if (anchor) {
       this.renderer.setRotationGizmo({
         x: anchor.x,
         y: anchor.y,
@@ -940,14 +1112,14 @@ export class ToolController {
     }
   }
 
-  /** Toggles horizontal mirror (`flipX`) on the selected prop or ghost preview. */
+  /** Toggles horizontal mirror (`flipX`) on the selected prop(s) or ghost preview. */
   toggleAssetFlipX(): void {
     this.assetTool.flipX = !this.assetTool.flipX;
     this.applyAssetTransformChange();
     this.onStateChange?.();
   }
 
-  /** Rotates the selected prop or ghost preview by `deltaDegrees` around the specified axis (`x`, `y`, or `z`). */
+  /** Rotates the selected prop(s) or ghost preview by `deltaDegrees` around the specified axis (`x`, `y`, or `z`). */
   rotateAssetAxis(axis: RotationAxis, deltaDegrees: number): void {
     if (axis === 'x') {
       this.assetTool.rotationXDegrees = normalizeAngleDegrees(this.assetTool.rotationXDegrees + deltaDegrees);
@@ -956,6 +1128,54 @@ export class ToolController {
     } else {
       this.assetTool.rotationZDegrees = normalizeAngleDegrees(this.assetTool.rotationZDegrees + deltaDegrees);
     }
+
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length > 1) {
+      if (axis === 'y') {
+        const snapshots: PropRotationSnapshot[] = selected.map((p) => ({
+          id: p.id,
+          tileX: p.tileX,
+          tileZ: p.tileZ,
+          yOffsetFeet: p.yOffsetFeet,
+          rotationDegrees: p.rotationDegrees,
+          rotationXDegrees: p.rotationXDegrees,
+          rotationZDegrees: p.rotationZDegrees,
+        }));
+        const updates = computeGroupYawRotationUpdates(
+          snapshots,
+          deltaDegrees,
+          this.grid.width,
+          this.grid.length
+        );
+        for (const u of updates) {
+          this.assets.updatePlacedTransform(u.id, {
+            tileX: u.tileX,
+            tileZ: u.tileZ,
+            rotationDegrees: u.rotationDegrees,
+          });
+        }
+      } else if (axis === 'x') {
+        for (const p of selected) {
+          this.assets.updatePlacedTransform(p.id, {
+            rotationXDegrees: normalizeAngleDegrees(p.rotationXDegrees + deltaDegrees),
+          });
+        }
+      } else {
+        for (const p of selected) {
+          this.assets.updatePlacedTransform(p.id, {
+            rotationZDegrees: normalizeAngleDegrees(p.rotationZDegrees + deltaDegrees),
+          });
+        }
+      }
+      this.isDirty = true;
+      this.refreshSelectionRing();
+      this.syncDynamicLights();
+      this.scene.fitSunShadows();
+      this.updatePreview(this.lastHoverHit, this.lastHoverRay);
+      this.onStateChange?.();
+      return;
+    }
+
     this.applyAssetTransformChange();
     this.onStateChange?.();
   }
@@ -986,11 +1206,14 @@ export class ToolController {
     this.updatePreview(this.lastHoverHit, this.lastHoverRay);
   }
 
-  /** Updates elevation offset on the selected prop (if any), or on the ghost preview offset when nothing is selected. */
+  /** Updates elevation offset on all selected props (if any), or on the ghost preview offset when nothing is selected. */
   setAssetElevationFeet(yOffsetFeet: number): void {
     const a = this.assetTool;
-    if (a.selectedPlacedId) {
-      this.assets.updatePlacedTransform(a.selectedPlacedId, { yOffsetFeet });
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length > 0) {
+      for (const p of selected) {
+        this.assets.updatePlacedTransform(p.id, { yOffsetFeet });
+      }
       this.isDirty = true;
       this.refreshSelectionRing();
       this.syncDynamicLights();
@@ -1001,20 +1224,23 @@ export class ToolController {
     this.updatePreview(this.lastHoverHit, this.lastHoverRay);
   }
 
-  /** Applies rotation/flip/scale/policy sliders/buttons to the selected placed prop (preserving its stacked elevation) & refreshes ghost preview. */
+  /** Applies rotation/flip/scale/policy sliders/buttons to all selected placed props (preserving their stacked elevation) & refreshes ghost preview. */
   applyAssetTransformChange(): void {
     const a = this.assetTool;
-    if (a.selectedPlacedId) {
-      this.assets.updatePlacedTransform(a.selectedPlacedId, {
-        rotationDegrees: a.rotationDegrees,
-        rotationXDegrees: a.rotationXDegrees,
-        rotationZDegrees: a.rotationZDegrees,
-        flipX: a.flipX,
-        scalePolicy: a.scalePolicy,
-        scaleX: a.scaleX,
-        scaleY: a.scaleY,
-        scaleZ: a.scaleZ,
-      });
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length > 0) {
+      for (const p of selected) {
+        this.assets.updatePlacedTransform(p.id, {
+          rotationDegrees: a.rotationDegrees,
+          rotationXDegrees: a.rotationXDegrees,
+          rotationZDegrees: a.rotationZDegrees,
+          flipX: a.flipX,
+          scalePolicy: a.scalePolicy,
+          scaleX: a.scaleX,
+          scaleY: a.scaleY,
+          scaleZ: a.scaleZ,
+        });
+      }
       this.isDirty = true;
       this.refreshSelectionRing();
       this.syncDynamicLights();
@@ -1024,11 +1250,15 @@ export class ToolController {
   }
 
   async replaceSelectedPlaced(): Promise<void> {
-    const { selectedPlacedId, selectedAsset, preserveScaleOnReplace } = this.assetTool;
-    if (!selectedPlacedId || !selectedAsset) return;
-    await this.assets.replacePlacedAsset(selectedPlacedId, selectedAsset, preserveScaleOnReplace);
+    const { selectedAsset, preserveScaleOnReplace } = this.assetTool;
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length === 0 || !selectedAsset) return;
+    const ids = selected.map((p) => p.id);
+    for (const id of ids) {
+      await this.assets.replacePlacedAsset(id, selectedAsset, preserveScaleOnReplace);
+    }
     this.isDirty = true;
-    this.selectPlacedProp(selectedPlacedId);
+    this.setSelectedPlacedProps(ids, this.assetTool.selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
     this.onStateChange?.();
@@ -1040,7 +1270,7 @@ export class ToolController {
     if (!current || !selectedAsset) return;
     await this.assets.replaceAllOfKey(current.entry.key, selectedAsset, preserveScaleOnReplace);
     this.isDirty = true;
-    this.selectPlacedProp(selectedPlacedId);
+    this.setSelectedPlacedProps(this.assetTool.selectedPlacedIds, selectedPlacedId);
     this.syncDynamicLights();
     this.scene.fitSunShadows();
     this.onStateChange?.();
@@ -1213,12 +1443,11 @@ export class ToolController {
   }
 
   private pickSelectedPropGizmo(ray: Ray3): ReturnType<typeof pickRotationGizmoAxis> {
-    if (this.activeTool !== 'ASSET' || !this.assetTool.showRotationGizmo || !this.assetTool.selectedPlacedId) {
+    if (this.activeTool !== 'ASSET' || !this.assetTool.showRotationGizmo) {
       return null;
     }
-    const p = this.assets.getById(this.assetTool.selectedPlacedId);
-    if (!p) return null;
-    const anchor = this.assets.getWorldGizmoAnchor(p);
+    const anchor = this.getActiveGizmoAnchor();
+    if (!anchor) return null;
     const worldCenter: Vec3 = {
       x: anchor.x,
       y: anchor.y + this.activeLayerOffsetY,
@@ -1260,6 +1489,28 @@ export class ToolController {
         return;
       }
 
+      if (this.marqueeSelection) {
+        const rect = canvas.getBoundingClientRect();
+        this.marqueeSelection.currentCanvasX = e.clientX - rect.left;
+        this.marqueeSelection.currentCanvasY = e.clientY - rect.top;
+        const distPx = Math.hypot(
+          this.marqueeSelection.currentCanvasX - this.marqueeSelection.startCanvasX,
+          this.marqueeSelection.currentCanvasY - this.marqueeSelection.startCanvasY
+        );
+        if (distPx >= 4) {
+          this.marqueeSelection.activated = true;
+          this.scene.setSelectionBox(
+            normalizeScreenRect(
+              this.marqueeSelection.startCanvasX,
+              this.marqueeSelection.startCanvasY,
+              this.marqueeSelection.currentCanvasX,
+              this.marqueeSelection.currentCanvasY
+            )
+          );
+        }
+        return;
+      }
+
       if (this.gizmoDrag) {
         const planeHit = intersectRayGizmoPlane(ray, this.gizmoDrag.center, this.gizmoDrag.basis);
         if (planeHit) {
@@ -1269,7 +1520,38 @@ export class ToolController {
           const nextDeg = normalizeAngleDegrees(this.gizmoDrag.startAxisDegrees + deltaDeg);
           this.gizmoDrag.currentAngleRad = planeHit.angleRad;
 
-          if (this.gizmoDrag.axis === 'x') {
+          if (this.gizmoDrag.snapshots.length > 1) {
+            if (this.gizmoDrag.axis === 'y') {
+              this.assetTool.rotationDegrees = nextDeg;
+              const updates = computeGroupYawRotationUpdates(
+                this.gizmoDrag.snapshots,
+                deltaDeg,
+                this.grid.width,
+                this.grid.length
+              );
+              for (const u of updates) {
+                this.assets.updatePlacedTransform(u.id, {
+                  tileX: u.tileX,
+                  tileZ: u.tileZ,
+                  rotationDegrees: u.rotationDegrees,
+                });
+              }
+            } else if (this.gizmoDrag.axis === 'x') {
+              this.assetTool.rotationXDegrees = nextDeg;
+              for (const s of this.gizmoDrag.snapshots) {
+                this.assets.updatePlacedTransform(s.id, {
+                  rotationXDegrees: normalizeAngleDegrees(s.rotationXDegrees + deltaDeg),
+                });
+              }
+            } else {
+              this.assetTool.rotationZDegrees = nextDeg;
+              for (const s of this.gizmoDrag.snapshots) {
+                this.assets.updatePlacedTransform(s.id, {
+                  rotationZDegrees: normalizeAngleDegrees(s.rotationZDegrees + deltaDeg),
+                });
+              }
+            }
+          } else if (this.gizmoDrag.axis === 'x') {
             this.assetTool.rotationXDegrees = nextDeg;
             this.assets.updatePlacedTransform(this.gizmoDrag.id, { rotationXDegrees: nextDeg });
           } else if (this.gizmoDrag.axis === 'y') {
@@ -1286,7 +1568,7 @@ export class ToolController {
         return;
       }
 
-      if (this.draggingPlacedProp && this.assetTool.selectedPlacedId) {
+      if (this.draggingPlacedProp && this.dragAnchorId && this.dragInitialSnapshots.length > 0) {
         if (!this.dragActivated && this.dragStartClient) {
           const distPx = Math.hypot(e.clientX - this.dragStartClient.x, e.clientY - this.dragStartClient.y);
           if (distPx < 6) {
@@ -1294,7 +1576,9 @@ export class ToolController {
           }
           this.dragActivated = true;
         }
-        const dragged = this.assets.getById(this.assetTool.selectedPlacedId);
+        const dragged = this.assets.getById(this.dragAnchorId);
+        const isMulti = this.dragInitialSnapshots.length > 1;
+        const selectedIdSet = isMulti ? new Set(this.dragInitialSnapshots.map((s) => s.id)) : null;
         const stackHit =
           this.assetTool.stackOnModels && dragged
             ? resolveStackPlacement(
@@ -1303,18 +1587,31 @@ export class ToolController {
                 dragged.entry,
                 dragged.rotationDegrees,
                 this.assetTool.snapMode,
-                this.assets.getStackablePropBounds(),
+                selectedIdSet
+                  ? this.assets.getStackablePropBounds().filter((b) => !selectedIdSet.has(b.id))
+                  : this.assets.getStackablePropBounds(),
                 dragged.id,
                 this.activeLayerOffsetY
               )
             : null;
 
         if (stackHit) {
-          this.assets.updatePlacedTransform(this.assetTool.selectedPlacedId, {
-            tileX: stackHit.tileX,
-            tileZ: stackHit.tileZ,
-            yOffsetFeet: stackHit.yOffsetFeet,
-          });
+          const updates = computeGroupDragUpdates(
+            this.dragInitialSnapshots,
+            this.dragAnchorId,
+            stackHit.tileX,
+            stackHit.tileZ,
+            stackHit.yOffsetFeet,
+            this.grid.width,
+            this.grid.length
+          );
+          for (const u of updates) {
+            this.assets.updatePlacedTransform(u.id, {
+              tileX: u.tileX,
+              tileZ: u.tileZ,
+              yOffsetFeet: u.yOffsetFeet,
+            });
+          }
           this.renderer.setBrushPreview([], [], [], [
             { ...stackHit.surfaceBox, color: [0.35, 0.98, 0.45] },
           ]);
@@ -1328,11 +1625,24 @@ export class ToolController {
             dragged?.entry ?? null,
             dragged?.rotationDegrees ?? this.assetTool.rotationDegrees
           );
-          this.assets.updatePlacedTransform(this.assetTool.selectedPlacedId, {
-            tileX: snapped.x,
-            tileZ: snapped.z,
-            yOffsetFeet: 0,
-          });
+          const anchorSnap = this.dragInitialSnapshots.find((s) => s.id === this.dragAnchorId);
+          const targetYOffsetFeet = isMulti && anchorSnap ? anchorSnap.yOffsetFeet : 0;
+          const updates = computeGroupDragUpdates(
+            this.dragInitialSnapshots,
+            this.dragAnchorId,
+            snapped.x,
+            snapped.z,
+            targetYOffsetFeet,
+            this.grid.width,
+            this.grid.length
+          );
+          for (const u of updates) {
+            this.assets.updatePlacedTransform(u.id, {
+              tileX: u.tileX,
+              tileZ: u.tileZ,
+              yOffsetFeet: u.yOffsetFeet,
+            });
+          }
           this.renderer.setBrushPreview(
             [],
             this.buildFootprintOutlines(
@@ -1487,16 +1797,48 @@ export class ToolController {
         this.scene.fitSunShadows();
         this.onStateChange?.();
       }
+      if (this.marqueeSelection) {
+        const ms = this.marqueeSelection;
+        this.marqueeSelection = null;
+        this.scene.setSelectionBox(null);
+        if (ms.activated) {
+          const rect = normalizeScreenRect(
+            ms.startCanvasX,
+            ms.startCanvasY,
+            ms.currentCanvasX,
+            ms.currentCanvasY
+          );
+          const layerProps = this.assets.getPlacedForLayer(this.activeLayer);
+          const matched = selectItemsInScreenRect(layerProps, rect, (p) => {
+            const anchor = this.assets.getWorldGizmoAnchor(p);
+            return this.scene.worldToCanvasPoint({
+              x: anchor.x,
+              y: anchor.y + this.activeLayerOffsetY,
+              z: anchor.z,
+            });
+          });
+          const nextIds = mergeSelectionIds(this.assetTool.selectedPlacedIds, matched, ms.additive);
+          this.setSelectedPlacedProps(nextIds);
+        } else if (!ms.additive) {
+          this.selectPlacedProp(null);
+        }
+      }
       if (this.draggingPlacedProp) {
         const moved = this.dragActivated;
+        const collapseId = this.dragPendingCollapseId;
         this.draggingPlacedProp = false;
         this.dragActivated = false;
         this.dragStartClient = null;
+        this.dragAnchorId = null;
+        this.dragPendingCollapseId = null;
+        this.dragInitialSnapshots = [];
         if (moved) {
           this.isDirty = true;
           this.syncDynamicLights();
           this.scene.fitSunShadows();
           this.onStateChange?.();
+        } else if (collapseId) {
+          this.selectPlacedProp(collapseId);
         }
       }
       if (!this.isLeftDragging) return;
@@ -1566,6 +1908,22 @@ export class ToolController {
         this.redo();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA' && this.activeTool === 'ASSET') {
+        e.preventDefault();
+        this.selectAllPlacedProps();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD' && this.activeTool === 'ASSET') {
+        if (this.assetTool.selectedPlacedIds.length > 0) {
+          e.preventDefault();
+          void this.duplicateSelectedPlacedProps();
+        }
+        return;
+      }
+      if (e.code === 'Escape' && this.activeTool === 'ASSET' && this.assetTool.selectedPlacedIds.length > 0) {
+        this.selectPlacedProp(null);
+        return;
+      }
       if (e.code === 'KeyL') {
         this.setActiveLayer(this.activeLayer === 'surface' ? 'interior' : 'surface');
         return;
@@ -1611,15 +1969,7 @@ export class ToolController {
           this.deleteCustomLight(this.lightTool.selectedLightId);
         }
       } else if ((e.code === 'Delete' || e.code === 'Backspace') && this.activeTool === 'ASSET') {
-        if (this.assetTool.selectedPlacedId) {
-          this.assets.removeById(this.assetTool.selectedPlacedId);
-          this.assetTool.selectedPlacedId = null;
-          this.isDirty = true;
-          this.refreshSelectionRing();
-          this.syncDynamicLights();
-          this.scene.fitSunShadows();
-          this.onStateChange?.();
-        }
+        this.deleteSelectedPlacedProps();
       } else if (e.code === 'Digit1') {
         this.setActiveTool('SCULPT');
       } else if (e.code === 'Digit2') {
@@ -1642,6 +1992,25 @@ export class ToolController {
 
   private scaleAssetByFactor(factor: number): void {
     const a = this.assetTool;
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length > 1) {
+      for (const p of selected) {
+        const sx = Math.max(0.2, Math.min(5, Number((p.scaleX * factor).toFixed(2))));
+        const sy = Math.max(0.2, Math.min(5, Number((p.scaleY * factor).toFixed(2))));
+        const sz = Math.max(0.2, Math.min(5, Number((p.scaleZ * factor).toFixed(2))));
+        this.assets.updatePlacedTransform(p.id, { scaleX: sx, scaleY: sy, scaleZ: sz });
+      }
+      const primary = this.assets.getById(a.selectedPlacedId) ?? selected[selected.length - 1]!;
+      a.scaleX = primary.scaleX;
+      a.scaleY = primary.scaleY;
+      a.scaleZ = primary.scaleZ;
+      this.isDirty = true;
+      this.refreshSelectionRing();
+      this.syncDynamicLights();
+      this.scene.fitSunShadows();
+      this.onStateChange?.();
+      return;
+    }
     a.scaleX = Math.max(0.2, Math.min(5, Number((a.scaleX * factor).toFixed(2))));
     a.scaleY = Math.max(0.2, Math.min(5, Number((a.scaleY * factor).toFixed(2))));
     a.scaleZ = Math.max(0.2, Math.min(5, Number((a.scaleZ * factor).toFixed(2))));
@@ -1906,14 +2275,31 @@ export class ToolController {
     );
   }
 
+  private startPlacedPropDrag(anchorId: string, clientX: number, clientY: number, pendingCollapseId: string | null): void {
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length === 0) return;
+    this.draggingPlacedProp = true;
+    this.dragActivated = false;
+    this.dragStartClient = { x: clientX, y: clientY };
+    this.dragAnchorId = anchorId;
+    this.dragPendingCollapseId = pendingCollapseId;
+    this.dragInitialSnapshots = selected.map((p) => ({
+      id: p.id,
+      tileX: p.tileX,
+      tileZ: p.tileZ,
+      yOffsetFeet: p.yOffsetFeet,
+    }));
+  }
+
   private handleAssetPointerDown(hit: TerrainPickHit | null, ray: Ray3, e: PointerEvent): void {
     // Alt+Click always deletes picked/nearest placed prop (raycast picks top stacked prop first!)
     if (e.altKey) {
       const target = this.assets.pickPlacedByRay(ray) ?? (hit ? this.assets.findNearest(hit.tileFloatX, hit.tileFloatZ, 1.5) : null);
       const removed = target ? this.assets.removeById(target.id) : null;
       if (removed) {
-        if (this.assetTool.selectedPlacedId === removed.id) {
-          this.assetTool.selectedPlacedId = null;
+        if (this.assetTool.selectedPlacedIds.includes(removed.id)) {
+          const remaining = this.assetTool.selectedPlacedIds.filter((id) => id !== removed.id);
+          this.setSelectedPlacedProps(remaining);
         }
         this.isDirty = true;
         this.refreshSelectionRing();
@@ -1925,52 +2311,91 @@ export class ToolController {
       return;
     }
 
-    // Grab an axis ring on the 3D Rotation Gizmo if a prop is selected and hovered
+    // Grab an axis ring on the 3D Rotation Gizmo if one or more props are selected and hovered
     const gizmoPick = this.pickSelectedPropGizmo(ray);
-    if (gizmoPick && this.assetTool.selectedPlacedId) {
-      const p = this.assets.getById(this.assetTool.selectedPlacedId);
-      if (p) {
-        const anchor = this.assets.getWorldGizmoAnchor(p);
-        const worldCenter: Vec3 = {
-          x: anchor.x,
-          y: anchor.y + this.activeLayerOffsetY,
-          z: anchor.z,
-        };
-        const basis = getGizmoRingBasis(gizmoPick.axis, p.rotationXDegrees, p.rotationDegrees);
-        const startAxisDegrees =
-          gizmoPick.axis === 'x'
-            ? p.rotationXDegrees
-            : gizmoPick.axis === 'y'
-              ? p.rotationDegrees
-              : p.rotationZDegrees;
-        this.gizmoDrag = {
-          id: p.id,
-          axis: gizmoPick.axis,
-          center: worldCenter,
-          basis,
-          startAngleRad: gizmoPick.angleRad,
-          currentAngleRad: gizmoPick.angleRad,
-          startAxisDegrees,
-        };
-        this.hoveredGizmoAxis = gizmoPick.axis;
-        this.scene.app.canvas.style.cursor = 'grabbing';
-        this.refreshSelectionRing();
-        this.isLeftDragging = false;
-        return;
-      }
+    const activeAnchor = gizmoPick ? this.getActiveGizmoAnchor() : null;
+    if (gizmoPick && activeAnchor && this.assetTool.selectedPlacedId) {
+      const selected = this.getSelectedPlacedProps();
+      const snapshots: PropRotationSnapshot[] = selected.map((p) => ({
+        id: p.id,
+        tileX: p.tileX,
+        tileZ: p.tileZ,
+        yOffsetFeet: p.yOffsetFeet,
+        rotationDegrees: p.rotationDegrees,
+        rotationXDegrees: p.rotationXDegrees,
+        rotationZDegrees: p.rotationZDegrees,
+      }));
+      const worldCenter: Vec3 = {
+        x: activeAnchor.x,
+        y: activeAnchor.y + this.activeLayerOffsetY,
+        z: activeAnchor.z,
+      };
+      const basis = getGizmoRingBasis(
+        gizmoPick.axis,
+        activeAnchor.rotationXDegrees,
+        activeAnchor.rotationDegrees
+      );
+      const startAxisDegrees =
+        gizmoPick.axis === 'x'
+          ? activeAnchor.rotationXDegrees
+          : gizmoPick.axis === 'y'
+            ? activeAnchor.rotationDegrees
+            : activeAnchor.rotationZDegrees;
+      this.gizmoDrag = {
+        id: this.assetTool.selectedPlacedId,
+        axis: gizmoPick.axis,
+        center: worldCenter,
+        basis,
+        startAngleRad: gizmoPick.angleRad,
+        currentAngleRad: gizmoPick.angleRad,
+        startAxisDegrees,
+        snapshots,
+      };
+      this.hoveredGizmoAxis = gizmoPick.axis;
+      this.scene.app.canvas.style.cursor = 'grabbing';
+      this.refreshSelectionRing();
+      this.isLeftDragging = false;
+      return;
     }
 
-    // Select / Drag mode (or Ctrl+Click from Place mode) — 3D raycast selects top stacked model accurately!
+    // Select / Drag mode (or Ctrl+Click from Place mode) — supports Shift+Click toggle & marquee box multi-select!
     if (this.assetTool.subMode === 'select' || e.ctrlKey) {
       const picked =
         this.assets.pickPlacedByRay(ray) ??
         (hit ? this.assets.findNearest(hit.tileFloatX, hit.tileFloatZ, 1.45) : null);
-      this.selectPlacedProp(picked ? picked.id : null);
+
       if (picked) {
-        this.draggingPlacedProp = true;
-        this.dragActivated = false;
-        this.dragStartClient = { x: e.clientX, y: e.clientY };
+        if (e.shiftKey) {
+          this.togglePlacedPropSelection(picked.id);
+          if (this.assetTool.selectedPlacedIds.includes(picked.id)) {
+            this.startPlacedPropDrag(picked.id, e.clientX, e.clientY, null);
+          }
+        } else if (
+          this.assetTool.selectedPlacedIds.length > 1 &&
+          this.assetTool.selectedPlacedIds.includes(picked.id)
+        ) {
+          // Keep full multi-selection for immediate group drag; collapse to single on plain click without drag
+          this.startPlacedPropDrag(picked.id, e.clientX, e.clientY, picked.id);
+        } else {
+          this.selectPlacedProp(picked.id);
+          this.startPlacedPropDrag(picked.id, e.clientX, e.clientY, null);
+        }
+      } else if (this.assetTool.subMode === 'select') {
+        const rect = this.scene.app.canvas.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        this.marqueeSelection = {
+          startCanvasX: cx,
+          startCanvasY: cy,
+          currentCanvasX: cx,
+          currentCanvasY: cy,
+          additive: e.shiftKey,
+          activated: false,
+        };
+      } else if (!e.shiftKey) {
+        this.selectPlacedProp(null);
       }
+
       this.isLeftDragging = false;
       return;
     }
@@ -2013,6 +2438,7 @@ export class ToolController {
         })
         .then((placed) => {
           this.assetTool.selectedPlacedId = placed.id;
+          this.assetTool.selectedPlacedIds = [placed.id];
           this.isDirty = true;
           this.refreshSelectionRing();
           this.syncDynamicLights();
@@ -2045,6 +2471,7 @@ export class ToolController {
       })
       .then((placed) => {
         this.assetTool.selectedPlacedId = placed.id;
+        this.assetTool.selectedPlacedIds = [placed.id];
         this.isDirty = true;
         this.refreshSelectionRing();
         this.syncDynamicLights();

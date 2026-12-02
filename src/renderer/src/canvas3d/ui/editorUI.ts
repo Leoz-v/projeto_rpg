@@ -543,12 +543,18 @@ export class EditorUI {
       select: 'LMB select/drag standalone light · Alt+Click or Delete to remove · RMB orbit',
     };
 
+    const assetHintBySub: Record<AssetSubMode, string> = {
+      place: 'LMB place · Ctrl+Click select · R rotate · [ / ] scale · Alt+Click delete · L switch layer',
+      select: 'Click select · Shift+Click toggle · Drag box multi-select · Drag move · R rotate · Ctrl+D duplicate · Del delete',
+      replace: 'LMB click placed prop to swap with picked model · Alt+Click delete · L switch layer',
+    };
+
     const toolHints: Record<ActiveToolId, string> = {
       SCULPT: 'LMB sculpt · Shift invert · [ / ] radius · L switch layer · Ctrl+Z undo',
       PAINT: 'LMB paint · R rotate manual shape · [ / ] radius · L switch layer',
       CLIFF: cliffHintBySub[c.cliffSubMode],
       LIQUID: liquidHint,
-      ASSET: 'LMB place/select · R rotate · [ / ] scale · Alt+Click delete · L switch layer',
+      ASSET: assetHintBySub[c.assetTool.subMode],
       LIGHT: lightHintBySub[c.lightTool.subMode],
       MEASURE: 'Drag on terrain to measure 5ft D&D distance & Δh',
       ORBIT: 'LMB/RMB orbit · WASD/MMB pan · Wheel zoom · L switch Surface/Interior',
@@ -1411,10 +1417,26 @@ export class EditorUI {
     if (this.assetCategoryFilter !== 'ALL' && !availableCategories.includes(this.assetCategoryFilter)) {
       this.assetCategoryFilter = 'ALL';
     }
+    const selectedProps = this.controller.getSelectedPlacedProps();
+    const isMultiSelect = selectedProps.length > 1;
     const selectedProp = mgr.getById(a.selectedPlacedId);
     const sameTypeCount = selectedProp
       ? mgr.placedAssets.filter((p) => p.entry.key === selectedProp.entry.key).length
       : 0;
+    const multiSummary = (() => {
+      if (!isMultiSelect) return '';
+      const counts = new Map<string, number>();
+      for (const p of selectedProps) {
+        counts.set(p.entry.name, (counts.get(p.entry.name) ?? 0) + 1);
+      }
+      const entries = [...counts.entries()].sort((x, y) => y[1] - x[1]);
+      const head = entries.slice(0, 3).map(([name, count]) => `${count}× ${escapeHtml(name)}`);
+      if (entries.length > 3) {
+        head.push(`+${entries.length - 3} more`);
+      }
+      return head.join(' · ');
+    })();
+    const anySelectedElevated = selectedProps.some((p) => Math.abs(p.yOffsetFeet) > 0.1);
 
     const filtered = this.getFilteredCatalogAssets();
     const visibleSlice = filtered.slice(0, this.assetVisibleLimit);
@@ -1445,7 +1467,7 @@ export class EditorUI {
         </div>
         <div class="grid-3">
           <button class="btn small ${a.subMode === 'place' ? 'active' : ''}" data-asub="place" title="Hover shows live 3D ghost preview; click places asset">Place</button>
-          <button class="btn small ${a.subMode === 'select' ? 'active' : ''}" data-asub="select" title="Click placed prop to select/resize; drag to move">Select</button>
+          <button class="btn small ${a.subMode === 'select' ? 'active' : ''}" data-asub="select" title="Click to select · Shift+Click to toggle · Drag empty space to box-select multiple props">Select</button>
           <button class="btn small ${a.subMode === 'replace' ? 'active' : ''}" data-asub="replace" title="Click any placed prop to swap it with the selected catalog model">Replace</button>
         </div>
         <div class="grid-4">
@@ -1494,8 +1516,41 @@ export class EditorUI {
       </div>
 
       ${
-        selectedProp
+        isMultiSelect
           ? `
+        <div class="section">
+          <div class="section-title">
+            <span>Selected Props</span>
+            <span>${selectedProps.length} selected</span>
+          </div>
+          <div class="hint-box" style="margin-bottom:6px">
+            ${multiSummary}
+          </div>
+          <div class="grid-2">
+            <button class="btn small" id="as-replace-one" ${a.selectedAsset ? '' : 'disabled'} title="Swap all ${selectedProps.length} selected props with '${a.selectedAsset?.name ?? ''}'">
+              Replace Selected (${selectedProps.length})
+            </button>
+            <button class="btn small" id="as-select-all" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Select all placed props on ${layerLabel} (Ctrl+A)">
+              Select All (${layerPlacedCount})
+            </button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="as-keep-scale" ${a.preserveScaleOnReplace ? 'checked' : ''} />
+            <span>Keep custom resize on replace</span>
+          </label>
+          <div class="grid-3">
+            <button class="btn small" id="as-dup" title="Duplicate selected group (Ctrl+D)">Duplicate (${selectedProps.length})</button>
+            <button class="btn small danger" id="as-del-sel" title="Delete all selected props (Del)">Delete (${selectedProps.length})</button>
+            <button class="btn small" id="as-desel" title="Clear selection (Esc)">Deselect</button>
+          </div>
+          ${
+            anySelectedElevated
+              ? `<button class="btn small" id="as-drop-ground" title="Reset elevation offset to 0 ft on all selected props">Drop All to Ground</button>`
+              : ''
+          }
+        </div>`
+          : selectedProp
+            ? `
         <div class="section">
           <div class="section-title">
             <span>Selected Prop</span>
@@ -1556,7 +1611,21 @@ export class EditorUI {
               : ''
           }
         </div>`
-          : ''
+            : a.subMode === 'select'
+              ? `
+        <div class="section">
+          <div class="section-title">
+            <span>Multi-Select</span>
+            <span>${layerPlacedCount} on ${layerLabel}</span>
+          </div>
+          <div class="hint-box" style="margin-bottom:6px">
+            <strong>Click</strong> a prop, <strong>Shift+Click</strong> to toggle, or <strong>drag a box</strong> on empty space to select multiple objects.
+          </div>
+          <button class="btn small" id="as-select-all" style="width:100%" ${layerPlacedCount === 0 ? 'disabled' : ''} title="Select all placed props on ${layerLabel} (Ctrl+A)">
+            Select All on ${layerLabel} (${layerPlacedCount})
+          </button>
+        </div>`
+              : ''
       }
 
       <div class="section">
@@ -2125,29 +2194,22 @@ export class EditorUI {
         a.preserveScaleOnReplace = keepScaleCb.checked;
       };
     }
+    const selectAllBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.onclick = () => {
+        this.controller.selectAllPlacedProps();
+      };
+    }
     const dupBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-dup');
     if (dupBtn) {
       dupBtn.onclick = () => {
-        if (!a.selectedPlacedId) return;
-        void mgr.duplicateAsset(a.selectedPlacedId, 1, 0).then((copy) => {
-          if (copy) {
-            this.controller.isDirty = true;
-            this.controller.selectPlacedProp(copy.id);
-            this.controller.syncDynamicLights();
-            this.controller.scene.fitSunShadows();
-          }
-        });
+        void this.controller.duplicateSelectedPlacedProps();
       };
     }
     const delSelBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-del-sel');
     if (delSelBtn) {
       delSelBtn.onclick = () => {
-        if (!a.selectedPlacedId) return;
-        mgr.removeById(a.selectedPlacedId);
-        this.controller.isDirty = true;
-        this.controller.selectPlacedProp(null);
-        this.controller.syncDynamicLights();
-        this.controller.scene.fitSunShadows();
+        this.controller.deleteSelectedPlacedProps();
       };
     }
     const deselBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-desel');
@@ -2159,8 +2221,8 @@ export class EditorUI {
     if (undoBtn) {
       undoBtn.onclick = () => {
         const removed = mgr.removeLast(this.controller.activeLayer);
-        if (removed && a.selectedPlacedId === removed.id) {
-          this.controller.selectPlacedProp(null);
+        if (removed && a.selectedPlacedIds.includes(removed.id)) {
+          this.controller.setSelectedPlacedProps(a.selectedPlacedIds.filter((id) => id !== removed.id));
         }
         this.controller.isDirty = true;
         this.controller.syncDynamicLights();
