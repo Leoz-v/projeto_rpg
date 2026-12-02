@@ -769,9 +769,16 @@ export class TerrainRenderer {
     }
   }
 
-  /** Renders a crisp golden selection ring around a selected placed asset. */
+  /** Renders a crisp golden selection ring around a single selected placed asset. */
   setSelectionRing(ring: { x: number; y: number; z: number; radius: number } | null): void {
-    if (!ring) {
+    this.setSelectionRings(ring ? [{ ...ring, primary: true }] : []);
+  }
+
+  /** Renders selection rings around one or more selected placed assets in a single batched draw call. */
+  setSelectionRings(
+    rings: readonly { x: number; y: number; z: number; radius: number; primary?: boolean }[]
+  ): void {
+    if (rings.length === 0) {
       if (this.selectionRingMesh) this.selectionRingMesh.visible = false;
       return;
     }
@@ -781,18 +788,25 @@ export class TerrainRenderer {
     const colors: number[] = [];
     const lift = 0.08;
 
-    for (let i = 0; i < segments; i++) {
-      const a0 = (i / segments) * Math.PI * 2;
-      const a1 = ((i + 1) / segments) * Math.PI * 2;
-      positions.push(
-        ring.x + Math.cos(a0) * ring.radius,
-        ring.y + lift,
-        ring.z + Math.sin(a0) * ring.radius,
-        ring.x + Math.cos(a1) * ring.radius,
-        ring.y + lift,
-        ring.z + Math.sin(a1) * ring.radius
-      );
-      colors.push(1.0, 0.82, 0.18, 1, 1.0, 0.82, 0.18, 1);
+    for (const ring of rings) {
+      const isPrimary = ring.primary !== false;
+      const r = isPrimary ? 1.0 : 1.0;
+      const g = isPrimary ? 0.85 : 0.58;
+      const b = isPrimary ? 0.2 : 0.16;
+
+      for (let i = 0; i < segments; i++) {
+        const a0 = (i / segments) * Math.PI * 2;
+        const a1 = ((i + 1) / segments) * Math.PI * 2;
+        positions.push(
+          ring.x + Math.cos(a0) * ring.radius,
+          ring.y + lift,
+          ring.z + Math.sin(a0) * ring.radius,
+          ring.x + Math.cos(a1) * ring.radius,
+          ring.y + lift,
+          ring.z + Math.sin(a1) * ring.radius
+        );
+        colors.push(r, g, b, 1, r, g, b, 1);
+      }
     }
 
     const geometry = new Geometry3D({

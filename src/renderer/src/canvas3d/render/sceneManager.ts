@@ -13,7 +13,7 @@ import {
   View3D,
 } from '@pixi/3d';
 import { OrbitCamera } from '@pixi/3d/extras';
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
 import { DEFAULT_MAP_SIZE, TILE_SIZE_METERS } from '../terrain/constants';
 import type { Ray3 } from '../terrain/raycast';
 import { StylizedSkybox } from './skybox';
@@ -42,6 +42,7 @@ export class SceneManager {
   private readonly heldKeys = new Set<string>();
   private readonly rayScratch = new Ray();
   private readonly rulerLabel: Text;
+  private readonly selectionBox: Graphics;
   private currentViewMode: CameraViewMode = 'perspective';
   private last3DPolar = 0.85;
   private last3DAzimuth = 0.72;
@@ -107,6 +108,10 @@ export class SceneManager {
     this.rulerLabel.anchor.set(0.5, 1.3);
     this.rulerLabel.visible = false;
     this.hudLayer.addChild(this.rulerLabel);
+
+    this.selectionBox = new Graphics();
+    this.selectionBox.visible = false;
+    this.hudLayer.addChild(this.selectionBox);
 
     this.onKeyDown = (e: KeyboardEvent): void => {
       const target = e.target as HTMLElement | null;
@@ -441,6 +446,28 @@ export class SceneManager {
       dirY: ray.direction.y,
       dirZ: ray.direction.z,
     };
+  }
+
+  /** Project a 3D world point into canvas-local 2D coordinates (or null if behind camera). */
+  worldToCanvasPoint(worldPoint: { x: number; y: number; z: number }): { x: number; y: number } | null {
+    const screenPos = this.view.worldToScreen(worldPoint);
+    if (!screenPos) return null;
+    if (!Number.isFinite(screenPos.x) || !Number.isFinite(screenPos.y)) return null;
+    return { x: screenPos.x, y: screenPos.y };
+  }
+
+  /** Renders or hides the 2D marquee selection rectangle on the HUD overlay. */
+  setSelectionBox(rect: { x: number; y: number; width: number; height: number } | null): void {
+    this.selectionBox.clear();
+    if (!rect || rect.width < 1 || rect.height < 1) {
+      this.selectionBox.visible = false;
+      return;
+    }
+    this.selectionBox
+      .rect(rect.x, rect.y, rect.width, rect.height)
+      .fill({ color: 0xf5b942, alpha: 0.16 })
+      .stroke({ color: 0xffd257, width: 1.5, alpha: 0.92 });
+    this.selectionBox.visible = true;
   }
 
   /** Update the floating 2D D&D ruler badge above a 3D midpoint. */
