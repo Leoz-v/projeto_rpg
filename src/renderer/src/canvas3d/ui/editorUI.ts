@@ -65,6 +65,7 @@ import type {
   PaintLayer,
   ToolController,
 } from '../tools/toolController';
+import type { Asset3dFolder } from '../../../../shared/ipc';
 import { MapModalsController } from './mapModals';
 
 const SCULPT_MODES: readonly TerrainBrushMode[] = [
@@ -148,6 +149,23 @@ export class EditorUI {
   private keydownAbort: AbortController | null = null;
   private thumbnailRenderer: AssetThumbnailRenderer | null = null;
   private thumbObserver: IntersectionObserver | null = null;
+  private assetFolders: Asset3dFolder[] = [];
+  private assetFoldersLoaded = false;
+  private assetFoldersBusy = false;
+
+  private async loadAssetFolders(): Promise<void> {
+    if (this.assetFoldersLoaded) return;
+    this.assetFoldersLoaded = true;
+    try {
+      const res = await window.vtt.list3dAssetFolders();
+      if (res.ok) {
+        this.assetFolders = res.value;
+        if (this.controller.activeTool === 'ASSET') this.renderInspector();
+      }
+    } catch {
+      // Ignora falha temporária de IPC ao listar pastas.
+    }
+  }
 
   constructor(
     rootEl: HTMLElement,
@@ -238,6 +256,9 @@ export class EditorUI {
       keydownAbort: null as AbortController | null,
       thumbnailRenderer: null as AssetThumbnailRenderer | null,
       thumbObserver: null as IntersectionObserver | null,
+      assetFolders: [],
+      assetFoldersLoaded: false,
+      assetFoldersBusy: false,
     });
     controller.onStateChange = () => { ui.render(); };
     controller.onHoverChange = (telemetry) => { ui.renderStatus(telemetry); };
@@ -1684,6 +1705,25 @@ export class EditorUI {
             ${hasActiveFilters ? `<button type="button" class="btn tiny" id="as-reset-filters" title="Reset pack, category, role, and search filters">Reset</button>` : ''}
           </span>
         </div>
+        <div class="grid-2">
+          <button class="btn small" id="as-add-folder" ${this.assetFoldersBusy ? 'disabled' : ''}>+ Add Folder</button>
+          <button class="btn small" id="as-reload-folders" ${this.assetFoldersBusy ? 'disabled' : ''}>Reload</button>
+        </div>
+        ${
+          this.assetFolders.length > 0
+            ? `<div class="field" style="gap:4px">
+                ${this.assetFolders
+                  .map(
+                    (f) => `
+                  <div class="field-row" style="gap:6px;align-items:center" title="${escapeHtml(f.path)}">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHtml(f.name)}${f.exists ? '' : ' (missing)'}</span>
+                    <button class="btn small" style="padding:2px 6px" data-remove-folder="${escapeHtml(f.path)}" title="Remove folder">×</button>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
 
         <div class="asset-active-card">
           <div class="asset-active-head">
@@ -1769,7 +1809,7 @@ export class EditorUI {
         <div class="asset-list ${this.assetViewMode === 'grid' ? 'grid-view' : ''} ${this.assetTransformCollapsed ? 'expanded' : ''}">
           ${
             visibleSlice.length === 0
-              ? `<div class="hint-box">No matching GLB models.${hasActiveFilters ? ' Try clearing filters or search.' : ''}</div>`
+              ? `<div class="hint-box">No matching GLB models.${hasActiveFilters ? ' Try clearing filters or search.' : ' Add a folder with .glb files.'}</div>`
               : visibleSlice
                   .map((entry) => {
                     const isWall = isWallDecorEntry(entry);
@@ -2221,6 +2261,75 @@ export class EditorUI {
       btn.onclick = () => {
         const found = mgr.entries.find((e) => e.key === btn.dataset.assetKey) ?? null;
         this.selectCatalogModel(found, { anchorLibrary: true, scrollIntoView: false });
+      };
+    });
+
+    if (!this.assetFoldersLoaded) {
+      void this.loadAssetFolders();
+    }
+
+    const addFolderBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-add-folder');
+    if (addFolderBtn) {
+      addFolderBtn.onclick = () => {
+        if (this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .add3dAssetFolder()
+          .then(async (res) => {
+            if (res.ok && res.value !== null) {
+              this.assetFolders = res.value;
+              await mgr.loadCatalog();
+            }
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
+      };
+    }
+
+    const reloadBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-reload-folders');
+    if (reloadBtn) {
+      reloadBtn.onclick = () => {
+        if (this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .reload3dAssets()
+          .then(async () => {
+            const foldersRes = await window.vtt.list3dAssetFolders();
+            if (foldersRes.ok) this.assetFolders = foldersRes.value;
+            await mgr.loadCatalog();
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
+      };
+    }
+
+    this.inspectorEl.querySelectorAll<HTMLButtonElement>('[data-remove-folder]').forEach((btn) => {
+      btn.onclick = () => {
+        const folderPath = btn.dataset.removeFolder;
+        if (!folderPath || this.assetFoldersBusy) return;
+        this.assetFoldersBusy = true;
+        this.renderInspector();
+        void window.vtt
+          .remove3dAssetFolder(folderPath)
+          .then(async (res) => {
+            if (res.ok) {
+              this.assetFolders = res.value;
+              await mgr.loadCatalog();
+              if (this.assetPackFilter !== 'ALL' && !mgr.getPacks().includes(this.assetPackFilter)) {
+                this.assetPackFilter = 'ALL';
+              }
+            }
+          })
+          .finally(() => {
+            this.assetFoldersBusy = false;
+            this.renderInspector();
+          });
       };
     });
   }

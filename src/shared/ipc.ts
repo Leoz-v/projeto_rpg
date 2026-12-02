@@ -20,6 +20,10 @@ export const IpcChannel = {
   getTable: 'table:get',
   importAsset: 'assets:import',
   save3dMapAsset: 'assets:save-3d-map',
+  list3dAssetFolders: 'assets3d:list-folders',
+  add3dAssetFolder: 'assets3d:add-folder',
+  remove3dAssetFolder: 'assets3d:remove-folder',
+  reload3dAssets: 'assets3d:reload',
   characterSheet: 'table:character-sheet',
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
@@ -197,6 +201,13 @@ export type UpdateStatus =
   /** Sem atualização automática (app de desenvolvimento, Mac sem assinatura). */
   | { state: 'unavailable'; reason: string };
 
+/** Uma pasta local de modelos 3D (`.glb`) adicionada pelo usuário. */
+export interface Asset3dFolder {
+  path: string;
+  name: string;
+  exists: boolean;
+}
+
 /** API exposta pelo preload em `window.vtt`. */
 export interface VttApi {
   getAppInfo(): Promise<IpcResult<AppInfo>>;
@@ -233,6 +244,14 @@ export interface VttApi {
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */
   save3dMapAsset(json: string): Promise<IpcResult<ImportedAsset>>;
+  /** Lista as pastas locais de modelos 3D adicionadas pelo usuário. */
+  list3dAssetFolders(): Promise<IpcResult<Asset3dFolder[]>>;
+  /** Abre o seletor de pastas e adiciona uma pasta de modelos 3D; `null` se o usuário cancelou. */
+  add3dAssetFolder(): Promise<IpcResult<Asset3dFolder[] | null>>;
+  /** Remove uma pasta local de modelos 3D da biblioteca. */
+  remove3dAssetFolder(folderPath: string): Promise<IpcResult<Asset3dFolder[]>>;
+  /** Invalida o cache do catálogo 3D para reescanear as pastas. */
+  reload3dAssets(): Promise<IpcResult<null>>;
   /** Avisa a cada estado novo e quando a mesa fecha. Devolve a função que cancela. */
   onTableEvent(listener: (event: TableEvent) => void): () => void;
   getUpdateStatus(): Promise<IpcResult<UpdateStatus>>;

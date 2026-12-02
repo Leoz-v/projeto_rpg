@@ -56,5 +56,6 @@ export const PreferencesSchema = z.strictObject({
   displayName: NameSchema.optional(),
   lastAddress: HostAddressSchema.optional(),
   lastPort: PortSchema.optional(),
+  asset3dFolders: z.array(z.string().min(1).max(1024)).max(50).optional(),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;

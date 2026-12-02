@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 
@@ -273,8 +274,26 @@ function parseDimHintFromName(stem: string): [number, number] | null {
   return null;
 }
 
-export function scan3dAssets(rootDir: string): Catalog3dEntry[] {
+export interface Scan3dAssetsOptions {
+  urlPrefix?: string;
+  defaultPackName?: string;
+}
+
+function encodeRelPath(relPath: string): string {
+  return relPath
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+export function folderIdFor(resolvedDir: string): string {
+  return createHash('sha256').update(resolvedDir.toLowerCase()).digest('hex').slice(0, 12);
+}
+
+export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Catalog3dEntry[] {
   if (!existsSync(rootDir)) return [];
+  const urlPrefix = options?.urlPrefix ?? `${VTT_3D_SCHEME}://models/`;
+  const defaultPackName = options?.defaultPackName ?? 'general';
   const footprintIndex = loadCatalogFootprints(rootDir);
   const entries: Catalog3dEntry[] = [];
 
@@ -282,7 +301,13 @@ export function scan3dAssets(rootDir: string): Catalog3dEntry[] {
   while (stack.length > 0) {
     const current = stack.pop();
     if (!current) continue;
-    for (const item of readdirSync(current, { withFileTypes: true })) {
+    let items;
+    try {
+      items = readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const item of items) {
       const fullPath = join(current, item.name);
       if (item.isDirectory()) {
         stack.push(fullPath);
@@ -292,7 +317,7 @@ export function scan3dAssets(rootDir: string): Catalog3dEntry[] {
 
       const relFromAssets = relative(rootDir, fullPath).replace(/\\/g, '/');
       const parts = relFromAssets.split('/');
-      const packName = parts.length > 1 && parts[0] ? parts[0] : 'general';
+      const packName = parts.length > 1 && parts[0] ? parts[0] : defaultPackName;
       const baseNoExt = fullPath.slice(0, -4);
       const sidecarPath = `${baseNoExt}.model.json`;
       let meta: Record<string, unknown> = {};
@@ -353,7 +378,7 @@ export function scan3dAssets(rootDir: string): Catalog3dEntry[] {
         key,
         pack: packName,
         name: displayName,
-        glbUrl: `${VTT_3D_SCHEME}://models/${relFromAssets}`,
+        glbUrl: `${urlPrefix}${encodeRelPath(relFromAssets)}`,
         unitsPerTile,
         nominalWidthTiles: widthTiles,
         nominalLengthTiles: lengthTiles,
@@ -379,14 +404,59 @@ const CORS_HEADERS = {
   'Cache-Control': 'public, max-age=3600',
 };
 
+const CATALOG_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Cache-Control': 'no-cache',
+};
+
+export interface Catalog3dController {
+  handler: (request: Request) => Response;
+  invalidate: () => void;
+}
+
+function serveFileFromRoot(rootResolved: string, relPath: string): Response {
+  const target = resolve(rootResolved, relPath);
+  if (!target.startsWith(`${rootResolved}${sep}`)) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  if (!existsSync(target) || !statSync(target).isFile()) {
+    return new Response('Not found', { status: 404 });
+  }
+  const lower = target.toLowerCase();
+  const contentType = lower.endsWith('.glb')
+    ? 'model/gltf-binary'
+    : lower.endsWith('.json')
+      ? 'application/json; charset=utf-8'
+      : 'application/octet-stream';
+  const bytes = readFileSync(target);
+  return new Response(new Uint8Array(bytes), {
+    status: 200,
+    headers: { 'Content-Type': contentType, ...CORS_HEADERS },
+  });
+}
+
 /**
- * Responde às URLs `vtt-3d://catalog.json` e `vtt-3d://models/<pack>/<arquivo>`.
+ * Responde às URLs `vtt-3d://catalog.json`, `vtt-3d://models/<pack>/<arquivo>`
+ * e `vtt-3d://custom/<folderId>/<arquivo>` para pastas adicionadas pelo usuário.
  */
-export function create3dAssetHandler(rootDir: string): (request: Request) => Response {
+export function create3dAssetController(rootDir: string, getExtraDirs?: () => readonly string[]): Catalog3dController {
   const rootResolved = resolve(rootDir);
   let cachedCatalogJson: string | null = null;
 
-  return (request: Request): Response => {
+  const resolveExtraDirs = (): Map<string, string> => {
+    const map = new Map<string, string>();
+    const seen = new Set<string>([rootResolved.toLowerCase()]);
+    for (const raw of getExtraDirs?.() ?? []) {
+      const resolved = resolve(raw);
+      const lower = resolved.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      map.set(folderIdFor(resolved), resolved);
+    }
+    return map;
+  };
+
+  const handler = (request: Request): Response => {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     let parsed: URL;
     try {
@@ -399,36 +469,62 @@ export function create3dAssetHandler(rootDir: string): (request: Request) => Res
     if (parsed.hostname === 'catalog.json' && (parsed.pathname === '' || parsed.pathname === '/')) {
       if (cachedCatalogJson === null) {
         const entries = scan3dAssets(rootResolved);
-        cachedCatalogJson = JSON.stringify({ root: rootResolved, count: entries.length, assets: entries });
+        const usedKeys = new Set(entries.map((e) => e.key));
+        const extraMap = resolveExtraDirs();
+        const roots = [rootResolved];
+
+        for (const [id, extraDir] of extraMap) {
+          roots.push(extraDir);
+          const customEntries = scan3dAssets(extraDir, {
+            urlPrefix: `${VTT_3D_SCHEME}://custom/${id}/`,
+            defaultPackName: basename(extraDir) || 'custom',
+          });
+          for (const entry of customEntries) {
+            let finalKey = entry.key;
+            if (usedKeys.has(finalKey)) {
+              finalKey = `${id}.${entry.key}`;
+            }
+            usedKeys.add(finalKey);
+            entries.push(finalKey === entry.key ? entry : { ...entry, key: finalKey });
+          }
+        }
+
+        entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
+        cachedCatalogJson = JSON.stringify({ root: rootResolved, roots, count: entries.length, assets: entries });
       }
       return new Response(cachedCatalogJson, {
         status: 200,
-        headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS },
+        headers: { 'Content-Type': 'application/json; charset=utf-8', ...CATALOG_HEADERS },
       });
     }
 
     if (parsed.hostname === 'models') {
       const rel = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
-      const target = resolve(rootResolved, rel);
-      if (!target.startsWith(`${rootResolved}${sep}`)) {
-        return new Response('Forbidden', { status: 403 });
-      }
-      if (!existsSync(target) || !statSync(target).isFile()) {
-        return new Response('Not found', { status: 404 });
-      }
-      const lower = target.toLowerCase();
-      const contentType = lower.endsWith('.glb')
-        ? 'model/gltf-binary'
-        : lower.endsWith('.json')
-          ? 'application/json; charset=utf-8'
-          : 'application/octet-stream';
-      const bytes = readFileSync(target);
-      return new Response(new Uint8Array(bytes), {
-        status: 200,
-        headers: { 'Content-Type': contentType, ...CORS_HEADERS },
-      });
+      return serveFileFromRoot(rootResolved, rel);
+    }
+
+    if (parsed.hostname === 'custom') {
+      const trimmed = parsed.pathname.replace(/^\/+/, '');
+      const slashIdx = trimmed.indexOf('/');
+      if (slashIdx <= 0) return new Response('Not found', { status: 404 });
+      const folderId = trimmed.slice(0, slashIdx);
+      const rel = decodeURIComponent(trimmed.slice(slashIdx + 1));
+      const extraDir = resolveExtraDirs().get(folderId);
+      if (!extraDir) return new Response('Not found', { status: 404 });
+      return serveFileFromRoot(extraDir, rel);
     }
 
     return new Response('Not found', { status: 404 });
   };
+
+  return {
+    handler,
+    invalidate: () => {
+      cachedCatalogJson = null;
+    },
+  };
+}
+
+export function create3dAssetHandler(rootDir: string, getExtraDirs?: () => readonly string[]): (request: Request) => Response {
+  return create3dAssetController(rootDir, getExtraDirs).handler;
 }

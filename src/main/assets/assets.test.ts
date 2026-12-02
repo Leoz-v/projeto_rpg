@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES } from '../../shared/protocol';
 import { type ChunkPayload, ChunkAssembler, toChunks } from './chunks';
 import { assetHashOf, assetResponse } from './protocol';
-import { create3dAssetHandler } from './catalog-3d';
+import { create3dAssetController, create3dAssetHandler } from './catalog-3d';
 import { AssetError, AssetStore, sha256Hex, sniffMime } from './store';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -154,5 +154,46 @@ describe('vtt-3d protocol', () => {
     expect(handler(new Request('vtt-3d://models/%2e%2e%2f%2e%2e%2fsecret.glb')).status).toBe(403);
     expect(handler(new Request('vtt-3d://models/missing.glb')).status).toBe(404);
     expect(handler(new Request('vtt-3d://catalog.json', { method: 'POST' })).status).toBe(405);
+  });
+
+  it('serves assets from user-added folders, invalidates cache, and blocks traversal', async () => {
+    const bundledDir = mkdtempSync(join(tmpdir(), 'vtt-3d-bundled-'));
+    const customDir = mkdtempSync(join(tmpdir(), 'vtt-3d-custom-'));
+    dirs.push(bundledDir, customDir);
+
+    const glbBytes = Buffer.from('glTF-dummy-bytes');
+    writeFileSync(join(customDir, 'my chair.glb'), glbBytes);
+
+    let extraDirs: string[] = [join(tmpdir(), 'vtt-3d-nonexistent-folder')];
+    const controller = create3dAssetController(bundledDir, () => extraDirs);
+
+    // Nonexistent extra folder is skipped gracefully.
+    const emptyBody = (await controller.handler(new Request('vtt-3d://catalog.json')).json()) as { count: number };
+    expect(emptyBody.count).toBe(0);
+
+    // Add custom folder and invalidate cache.
+    extraDirs = [customDir];
+    controller.invalidate();
+
+    const catalogRes = controller.handler(new Request('vtt-3d://catalog.json'));
+    expect(catalogRes.status).toBe(200);
+    const body = (await catalogRes.json()) as { count: number; assets: { name: string; glbUrl: string; pack: string }[] };
+    expect(body.count).toBe(1);
+    const entry = body.assets[0];
+    expect(entry).toBeDefined();
+    if (!entry) throw new Error('expected entry');
+    expect(entry.name).toBe('my chair');
+    expect(entry.glbUrl).toMatch(/^vtt-3d:\/\/custom\/[a-f0-9]{12}\/my%20chair\.glb$/);
+
+    // Serves the GLB file from the custom folder.
+    const glbRes = controller.handler(new Request(entry.glbUrl));
+    expect(glbRes.status).toBe(200);
+    expect(glbRes.headers.get('Content-Type')).toBe('model/gltf-binary');
+    expect(Buffer.from(await glbRes.arrayBuffer())).toEqual(glbBytes);
+
+    // Blocks path traversal on custom folder.
+    const folderId = entry.glbUrl.split('/')[3];
+    expect(controller.handler(new Request(`vtt-3d://custom/${folderId}/%2e%2e%2fsecret.glb`)).status).toBe(403);
+    expect(controller.handler(new Request('vtt-3d://custom/unknownid/my%20chair.glb')).status).toBe(404);
   });
 });
