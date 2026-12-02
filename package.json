@@ -18,14 +18,15 @@
     "test:watch": "vitest",
     "test:e2e": "electron-vite build && playwright test",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.e2e.json --noEmit && pnpm --filter rules-engine typecheck",
-    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js ."
+    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js .",
+    "update:tidy": "pnpm update tidy5e-sheet"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@pixi/3d": "^0.1.0",
     "electron-updater": "^6.8.11",
     "pixi.js": "^8.23.0",
-    "tidy5e-sheet": "link:../tidy-5e-sheets",
+    "tidy5e-sheet": "github:MOTHblank/tidy-5e-sheets#main",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
