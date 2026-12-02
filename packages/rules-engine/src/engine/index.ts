@@ -11,7 +11,7 @@ export { availableCharges, type ChargedItem, chargedItem, type ItemCaster, itemC
 export { type Scroll, scrollOf, type ScrollReading, scrollReading, scrollSpells } from './scrolls';
 export { type AppliedRider, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, type RiderTarget, type SheetRiderOption, sneakAttackAllowed } from './attack-riders';
 export { applyDamageReaction, type DamagePart, damagePartsOf, damageReactionProblem, type DamageReactionResult, reduceDamage, resistibleTypes, type SheetDamageReaction, type SheetRollReaction } from './damage-reactions';
-export { addInspirationDie, applyOwnUse, type InspirationRoll, inspirationRollOf, inspirationUseless, type OwnRoll, type OwnRollResult, type SelfUse, selfUseLabel, type SheetSelfInspiration } from './inspiration';
+export { addInspirationDie, applyOwnUse, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, type InspirationRoll, inspirationRollOf, inspirationUseless, type OwnRoll, type OwnRollResult, type SelfUse, selfUseLabel, type SheetSelfInspiration } from './inspiration';
 export { featureEnded, isMonkWeapon, isPoolUse, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, wearsHeavyArmor } from './feature-uses';
 export { baseItemOptions, inventoryEntryProblems } from './items';
 export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbilityScores, usesRolledValues } from './ability-scores';

@@ -454,6 +454,23 @@
                       "frightened"
                     ]
                   }
+                },
+                {
+                  "type": "feature_use_part",
+                  "use": "rage",
+                  "part": {
+                    "kind": "buff",
+                    "effects": [
+                      {
+                        "type": "immunity",
+                        "condition": "charmed"
+                      },
+                      {
+                        "type": "immunity",
+                        "condition": "frightened"
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -771,7 +788,30 @@
             "feature": {
               "id": "preserve_life",
               "name": "Preserve Life",
-              "description": "As a Magic action, you present your Holy Symbol and expend a use of your Channel Divinity to restore a number of Hit Points equal to five times your Cleric level, divided among Bloodied creatures within 30 feet of yourself (which can include you). This feature can restore a creature to no more than half its Hit Point maximum."
+              "description": "As a Magic action, you present your Holy Symbol and expend a use of your Channel Divinity to restore a number of Hit Points equal to five times your Cleric level, divided among Bloodied creatures within 30 feet of yourself (which can include you). This feature can restore a creature to no more than half its Hit Point maximum.",
+              "effects": [
+                {
+                  "type": "feature_use",
+                  "id": "preserve_life",
+                  "name": "Preserve Life",
+                  "action": "Ação de Magia",
+                  "cost": {
+                    "resource": "channel_divinity"
+                  },
+                  "targets": "many",
+                  "note": "Criaturas Sangrando a até 30 ft (você também)",
+                  "parts": [
+                    {
+                      "kind": "split_heal",
+                      "total": {
+                        "perLevel": 5
+                      },
+                      "bloodied": true,
+                      "upToHalf": true
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]

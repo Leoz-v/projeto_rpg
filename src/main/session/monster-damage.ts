@@ -31,6 +31,7 @@ import { untilNextTurn } from './conditions';
 import { tokenDamaged } from './monster-concentration';
 import { tokenBloodied, traitsOf } from './monster-traits';
 import { deathBurst } from './monster-auras';
+import { zeroHpWard } from './protector';
 import { proposalOp } from './proposals';
 
 /**
@@ -108,8 +109,17 @@ export function damageMonster(
       if (save.success) hp = { ...hp, damage: max - 1 };
     }
   }
+  // Gift of the Protectors (nota 0112): caiu a 0 com a marca de quem protege, fica com 1 PV.
+  const warded: PatchOp[] = [];
+  if (result.droppedToZero && currentHitPoints(max, hp) === 0) {
+    const ward = zeroHpWard(ctx, [token.id]);
+    if (ward) {
+      hp = { ...hp, damage: max - ward.hp };
+      warded.push(...ward.ops(playerId, token.name));
+    }
+  }
   const current = currentHitPoints(max, hp);
-  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }];
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: hp }, ...warded];
   if (current === 0 && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
   else if (current > 0 && token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: false });
   const marked = damageMarkers(ctx, token, traits, hit.parts);

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetSelfInspiration } from 'rules-engine';
-import { type InspirationRoll, inspirationRollOf, inspirationUseless, selfUseLabel } from 'rules-engine/inspiration';
+import { HEROIC_INSPIRATION, type InspirationRoll, inspirationRollOf, inspirationUseless, selfUseLabel } from 'rules-engine/inspiration';
 import { availableUses } from 'rules-engine/resources';
 import type { ChatEntry, IntentData, PendingAttack, PendingInspiration, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -34,6 +34,8 @@ function useSelfInspirations(character: SessionCharacter | undefined, kind: Insp
   const id = character?.id;
   const spent = JSON.stringify(character?.resourcesSpent ?? {});
   const { fumble, critical, death } = failed;
+  // A Inspiração Heroica rola de novo, como um uso próprio (nota 0112).
+  const heroic = character?.heroicInspiration === true && helps({ fumble, critical, death }, kind, 'reroll');
   useEffect(() => {
     let alive = true;
     if (!enabled || id === undefined) return;
@@ -45,12 +47,12 @@ function useSelfInspirations(character: SessionCharacter | undefined, kind: Insp
         const spentNow = JSON.parse(spent) as Record<string, number>;
         return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, spentNow, resource.id) > 0 && helps({ fumble, critical, death }, kind, s.use);
       });
-      setFound(usable);
+      setFound(heroic ? [...usable, HEROIC_INSPIRATION] : usable);
     });
     return () => {
       alive = false;
     };
-  }, [id, kind, enabled, spent, fumble, critical, death]);
+  }, [id, kind, enabled, spent, fumble, critical, death, heroic]);
   return enabled ? found : [];
 }
 
@@ -219,6 +221,29 @@ export function HeldInspiration({ character, canEdit }: { character: SessionChar
             }}
           >
             Descartar
+          </button>
+        )}
+      </p>
+      {error !== null && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/** Na ficha: a Inspiração Heroica (nota 0112). O mestre dá e tira; quem tem usa depois de uma rolagem d20 que falhou. */
+export function HeroicInspiration({ character, isGm }: { character: SessionCharacter; isGm: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  if (!character.heroicInspiration && !isGm) return null;
+  const set = (value: boolean): void => {
+    void sendIntent({ kind: 'heroic.set', data: { characterId: character.id, value } }).then(setError);
+  };
+  return (
+    <section className="held-inspiration" aria-label="Inspiração Heroica">
+      <p>
+        <strong>Inspiração Heroica</strong>: {character.heroicInspiration ? 'sim' : 'não'}
+        {character.heroicInspiration && <span className="hint"> (rola de novo um d20 que falhou)</span>}
+        {isGm && (
+          <button type="button" className="small secondary" onClick={() => { set(!character.heroicInspiration); }}>
+            {character.heroicInspiration ? 'Tirar' : 'Dar'}
           </button>
         )}
       </p>

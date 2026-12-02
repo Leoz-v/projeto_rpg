@@ -6847,6 +6847,11 @@
                   "cost": {
                     "resource": "tireless"
                   }
+                },
+                {
+                  "type": "rest_recovery",
+                  "rest": "short",
+                  "exhaustion": 1
                 }
               ]
             }
@@ -9647,7 +9652,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -10526,7 +10565,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -11423,7 +11496,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -12268,7 +12375,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -13147,7 +13288,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -14051,7 +14226,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -14923,7 +15132,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],
@@ -15807,7 +16050,41 @@
                       "feature": {
                         "id": "gift_of_the_protectors",
                         "name": "Gift of the Protectors",
-                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest."
+                        "description": "A new page appears in your Book of Shadows, which can contain a number of names equal to your Charisma modifier (minimum of one). When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.",
+                        "effects": [
+                          {
+                            "type": "resource",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "max": 1,
+                            "recharge": "long_rest"
+                          },
+                          {
+                            "type": "feature_use",
+                            "id": "gift_of_the_protectors",
+                            "name": "Gift of the Protectors",
+                            "action": "Nenhuma",
+                            "targets": "many",
+                            "maxTargets": {
+                              "ability": "cha",
+                              "min": 1
+                            },
+                            "note": "Os nomes na página do Livro das Sombras; escrever de novo troca a lista",
+                            "parts": [
+                              {
+                                "kind": "mark",
+                                "id": "gift_of_the_protectors",
+                                "many": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "zero_hp_ward",
+                            "mark": "gift_of_the_protectors",
+                            "resource": "gift_of_the_protectors",
+                            "hp": 1
+                          }
+                        ]
                       }
                     }
                   ],

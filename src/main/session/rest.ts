@@ -60,6 +60,10 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
       result.ops.push({ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: after });
     }
     result.recovered.push(...back);
+    // O que a ficha devolve além do normal (Tireless, Resourceful; nota 0112).
+    const extra = restRecovery(character, sheet?.restRecovery ?? [], rest.kind, result.ops);
+    result.ops.push(...extra.ops);
+    result.recovered.push(...extra.recovered);
     ops.push(...result.ops);
     if (rest.kind === 'long' || result.recovered.length > 0) notes.push(`${character.name}: ${result.recovered.length > 0 ? result.recovered.join(', ') : 'nada a recuperar'}`);
   }
@@ -75,6 +79,27 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
 }
 
 /** Quantos espaços de magia estão gastos, de todos os tipos. */
+/** Tira Exaustão ou dá a Inspiração Heroica no fim do descanso, a partir do que o descanso já mudou. */
+function restRecovery(character: SessionCharacter, recovery: NonNullable<ReturnType<SessionContext['deps']['characterSheet']>>['restRecovery'], kind: 'short' | 'long', before: readonly PatchOp[]): { ops: PatchOp[]; recovered: string[] } {
+  const mine = recovery.filter((r) => r.rest === kind);
+  const ops: PatchOp[] = [];
+  const recovered: string[] = [];
+  const path = toPointer('characters', character.id, 'conditions');
+  const last = before.findLast((op) => op.path === path);
+  const conditions = (last && 'value' in last ? last.value : character.conditions) as SessionCharacter['conditions'];
+  const less = Math.min(conditions.exhaustion, mine.reduce((sum, r) => sum + r.exhaustion, 0));
+  if (less > 0) {
+    ops.push({ op: 'replace', path, value: { ...conditions, exhaustion: conditions.exhaustion - less } });
+    recovered.push(`Exaustão −${less} (${mine.find((r) => r.exhaustion > 0)?.source.name ?? ''})`);
+  }
+  const heroic = mine.find((r) => r.heroicInspiration);
+  if (heroic && !character.heroicInspiration) {
+    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'heroicInspiration'), value: true });
+    recovered.push(`Inspiração Heroica (${heroic.source.name})`);
+  }
+  return { ops, recovered };
+}
+
 function spentSlots(spent: SessionCharacter['spellSlotsSpent']): number {
   return Object.values(spent.byLevel).reduce((sum: number, n) => sum + n, 0) + spent.pact;
 }

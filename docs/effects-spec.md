@@ -485,12 +485,13 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 - `save`: salvaguarda de `ability` dos alvos. `dc`: `"spell"` (a CD de magia da classe da fonte) ou `{ "ability": "con" }` (8 + proficiência + o modificador). `damage` (`dice` ou `byLevel`, `bonus` somados, `type`: um tipo ou a lista à escolha de quem usa) é rolado uma vez para todos; `onSuccess`: `half` ou `none`. `conditions` entram na falha; com `endsOnDamage`, acabam quando o alvo sofre dano, menos o desta mesma característica. `onlyTypes`: só criaturas desses tipos rolam (as outras ficam de fora, com nota). Ex.: `{ "kind": "save", "ability": "wis", "dc": "spell", "conditions": ["frightened", "incapacitated"], "endsOnDamage": true, "onlyTypes": ["undead"] }` (Turn Undead).
 - Na `save` (nota 0083): `until` (`user_turn_start` ou `user_turn_end`) dá a duração por turno das condições; `failNote` é o que a falha faz além delas, para a mesa (empurrado); `successEffect: "stunning"` põe no sucesso a Vantagem no próximo ataque contra o alvo, até o início do próximo turno de quem usou (efeito do combate); `damage.exceptTypes` são os tipos de criatura que não sofrem o dano (Infernais no Hurl Through Hell).
 - Na `save` (nota 0085): `until: "target_turn_end"` dura até o fim do próximo turno do alvo (com um alvo só, no combate); `maxSize` deixa de fora os alvos maiores que esse tamanho, com nota (Trip: `large`).
-- `mark` (nota 0085): `{ "kind": "mark", "id": "quivering_palm" }` guarda o alvo no personagem, um por `id` (marcar outro substitui). Uma característica com `marked: "<id>"` age no marcado, sem escolher alvo, e a marca sai com o uso (encerrar o Quivering Palm). A duração em dias fica com a mesa.
+- `mark` (nota 0085): `{ "kind": "mark", "id": "quivering_palm" }` guarda o alvo no personagem, um por `id` (marcar outro substitui). Com `many: true` (nota 0112), marca todos os alvos do uso de uma vez e troca os marcados antes (Gift of the Protectors). Uma característica com `marked: "<id>"` age no marcado, sem escolher alvo, e a marca sai com o uso (encerrar o Quivering Palm). A duração em dias fica com a mesa.
 - `onHit` (nota 0083): a característica é usada a partir de um ataque do personagem que acertou, e o alvo é o do ataque. `attacks`: `any`, `unarmed` (Ataque Desarmado) ou `monk` (ele ou uma arma de Monge: corpo a corpo simples, ou marcial com Light). `oncePerTurn` (no combate). `rider`: só se esse dano extra entrou no ataque (Eldritch Smite). `afterUse`: só depois dessa característica no mesmo turno, no combate (Flurry of Blows). `group`: uma só do grupo por ataque (as técnicas da Open Hand). Nota 0106: `miss` vale também num ataque que errou (Horde Breaker); `markedBy` só se o alvo do ataque tem a marca dessa magia de quem usa (Superior Hunter's Prey); `secondTarget` age em outra criatura, escolhida no uso, a até `within` ft do alvo do ataque.
 - `fail_damage`: dano nos que falharam na `save` anterior, rolado uma vez: `count` dados (`BonusValue`, como `{ "ability": "wis", "min": 1 }`) de `sides` faces, do `type` (Sear Undead).
 - `inspire`: `dice` é uma expressão ou `byLevel` (20 valores) pelo nível na escala da fonte. O alvo é outro personagem, que guarda um dado de cada vez e o soma depois de ver uma rolagem dele (Teste d20) que falhou. O dado acaba ao ser usado, descartado ou no fim de um descanso (a mesa não tem relógio para a hora do texto).
 - `buff`: os efeitos do catálogo ficam na ficha como ajuste ligado à característica, com os números do momento, até o dono encerrar, o `until` ou um `endsOn` (`incapacitated`, `unconscious`, `heavy_armor`; a morte, sempre). `noSpells`: não conjura nem se concentra. `weapon`: os efeitos são de uma arma corpo a corpo.
 - Um de mesmo `id` que vem depois substitui o anterior (Persistent Rage).
+- `split_heal` (nota 0112): `{ "kind": "split_heal", "total": { "perLevel": 5 }, "bloodied": true, "upToHalf": true }` cura os alvos na quantidade que quem usa escolhe para cada um, somando até `total`; `bloodied`: só em quem está Sangrando; `upToHalf`: ninguém passa da metade dos PV máximos (Preserve Life).
 - **Recursos convertidos** (nota 0111): `slotCost` (`minLevel` e `maxLevel`, padrão 1 e 9) faz o uso custar um espaço de magia que quem usa escolhe (Font of Inspiration); `whenEmpty` só deixa usar sem usos desse recurso, e `oncePerTurn`, uma vez em cada turno de quem usa, no combate (Wild Resurgence). Partes: `spend` (gasta `amount` usos de outro `resource`), `create_slot` (cria um espaço de `level`, ou com `perUse`, `levels` círculos por uso gasto do `resource`, quantos quem usa escolher: Nature Magician; o espaço criado some no descanso longo) e `recover_slots` (`pact`: os da Magia de Pacto, `half` arredondada para cima ou `all`; ou `levels`, um `BonusValue` ou `byLevel`, e `maxSlotLevel`: os espaços gastos que quem usa escolhe, somando até esse número de círculos: Arcane Recovery). `create_slot` e `recover_slots` exigem exatamente uma das duas formas.
 - `extra_action` (nota 0104): mais uma ação no turno de quem usa. No combate, na vez do personagem, a ação Attack conta de novo nos ataques do turno (Action Surge); fora dela, fica com a mesa.
 - `hit_die` (nota 0106): quem usa gasta o maior Dado de Vida disponível e recupera o rolado mais o modificador de CON, no mínimo 1 (Lifedrinker). Sem Dado de Vida, recusado.
@@ -500,7 +501,7 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 
 ### 3.31 `feature_use_part`
 
-Acrescenta uma parte a uma característica de outra fonte: `{ "type": "feature_use_part", "use": "lay_on_hands", "part": { … } }` (Restoring Touch, Mindless Rage).
+Acrescenta uma parte a uma característica de outra fonte: `{ "type": "feature_use_part", "use": "lay_on_hands", "part": { … } }` (Restoring Touch, Mindless Rage). Uma parte `buff` numa característica que já tem um estado soma os efeitos a ele, num ajuste só (as imunidades do Mindless Rage na Rage; nota 0112).
 
 ### 3.32 `vision_range`
 
@@ -838,6 +839,18 @@ Numa magia só de texto, as opções que dependem das partes valem com nota. Uma
 ### 3.63 `free_cast`
 
 `{ "type": "free_cast", "resource": "natural_recovery_spell", "source": "circle_of_the_land" }`: as magias de 1º círculo ou mais concedidas (`grant_spell`) pela fonte de id `source` (classe, subclasse ou talento) podem ser conjuradas sem espaço, gastando um uso do `resource` (Natural Recovery; nota 0111). Uma magia que já tem um uso sem espaço próprio fica com ele.
+
+### 3.64 `rest_recovery`
+
+`{ "type": "rest_recovery", "rest": "short", "exhaustion": 1 }` ou `{ "type": "rest_recovery", "rest": "long", "heroicInspiration": true }`: no fim de um descanso desse tipo, tira `exhaustion` níveis de Exaustão (Tireless) ou dá a Inspiração Heroica (Resourceful; nota 0112). Os níveis de vários somam.
+
+### 3.65 `zero_hp_ward`
+
+`{ "type": "zero_hp_ward", "mark": "gift_of_the_protectors", "resource": "gift_of_the_protectors", "hp": 1 }`: quem tem a marca `mark` deste personagem (a marca de um alvo ou as de vários) e cai a 0 PV sem morrer fica com `hp` PV, gastando um uso do recurso (Gift of the Protectors; nota 0112). O último vale.
+
+### 3.66 `natural_20_damage`
+
+`{ "type": "natural_20_damage", "ability": { "choice": "ability_score_increase" } }`: num ataque com 20 natural que acerta, dano extra igual ao valor do atributo (não o modificador), do tipo do primeiro dano do ataque (Overwhelming Strike; nota 0112). `ability` é fixo ou o atributo escolhido numa escolha `ability_score` da mesma fonte. O maior vale.
 
 ### Efeitos numa arma
 

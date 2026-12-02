@@ -104,6 +104,8 @@ const MIGRATIONS = [
   `ALTER TABLE characters ADD COLUMN inspiration TEXT NOT NULL DEFAULT 'null';`,
   // Alvos marcados pelas características (Quivering Palm; nota 0085).
   `ALTER TABLE characters ADD COLUMN marks TEXT NOT NULL DEFAULT '{}';`,
+  // Inspiração Heroica do personagem (0 ou 1; nota 0112).
+  `ALTER TABLE characters ADD COLUMN heroic_inspiration INTEGER NOT NULL DEFAULT 0;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = MIGRATIONS.length;
@@ -141,7 +143,7 @@ const TokenRow = z.object({
   dead: z.number(),
 });
 const ChatRow = z.object({ entry: z.string() });
-const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string() });
+const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string(), heroic_inspiration: z.number() });
 const CountRow = z.object({ n: z.number() });
 
 export class CampaignDb {
@@ -247,7 +249,7 @@ export class CampaignDb {
     );
     const characters = Object.fromEntries(
       this.db
-        .prepare('SELECT id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks FROM characters')
+        .prepare('SELECT id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks, heroic_inspiration FROM characters')
         .all()
         .map((row) => {
           const c = CharacterRow.parse(row);
@@ -263,7 +265,7 @@ export class CampaignDb {
           const resourcesSpent: unknown = JSON.parse(c.resources_spent);
           const inspiration: unknown = JSON.parse(c.inspiration);
           const marks: unknown = JSON.parse(c.marks);
-          return [c.id, { id: c.id, ownerId: c.owner_id, name: c.name, ...(typeof build === 'object' ? build : {}), inventory, hp, adjustments, conditions, deathSaves, concentration, hitDiceSpent, spellSlotsSpent, resourcesSpent, inspiration, marks }];
+          return [c.id, { id: c.id, ownerId: c.owner_id, name: c.name, ...(typeof build === 'object' ? build : {}), inventory, hp, adjustments, conditions, deathSaves, concentration, hitDiceSpent, spellSlotsSpent, resourcesSpent, inspiration, marks, heroicInspiration: c.heroic_inspiration === 1 }];
         }),
     );
     const chat = this.db
@@ -310,12 +312,12 @@ export class CampaignDb {
 
       this.removeMissing('characters', Object.keys(state.characters));
       const upsertCharacter = db.prepare(
-        `INSERT INTO characters (id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO characters (id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks, heroic_inspiration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET owner_id = excluded.owner_id, name = excluded.name, build = excluded.build, inventory = excluded.inventory,
-           adjustments = excluded.adjustments, hp = excluded.hp, conditions = excluded.conditions, death_saves = excluded.death_saves, concentration = excluded.concentration, hit_dice_spent = excluded.hit_dice_spent, spell_slots_spent = excluded.spell_slots_spent, resources_spent = excluded.resources_spent, inspiration = excluded.inspiration, marks = excluded.marks`,
+           adjustments = excluded.adjustments, hp = excluded.hp, conditions = excluded.conditions, death_saves = excluded.death_saves, concentration = excluded.concentration, hit_dice_spent = excluded.hit_dice_spent, spell_slots_spent = excluded.spell_slots_spent, resources_spent = excluded.resources_spent, inspiration = excluded.inspiration, marks = excluded.marks, heroic_inspiration = excluded.heroic_inspiration`,
       );
       for (const c of Object.values(state.characters)) {
-        upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks));
+        upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks), c.heroicInspiration ? 1 : 0);
       }
 
       const saved = CountRow.parse(db.prepare('SELECT COUNT(*) AS n FROM chat').get()).n;

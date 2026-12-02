@@ -1065,6 +1065,8 @@ export const SessionCharacterSchema = z.strictObject({
   inspiration: InspirationDieSchema.nullable().default(null),
   /** Quem cada característica marcou, um por marca (Quivering Palm, nota 0085). */
   marks: z.record(IdSchema, CharacterMarkSchema).default({}),
+  /** Inspiração Heroica: rola de novo um d20 do personagem (nota 0112). */
+  heroicInspiration: z.boolean().default(false),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 

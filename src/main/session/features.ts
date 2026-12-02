@@ -1,5 +1,5 @@
 import { addAction } from './turn-attacks';
-import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
+import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, currentHitPoints, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, HitDieSchema, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, sameCaster, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
@@ -11,6 +11,7 @@ import { changeResource, latestSlots, latestSpent } from './resources';
 import { applyConditionPart, applyHealing, ConditionLedger, liftConditions } from './spell-effects';
 import { endConcentration } from './vitality';
 import { changeSpellSlot } from './spell-slots';
+import { manyMarkKeys } from './protector';
 import { proposalOp } from './proposals';
 import { worthProposing } from './monster-damage';
 
@@ -331,6 +332,8 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
     case 'note':
       return { ops: [], notes: [part.text] };
     case 'mark':
+      // Vários de uma vez, trocando a lista (Gift of the Protectors; nota 0112).
+      if (part.many) return markMany(using, part.id);
       // Um de cada vez: marcar outro substitui (Quivering Palm).
       return {
         ops: [{ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: { ...character.marks, [part.id]: { tokenId: target.id, targetName: target.name } } }],
@@ -347,6 +350,8 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
     case 'create_slot':
     case 'recover_slots':
       return convert(ctx, using, part);
+    case 'split_heal':
+      return splitHeal(ctx, using, part, spellOf);
     case 'inspire':
       return inspire(ctx, using, part.dice);
     case 'save':
@@ -652,6 +657,7 @@ function checkConversion(ctx: SessionContext, character: SessionCharacter, sheet
       throw violation(`${use.name}: o espaço precisa ser de ${use.slotCost.minLevel}º a ${use.slotCost.maxLevel}º círculo`);
     }
   } else if (data.slot !== undefined) throw violation(`${use.name} não gasta espaço de magia`);
+  if (data.amounts !== undefined && !use.parts.some((p) => p.kind === 'split_heal')) throw violation(`${use.name} não divide uma cura`);
   const choosing = use.parts.some((p) => p.kind === 'recover_slots' && p.levels !== undefined);
   if (data.slots !== undefined && !choosing) throw violation(`${use.name} não recupera espaços à escolha`);
   if (choosing && data.slots === undefined) throw violation(`${use.name}: escolha os espaços para recuperar`);
@@ -705,4 +711,55 @@ function convert(ctx: SessionContext, using: Using, part: Extract<ResolvedFeatur
       return { ops: [setSlots(using, done.spent)], notes: [`Recuperou ${levels.length} espaço(s): ${[...levels].sort((a, b) => a - b).map((l) => `${l}º`).join(', ')}`] };
     }
   }
+}
+
+// --- Cura dividida e marcas em vários (nota 0112) --------------------------------
+
+/** Marca todos os alvos do uso, trocando os marcados antes (Gift of the Protectors). */
+function markMany(using: Using, id: string): { ops: PatchOp[]; notes: string[] } {
+  const { character, targets } = using;
+  const old = new Set(manyMarkKeys(character.marks, id));
+  const kept = Object.fromEntries(Object.entries(character.marks).filter(([k]) => !old.has(k)));
+  const added = Object.fromEntries(targets.map((t, i) => [`${id}_${i + 1}`, { tokenId: t.id, targetName: t.name }]));
+  return {
+    ops: [{ op: 'replace', path: toPointer('characters', character.id, 'marks'), value: { ...kept, ...added } }],
+    notes: [`Marcados: ${targets.map((t) => t.name).join(', ')}`],
+  };
+}
+
+/** Os PV de um token agora: o personagem pela ficha, ou o token com PV próprios. */
+function hitPointsOf(ctx: SessionContext, token: Token): { current: number; max: number } | undefined {
+  if (token.characterId !== null) {
+    const character = ctx.current.characters[token.characterId];
+    const sheet = character ? ctx.deps.characterSheet(character) : undefined;
+    if (!character || !sheet) return undefined;
+    return { current: currentHitPoints(sheet.hpMax.total, character.hp), max: sheet.hpMax.total };
+  }
+  return token.hp ? { current: currentHitPoints(token.hp.max, token.hp), max: token.hp.max } : undefined;
+}
+
+/**
+ * A cura dividida (Preserve Life): `amounts` diz quanto cada alvo recebe,
+ * somando até o total; só em quem está Sangrando e sem passar da metade dos
+ * PV máximos, quando a parte pede.
+ */
+function splitHeal(ctx: SessionContext, using: Using, part: Extract<ResolvedFeaturePart, { kind: 'split_heal' }>, spellOf: SpellOf): { ops: PatchOp[]; notes: string[] } {
+  const { playerId, character, use, data, targets } = using;
+  const amounts = data.amounts;
+  if (!amounts || amounts.length !== targets.length) throw violation(`${use.name}: diga quanto cada alvo recebe`);
+  const sum = amounts.reduce((a, b) => a + b, 0);
+  if (sum < 1) throw violation(`${use.name}: escolha quanto curar`);
+  if (sum > part.total) throw violation(`${use.name}: no máximo ${part.total} PV no total (escolhidos ${sum})`);
+  const ops: PatchOp[] = [];
+  for (const [i, target] of targets.entries()) {
+    const amount = amounts[i] ?? 0;
+    if (amount === 0) continue;
+    const hp = hitPointsOf(ctx, target);
+    if (!hp) throw violation(`${target.name}: sem PV conhecidos, o mestre aplica`);
+    const half = Math.floor(hp.max / 2);
+    if (part.bloodied && hp.current > half) throw violation(`${use.name}: ${target.name} não está Sangrando`);
+    if (part.upToHalf && hp.current + amount > half) throw violation(`${use.name}: ${target.name} passaria da metade dos PV (até ${Math.max(0, half - hp.current)})`);
+    ops.push(...applyHealing(ctx, playerId, { casterName: character.name, label: use.name.slice(0, 100), spellOf, healing: String(amount), temporary: false, endConditions: [], targets: [target] }));
+  }
+  return { ops, notes: [`${sum} de ${part.total} PV divididos`] };
 }

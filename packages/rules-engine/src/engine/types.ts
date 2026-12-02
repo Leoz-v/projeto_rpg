@@ -368,6 +368,12 @@ export interface DerivedSheet {
   metamagic: SheetMetamagic;
   /** Troca entre espaços de magia e pontos (Font of Magic; nota 0109): os círculos que já se pode criar. */
   slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
+  /** O que cada descanso devolve além do normal (Tireless, Resourceful; nota 0112). */
+  restRecovery: { rest: 'short' | 'long'; exhaustion: number; heroicInspiration: boolean; source: SourceLabel }[];
+  /** Quem tem a marca deste personagem cai a 0 PV e fica com `hp` (Gift of the Protectors; nota 0112). O último vale. */
+  zeroHpWard?: { name: string; mark: string; resourceId: string; hp: number; source: SourceLabel } | undefined;
+  /** Dano extra num 20 natural que acerta: o valor do atributo (Overwhelming Strike; nota 0112). O maior vale. */
+  natural20Damage?: { name: string; amount: number; source: SourceLabel } | undefined;
   /** Ao conjurar com espaço até `maxSlotLevel`, um d`die` igual ao círculo devolve o espaço (Free Casting; nota 0111). O último vale. */
   slotRefund?: { name: string; maxSlotLevel: number; die: number; source: SourceLabel } | undefined;
   /** Dano máximo numa magia conjurada com espaço (Overchannel; nota 0110). O último vale. */

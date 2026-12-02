@@ -113,10 +113,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:ranger/tireless#exhaustion": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:ranger/weapon_mastery_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -161,10 +157,6 @@
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
-    "feature:class:warlock/gift_of_the_protectors": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:class:warlock/investment_of_the_chain_master": {
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
@@ -190,12 +182,12 @@
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
     "feature:class:wizard/memorize_spell": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
+      "category": "structural",
+      "reason": "Coberto pelo modelo atual: o grimório inteiro do Mago conta como preparado, então trocar uma preparada e conjurar ritual do livro já valem (nota 0112)."
     },
     "feature:class:wizard/ritual_adept": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
+      "category": "structural",
+      "reason": "Coberto pelo modelo atual: o grimório inteiro do Mago conta como preparado, então trocar uma preparada e conjurar ritual do livro já valem (nota 0112)."
     },
     "feature:class:wizard/signature_spells_feature": {
       "category": "structural",
@@ -212,10 +204,6 @@
     "feature:feat:boon_of_dimensional_travel/blink_steps": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "feature:feat:boon_of_irresistible_offense/overwhelming_strike": {
-      "category": "features",
-      "reason": "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage)."
     },
     "feature:feat:boon_of_the_night_spirit/merge_with_shadows": {
       "category": "gm",
@@ -265,10 +253,6 @@
       "category": "gm",
       "reason": "Efeito de exploração, percepção ou narrativa: o mestre decide (sem número na ficha)."
     },
-    "feature:species:human/resourceful": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
-    },
     "feature:species:human/skillful_trait": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
@@ -280,10 +264,6 @@
     "feature:species:tiefling/fiendish_legacy_trait": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:berserker/mindless_rage#immunity": {
-      "category": "features",
-      "reason": "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage)."
     },
     "feature:subclass:circle_of_the_land/circle_of_the_land_spells": {
       "category": "structural",
@@ -348,10 +328,6 @@
     "feature:subclass:life_domain/life_domain_spells": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:life_domain/preserve_life": {
-      "category": "features",
-      "reason": "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica)."
     },
     "feature:subclass:oath_of_devotion/holy_nimbus": {
       "category": "features",

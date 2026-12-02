@@ -160,8 +160,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       slot: SpellSlotRefSchema.optional(),
       /** Os círculos dos espaços a recuperar, um por espaço (Arcane Recovery; nota 0111). */
       slots: z.array(z.int().min(1).max(9)).min(1).max(20).optional(),
+      /** A cura de cada alvo de `targetTokenIds`, na ordem (Preserve Life; nota 0112). */
+      amounts: z.array(z.int().min(0).max(1000)).min(1).max(MAX_SAVE_TARGETS).optional(),
     }),
   }),
+  /** Dá ou tira a Inspiração Heroica (nota 0112). */
+  z.strictObject({ kind: z.literal('heroic.set'), data: z.strictObject({ characterId: UuidSchema, value: z.boolean() }) }),
   z.strictObject({ kind: z.literal('item.read'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }) }),
   z.strictObject({
     kind: z.literal('item.cast'),

@@ -1,4 +1,4 @@
-import { addInspirationDie, applyOwnUse, availableUses, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
+import { addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
 import { type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, targetOf } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
@@ -40,6 +40,7 @@ type UselessRoll = Parameters<typeof inspirationUseless>[0];
 export function canInspire(character: SessionCharacter, sheet: DerivedSheet, kind: InspirationRoll, roll?: UselessRoll, death = false): boolean {
   const helps = (use: SelfUse): boolean => roll === undefined || inspirationUseless(roll, death ? 'death' : kind, use) === undefined;
   if (character.inspiration && helps('die')) return true;
+  if (character.heroicInspiration && helps('reroll')) return true;
   return sheet.selfInspirations.some((s) => {
     const resource = sheet.resources.find((r) => r.id === s.resourceId);
     return s.rolls.includes(kind) && resource !== undefined && availableUses(resource.max, character.resourcesSpent, resource.id) > 0 && helps(s.use);
@@ -61,6 +62,17 @@ interface Taken {
 }
 
 function take(ctx: SessionContext, playerId: string, role: Role, character: SessionCharacter, sheet: DerivedSheet, selfId: string | undefined, kind: InspirationRoll): Taken {
+  // A Inspiração Heroica: rola de novo, e sai do personagem (nota 0112).
+  if (selfId === HEROIC_INSPIRATION_ID) {
+    if (!character.heroicInspiration) throw violation(`${character.name} não tem Inspiração Heroica`);
+    return {
+      name: HEROIC_INSPIRATION.name,
+      use: 'reroll',
+      self: HEROIC_INSPIRATION,
+      apply: (roll) => applyOwnUse(roll, HEROIC_INSPIRATION, ctx.deps.rng),
+      spend: () => [{ op: 'replace', path: toPointer('characters', character.id, 'heroicInspiration'), value: false }],
+    };
+  }
   if (selfId !== undefined) {
     const self = selfUse(sheet, character, selfId, kind);
     return {

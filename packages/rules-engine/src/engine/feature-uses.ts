@@ -48,6 +48,8 @@ export type ResolvedFeaturePart =
     }
   | PartOf<'note'>
   | PartOf<'mark'>
+  /** `total` já resolvido (Preserve Life: 5 vezes o nível). */
+  | { kind: 'split_heal'; total: number; bloodied: boolean; upToHalf: boolean }
   | { kind: 'fail_damage'; dice: string; type: DamageType }
   | PartOf<'buff'>;
 
@@ -164,6 +166,7 @@ export function resolveFeaturePart(part: FeatureUsePart, classId: string | undef
     const value = levels === undefined ? 0 : typeof levels === 'object' && 'byLevel' in levels ? (levels.byLevel[Math.max(1, numbers.scaleLevel(classId)) - 1] ?? 0) : numbers.bonus(levels, classId);
     return { kind: 'recover_slots', levels: Math.max(0, value), maxSlotLevel: part.maxSlotLevel ?? 9 };
   }
+  if (part.kind === 'split_heal') return { kind: 'split_heal', total: Math.max(0, numbers.bonus(part.total, classId)), bloodied: part.bloodied === true, upToHalf: part.upToHalf === true };
   if (part.kind === 'create_slot') return { kind: 'create_slot', ...(part.level !== undefined ? { level: part.level } : {}), ...(part.perUse ? { perUse: part.perUse } : {}) };
   if (part.kind === 'regain') {
     const { amount } = part;
@@ -225,7 +228,14 @@ export function resolveFeatureUses(
   }
   for (const { effect, classId } of extensions) {
     const use = found.get(effect.use);
-    if (use) found.set(effect.use, { ...use, parts: [...use.parts, resolveFeaturePart(effect.part, classId, numbers)] });
+    if (!use) continue;
+    const part = resolveFeaturePart(effect.part, classId, numbers);
+    // Um estado a mais soma os efeitos ao estado da característica, num ajuste só (Mindless Rage na Rage; nota 0112).
+    const state = part.kind === 'buff' ? use.parts.findIndex((p) => p.kind === 'buff') : -1;
+    const base = use.parts[state];
+    if (part.kind === 'buff' && base?.kind === 'buff') {
+      found.set(effect.use, { ...use, parts: use.parts.map((p, i) => (i === state ? { ...base, effects: [...base.effects, ...part.effects] } : p)) });
+    } else found.set(effect.use, { ...use, parts: [...use.parts, part] });
   }
   return [...found.values()];
 }

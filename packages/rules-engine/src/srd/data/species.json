@@ -1728,7 +1728,14 @@
             "feature": {
               "id": "resourceful",
               "name": "Resourceful",
-              "description": "You gain Heroic Inspiration whenever you finish a Long Rest."
+              "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+              "effects": [
+                {
+                  "type": "rest_recovery",
+                  "rest": "long",
+                  "heroicInspiration": true
+                }
+              ]
             }
           },
           {

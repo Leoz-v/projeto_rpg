@@ -98,6 +98,7 @@ const state: SessionState = {
       resourcesSpent: {},
       inspiration: null,
       marks: {},
+      heroicInspiration: false,
     },
   },
 };
