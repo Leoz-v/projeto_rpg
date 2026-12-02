@@ -148,9 +148,10 @@ export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, d
   if (rest?.kind !== 'short' || !rest.characterIds.includes(character.id)) throw violation('Dados de Vida só se gastam num descanso curto');
   const pool = availableHitDice(sheet.hitDice, character.hitDiceSpent).find((h) => h.die === data.die);
   if (!pool || pool.available === 0) throw violation(`${character.name} não tem d${data.die} de Vida disponível`);
-  const roll = ctx.deps.rng.roll(data.die);
+  // O dado no máximo (Potion of Vitality) e o dobro (Periapt of Wound Closure; nota 0116).
+  const roll = sheet.hitDieHealing.maximum ? data.die : ctx.deps.rng.roll(data.die);
   const conModifier = sheet.abilities.con.modifier;
-  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier) });
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier, sheet.hitDieHealing.double) });
   const key = String(data.die) as keyof SessionCharacter['hitDiceSpent'];
   return [
     { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },

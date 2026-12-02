@@ -880,7 +880,17 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
       // Sem cargas, as magias que custam 0 (nota 0115).
       ...(r && !charged && magicItem?.casting ? { spells: lineSpells(magicItem) } : {}),
-      ...(use ? { use: { targets: use.targets, options: itemUseOptions(use), ...(use.area ? { area: use.area } : {}), ...(use.charges !== undefined ? { charges: use.charges } : {}) } } : {}),
+      ...(use
+        ? {
+            use: {
+              targets: use.targets,
+              options: itemUseOptions(use),
+              ...(use.area ? { area: use.area } : {}),
+              ...(use.charges !== undefined ? { charges: use.charges } : {}),
+              ...(use.parts.some((p) => p.kind === 'buff' && p.weapon !== undefined) ? { weapon: true as const } : {}),
+            },
+          }
+        : {}),
     };
   });
 
@@ -1129,6 +1139,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     ...overchannelOf(effectsOf('overchannel').at(-1)),
     ...slotRefundOf(effectsOf('slot_refund').at(-1)),
     allyAuras: allyAurasOf(effectsOf('ally_aura')),
+    critImmunity: effectsOf('crit_immunity').length > 0,
+    defenseAgainst: effectsOf('defense_against').map((e) => ({ range: e.effect.range, ac: e.effect.ac ?? 0, resistance: e.effect.resistance === true, weaponOnly: e.effect.weaponOnly === true, source: namedSource(e) })),
+    hitDieHealing: { double: effectsOf('hit_die_healing').some((e) => e.effect.double === true), maximum: effectsOf('hit_die_healing').some((e) => e.effect.maximum === true) },
     ...sculptOf(effectsOf('sculpt_spells').at(-1)),
     restRecovery: effectsOf('rest_recovery').map((e) => ({ rest: e.effect.rest, exhaustion: e.effect.exhaustion ?? 0, heroicInspiration: e.effect.heroicInspiration === true, source: namedSource(e) })),
     ...zeroHpWardOf(effectsOf('zero_hp_ward').at(-1)),

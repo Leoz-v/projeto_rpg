@@ -56,10 +56,14 @@ describe('item use (note 0074)', () => {
     expect(itemSaveApplies(part('dust_of_sneezing_and_choking'), 'beast')).toBe('roll');
   });
 
-  it('every usable item of the SRD is consumable or reusable with an area (note 0102), and no item shares its id with a spell (the id links the effect)', () => {
+  it('every usable item of the SRD is consumable, has an area (note 0102), spends charges or is used at will (note 0116), and no item shares its id with a spell (the id links the effect)', () => {
     const usable = compendium.items.filter((i) => itemUse(i, undefined) ?? (i.kind === 'magic_item' && i.variants.some((v) => itemUse(i, v.id))));
-    expect(usable).toHaveLength(26);
-    for (const i of usable) expect(isConsumed(i) || itemUse(i, undefined)?.area !== undefined, i.id).toBe(true);
+    expect(usable).toHaveLength(31);
+    const atWill = ['ring_of_invisibility'];
+    for (const i of usable) {
+      const use = itemUse(i, undefined);
+      expect(isConsumed(i) || use?.area !== undefined || use?.charges !== undefined || atWill.includes(i.id), i.id).toBe(true);
+    }
     const spells = new Set(compendium.spells.map((s) => s.id));
     expect(usable.filter((i) => spells.has(i.id))).toEqual([]);
   });

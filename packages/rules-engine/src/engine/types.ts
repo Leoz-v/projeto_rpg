@@ -215,7 +215,7 @@ export interface InventoryLine {
   active: boolean;
   /** O item pode ser usado (nota 0074): quantos alvos e as opções à escolha. */
   /** `area`: a área do uso, para o gabarito no mapa (nota 0102); `charges`: as cargas por uso. */
-  use?: { targets: 'one' | 'many'; options: string[]; area?: Area | undefined; charges?: number | undefined } | undefined;
+  use?: { targets: 'one' | 'many'; options: string[]; area?: Area | undefined; charges?: number | undefined; /** Age numa arma do alvo (Oil of Sharpness; nota 0116). */ weapon?: true | undefined } | undefined;
   /** A magia do pergaminho (nota 0076); `null` se a entrada não tem magia. `problem`: por que não dá para ler. `checkDc`: o teste exigido. */
   scroll?: { spell: string | null; problem?: string | undefined; checkDc?: number | undefined } | undefined;
   /** Cargas desta cópia e as magias que elas conjuram (nota 0075). */
@@ -381,6 +381,12 @@ export interface DerivedSheet {
   slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
   /** As magias em que quem conjura protege criaturas da salvaguarda (Sculpt Spells; nota 0114). O último vale. */
   sculptSpells?: { name: string; spell: SpellBoostFilter; source: SourceLabel } | undefined;
+  /** Um Acerto Crítico contra o personagem vira um acerto normal (Adamantine Armor; nota 0116). */
+  critImmunity: boolean;
+  /** A CA a mais e a Resistência contra os ataques de um alcance (Arrow-Catching Shield, Shield of Missile Attraction; nota 0116). */
+  defenseAgainst: { range: 'melee' | 'ranged'; ac: number; resistance: boolean; weaponOnly: boolean; source: SourceLabel }[];
+  /** A cura dos Dados de Vida: o dobro e o dado no máximo (Periapt of Wound Closure, Potion of Vitality; nota 0116). */
+  hitDieHealing: { double: boolean; maximum: boolean };
   /** As auras do personagem para os aliados, juntadas por id (Aura of Protection; nota 0114). */
   allyAuras: SheetAllyAura[];
   /** O que cada descanso devolve além do normal (Tireless, Resourceful; nota 0112). */

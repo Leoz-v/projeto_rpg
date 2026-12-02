@@ -95,6 +95,33 @@ export function targetOf(ctx: SessionContext, token: Token): { ac: number; defen
   return { ac: block.ac, defenses: withTimedResistance(ctx, token, block.defenses), reminders: [...block.reminders, ...areaWards(ctx, token).reminders] };
 }
 
+/**
+ * A defesa do alvo contra este ataque (nota 0116): a CA a mais e a
+ * Resistência a todo o dano contra o alcance (Arrow-Catching Shield, Shield of
+ * Missile Attraction; `weapon`: o ataque é com arma) e se o Acerto Crítico vira
+ * acerto normal (Adamantine Armor).
+ */
+export function withDefenseAgainst<T extends { ac: number; defenses: Defenses; reminders: string[] }>(
+  ctx: SessionContext,
+  token: Token,
+  base: T,
+  range: 'melee' | 'ranged' | undefined,
+  weapon: boolean,
+): T & { critImmune: boolean } {
+  const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
+  const sheet = character ? ctx.deps.characterSheet(character) : undefined;
+  if (!sheet) return { ...base, critImmune: false };
+  const matching = range === undefined ? [] : sheet.defenseAgainst.filter((d) => d.range === range && (!d.weaponOnly || weapon));
+  const ac = base.ac + matching.reduce((sum, d) => sum + d.ac, 0);
+  const resisting = matching.find((d) => d.resistance);
+  const all = Object.keys(DAMAGE_NAME) as DamageType[];
+  const defenses = resisting
+    ? { ...base.defenses, resistances: [...base.defenses.resistances, ...all.filter((t) => !base.defenses.resistances.some((r) => r.damageType === t)).map((damageType) => ({ damageType, sources: [resisting.source] }))] }
+    : base.defenses;
+  const notes = matching.map((d) => `${d.source.name}: ${[...(d.ac > 0 ? [`+${d.ac} na CA`] : []), ...(d.resistance ? ['Resistência ao dano'] : [])].join(', ')} contra ataques ${range === 'ranged' ? 'à distância' : 'corpo a corpo'}`);
+  return { ...base, ac, defenses, reminders: [...base.reminders, ...notes], critImmune: sheet.critImmunity };
+}
+
 /** O que pesa num ataque além da ficha do atacante: as condições do alvo e os efeitos de maestria do combate. */
 export interface AttackCircumstances {
   advantage: string[];
@@ -487,7 +514,8 @@ export function makeAttack(
     label = action.name;
     rollDamage = (critical) => ({ groups: rollActionDamage(action.damage, critical, ctx.deps.rng), bonus: 0 });
   }
-  const targetDefenses = targetOf(ctx, target);
+  // A defesa contra o alcance do ataque, que é com arma (ou a ação do monstro; nota 0116).
+  const targetDefenses = withDefenseAgainst(ctx, target, targetOf(ctx, target), incoming?.range, true);
   const ignored = targetDefenses.defenses.resistances.filter((r) => ignoreResistance.includes(r.damageType));
   const defender =
     ignored.length > 0
@@ -552,7 +580,7 @@ export function makeAttack(
     ];
   }
   const result = resolveAttack(
-    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0, autoHit: resume?.hit === true },
+    { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0, autoHit: resume?.hit === true, noCritical: defender.critImmune },
     ctx.deps.rng,
   );
   const autoCriticalNote = [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`)];
@@ -974,7 +1002,7 @@ export function rollSaves(
     // Com Resistência Lendária, as consequências da falha esperam o mestre (nota 0069);
     // com um dado de inspiração à mão, o dono do personagem (nota 0080).
     const legendary = !result.success && hasLegendaryResistance(ctx, target);
-    const holder = !result.success && !legendary && options.visibility === 'public' && !target.hidden ? inspirableHolder(ctx, target, result.roll) : undefined;
+    const holder = !result.success && !legendary && options.visibility === 'public' && !target.hidden ? inspirableHolder(ctx, target, result.roll, effect.ability) : undefined;
     const waits = legendary || holder !== undefined;
     if (!result.success && !waits) failed.push(target);
     const immune = new Set(save.defenses.conditionImmunities.map((c) => c.condition));

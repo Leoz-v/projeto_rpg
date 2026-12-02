@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DiceSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, CreatureTypeSchema, DamageSchema, DamageTypeSchema, DiceSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 
@@ -24,7 +24,14 @@ export const ItemUsePartSchema = z.discriminatedUnion('kind', [
     kind: z.literal('buff'),
     effects: z.array(EffectSchema).default([]),
     options: z.array(z.strictObject({ label: TextSchema, effects: z.array(EffectSchema).min(1) })).default([]),
+    /**
+     * Os efeitos vão numa arma do alvo, escolhida no uso (Oil of Sharpness;
+     * nota 0116): corpo a corpo, não mágica e destes tipos de dano.
+     */
+    weapon: z.strictObject({ nonmagical: z.literal(true).optional(), damageTypes: z.array(DamageTypeSchema).min(1).optional() }).optional(),
   }),
+  /** Recupera o maior espaço de magia gasto até `maxLevel` (Pearl of Power; nota 0116). */
+  z.strictObject({ kind: z.literal('recover_slot'), maxLevel: z.int().min(1).max(9) }),
   /** Dano sem salvaguarda: proposta para o mestre. */
   z.strictObject({ kind: z.literal('damage'), damage: z.array(DamageSchema).min(1) }),
   /** Salvaguarda dos alvos: o dano vira proposta, as condições entram direto na falha. */

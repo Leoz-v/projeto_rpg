@@ -67,6 +67,8 @@ export interface AttackInput {
   autoMiss?: boolean | undefined;
   /** Acerta, sem ser crítico (Peerless Aim; nota 0105). */
   autoHit?: boolean | undefined;
+  /** O alvo não sofre Acerto Crítico: vira um acerto normal (Adamantine Armor; nota 0116). */
+  noCritical?: boolean | undefined;
 }
 
 export interface AttackResult {
@@ -80,7 +82,7 @@ export function resolveAttack(input: AttackInput, rng: Rng): AttackResult {
   const roll = input.rolled ?? rollD20(input.d20, rng);
   const hit = input.autoHit === true || (input.autoMiss !== true && (roll.critical || (!roll.fumble && roll.total >= input.targetAc)));
   if (!hit && input.onMiss !== 'half') return { roll, hit, critical: false };
-  const critical = hit && (roll.critical || input.autoCritical === true);
+  const critical = hit && input.noCritical !== true && (roll.critical || input.autoCritical === true);
   const { groups, bonus } = input.rollDamage(critical, hit, roll.natural);
   // O bônus (modificador de atributo, arma mágica) é do dano da arma: entra no primeiro grupo.
   const instances = groups.map((g, i) => {

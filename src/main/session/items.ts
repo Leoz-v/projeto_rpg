@@ -1,4 +1,4 @@
-import { applyDamage, damageNotes, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { applyDamage, availableSpellSlots, damageNotes, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { spendUseCharges } from './item-charges';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
@@ -6,6 +6,7 @@ import { inventoryEntry } from './characters';
 import { type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
 import { proposalOp } from './proposals';
+import { changeSpellSlot } from './spell-slots';
 import { worthProposing } from './monster-damage';
 
 /**
@@ -25,6 +26,8 @@ interface Using {
   entryId: string;
   targets: Token[];
   option: number | undefined;
+  /** A arma do alvo que recebe os efeitos (Oil of Sharpness; nota 0116). */
+  weaponId?: string | undefined;
 }
 
 /**
@@ -91,7 +94,11 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
 
   const base = ctx.entryBase(playerId);
   const name = usedItemName(item, entry.variantId);
-  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option };
+  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId };
+  // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
+  const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
+  if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
+  else if (data.weaponId !== undefined) throw violation(`${item.name} não age numa arma`);
   const consumed = isConsumed(item);
   const left = consumed ? entry.quantity - 1 : entry.quantity;
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
@@ -132,8 +139,11 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
         // O id do item no lugar do da magia: o mesmo item não se acumula, e o dono do personagem tira o efeito.
         link: { characterId: using.character.id, spellId: using.itemId },
         timing: {},
+        ...(part.weapon && using.weaponId !== undefined ? { weapon: using.weaponId } : {}),
       });
     }
+    case 'recover_slot':
+      return recoverSlot(ctx, using, part.maxLevel);
     case 'damage':
       return directDamage(ctx, using, part, spellOf);
     case 'save':
@@ -237,4 +247,29 @@ export function applyItemFailure(
   const ledger = new ConditionLedger(ctx);
   const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}), fromSave };
   return failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, item.conditions, timing, item.label).ops);
+}
+
+/** A arma do único personagem alvo, corpo a corpo, não mágica e com o tipo de dano pedido (Oil of Sharpness; nota 0116). */
+function requireItemWeapon(ctx: SessionContext, rule: NonNullable<Extract<ItemUsePart, { kind: 'buff' }>['weapon']>, targets: readonly Token[], weaponId: string | undefined): void {
+  const [target] = targets;
+  const holder = target && target.characterId !== null ? ctx.current.characters[target.characterId] : undefined;
+  if (!holder || targets.length !== 1) throw violation('Escolha um personagem com a arma');
+  const attack = ctx.deps.characterSheet(holder)?.attacks.find((a) => a.instanceId === weaponId);
+  const entry = holder.inventory.items.find((i) => i.instanceId === weaponId);
+  if (!attack || !entry || attack.kind !== 'melee') throw violation('Escolha uma arma corpo a corpo do alvo');
+  if (rule.nonmagical && entry.itemId !== attack.itemId) throw violation('A arma já é mágica');
+  if (rule.damageTypes && !rule.damageTypes.includes(attack.damage.type)) throw violation('O tipo de dano da arma não serve');
+}
+
+/** Recupera o maior espaço de magia gasto até o círculo (Pearl of Power; nota 0116). */
+function recoverSlot(ctx: SessionContext, using: Using, maxLevel: number): PatchOp[] {
+  const { character } = using;
+  const sheet = ctx.deps.characterSheet(character);
+  if (!sheet) throw violation('O personagem ainda não tem ficha');
+  const pools = availableSpellSlots(sheet.spellcasting, character.spellSlotsSpent);
+  const level = pools.levels.filter((p) => p.level <= maxLevel && p.available < p.total).map((p) => p.level).sort((a, b) => b - a)[0];
+  const pact = pools.pact && pools.pact.level <= maxLevel && pools.pact.available < pools.pact.total ? pools.pact : undefined;
+  if (level === undefined && !pact) throw violation(`${using.name}: nenhum espaço de magia de até ${maxLevel}º círculo gasto`);
+  const slot = level !== undefined && (!pact || level >= pact.level) ? { level } : ('pact' as const);
+  return changeSpellSlot(ctx, using.playerId, 'gm', { kind: 'spell_slot.restore', data: { characterId: character.id, slot } });
 }

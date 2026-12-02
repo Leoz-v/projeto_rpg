@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -21,6 +21,9 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id);
   const [targets, setTargets] = useState<string[]>([SELF]);
   const [option, setOption] = useState(0);
+  // A arma corpo a corpo de quem usa que recebe os efeitos (Oil of Sharpness; nota 0116); o Host confere.
+  const weapons = useOwnMeleeWeapons(character.id, use.weapon === true);
+  const [weaponId, setWeaponId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = [{ id: SELF, name: `${character.name} (quem usa)` }, ...others];
@@ -47,6 +50,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         targetTokenIds: picked.filter((id) => id !== SELF),
         ...(use.options.length > 0 ? { option } : {}),
         ...(template ? { templateId: template.id } : {}),
+        ...(use.weapon && weaponId !== '' ? { weaponId } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -64,6 +68,19 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         send();
       }}
     >
+      {use.weapon && (
+        <label>
+          Arma
+          <select value={weaponId} onChange={(e) => { setWeaponId(e.target.value); }}>
+            <option value="">escolha…</option>
+            {weapons.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {use.targets === 'one' ? (
         <label>
           Alvo
@@ -129,7 +146,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         </label>
       )}
       <div className="row">
-        <button type="submit" className="small" disabled={busy || picked.length === 0}>
+        <button type="submit" className="small" disabled={busy || picked.length === 0 || (use.weapon === true && weaponId === '')}>
           Confirmar uso
         </button>
         <button type="button" className="link" onClick={onDone}>
@@ -161,4 +178,20 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
       </details>
     </li>
   );
+}
+
+/** As armas corpo a corpo da ficha de quem usa (nota 0116). */
+function useOwnMeleeWeapons(characterId: string, enabled: boolean): { id: string; name: string }[] {
+  const [weapons, setWeapons] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    if (!enabled) return;
+    void window.vtt.characterSheet(characterId).then((result) => {
+      if (alive && result.ok) setWeapons((result.value.sheet?.attacks ?? []).filter((a) => a.kind === 'melee' && a.instanceId !== 'unarmed').map((a) => ({ id: a.instanceId, name: a.name })));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [characterId, enabled]);
+  return enabled ? weapons : [];
 }

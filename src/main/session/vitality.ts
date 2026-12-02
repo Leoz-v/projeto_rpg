@@ -330,7 +330,7 @@ export function concentrationSave(
   ];
   if (success) return { ops, kept: true };
   // Com um dado de inspiração à mão, a perda espera o dono (nota 0080).
-  if (canInspire(character, sheet, 'save', result)) {
+  if (canInspire(character, sheet, 'save', result, false, 'con')) {
     ops.push(
       pendingInspiration(ctx, {
         characterId: character.id,
