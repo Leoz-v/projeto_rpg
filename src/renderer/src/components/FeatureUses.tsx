@@ -13,6 +13,8 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (sheet.featureUses.length === 0) return null;
+  // Os usos só do descanso curto aparecem durante ele (Sorcerous Restoration; nota 0109).
+  const resting = state.rest?.kind === 'short' && state.rest.characterIds.includes(character.id);
   const run = (intent: Parameters<typeof sendIntent>[0], done?: () => void): void => {
     void sendIntent(intent).then((refused) => {
       setError(refused);
@@ -23,11 +25,16 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
     <section className="feature-uses" aria-label="Características">
       <h3>Usar características</h3>
       <ul className="items">
-        {sheet.featureUses.filter((use) => use.onHit === undefined).map((use) => {
+        {sheet.featureUses.filter((use) => use.onHit === undefined && (use.during !== 'short_rest' || resting)).map((use) => {
           const active = character.adjustments.find((a) => a.feature?.id === use.id);
           const resource = use.cost ? sheet.resources.find((r) => r.id === use.cost?.resourceId) : undefined;
           const left = resource ? availableUses(resource.max, character.resourcesSpent, resource.id) : undefined;
-          const enough = left === undefined || left >= (use.cost?.amount ?? 0);
+          // Sem usos, o outro custo (Sorcery Incarnate; nota 0109).
+          const fallback = use.cost?.fallback;
+          const fallbackResource = fallback ? sheet.resources.find((r) => r.id === fallback.resourceId) : undefined;
+          const fallbackLeft = fallbackResource ? availableUses(fallbackResource.max, character.resourcesSpent, fallbackResource.id) : 0;
+          const onFallback = fallback !== undefined && left !== undefined && left < (use.cost?.amount ?? 0) && fallbackLeft >= fallback.amount;
+          const enough = left === undefined || left >= (use.cost?.amount ?? 0) || onFallback;
           // O alvo de quem age no marcado (Quivering Palm; nota 0085) já está decidido.
           const mark = use.marked !== undefined ? character.marks[use.marked] : undefined;
           const simple = use.marked !== undefined || (use.targets === 'self' && !isPool(use) && !needsWeapon(use));
@@ -42,6 +49,7 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
                     · {left}/{resource.max}
                   </span>
                 )}
+                {onFallback && fallbackResource && <span className="hint"> · sem usos: {fallback.amount} de {fallbackResource.name}</span>}
                 {active && <span className="tag">ativa</span>}
                 {use.marked !== undefined && <span className="hint"> · {mark ? `em ${mark.targetName}` : 'ninguém marcado'}</span>}
               </span>
@@ -50,7 +58,7 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
                   type="button"
                   className="small"
                   aria-label={`Usar ${use.name}`}
-                  disabled={!enough || left === 0 || (use.marked !== undefined && !mark)}
+                  disabled={!enough || (left === 0 && !onFallback) || (use.marked !== undefined && !mark)}
                   onClick={() => {
                     if (simple) run({ kind: 'feature.use', data: { characterId: character.id, featureId: use.id } });
                     else setOpenId(openId === use.id ? null : use.id);

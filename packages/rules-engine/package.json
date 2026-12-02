@@ -18,7 +18,8 @@
     "./multiattack": "./src/engine/multiattack.ts",
     "./vision": "./src/engine/vision.ts",
     "./inspiration": "./src/engine/inspiration.ts",
-    "./damage-reactions": "./src/engine/damage-reactions.ts"
+    "./damage-reactions": "./src/engine/damage-reactions.ts",
+    "./metamagic": "./src/engine/metamagic.ts"
   },
   "scripts": {
     "test": "vitest run",

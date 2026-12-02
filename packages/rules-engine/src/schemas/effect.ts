@@ -633,8 +633,12 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('weapon_attack') }),
   /** O dano extra da marca desta magia (o do alvo do ataque) no segundo alvo, como proposta (Superior Hunter's Prey). */
   z.strictObject({ kind: z.literal('mark_damage'), spellId: IdSchema }),
-  /** Recupera todos os usos de outro recurso (Uncanny Metabolism). */
-  z.strictObject({ kind: z.literal('regain'), resource: IdSchema }),
+  /**
+   * Recupera os usos gastos de outro recurso: todos (Uncanny Metabolism) ou
+   * até `amount`, um valor ou uma tabela pelo nível na escala da fonte
+   * (Sorcerous Restoration: metade do nível de Feiticeiro; nota 0109).
+   */
+  z.strictObject({ kind: z.literal('regain'), resource: IdSchema, amount: z.union([BonusValueSchema, z.strictObject({ byLevel: z.array(z.int().nonnegative()).length(20) })]).optional() }),
   /**
    * Salvaguarda dos alvos (nota 0082): CD de magia da classe da fonte (`spell`)
    * ou 8 + proficiência + atributo; dano rolado uma vez, metade ou nada no
@@ -728,6 +732,8 @@ const FeatureUseSchema = z.strictObject({
     .optional(),
   /** O alvo é o que a parte `mark` deste id marcou, e a marca sai com o uso (encerrar o Quivering Palm; nota 0085). */
   marked: IdSchema.optional(),
+  /** Só durante um descanso curto de quem usa (Sorcerous Restoration; nota 0109). */
+  during: z.literal('short_rest').optional(),
   parts: z.array(FeatureUsePartSchema).min(1).max(6),
   ...common,
 });
@@ -1012,6 +1018,59 @@ export type SpellBoostFilter = z.infer<typeof SpellBoostFilterSchema>;
 
 const SpellBoostSchema = z.strictObject({ type: z.literal('spell_boost'), spell: SpellBoostFilterSchema, bonus: SpellBoostBonusSchema, ...common });
 
+// --- Metamagic e os Pontos de Feitiçaria (3.57 a 3.60, nota 0109) ------------
+
+/** As opções de Metamagic do SRD 5.2.1. */
+export const MetamagicOptionSchema = z.enum(['careful', 'distant', 'empowered', 'extended', 'heightened', 'quickened', 'seeking', 'subtle', 'transmuted', 'twinned']);
+export type MetamagicOption = z.infer<typeof MetamagicOptionSchema>;
+
+/** Uma opção de Metamagic que o personagem conhece, com o custo no recurso (3.57). */
+const MetamagicSchema = z.strictObject({
+  type: z.literal('metamagic'),
+  option: MetamagicOptionSchema,
+  name: z.string().min(1).max(100),
+  resource: IdSchema,
+  cost: z.int().positive().max(20),
+  ...common,
+});
+
+/**
+ * Enquanto o estado da característica `whileFeature` está ativo (3.58):
+ * `second_option`, duas opções na mesma magia (Sorcery Incarnate);
+ * `free_once_per_turn`, uma opção por turno sem custo (Arcane Apotheosis).
+ */
+const MetamagicBoostSchema = z.strictObject({
+  type: z.literal('metamagic_boost'),
+  boost: z.enum(['second_option', 'free_once_per_turn']),
+  whileFeature: IdSchema,
+  ...common,
+});
+
+/**
+ * Troca entre espaços de magia e um recurso (3.59, Font of Magic): um espaço
+ * gasto vira pontos iguais ao círculo; os pontos criam um espaço de um dos
+ * círculos de `create`, a partir de `minLevel` na escala da fonte. Os espaços
+ * criados somem no descanso longo.
+ */
+const SlotConversionSchema = z.strictObject({
+  type: z.literal('slot_conversion'),
+  resource: IdSchema,
+  create: z
+    .array(z.strictObject({ slotLevel: z.int().min(1).max(9), cost: z.int().positive().max(20), minLevel: z.int().min(1).max(20) }))
+    .min(1)
+    .max(9),
+  ...common,
+});
+
+/** Outro custo para a característica `use` quando os usos dela acabaram (3.60, Sorcery Incarnate: 2 Pontos de Feitiçaria no Innate Sorcery). */
+const FeatureUseCostSchema = z.strictObject({
+  type: z.literal('feature_use_cost'),
+  use: IdSchema,
+  resource: IdSchema,
+  amount: z.int().positive().max(20),
+  ...common,
+});
+
 const EffectUnionSchema = z.discriminatedUnion('type', [
   ...BaseEffectSchema.options,
   FeatureUseSchema,
@@ -1030,6 +1089,10 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
   TurnStartRollSchema,
   AuraSchema,
   SpellBoostSchema,
+  MetamagicSchema,
+  MetamagicBoostSchema,
+  SlotConversionSchema,
+  FeatureUseCostSchema,
 ]);
 
 /**
@@ -1038,7 +1101,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
  * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
  * passava do tamanho que ele escreve, TS7056).
  */
-export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema>;
-export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema>;
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema>;
 export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

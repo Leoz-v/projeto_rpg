@@ -258,8 +258,7 @@ RESOURCE_USES = [
     "feature:class:bard/font_of_inspiration",
     "feature:class:cleric/divine_intervention", "feature:class:druid/wild_shape",
     "feature:class:paladin/channel_divinity",
-    "feature:class:sorcerer/font_of_magic",
-    "feature:class:sorcerer/sorcerous_restoration", "feature:class:warlock/magical_cunning", "feature:class:wizard/arcane_recovery",
+    "feature:class:warlock/magical_cunning", "feature:class:wizard/arcane_recovery",
     "feature:subclass:circle_of_the_land/natural_recovery",
 ]
 for key in RESOURCE_USES:

@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
+import { METAMAGIC_AFTER_ROLL, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
-import type { Ability, DamageType } from 'rules-engine/schemas';
+import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
@@ -52,9 +53,20 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
   const [spellId, setSpellId] = useState('');
   const [wayKey, setWayKey] = useState('');
   const [ability, setAbility] = useState<Ability | ''>('');
+  const [metamagic, setMetamagic] = useState<MetamagicOption[]>([]);
+  const [transmuteTo, setTransmuteTo] = useState<DamageType | ''>('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (castable.length === 0) return null;
+  // Metamagic ao conjurar (nota 0109): Empowered e Seeking ficam para depois da rolagem.
+  const metaOptions = sheet.metamagic.options.filter((o) => !METAMAGIC_AFTER_ROLL.has(o.option));
+  const metaResource = metaOptions[0] ? sheet.resources.find((r) => r.id === metaOptions[0]?.resourceId) : undefined;
+  const metaLeft = metaResource ? availableUses(metaResource.max, character.resourcesSpent, metaResource.id) : 0;
+  const metaCost = metaOptions.filter((o) => metamagic.includes(o.option)).reduce((sum, o) => sum + o.cost, 0);
+  const transmuting = metamagic.includes('transmuted');
+  const toggleMeta = (option: MetamagicOption): void => {
+    setMetamagic(metamagic.includes(option) ? metamagic.filter((o) => o !== option) : [...metamagic, option]);
+  };
   const ways = spellId ? waysToCast(sheet, character, spellId) : [];
   const way = ways.find((w) => w.key === wayKey) ?? ways[0];
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
@@ -63,9 +75,14 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
   const cast = (): void => {
     if (!way) return;
     setBusy(true);
-    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}) } }).then((refused) => {
+    const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
+    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}), ...meta } }).then((refused) => {
       setBusy(false);
       setError(refused);
+      if (!refused) {
+        setMetamagic([]);
+        setTransmuteTo('');
+      }
     });
   };
   return (
@@ -77,6 +94,8 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
           setSpellId(e.target.value);
           setWayKey('');
           setAbility('');
+          setMetamagic([]);
+          setTransmuteTo('');
           setError(null);
         }}
       >
@@ -108,9 +127,33 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
                 ))}
               </select>
             )}
-            <button type="button" className="small" disabled={busy || !way || !sheet.spellcasting.canCast} onClick={cast}>
+            <button type="button" className="small" disabled={busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '')} onClick={cast}>
               Conjurar
             </button>
+            {metaOptions.length > 0 && (
+              <fieldset className="metamagic">
+                <legend>
+                  Metamagic{metaResource ? ` (${metaResource.name}: ${metaLeft}/${metaResource.max})` : ''}
+                </legend>
+                {metaOptions.map((o) => (
+                  <label key={o.option}>
+                    <input type="checkbox" checked={metamagic.includes(o.option)} onChange={() => { toggleMeta(o.option); }} />
+                    {o.name} ({o.cost})
+                  </label>
+                ))}
+                {transmuting && (
+                  <select aria-label="Tipo novo do dano" value={transmuteTo} onChange={(e) => { setTransmuteTo(TRANSMUTABLE_DAMAGE.find((t) => t === e.target.value) ?? ''); }}>
+                    <option value="">tipo novo…</option>
+                    {TRANSMUTABLE_DAMAGE.map((t) => (
+                      <option key={t} value={t}>
+                        {DAMAGE_LABEL[t]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {metaCost > 0 && <span className="hint">Custo: {metaCost}</span>}
+              </fieldset>
+            )}
           </>
         ) : (
           <span className="hint">Sem espaço ou uso disponível.</span>
@@ -222,8 +265,13 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const [damageType, setDamageType] = useState<DamageType | ''>('');
   const [condition, setCondition] = useState<TableCondition | ''>('');
   const [mode, setMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
+  const [careful, setCareful] = useState<string[]>([]);
+  const [heightened, setHeightened] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Metamagic da conjuração (nota 0109): Careful e Heightened Spell nas salvaguardas.
+  const withCareful = part.kind === 'save' && entry.metamagic?.includes('careful') === true;
+  const withHeightened = part.kind === 'save' && entry.metamagic?.includes('heightened') === true;
   // A área no mapa (nota 0099): o gabarito desta parte marca os alvos que estão dentro.
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
@@ -261,6 +309,8 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
         ...(needsWeapon ? { weaponId } : {}),
         ...((part.kind === 'attack' || part.kind === 'save') && mode !== 'normal' ? { [mode]: true } : {}),
         ...(template ? { templateId: template.id } : {}),
+        ...(withCareful && careful.some((id) => chosen.includes(id)) ? { careful: careful.filter((id) => chosen.includes(id)) } : {}),
+        ...(withHeightened && heightened !== '' && chosen.includes(heightened) ? { heightened } : {}),
       },
     }).then((refused) => {
       setBusy(false);
@@ -357,6 +407,41 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
           {verb}
         </button>
       </div>
+      {(withCareful || withHeightened) && chosen.length > 0 && (
+        <div className="row">
+          {withCareful && (
+            <fieldset>
+              <legend>Careful Spell: passam sozinhos</legend>
+              {targets
+                .filter((t) => chosen.includes(t.id))
+                .map((t) => (
+                  <label key={t.id}>
+                    <input
+                      type="checkbox"
+                      checked={careful.includes(t.id)}
+                      onChange={() => {
+                        setCareful(careful.includes(t.id) ? careful.filter((id) => id !== t.id) : [...careful, t.id]);
+                      }}
+                    />
+                    {t.name}
+                  </label>
+                ))}
+            </fieldset>
+          )}
+          {withHeightened && (
+            <select aria-label="Heightened Spell: alvo com Desvantagem" value={heightened} onChange={(e) => { setHeightened(e.target.value); }}>
+              <option value="">Heightened Spell: ninguém</option>
+              {targets
+                .filter((t) => chosen.includes(t.id))
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Desvantagem: {t.name}
+                  </option>
+                ))}
+            </select>
+          )}
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
     </div>
   );

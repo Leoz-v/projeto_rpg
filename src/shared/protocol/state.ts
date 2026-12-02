@@ -1,4 +1,4 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -507,6 +507,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     description: z.string().min(1).max(6000),
     /** O que a conjuração gastou ("Espaço de 3º círculo (1/3)", "Misty Step (0/1)"). */
     notes: LogList,
+    /** As opções de Metamagic usadas (nota 0109): o Careful e o Heightened valem nas salvaguardas da magia. */
+    metamagic: z.array(MetamagicOptionSchema).min(1).max(2).optional(),
     /**
      * Magia estruturada (nota 0055): quem conjurou e as partes calculadas no
      * círculo usado, para `spell.effect`. Ausente nas magias só de texto.
@@ -621,11 +623,14 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     characterId: UuidSchema,
     characterName: NameSchema,
-    event: z.enum(['spent', 'restored']),
+    /** `converted`: o espaço virou pontos; `created`: os pontos criaram o espaço (Font of Magic; nota 0109). */
+    event: z.enum(['spent', 'restored', 'converted', 'created']),
     slot: SpellSlotRefSchema,
     /** Quantos restam desse tipo depois da mudança, e o total. */
     available: z.int().min(0).max(20),
     total: z.int().min(0).max(20),
+    /** Na troca: os pontos ganhos ou gastos, o recurso e quantos restam dele. */
+    points: z.strictObject({ amount: z.int().min(0).max(20), resource: LabelSchema, left: z.int().min(0).max(1000) }).optional(),
   }),
   /** Descanso que começou, terminou ou foi interrompido (nota 0050). */
   z.strictObject({

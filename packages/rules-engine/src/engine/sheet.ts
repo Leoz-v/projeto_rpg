@@ -976,6 +976,13 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     currentConditions,
   );
   const featureNumbers: FeatureNumbers = { bonus: bonusValue, scaleLevel, spellDc: (classId) => casterClasses.find((c) => c.classId === classId)?.saveDc.total };
+  /** Font of Magic (nota 0109): os círculos que o nível na escala da fonte já deixa criar. */
+  const slotConversionOf = (e: Of<'slot_conversion'> | undefined): Pick<DerivedSheet, 'slotConversion'> => {
+    if (!e) return {};
+    const level = scaleLevel(e.classId);
+    const create = e.effect.create.filter((c) => c.minLevel <= level).map((c) => ({ slotLevel: c.slotLevel, cost: c.cost }));
+    return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
+  };
   /** As opções de cada dano extra (Cunning Strike; nota 0085): a de mesmo id que vem depois substitui; o limite é o maior. */
   const withRiderOptions = (rider: AttackRider): AttackRider => {
     const found = new Map<string, SheetRiderOption>();
@@ -1007,6 +1014,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       featureNumbers,
+      effectsOf('feature_use_cost').map((e) => e.effect),
     ),
     selfInspirations: resolveSelfInspirations(
       effectsOf('self_inspiration').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
@@ -1050,6 +1058,15 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     masterySwap: [...new Set(effectsOf('mastery_swap').flatMap((e) => e.effect.masteries))],
     hitDefense: effectsOf('hit_defense').length > 0,
     ignoreResistance: [...new Set(effectsOf('ignore_resistance').flatMap((e) => e.effect.damageTypes))],
+    metamagic: {
+      options: [
+        ...new Map(
+          effectsOf('metamagic').map((e) => [e.effect.option, { option: e.effect.option, name: e.effect.name, resourceId: e.effect.resource, cost: e.effect.cost, source: namedSource(e) }] as const),
+        ).values(),
+      ],
+      boosts: effectsOf('metamagic_boost').map((e) => ({ boost: e.effect.boost, name: e.detail ?? e.source.name, whileFeature: e.effect.whileFeature, source: namedSource(e) })),
+    },
+    ...slotConversionOf(effectsOf('slot_conversion').at(-1)),
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

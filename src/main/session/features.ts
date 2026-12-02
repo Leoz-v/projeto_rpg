@@ -145,6 +145,10 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
   if (character.deathSaves.dead) throw violation(`${character.name} está morto`);
   if (use.forbidHeavyArmor && wearsHeavyArmor(character.inventory, (id) => ctx.deps.item(id))) throw violation(`${use.name}: não com armadura pesada`);
   if (use.targets === 'self' && data.targetTokenId !== undefined && !use.onHit) throw violation(`${use.name} só age em quem usa`);
+  // Só durante um descanso curto de quem usa (Sorcerous Restoration; nota 0109).
+  if (use.during === 'short_rest' && !(ctx.current.rest?.kind === 'short' && ctx.current.rest.characterIds.includes(character.id))) {
+    throw violation(`${use.name}: só durante um descanso curto`);
+  }
   const turn = turnOf(ctx, character);
   if (!use.onHit && data.entryId !== undefined) throw violation(`${use.name} não é usada num ataque`);
   if (use.onHit && data.entryId === undefined) throw violation(`${use.name}: escolha o ataque que acertou`);
@@ -185,9 +189,16 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
   const ops: PatchOp[] = [];
   const notes: string[] = [...(hit?.notes ?? [])];
   if (use.cost && amount > 0) {
-    ops.push(...withoutChat(changeResource(ctx, playerId, role, { kind: 'resource.spend', data: { characterId: character.id, resourceId: use.cost.resourceId, amount } })));
-    const resource = sheet.resources.find((r) => r.id === use.cost?.resourceId);
-    if (resource) notes.push(`${resource.name}: ${availableUses(resource.max, character.resourcesSpent, resource.id) - amount}/${resource.max}`);
+    // Sem usos, o outro custo, se houver (Sorcery Incarnate: 2 Pontos de Feitiçaria no Innate Sorcery; nota 0109).
+    const left = (id: string): number => {
+      const resource = sheet.resources.find((r) => r.id === id);
+      return resource ? availableUses(resource.max, character.resourcesSpent, id) : 0;
+    };
+    const { fallback } = use.cost;
+    const paid = left(use.cost.resourceId) < amount && fallback && !isPoolUse(use) ? fallback : { resourceId: use.cost.resourceId, amount };
+    ops.push(...withoutChat(changeResource(ctx, playerId, role, { kind: 'resource.spend', data: { characterId: character.id, resourceId: paid.resourceId, amount: paid.amount } })));
+    const resource = sheet.resources.find((r) => r.id === paid.resourceId);
+    if (resource) notes.push(`${resource.name}: ${left(resource.id) - paid.amount}/${resource.max}`);
   }
   // A marca sai com o uso (encerrar o Quivering Palm).
   const marks = use.marked !== undefined ? Object.fromEntries(Object.entries(character.marks).filter(([id]) => id !== use.marked)) : undefined;
@@ -303,9 +314,12 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
     case 'regain': {
       const spent = character.resourcesSpent[part.resource] ?? 0;
       if (spent === 0) return { ops: [], notes: [] };
+      // Todos os gastos, ou até `amount` (Sorcerous Restoration: metade do nível; nota 0109).
+      const regained = part.amount === undefined ? spent : Math.min(spent, part.amount);
       const rest = Object.fromEntries(Object.entries(character.resourcesSpent).filter(([id]) => id !== part.resource && id !== use.cost?.resourceId));
       const own = use.cost ? { [use.cost.resourceId]: (character.resourcesSpent[use.cost.resourceId] ?? 0) + use.cost.amount } : {};
-      return { ops: [{ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: { ...rest, ...own } }], notes: [`Recuperou ${spent} uso(s)`] };
+      const still = spent - regained > 0 ? { [part.resource]: spent - regained } : {};
+      return { ops: [{ op: 'replace', path: toPointer('characters', character.id, 'resourcesSpent'), value: { ...rest, ...still, ...own } }], notes: [`Recuperou ${regained} uso(s)`] };
     }
     case 'inspire':
       return inspire(ctx, using, part.dice);

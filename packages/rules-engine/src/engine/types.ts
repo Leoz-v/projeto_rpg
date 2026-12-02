@@ -7,7 +7,7 @@ import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
 import type { ChoiceOptions, Feature } from '../schemas/source';
 import type { SourceKindSchema } from '../schemas/character';
-import type { ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
+import type { MetamagicOption, ResourceRecharge, SpellBoostFilter, SpellUsesSchema, TriggerMoment } from '../schemas/effect';
 import type { VisionProfile } from './vision';
 import type { z } from 'zod';
 
@@ -364,6 +364,10 @@ export interface DerivedSheet {
   hitDefense: boolean;
   /** Os tipos de dano dos ataques do personagem que ignoram a Resistência do alvo (Overcome Defenses; nota 0106). */
   ignoreResistance: DamageType[];
+  /** As opções de Metamagic conhecidas e o que as muda enquanto um estado está ativo (nota 0109). */
+  metamagic: SheetMetamagic;
+  /** Troca entre espaços de magia e pontos (Font of Magic; nota 0109): os círculos que já se pode criar. */
+  slotConversion?: { name: string; resourceId: string; create: { slotLevel: number; cost: number }[]; source: SourceLabel } | undefined;
   /** Usos ao cair a 0 PV (Relentless Endurance, Relentless Rage; nota 0089). Um de mesmo id que vem depois substitui. */
   zeroHp: { id: string; name: string; resourceId: string; hp: number; save?: { ability: Ability; dc: number; step: number } | undefined; whileFeature?: string | undefined; source: SourceLabel }[];
   feats: { featId: string; source: SourceLabel }[];
@@ -373,6 +377,12 @@ export interface DerivedSheet {
   triggers: SheetTrigger[];
   /** Recursos de uso limitado, já com o máximo (efeito `resource`; nota 0052). */
   resources: SheetResource[];
+}
+
+/** Metamagic (nota 0109): uma opção por id (a que vem depois substitui) e os reforços com o estado de que dependem. */
+export interface SheetMetamagic {
+  options: { option: MetamagicOption; name: string; resourceId: string; cost: number; source: SourceLabel }[];
+  boosts: { boost: 'second_option' | 'free_once_per_turn'; name: string; whileFeature: string; source: SourceLabel }[];
 }
 
 /** Vantagem nos ataques contra um alvo (nota 0105): marcado pela magia, Agarrado por você, ou que você errou antes. */

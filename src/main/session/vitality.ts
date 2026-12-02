@@ -297,7 +297,8 @@ export function concentrationSave(
     return { ops: [ctx.appendChat({ kind: 'concentration', ...base, event: 'kept', notes: ['O dano não quebra a Concentração nesta magia'] })], kept: true };
   }
   const dc = concentrationDc(damage);
-  const roll = sheetD20(sheet, { kind: 'save', ability: 'con' }, {}, { concentration: true });
+  // Extended Spell: Vantagem para manter esta Concentração (nota 0109).
+  const roll = sheetD20(sheet, { kind: 'save', ability: 'con' }, concentration.advantage ? { advantage: true } : {}, { concentration: true });
   if (!roll) return { ops: [], kept: true };
   const result = rollD20({ ...roll.input, dc }, ctx.deps.rng);
   const success = result.success === true;
@@ -314,7 +315,7 @@ export function concentrationSave(
       success,
       advantage: roll.advantage,
       disadvantage: roll.disadvantage,
-      notes: [...d20StepNotes(result.steps), ...roll.reminders].slice(0, 50),
+      notes: [...(concentration.advantage ? ['Extended Spell: Vantagem'] : []), ...d20StepNotes(result.steps), ...roll.reminders].slice(0, 50),
     }),
   ];
   if (success) return { ops, kept: true };

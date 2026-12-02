@@ -480,8 +480,8 @@ Característica que o jogador usa na mesa (nota 0078). A ficha a lista em `featu
 { "type": "feature_use", "id": "second_wind", "name": "Second Wind", "action": "Ação Bônus", "cost": { "resource": "second_wind" }, "parts": [{ "kind": "heal", "dice": "1d10", "bonus": [{ "perLevel": 1 }] }] }
 ```
 
-- `cost`: usos do recurso (`amount`, padrão 1). `targets`: `self`, `one` ou `many` (vários alvos escolhidos no mapa, até `maxTargets`, um `BonusValue`, no mínimo 1; nota 0082). `forbidHeavyArmor`: não com armadura pesada. `action`, `duration` e `note` são texto para a mesa.
-- Partes, na ordem: `heal` (dados, `bonus` somados, `minimum`, `temporary`), `pool_heal` e `pool_restore` (a reserva gasta o que quem usa escolher), `restore` (condições que terminam), `condition` (com `until`), `regain` (todos os usos de outro recurso) e `buff` (estado em quem usou), `inspire` (o dado de inspiração que o alvo guarda; nota 0079), `save` e `fail_damage` (nota 0082), `note` (um texto para a mesa no registro do uso; nota 0083) e `mark` (nota 0085). A `condition` aceita `maxSize` (só em alvos desse tamanho ou menores).
+- `cost`: usos do recurso (`amount`, padrão 1). `targets`: `self`, `one` ou `many` (vários alvos escolhidos no mapa, até `maxTargets`, um `BonusValue`, no mínimo 1; nota 0082). `forbidHeavyArmor`: não com armadura pesada. `action`, `duration` e `note` são texto para a mesa. Nota 0109: o `feature_use_cost` (3.60) dá o custo quando os usos acabam; `during: "short_rest"` só deixa usar durante um descanso curto de quem usa (Sorcerous Restoration).
+- Partes, na ordem: `heal` (dados, `bonus` somados, `minimum`, `temporary`), `pool_heal` e `pool_restore` (a reserva gasta o que quem usa escolher), `restore` (condições que terminam), `condition` (com `until`), `regain` (todos os usos de outro recurso) e `buff` (estado em quem usou), `inspire` (o dado de inspiração que o alvo guarda; nota 0079), `save` e `fail_damage` (nota 0082), `note` (um texto para a mesa no registro do uso; nota 0083) e `mark` (nota 0085). A `condition` aceita `maxSize` (só em alvos desse tamanho ou menores). A `regain` aceita `amount` (nota 0109): recupera até esse valor (um `BonusValue` ou `byLevel`, 20 valores pelo nível na escala da fonte), em vez de todos.
 - `save`: salvaguarda de `ability` dos alvos. `dc`: `"spell"` (a CD de magia da classe da fonte) ou `{ "ability": "con" }` (8 + proficiência + o modificador). `damage` (`dice` ou `byLevel`, `bonus` somados, `type`: um tipo ou a lista à escolha de quem usa) é rolado uma vez para todos; `onSuccess`: `half` ou `none`. `conditions` entram na falha; com `endsOnDamage`, acabam quando o alvo sofre dano, menos o desta mesma característica. `onlyTypes`: só criaturas desses tipos rolam (as outras ficam de fora, com nota). Ex.: `{ "kind": "save", "ability": "wis", "dc": "spell", "conditions": ["frightened", "incapacitated"], "endsOnDamage": true, "onlyTypes": ["undead"] }` (Turn Undead).
 - Na `save` (nota 0083): `until` (`user_turn_start` ou `user_turn_end`) dá a duração por turno das condições; `failNote` é o que a falha faz além delas, para a mesa (empurrado); `successEffect: "stunning"` põe no sucesso a Vantagem no próximo ataque contra o alvo, até o início do próximo turno de quem usou (efeito do combate); `damage.exceptTypes` são os tipos de criatura que não sofrem o dano (Infernais no Hurl Through Hell).
 - Na `save` (nota 0085): `until: "target_turn_end"` dura até o fim do próximo turno do alvo (com um alvo só, no combate); `maxSize` deixa de fora os alvos maiores que esse tamanho, com nota (Trip: `large`).
@@ -799,6 +799,32 @@ Vantagem nos ataques do personagem contra certos alvos (nota 0105); a ficha list
 ### 3.56 `ignore_resistance`
 
 `{ "type": "ignore_resistance", "damageTypes": ["bludgeoning", "piercing", "slashing"] }`: o dano desses tipos dos ataques do personagem ignora a Resistência do alvo (Overcome Defenses; nota 0106). A Imunidade continua valendo.
+
+### 3.57 `metamagic`
+
+`{ "type": "metamagic", "option": "twinned", "name": "Twinned Spell", "resource": "sorcery_points", "cost": 1 }`: uma opção de Metamagic que o personagem conhece (nota 0109). `option`: `careful`, `distant`, `empowered`, `extended`, `heightened`, `quickened`, `seeking`, `subtle`, `transmuted` ou `twinned`. A de mesma `option` que vem depois substitui. Ao conjurar (`spell.cast` com `metamagic`), o motor confere o que a opção exige da magia e o Host gasta `cost` do recurso:
+- `careful` e `heightened`: uma parte de salvaguarda. Na salvaguarda, os alvos escolhidos passam sozinhos e sem dano (até o modificador de CAR, mínimo 1), ou um alvo tem Desvantagem;
+- `distant`: alcance em pés (dobra) ou Toque (30 ft), com nota;
+- `extended`: duração de 1 minuto a menos de 24 horas, dobrada (nota), e Vantagem nas salvaguardas da Concentração;
+- `quickened`: tempo de conjuração de uma ação, com nota da Ação Bônus;
+- `subtle`: sem componentes, com nota;
+- `transmuted`: o dano de ácido, frio, fogo, elétrico, veneno ou trovão vira o tipo escolhido;
+- `twinned`: as partes um círculo acima, numa magia de círculo com `count` por círculo;
+- `empowered` e `seeking`: depois da rolagem (12c2).
+
+Numa magia só de texto, as opções que dependem das partes valem com nota. Uma opção por magia, salvo o `metamagic_boost`.
+
+### 3.58 `metamagic_boost`
+
+`{ "type": "metamagic_boost", "boost": "free_once_per_turn", "whileFeature": "innate_sorcery" }`: enquanto o estado da característica `whileFeature` está ativo (nota 0109), `second_option` permite duas opções na mesma magia (Sorcery Incarnate) e `free_once_per_turn` tira o custo da opção mais cara uma vez por turno, no turno de quem conjura (Arcane Apotheosis; fora do combate, com nota).
+
+### 3.59 `slot_conversion`
+
+`{ "type": "slot_conversion", "resource": "sorcery_points", "create": [{ "slotLevel": 1, "cost": 2, "minLevel": 2 }] }`: troca entre espaços e um recurso (Font of Magic; nota 0109). Um espaço gasto vira pontos iguais ao círculo, sem passar do máximo; os pontos criam um espaço de `slotLevel`, a partir de `minLevel` na escala da fonte. Os espaços criados somam no total do círculo e somem no descanso longo.
+
+### 3.60 `feature_use_cost`
+
+`{ "type": "feature_use_cost", "use": "innate_sorcery", "resource": "sorcery_points", "amount": 2 }`: quando os usos da característica `use` acabam, ela pode ser usada gastando `amount` deste recurso (Sorcery Incarnate; nota 0109). O último vale.
 
 ### Efeitos numa arma
 

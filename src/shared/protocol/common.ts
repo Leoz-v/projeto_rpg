@@ -82,7 +82,8 @@ export const DeathSavesSchema = z.strictObject({
 export type DeathSaves = z.infer<typeof DeathSavesSchema>;
 
 /** Magia em que o personagem se concentra (nota 0045); o nome vem do compêndio, para o chat e a tela. */
-export const ConcentrationSchema = z.strictObject({ spellId: z.string().min(1).max(64), name: z.string().min(1).max(100) });
+/** `advantage`: Vantagem nas salvaguardas para manter esta Concentração (Extended Spell; nota 0109). */
+export const ConcentrationSchema = z.strictObject({ spellId: z.string().min(1).max(64), name: z.string().min(1).max(100), advantage: z.literal(true).optional() });
 export type Concentration = z.infer<typeof ConcentrationSchema>;
 
 /** Tamanhos de Dado de Vida das classes. */
@@ -95,6 +96,8 @@ export const HitDiceSpentSchema = z.partialRecord(z.enum(['6', '8', '10', '12'])
 export const SpellSlotsSpentSchema = z.strictObject({
   byLevel: z.partialRecord(z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']), z.int().min(1).max(20)),
   pact: z.int().min(0).max(10),
+  /** Espaços criados com pontos (Font of Magic; nota 0109), por círculo; somem no descanso longo. */
+  created: z.partialRecord(z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']), z.int().min(1).max(20)).optional(),
 });
 
 /** Usos gastos de cada recurso, pelo id do recurso (nota 0052). */

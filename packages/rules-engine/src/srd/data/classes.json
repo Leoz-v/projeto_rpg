@@ -7816,6 +7816,37 @@
                     "perLevel": 1
                   },
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "slot_conversion",
+                  "resource": "sorcery_points",
+                  "create": [
+                    {
+                      "slotLevel": 1,
+                      "cost": 2,
+                      "minLevel": 2
+                    },
+                    {
+                      "slotLevel": 2,
+                      "cost": 3,
+                      "minLevel": 3
+                    },
+                    {
+                      "slotLevel": 3,
+                      "cost": 5,
+                      "minLevel": 5
+                    },
+                    {
+                      "slotLevel": 4,
+                      "cost": 6,
+                      "minLevel": 7
+                    },
+                    {
+                      "slotLevel": 5,
+                      "cost": 7,
+                      "minLevel": 9
+                    }
+                  ]
                 }
               ]
             }
@@ -7845,7 +7876,16 @@
                       "feature": {
                         "id": "careful_spell",
                         "name": "Careful Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "careful",
+                            "name": "Careful Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7859,7 +7899,16 @@
                       "feature": {
                         "id": "distant_spell",
                         "name": "Distant Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "distant",
+                            "name": "Distant Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7887,7 +7936,16 @@
                       "feature": {
                         "id": "extended_spell",
                         "name": "Extended Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "extended",
+                            "name": "Extended Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7901,7 +7959,16 @@
                       "feature": {
                         "id": "heightened_spell",
                         "name": "Heightened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "heightened",
+                            "name": "Heightened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7915,7 +7982,16 @@
                       "feature": {
                         "id": "quickened_spell",
                         "name": "Quickened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "quickened",
+                            "name": "Quickened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7943,7 +8019,16 @@
                       "feature": {
                         "id": "subtle_spell",
                         "name": "Subtle Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "subtle",
+                            "name": "Subtle Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7957,7 +8042,16 @@
                       "feature": {
                         "id": "transmuted_spell",
                         "name": "Transmuted Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "transmuted",
+                            "name": "Transmuted Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -7971,7 +8065,16 @@
                       "feature": {
                         "id": "twinned_spell",
                         "name": "Twinned Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "twinned",
+                            "name": "Twinned Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8080,6 +8183,45 @@
                   "name": "Sorcerous Restoration",
                   "max": 1,
                   "recharge": "long_rest"
+                },
+                {
+                  "type": "feature_use",
+                  "id": "sorcerous_restoration",
+                  "name": "Sorcerous Restoration",
+                  "cost": {
+                    "resource": "sorcerous_restoration"
+                  },
+                  "during": "short_rest",
+                  "parts": [
+                    {
+                      "kind": "regain",
+                      "resource": "sorcery_points",
+                      "amount": {
+                        "byLevel": [
+                          0,
+                          1,
+                          1,
+                          2,
+                          2,
+                          3,
+                          3,
+                          4,
+                          4,
+                          5,
+                          5,
+                          6,
+                          6,
+                          7,
+                          7,
+                          8,
+                          8,
+                          9,
+                          9,
+                          10
+                        ]
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -8125,7 +8267,20 @@
             "feature": {
               "id": "sorcery_incarnate",
               "name": "Sorcery Incarnate",
-              "description": "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it. In addition, while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast."
+              "description": "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it. In addition, while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast.",
+              "effects": [
+                {
+                  "type": "feature_use_cost",
+                  "use": "innate_sorcery",
+                  "resource": "sorcery_points",
+                  "amount": 2
+                },
+                {
+                  "type": "metamagic_boost",
+                  "boost": "second_option",
+                  "whileFeature": "innate_sorcery"
+                }
+              ]
             }
           },
           {
@@ -8213,7 +8368,16 @@
                       "feature": {
                         "id": "careful_spell",
                         "name": "Careful Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "careful",
+                            "name": "Careful Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8227,7 +8391,16 @@
                       "feature": {
                         "id": "distant_spell",
                         "name": "Distant Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "distant",
+                            "name": "Distant Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8255,7 +8428,16 @@
                       "feature": {
                         "id": "extended_spell",
                         "name": "Extended Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "extended",
+                            "name": "Extended Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8269,7 +8451,16 @@
                       "feature": {
                         "id": "heightened_spell",
                         "name": "Heightened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "heightened",
+                            "name": "Heightened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8283,7 +8474,16 @@
                       "feature": {
                         "id": "quickened_spell",
                         "name": "Quickened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "quickened",
+                            "name": "Quickened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8311,7 +8511,16 @@
                       "feature": {
                         "id": "subtle_spell",
                         "name": "Subtle Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "subtle",
+                            "name": "Subtle Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8325,7 +8534,16 @@
                       "feature": {
                         "id": "transmuted_spell",
                         "name": "Transmuted Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "transmuted",
+                            "name": "Transmuted Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8339,7 +8557,16 @@
                       "feature": {
                         "id": "twinned_spell",
                         "name": "Twinned Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "twinned",
+                            "name": "Twinned Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8486,7 +8713,16 @@
                       "feature": {
                         "id": "careful_spell",
                         "name": "Careful Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that forces other creatures to make a saving throw, choose a number of those creatures up to your Charisma modifier (minimum of one). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "careful",
+                            "name": "Careful Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8500,7 +8736,16 @@
                       "feature": {
                         "id": "distant_spell",
                         "name": "Distant Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a range of at least 5 feet, you can double the spell's range. Or when you cast a spell that has a range of Touch, you can make the spell's range 30 feet.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "distant",
+                            "name": "Distant Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8528,7 +8773,16 @@
                       "feature": {
                         "id": "extended_spell",
                         "name": "Extended Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that has a duration of 1 minute or longer, you can double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "extended",
+                            "name": "Extended Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8542,7 +8796,16 @@
                       "feature": {
                         "id": "heightened_spell",
                         "name": "Heightened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that forces a creature to make a saving throw, you can give one target of the spell Disadvantage on saves against the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "heightened",
+                            "name": "Heightened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8556,7 +8819,16 @@
                       "feature": {
                         "id": "quickened_spell",
                         "name": "Quickened Spell",
-                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
+                        "description": "Cost: 2 Sorcery Points. When you cast a spell that has a casting time of an action, you can change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "quickened",
+                            "name": "Quickened Spell",
+                            "resource": "sorcery_points",
+                            "cost": 2
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8584,7 +8856,16 @@
                       "feature": {
                         "id": "subtle_spell",
                         "name": "Subtle Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, you can cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "subtle",
+                            "name": "Subtle Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8598,7 +8879,16 @@
                       "feature": {
                         "id": "transmuted_spell",
                         "name": "Transmuted Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell that deals Acid, Cold, Fire, Lightning, Poison, or Thunder damage, you can change that damage type to one of the other listed types.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "transmuted",
+                            "name": "Transmuted Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8612,7 +8902,16 @@
                       "feature": {
                         "id": "twinned_spell",
                         "name": "Twinned Spell",
-                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1."
+                        "description": "Cost: 1 Sorcery Point. When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can increase the spell's effective level by 1.",
+                        "effects": [
+                          {
+                            "type": "metamagic",
+                            "option": "twinned",
+                            "name": "Twinned Spell",
+                            "resource": "sorcery_points",
+                            "cost": 1
+                          }
+                        ]
                       }
                     }
                   ]
@@ -8693,7 +8992,14 @@
             "feature": {
               "id": "arcane_apotheosis",
               "name": "Arcane Apotheosis",
-              "description": "While your Innate Sorcery feature is active, you can use one Metamagic option on each of your turns without spending Sorcery Points on it."
+              "description": "While your Innate Sorcery feature is active, you can use one Metamagic option on each of your turns without spending Sorcery Points on it.",
+              "effects": [
+                {
+                  "type": "metamagic_boost",
+                  "boost": "free_once_per_turn",
+                  "whileFeature": "innate_sorcery"
+                }
+              ]
             }
           },
           {

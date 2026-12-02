@@ -50,13 +50,8 @@ GROUPS = [
         "monster_trait:incubus_form", "monster_trait:succubus_form", "monster_trait:misty_escape",
     ]),
     # --- Características --------------------------------------------------------------------------
-    ("features", "Metamagic e os Pontos de Feitiçaria: muda a magia ao conjurar e converte espaços em pontos.", [
-        "feature:class:sorcerer/careful_spell", "feature:class:sorcerer/distant_spell", "feature:class:sorcerer/empowered_spell",
-        "feature:class:sorcerer/extended_spell", "feature:class:sorcerer/heightened_spell", "feature:class:sorcerer/quickened_spell",
-        "feature:class:sorcerer/seeking_spell", "feature:class:sorcerer/subtle_spell", "feature:class:sorcerer/transmuted_spell",
-        "feature:class:sorcerer/twinned_spell", "feature:class:sorcerer/font_of_magic#use",
-        "feature:class:sorcerer/sorcerous_restoration#use", "feature:class:sorcerer/sorcery_incarnate",
-        "feature:class:sorcerer/arcane_apotheosis",
+    ("features", "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109).", [
+        "feature:class:sorcerer/empowered_spell", "feature:class:sorcerer/seeking_spell",
         # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).
         "feature:subclass:evoker/overchannel",
     ]),

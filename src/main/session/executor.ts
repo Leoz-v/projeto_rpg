@@ -7,7 +7,7 @@ import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, r
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
-import { changeSpellSlot } from './spell-slots';
+import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision } from './fog';
@@ -309,6 +309,9 @@ export class HostSession extends SessionContext {
       case 'spell_slot.spend':
       case 'spell_slot.restore':
         return changeSpellSlot(this, playerId, role, intent);
+      case 'spell_slot.convert':
+      case 'spell_slot.create':
+        return convertSpellSlot(this, playerId, role, intent);
       case 'rest.start':
         this.requireGm(role);
         return startRest(this, playerId, intent.data);
