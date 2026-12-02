@@ -810,7 +810,7 @@ Vantagem nos ataques do personagem contra certos alvos (nota 0105); a ficha list
 - `subtle`: sem componentes, com nota;
 - `transmuted`: o dano de ácido, frio, fogo, elétrico, veneno ou trovão vira o tipo escolhido;
 - `twinned`: as partes um círculo acima, numa magia de círculo com `count` por círculo;
-- `empowered` e `seeking`: depois da rolagem (12c2).
+- `empowered` e `seeking`: não ao conjurar, mas depois da rolagem (`spell.metamagic`; nota 0110). `empowered` rola de novo até o modificador de CAR (mínimo 1) dados do dano de uma magia; `seeking`, o d20 de um ataque de magia que errou. Valem mesmo com outra opção usada na conjuração.
 
 Numa magia só de texto, as opções que dependem das partes valem com nota. Uma opção por magia, salvo o `metamagic_boost`.
 
@@ -825,6 +825,10 @@ Numa magia só de texto, as opções que dependem das partes valem com nota. Uma
 ### 3.60 `feature_use_cost`
 
 `{ "type": "feature_use_cost", "use": "innate_sorcery", "resource": "sorcery_points", "amount": 2 }`: quando os usos da característica `use` acabam, ela pode ser usada gastando `amount` deste recurso (Sorcery Incarnate; nota 0109). O último vale.
+
+### 3.61 `overchannel`
+
+`{ "type": "overchannel", "spell": { "classId": "wizard" }, "maxSlotLevel": 5, "backlash": { "die": 12, "damageType": "necrotic" } }`: ao conjurar uma magia do filtro `spell` (as chaves do `spell_boost`) com um espaço de 1º até `maxSlotLevel` círculo, que causa dano, quem conjura escolhe o dano máximo (`spell.cast` com `overchannel`; nota 0110). Os dados de dano da magia saem no máximo no turno em que ela foi conjurada. O primeiro uso desde o descanso longo não tem custo; do segundo em diante, quem conjura sofre `backlash`, tantos dados por círculo do espaço quanto o número do uso (2d12 por círculo no segundo, 3d12 no terceiro), ignorando Resistência e Imunidade, como proposta para o mestre. O último vale.
 
 ### Efeitos numa arma
 

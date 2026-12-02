@@ -400,6 +400,19 @@ button:disabled {
   opacity: 0.6;
 }
 
+/* Empowered Spell (nota 0110): os dados do dano para escolher. */
+.die.die-pick {
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.die.die-pick.picked {
+  border-color: var(--crit);
+  color: var(--crit);
+  font-weight: 600;
+}
+
 .ability-sets {
   list-style: none;
   margin: 0.25rem 0 0;

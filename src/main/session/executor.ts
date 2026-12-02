@@ -28,6 +28,7 @@ import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './w
 import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
 import { reactToRoll } from './roll-reactions';
+import { useMetamagicAfterRoll } from './metamagic';
 import { monsterReact } from './monster-reactions';
 import { monsterAct } from './monster-actions';
 import { placeTemplate, removeTemplate, settleTemplate } from './templates';
@@ -299,6 +300,8 @@ export class HostSession extends SessionContext {
         return castSpell(this, playerId, role, intent.data);
       case 'spell.effect':
         return [...useSpellEffect(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
+      case 'spell.metamagic':
+        return useMetamagicAfterRoll(this, playerId, role, intent.data);
       case 'template.place':
         return placeTemplate(this, playerId, role, intent.data);
       case 'template.remove':

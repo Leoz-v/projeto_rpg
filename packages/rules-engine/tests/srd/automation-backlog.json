@@ -149,17 +149,9 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:sorcerer/empowered_spell": {
-      "category": "features",
-      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
-    },
     "feature:class:sorcerer/metamagic": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:class:sorcerer/seeking_spell": {
-      "category": "features",
-      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
     },
     "feature:class:sorcerer/spellcasting": {
       "category": "structural",
@@ -360,10 +352,6 @@
     "feature:subclass:evoker/evocation_savant_feature": {
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
-    },
-    "feature:subclass:evoker/overchannel": {
-      "category": "features",
-      "reason": "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109)."
     },
     "feature:subclass:evoker/sculpt_spells": {
       "category": "features",

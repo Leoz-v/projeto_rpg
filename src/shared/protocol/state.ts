@@ -242,6 +242,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     masteryOf: UuidSchema.optional(),
     /** Ataque de magia (`spell.effect`): o `spell_cast` e a parte. */
     spellOf: SpellOfSchema.optional(),
+    /** O ataque de magia que errou e foi rolado de novo (Seeking Spell; nota 0110). */
+    rerollOf: UuidSchema.optional(),
   }),
   /** Salvaguarda forçada (`save.force`): a CD, o dano rolado uma vez e o resultado de cada alvo. */
   z.strictObject({
@@ -509,6 +511,20 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     notes: LogList,
     /** As opções de Metamagic usadas (nota 0109): o Careful e o Heightened valem nas salvaguardas da magia. */
     metamagic: z.array(MetamagicOptionSchema).min(1).max(2).optional(),
+    /**
+     * Overchannel (nota 0110): o número do uso desde o descanso longo, o turno
+     * em que foi conjurada (no combate) e, do segundo uso em diante, o dano em
+     * quem conjurou, com a proposta.
+     */
+    overchannel: z
+      .strictObject({
+        use: z.int().min(1).max(1000),
+        turn: z.strictObject({ round: z.int().positive(), turnTokenId: UuidSchema }).optional(),
+        backlash: z
+          .strictObject({ dice: DiceSchema, type: DamageTypeSchema, rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), proposalId: UuidSchema.optional() })
+          .optional(),
+      })
+      .optional(),
     /**
      * Magia estruturada (nota 0055): quem conjurou e as partes calculadas no
      * círculo usado, para `spell.effect`. Ausente nas magias só de texto.
@@ -811,6 +827,27 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     visibility: VisibilitySchema,
     target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
     hit: z.strictObject({ before: z.boolean(), after: z.boolean() }).optional(),
+    notes: LogList,
+  }),
+  /**
+   * Empowered Spell (nota 0110): os dados do dano de uma magia rolados de novo
+   * (`result`: o projétil, num `spell_damage`) e, por alvo com proposta, o
+   * dano antes e depois das defesas.
+   */
+  z.strictObject({
+    kind: z.literal('metamagic_roll'),
+    ...entryBase,
+    entryOf: UuidSchema,
+    option: z.literal('empowered'),
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    name: LabelSchema,
+    visibility: VisibilitySchema,
+    rerolled: z
+      .array(z.strictObject({ result: z.int().nonnegative().optional(), group: z.int().nonnegative(), die: z.int().nonnegative(), sides: z.int().positive(), before: z.int().positive(), after: z.int().positive() }))
+      .min(1)
+      .max(20),
+    targets: z.array(z.strictObject({ tokenId: UuidSchema, name: NameSchema, before: z.int().nonnegative(), after: z.int().nonnegative() })).max(MAX_SAVE_TARGETS),
     notes: LogList,
   }),
   z.strictObject({

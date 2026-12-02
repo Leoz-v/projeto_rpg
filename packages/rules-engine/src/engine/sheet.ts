@@ -983,6 +983,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const create = e.effect.create.filter((c) => c.minLevel <= level).map((c) => ({ slotLevel: c.slotLevel, cost: c.cost }));
     return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
   };
+  /** Overchannel (nota 0110): o último vale. */
+  const overchannelOf = (e: Of<'overchannel'> | undefined): Pick<DerivedSheet, 'overchannel'> =>
+    e ? { overchannel: { name: e.detail ?? e.source.name, spell: e.effect.spell, maxSlotLevel: e.effect.maxSlotLevel, backlash: e.effect.backlash, source: namedSource(e) } } : {};
   /** As opções de cada dano extra (Cunning Strike; nota 0085): a de mesmo id que vem depois substitui; o limite é o maior. */
   const withRiderOptions = (rider: AttackRider): AttackRider => {
     const found = new Map<string, SheetRiderOption>();
@@ -1067,6 +1070,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       boosts: effectsOf('metamagic_boost').map((e) => ({ boost: e.effect.boost, name: e.detail ?? e.source.name, whileFeature: e.effect.whileFeature, source: namedSource(e) })),
     },
     ...slotConversionOf(effectsOf('slot_conversion').at(-1)),
+    ...overchannelOf(effectsOf('overchannel').at(-1)),
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {
       const { bonus } = e.effect;

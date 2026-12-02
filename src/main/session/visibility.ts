@@ -141,6 +141,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     entry.kind === 'trait_damage' ||
     entry.kind === 'inspiration_roll' ||
     entry.kind === 'roll_reaction' ||
+    entry.kind === 'metamagic_roll' ||
     entry.kind === 'monster_reaction'
       ? entry.visibility === 'gm'
       : false;
