@@ -171,7 +171,7 @@ export function TidyCharacterSheetHost({
       itemChargesControl: ({ ctx, line }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const typedLine = line as unknown as InventoryLine;
-        return typedLine.charges ? (
+        return typedLine.charges || typedLine.spells ? (
           <ItemChargesControl
             character={character}
             line={typedLine}
