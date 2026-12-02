@@ -1,4 +1,4 @@
-import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
+import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { inventoryEntry } from './characters';
 import { type InventoryEntry, type SessionContext, violation } from './context';
@@ -90,7 +90,7 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
 export function itemSpellEntry(
   ctx: SessionContext,
   playerId: string,
-  cast: { character: SessionCharacter; sheet: DerivedSheet; spell: Spell; level: number; itemName: string; caster: ItemCaster; notes: string[] },
+  cast: { character: SessionCharacter; sheet: DerivedSheet; spell: Spell; level: number; itemName: string; caster: ItemCaster; notes: string[]; concentration?: boolean },
 ): PatchOp {
   const { character, spell, caster, level } = cast;
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: cast.sheet.level, modifier: caster.modifier });
@@ -105,7 +105,7 @@ export function itemSpellEntry(
     castingTime: spell.castingTime.slice(0, 100),
     range: spell.range.slice(0, 100),
     duration: spell.duration.slice(0, 100),
-    concentration: spell.concentration,
+    concentration: cast.concentration ?? spell.concentration,
     description: spell.description.slice(0, 6000),
     notes: [...cast.notes, ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : [])],
     ...(parts.length > 0
@@ -140,8 +140,12 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
   const known = item.casting?.spells.find((s) => s.spellId === data.spellId);
   const spell = ctx.deps.spell(data.spellId);
   if (!known || !spell) throw violation(`${itemName} não conjura essa magia`);
-  ctx.requireCanCastNow(character);
-  if (!sheet.spellcasting.canCast) throw violation(`${character.name} não pode conjurar vestindo armadura sem treinamento`);
+  // Beber a poção não é conjurar com as mãos: a armadura e a Rage não impedem (nota 0115).
+  const potion = isConsumed(item);
+  if (!potion) {
+    ctx.requireCanCastNow(character);
+    if (!sheet.spellcasting.canCast) throw violation(`${character.name} não pode conjurar vestindo armadura sem treinamento`);
+  }
   const problems = itemMagicProblems(item, entry);
   if (role !== 'gm' && problems[0] !== undefined) throw violation(problems[0]);
   const charges = data.charges ?? known.charges;
@@ -151,6 +155,10 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
   const spent = c ? spendCharges(ctx, playerId, c, charges) : { ops: [], left: 0 };
   const level = itemSpellLevel(known, spell.level, charges);
   const caster = itemCaster(item, sheet);
+  const concentration = spell.concentration && known.noConcentration !== true;
+  // A poção que conjura é bebida: uma unidade a menos (nota 0115).
+  const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
+  const drunk: PatchOp[] = potion ? [entry.quantity > 1 ? { op: 'replace', path: `${path}/quantity`, value: entry.quantity - 1 } : { op: 'remove', path }] : [];
   return [
     itemSpellEntry(ctx, playerId, {
       character,
@@ -162,11 +170,15 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
       notes: [
         ...(c ? [`${c.name}: ${charges} carga(s), restam ${spent.left}/${c.charged.max}`] : []),
         ...(known.note !== undefined ? [known.note] : []),
+        ...(spell.concentration && !concentration ? ['Sem Concentração'] : []),
+        ...(potion ? [`Bebeu ${itemName}: ${entry.quantity - 1} restante(s)`] : []),
         ...problems.map((p) => `Permitido pelo mestre: ${p}`),
       ],
+      concentration,
     }),
     ...spent.ops,
-    ...(spell.concentration && character.concentration?.spellId !== spell.id ? concentrate(ctx, playerId, role, character.id, spell.id, true) : []),
+    ...drunk,
+    ...(concentration && character.concentration?.spellId !== spell.id ? concentrate(ctx, playerId, role, character.id, spell.id, true) : []),
     ...(spell.level > 0 ? ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale') : []),
   ];
 }

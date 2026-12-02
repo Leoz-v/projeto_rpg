@@ -373,7 +373,7 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
               ) : (
                 <span className="hint">{[line.equipped ? 'equipado' : '', line.attuned ? 'sintonizado' : ''].filter(Boolean).join(', ')}</span>
               )}
-              {canEdit && line.charges && <ItemChargesControl character={character} line={line} charges={line.charges} />}
+              {canEdit && (line.charges || line.spells) && <ItemChargesControl character={character} line={line} charges={line.charges} />}
               {canEdit && line.use && usingId === line.instanceId && (
                 <ItemUseForm
                   character={character}

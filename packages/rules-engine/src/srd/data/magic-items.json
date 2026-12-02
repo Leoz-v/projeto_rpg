@@ -707,7 +707,16 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While you wear these boots, you can cast Levitate on yourself."
+    "description": "While you wear these boots, you can cast Levitate on yourself.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "levitate",
+          "charges": 0,
+          "note": "Só em você"
+        }
+      ]
+    }
   },
   {
     "id": "boots_of_speed",
@@ -874,7 +883,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn."
+    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "dimension_door",
+          "charges": 1,
+          "note": "Deixa uma nuvem de fumaça: o espaço de onde saiu fica Levemente Obscurecido até o fim do seu próximo turno"
+        }
+      ]
+    },
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    }
   },
   {
     "id": "carpet_of_flying",
@@ -898,7 +921,20 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless."
+    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "knock",
+          "charges": 1,
+          "note": "O som do sino se ouve a 300 ft"
+        }
+      ]
+    },
+    "charges": {
+      "max": 10,
+      "lastCharge": "destroyed"
+    }
   },
   {
     "id": "circlet_of_blasting",
@@ -906,7 +942,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn."
+    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn.",
+    "casting": {
+      "attackBonus": 5,
+      "spells": [
+        {
+          "spellId": "scorching_ray",
+          "charges": 1
+        }
+      ]
+    },
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    }
   },
   {
     "id": "cloak_of_arachnida",
@@ -1033,7 +1083,16 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it."
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it.",
+    "casting": {
+      "saveDc": 17,
+      "spells": [
+        {
+          "spellId": "scrying",
+          "charges": 0
+        }
+      ]
+    }
   },
   {
     "id": "crystal_ball_of_mind_reading",
@@ -1043,7 +1102,22 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends."
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends.",
+    "casting": {
+      "saveDc": 17,
+      "spells": [
+        {
+          "spellId": "scrying",
+          "charges": 0
+        },
+        {
+          "spellId": "detect_thoughts",
+          "charges": 0,
+          "noConcentration": true,
+          "note": "Em criaturas a até 30 ft do sensor; acaba com o Scrying"
+        }
+      ]
+    }
   },
   {
     "id": "crystal_ball_of_telepathy",
@@ -1053,7 +1127,27 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn."
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn.",
+    "casting": {
+      "saveDc": 17,
+      "spells": [
+        {
+          "spellId": "scrying",
+          "charges": 0
+        },
+        {
+          "spellId": "suggestion",
+          "charges": 1,
+          "noConcentration": true,
+          "note": "Pelo sensor, numa criatura a até 30 ft dele; acaba com o Scrying. Telepatia com quem vê a até 30 ft do sensor"
+        }
+      ]
+    },
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    }
   },
   {
     "id": "crystal_ball_of_true_seeing",
@@ -1063,7 +1157,17 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor."
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor.",
+    "casting": {
+      "saveDc": 17,
+      "spells": [
+        {
+          "spellId": "scrying",
+          "charges": 0,
+          "note": "Visão Verdadeira de 120 ft centrada no sensor"
+        }
+      ]
+    }
   },
   {
     "id": "cube_of_force",
@@ -1073,7 +1177,41 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5"
+    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5",
+    "casting": {
+      "saveDc": 17,
+      "spells": [
+        {
+          "spellId": "mage_armor",
+          "charges": 1
+        },
+        {
+          "spellId": "shield",
+          "charges": 1
+        },
+        {
+          "spellId": "tiny_hut",
+          "charges": 3
+        },
+        {
+          "spellId": "private_sanctum",
+          "charges": 4
+        },
+        {
+          "spellId": "resilient_sphere",
+          "charges": 4
+        },
+        {
+          "spellId": "wall_of_force",
+          "charges": 5
+        }
+      ]
+    },
+    "charges": {
+      "max": 10,
+      "regain": "1d6 daily at dawn",
+      "regainDice": "1d6"
+    }
   },
   {
     "id": "cubic_gate",
@@ -1671,7 +1809,17 @@
       "regain": "all daily at dawn",
       "regainDice": "3"
     },
-    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn."
+    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn.",
+    "casting": {
+      "saveDc": 13,
+      "spells": [
+        {
+          "spellId": "charm_person",
+          "charges": 1,
+          "maxCharges": 3
+        }
+      ]
+    }
   },
   {
     "id": "eyes_of_minute_seeing",
@@ -2095,7 +2243,16 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed."
+    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "disguise_self",
+          "charges": 0,
+          "note": "Acaba se o chapéu sair"
+        }
+      ]
+    }
   },
   {
     "id": "hat_of_many_spells",
@@ -2145,7 +2302,15 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this helm, you can cast Comprehend Languages from it."
+    "description": "While wearing this helm, you can cast Comprehend Languages from it.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "comprehend_languages",
+          "charges": 0
+        }
+      ]
+    }
   },
   {
     "id": "helm_of_telepathy",
@@ -2907,7 +3072,42 @@
       ]
     },
     "activation": "attuned",
-    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk"
+    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "bless",
+          "charges": 0,
+          "note": "Bead of Blessing: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        },
+        {
+          "spellId": "cure_wounds",
+          "charges": 0,
+          "level": 2,
+          "note": "Bead of Curing: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        },
+        {
+          "spellId": "greater_restoration",
+          "charges": 0,
+          "note": "Bead of Favor: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        },
+        {
+          "spellId": "shining_smite",
+          "charges": 0,
+          "note": "Bead of Smiting: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        },
+        {
+          "spellId": "guardian_of_faith",
+          "charges": 0,
+          "note": "Bead of Summons: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        },
+        {
+          "spellId": "wind_walk",
+          "charges": 0,
+          "note": "Bead of Wind Walking: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+        }
+      ]
+    }
   },
   {
     "id": "nine_lives_stealer",
@@ -3135,7 +3335,17 @@
     "category": "potion",
     "rarity": "uncommon",
     "consumable": true,
-    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair."
+    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair.",
+    "casting": {
+      "saveDc": 13,
+      "spells": [
+        {
+          "spellId": "animal_friendship",
+          "charges": 0,
+          "level": 3
+        }
+      ]
+    }
   },
   {
     "id": "potion_of_clairvoyance",
@@ -3144,7 +3354,16 @@
     "category": "potion",
     "rarity": "rare",
     "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened."
+    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "clairvoyance",
+          "charges": 0,
+          "noConcentration": true
+        }
+      ]
+    }
   },
   {
     "id": "potion_of_climbing",
@@ -3233,7 +3452,17 @@
     "category": "potion",
     "rarity": "rare",
     "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water."
+    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "gaseous_form",
+          "charges": 0,
+          "noConcentration": true,
+          "note": "Dura 1 hora, ou até você encerrar com uma Ação Bônus"
+        }
+      ]
+    }
   },
   {
     "id": "potion_of_giant_strength",
@@ -3593,7 +3822,18 @@
     "category": "potion",
     "rarity": "rare",
     "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it."
+    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it.",
+    "casting": {
+      "saveDc": 13,
+      "spells": [
+        {
+          "spellId": "detect_thoughts",
+          "charges": 0,
+          "noConcentration": true,
+          "note": "Dura 10 minutos"
+        }
+      ]
+    }
   },
   {
     "id": "potion_of_poison",
@@ -4029,7 +4269,16 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so."
+    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "jump",
+          "charges": 0,
+          "note": "Só em você"
+        }
+      ]
+    }
   },
   {
     "id": "ring_of_mind_shielding",
@@ -4277,7 +4526,15 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Telekinesis from it."
+    "description": "While wearing this ring, you can cast Telekinesis from it.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "telekinesis",
+          "charges": 0
+        }
+      ]
+    }
   },
   {
     "id": "ring_of_the_ram",
@@ -4325,7 +4582,16 @@
     "kind": "magic_item",
     "category": "ring",
     "rarity": "uncommon",
-    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself."
+    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "water_walk",
+          "charges": 0,
+          "note": "Só em você"
+        }
+      ]
+    }
   },
   {
     "id": "ring_of_x_ray_vision",
@@ -4524,7 +4790,19 @@
       "regainDice": "1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance."
+    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance.",
+    "casting": {
+      "spells": [
+        {
+          "spellId": "heal",
+          "charges": 1
+        },
+        {
+          "spellId": "resurrection",
+          "charges": 5
+        }
+      ]
+    }
   },
   {
     "id": "rod_of_rulership",

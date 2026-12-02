@@ -175,6 +175,8 @@ export const ItemSpellSchema = z
     maxCharges: z.int().positive().optional(),
     /** Ressalva do texto, como nota ("Só afeta Feras"). */
     note: TextSchema.optional(),
+    /** Sem Concentração (Potion of Clairvoyance; Detect Thoughts da Crystal Ball of Mind Reading; nota 0115). */
+    noConcentration: z.literal(true).optional(),
   })
   .refine((s) => s.maxCharges === undefined || s.maxCharges > s.charges, { message: 'maxCharges menor que charges' });
 export type ItemSpell = z.infer<typeof ItemSpellSchema>;
@@ -200,8 +202,15 @@ export const MagicItemSchema = z
         lastCharge: z.enum(['destroyed', 'destroyed_on_1', 'gm']).optional(),
       })
       .optional(),
-    /** Magias conjuradas com as cargas (nota 0075). `saveDc`: CD do item; ausente, a de quem o segura. `carried`: basta carregar. */
-    casting: z.strictObject({ saveDc: z.int().min(1).max(40).optional(), carried: z.literal(true).optional(), spells: z.array(ItemSpellSchema).min(1) }).optional(),
+    /**
+     * Magias conjuradas com as cargas (nota 0075). `saveDc` e `attackBonus`:
+     * os do item (Circlet of Blasting: +5; nota 0115); ausentes, os de quem o
+     * segura. `carried`: basta carregar. Num item consumível (poção), conjurar
+     * gasta uma unidade.
+     */
+    casting: z
+      .strictObject({ saveDc: z.int().min(1).max(40).optional(), attackBonus: z.int().min(-5).max(20).optional(), carried: z.literal(true).optional(), spells: z.array(ItemSpellSchema).min(1) })
+      .optional(),
     consumable: z.boolean().default(false),
     /** O que acontece ao usar (nota 0074). */
     use: ItemUseSchema.optional(),

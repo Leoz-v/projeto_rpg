@@ -9,11 +9,14 @@ import { ABILITY_LABEL, signed } from './sheet-labels';
 
 type Charges = NonNullable<InventoryLine['charges']>;
 
-export function ItemChargesControl({ character, line, charges }: { character: SessionCharacter; line: InventoryLine; charges: Charges }) {
+/** As cargas e as magias do item; sem cargas (nota 0115), só as magias que custam 0. */
+export function ItemChargesControl({ character, line, charges }: { character: SessionCharacter; line: InventoryLine; charges: Charges | undefined }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState('');
-  const options = charges.spells.flatMap((s) => s.costs.map((c) => ({ key: `${s.spellId}:${c.charges}`, spellId: s.spellId, charges: c.charges, label: `${s.name}${c.level > s.level ? ` (${c.level}º círculo)` : ''} · ${c.charges} carga(s)${s.note !== undefined ? ` · ${s.note}` : ''}` })));
+  const available = charges?.available ?? 0;
+  const spells = charges?.spells ?? line.spells ?? [];
+  const options = spells.flatMap((s) => s.costs.map((c) => ({ key: `${s.spellId}:${c.charges}`, spellId: s.spellId, charges: c.charges, label: `${s.name}${c.level > s.level ? ` (${c.level}º círculo)` : ''}${charges ? ` · ${c.charges} carga(s)` : ''}${s.note !== undefined ? ` · ${s.note}` : ''}` })));
   const option = options.find((o) => o.key === picked) ?? options[0];
 
   const send = (intent: Parameters<typeof sendIntent>[0]): void => {
@@ -29,15 +32,19 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
 
   return (
     <div className="item-charges">
-      <span className="hint" title={charges.regain !== undefined ? `Recupera ${charges.regain} ao amanhecer` : 'Não recupera cargas'}>
-        Cargas {charges.available}/{charges.max}
-      </span>
-      <button type="button" className="small secondary" aria-label={`Gastar uma carga de ${line.name}`} disabled={busy || charges.available === 0} onClick={() => { change('spend'); }}>
-        −1
-      </button>
-      <button type="button" className="small secondary" aria-label={`Devolver uma carga de ${line.name}`} disabled={busy || charges.available === charges.max} onClick={() => { change('restore'); }}>
-        +1
-      </button>
+      {charges && (
+        <>
+          <span className="hint" title={charges.regain !== undefined ? `Recupera ${charges.regain} ao amanhecer` : 'Não recupera cargas'}>
+            Cargas {charges.available}/{charges.max}
+          </span>
+          <button type="button" className="small secondary" aria-label={`Gastar uma carga de ${line.name}`} disabled={busy || charges.available === 0} onClick={() => { change('spend'); }}>
+            −1
+          </button>
+          <button type="button" className="small secondary" aria-label={`Devolver uma carga de ${line.name}`} disabled={busy || charges.available === charges.max} onClick={() => { change('restore'); }}>
+            +1
+          </button>
+        </>
+      )}
       {option && (
         <>
           <select
@@ -48,7 +55,7 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
             }}
           >
             {options.map((o) => (
-              <option key={o.key} value={o.key} disabled={o.charges > charges.available}>
+              <option key={o.key} value={o.key} disabled={o.charges > available}>
                 {o.label}
               </option>
             ))}
@@ -56,7 +63,7 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
           <button
             type="button"
             className="small"
-            disabled={busy || option.charges > charges.available}
+            disabled={busy || option.charges > available}
             onClick={() => {
               send({ kind: 'item.cast', data: { characterId: character.id, instanceId: line.instanceId, spellId: option.spellId, charges: option.charges } });
             }}

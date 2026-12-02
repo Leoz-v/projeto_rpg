@@ -55,7 +55,7 @@ export function itemCaster(item: MagicItem, sheet: Pick<DerivedSheet, 'spellcast
   const own: ItemCaster = best
     ? { ability: best.ability, modifier: sheet.abilities[best.ability].modifier, saveDc: best.saveDc, attackBonus: best.attack }
     : { ability: 'int', modifier: 0, saveDc: 8 + sheet.proficiencyBonus, attackBonus: sheet.proficiencyBonus };
-  return { ...own, saveDc: item.casting?.saveDc ?? own.saveDc };
+  return { ...own, saveDc: item.casting?.saveDc ?? own.saveDc, attackBonus: item.casting?.attackBonus ?? own.attackBonus };
 }
 
 /** Destino da última carga: o item é destruído, ou o texto tem outra consequência que o mestre aplica. */

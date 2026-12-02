@@ -180,3 +180,36 @@ describe('HostSession: item charges and spells (note 0075)', () => {
     expect(rejection(rope.change('spend', 1))).toBe('rule_violation');
   });
 });
+
+describe('HostSession: items that cast spells (note 0115)', () => {
+  it('the Circlet of Blasting attacks with its own +5, once per dawn', () => {
+    const t = table([10], 'circlet_of_blasting', { fighter: true });
+    expect(applied(t.cast('scorching_ray'))).toBe(true);
+    expect(t.last('spell_cast')).toMatchObject({ using: { item: 'Circlet of Blasting' }, effect: { attackBonus: 5 } });
+    expect(rejection(t.cast('scorching_ray'))).toBe('rule_violation');
+    t.dawn();
+    expect(applied(t.cast('scorching_ray'))).toBe(true);
+  });
+
+  it('a potion that casts is drunk: one less, no Concentration, even in armor without training', () => {
+    const t = table([1], 'potion_of_mind_reading', { fighter: true, quantity: 2 });
+    expect(applied(t.cast('detect_thoughts'))).toBe(true);
+    const entry = t.last('spell_cast');
+    expect(entry).toMatchObject({ concentration: false });
+    expect(entry?.notes).toEqual(expect.arrayContaining(['Sem Concentração', 'Bebeu Potion of Mind Reading: 1 restante(s)']));
+    expect(t.character().concentration).toBeNull();
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(applied(t.cast('detect_thoughts'))).toBe(true);
+    expect(t.character().inventory.items).toHaveLength(0);
+  });
+
+  it('an item at will casts without charges; the Chime of Opening breaks after its tenth use', () => {
+    const t = table([1], 'ring_of_jumping');
+    expect(applied(t.cast('jump'))).toBe(true);
+    expect(applied(t.cast('jump'))).toBe(true);
+    expect(t.sheet()?.inventory.find((l) => l.itemId === 'ring_of_jumping')?.spells?.map((s) => s.spellId)).toEqual(['jump']);
+    const chime = table([1], 'chime_of_opening');
+    for (let i = 0; i < 10; i++) expect(applied(chime.cast('knock'))).toBe(true);
+    expect(chime.character().inventory.items).toHaveLength(0);
+  });
+});

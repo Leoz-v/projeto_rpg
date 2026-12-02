@@ -44,6 +44,7 @@ import type {
   DerivedSheet,
   CastableSpell,
   SheetResource,
+  ItemLineSpell,
   SheetAllyAura,
   SheetAttackAdvantage,
   SheetSpellBoost,
@@ -838,15 +839,17 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   }
 
   const resolved = new Map(entries.map((e) => [e.entry.instanceId, e]));
+  const lineSpells = (item: Extract<Item, { kind: 'magic_item' }>): ItemLineSpell[] =>
+    (item.casting?.spells ?? []).flatMap((s) => {
+      const spell = find(compendium.spells, s.spellId);
+      if (!spell) return [];
+      return [{ spellId: s.spellId, name: spell.name, level: spell.level, ...(s.note !== undefined ? { note: s.note } : {}), costs: itemSpellCosts(s).map((charges) => ({ charges, level: itemSpellLevel(s, spell.level, charges) })) }];
+    });
   const chargesLine = (charged: ChargedItem, entry: Inventory['items'][number]): NonNullable<InventoryLine['charges']> => ({
     max: charged.max,
     available: availableCharges(charged.max, entry),
     ...(charged.regain !== undefined ? { regain: charged.regain } : {}),
-    spells: (charged.item.casting?.spells ?? []).flatMap((s) => {
-      const spell = find(compendium.spells, s.spellId);
-      if (!spell) return [];
-      return [{ spellId: s.spellId, name: spell.name, level: spell.level, ...(s.note !== undefined ? { note: s.note } : {}), costs: itemSpellCosts(s).map((charges) => ({ charges, level: itemSpellLevel(s, spell.level, charges) })) }];
-    }),
+    spells: lineSpells(charged.item),
   });
   const scrollLine = (entry: Inventory['items'][number]): NonNullable<InventoryLine['scroll']> => {
     const spell = entry.spellId !== undefined ? find(compendium.spells, entry.spellId) : undefined;
@@ -875,6 +878,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       active,
       ...(scroll ? { scroll: scrollLine(entry) } : {}),
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
+      // Sem cargas, as magias que custam 0 (nota 0115).
+      ...(r && !charged && magicItem?.casting ? { spells: lineSpells(magicItem) } : {}),
       ...(use ? { use: { targets: use.targets, options: itemUseOptions(use), ...(use.area ? { area: use.area } : {}), ...(use.charges !== undefined ? { charges: use.charges } : {}) } } : {}),
     };
   });
