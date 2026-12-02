@@ -286,7 +286,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const [sculpt, setSculpt] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Sculpt Spells (nota 0113): quem conjurou tem, numa salvaguarda; o Host confere a magia.
+  // Sculpt Spells (nota 0114): quem conjurou tem, numa salvaguarda; o Host confere a magia.
   const sculptName = useSculptSpells(part.kind === 'save' ? entry.characterId : undefined);
   const sculptMax = 1 + entry.level;
   // Metamagic da conjuração (nota 0109): Careful e Heightened Spell nas salvaguardas.
@@ -662,7 +662,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
   );
 }
 
-/** O nome do Sculpt Spells de quem conjurou, se a ficha tem (nota 0113). */
+/** O nome do Sculpt Spells de quem conjurou, se a ficha tem (nota 0114). */
 function useSculptSpells(characterId: string | undefined): string | undefined {
   const [name, setName] = useState<string | undefined>(undefined);
   useEffect(() => {

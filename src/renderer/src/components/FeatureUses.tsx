@@ -166,7 +166,7 @@ function UseForm({ character, sheet, state, use, left, onUse }: { character: Ses
   const splitTotal = split?.kind === 'split_heal' ? split.total : 0;
   const [shares, setShares] = useState<Record<string, number>>({});
   const shareSum = picked.reduce((sum, id) => sum + (shares[id] ?? 0), 0);
-  // Land's Aid (nota 0113): a cura vai numa criatura escolhida à parte.
+  // Land's Aid (nota 0114): a cura vai numa criatura escolhida à parte.
   const chosenHeal = use.parts.some((p) => p.kind === 'heal' && p.chosen);
   const [healed, setHealed] = useState('');
   // A cura dividida pode incluir quem usa ("which can include you").

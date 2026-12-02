@@ -11,7 +11,7 @@ import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
 /**
- * As áreas das características (nota 0113): as auras do paladino nos
+ * As áreas das características (nota 0114): as auras do paladino nos
  * aliados pela distância (Aura of Protection, Aura Expansion, Aura of
  * Devotion), o Holy Nimbus, o Sculpt Spells, o Land's Aid e o Nature's
  * Sanctuary. Uma célula = 5 ft = 100 unidades.
@@ -83,7 +83,7 @@ function table() {
   return { session, queue, mapId, hero, monster, token, move, character, sheetOf, use, last, valid };
 }
 
-describe('HostSession: the paladin auras on the allies (note 0113)', () => {
+describe('HostSession: the paladin auras on the allies (note 0114)', () => {
   it('Aura of Protection: +CHA to the saves of allies within 10 ft, not while the paladin is Incapacitated; Aura Expansion makes it 30 ft', () => {
     const t = table();
     const pal = t.hero('Paladina', paladin as Fixture, 0);
@@ -135,7 +135,7 @@ describe('HostSession: the paladin auras on the allies (note 0113)', () => {
   });
 });
 
-describe('HostSession: Sculpt Spells (note 0113)', () => {
+describe('HostSession: Sculpt Spells (note 0114)', () => {
   it('up to 1 + the spell level creatures succeed and take no damage', () => {
     const t = table();
     const wiz = t.hero('Maga', wizard as Fixture, 0);
@@ -156,7 +156,7 @@ describe('HostSession: Sculpt Spells (note 0113)', () => {
   });
 });
 
-describe("HostSession: Land's Aid and Nature's Sanctuary (note 0113)", () => {
+describe("HostSession: Land's Aid and Nature's Sanctuary (note 0114)", () => {
   it("Land's Aid: a CON save for the chosen creatures and healing for one creature", () => {
     const t = table();
     const dru = t.hero('Druida', druid as Fixture, 0);

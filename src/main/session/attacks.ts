@@ -1088,7 +1088,7 @@ export function saveOf(
   // Bônus do bloco, com a Exaustão e as condições (Paralisado falha em FOR e DES).
   // Os traços do bloco (Magic Resistance, Bloodied Frenzy; nota 0093).
   const traits = monsterTraitRoll(ctx, token, { kind: 'save', ability }, { against });
-  // As auras dos personagens aliados que alcançam o monstro (Aura of Protection; nota 0113).
+  // As auras dos personagens aliados que alcançam o monstro (Aura of Protection; nota 0114).
   const auras = characterAurasOnToken(ctx.current, (c) => ctx.deps.characterSheet(c), token);
   const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras], traits);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EffectSchema } from '../../src/schemas/effect';
 import { derive } from './helpers';
 
-/** As áreas das características (nota 0113). */
+/** As áreas das características (nota 0114). */
 
 describe('ally auras', () => {
   it('join by id: the largest radius, the effects added up, the numbers of the owner', () => {

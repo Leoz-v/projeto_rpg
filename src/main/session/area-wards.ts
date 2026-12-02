@@ -4,7 +4,7 @@ import type { SessionContext } from './context';
 
 /**
  * As áreas de característica que protegem os aliados dentro (Nature's
- * Sanctuary; nota 0113): o gabarito posto pelo uso, com a Resistência que a
+ * Sanctuary; nota 0114): o gabarito posto pelo uso, com a Resistência que a
  * ficha de quem usou tem por uma fonte e um lembrete (meia cobertura). Pela
  * posição atual no mapa, a cada dano e a cada ataque.
  */

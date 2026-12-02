@@ -31,6 +31,7 @@ export interface TableControllerDeps {
   creature: SessionDeps['creature'];
   item: SessionDeps['item'];
   spell: SessionDeps['spell'];
+  resolve3dAssetMetrics?: SessionDeps['resolve3dAssetMetrics'];
   /** Endereços desta máquina para mostrar aos jogadores. */
   addresses(): string[];
   /** Entrega um evento à tela. */
@@ -92,7 +93,7 @@ export class TableController {
     const session = new HostSession(
       store.campaign,
       { playerId: deps.playerId, displayName: request.displayName },
-      { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell },
+      { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell },
       store.restored,
     );
     const server = new HostServer({

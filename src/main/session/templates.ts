@@ -68,7 +68,7 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
     return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
   }
   if (source && 'featureId' in source) {
-    // A área de uma característica usada (Nature's Sanctuary; nota 0113): dura até alguém tirar.
+    // A área de uma característica usada (Nature's Sanctuary; nota 0114): dura até alguém tirar.
     const { character, sheet } = ctx.sheetOf(playerId, role, source.characterId);
     const use = sheet.featureUses.find((f) => f.id === source.featureId);
     if (!use?.area) throw violation('Característica sem área de efeito');

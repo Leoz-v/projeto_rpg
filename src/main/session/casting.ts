@@ -533,7 +533,7 @@ function metamagicTargets(
     if (careful.length > max) throw violation(`Careful Spell: até ${max} criatura(s)`);
     for (const id of careful) protectedBy.set(id, 'Careful Spell');
   }
-  // Sculpt Spells (nota 0113): até 1 + o círculo da magia, numa magia do filtro.
+  // Sculpt Spells (nota 0114): até 1 + o círculo da magia, numa magia do filtro.
   if (sculpt !== undefined) {
     const caster = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : undefined;
     const sheet = caster ? ctx.deps.characterSheet(caster) : undefined;

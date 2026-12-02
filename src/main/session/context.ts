@@ -1,6 +1,6 @@
 import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses } from 'rules-engine';
 import type { z } from 'zod';
-import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
 
@@ -18,6 +18,8 @@ export interface SessionDeps {
   assetExists(sha256: string): boolean;
   /** Lê os bytes de um asset armazenado no Host (ex.: JSON de mapa 3D para extrair paredes). */
   readAsset?(sha256: string): Buffer | undefined;
+  /** Resolve metadados do catálogo 3D (`rawBounds`, `unitsPerTile`, `anchor`) para extrair paredes com escala e orientação reais. */
+  resolve3dAssetMetrics?: WallAssetMetricsResolver;
   /** Tira dos passos as seleções que nenhuma escolha usa mais (`pruneSelections` do motor, com o compêndio). */
   pruneSteps(steps: SessionCharacter['steps']): SessionCharacter['steps'];
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
@@ -83,7 +85,7 @@ export class SessionContext {
   readonly deps: SessionDeps;
 
   constructor(deps: SessionDeps) {
-    // A ficha do personagem, com as auras dos aliados que o alcançam no mapa (nota 0113).
+    // A ficha do personagem, com as auras dos aliados que o alcançam no mapa (nota 0114).
     // O cálculo sem as auras fica guardado por objeto: o estado troca o objeto quando o personagem muda.
     const cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
     const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {

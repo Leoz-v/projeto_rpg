@@ -401,7 +401,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       templateId: UuidSchema.optional(),
       /** Salvaguarda com o Careful Spell (nota 0109): os alvos que passam sozinhos, sem dano. */
       careful: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
-      /** Sculpt Spells (nota 0113): os alvos que passam sozinhos, até 1 + o círculo da magia. */
+      /** Sculpt Spells (nota 0114): os alvos que passam sozinhos, até 1 + o círculo da magia. */
       sculpt: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
       /** Salvaguarda com o Heightened Spell: o alvo com Desvantagem. */
       heightened: UuidSchema.optional(),

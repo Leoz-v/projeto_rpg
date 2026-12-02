@@ -163,7 +163,7 @@ export function useFeature(ctx: SessionContext, playerId: string, role: Role, da
   else if (use.marked !== undefined) targets = [markedTarget(ctx, character, use, data)];
   else if (use.targets === 'many') {
     // Vários alvos, escolhidos no mapa (a área fica com quem usa; nota 0082).
-    // A criatura escolhida à parte só vale para a cura `chosen` (Land's Aid; nota 0113).
+    // A criatura escolhida à parte só vale para a cura `chosen` (Land's Aid; nota 0114).
     if (data.targetTokenId !== undefined && !use.parts.some((p) => p.kind === 'heal' && p.chosen)) throw violation(`${use.name}: escolha os alvos na lista`);
     const ids = data.targetTokenIds ?? [];
     if (ids.length === 0) throw violation(`${use.name}: escolha os alvos`);
@@ -314,7 +314,7 @@ function usePart(ctx: SessionContext, using: Using, part: ResolvedFeaturePart, s
   const common = { casterName: character.name, label, spellOf, targets: [target] };
   switch (part.kind) {
     case 'heal': {
-      // Land's Aid: a cura vai na criatura escolhida, não nos alvos da salvaguarda (nota 0113).
+      // Land's Aid: a cura vai na criatura escolhida, não nos alvos da salvaguarda (nota 0114).
       if (part.chosen && data.targetTokenId === undefined) throw violation(`${use.name}: escolha quem recupera PV`);
       const healed = part.chosen && data.targetTokenId !== undefined ? [ctx.token(data.targetTokenId)] : common.targets;
       return { ops: applyHealing(ctx, playerId, { ...common, targets: healed, healing: part.dice, minimum: part.minimum, temporary: part.temporary, endConditions: [] }), notes: [] };

@@ -2,7 +2,7 @@ import { type DerivedSheet, effectiveConditions, footprintInArea, placeArea, typ
 import { type SessionCharacter, type SessionState, type Token, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 
 /**
- * Auras dos personagens para os aliados (nota 0113): Aura of Protection, com
+ * Auras dos personagens para os aliados (nota 0114): Aura of Protection, com
  * o raio do Aura Expansion e os efeitos do Aura of Courage e do Aura of
  * Devotion. Pela distância no mapa, como as auras passivas dos monstros
  * (nota 0101). Sem dependência dos módulos da sessão: o contexto usa para

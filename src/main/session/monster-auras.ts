@@ -116,7 +116,7 @@ export function auraSaves(ctx: SessionContext, playerId: string, state: SessionS
 
 /**
  * O dano das auras dos personagens em quem é inimigo e começa o turno dentro
- * delas (Holy Nimbus; nota 0113): um valor fixo, proposto ao mestre.
+ * delas (Holy Nimbus; nota 0114): um valor fixo, proposto ao mestre.
  */
 export function characterAuraDamage(ctx: SessionContext, playerId: string, state: SessionState, tokenId: string): PatchOp[] {
   const target = state.tokens[tokenId];

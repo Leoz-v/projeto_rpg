@@ -1,4 +1,4 @@
-# 0113 — Áreas das características
+# 0114 — Áreas das características
 
 ## Contexto
 
@@ -31,7 +31,7 @@ Escolhas do usuário (02/12/2026), todas as recomendadas:
 - **Nature's Sanctuary:**
   - `area` e `areaAllies` no uso, e a origem `{ characterId, featureId }` no gabarito, que dura até alguém tirar;
   - quem está dentro, pela posição atual, ganha as Resistências de quem usou que vêm da fonte (o terreno do Círculo da Terra) e o lembrete nos ataques.
-- **Protocolo:** `PROTOCOL_VERSION = 72`.
+- **Protocolo:** `PROTOCOL_VERSION = 73` (a 72 e a nota 0113 ficaram com as paredes 3D, do #154).
 
 ## Alternativas descartadas
 

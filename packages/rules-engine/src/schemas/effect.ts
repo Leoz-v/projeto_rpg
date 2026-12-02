@@ -539,7 +539,7 @@ const KeepConcentrationSchema = z.strictObject({
 });
 
 /**
- * Aura de um personagem para os aliados (3.67, nota 0113): uma Emanação de
+ * Aura de um personagem para os aliados (3.67, nota 0114): uma Emanação de
  * `radius` ft em volta dele, pela distância no mapa. As de mesmo `id` se
  * juntam: vale o maior raio (Aura Expansion) e os efeitos somam (Aura of
  * Courage, Aura of Devotion). Os `effects` valem nos aliados dentro dela;
@@ -617,7 +617,7 @@ export const FeatureUsePartSchema = z.discriminatedUnion('kind', [
   /**
    * Cura (ou PV temporários): dados e bônus somados, com o mínimo. `chosen`:
    * na criatura escolhida à parte (`targetTokenId`), e não nos alvos do uso
-   * (Land's Aid: uma criatura na área recupera PV; nota 0113).
+   * (Land's Aid: uma criatura na área recupera PV; nota 0114).
    */
   z.strictObject({
     kind: z.literal('heal'),
@@ -811,7 +811,7 @@ const FeatureUseSchema = z.strictObject({
   oncePerTurn: z.literal(true).optional(),
   /**
    * A área que o uso põe no mapa, como gabarito que dura até alguém tirar
-   * (Nature's Sanctuary; nota 0113). `allies`: quem é do lado de quem usa e
+   * (Nature's Sanctuary; nota 0114). `allies`: quem é do lado de quem usa e
    * está dentro ganha as Resistências da ficha de quem usa que vêm da fonte
    * `resistancesFrom`, e o `reminder` nos ataques contra ele (meia cobertura).
    */
@@ -1210,7 +1210,7 @@ const Natural20DamageSchema = z.strictObject({ type: z.literal('natural_20_damag
 /**
  * Nas magias do filtro, quem conjura escolhe até 1 + o círculo da magia
  * criaturas que passam sozinhas na salvaguarda e não sofrem dano no
- * sucesso com metade (Sculpt Spells; 3.68, nota 0113).
+ * sucesso com metade (Sculpt Spells; 3.68, nota 0114).
  */
 const SculptSpellsSchema = z.strictObject({ type: z.literal('sculpt_spells'), spell: SpellBoostFilterSchema, ...common });
 

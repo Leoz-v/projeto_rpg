@@ -69,7 +69,7 @@ export interface SheetFeatureUse {
   whenEmpty?: string | undefined;
   /** Uma vez em cada turno de quem usa, no combate. */
   oncePerTurn?: true | undefined;
-  /** A área que o uso põe no mapa e o que ela dá aos aliados dentro (Nature's Sanctuary; nota 0113). */
+  /** A área que o uso põe no mapa e o que ela dá aos aliados dentro (Nature's Sanctuary; nota 0114). */
   area?: Area | undefined;
   areaAllies?: { resistancesFrom?: string | undefined; reminder?: string | undefined } | undefined;
   targets: 'self' | 'one' | 'many';

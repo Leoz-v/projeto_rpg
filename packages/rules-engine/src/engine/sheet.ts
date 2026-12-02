@@ -992,7 +992,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     return { slotConversion: { name: e.detail ?? e.source.name, resourceId: e.effect.resource, create, source: namedSource(e) } };
   };
   /**
-   * As auras para os aliados (nota 0113), juntadas por id: o maior raio
+   * As auras para os aliados (nota 0114), juntadas por id: o maior raio
    * (Aura Expansion), os efeitos somados com os números do dono (o +CAR da
    * Aura of Protection) e o dano em inimigos do Holy Nimbus.
    */
@@ -1017,7 +1017,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     }
     return [...found.values()].filter((a) => a.radius > 0);
   };
-  /** Sculpt Spells (nota 0113): o último vale. */
+  /** Sculpt Spells (nota 0114): o último vale. */
   const sculptOf = (e: Of<'sculpt_spells'> | undefined): Pick<DerivedSheet, 'sculptSpells'> => (e ? { sculptSpells: { name: e.detail ?? e.source.name, spell: e.effect.spell, source: namedSource(e) } } : {});
   /** Gift of the Protectors (nota 0112): o último vale. */
   const zeroHpWardOf = (e: Of<'zero_hp_ward'> | undefined): Pick<DerivedSheet, 'zeroHpWard'> =>
