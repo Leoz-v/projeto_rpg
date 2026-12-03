@@ -36,11 +36,10 @@ python packages/rules-engine/srd-source/tools/automation_backlog.py
 
 A ordem importa: `import_gear.py` lê armas e armaduras, e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
 
-**Atenção:** desde o 13a (notas 0115 a 0117), os efeitos dos itens mágicos são curados direto no `magic-items.json`, e o `import_magic_items.py` ainda não os reproduz. Gerar o arquivo de novo apaga esse trabalho. A curadoria das invocações (nota 0119) foi aplicada no JSON e também está no script.
-
 Cada script imprime as contagens, as inconsistências conhecidas do SRD e os problemas encontrados. Sai com código 1 se houver problema. Depois de rodar, confira o `git diff` do JSON e rode `pnpm --filter rules-engine test`.
 
 ## Regras
 
 - **O JSON gerado é a fonte da verdade.** Uma correção pontual pode ser feita direto no JSON. Se for um erro de extração que se repete, corrija o script e gere de novo, para a próxima reimportação não desfazer a correção.
+- **Curadoria nova (efeito, uso, magia, carga, invocação) entra no script, não só no JSON.** Rodar todos os scripts na ordem acima tem que reproduzir os arquivos sem diferença. Os conversores do editor de conteúdo vão partir destes scripts (roadmap, Fase 10, item 7). Os PRs 13a a 13c curaram os itens só no JSON, e a nota 0119 levou essa curadoria de volta para os scripts.
 - Um script novo entra nesta pasta com a sua linha na tabela acima e uma conferência independente.

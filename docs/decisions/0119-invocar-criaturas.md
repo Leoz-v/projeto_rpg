@@ -40,7 +40,11 @@ A frente foi dividida em quatro PRs: 21a invocar criaturas (este), 21b os monstr
   - Wild Companion: o Find Familiar com um espaço ou com um uso de Wild Shape (`free_cast` com `spellId`).
 - **Banco:** a coluna `summon` nos tokens (migração nova).
 - **Protocolo:** `PROTOCOL_VERSION = 76`.
-- **Ferramentas:** a curadoria fica em `srd-source/tools/summons.py`, com as citações do SRD conferidas. A triagem (`srd_triage.py`) e o `automation_backlog.py` voltaram a reproduzir o `automation-backlog.json` exatamente: os PRs 12c a 13c tinham tirado entradas do JSON à mão.
+- **Ferramentas:**
+  - a curadoria das invocações fica em `srd-source/tools/summons.py`, com as citações do SRD conferidas;
+  - os importadores voltaram a reproduzir os dados exatamente. Os PRs 13a a 13c tinham curado 41 itens só no `magic-items.json`; essa curadoria foi para `item_casting.py` (as magias e as cargas por amanhecer), `item_use.py`, `item_riders.py` e o `EFFECTS` do importador, cada uma com as suas citações;
+  - a triagem (`srd_triage.py`) e o `automation_backlog.py` também voltaram a reproduzir o `automation-backlog.json`: os PRs 12c a 13c tinham tirado entradas do JSON à mão;
+  - regra nova no README das ferramentas: curadoria entra no script, e rodar todos os scripts não muda nada. Os conversores do editor de conteúdo vão partir deles.
 
 ## Alternativas descartadas
 

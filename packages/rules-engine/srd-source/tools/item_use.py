@@ -10,7 +10,7 @@ TYPES = [("acid", "Ácido"), ("cold", "Frio"), ("fire", "Fogo"), ("force", "Ener
 PHYSICAL = ["bludgeoning", "piercing", "slashing"]
 
 
-def use(*parts, many=False, duration=None, area=None, charges=None):
+def use(*parts, many=False, duration=None, area=None, charges=None, max_charges=None):
     u = {"targets": "many"} if many else {}
     if duration:
         u["duration"] = duration
@@ -20,6 +20,9 @@ def use(*parts, many=False, duration=None, area=None, charges=None):
         u["area"] = area
     if charges:
         u["charges"] = charges
+    # Quem usa escolhe gastar até `maxCharges` (Ring of the Ram; nota 0117).
+    if max_charges:
+        u["maxCharges"] = max_charges
     return u
 
 
@@ -123,8 +126,30 @@ MAGIC_USE = {
                          ["you gain a Fly Speed equal to your Speed for 1 hour"]),
     "potion_of_poison": (use({"kind": "damage", "damage": [dmg("4d6", "poison")]}, save("con", 13, on_fail=("poisoned",)), duration="1 hora"),
                          ["you take 4d6 Poison damage and must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 hour"]),
-    "potion_of_vitality": (use(restore("poisoned", exhaustion=True), duration="24 horas (Dados de Vida no máximo)"),
-                           ["it removes any Exhaustion levels you have and ends the Poisoned condition on you"]),
+    "potion_of_vitality": (use(restore("poisoned", exhaustion=True), buff({"type": "hit_die_healing", "maximum": True}), duration="24 horas (Dados de Vida no máximo)"),
+                           ["it removes any Exhaustion levels you have and ends the Poisoned condition on you",
+                            "you regain the maximum number of Hit Points for any Hit Point Die you spend"]),
+    # Na ficha e na defesa (nota 0116).
+    "cloak_of_invisibility": (use(cond("invisible"), duration="1 hora, ou até baixar o capuz ou tirar a capa", charges=1),
+                              ["expend 1 charge to give yourself the Invisible condition for 1 hour"]),
+    "ring_of_invisibility": (use(cond("invisible"), duration="Até tirar o anel ou ficar visível com uma Ação Bônus"),
+                             ["take a Magic action to give yourself the Invisible condition"]),
+    "oil_of_sharpness": (use({"kind": "buff", "effects": [{"type": "flat_bonus", "target": "attack.weapon", "value": 3}, {"type": "flat_bonus", "target": "damage.weapon", "value": 3}],
+                              "weapon": {"nonmagical": True, "damageTypes": ["slashing", "piercing"]}}),
+                         ["Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected", "turning the coated weapon into a +3 Weapon"]),
+    "pearl_of_power": (use({"kind": "recover_slot", "maxLevel": 3}, charges=1), ["regain one expended spell slot of level 3 or lower"]),
+    "periapt_of_health": (use(heal("2d4+2"), charges=1), ["take a Magic action to regain 2d4 + 2 Hit Points"]),
+    # No ataque e nas reações (nota 0117).
+    "iron_bands": (use({"kind": "attack", "range": "ranged", "bonusFrom": [{"ability": "dex"}, {"proficiency": 1}], "onHitConditions": ["restrained"], "maxSize": "huge"},
+                       duration="Até você soltar com uma Ação Bônus (teste de FOR CD 20 para quebrar)", charges=1),
+                   ["throw the sphere at a Huge or smaller creature", "an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus",
+                    "On a hit, the target has the Restrained condition"]),
+    "ring_of_the_ram": (use({"kind": "attack", "range": "ranged", "spell": True, "bonus": 7, "damage": [dmg("2d10", "force")], "perCharge": True}, charges=1, max_charges=3),
+                        ["expend 1 to 3 charges to make a ranged spell attack", "makes its attack roll with a +7 bonus", "for each charge you spend, the target takes 2d10 Force damage"]),
+    "rope_of_entanglement": (use(save("dex", 15, on_fail=("restrained",)), duration="Até soltar a corda (teste de FOR ou DES CD 15 para escapar)"),
+                             ["must succeed on a DC 15 Dexterity saving throw or have the Restrained condition"]),
+    "wand_of_paralysis": (use(save("con", 15, on_fail=("paralyzed",)), duration="1 minuto (repete a salvaguarda no fim de cada turno dele)", charges=1),
+                          ["DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute"]),
     "dust_of_disappearance": (use(cond("invisible"), many=True, duration="2d4 minutos; acaba ao atacar, causar dano ou conjurar"),
                               ["have the Invisible condition for 2d4 minutes"]),
     "dust_of_sneezing_and_choking": (use(save("con", 15, on_fail=("incapacitated",), exempt=("construct", "elemental", "ooze", "plant", "undead")),

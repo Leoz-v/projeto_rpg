@@ -18,12 +18,12 @@
         "plate_armor"
       ]
     },
-    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit.",
     "effects": [
       {
         "type": "crit_immunity"
       }
-    ]
+    ],
+    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit."
   },
   {
     "id": "ammunition_plus",
@@ -503,7 +503,6 @@
         "shield"
       ]
     },
-    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead.",
     "effects": [
       {
         "type": "defense_against",
@@ -511,7 +510,8 @@
         "ac": 2,
         "note": "Reação: tornar-se o alvo de um ataque à distância contra uma criatura a até 5 ft (o mestre troca o alvo)"
       }
-    ]
+    ],
+    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead."
   },
   {
     "id": "bag_of_beans",
@@ -921,7 +921,6 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While you wear these boots, you can cast Levitate on yourself.",
     "casting": {
       "spells": [
         {
@@ -930,7 +929,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While you wear these boots, you can cast Levitate on yourself."
   },
   {
     "id": "boots_of_speed",
@@ -1131,7 +1131,11 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "spells": [
         {
@@ -1141,11 +1145,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn."
   },
   {
     "id": "carpet_of_flying",
@@ -1186,7 +1186,10 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless.",
+    "charges": {
+      "max": 10,
+      "lastCharge": "destroyed"
+    },
     "casting": {
       "spells": [
         {
@@ -1196,10 +1199,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 10,
-      "lastCharge": "destroyed"
-    }
+    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless."
   },
   {
     "id": "circlet_of_blasting",
@@ -1207,7 +1207,11 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "attackBonus": 5,
       "spells": [
@@ -1217,11 +1221,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn."
   },
   {
     "id": "cloak_of_arachnida",
@@ -1283,10 +1283,8 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak.",
     "use": {
       "duration": "1 hora, ou até baixar o capuz ou tirar a capa",
-      "charges": 1,
       "parts": [
         {
           "kind": "condition",
@@ -1294,8 +1292,10 @@
             "invisible"
           ]
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak."
   },
   {
     "id": "cloak_of_protection",
@@ -1360,7 +1360,6 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1369,7 +1368,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it."
   },
   {
     "id": "crystal_ball_of_mind_reading",
@@ -1379,7 +1379,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1394,7 +1393,8 @@
           "note": "Em criaturas a até 30 ft do sensor; acaba com o Scrying"
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends."
   },
   {
     "id": "crystal_ball_of_telepathy",
@@ -1404,7 +1404,11 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1420,11 +1424,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn."
   },
   {
     "id": "crystal_ball_of_true_seeing",
@@ -1434,7 +1434,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1444,7 +1443,8 @@
           "note": "Visão Verdadeira de 120 ft centrada no sensor"
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor."
   },
   {
     "id": "cube_of_force",
@@ -1454,7 +1454,11 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5",
+    "charges": {
+      "max": 10,
+      "regain": "1d6 daily at dawn",
+      "regainDice": "1d6"
+    },
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1484,11 +1488,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 10,
-      "regain": "1d6 daily at dawn",
-      "regainDice": "1d6"
-    }
+    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5"
   },
   {
     "id": "cubic_gate",
@@ -2171,7 +2171,6 @@
       "regain": "all daily at dawn",
       "regainDice": "3"
     },
-    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -2181,7 +2180,8 @@
           "maxCharges": 3
         }
       ]
-    }
+    },
+    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn."
   },
   {
     "id": "eyes_of_minute_seeing",
@@ -2599,7 +2599,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand.",
     "effects": [
       {
         "type": "damage_reaction",
@@ -2619,7 +2618,8 @@
         "weaponOnly": true,
         "note": "Com uma mão livre; reduzido a 0, você pega a munição ou a arma"
       }
-    ]
+    ],
+    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand."
   },
   {
     "id": "gloves_of_swimming_and_climbing",
@@ -2724,7 +2724,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed.",
     "casting": {
       "spells": [
         {
@@ -2733,7 +2732,8 @@
           "note": "Acaba se o chapéu sair"
         }
       ]
-    }
+    },
+    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed."
   },
   {
     "id": "hat_of_many_spells",
@@ -2783,7 +2783,6 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this helm, you can cast Comprehend Languages from it.",
     "casting": {
       "spells": [
         {
@@ -2791,7 +2790,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While wearing this helm, you can cast Comprehend Languages from it."
   },
   {
     "id": "helm_of_telepathy",
@@ -3194,14 +3194,12 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "duration": "Até você soltar com uma Ação Bônus (teste de FOR CD 20 para quebrar)",
       "parts": [
         {
@@ -3220,8 +3218,10 @@
           ],
           "maxSize": "huge"
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn."
   },
   {
     "id": "iron_flask",
@@ -3628,7 +3628,6 @@
       ]
     },
     "activation": "attuned",
-    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk",
     "casting": {
       "spells": [
         {
@@ -3663,7 +3662,8 @@
           "note": "Bead of Wind Walking: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
         }
       ]
-    }
+    },
+    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk"
   },
   {
     "id": "nine_lives_stealer",
@@ -3763,7 +3763,6 @@
     "category": "potion",
     "rarity": "very_rare",
     "consumable": true,
-    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards.",
     "use": {
       "parts": [
         {
@@ -3789,7 +3788,8 @@
           }
         }
       ]
-    }
+    },
+    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards."
   },
   {
     "id": "oil_of_slipperiness",
@@ -3811,21 +3811,21 @@
       "spellcaster": true
     },
     "activation": "attuned",
-    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "parts": [
         {
           "kind": "recover_slot",
           "maxLevel": 3
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn."
   },
   {
     "id": "periapt_of_health",
@@ -3835,20 +3835,19 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "parts": [
         {
           "kind": "heal",
           "dice": "2d4+2"
         }
-      ]
+      ],
+      "charges": 1
     },
     "effects": [
       {
@@ -3860,7 +3859,8 @@
           }
         }
       }
-    ]
+    ],
+    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant."
   },
   {
     "id": "periapt_of_proof_against_poison",
@@ -3890,7 +3890,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores.",
     "effects": [
       {
         "type": "d20_rule",
@@ -3902,7 +3901,8 @@
         "type": "hit_die_healing",
         "double": true
       }
-    ]
+    ],
+    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores."
   },
   {
     "id": "philter_of_love",
@@ -3991,8 +3991,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "uncommon",
-    "consumable": true,
-    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -4002,7 +4000,9 @@
           "level": 3
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair."
   },
   {
     "id": "potion_of_clairvoyance",
@@ -4010,8 +4010,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened.",
     "casting": {
       "spells": [
         {
@@ -4020,7 +4018,9 @@
           "noConcentration": true
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened."
   },
   {
     "id": "potion_of_climbing",
@@ -4108,8 +4108,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water.",
     "casting": {
       "spells": [
         {
@@ -4119,7 +4117,9 @@
           "note": "Dura 1 hora, ou até você encerrar com uma Ação Bônus"
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water."
   },
   {
     "id": "potion_of_giant_strength",
@@ -4478,8 +4478,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -4490,7 +4488,9 @@
           "note": "Dura 10 minutos"
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it."
   },
   {
     "id": "potion_of_poison",
@@ -4908,7 +4908,6 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead.",
     "effects": [
       {
         "type": "self_inspiration",
@@ -4922,7 +4921,8 @@
         "ability": "dex",
         "note": "Reação"
       }
-    ]
+    ],
+    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead."
   },
   {
     "id": "ring_of_feather_falling",
@@ -4952,7 +4952,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again.",
     "use": {
       "duration": "Até tirar o anel ou ficar visível com uma Ação Bônus",
       "parts": [
@@ -4963,7 +4962,8 @@
           ]
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again."
   },
   {
     "id": "ring_of_jumping",
@@ -4973,7 +4973,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so.",
     "casting": {
       "spells": [
         {
@@ -4982,7 +4981,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so."
   },
   {
     "id": "ring_of_mind_shielding",
@@ -5230,7 +5230,6 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Telekinesis from it.",
     "casting": {
       "spells": [
         {
@@ -5238,7 +5237,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can cast Telekinesis from it."
   },
   {
     "id": "ring_of_the_ram",
@@ -5253,10 +5253,7 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend.",
     "use": {
-      "charges": 1,
-      "maxCharges": 3,
       "parts": [
         {
           "kind": "attack",
@@ -5271,8 +5268,11 @@
           ],
           "perCharge": true
         }
-      ]
-    }
+      ],
+      "charges": 1,
+      "maxCharges": 3
+    },
+    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend."
   },
   {
     "id": "ring_of_three_wishes",
@@ -5305,7 +5305,6 @@
     "kind": "magic_item",
     "category": "ring",
     "rarity": "uncommon",
-    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself.",
     "casting": {
       "spells": [
         {
@@ -5314,7 +5313,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself."
   },
   {
     "id": "ring_of_x_ray_vision",
@@ -5513,7 +5513,6 @@
       "regainDice": "1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance.",
     "casting": {
       "spells": [
         {
@@ -5525,7 +5524,8 @@
           "charges": 5
         }
       ]
-    }
+    },
+    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance."
   },
   {
     "id": "rod_of_rulership",
@@ -5577,7 +5577,6 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed.",
     "use": {
       "duration": "Até soltar a corda (teste de FOR ou DES CD 15 para escapar)",
       "parts": [
@@ -5590,7 +5589,8 @@
           ]
         }
       ]
-    }
+    },
+    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed."
   },
   {
     "id": "scarab_of_protection",
@@ -5747,7 +5747,6 @@
         "shield"
       ]
     },
-    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead.",
     "effects": [
       {
         "type": "defense_against",
@@ -5756,7 +5755,8 @@
         "weaponOnly": true,
         "note": "Maldição: um ataque com arma à distância contra uma criatura a até 10 ft muda para você (o mestre troca o alvo)"
       }
-    ]
+    ],
+    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead."
   },
   {
     "id": "shield_of_the_cavalier",
@@ -7241,9 +7241,7 @@
       "regainDice": "1d6+1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed.",
     "use": {
-      "charges": 1,
       "duration": "1 minuto (repete a salvaguarda no fim de cada turno dele)",
       "parts": [
         {
@@ -7254,8 +7252,10 @@
             "paralyzed"
           ]
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed."
   },
   {
     "id": "wand_of_polymorph",

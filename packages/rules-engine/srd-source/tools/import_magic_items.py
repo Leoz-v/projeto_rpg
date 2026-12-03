@@ -209,7 +209,10 @@ CHOICE_VARIANTS = {
 PLUS = {
     "Weapon, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.weapon", "value": n},
                                         {"type": "flat_bonus", "target": "damage.weapon", "value": n}],
-    "Ammunition, +1, +2, or +3": lambda n: [],  # o bônus é do disparo com esta munição (Fase 4)
+    # O bônus vale nos disparos com munição (nota 0116).
+    "Ammunition, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.ranged", "value": n, "when": {"weaponProperty": "ammunition"},
+                                             "note": "Depois de acertar, a munição deixa de ser mágica (gaste uma)"},
+                                            {"type": "flat_bonus", "target": "damage.ranged", "value": n, "when": {"weaponProperty": "ammunition"}}],
     "Armor, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "ac", "value": n}],
     "Shield, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "ac", "value": n}],
     "Wand of the War Mage, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.spell", "value": n}],
@@ -240,6 +243,25 @@ def vs_magic(source):
 
 NOT_DWARF = {"not": {"species": "dwarf"}}
 EFFECTS = {
+    # Na ficha e na defesa (nota 0116).
+    "Adamantine Armor": ([{"type": "crit_immunity"}], "any Critical Hit against you becomes a normal hit"),
+    "Arrow-Catching Shield": ([{"type": "defense_against", "range": "ranged", "ac": 2,
+                                "note": "Reação: tornar-se o alvo de um ataque à distância contra uma criatura a até 5 ft (o mestre troca o alvo)"}],
+                              ["+2 bonus to Armor Class against ranged attack rolls", "you can take a Reaction to become the target of the attack instead"]),
+    "Shield of Missile Attraction": ([{"type": "defense_against", "range": "ranged", "resistance": True, "weaponOnly": True,
+                                       "note": "Maldição: um ataque com arma à distância contra uma criatura a até 10 ft muda para você (o mestre troca o alvo)"}],
+                                     ["Resistance to damage from attacks made with Ranged weapons", "the curse causes you to become the target instead"]),
+    "Periapt of Health": ([{"type": "advantage", "target": "save.all", "when": {"against": {"condition": "poisoned"}}}],
+                          "Advantage on saving throws to avoid or end the Poisoned condition"),
+    "Periapt of Wound Closure": ([{"type": "d20_rule", "target": "death_save", "rule": "minimum_die", "value": 10}, {"type": "hit_die_healing", "double": True}],
+                                 ["change a roll of 9 or lower to a 10", "double the number of Hit Points it restores"]),
+    "Ring of Evasion": ([{"type": "self_inspiration", "id": "ring_of_evasion", "name": "Ring of Evasion", "charges": 1, "use": "succeed", "rolls": ["save"], "ability": "dex",
+                          "note": "Reação"}], "expend 1 charge to succeed on that save instead"),
+    # No ataque e nas reações (nota 0117).
+    "Gloves of Missile Snaring": ([{"type": "damage_reaction", "id": "gloves_of_missile_snaring", "name": "Gloves of Missile Snaring", "trigger": "attack_hit",
+                                    "reduce": {"kind": "roll", "dice": "1d10", "bonus": [{"ability": "dex"}]}, "attackRange": "ranged", "weaponOnly": True,
+                                    "note": "Com uma mão livre; reduzido a 0, você pega a munição ou a arma"}],
+                                  "reduce the damage by 1d10 plus your Dexterity modifier"),
     "Amulet of Health": ([{"type": "set_minimum_score", "ability": "con", "value": 19}], "Your Constitution is 19"),
     "Armor of Invulnerability": ([{"type": "resistance", "damageType": t} for t in ("bludgeoning", "piercing", "slashing")],
                                  "You have Resistance to Bludgeoning, Piercing, and Slashing damage while you wear this armor"),

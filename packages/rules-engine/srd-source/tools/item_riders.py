@@ -36,13 +36,21 @@ RIDERS = {
                         "the target takes an extra 7 Bludgeoning damage, or 14 Bludgeoning damage if it's a Construct"),
     "flame_tongue": ([r("flame_tongue", "Flame Tongue", "2d6", mode="choice", damageType="fire", note="Com as chamas acesas (Ação Bônus).")],
                      "While the weapon is ablaze, it deals an extra 2d6 Fire damage on a hit"),
-    "oathbow": ([r("oathbow", "Oathbow", "3d6", mode="choice", damageType="piercing", note="Só contra o inimigo jurado.")],
-                "your sworn enemy takes an extra 3d6 Piercing damage"),
+    # O inimigo jurado é uma marca do uso do item, com Vantagem e o dano extra só contra ele (nota 0117).
+    "oathbow": ([r("oathbow", "Oathbow", "3d6", damageType="piercing", note="Desvantagem nos ataques com outras armas enquanto o inimigo jurado vive", marked="oathbow"),
+                 {"type": "feature_use", "id": "oathbow", "name": "Oathbow: inimigo jurado", "targets": "one",
+                  "note": "Até ele morrer ou até o amanhecer 7 dias depois; um de cada vez", "parts": [{"kind": "mark", "id": "oathbow"}]},
+                 {"type": "attack_advantage", "id": "oathbow", "name": "Oathbow", "against": {"marked": "oathbow"}, "scope": "weapon",
+                  "note": "Contra o inimigo jurado, sem cobertura parcial nem a Desvantagem do longo alcance"}],
+                ["your sworn enemy takes an extra 3d6 Piercing damage", "you have Advantage on the roll", "You can have only one such sworn enemy at a time"]),
+    # A salvaguarda no acerto (`onHitSave`, nota 0117).
     "staff_of_withering": ([r("staff_of_withering", "Staff of Withering", "2d10", mode="choice", damageType="necrotic", cost={"charges": 1},
-                              note="Salvaguarda de Constituição CD 15 ou Desvantagem em testes e salvaguardas de Força e Constituição por 1 hora.")],
-                           "you can expend 1 charge to deal an extra 2d10 Necrotic damage"),
+                              onHitSave={"ability": "con", "dc": 15, "failNote": "Desvantagem em testes e salvaguardas de Força e Constituição por 1 hora"})],
+                           ["you can expend 1 charge to deal an extra 2d10 Necrotic damage", "force it to make a DC 15 Constitution saving throw"]),
     "frost_brand": ([always("1d6", "cold")], "the target takes an extra 1d6 Cold damage"),
-    "sword_of_wounding": ([always("2d6", "necrotic")], "the target takes an extra 2d6 Necrotic damage"),
+    "sword_of_wounding": ([r("sword_of_wounding", "Sword of Wounding", "2d6", damageType="necrotic",
+                             onHitSave={"ability": "con", "dc": 15, "failNote": "Não recupera PV por 1 hora; repete a salvaguarda no fim de cada turno dele"})],
+                          ["the target takes an extra 2d6 Necrotic damage", "must succeed on a DC 15 Constitution saving throw or be unable to regain Hit Points for 1 hour"]),
 }
 
 
@@ -50,7 +58,9 @@ def put(item, problems):
     if item["id"] not in RIDERS:
         return set()
     effects, evidence = RIDERS[item["id"]]
-    if evidence not in " ".join(item["description"].split()):
-        problems.append(f"{item['name']}: dano extra curado sem o texto de apoio")
+    flat = " ".join(item["description"].split())
+    for quote in [evidence] if isinstance(evidence, str) else evidence:
+        if quote not in flat:
+            problems.append(f"{item['name']}: dano extra curado sem o texto de apoio '{quote}'")
     item["effects"] = [*item.get("effects", []), *effects]
     return {item["id"]}
