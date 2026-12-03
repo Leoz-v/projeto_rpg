@@ -61,7 +61,8 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
       ) : (
         <ul>
           {characters.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="character-row">
+              {c.portrait && <img src={`vtt-asset://${c.portrait}`} alt="" className="character-portrait-thumb" />}
               <button
                 type="button"
                 className="link"

@@ -1137,6 +1137,21 @@ button.pill.active {
 
 /* Personagens e ficha */
 
+.characters .character-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.characters .character-portrait-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
 .characters button.link {
   color: var(--text);
   font-size: 0.95rem;

@@ -100,6 +100,21 @@ export const AssetChunkSchema = reply(
     })
     .refine((c) => c.index < c.count, { message: 'index deve ser menor que count' }),
 );
+export const AssetUploadChunkSchema = message(
+  'AssetUploadChunk',
+  z
+    .strictObject({
+      uploadId: UuidSchema,
+      sha256: Sha256Schema,
+      mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      totalSize: z.int().positive().max(MAX_ASSET_BYTES),
+      index: z.int().nonnegative(),
+      count: z.int().positive().max(Math.ceil(MAX_ASSET_BYTES / ASSET_CHUNK_BYTES)),
+      data: z.base64(),
+    })
+    .refine((c) => c.index < c.count, { message: 'index deve ser menor que count' }),
+);
+export const AssetUploadAckSchema = reply('AssetUploadAck', z.strictObject({ sha256: Sha256Schema }));
 export const PingSchema = message('Ping', z.strictObject({ t: z.int().nonnegative() }));
 export const PongSchema = reply('Pong', z.strictObject({ t: z.int().nonnegative() }));
 export const ErrorMessageSchema = message('Error', z.strictObject({ code: ErrorCodeSchema, message: z.string().min(1) }));
@@ -110,6 +125,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   IntentMessageSchema,
   ChatHistoryRequestSchema,
   AssetRequestSchema,
+  AssetUploadChunkSchema,
   PingSchema,
   PongSchema,
   ErrorMessageSchema,
@@ -129,6 +145,7 @@ export type HostMessage =
   | z.infer<typeof StatePatchSchema>
   | z.infer<typeof ChatHistorySchema>
   | z.infer<typeof AssetChunkSchema>
+  | z.infer<typeof AssetUploadAckSchema>
   | z.infer<typeof PingSchema>
   | z.infer<typeof PongSchema>
   | z.infer<typeof ErrorMessageSchema>;
@@ -140,6 +157,7 @@ export const HostMessageSchema: z.ZodType<HostMessage> = z.discriminatedUnion('t
   StatePatchSchema,
   ChatHistorySchema,
   AssetChunkSchema,
+  AssetUploadAckSchema,
   PingSchema,
   PongSchema,
   ErrorMessageSchema,

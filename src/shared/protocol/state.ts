@@ -1167,6 +1167,8 @@ export const SessionCharacterSchema = z.strictObject({
   heroicInspiration: z.boolean().default(false),
   /** A forma ativa (Wild Shape, Shapechange; nota 0121), ou `null`. */
   form: CharacterFormSchema.nullable().default(null),
+  /** Retrato/token do personagem (SHA-256 de uma imagem no `AssetStore`), ou `null`. */
+  portrait: Sha256Schema.nullable().default(null),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 

@@ -288,4 +288,26 @@ describe('chat window (note 0047)', () => {
     const state = await until(client, (s) => s.chat.length === 201);
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
   });
+
+  it('lets a connected player upload an image asset to the Host', async () => {
+    const stored = new Map<string, { bytes: Buffer; mime: 'image/png' | 'image/jpeg' | 'image/webp' }>();
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const { createHash } = await import('node:crypto');
+    const sha = createHash('sha256').update(pngBytes).digest('hex');
+
+    const { url } = await host({
+      assets: {
+        read: (h) => stored.get(h),
+        put: (bytes, expected) => {
+          const hash = createHash('sha256').update(bytes).digest('hex');
+          if (expected !== undefined && hash !== expected) throw new Error('hash mismatch');
+          stored.set(hash, { bytes, mime: 'image/png' });
+          return { sha256: hash, mime: 'image/png', size: bytes.length };
+        },
+      },
+    });
+    const ana = await join(url, 'Ana');
+    await ana.uploadAsset(sha, 'image/png', pngBytes);
+    expect(stored.get(sha)?.bytes.equals(pngBytes)).toBe(true);
+  });
 });

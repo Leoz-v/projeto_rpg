@@ -223,6 +223,18 @@ export class TableController {
     }
   }
 
+  /**
+   * Envia uma imagem local ao Host quando este app está conectado como jogador,
+   * para que o Host a armazene e a sirva aos demais participantes.
+   */
+  async uploadAsset(sha256: string): Promise<void> {
+    const table = this.table;
+    if (table?.mode !== 'player') return;
+    const local = this.deps.assets.read(sha256);
+    if (!local || local.mime === 'application/json') throw new AssetError('Apenas imagens (PNG, JPEG, WebP) podem ser enviadas');
+    await table.client.uploadAsset(sha256, local.mime, local.bytes);
+  }
+
   private requireIdle(): void {
     if (this.table) throw new TableError('Você já está em uma mesa');
   }
