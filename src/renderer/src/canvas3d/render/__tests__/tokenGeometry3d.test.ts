@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Token } from '../../../../../shared/protocol';
 import { makeToken } from '../../../../../shared/protocol/test-fixtures';
+import { calculateTokenScatterOffsets } from '../../../canvas/token-scatter';
 import { TILE_SIZE_METERS } from '../../terrain/constants';
 import { TerrainGrid } from '../../terrain/terrainGrid';
 import {
@@ -89,5 +90,35 @@ describe('tokenGeometry3d', () => {
     // Tiny token steps by half-cell (50 world units)
     const tiny = thorin({ position: { x: 400, y: 400 }, size: 'tiny' });
     expect(stepTokenByCameraDirection(tiny, map, 0, 0, 1)).toEqual({ x: 450, y: 400 });
+  });
+
+  it('picks each scattered token individually when two tokens share the same tile', () => {
+    const grid = new TerrainGrid(16, 16);
+    const a = thorin({ id: 'tok-a', name: 'Alpha', position: { x: 200, y: 300 }, size: 'medium' });
+    const b = thorin({ id: 'tok-b', name: 'Beta', position: { x: 200, y: 300 }, size: 'medium' });
+    const offsets = calculateTokenScatterOffsets([a, b]);
+
+    const fpA = tokenTo3dFootprint(a, grid, undefined, offsets.get(a.id));
+    const fpB = tokenTo3dFootprint(b, grid, undefined, offsets.get(b.id));
+
+    const hitA = pickToken3d(
+      { originX: fpA.centerX, originY: 20, originZ: fpA.centerZ, dirX: 0, dirY: -1, dirZ: 0 },
+      [a, b],
+      grid,
+      'top_down',
+      undefined,
+      offsets,
+    );
+    const hitB = pickToken3d(
+      { originX: fpB.centerX, originY: 20, originZ: fpB.centerZ, dirX: 0, dirY: -1, dirZ: 0 },
+      [a, b],
+      grid,
+      'top_down',
+      undefined,
+      offsets,
+    );
+
+    expect(hitA?.id).toBe(a.id);
+    expect(hitB?.id).toBe(b.id);
   });
 });

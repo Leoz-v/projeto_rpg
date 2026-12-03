@@ -3,7 +3,8 @@ import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
-import type { Scene } from '../../canvas/MapStage';
+import { type Scene } from '../../canvas/MapStage';
+import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import {
@@ -262,6 +263,7 @@ export class TokenRenderer3d {
   private readonly targetRingTex: Texture;
   private readonly targetRingMat: FlatMaterial;
   private readonly entries = new Map<string, Token3dEntry>();
+  private scatterOffsets = new Map<string, Point>();
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
   private readonly eventAbort = new AbortController();
 
@@ -373,6 +375,9 @@ export class TokenRenderer3d {
 
     const selectedSet = new Set(scene.selectedIds);
     const targetedSet = new Set(scene.targetedIds);
+    this.scatterOffsets = calculateTokenScatterOffsets(visible, {
+      isDead: scene.isDead,
+    });
 
     for (const token of visible) {
       const conditions = scene.conditions(token);
@@ -405,7 +410,7 @@ export class TokenRenderer3d {
 
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
-        const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
+        const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface, this.scatterOffsets.get(token.id));
         this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
       }
     }
@@ -434,7 +439,7 @@ export class TokenRenderer3d {
     for (const entry of this.entries.values()) {
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === entry.token.id);
       if (isDragged) continue;
-      const fp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface);
+      const fp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface, this.scatterOffsets.get(entry.token.id));
       this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
     }
   }
@@ -444,7 +449,7 @@ export class TokenRenderer3d {
     const entry = this.entries.get(tokenId);
     const token = this.sceneState.tokens.find((t) => t.id === tokenId);
     if (!entry || !token) return;
-    const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
+    const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface, this.scatterOffsets.get(token.id));
     this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
     entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
   }
@@ -793,7 +798,7 @@ export class TokenRenderer3d {
         if (e.button === 2) {
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface);
+          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
           this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null };
           return;
         }
@@ -803,7 +808,7 @@ export class TokenRenderer3d {
         this.events.onCloseHud();
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface);
+        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
         this.downClient = { x: e.clientX, y: e.clientY, button: 0, tokenId: hit?.id ?? null };
 
         if (!hit) return;
@@ -957,9 +962,16 @@ export class TokenRenderer3d {
         const entry = this.entries.get(item.id);
         if (!entry) continue;
         const to = world3dToTokenCorner(entry.worldX, entry.worldZ, entry.token.size, map, snapToGrid);
-        const snappedFp = tokenTo3dFootprint({ position: to, size: entry.token.size, elevation: entry.token.elevation }, this.grid, this.groundSurface);
+        const moved = to.x !== entry.token.position.x || to.y !== entry.token.position.y;
+        const scatterOffset = moved ? undefined : this.scatterOffsets.get(entry.token.id);
+        const snappedFp = tokenTo3dFootprint(
+          { position: to, size: entry.token.size, elevation: entry.token.elevation },
+          this.grid,
+          this.groundSurface,
+          scatterOffset,
+        );
 
-        if (!canIgnoreCollision && (to.x !== entry.token.position.x || to.y !== entry.token.position.y)) {
+        if (!canIgnoreCollision && moved) {
           const fromFp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface);
           const check = checkTokenMovement3d({
             grid: this.grid,
@@ -981,7 +993,7 @@ export class TokenRenderer3d {
 
         this.placeEntry(entry, snappedFp.centerX, snappedFp.groundY, snappedFp.centerZ, snappedFp.sideMeters);
 
-        if (to.x !== entry.token.position.x || to.y !== entry.token.position.y) {
+        if (moved) {
           this.events.onMove(entry.token.id, to, 'drag');
         }
       }

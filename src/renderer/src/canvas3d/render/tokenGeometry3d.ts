@@ -30,10 +30,13 @@ export function tokenTo3dFootprint(
   token: Pick<Token, 'position' | 'size'> & { elevation?: number },
   grid: TerrainGrid,
   groundSurface?: GroundSurfaceSampler,
+  scatterOffset?: Point,
 ): TokenFootprint3d {
   const sideUnits = tokenSide(token.size);
-  const tileX = (token.position.x + sideUnits / 2) / WORLD_UNITS_PER_CELL;
-  const tileZ = (token.position.y + sideUnits / 2) / WORLD_UNITS_PER_CELL;
+  const ox = scatterOffset?.x ?? 0;
+  const oy = scatterOffset?.y ?? 0;
+  const tileX = (token.position.x + ox + sideUnits / 2) / WORLD_UNITS_PER_CELL;
+  const tileZ = (token.position.y + oy + sideUnits / 2) / WORLD_UNITS_PER_CELL;
   const centerX = tileX * TILE_SIZE_METERS;
   const centerZ = tileZ * TILE_SIZE_METERS;
   const surfaceY = sampleGroundSurfaceY(grid, centerX, centerZ, groundSurface?.getWalkableSurfaces() ?? []);
@@ -155,12 +158,13 @@ export function pickToken3d(
   grid: TerrainGrid,
   viewMode: CameraViewMode,
   groundSurface?: GroundSurfaceSampler,
+  scatterOffsets?: ReadonlyMap<string, Point>,
 ): Token | null {
   let best: Token | null = null;
   let bestT = Infinity;
 
   for (const token of tokens) {
-    const fp = tokenTo3dFootprint(token, grid, groundSurface);
+    const fp = tokenTo3dFootprint(token, grid, groundSurface, scatterOffsets?.get(token.id));
     const radius = fp.sideMeters * 0.48;
     let hitT = intersectRayDisc(ray, fp.centerX, fp.groundY + 0.04, fp.centerZ, radius);
 
