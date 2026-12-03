@@ -542,7 +542,154 @@
     "name": "Bag of Tricks",
     "kind": "magic_item",
     "category": "wondrous",
-    "rarity": "uncommon",
+    "variants": [
+      {
+        "id": "gray",
+        "name": "Bag of Tricks (Gray)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "weasel",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_rat",
+              "count": 1
+            },
+            {
+              "monsterId": "badger",
+              "count": 1
+            },
+            {
+              "monsterId": "boar",
+              "count": 1
+            },
+            {
+              "monsterId": "panther",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_badger",
+              "count": 1
+            },
+            {
+              "monsterId": "dire_wolf",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_elk",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      },
+      {
+        "id": "rust",
+        "name": "Bag of Tricks (Rust)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "rat",
+              "count": 1
+            },
+            {
+              "monsterId": "owl",
+              "count": 1
+            },
+            {
+              "monsterId": "mastiff",
+              "count": 1
+            },
+            {
+              "monsterId": "goat",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_goat",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_boar",
+              "count": 1
+            },
+            {
+              "monsterId": "lion",
+              "count": 1
+            },
+            {
+              "monsterId": "brown_bear",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      },
+      {
+        "id": "tan",
+        "name": "Bag of Tricks (Tan)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "jackal",
+              "count": 1
+            },
+            {
+              "monsterId": "ape",
+              "count": 1
+            },
+            {
+              "monsterId": "baboon",
+              "count": 1
+            },
+            {
+              "monsterId": "axe_beak",
+              "count": 1
+            },
+            {
+              "monsterId": "black_bear",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_weasel",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_hyena",
+              "count": 1
+            },
+            {
+              "monsterId": "tiger",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      }
+    ],
+    "charges": {
+      "max": 3,
+      "regain": "all at dawn",
+      "regainDice": "3"
+    },
     "description": "This bag made from gray, rust, or tan cloth appears empty. Reaching inside the bag, however, reveals the presence of a small, fuzzy object.\nYou can take a Magic action to pull the fuzzy object from the bag and throw it up to 20 feet. When the object lands, it transforms into a creature you determine by rolling on the table that corresponds to the bag's color. See \"Monsters\" for the creature's stat block. The creature vanishes at the next dawn or when it is reduced to 0 Hit Points.\nThe creature is Friendly to you and your allies, and it acts immediately after you on your Initiative count. You can take a Bonus Action to command how the creature moves and what action it takes on its next turn, such as attacking an enemy. In the absence of such orders, the creature acts in a fashion appropriate to its nature.\nOnce three fuzzy objects have been pulled from the bag, the bag can't be used again until the next dawn.\nGray Bag of Tricks 1d8 Creature 1d8 Creature 1 Weasel 5 Panther 2 Giant Rat 6 Giant Badger 3 Badger 7 Dire Wolf 4 Boar 8 Giant Elk Rust Bag of Tricks 1d8 Creature 1d8 Creature 1 Rat 5 Giant Goat 2 Owl 6 Giant Boar 3 Mastiff 7 Lion 4 Goat 8 Brown Bear Tan Bag of Tricks 1d8 Creature 1d8 Creature 1 Jackal 5 Black Bear 2 Ape 6 Giant Weasel 3 Baboon 7 Giant Hyena 4 Axe Beak 8 Tiger"
   },
   {
@@ -834,6 +981,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "water_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While this bowl is filled with water and you are within 5 feet of it, you can take a Magic action to summon a Water Elemental. The elemental appears in an unoccupied space as close to the bowl as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The bowl can't be used this way again until the next dawn.\nThe bowl is about 1 foot in diameter and half as deep. It holds about 3 gallons."
   },
   {
@@ -906,6 +1070,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "fire_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While you are within 5 feet of this brazier, you can take a Magic action to summon a Fire Elemental.\nThe elemental appears in an unoccupied space as close to the brazier as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The brazier can't be used this way again until the next dawn."
   },
   {
@@ -980,6 +1161,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "air_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While gently swinging this censer, you can take a Magic action to summon an Air Elemental. The elemental appears in an unoccupied space as close to the censer as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The censer can't be used this way again until the next dawn."
   },
   {
@@ -1779,6 +1977,17 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "efreeti",
+          "count": 1
+        }
+      ],
+      "range": 30,
+      "initiative": "own",
+      "duration": "1 hora (pela tabela)"
+    },
     "description": "When you take a Magic action to remove the stopper of this painted brass bottle, a cloud of thick smoke flows out of it. At the end of your turn, the smoke disappears with a flash of harmless fire, and an Efreeti appears in an unoccupied space within 30 feet of you.\nThe first time the bottle is opened, the GM rolls on the following table to determine what happens. 1d10 Effect 1 The efreeti attacks you. After fighting for 5 rounds, the efreeti disappears, and the bottle loses its magic. 2-9 The efreeti understands your languages and obeys your commands for 1 hour, after which it returns to the bottle, and a new stopper contains it. The stopper can't be removed for 24 hours. The next two times the bottle is opened, the same effect occurs. If the bottle is opened a fourth time, the efreeti escapes and disappears, and the bottle loses its magic. 10 The efreeti understands your languages and can cast Wish once for you. It disappears when it grants the wish or after 1 hour, and the bottle loses its magic."
   },
   {
@@ -1786,7 +1995,81 @@
     "name": "Elemental Gem",
     "kind": "magic_item",
     "category": "wondrous",
-    "rarity": "uncommon",
+    "variants": [
+      {
+        "id": "blue_sapphire",
+        "name": "Elemental Gem (Blue Sapphire)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "air_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "emerald",
+        "name": "Elemental Gem (Emerald)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "water_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "red_corundum",
+        "name": "Elemental Gem (Red Corundum)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "fire_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "yellow_diamond",
+        "name": "Elemental Gem (Yellow Diamond)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "earth_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      }
+    ],
+    "consumable": true,
     "description": "This gem contains a mote of elemental energy.\nWhen you take a Utilize action to break the gem, an elemental is summoned (see \"Monsters\" for its stat block), and the gem ceases to be magical. The elemental appears in an unoccupied space as close to the broken gem as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count.\nThe elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The type of gem determines the elemental, as shown in the following table.\nGem Summoned Elemental Blue sapphire Air Elemental Emerald Water Elemental Red corundum Fire Elemental Yellow diamond Earth Elemental"
   },
   {
@@ -1986,7 +2269,19 @@
         "id": "bronze_griffon",
         "name": "Figurine of Wondrous Power (Bronze Griffon)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "griffon",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 6 horas"
+        }
       },
       {
         "id": "ebony_fly",
@@ -1998,43 +2293,130 @@
         "id": "golden_lions",
         "name": "Figurine of Wondrous Power (Golden Lions)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "lion",
+              "count": 2
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 1 hora"
+        }
       },
       {
         "id": "ivory_goats",
         "name": "Figurine of Wondrous Power (Ivory Goats)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "giant_goat",
+              "count": 1
+            },
+            {
+              "monsterId": "riding_horse",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true
+        }
       },
       {
         "id": "marble_elephant",
         "name": "Figurine of Wondrous Power (Marble Elephant)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "elephant",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 24 horas"
+        }
       },
       {
         "id": "obsidian_steed",
         "name": "Figurine of Wondrous Power (Obsidian Steed)",
         "rarity": "very_rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "nightmare",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 24 horas"
+        }
       },
       {
         "id": "onyx_dog",
         "name": "Figurine of Wondrous Power (Onyx Dog)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "mastiff",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 6 horas"
+        }
       },
       {
         "id": "serpentine_owl",
         "name": "Figurine of Wondrous Power (Serpentine Owl)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "giant_owl",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 8 horas"
+        }
       },
       {
         "id": "silver_raven",
         "name": "Figurine of Wondrous Power (Silver Raven)",
         "rarity": "uncommon",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "raven",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 12 horas"
+        }
       }
     ],
     "description": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine's description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn't enough space for the creature, the figurine doesn't become a creature.\nThe creature is Friendly to you and your allies.\nIt understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. If you issue no commands, the creature defends itself but takes no other actions.\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 Hit Points or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can't be used again until a certain amount of time has passed, as specified in the figurine's description.\nBronze Griffon (Rare). This bronze statuette is of a griffon rampant. It can become a Griffon for up to 6 hours. Once it has been used, it can't be used again until 5 days have passed.\nEbony Fly (Rare). This ebony statuette, carved in the likeness of a horsefly, can become a Giant Fly (see the accompanying stat block) for up to 12 hours and can be ridden as a mount. Once it has been used, it can't be used again until 2 days have passed.\nGiant Fly Large Beast, Unaligned AC 11 Initiative +1 (11)\nHP 19 (3d10 + 3)\nSpeed 30 ft., Fly 60 ft.\nMOD SAVE MOD SAVE MOD SAVE Str 14 +2 +2 Dex 13 +1 +1 Con 13 +1 +1 Int 2 -4 -4 Wis 10 +0 +0 Cha 3 -4 -4 Senses Darkvision 60 ft., Passive Perception 10 Languages None CR 0 (XP 0; PB +2)\nGolden Lions (Rare). These gold statuettes of lions are always created in pairs. You can use one figurine or both simultaneously. Each can become a Lion for up to 1 hour. Once a lion has been used, it can't be used again until 7 days have passed.\nIvory Goats (Rare). These ivory statuettes of goats are always created in sets of three. Each goat looks unique and functions differently from the others. Their properties are as follows:\nGoat of Terror. This figurine can become a Giant Goat for up to 3 hours. The goat can't attack, but you can (harmlessly) remove its horns and use them as weapons. One horn becomes a +1 Lance, and the other becomes a +2 Longsword. Removing a horn requires a Magic action, and the weapons disappear and the horns return when the goat reverts to figurine form. While you ride the goat, any Hostile creature that starts its turn within a 30-foot Emanation originating from the goat must succeed on a DC 15 Wisdom saving throw or have the Frightened condition for 1 minute, until you are no longer riding the goat, or until the goat reverts to figurine form. The Frightened creature repeats the save at the end of each of its turns, ending the effect on itself on a success. Once it succeeds on the save, a creature is immune to this effect for the next 24 hours. Once the figurine has been used, it can't be used again until 15 days have passed.\nGoat of Traveling. This figurine can become a Large goat with the same statistics as a Riding Horse. It has 24 charges, and each hour or portion thereof it spends in goat form costs 1 charge.\nWhile it has charges, you can use it as often as you wish. When it runs out of charges, it reverts to a figurine and can't be used again until 7 days have passed, when it regains all expended charges.\nGoat of Travail. This figurine can become a Giant Goat for up to 3 hours. Once it has been used, it can't be used again until 30 days have passed.\nMarble Elephant (Rare). This marble statuette resembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can't be used again until 7 days have passed.\nObsidian Steed (Very Rare). This polished obsidian horse can become a Nightmare for up to 24 hours. The nightmare fights only to defend itself.\nOnce it has been used, it can't be used again until 5 days have passed.\nThe figurine has a 10 percent chance each time you use it to ignore your orders, including a command to revert to figurine form. If you mount the nightmare while it is ignoring your orders, you and the nightmare are instantly transported to a random location on the plane of Hades, where the nightmare reverts to figurine form.\nOnyx Dog (Rare). This onyx statuette of a dog can become a Mastiff for up to 6 hours. The mastiff has an Intelligence of 8 and can speak Common. It also has Blindsight with a range of 60 feet. Once it has been used, it can't be used again until 7 days have passed.\nSerpentine Owl (Rare). This serpentine statuette of an owl can become a Giant Owl for up to 8 hours.\nThe owl can communicate telepathically with you at any range if you and it are on the same plane of existence. Once it has been used, it can't be used again until 2 days have passed.\nSilver Raven (Uncommon). This silver statuette of a raven can become a Raven for up to 12 hours.\nOnce it has been used, it can't be used again until 2 days have passed. While in raven form, the figurine grants you the ability to cast Animal Messenger on it."
@@ -2543,25 +2925,73 @@
         "id": "silver",
         "name": "Horn of Valhalla (Silver)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 2
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "brass",
         "name": "Horn of Valhalla (Brass)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 3
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "bronze",
         "name": "Horn of Valhalla (Bronze)",
         "rarity": "very_rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 4
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "iron",
         "name": "Horn of Valhalla (Iron)",
         "rarity": "legendary",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 5
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       }
     ],
     "description": "You can take a Magic action to blow this horn. In response, warrior spirits from the plane of Ysgard appear in unoccupied spaces within 60 feet of you.\nEach spirit uses the Berserker stat block and returns to Ysgard after 1 hour or when it drops to 0 Hit Points. The spirits look like living, breathing warriors, and they have Immunity to the Charmed and Frightened conditions. Once you use the horn, it can't be used again until 7 days have passed.\nFour types of Horn of Valhalla are known to exist, each made of a different metal. The horn's type determines how many spirits it summons, as well as the requirement for its use. The GM chooses the horn's type or determines it randomly by rolling on the following table.\nIf you blow the horn without meeting its requirement, the summoned spirits attack you. If you meet the requirement, they are Friendly to you and your allies and follow your commands. 1d100 Horn Type Spirits Requirement 01-40 Silver 2 None 41-75 Brass 3 Proficiency with all Simple weapons 76-90 Bronze 4 Training with all Medium armor 91-00 Iron 5 Proficiency with all Martial weapons"
@@ -4345,6 +4775,19 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "djinni",
+          "count": 1
+        }
+      ],
+      "range": 120,
+      "initiative": "own",
+      "vanish": true,
+      "concentration": true,
+      "duration": "Concentração, até 1 hora"
+    },
     "description": "While wearing this ring, you can take a Magic action to summon a particular Djinni from the Elemental Plane of Air. The djinni appears in an unoccupied space you choose within 120 feet of yourself. It remains as long as you maintain Concentration, to a maximum of 1 hour, or until it drops to 0 Hit Points.\nWhile summoned, the djinni is Friendly to you and your allies, and it obeys your commands. If you fail to command it, the djinni defends itself against attackers but takes no other actions.\nAfter the djinni departs, it can't be summoned again for 24 hours, and the ring becomes nonmagical if the djinni dies.\nRings of Djinni Summoning are often created by the djinn they summon and given to mortals as gifts of friendship or tokens of esteem."
   },
   {
@@ -6021,6 +6464,16 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "giant_constrictor_snake",
+          "count": 1
+        }
+      ],
+      "range": 10,
+      "initiative": "after"
+    },
     "description": "As a Magic action, you can throw this staff so that it lands in an unoccupied space within 10 feet of you, causing the staff to become a Giant Constrictor Snake in that space. The snake is under your control and shares your Initiative count, taking its turn immediately after yours.\nOn your turn, you can mentally command the snake (no action required) if it is within 60 feet of you and you don't have the Incapacitated condition.\nYou decide what action the snake takes and where it moves during its turn, or you can issue it a general command, such as to attack your enemies or guard a location. Absent commands from you, the snake defends itself.\nAs a Bonus Action, you can command the snake to revert to staff form in its current space, and you can't use the staff's property again for 1 hour. If the snake is reduced to 0 Hit Points, it dies and reverts to its staff form; the staff then shatters and is destroyed. If the snake reverts to staff form before losing all its Hit Points, it regains all of them."
   },
   {
@@ -6177,6 +6630,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "earth_elemental",
+          "count": 1
+        }
+      ],
+      "range": 30,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While touching this 5-pound stone to the ground, you can take a Magic action to summon an Earth Elemental. The elemental appears in an unoccupied space you choose within 30 feet of yourself, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The stone can't be used this way again until the next dawn."
   },
   {

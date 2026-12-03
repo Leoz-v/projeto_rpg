@@ -1,4 +1,4 @@
-import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortByInitiative, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
+import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortWithFollowers, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
 import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
@@ -72,9 +72,9 @@ export function rollInitiatives(ctx: SessionContext, data: IntentData<'combat.st
   return { combatants: rolled.map((r) => r.combatant), entry: rolled.map((r) => r.result) };
 }
 
-/** Ordem de turnos pelo motor; quem estava na vez continua na vez. */
+/** Ordem de turnos pelo motor, com as criaturas invocadas logo depois de quem as invocou (nota 0119); quem estava na vez continua na vez. */
 export function ordered(ctx: SessionContext, combatants: Combat['combatants'], current: string | undefined): { combatants: Combat['combatants']; turn: number } {
-  const sorted = sortByInitiative(combatants.map((c) => ({ ...c, initiative: c.initiative ?? 0, modifier: c.modifier ?? 0 })));
+  const sorted = sortWithFollowers(combatants.map((c) => ({ ...c, initiative: c.initiative ?? 0, modifier: c.modifier ?? 0 })));
   const turn = current === undefined ? 0 : Math.max(0, sorted.findIndex((c) => c.tokenId === current));
   return { combatants: sorted, turn };
 }

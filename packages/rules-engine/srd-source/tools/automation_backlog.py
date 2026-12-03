@@ -215,7 +215,7 @@ for fid in dict.fromkeys(features):
 
 # Itens mágicos sem efeito.
 for it in load("magic-items.json"):
-    if it.get("effects") or it.get("use") or it.get("casting") or any(v["effects"] or v.get("use") or v.get("scroll") for v in it.get("variants", [])):
+    if it.get("effects") or it.get("use") or it.get("casting") or it.get("summon") or any(v["effects"] or v.get("use") or v.get("scroll") or v.get("summon") for v in it.get("variants", [])):
         continue
     key = f"item:{it['id']}"
     if it["id"] in ITEM["automate"]:
@@ -227,23 +227,15 @@ for it in load("magic-items.json"):
 # Entradas parciais (`<chave>#<aspecto>`): a fonte já tem efeitos, mas parte da mecânica segue pendente.
 # Valor: (categoria, motivo, mecânica só para `automate`).
 PARTIAL = {
-    "feature:subclass:berserker/mindless_rage#immunity": ("phase_4", "Imunidade a Charmed e Frightened enquanto a Rage dura: as que já havia terminam ao entrar.", None),
-    "feature:class:ranger/tireless#exhaustion": ("phase_4", "A Exaustão cai 1 no descanso curto.", None),
-    "item:sword_of_wounding#save": ("phase_4", "Salvaguarda de CON ou não recupera PV por 1 hora (resolução com salvaguarda).", None),
-    "item:staff_of_withering#save": ("phase_4", "Salvaguarda de CON ou Desvantagem em FOR e CON por 1 hora (resolução com salvaguarda).", None),
     "item:mace_of_disruption#destroy": ("phase_4", "Salvaguarda de SAB ou é destruído, com 25 PV ou menos (resolução com salvaguarda).", None),
-    "item:oathbow#sworn_enemy": ("phase_4", "Inimigo jurado: Vantagem e sem cobertura contra ele (alvo marcado).", None),
     "item:dragon_orb#control": ("gm", "Controlar o orbe, o chamado dos dragões e o Suggestion dele: o mestre conduz.", None),
     "item:ring_of_elemental_command#focus": ("phase_4", "Elemental Bane, Compulsion e as propriedades do plano ligado: dependem do plano e do alvo.", None),
     "item:ring_of_shooting_stars#spheres": ("phase_4", "Lightning Spheres e Shooting Stars: salvaguardas com cargas variáveis.", None),
     "item:staff_of_charming#enchantment": ("phase_4", "Reflect Enchantment e Resist Enchantment: reações a uma salvaguarda.", None),
     "item:staff_of_swarming_insects#insect_cloud": ("gm", "A nuvem de insetos muda a visibilidade da área: o mestre conduz.", None),
-    "item:potion_of_vitality#hit_dice": ("phase_4", "Dados de Vida recuperam o máximo por 24 horas: muda a rolagem do descanso.", None),
     "item:bead_of_force#sphere": ("gm", "A esfera que prende ou empurra depende de quem está na área: o mestre conduz.", None),
     "item:boots_of_striding_and_springing#jump": ("gm", "Salto de 30 ft gastando 10 ft de movimento, uma vez por turno: o movimento não é controlado pelo Host.",
                                                   None),
-    "feature:class:druid/archdruid#nature_magician": ("phase_4", "Nature Magician: converte usos de Wild Shape num espaço de magia (recurso). Longevity é narrativa.",
-                                                      None),
     "monster_trait:reflective_carapace#magic_missile": ("phase_4", "Magic Missile: não afeta o Tarrasque (no 6, volta para quem conjurou).", None),
     "monster_action:protective_magic#counterspell": ("monsters", "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa.", None),
     "monster_action:whirlwind_of_sand#teleport": ("gm", "O teleporte e quem fica Cego perto do destino: o mestre move e aplica.", None),
@@ -255,11 +247,7 @@ PARTIAL = {
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [
-    "feature:class:bard/font_of_inspiration",
     "feature:class:cleric/divine_intervention", "feature:class:druid/wild_shape",
-    "feature:class:paladin/channel_divinity",
-    "feature:class:warlock/magical_cunning", "feature:class:wizard/arcane_recovery",
-    "feature:subclass:circle_of_the_land/natural_recovery",
 ]
 for key in RESOURCE_USES:
     PARTIAL[f"{key}#use"] = ("phase_4", "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052).", None)
@@ -283,7 +271,8 @@ for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m
 # Magias sem resolução estruturada.
 spells = load("spells.json")
 spell_ids = {sp["id"] for sp in spells}
-structured = {sp["id"] for sp in spells if sp.get("resolution")}
+# As magias que invocam (nota 0119) também saem: o Host cria os tokens.
+structured = {sp["id"] for sp in spells if sp.get("resolution") or sp.get("summon")}
 for sp in spells:
     if sp["id"] in structured:
         continue

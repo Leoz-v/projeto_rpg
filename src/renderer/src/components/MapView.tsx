@@ -288,6 +288,10 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
       area: placing.area,
       ...(from ? { from } : {}),
       onPlace: (at) => {
+        if (placing.place) {
+          placing.place(at);
+          return;
+        }
         cancelAreaPlacement();
         void sendIntent({
           kind: 'template.place',

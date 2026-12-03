@@ -26,6 +26,7 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     elevation: 0,
     hidden: false,
     dead: false,
+    summon: null,
     ...overrides,
   };
 }

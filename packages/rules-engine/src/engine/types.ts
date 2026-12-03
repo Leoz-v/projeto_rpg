@@ -2,6 +2,7 @@ import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
 import type { SheetDamageReaction, SheetRollReaction } from './damage-reactions';
 import type { SheetSelfInspiration } from './inspiration';
+import type { SummonView } from './summons';
 import type { Ability, CreatureType, DamageType, Condition, Sense, Size, Skill, WeaponMastery } from '../schemas/common';
 import type { Predicate } from '../schemas/predicate';
 import type { Area } from '../schemas/area';
@@ -230,6 +231,8 @@ export interface InventoryLine {
     | undefined;
   /** As magias de um item sem cargas, que custam 0 (Wind Fan, os itens à vontade e as poções; nota 0115). */
   spells?: ItemLineSpell[] | undefined;
+  /** As criaturas que o item invoca (nota 0119). */
+  summon?: SummonView | undefined;
 }
 
 /** Uma magia que o item conjura, com os custos possíveis (nota 0075). */

@@ -7,6 +7,7 @@ import { isTokenDead, tokenHealth } from '../canvas/health';
 import { sendIntent } from '../store/table';
 import { ConditionsControl } from './Conditions';
 import { TokenConcentration } from './Concentration';
+import { DismissSummon } from './Summons';
 import { TokenEffects } from './TokenEffects';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 
@@ -33,6 +34,9 @@ export function TokenHud({ view, token, maxima, position, isTargeted, onToggleTa
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const canControl = isGm || token.ownerIds.includes(info.playerId);
+  // Quem invocou também dispensa a criatura (nota 0119).
+  const by = token.summon?.by;
+  const summonerOwner = by !== undefined && 'characterId' in by && state.characters[by.characterId]?.ownerId === info.playerId;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -202,6 +206,16 @@ export function TokenHud({ view, token, maxima, position, isTargeted, onToggleTa
         <TokenConcentration tokenId={token.id} current={token.concentration} canEdit={canControl} />
         <TokenEffects token={token} canEdit={canControl} />
       </div>
+
+      {token.summon && (canControl || summonerOwner) && (
+        <div className="token-hud-section">
+          <p className="hint">
+            Invocada: {token.summon.source}
+            {token.summon.duration !== undefined ? ` · ${token.summon.duration}` : ''}
+          </p>
+          <DismissSummon token={token} onError={setError} />
+        </div>
+      )}
 
       {isGm && (
         <div className="token-hud-footer">

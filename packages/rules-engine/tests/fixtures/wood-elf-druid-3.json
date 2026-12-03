@@ -105,6 +105,7 @@
       "granted": [
         { "spellId": "druidcraft", "ability": "wis", "saveDc": 13, "attackBonus": 5 },
         { "spellId": "find_familiar", "ability": "int", "saveDc": 11, "attackBonus": 3 },
+        { "spellId": "find_familiar", "ability": "wis", "saveDc": 13, "attackBonus": 5 },
         { "spellId": "fire_bolt", "ability": "int", "saveDc": 11, "attackBonus": 3 },
         { "spellId": "longstrider", "ability": "wis", "saveDc": 13, "attackBonus": 5 },
         { "spellId": "mage_hand", "ability": "int", "saveDc": 11, "attackBonus": 3 },

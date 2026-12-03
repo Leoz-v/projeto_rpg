@@ -12,12 +12,17 @@ import {
   type PatchOp,
   type Role,
   type Token,
+  type TokenSummon,
   toPointer,
   type WallSegment,
   WORLD_UNITS_PER_CELL,
 } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { recordExploredOps } from './fog';
+import { leaveCombat } from './combat';
+import { dropInspirationWaits } from './inspiration';
+import { dropPendingSaves } from './legendary';
+import { removeTokenLights } from './lights';
 import { endTokenConcentration } from './monster-concentration';
 import { concentrationBreaks, deathStateEntry } from './vitality';
 
@@ -150,7 +155,8 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
   return ops;
 }
 
-export function createToken(ctx: SessionContext, data: IntentData<'token.create'>): PatchOp[] {
+/** Um token novo (o do mestre, ou uma criatura invocada com `summon`; nota 0119). */
+export function createToken(ctx: SessionContext, data: IntentData<'token.create'>, summon: TokenSummon | null = null): { token: Token; ops: PatchOp[] } {
   const map = ctx.map(data.mapId);
   ctx.requireInside(map, data.position, data.size);
   if (data.monsterId !== undefined && !ctx.deps.monsterExists(data.monsterId)) throw violation('Monstro não encontrado no compêndio');
@@ -180,12 +186,29 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     elevation: 0,
     hidden: false,
     dead: false,
+    summon,
   };
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('tokens', token.id), value: token }];
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const targetOwners = charOwner !== undefined && !ownerIds.includes(charOwner) ? [...ownerIds, charOwner] : ownerIds;
   ops.push(...recordExploredOps(ctx, map, [...Object.values(ctx.current.tokens), token], targetOwners.length > 0 ? targetOwners : [token.id]));
-  return ops;
+  return { token, ops };
+}
+
+/**
+ * Tira o token da mesa: o que a Concentração do monstro mantinha sai com ele
+ * (nota 0068), e com ele as salvaguardas e inspirações que esperavam, o lugar
+ * no combate e as luzes presas a ele.
+ */
+export function removeToken(ctx: SessionContext, playerId: string, token: Token): PatchOp[] {
+  return [
+    ...endTokenConcentration(ctx, playerId, token, 'ended'),
+    ...dropPendingSaves(ctx, token.id),
+    ...dropInspirationWaits(ctx, { tokenId: token.id }),
+    { op: 'remove', path: toPointer('tokens', token.id) },
+    ...leaveCombat(ctx, playerId, token.id),
+    ...removeTokenLights(ctx, token.id),
+  ];
 }
 
 /** O mestre esconde ou revela um token para os jogadores (seção 2.12, nota 0070). */

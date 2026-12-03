@@ -24,6 +24,7 @@ import {
   type SpellBoostCast,
   spellDamageWith,
   spellMatches,
+  summonView,
   transmuteParts,
 } from 'rules-engine';
 import { contactOnHit, worthProposing } from './monster-damage';
@@ -149,6 +150,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       notes: notes.slice(0, 50),
       ...(data.metamagic ? { metamagic: data.metamagic.options } : {}),
       ...(over ? { overchannel: over.field } : {}),
+      // As criaturas que a magia cria, no círculo usado (nota 0119).
+      ...(spell.summon ? { summon: { ...summonView(spell.summon, (id) => ctx.deps.creature(id), castLevel, spell.level), spellId: spell.id } } : {}),
       ...(parts.length > 0
         ? {
             effect: {

@@ -1216,7 +1216,7 @@ const SlotRefundSchema = z.strictObject({ type: z.literal('slot_refund'), maxSlo
  * subclasse ou talento que as concede) podem ser conjuradas sem espaço,
  * gastando um uso do recurso (Natural Recovery; 3.63, nota 0111).
  */
-const FreeCastSchema = z.strictObject({ type: z.literal('free_cast'), resource: IdSchema, source: IdSchema, ...common });
+const FreeCastSchema = z.strictObject({ type: z.literal('free_cast'), resource: IdSchema, source: IdSchema, /** Só esta magia da fonte (Wild Companion: Find Familiar; nota 0119). */ spellId: IdSchema.optional(), ...common });
 
 /**
  * No fim de um descanso de quem tem (3.64, nota 0112): tira `exhaustion`

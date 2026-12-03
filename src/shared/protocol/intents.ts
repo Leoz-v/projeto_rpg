@@ -1,7 +1,7 @@
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
@@ -681,6 +681,22 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       lightId: UuidSchema,
     }),
   }),
+  /**
+   * Invocar criaturas (nota 0119): da magia conjurada (`entryId` do
+   * `spell_cast`) ou do item no inventário. Uma escolha por criatura, com a
+   * posição do canto do token em unidades do mundo; `monsterId` ausente
+   * quando o Host sorteia (Bag of Tricks).
+   */
+  z.strictObject({
+    kind: z.literal('summon.place'),
+    data: z.strictObject({
+      from: z.union([z.strictObject({ entryId: UuidSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema })]),
+      mapId: UuidSchema,
+      picks: z.array(z.strictObject({ monsterId: IdSchema.optional(), at: PointSchema })).min(1).max(MAX_SUMMONED),
+    }),
+  }),
+  /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
+  z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('map_prop_light.set'),
     data: z.strictObject({

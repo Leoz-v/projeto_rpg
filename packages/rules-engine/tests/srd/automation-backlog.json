@@ -65,10 +65,6 @@
       "category": "structural",
       "reason": "Implementado por escolha, concessão ou conjuração no mesmo nível da fonte."
     },
-    "feature:class:druid/wild_companion": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "feature:class:druid/wild_shape#use": {
       "category": "summons",
       "reason": "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco."
@@ -361,10 +357,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:bag_of_tricks": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "item:bead_of_force#sphere": {
       "category": "gm",
       "reason": "A esfera que prende ou empurra depende de quem está na área: o mestre conduz."
@@ -381,14 +373,6 @@
       "category": "gm",
       "reason": "Salto de 30 ft gastando 10 ft de movimento, uma vez por turno: o movimento não é controlado pelo Host."
     },
-    "item:bowl_of_commanding_water_elementals": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
-    "item:brazier_of_commanding_fire_elementals": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "item:broom_of_flying": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -400,10 +384,6 @@
     "item:carpet_of_flying": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "item:censer_of_controlling_air_elementals": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:cloak_of_displacement": {
       "category": "gm",
@@ -437,14 +417,6 @@
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
     },
-    "item:efreeti_bottle": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
-    "item:elemental_gem": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "item:eversmoking_bottle": {
       "category": "gm",
       "reason": "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102)."
@@ -452,10 +424,6 @@
     "item:feather_token": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
-    },
-    "item:figurine_of_wondrous_power": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:folding_boat": {
       "category": "gm",
@@ -484,10 +452,6 @@
     "item:helm_of_telepathy": {
       "category": "gm",
       "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:horn_of_valhalla": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:horseshoes_of_a_zephyr": {
       "category": "gm",
@@ -577,10 +541,6 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:ring_of_djinni_summoning": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "item:ring_of_elemental_command#focus": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -656,14 +616,6 @@
     "item:staff_of_swarming_insects#insect_cloud": {
       "category": "gm",
       "reason": "A nuvem de insetos muda a visibilidade da área: o mestre conduz."
-    },
-    "item:staff_of_the_python": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
-    "item:stone_of_controlling_earth_elementals": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "item:talisman_of_pure_good": {
       "category": "gm",
@@ -1285,10 +1237,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:animate_dead": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:animate_objects": {
       "category": "gm",
       "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
@@ -1413,10 +1361,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:create_undead": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:creation": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1522,10 +1466,6 @@
       "reason": "O alvo não se beneficia de Invisível: o mestre tira a condição ou ajusta a rolagem."
     },
     "spell:feather_fall": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:find_familiar": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },

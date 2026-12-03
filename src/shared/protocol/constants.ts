@@ -43,6 +43,9 @@ export const MAX_ADJUSTMENT_EFFECTS = 20;
 export const MAX_HIT_POINTS = 100_000;
 /** Alvos de uma salvaguarda forçada (`save.force`). */
 export const MAX_SAVE_TARGETS = 20;
+
+/** Criaturas de uma invocação (nota 0119): o Create Undead no 9º círculo cria seis; o Animate Dead, até onze. */
+export const MAX_SUMMONED = 20;
 /** Partes da resolução de uma magia guardadas no `spell_cast` (o SRD chega a 7). */
 export const MAX_SPELL_PARTS = 10;
 /** Opções de uma parte `buff` de magia (Guidance: as 18 perícias). */

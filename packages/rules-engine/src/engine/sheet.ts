@@ -23,6 +23,7 @@ import { type FeatureNumbers, resolveFeaturePart, resolveFeatureUses } from './f
 import { resolveDamageReactions, resolveRollReactions } from './damage-reactions';
 import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
+import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
 import { isWeaponProficient } from './proficiency';
 import { deriveVisionProfile } from './vision';
@@ -882,6 +883,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const charged = chargedItem(item);
     const scroll = scrollOf(item, entry.variantId);
     const use = item && r ? itemUse(item, entry.variantId) : undefined;
+    const summon = item && r ? itemSummon(item, entry.variantId) : undefined;
     const active = r === undefined ? false : r.magic ? magicActive(r.magic, entry) : isItemActive(r.item.activation, entry);
     return {
       instanceId: entry.instanceId,
@@ -897,6 +899,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...(r && charged ? { charges: chargesLine(charged, entry) } : {}),
       // Sem cargas, as magias que custam 0 (nota 0115).
       ...(r && !charged && magicItem?.casting ? { spells: lineSpells(magicItem) } : {}),
+      ...(summon ? { summon: summonView(summon, (id) => compendium.creatures.find((c) => c.id === id)) } : {}),
       ...(use
         ? {
             use: {
@@ -996,7 +999,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   for (const { effect } of effectsOf('free_cast')) {
     for (const g of granted) {
       const known = castableMap.get(g.spellId);
-      if (g.source.id === effect.source && known && known.level > 0 && known.free === undefined) castableMap.set(g.spellId, { ...known, free: { resourceId: effect.resource } });
+      if (g.source.id === effect.source && (effect.spellId === undefined || effect.spellId === g.spellId) && known && known.level > 0 && known.free === undefined) castableMap.set(g.spellId, { ...known, free: { resourceId: effect.resource } });
     }
   }
   const castable = [...castableMap.values()];

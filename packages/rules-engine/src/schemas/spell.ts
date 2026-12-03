@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, SpellSchoolSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
+import { SummonSchema } from './summon';
 
 /**
  * Magia do compêndio: metadados, texto e, nas magias de dano, cura e
@@ -182,6 +183,8 @@ export const SpellSchema = z
     resolution: z.array(SpellPartSchema).default([]),
     /** A área de efeito (nota 0098), para o gabarito no mapa. */
     area: AreaSchema.optional(),
+    /** As criaturas que a magia cria (Find Familiar, Animate Dead; nota 0119). */
+    summon: SummonSchema.optional(),
   })
   .superRefine((spell, ctx) => {
     if (spell.cantripUpgrade && spell.level !== 0) ctx.addIssue({ code: 'custom', message: 'melhoria de truque numa magia de círculo' });

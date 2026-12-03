@@ -4066,7 +4066,22 @@
             "feature": {
               "id": "wild_companion",
               "name": "Wild Companion",
-              "description": "As a Magic action, you can expend a spell slot or a use of Wild Shape to cast the Find Familiar spell without Material components. When you cast the spell in this way, the familiar is Fey and disappears when you finish a Long Rest."
+              "description": "As a Magic action, you can expend a spell slot or a use of Wild Shape to cast the Find Familiar spell without Material components. When you cast the spell in this way, the familiar is Fey and disappears when you finish a Long Rest.",
+              "effects": [
+                {
+                  "type": "grant_spell",
+                  "spellId": "find_familiar",
+                  "ability": "wis",
+                  "uses": "slot",
+                  "note": "Sem componentes materiais; o familiar é Fey e some ao terminar um Descanso Longo"
+                },
+                {
+                  "type": "free_cast",
+                  "resource": "wild_shape",
+                  "source": "druid",
+                  "spellId": "find_familiar"
+                }
+              ]
             }
           }
         ]

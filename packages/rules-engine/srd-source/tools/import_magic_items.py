@@ -27,12 +27,14 @@ from pathlib import Path
 import item_casting
 import item_riders
 import item_use
+import summons
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "src" / "srd" / "data"
 PDF = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parent / "SRD_CC_v5.2.1.pdf")
 used = set()
+summoned = set()
 riders = set()
 problems = []
 
@@ -190,6 +192,10 @@ DRAGONS = [("black", "acid"), ("blue", "lightning"), ("brass", "fire"), ("bronze
            ("gold", "fire"), ("green", "poison"), ("red", "fire"), ("silver", "cold"), ("white", "cold")]
 # Escolha do mestre com efeito fixo por tipo: uma variante por tipo, mesma raridade do item.
 CHOICE_VARIANTS = {
+    # A cor da bolsa e a gema decidem a criatura invocada (nota 0119).
+    "Bag of Tricks": [(c, f"Bag of Tricks ({c.capitalize()})", []) for c in ("gray", "rust", "tan")],
+    "Elemental Gem": [(g, f"Elemental Gem ({n})", []) for g, n in (("blue_sapphire", "Blue Sapphire"), ("emerald", "Emerald"),
+                                                                    ("red_corundum", "Red Corundum"), ("yellow_diamond", "Yellow Diamond"))],
     "Ring of Resistance": [(t, f"Ring of Resistance ({t.capitalize()})", [{"type": "resistance", "damageType": t}]) for t in DAMAGE_TYPES],
     "Armor of Resistance": [(t, f"Armor of Resistance ({t.capitalize()})", [{"type": "resistance", "damageType": t}]) for t in DAMAGE_TYPES],
     "Dragon Scale Mail": [(d, f"Dragon Scale Mail ({d.capitalize()})", [{"type": "resistance", "damageType": t}]) for d, t in DRAGONS],
@@ -505,6 +511,7 @@ for n, h in enumerate(starts):
     used |= item_use.put(item, item_use.MAGIC_USE, problems)
     item_casting.put(item, SPELL_IDS, problems)
     riders |= item_riders.put(item, problems)
+    summoned |= summons.put(item, problems)
     if name == "Spell Scroll":
         for v, (level, (dc, atk)) in zip(item["variants"], enumerate(SCROLL_STATS), strict=True):
             v["scroll"] = {"level": level, "saveDc": dc, "attackBonus": atk}
@@ -518,6 +525,14 @@ for k in list(item_casting.CASTING) + [k for ids in item_casting.LAST_CHARGE.val
 for k in item_riders.RIDERS:
     if k not in riders:
         problems.append(f"dano extra curado sem item: {k}")
+for k in summons.ALL_KEYS - summoned:
+    problems.append(f"invocação curada sem item: {k}")
+monster_ids = {m["id"] for m in json.loads((DATA / "monsters.json").read_text(encoding="utf-8"))}
+for it in items:
+    for holder in [it] + it.get("variants", []):
+        for o in holder.get("summon", {}).get("options", []):
+            if o["monsterId"] not in monster_ids:
+                problems.append(f"{it['name']}: invocação de monstro inexistente: {o['monsterId']}")
 for k in item_use.MAGIC_USE:
     if k not in used:
         problems.append(f"uso curado sem item: {k}")
@@ -534,7 +549,7 @@ for it in items:
         problems.append(f"{it['name']}: descrição curta demais")
 
 ORDER = ["id", "name", "kind", "category", "rarity", "attunement", "activation", "weight", "base", "variants", "charges", "casting", "consumable",
-         "use", "effects", "description"]
+         "use", "summon", "effects", "description"]
 items = [{k: it[k] for k in ORDER if k in it} for it in items]
 with open(DATA / "magic-items.json", "w", encoding="utf-8", newline="\n") as fh:
     json.dump(items, fh, indent=2, ensure_ascii=False)

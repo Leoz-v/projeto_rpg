@@ -848,7 +848,7 @@ Numa magia só de texto, as opções que dependem das partes valem com nota. Uma
 
 ### 3.63 `free_cast`
 
-`{ "type": "free_cast", "resource": "natural_recovery_spell", "source": "circle_of_the_land" }`: as magias de 1º círculo ou mais concedidas (`grant_spell`) pela fonte de id `source` (classe, subclasse ou talento) podem ser conjuradas sem espaço, gastando um uso do `resource` (Natural Recovery; nota 0111). Uma magia que já tem um uso sem espaço próprio fica com ele.
+`{ "type": "free_cast", "resource": "natural_recovery_spell", "source": "circle_of_the_land" }`: as magias de 1º círculo ou mais concedidas (`grant_spell`) pela fonte de id `source` (classe, subclasse ou talento) podem ser conjuradas sem espaço, gastando um uso do `resource` (Natural Recovery; nota 0111). Uma magia que já tem um uso sem espaço próprio fica com ele. Com `spellId`, só essa magia da fonte (Wild Companion: `{ "type": "free_cast", "resource": "wild_shape", "source": "druid", "spellId": "find_familiar" }`; nota 0119).
 
 ### 3.64 `rest_recovery`
 

@@ -5,6 +5,7 @@ import type { SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
+import { SummonForm } from './Summons';
 
 /**
  * Inventário na ficha. A lista e o que está ativo vêm do motor (`sheet.inventory`);
@@ -257,6 +258,7 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
 
 export function Inventory({ character, sheet, state, canEdit }: { character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean }) {
   const [usingId, setUsingId] = useState<string | null>(null);
+  const [summoningId, setSummoningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = character.id;
   const update = (line: InventoryLine, change: { equipped?: boolean; attuned?: boolean; quantity?: number; pact?: boolean }): void => {
@@ -349,6 +351,17 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
                       usar
                     </button>
                   )}
+                  {line.summon && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setSummoningId(summoningId === line.instanceId ? null : line.instanceId);
+                      }}
+                    >
+                      invocar
+                    </button>
+                  )}
                   {line.quantity > 1 && (
                     <button
                       type="button"
@@ -374,6 +387,17 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
                 <span className="hint">{[line.equipped ? 'equipado' : '', line.attuned ? 'sintonizado' : ''].filter(Boolean).join(', ')}</span>
               )}
               {canEdit && (line.charges || line.spells) && <ItemChargesControl character={character} line={line} charges={line.charges} />}
+              {canEdit && line.summon && summoningId === line.instanceId && (
+                <SummonForm
+                  offer={line.summon}
+                  label={line.name}
+                  from={{ characterId: character.id, instanceId: line.instanceId }}
+                  mapId={state.activeMapId}
+                  onDone={() => {
+                    setSummoningId(null);
+                  }}
+                />
+              )}
               {canEdit && line.use && usingId === line.instanceId && (
                 <ItemUseForm
                   character={character}
