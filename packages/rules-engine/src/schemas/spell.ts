@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, SpellSchoolSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
+import { ShapeSchema } from './form';
 import { SummonSchema } from './summon';
 
 /**
@@ -185,6 +186,8 @@ export const SpellSchema = z
     area: AreaSchema.optional(),
     /** As criaturas que a magia cria (Find Familiar, Animate Dead; nota 0119). */
     summon: SummonSchema.optional(),
+    /** A forma que a magia dá (Shapechange; nota 0121). */
+    shape: ShapeSchema.optional(),
   })
   .superRefine((spell, ctx) => {
     if (spell.cantripUpgrade && spell.level !== 0) ctx.addIssue({ code: 'custom', message: 'melhoria de truque numa magia de círculo' });

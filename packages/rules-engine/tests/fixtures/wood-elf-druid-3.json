@@ -35,7 +35,11 @@
           { "source": { "kind": "class", "id": "druid" }, "choiceId": "magician_cantrip", "picks": ["produce_flame"] }
         ]
       },
-      { "kind": "class_level", "classId": "druid" },
+      {
+        "kind": "class_level",
+        "classId": "druid",
+        "selections": [{ "source": { "kind": "class", "id": "druid" }, "choiceId": "wild_shape_forms", "picks": ["wolf", "panther", "giant_badger", "riding_horse"] }]
+      },
       {
         "kind": "class_level",
         "classId": "druid",

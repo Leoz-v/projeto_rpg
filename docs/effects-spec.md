@@ -892,6 +892,21 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "severed_limb", "monsterId": "troll_limb", "damageType": "slashing", "min": 15 }`: no fim de qualquer turno em que o monstro está Sangrando (com PV) e sofreu `min` ou mais de dano `damageType` naquele turno, um membro cai no espaço dele e vira uma criatura do bloco `monsterId`, que age logo depois dele; o monstro ganha 1 nível de Exaustão por membro perdido, e os membros crescem de novo (a Exaustão deles sai) quando ele recupera PV (Loathsome Limbs do Troll; nota 0120). Só de monstro.
 
+### 3.73 `known_form`
+
+`{ "type": "known_form", "monsterId": "wolf" }`: uma forma de Fera conhecida para o Wild Shape (nota 0121). Vem da escolha `beast_form`, que lista as Feras do compêndio dentro do limite do nível atual na escala da fonte (`limits`: o Nível de Desafio máximo e se pode ter voo; o druida: ND 1/4 sem voo no 2, ND 1/2 no 4 e ND 1 com voo no 8), conferida no fim pelo nível final. A ficha lista as formas em `knownForms`.
+
+### A forma ativa (nota 0121)
+
+Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
+- FOR, DES e CON do bloco; INT, SAB e CAR também, sem `keepMental` (Polymorph);
+- a salvaguarda ou perícia publicada no bloco, quando é maior que a calculada;
+- a CA do bloco como base (as fórmulas de CA não valem; os bônus e mínimos, sim);
+- os deslocamentos do bloco (os bônus da espécie não valem; os de magia e característica, sim);
+- o tamanho, as defesas e os sentidos do bloco (os `effects` dele);
+- sem ataques da ficha: os ataques são as ações do bloco, pelo token;
+- sem `keepItems`, os itens se fundem à forma: nenhum efeito, armadura ou escudo de item conta.
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.

@@ -219,6 +219,8 @@ export class SessionContext {
   requireCanCastNow(character: SessionCharacter): void {
     const state = character.adjustments.find((a) => a.feature?.noSpells);
     if (state) throw violation(`${character.name} não pode conjurar: ${state.name}`);
+    // Na forma que não conjura (Wild Shape; nota 0121).
+    if (character.form && !character.form.spells) throw violation(`${character.name} não pode conjurar na forma de ${character.form.name}`);
   }
 
   /** Tira o personagem do descanso em andamento (dano interrompe; SRD 5.2.1, "Short Rest"); o último a sair encerra o descanso. */

@@ -2,9 +2,10 @@ import { ABILITIES, type Ability, type AbilityScores, RARE_LANGUAGES, SKILLS, ty
 import { type BuildStep, type Character, MAX_CHARACTER_LEVEL, type Selection } from '../schemas/character';
 import type { Effect } from '../schemas/effect';
 import type { Item, Weapon } from '../schemas/item';
-import type { ChoiceOptions, Class, Feat, Grant, LevelGrants } from '../schemas/source';
+import type { BeastFormLimit, ChoiceOptions, Class, Feat, Grant, LevelGrants } from '../schemas/source';
 import type { Spell } from '../schemas/spell';
 import type { Compendium } from '../srd';
+import { beastFormLimit, beastFormProblem } from './forms';
 import { isWeaponProficient } from './proficiency';
 import type { Contribution, Issue, LevelUpOption, PendingChoice, SheetFeature, SourceLabel } from './types';
 
@@ -96,6 +97,9 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
   const boostedSpells = new Map<string, string[]>();
   /** Opções já escolhidas por grupo (`fonte:grupo`), para unicidade e pré-requisitos. */
   const optionGroups = new Map<string, string[]>();
+  /** Formas de Fera conhecidas (nota 0121): conferidas no fim, pelo nível final na escala da fonte. */
+  const knownForms: string[] = [];
+  const formChecks: { monsterId: string; limits: BeastFormLimit[]; scale: Scale; stepIndex: number; choiceId: string }[] = [];
 
   const scoreValues: AbilityScores = { ...character.baseScores.scores };
   const scores = Object.fromEntries(
@@ -400,6 +404,18 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         boostedSpells.set(key, boosted);
         return;
       }
+      case 'beast_form': {
+        for (const monsterId of picks) {
+          if (knownForms.includes(monsterId)) {
+            fail(`${find(compendium.creatures, monsterId)?.name ?? monsterId} já é uma forma conhecida.`);
+            continue;
+          }
+          knownForms.push(monsterId);
+          formChecks.push({ monsterId, limits: options.limits, scale, stepIndex, choiceId });
+          effects.push({ effect: { type: 'known_form', monsterId }, source, refKey, classId: classOf(scale) });
+        }
+        return;
+      }
       case 'option': {
         const groupKey = options.group ? `${source.kind}:${source.id}:${options.group}` : undefined;
         const taken = groupKey ? (optionGroups.get(groupKey) ?? []) : [];
@@ -605,6 +621,10 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
           return spell !== undefined && !boosted.includes(id) && knownSpellProblem(spell, options) === undefined;
         });
       }
+      case 'beast_form': {
+        const limit = beastFormLimit(options.limits, currentLevel(scale));
+        return compendium.creatures.filter((c) => !knownForms.includes(c.id) && beastFormProblem(c, limit) === undefined).map((c) => c.id);
+      }
       case 'option': {
         const groupKey = options.group ? `${choice.source.kind}:${choice.source.id}:${options.group}` : undefined;
         const taken = groupKey ? (optionGroups.get(groupKey) ?? []) : [];
@@ -631,6 +651,11 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         choiceId: check.choiceId,
       });
     }
+  }
+  for (const check of formChecks) {
+    const creature = find(compendium.creatures, check.monsterId);
+    const problem = creature ? beastFormProblem(creature, beastFormLimit(check.limits, currentLevel(check.scale))) : `Criatura desconhecida: ${check.monsterId}`;
+    if (problem !== undefined) issues.push({ severity: 'error', code: 'invalid_selection', message: `${problem}.`, stepIndex: check.stepIndex, choiceId: check.choiceId });
   }
   for (const check of knownSpellChecks) {
     const list = classSpells.get(check.classId);

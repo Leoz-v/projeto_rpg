@@ -1,4 +1,4 @@
-import { type Character, type Compendium, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 
@@ -28,7 +28,7 @@ const SPELL_LEVEL = (level: number): string => (level === 0 ? 'Truque' : `Nível
 
 function buildIndex(compendium: Compendium): Index {
   const names = new Map<string, string>();
-  const groups = [compendium.items, compendium.species, compendium.backgrounds, compendium.feats, compendium.classes, compendium.subclasses, compendium.spells];
+  const groups = [compendium.items, compendium.species, compendium.backgrounds, compendium.feats, compendium.classes, compendium.subclasses, compendium.spells, compendium.creatures];
   for (const group of groups) for (const entry of group) if (!names.has(entry.id)) names.set(entry.id, entry.name);
 
   // Opções nomeadas de escolhas (linhagens, invocações, estilos), em qualquer profundidade.
@@ -54,6 +54,11 @@ function buildIndex(compendium: Compendium): Index {
     const tags = [spell.concentration ? 'concentração' : '', spell.ritual ? 'ritual' : ''].filter(Boolean).join(', ');
     details.set(`spell:${spell.id}`, `${SPELL_LEVEL(spell.level)} · ${spell.school}${tags ? ` (${tags})` : ''}\n${spell.castingTime} · ${spell.range} · ${spell.duration}\n\n${spell.description}`);
   }
+  // As Feras do Wild Shape (nota 0121): o Nível de Desafio, a CA, os PV e os deslocamentos.
+  for (const c of compendium.creatures) {
+    const speeds = Object.entries(c.speed).flatMap(([kind, feet]) => (typeof feet === 'number' ? [`${kind === 'walk' ? '' : `${kind} `}${feet} ft`] : []));
+    details.set(`creature:${c.id}`, `ND ${crLabel(c.cr)} · CA ${c.ac} · ${c.hp.average} PV · ${speeds.join(', ')}`);
+  }
   for (const sub of compendium.subclasses) details.set(`subclass:${sub.id}`, [sub.description, featureNames(sub.levels).join('\n')].filter(Boolean).join('\n\n'));
   return { names, details };
 }
@@ -76,20 +81,23 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const t of sheet.proficiencies.tools) ids.push(t.id);
   for (const c of sheet.spellcasting.classes) ids.push(c.classId, ...c.cantrips, ...c.spells);
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
-  ids.push(...sheet.weaponMasteries);
+  ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
   for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
   return ids.filter((id): id is string => id !== undefined);
 }
 
 /** Chave de `details` para os candidatos de uma escolha: talentos, magias e subclasses. */
-const DETAIL_KIND = { feat: 'feat', spell: 'spell', subclass: 'subclass' } as const;
+const DETAIL_KIND = { feat: 'feat', spell: 'spell', subclass: 'subclass', beast_form: 'creature' } as const;
 
 export function characterSheet(record: SessionCharacter, compendium: Compendium): CharacterSheetView {
   if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
   const adjustments = record.adjustments.map((a, i) => ({ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }));
-  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions });
+  // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
+  const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
+  const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
+  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, ...(form ? { form } : {}) });
   const index = indexOf(compendium);
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).
@@ -100,7 +108,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
   }
   const details: Record<string, string> = {};
   for (const p of sheet.pending) {
-    const kind = p.options.pick === 'feat' || p.options.pick === 'spell' || p.options.pick === 'subclass' ? DETAIL_KIND[p.options.pick] : undefined;
+    const kind = p.options.pick === 'feat' || p.options.pick === 'spell' || p.options.pick === 'subclass' || p.options.pick === 'beast_form' ? DETAIL_KIND[p.options.pick] : undefined;
     if (!kind) continue;
     for (const id of p.candidates) {
       const text = index.details.get(`${kind}:${id}`);

@@ -4,6 +4,7 @@ import { type ItemInput, ItemSchema } from '../../src/schemas/item';
 import { deriveSheet, type TableConditions } from '../../src/engine/sheet';
 import { FeatSchema, SubclassSchema } from '../../src/schemas/source';
 import type { DerivedSheet } from '../../src/engine/types';
+import type { SheetForm } from '../../src/engine/forms';
 import { type Compendium, loadSrdCompendium } from '../../src/srd';
 
 /** Seleção curta: `sel('class', 'fighter', 'skills', 'athletics', 'perception')`. */
@@ -57,6 +58,7 @@ export function derive(options: {
   adjustments?: unknown[];
   compendium?: Compendium;
   conditions?: TableConditions;
+  form?: SheetForm;
 }): DerivedSheet {
   return deriveSheet({
     character: CharacterSchema.parse({ id: 'test', name: 'Teste', baseScores: options.baseScores ?? STANDARD, steps: options.steps ?? fighterSteps() }),
@@ -64,6 +66,7 @@ export function derive(options: {
     adjustments: (options.adjustments ?? []).map((a) => GmAdjustmentSchema.parse(a)),
     compendium: options.compendium ?? loadSrdCompendium(),
     conditions: options.conditions,
+    form: options.form,
   });
 }
 

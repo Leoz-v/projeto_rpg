@@ -21,6 +21,7 @@ import { SpellSlotBody } from './SpellSlots';
 import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
 import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
+import { FormChangedBody } from './Forms';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
 
@@ -135,6 +136,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <MonsterReactionBody entry={entry} header={header} />;
     case 'monster_action':
       return <MonsterActionBody entry={entry} header={header} />;
+    case 'form_changed':
+      return <FormChangedBody entry={entry} header={header} />;
     case 'summoned':
       return <SummonedBody entry={entry} header={header} />;
     case 'summon_ended':

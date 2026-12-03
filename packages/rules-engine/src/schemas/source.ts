@@ -70,7 +70,19 @@ export type ChoiceOptions =
    * `group`: escolhas com o mesmo grupo na mesma fonte não podem repetir uma
    * opção (a menos que ela seja `repeatable`), ex.: Eldritch Invocations.
    */
-  | { pick: 'option'; group?: string | undefined; options: ChoiceOption[] };
+  | { pick: 'option'; group?: string | undefined; options: ChoiceOption[] }
+  /**
+   * Formas de Fera conhecidas (Wild Shape; nota 0121): os limites valem pelo
+   * nível atual na escala da fonte (o maior `level` alcançado), com o Nível de
+   * Desafio máximo e se a forma pode ter deslocamento de voo.
+   */
+  | { pick: 'beast_form'; limits: BeastFormLimit[] };
+
+export interface BeastFormLimit {
+  level: number;
+  maxCr: number;
+  fly: boolean;
+}
 
 /**
  * Opção nomeada de uma escolha genérica (ex.: linhagem élfica). `grants` vale
@@ -147,6 +159,10 @@ export const ChoiceOptionsSchema: z.ZodType<ChoiceOptions> = z.lazy(() =>
       maxLevel: z.int().min(0).max(9),
       requires: z.enum(['damage', 'attack']).optional(),
       boost: SpellBoostBonusSchema,
+    }),
+    z.strictObject({
+      pick: z.literal('beast_form'),
+      limits: z.array(z.strictObject({ level: z.int().min(1).max(20), maxCr: z.number().min(0).max(30), fly: z.boolean() })).min(1),
     }),
     z.strictObject({
       pick: z.literal('option'),

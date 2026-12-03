@@ -4083,6 +4083,31 @@
                 }
               ]
             }
+          },
+          {
+            "kind": "choice",
+            "id": "wild_shape_forms",
+            "count": 4,
+            "options": {
+              "pick": "beast_form",
+              "limits": [
+                {
+                  "level": 2,
+                  "maxCr": 0.25,
+                  "fly": false
+                },
+                {
+                  "level": 4,
+                  "maxCr": 0.5,
+                  "fly": false
+                },
+                {
+                  "level": 8,
+                  "maxCr": 1,
+                  "fly": true
+                }
+              ]
+            }
           }
         ]
       },
@@ -4126,6 +4151,31 @@
                 "druid"
               ],
               "maxLevel": 0
+            }
+          },
+          {
+            "kind": "choice",
+            "id": "wild_shape_forms_4",
+            "count": 2,
+            "options": {
+              "pick": "beast_form",
+              "limits": [
+                {
+                  "level": 2,
+                  "maxCr": 0.25,
+                  "fly": false
+                },
+                {
+                  "level": 4,
+                  "maxCr": 0.5,
+                  "fly": false
+                },
+                {
+                  "level": 8,
+                  "maxCr": 1,
+                  "fly": true
+                }
+              ]
             }
           }
         ]
@@ -4333,6 +4383,31 @@
                 "general",
                 "fighting_style",
                 "epic_boon"
+              ]
+            }
+          },
+          {
+            "kind": "choice",
+            "id": "wild_shape_forms_8",
+            "count": 2,
+            "options": {
+              "pick": "beast_form",
+              "limits": [
+                {
+                  "level": 2,
+                  "maxCr": 0.25,
+                  "fly": false
+                },
+                {
+                  "level": 4,
+                  "maxCr": 0.5,
+                  "fly": false
+                },
+                {
+                  "level": 8,
+                  "maxCr": 1,
+                  "fly": true
+                }
               ]
             }
           }

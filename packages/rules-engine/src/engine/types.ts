@@ -323,6 +323,10 @@ export interface DerivedSheet {
   speciesId?: string | undefined;
   backgroundId?: string | undefined;
   size?: Size | undefined;
+  /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco por cima da ficha. */
+  form?: { monsterId: string; name: string } | undefined;
+  /** As formas de Fera conhecidas para o Wild Shape (nota 0121). */
+  knownForms: { monsterId: string; name: string }[];
   proficiencyBonus: number;
 
   abilities: Record<Ability, AbilityStat>;

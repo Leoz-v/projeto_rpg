@@ -169,3 +169,4 @@ export {
 } from './metamagic';
 export { checkSummonPicks, itemSummon, type SummonChoice, summonChoices, summonView, type SummonView } from './summons';
 export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDamage, splitHalves, splitTriggered } from './monster-summons';
+export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProblem, type SheetForm, WILD_SHAPE, wildShapeTempHp } from './forms';

@@ -99,6 +99,7 @@ const state: SessionState = {
       inspiration: null,
       marks: {},
       heroicInspiration: false,
+      form: null,
     },
   },
 };

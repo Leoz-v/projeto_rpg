@@ -77,6 +77,8 @@ export interface SheetInput {
   compendium: Compendium;
   /** Condições postas na mesa (não vêm de itens nem de ajustes) e o nível de Exaustão. */
   conditions?: TableConditions | undefined;
+  /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha. */
+  form?: SheetForm | undefined;
 }
 
 /** Condições ativas de uma criatura na mesa, como o estado da sessão guarda (Exaustão à parte, 0 a 6). */
@@ -102,6 +104,7 @@ const SPELL_DC_BASE = 8;
 /** Acerto Crítico padrão: 20 natural. */
 const CRITICAL_HIT = 20;
 
+import type { SheetForm } from './forms';
 import { evaluatePredicate, type PredicateContext, type RollContext } from './predicates';
 
 export { evaluatePredicate, type PredicateContext, type RollContext };
@@ -142,7 +145,10 @@ function averageDice(expression: string): number {
 }
 
 export function deriveSheet(input: SheetInput): DerivedSheet {
-  const { character, inventory, adjustments, compendium } = input;
+  const { character, inventory, adjustments, compendium, form } = input;
+  /** Na forma, os itens se fundem a ela e não contam, a menos que fiquem vestidos (nota 0121). */
+  const melded = form !== undefined && !form.keepItems;
+  const formSource: SourceLabel | undefined = form ? { kind: 'rule', id: 'form', name: form.creature.name } : undefined;
   const build = resolveBuild(character, compendium);
   const issues: Issue[] = [...build.issues];
   const find = <T extends { id: string }>(list: readonly T[], id: string): T | undefined => list.find((x) => x.id === id);
@@ -152,8 +158,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   const classIds = build.classes.map((c) => c.classId);
   const spellcaster = classIds.some((id) => find(compendium.classes, id)?.spellcasting !== undefined);
   const entries = resolveInventory(inventory, compendium, { classIds, spellcaster }, issues);
-  const worn = entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category !== 'shield');
-  const shields = entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category === 'shield');
+  const worn = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category !== 'shield');
+  const shields = melded ? [] : entries.filter(({ entry, item }) => entry.equipped && item.kind === 'armor' && item.category === 'shield');
   if (worn.length > 1) issues.push({ severity: 'error', code: 'multiple_armor', message: 'Só é possível vestir uma armadura por vez.' });
   if (shields.length > 1) issues.push({ severity: 'error', code: 'multiple_armor', message: 'Só é possível empunhar um escudo por vez.' });
   const armorItem = worn[0]?.item;
@@ -172,6 +178,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       return adj.effects.map((effect): SourcedEffect => ({ effect, source, refKey: adj.weapon !== undefined ? `item:${adj.weapon}` : `adjustment:${adj.id}` }));
     }),
     ...(input.conditions?.active ?? []).map((c): SourcedEffect => ({ effect: { type: 'condition', condition: c.condition }, source: TABLE_CONDITION_SOURCE, refKey: 'table:conditions' })),
+    // As defesas e os sentidos do bloco da forma (nota 0121).
+    ...(form && formSource ? form.creature.effects.map((effect): SourcedEffect => ({ effect, source: formSource, refKey: 'form' })) : []),
     ...(input.conditions && input.conditions.exhaustion > 0
       ? [{ effect: { type: 'condition', condition: 'exhaustion', level: Math.min(input.conditions.exhaustion, MAX_EXHAUSTION) }, source: TABLE_CONDITION_SOURCE, refKey: 'table:conditions' } satisfies SourcedEffect]
       : []),
@@ -213,7 +221,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       const source: SourceLabel = { kind: 'item', id: magic.item.id, name: magic.name };
       for (const effect of magic.effects) list.push({ effect, source, refKey });
     }
-    return { entry, item, effects: list };
+    return { entry, item, effects: melded ? [] : list };
   });
 
   // Proficiências: escolhas, ajustes e itens ativos (Bracers of Archery, Elven Chain). As dos itens entram
@@ -271,6 +279,13 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   for (const { effect, source } of effectsOf('set_minimum_score')) {
     const current = total(scoreParts[effect.ability]);
     if (current < effect.value) scoreParts[effect.ability].push({ label: `Mínimo ${effect.value}`, value: effect.value - current, source });
+  }
+  // A forma (nota 0121): FOR, DES e CON do bloco; INT, SAB e CAR também, sem `keepMental` (Polymorph).
+  if (form && formSource) {
+    for (const a of ABILITIES) {
+      if (form.keepMental && (a === 'int' || a === 'wis' || a === 'cha')) continue;
+      scoreParts[a] = [{ label: `Forma: ${form.creature.name}`, value: form.creature.abilities[a], source: formSource }];
+    }
   }
   const scores = Object.fromEntries(ABILITIES.map((a) => [a, total(scoreParts[a])])) as AbilityScores;
   const mod = (a: Ability): number => abilityModifier(scores[a]);
@@ -445,6 +460,18 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     }),
   ) as Record<Skill, SkillStat>;
 
+  // Na forma, a salvaguarda ou perícia do bloco vale quando é maior que a calculada (Wild Shape; nota 0121).
+  if (form && formSource) {
+    for (const a of ABILITIES) {
+      const published = form.creature.saves[a];
+      if (published !== undefined && published > saves[a].total) saves[a] = { ...saves[a], ...stat([{ label: `Forma: ${form.creature.name}`, value: published, source: formSource }]) };
+    }
+    for (const skill of SKILLS) {
+      const published = form.creature.skills[skill];
+      if (published !== undefined && published > skills[skill].total) skills[skill] = { ...skills[skill], ...stat([{ label: `Forma: ${form.creature.name}`, value: published, source: formSource }]) };
+    }
+  }
+
   const checks = Object.fromEntries(
     ABILITIES.map((a) => {
       const targets = [`check.${a}`];
@@ -479,7 +506,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     { label: 'Sem armadura', value: UNARMORED_BASE_AC },
     { label: 'Modificador de DES', value: mod('dex') },
   ];
-  const bestFormula = [defaultFormula, ...formulas].reduce((best, f) => (total(f) > total(best) ? f : best));
+  // Na forma, a CA é a do bloco (nota 0121); os bônus e mínimos continuam.
+  const bestFormula = form && formSource ? [{ label: `Forma: ${form.creature.name}`, value: form.creature.ac, source: formSource }] : [defaultFormula, ...formulas].reduce((best, f) => (total(f) > total(best) ? f : best));
   const acParts = [...bestFormula, ...bonuses(['ac'])];
   // CA mínima (Barkskin): completa o que falta, depois de tudo.
   for (const { effect, source } of effectsOf('minimum_ac')) {
@@ -533,7 +561,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   /** Condições que zeram o deslocamento (Agarrado, Impedido, Paralisado…). */
   const speedZero = SPEED_ZERO_CONDITIONS.filter((c) => currentConditions.has(c));
   const speedStat = (kind: 'walk' | 'fly' | 'swim' | 'climb' | 'burrow', base: Contribution[]): Stat => {
-    const parts = [...base, ...bonuses([`speed.${kind}`])];
+    // Na forma, o deslocamento é o do bloco: os bônus da espécie não valem; os de magia e característica, sim (nota 0121).
+    const parts = [...base, ...bonuses([`speed.${kind}`]).filter((p) => !form || p.source?.kind !== 'species')];
     if (total(parts) <= 0) return { total: 0, parts: [] };
     const result = stat([...parts, ...speedPenalties()]);
     if (speedZero.length > 0 && result.total > 0) {
@@ -552,7 +581,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   };
   const walk = speedStat(
     'walk',
-    minimumWalk(species ? [{ label: species.name, value: species.speed, source: { kind: 'species', id: species.id, name: species.name } }] : []),
+    form && formSource
+      ? [{ label: `Forma: ${form.creature.name}`, value: form.creature.speed.walk, source: formSource }]
+      : minimumWalk(species ? [{ label: species.name, value: species.speed, source: { kind: 'species', id: species.id, name: species.name } }] : []),
   );
   /**
    * Deslocamento especial: o maior entre as concessões. "Igual ao Deslocamento" usa o total
@@ -560,11 +591,15 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
    */
   const specialSpeed = (kind: 'fly' | 'swim' | 'climb' | 'burrow'): Stat => {
     const grants = effectsOf('grant_speed').filter(({ effect }) => effect.speed === kind);
-    const candidates: Stat[] = grants.map((e) =>
-      e.effect.value === 'walk'
-        ? stat([{ label: `${labelOf(e)} (igual ao deslocamento)`, value: walk.total, source: e.source }, ...bonuses([`speed.${kind}`])])
-        : speedStat(kind, [{ label: labelOf(e), value: e.effect.value, source: e.source }]),
-    );
+    const fromForm = form?.creature.speed[kind];
+    const candidates: Stat[] = [
+      ...grants.map((e) =>
+        e.effect.value === 'walk'
+          ? stat([{ label: `${labelOf(e)} (igual ao deslocamento)`, value: walk.total, source: e.source }, ...bonuses([`speed.${kind}`])])
+          : speedStat(kind, [{ label: labelOf(e), value: e.effect.value, source: e.source }]),
+      ),
+      ...(form && formSource && fromForm !== undefined ? [speedStat(kind, [{ label: `Forma: ${form.creature.name}`, value: fromForm, source: formSource }])] : []),
+    ];
     if (!candidates.length) return speedStat(kind, []);
     return candidates.reduce((best, c) => (c.total > best.total ? c : best));
   };
@@ -788,7 +823,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const dice = effectsOf('unarmed_damage', roll).map((e) => (typeof e.effect.dice === 'string' ? e.effect.dice : (e.effect.dice.byLevel[Math.max(1, scaleLevel(e.classId)) - 1] ?? '1')));
     return dice.reduce((best, d) => (averageDice(d) > averageDice(best) ? d : best), '1');
   };
-  const attacks = [
+  // Na forma, os ataques são os do bloco, pelo token (nota 0121).
+  const attacks = form ? [] : [
     ...entries.flatMap(({ entry, item, magic }) =>
       entry.equipped && item.kind === 'weapon' ? [attackFor(item, entry.instanceId, magic ? `${magic.name} (${item.name})` : item.name)] : [],
     ),
@@ -1197,7 +1233,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     classes: build.classes,
     speciesId: build.speciesId,
     backgroundId: build.backgroundId,
-    size: build.size,
+    size: form ? form.creature.size[0] : build.size,
+    ...(form ? { form: { monsterId: form.creature.id, name: form.creature.name } } : {}),
+    knownForms: effectsOf('known_form').map(({ effect }) => ({ monsterId: effect.monsterId, name: find(compendium.creatures, effect.monsterId)?.name ?? effect.monsterId })),
     proficiencyBonus: pb,
     abilities,
     hpMax,

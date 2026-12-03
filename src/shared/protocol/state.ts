@@ -1,4 +1,4 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, ShapeSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -562,6 +562,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
       .optional(),
     /** As criaturas que a magia cria (nota 0119), no círculo usado; a entrada `summoned` com `entryOf` diz que já foram postas. */
     summon: SummonOfferSchema.extend({ spellId: IdSchema }).optional(),
+    /** A forma que a magia dá (Shapechange; nota 0121), com o Nível de Desafio máximo já calculado. */
+    shape: ShapeSchema.omit({ maxCr: true }).extend({ spellId: IdSchema, maxCr: z.number().min(0).max(30) }).optional(),
   }),
   /** Item consumível usado (nota 0074), com o texto para a mesa ler. O que ele faz vai nas entradas seguintes (`spellOf` aponta para esta). */
   z.strictObject({
@@ -871,6 +873,19 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     creatures: z.array(z.strictObject({ tokenId: UuidSchema, name: NameSchema })).min(1).max(MAX_SUMMONED),
     notes: LogList,
   }),
+  /** A forma de um personagem (nota 0121): começou, trocou ou acabou, com os PV temporários e o motivo do fim. */
+  z.strictObject({
+    kind: z.literal('form_changed'),
+    ...entryBase,
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    sourceName: LabelSchema,
+    event: z.enum(['started', 'changed', 'ended']),
+    formName: NameSchema.optional(),
+    tempHp: z.int().nonnegative().optional(),
+    reason: z.enum(['ended', 'incapacitated', 'dead', 'concentration', 'replaced']).optional(),
+    notes: LogList,
+  }),
   /** A criatura invocada saiu da mesa (nota 0119): dispensada, a 0 PV, com a Concentração encerrada ou trocada por outra. */
   z.strictObject({
     kind: z.literal('summon_ended'),
@@ -1100,6 +1115,25 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
 
+/**
+ * Forma ativa de um personagem (nota 0121): o bloco do compêndio, de onde veio
+ * (a característica ou a magia conjurada), se os itens continuam valendo, se
+ * guarda INT, SAB e CAR e a conjuração, e a Concentração que a mantém.
+ */
+export const CharacterFormSchema = z.strictObject({
+  monsterId: IdSchema,
+  name: NameSchema,
+  source: z.union([z.strictObject({ featureId: IdSchema }), z.strictObject({ spellId: IdSchema, entryId: UuidSchema })]),
+  sourceName: LabelSchema,
+  keepItems: z.boolean(),
+  keepMental: z.boolean(),
+  spells: z.boolean(),
+  concentration: z.string().min(1).max(64).optional(),
+  /** Os PV temporários da forma somem quando ela acaba (as magias; o Wild Shape não). */
+  vanishTempHp: z.literal(true).optional(),
+});
+export type CharacterForm = z.infer<typeof CharacterFormSchema>;
+
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   ownerId: UuidSchema,
@@ -1131,6 +1165,8 @@ export const SessionCharacterSchema = z.strictObject({
   marks: z.record(IdSchema, CharacterMarkSchema).default({}),
   /** Inspiração Heroica: rola de novo um d20 do personagem (nota 0112). */
   heroicInspiration: z.boolean().default(false),
+  /** A forma ativa (Wild Shape, Shapechange; nota 0121), ou `null`. */
+  form: CharacterFormSchema.nullable().default(null),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 

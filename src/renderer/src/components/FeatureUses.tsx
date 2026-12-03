@@ -5,6 +5,7 @@ import { availableSpellSlots } from 'rules-engine/spell-slots';
 import { startAreaPlacement } from '../store/area-placement';
 import type { ChatEntry, IntentData, Role, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { FormControl } from './Forms';
 import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 
 /** Usar características da ficha (nota 0078): o Host gasta o recurso, rola e aplica. */
@@ -14,7 +15,8 @@ const SELF = 'self';
 export function FeatureUses({ character, sheet, state }: { character: SessionCharacter; sheet: DerivedSheet; state: SessionState }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (sheet.featureUses.length === 0) return null;
+  // A forma (Wild Shape; nota 0121) vem junto dos usos das características.
+  if (sheet.featureUses.length === 0) return <FormControl character={character} sheet={sheet} state={state} />;
   // Os usos só do descanso curto aparecem durante ele (Sorcerous Restoration; nota 0109).
   const resting = state.rest?.kind === 'short' && state.rest.characterIds.includes(character.id);
   const run = (intent: Parameters<typeof sendIntent>[0], done?: () => void): void => {
@@ -24,6 +26,8 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
     });
   };
   return (
+    <>
+    <FormControl character={character} sheet={sheet} state={state} />
     <section className="feature-uses" aria-label="Características">
       <h3>Usar características</h3>
       <ul className="items">
@@ -113,6 +117,7 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
         </p>
       )}
     </section>
+    </>
   );
 }
 

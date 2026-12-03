@@ -5,6 +5,7 @@ export * from './area';
 export * from './item';
 export * from './item-use';
 export * from './summon';
+export * from './form';
 export * from './action';
 export * from './creature';
 export * from './spell';
