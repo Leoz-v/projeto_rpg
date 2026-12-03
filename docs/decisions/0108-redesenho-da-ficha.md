@@ -1,5 +1,7 @@
 # 0108 — Redesenho da ficha, inspirado no Tidy 5e
 
+> Substituída pela `0118-adaptacao-tidy-5e-sheets.md` (adoção direta do fork do Tidy 5e Sheets).
+
 ## Contexto
 
 Um contribuidor sugeriu aproveitar o [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets), as fichas de D&D 5e do Foundry VTT, sob licença MIT. A nossa ficha (`CharacterSheet.tsx`, `SheetRolls.tsx`) é linear, e cada fase lhe acrescenta botões.

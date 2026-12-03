@@ -1,4 +1,4 @@
-# 0114 — Adoção direta do fork Tidy 5e Sheets (Quadrone)
+# 0118 — Adoção direta do fork Tidy 5e Sheets (Quadrone)
 
 Substitui a decisão `0108-redesenho-da-ficha.md`.
 
