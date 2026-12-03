@@ -175,3 +175,12 @@ def put(item, problems):
 
 
 ALL_KEYS = set(ITEM_SUMMONS) | {("charges", k) for k in ITEM_CHARGES} | {("consumed", k) for k in CONSUMED}
+
+
+# Magias que trocam a forma (nota 0121): nome -> (forma, citações).
+SPELL_FORMS = {
+    "Shapechange": ({"target": "self", "excludeTypes": ["construct", "undead"], "maxCr": "level", "keepMental": True, "spells": True},
+                    ["Challenge Rating no higher than your level or Challenge Rating", "it can't be a Construct or an Undead",
+                     "you retain your creature type; alignment; personality; Intelligence, Wisdom, and Charisma scores",
+                     "If you have the Spellcasting feature, you retain it too"]),
+}

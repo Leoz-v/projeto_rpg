@@ -75,8 +75,8 @@ const reactions = new Set(
 );
 
 /** Magias sem resolução estruturada (nota 0054) e as que já têm. */
-const spellKeys = new Set(srd.spells.filter((s) => s.resolution.length === 0 && !s.summon).map((s) => `spell:${s.id}`));
-const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 0 || s.summon).map((s) => `spell:${s.id}`));
+const spellKeys = new Set(srd.spells.filter((s) => s.resolution.length === 0 && !s.summon && !s.shape).map((s) => `spell:${s.id}`));
+const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 0 || s.summon || s.shape).map((s) => `spell:${s.id}`));
 
 describe('automation backlog (Fase 1.5)', () => {
   it('classifies every feature, magic item, monster trait, text action and spell without effects', () => {

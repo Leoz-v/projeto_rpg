@@ -1,0 +1,73 @@
+import type { CreatureType, Size } from '../schemas/common';
+import type { Creature } from '../schemas/creature';
+import type { BeastFormLimit } from '../schemas/source';
+
+/**
+ * Formas (nota 0121): as Feras que o Wild Shape conhece e o que a forma
+ * troca na ficha. O cálculo da ficha (`deriveSheet`) aplica a forma ativa.
+ */
+
+/** O limite que vale no nível: o de maior `level` alcançado. */
+export function beastFormLimit(limits: readonly BeastFormLimit[], level: number): BeastFormLimit | undefined {
+  return [...limits].sort((a, b) => b.level - a.level).find((l) => l.level <= level);
+}
+
+/** Por que a criatura não serve como forma conhecida nesse limite; `undefined` se serve. */
+export function beastFormProblem(creature: Creature, limit: BeastFormLimit | undefined): string | undefined {
+  if (!limit) return 'Ainda não há formas de Fera neste nível';
+  if (creature.type !== 'beast') return `${creature.name} não é uma Fera`;
+  if (creature.cr > limit.maxCr) return `${creature.name} tem Nível de Desafio acima de ${crLabel(limit.maxCr)}`;
+  if (!limit.fly && creature.speed.fly !== undefined) return `${creature.name} tem deslocamento de voo`;
+  return undefined;
+}
+
+/** "1/4", "1/2", "1". */
+export function crLabel(cr: number): string {
+  if (cr === 0.125) return '1/8';
+  if (cr === 0.25) return '1/4';
+  if (cr === 0.5) return '1/2';
+  return String(cr);
+}
+
+/**
+ * A forma ativa no cálculo da ficha. `keepMental`: INT, SAB e CAR ficam os do
+ * personagem (Wild Shape, Shapechange, Animal Shapes); sem isso, vêm do bloco
+ * (Polymorph). `keepItems`: os itens equipados continuam valendo; sem isso,
+ * fundem-se à forma e não contam.
+ */
+export interface SheetForm {
+  creature: Creature;
+  keepMental: boolean;
+  keepItems: boolean;
+}
+
+/** O que a magia aceita como forma, com o Nível de Desafio máximo já calculado (o nível de quem conjura). */
+export interface ShapeLimit {
+  types?: readonly CreatureType[] | undefined;
+  excludeTypes?: readonly CreatureType[] | undefined;
+  maxSize?: Size | undefined;
+  maxCr: number;
+}
+
+const SIZE_ORDER: readonly Size[] = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
+
+/** Por que a criatura não serve como forma da magia; `undefined` se serve (Shapechange: ND até o nível, nem Construto nem Morto-vivo). */
+export function shapeProblem(limit: ShapeLimit, creature: Creature): string | undefined {
+  if (limit.types && !limit.types.includes(creature.type)) return `${creature.name} não é de um tipo permitido`;
+  if (limit.excludeTypes?.includes(creature.type)) return `${creature.name} é de um tipo excluído`;
+  const size = creature.size[0];
+  if (limit.maxSize && size && SIZE_ORDER.indexOf(size) > SIZE_ORDER.indexOf(limit.maxSize)) return `${creature.name} é grande demais`;
+  if (creature.cr > limit.maxCr) return `${creature.name} tem Nível de Desafio acima de ${crLabel(limit.maxCr)}`;
+  return undefined;
+}
+
+/**
+ * O Wild Shape (nota 0121): a característica, o recurso que ela gasta e a
+ * classe cujo nível dá os PV temporários ao assumir a forma.
+ */
+export const WILD_SHAPE = { featureId: 'wild_shape', resourceId: 'wild_shape', classId: 'druid' } as const;
+
+/** Os PV temporários do Wild Shape: o nível de druida. */
+export function wildShapeTempHp(classes: readonly { classId: string; level: number }[]): number {
+  return classes.find((c) => c.classId === WILD_SHAPE.classId)?.level ?? 0;
+}

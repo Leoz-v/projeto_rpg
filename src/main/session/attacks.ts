@@ -509,12 +509,15 @@ export function makeAttack(
     if (data.riders !== undefined && data.riders.length > 0) throw violation('Só as armas da ficha têm dano extra à escolha');
     if (data.use !== undefined || data.damageType !== undefined || data.mastery !== undefined) throw violation('Só os ataques de personagem dizem de onde vêm, o tipo de dano e a maestria');
     const token = ctx.token(data.attacker.tokenId);
-    if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-    const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+    if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
+    // O personagem em outra forma ataca com o bloco dela (nota 0121).
+    const form = token.characterId !== null ? ctx.current.characters[token.characterId]?.form : undefined;
+    const blockId = form?.monsterId ?? token.monsterId;
+    const creature = blockId !== null ? ctx.deps.creature(blockId) : undefined;
     const actionId = data.attacker.actionId;
     const action = creature?.actions.find((a) => a.id === actionId);
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
-    useOps = spendMonsterUse(ctx, token, action.id);
+    useOps = form ? [] : spendMonsterUse(ctx, token, action.id);
     onHit = action.imposes.length > 0 ? { imposes: action.imposes, actor: token } : undefined;
     // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
     incoming = action.attackKind !== 'melee_or_ranged' ? { kind: action.attackKind, range: action.attackKind } : undefined;

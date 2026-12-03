@@ -10,6 +10,7 @@ import { startAreaPlacement } from '../store/area-placement';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
 import { CastSummon } from './Summons';
+import { CastShape } from './Forms';
 import { ProposalActions } from './SheetRollEntries';
 import { describeEffect } from './effect-forms';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-labels';
@@ -656,6 +657,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
       ))}
       <SpellEffect entry={entry} state={state} viewer={viewer} />
       <CastSummon entry={entry} state={state} viewer={viewer} />
+      <CastShape entry={entry} state={state} viewer={viewer} />
       <details>
         <summary>Texto da magia</summary>
         <p className="spell-text">{entry.description}</p>

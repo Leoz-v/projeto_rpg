@@ -69,6 +69,8 @@ function choiceTitle(choice: PendingChoice): string {
       return options.maxLevel === 0 ? 'Truque conhecido' : 'Magia conhecida';
     case 'option':
       return humanizeId(choice.choiceId);
+    case 'beast_form':
+      return 'Formas de Fera (Wild Shape)';
   }
 }
 

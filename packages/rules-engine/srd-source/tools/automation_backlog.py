@@ -247,7 +247,7 @@ PARTIAL = {
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [
-    "feature:class:cleric/divine_intervention", "feature:class:druid/wild_shape",
+    "feature:class:cleric/divine_intervention",
 ]
 for key in RESOURCE_USES:
     PARTIAL[f"{key}#use"] = ("phase_4", "Usar o recurso (o efeito: ação, rolagem ou escolha) é da resolução de ações; os usos já são contados (efeito `resource`, nota 0052).", None)
@@ -272,7 +272,7 @@ for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m
 spells = load("spells.json")
 spell_ids = {sp["id"] for sp in spells}
 # As magias que invocam (nota 0119) também saem: o Host cria os tokens.
-structured = {sp["id"] for sp in spells if sp.get("resolution") or sp.get("summon")}
+structured = {sp["id"] for sp in spells if sp.get("resolution") or sp.get("summon") or sp.get("shape")}
 for sp in spells:
     if sp["id"] in structured:
         continue

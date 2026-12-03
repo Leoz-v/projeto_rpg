@@ -224,6 +224,9 @@ for n, h in enumerate(starts):
         for o in spell["summon"]["options"]:
             if o["monsterId"] not in MONSTER_IDS:
                 problems.append(f"{name}: invocação de monstro inexistente: {o['monsterId']}")
+    if name in summons.SPELL_FORMS:
+        spell["shape"], quotes = summons.SPELL_FORMS[name]
+        summons.check(name, quotes, description, problems)
     spells.append(spell)
 
 # --- Conferência contra as listas de magias das classes -------------------------

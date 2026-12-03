@@ -152,6 +152,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       ...(over ? { overchannel: over.field } : {}),
       // As criaturas que a magia cria, no círculo usado (nota 0119).
       ...(spell.summon ? { summon: { ...summonView(spell.summon, (id) => ctx.deps.creature(id), castLevel, spell.level), spellId: spell.id } } : {}),
+      // A forma que a magia dá (nota 0121): o ND máximo pelo nível de quem conjura.
+      ...(spell.shape ? { shape: { ...spell.shape, spellId: spell.id, maxCr: typeof spell.shape.maxCr === 'number' ? spell.shape.maxCr : sheet.level } } : {}),
       ...(parts.length > 0
         ? {
             effect: {
