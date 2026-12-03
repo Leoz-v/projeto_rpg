@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSummonPicks, sortWithFollowers, summonChoices } from '../../src/engine';
+import { checkSummonPicks, limbSevered, severedLimbOf, smallerSize, sortWithFollowers, splitHalves, splitTriggered, summonChoices } from '../../src/engine';
 import { SummonSchema } from '../../src/schemas';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
@@ -122,5 +122,31 @@ describe('initiative with followers (note 0119)', () => {
   it('a follower whose leader left goes by its own initiative; a cycle still enters', () => {
     expect(sortWithFollowers([{ tokenId: 'a', initiative: 5, modifier: 0, follows: 'gone' }, { tokenId: 'b', initiative: 10, modifier: 0 }]).map((c) => c.tokenId)).toEqual(['b', 'a']);
     expect(sortWithFollowers([{ tokenId: 'a', initiative: 5, modifier: 0, follows: 'b' }, { tokenId: 'b', initiative: 10, modifier: 0, follows: 'a' }]).map((c) => c.tokenId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('monsters that create creatures (note 0120)', () => {
+  const split = { sizes: ['large' as const, 'medium' as const], minHp: 10, damageTypes: ['lightning' as const, 'slashing' as const] };
+
+  it('Split: the type even when zeroed, or becoming Bloodied; 10+ HP and Large or Medium', () => {
+    expect(splitTriggered(split, 'large', { max: 68, damage: 0 }, { max: 68, damage: 0 }, [{ type: 'slashing', amount: 0 }])).toBe(true);
+    expect(splitTriggered(split, 'large', { max: 68, damage: 0 }, { max: 68, damage: 40 }, [{ type: 'fire', amount: 40 }])).toBe(true);
+    expect(splitTriggered(split, 'large', { max: 68, damage: 40 }, { max: 68, damage: 45 }, [{ type: 'fire', amount: 5 }])).toBe(false);
+    expect(splitTriggered(split, 'small', { max: 68, damage: 0 }, { max: 68, damage: 0 }, [{ type: 'slashing', amount: 0 }])).toBe(false);
+    expect(splitTriggered(split, 'medium', { max: 68, damage: 50 }, { max: 68, damage: 60 }, [{ type: 'lightning', amount: 10 }])).toBe(false);
+    expect(splitHalves('large', { max: 68, damage: 1 })).toEqual({ size: 'medium', hp: 33 });
+    expect(splitHalves('tiny', { max: 10, damage: 0 })).toBeUndefined();
+    expect(smallerSize('huge')).toBe('large');
+  });
+
+  it('Loathsome Limbs: Bloodied with 15+ of the type in the turn', () => {
+    const traits = compendium.creatures.find((c) => c.id === 'troll')?.traits.map((t) => ({ name: t.name, effects: t.effects })) ?? [];
+    const limb = severedLimbOf(traits);
+    expect(limb).toMatchObject({ name: 'Loathsome Limbs', monsterId: 'troll_limb', damageType: 'slashing', min: 15 });
+    if (!limb) return;
+    expect(limbSevered(limb, { max: 94, damage: 50 }, { slashing: 15 })).toBe(true);
+    expect(limbSevered(limb, { max: 94, damage: 50 }, { slashing: 14, fire: 30 })).toBe(false);
+    expect(limbSevered(limb, { max: 94, damage: 40 }, { slashing: 40 })).toBe(false);
+    expect(limbSevered(limb, { max: 94, damage: 94 }, { slashing: 40 })).toBe(false);
   });
 });

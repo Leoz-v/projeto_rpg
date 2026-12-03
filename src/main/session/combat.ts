@@ -136,6 +136,12 @@ export function setInitiative(ctx: SessionContext, tokenId: string, initiative: 
   return [ctx.replaceCombat({ ...combat, turn: order.turn, combatants: order.combatants })];
 }
 
+const withoutTurnDamage = (combat: Combat): Combat => {
+  const rest = { ...combat };
+  delete rest.turnDamage;
+  return rest;
+};
+
 export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): PatchOp[] {
   const combat = ctx.combat();
   if (role !== 'gm') {
@@ -160,7 +166,8 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
     ...expired.ops,
     ...endOps,
     ...(started !== undefined ? turnStart(ctx, playerId, endOps.length > 0 ? applyPatch(after, endOps) : after, started) : []),
-    ctx.replaceCombat({ ...combat, round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
+    // O dano por tipo do turno zera (Loathsome Limbs; nota 0120).
+    ctx.replaceCombat({ ...withoutTurnDamage(combat), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];
 }
 

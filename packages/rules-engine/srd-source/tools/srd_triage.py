@@ -33,11 +33,7 @@ GROUPS = [
     ("features", "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida).", [
     ]),
     # --- Invocações e formas ----------------------------------------------------------------------
-    ("summons", "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém).", [
-        "monster_action:animate_trees", "monster_action:create_specter", "monster_action:split",
-        "monster_trait:loathsome_limbs",
-        # Os itens, o Wild Companion e as magias que criam criaturas de blocos do compêndio saíram com a nota 0119.
-    ]),
+    # Criar criaturas a partir de blocos do compêndio: os itens, o Wild Companion e as magias saíram com a nota 0119; os monstros, com a 0120.
     ("summons", "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco.", [
         "feature:class:druid/wild_shape#use", "monster_action:shape_shift",
         "monster_trait:incubus_form", "monster_trait:succubus_form", "monster_trait:misty_escape",

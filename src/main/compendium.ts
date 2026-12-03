@@ -1,4 +1,4 @@
-import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, scrollSpells } from 'rules-engine';
+import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
 
 /**
@@ -104,6 +104,10 @@ export function monsterActions(creatures: readonly Creature[], monsterId: string
             .filter((x) => x !== '')
             .join(', ');
       return [{ kind: 'act', id: a.id, name: a.name, target: a.swallow ? 'other' : (a.boost?.target ?? 'self'), summary, ...(a.limit ? { limit: a.limit } : {}) }];
+    }
+    // As que criam criaturas (nota 0120).
+    if (a.kind === 'text' && a.summon) {
+      return [{ kind: 'summon', id: a.id, name: a.name, offer: summonView(a.summon, (id) => creatures.find((c) => c.id === id)), ...(a.limit ? { limit: a.limit } : {}) }];
     }
     return [];
   });

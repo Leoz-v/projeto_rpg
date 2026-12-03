@@ -39,6 +39,12 @@ export const SummonSchema = z
     unique: z.literal(true).optional(),
     /** Duração para a mesa acompanhar ("1 hora"); o mestre ou o dono encerra. */
     duration: TextSchema.optional(),
+    /** Sai quando quem invocou morre ou sai da mesa (as árvores do Treant; nota 0120). */
+    withSummoner: z.literal(true).optional(),
+    /** No máximo tantas desta fonte de quem invocou ao mesmo tempo (os sete Specters do Wraith; nota 0120). */
+    maxActive: z.int().min(1).max(20).optional(),
+    /** Ressalva do bloco (a árvore do Treant: INT e CAR 1, não fala, sem a ação). */
+    note: TextSchema.optional(),
   })
   .superRefine((s, ctx) => {
     if (new Set(s.options.map((o) => o.monsterId)).size !== s.options.length) ctx.addIssue({ code: 'custom', path: ['options'], message: 'criatura repetida' });

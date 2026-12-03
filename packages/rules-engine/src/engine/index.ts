@@ -168,3 +168,4 @@ export {
   transmuteParts,
 } from './metamagic';
 export { checkSummonPicks, itemSummon, type SummonChoice, summonChoices, summonView, type SummonView } from './summons';
+export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDamage, splitHalves, splitTriggered } from './monster-summons';

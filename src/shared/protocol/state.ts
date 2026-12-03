@@ -159,6 +159,9 @@ export const SummonOfferSchema = z.strictObject({
   concentration: z.literal(true).optional(),
   unique: z.literal(true).optional(),
   duration: LabelSchema.optional(),
+  withSummoner: z.literal(true).optional(),
+  maxActive: z.int().min(1).max(MAX_SUMMONED).optional(),
+  note: z.string().min(1).max(300).optional(),
 });
 export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 
@@ -788,6 +791,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     proposed: z.int().nonnegative().optional(),
     /** Caiu a 0 PV, dano massivo. */
     notes: LogList,
+    /** O dano disparou o Split do monstro (nota 0120): a Reação que o mestre pode usar. */
+    split: z.strictObject({ actionId: IdSchema, name: LabelSchema }).optional(),
   }),
   /**
    * Reação ao sofrer dano usada numa proposta (`damage.react`, nota 0088): o
@@ -872,7 +877,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     name: NameSchema,
     sourceName: LabelSchema,
-    reason: z.enum(['dismissed', 'zero_hp', 'concentration', 'replaced']),
+    reason: z.enum(['dismissed', 'zero_hp', 'concentration', 'replaced', 'summoner_gone']),
   }),
   z.strictObject({
     kind: z.literal('metamagic_roll'),
@@ -1028,6 +1033,8 @@ export const TokenSummonSchema = z.strictObject({
   concentration: z.strictObject({ spellId: z.string().min(1).max(64) }).optional(),
   vanish: z.literal(true).optional(),
   duration: LabelSchema.optional(),
+  /** Sai quando quem invocou morre ou sai da mesa (as árvores do Treant; nota 0120). */
+  withSummoner: z.literal(true).optional(),
 });
 export type TokenSummon = z.infer<typeof TokenSummonSchema>;
 
@@ -1290,6 +1297,8 @@ export const CombatSchema = z
     turnAttacks: z
       .strictObject({ characterId: UuidSchema, round: z.int().min(1), turnTokenId: UuidSchema, attacks: z.int().min(0).max(50), actions: z.int().min(1).max(10), light: z.boolean() })
       .optional(),
+    /** O dano por tipo que os monstros com membros decepáveis sofreram no turno em andamento (Loathsome Limbs; nota 0120). */
+    turnDamage: z.array(z.strictObject({ tokenId: UuidSchema, damageType: DamageTypeSchema, amount: z.int().min(1) })).max(200).optional(),
     /** Quem já usou a Reação: um personagem (nota 0088) ou um monstro (`tokenId`, nota 0095); volta no início do próprio turno. */
     usedReactions: z
       .array(
