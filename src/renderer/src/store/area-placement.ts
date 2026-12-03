@@ -13,6 +13,11 @@ export interface AreaPlacementRequest {
   /** De quem parte (o Cone, a Linha, a Emanação). */
   fromTokenId?: string | undefined;
   source?: AreaTemplate['source'];
+  /**
+   * O clique vai para quem pediu, no lugar do `template.place` (a criatura
+   * invocada, com o espaço dela como Cubo; nota 0119). Quem pediu encerra.
+   */
+  place?: ((at: { x: number; y: number }) => void) | undefined;
 }
 
 let current: AreaPlacementRequest | null = null;

@@ -5,20 +5,61 @@ texto de apoio aparecem na descrição, que a magia existe e que o custo cabe na
 """
 
 
-def s(spell, charges, level=None, upto=None, note=None, text=None):
-    """Magia do item: custo, círculo fixo, custo máximo (cada carga a mais, um círculo acima) e ressalva."""
+def s(spell, charges, level=None, upto=None, note=None, text=None, free=False):
+    """Magia do item: custo, círculo fixo, custo máximo (cada carga a mais, um círculo acima), sem Concentração (`free`) e ressalva."""
     e = {"spellId": spell, "charges": charges}
     if level:
         e["level"] = level
     if upto:
         e["maxCharges"] = upto
+    if free:
+        e["noConcentration"] = True
     if note:
         e["note"] = note
     return e, text
 
 
-# id -> (CD fixa ou None, carregado em vez de equipado, magias com o texto da tabela).
+BEAD = "só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
+
+# id -> (CD fixa ou None, carregado em vez de equipado, magias com o texto da tabela[, bônus de ataque fixo]).
 CASTING = {
+    # Os itens que conjuram (nota 0115).
+    "boots_of_levitation": (None, False, [s("levitate", 0, note="Só em você", text="you can cast Levitate on yourself")]),
+    "cape_of_the_mountebank": (None, False, [s("dimension_door", 1, note="Deixa uma nuvem de fumaça: o espaço de onde saiu fica Levemente Obscurecido até o fim do seu próximo turno",
+                                               text="you can use it to cast Dimension Door")]),
+    "chime_of_opening": (None, False, [s("knock", 1, note="O som do sino se ouve a 300 ft", text="you can strike the chime to cast Knock")]),
+    "circlet_of_blasting": (None, False, [s("scorching_ray", 1, text="you can cast Scorching Ray with it (+5 to hit)")], 5),
+    "crystal_ball": (17, False, [s("scrying", 0, text="you can cast Scrying (save DC 17) with it")]),
+    "crystal_ball_of_mind_reading": (17, False, [s("scrying", 0, text="you can cast Scrying (save DC 17) with it"),
+                                                 s("detect_thoughts", 0, free=True, note="Em criaturas a até 30 ft do sensor; acaba com o Scrying",
+                                                   text="You don't need to concentrate on this Detect Thoughts spell")]),
+    "crystal_ball_of_telepathy": (17, False, [s("scrying", 0, text="you can cast Scrying (save DC 17) with it"),
+                                              s("suggestion", 1, free=True, note="Pelo sensor, numa criatura a até 30 ft dele; acaba com o Scrying. Telepatia com quem vê a até 30 ft do sensor",
+                                                text="You don't need to concentrate on this Suggestion")]),
+    "crystal_ball_of_true_seeing": (17, False, [s("scrying", 0, note="Visão Verdadeira de 120 ft centrada no sensor",
+                                                  text="you have Truesight with a range of 120 feet centered on the spell's sensor")]),
+    "cube_of_force": (17, False, [s("mage_armor", 1, text="Mage Armor 1"), s("shield", 1, text="Shield 1"), s("tiny_hut", 3, text="Tiny Hut 3"),
+                                  s("private_sanctum", 4, text="Private Sanctum 4"), s("resilient_sphere", 4, text="Resilient Sphere 4"),
+                                  s("wall_of_force", 5, text="Wall of Force 5")]),
+    "eyes_of_charming": (13, False, [s("charm_person", 1, upto=3, text="expend 1 or more charges to cast Charm Person (save DC 13)")]),
+    "hat_of_disguise": (None, False, [s("disguise_self", 0, note="Acaba se o chapéu sair", text="you can cast the Disguise Self spell")]),
+    "helm_of_comprehending_languages": (None, False, [s("comprehend_languages", 0, text="you can cast Comprehend Languages from it")]),
+    "necklace_of_prayer_beads": (None, False, [s("bless", 0, note=f"Bead of Blessing: {BEAD}", text="Bead of Blessing Bless"),
+                                               s("cure_wounds", 0, level=2, note=f"Bead of Curing: {BEAD}", text="Bead of Curing Cure Wounds (level 2 version)"),
+                                               s("greater_restoration", 0, note=f"Bead of Favor: {BEAD}", text="Bead of Favor Greater Restoration"),
+                                               s("shining_smite", 0, note=f"Bead of Smiting: {BEAD}", text="Bead of Smiting Shining Smite"),
+                                               s("guardian_of_faith", 0, note=f"Bead of Summons: {BEAD}", text="Guardian of Faith"),
+                                               s("wind_walk", 0, note=f"Bead of Wind Walking: {BEAD}", text="Wind Walk")]),
+    "potion_of_animal_friendship": (13, False, [s("animal_friendship", 0, level=3, text="cast the level 3 version of the Animal Friendship spell (save DC 13)")]),
+    "potion_of_clairvoyance": (None, False, [s("clairvoyance", 0, free=True, text="the effect of the Clairvoyance spell (no Concentration required)")]),
+    "potion_of_gaseous_form": (None, False, [s("gaseous_form", 0, free=True, note="Dura 1 hora, ou até você encerrar com uma Ação Bônus",
+                                               text="the effect of the Gaseous Form spell for 1 hour (no Concentration required)")]),
+    "potion_of_mind_reading": (13, False, [s("detect_thoughts", 0, free=True, note="Dura 10 minutos",
+                                             text="the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required)")]),
+    "ring_of_jumping": (None, False, [s("jump", 0, note="Só em você", text="you can cast Jump from it, but can target only yourself")]),
+    "ring_of_telekinesis": (None, False, [s("telekinesis", 0, text="you can cast Telekinesis from it")]),
+    "ring_of_water_walking": (None, False, [s("water_walk", 0, note="Só em você", text="you cast Water Walk from it, targeting only yourself")]),
+    "rod_of_resurrection": (None, False, [s("heal", 1, text="Heal (expends 1 charge)"), s("resurrection", 5, text="Resurrection (expends 5 charges)")]),
     "cubic_gate": (None, True, [s("gate", 1, text="you cast Gate"), s("plane_shift", 1, text="you cast Plane Shift")]),
     "dragon_orb": (18, True, [s("cure_wounds", 4, level=9, text="Cure Wounds (level 9 version) 4"), s("daylight", 1, text="Daylight 1"),
                               s("death_ward", 2, text="Death Ward 2"), s("detect_magic", 0, text="Detect Magic 0"),
@@ -90,6 +131,19 @@ LAST_CHARGE = {
                        "wand_of_binding", "wand_of_enemy_detection", "wand_of_fear", "wand_of_fireballs", "wand_of_lightning_bolts",
                        "wand_of_magic_missiles", "wand_of_paralysis", "wand_of_polymorph", "wand_of_web", "wand_of_wonder"],
 }
+# Cargas curadas (notas 0115 a 0117): os usos por amanhecer viram uma carga, e os textos sem "has N charges".
+# id -> (cargas, citação).
+DAWN = {"max": 1, "regain": "daily at dawn", "regainDice": "1"}
+CHARGES = {
+    "cape_of_the_mountebank": (DAWN, "This property can't be used again until the next dawn"),
+    "circlet_of_blasting": (DAWN, "The circlet can't cast this spell again until the next dawn"),
+    "crystal_ball_of_telepathy": (DAWN, "You can't cast Suggestion in this way again until the next dawn"),
+    "iron_bands": (DAWN, "can't be used again until the next dawn"),
+    "pearl_of_power": (DAWN, "Once you use the pearl, it can't be used again until the next dawn"),
+    "periapt_of_health": (DAWN, "Once used, this property can't be used again until the next dawn"),
+    "chime_of_opening": ({"max": 10, "lastCharge": "destroyed"}, "The chime can be used 10 times. After the tenth time, it cracks and becomes useless"),
+    "cube_of_force": ({"max": 10, "regain": "1d6 daily at dawn", "regainDice": "1d6"}, "The cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn"),
+}
 # "has 24 charges" é de uma das nove figuras (o bode de viagem), não do item.
 NOT_CHARGES = {"figurine_of_wondrous_power"}
 
@@ -107,7 +161,13 @@ def put(item, spell_ids, problems):
     # As contas do Necklace of Fireballs são as cargas (nota 0102): até 9 (1d6 + 3), sem recuperar.
     if item["id"] in BEADS:
         charges = item["charges"] = {"max": BEADS[item["id"]]}
-    if charges:
+    if item["id"] in CHARGES:
+        curated, quote = CHARGES[item["id"]]
+        charges = item["charges"] = dict(curated)
+        if quote not in flat:
+            problems.append(f"{item['name']}: cargas curadas sem o texto de apoio")
+    # As cargas curadas já vêm completas; as lidas do texto ganham os dados e a última carga.
+    if charges and item["id"] not in CHARGES:
         m = re.match(r"(\d+d\d+(?: \+ \d+)?|\d+|all) daily at dawn$", charges.get("regain", ""))
         if m:
             # "Regains all expended charges": todas, o máximo.
@@ -123,7 +183,7 @@ def put(item, spell_ids, problems):
         elif "last charge, roll 1d20" in flat:
             problems.append(f"{item['name']}: última carga sem curadoria")
     if item["id"] in CASTING:
-        dc, carried, spells = CASTING[item["id"]]
+        dc, carried, spells, *attack = CASTING[item["id"]]
         if dc and f"save DC {dc}" not in flat and f"save DC of {dc}" not in flat:
             problems.append(f"{item['name']}: CD {dc} sem o texto de apoio")
         for e, text in spells:
@@ -133,4 +193,6 @@ def put(item, spell_ids, problems):
                 problems.append(f"{item['name']}: magia sem o texto de apoio '{text}'")
             if (not charges and e["charges"] > 0) or (charges and e.get("maxCharges", e["charges"]) > charges["max"]):
                 problems.append(f"{item['name']}: custo de {e['spellId']} maior que as cargas")
-        item["casting"] = {**({"saveDc": dc} if dc else {}), **({"carried": True} if carried else {}), "spells": [e for e, _ in spells]}
+        if attack and f"+{attack[0]} to hit" not in flat:
+            problems.append(f"{item['name']}: bônus de ataque {attack[0]} sem o texto de apoio")
+        item["casting"] = {**({"saveDc": dc} if dc else {}), **({"attackBonus": attack[0]} if attack else {}), **({"carried": True} if carried else {}), "spells": [e for e, _ in spells]}

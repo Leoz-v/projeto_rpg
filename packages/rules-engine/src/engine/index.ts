@@ -72,7 +72,7 @@ export {
   TOPPLE_DC_BASE,
   toppleDc,
 } from './mastery';
-export { expiresAt, type InitiativeOrder, nextTurn, nextTurnRound, previousTurn, sortByInitiative, type TurnEdge, type TurnExpiry, type TurnPosition, turnAfterRemoval } from './combat';
+export { expiresAt, type FollowerOrder, type InitiativeOrder, nextTurn, nextTurnRound, previousTurn, sortByInitiative, sortWithFollowers, type TurnEdge, type TurnExpiry, type TurnPosition, turnAfterRemoval } from './combat';
 export {
   type AttackedConditionEffects,
   attackedConditions,
@@ -167,3 +167,4 @@ export {
   TRANSMUTABLE_DAMAGE,
   transmuteParts,
 } from './metamagic';
+export { checkSummonPicks, itemSummon, type SummonChoice, summonChoices, summonView, type SummonView } from './summons';

@@ -57,9 +57,9 @@ function featuresWithoutEffects(): Map<string, boolean> {
 const features = featuresWithoutEffects();
 const magic = srd.items.filter((i) => i.kind === 'magic_item');
 const itemKeys = new Set(
-  magic.filter((i) => i.effects.length === 0 && !i.use && !i.casting && i.variants.every((v) => v.effects.length === 0 && !v.use && !v.scroll)).map((i) => `item:${i.id}`),
+  magic.filter((i) => i.effects.length === 0 && !i.use && !i.casting && !i.summon && i.variants.every((v) => v.effects.length === 0 && !v.use && !v.scroll && !v.summon)).map((i) => `item:${i.id}`),
 );
-const variantKeys = new Set(magic.flatMap((i) => i.variants.filter((v) => v.effects.length === 0 && !v.use && !v.scroll).map((v) => `item:${i.id}/${v.id}`)));
+const variantKeys = new Set(magic.flatMap((i) => i.variants.filter((v) => v.effects.length === 0 && !v.use && !v.scroll && !v.summon).map((v) => `item:${i.id}/${v.id}`)));
 const traitKeys = new Set(
   srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length === 0).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
 );
@@ -75,8 +75,8 @@ const reactions = new Set(
 );
 
 /** Magias sem resolução estruturada (nota 0054) e as que já têm. */
-const spellKeys = new Set(srd.spells.filter((s) => s.resolution.length === 0).map((s) => `spell:${s.id}`));
-const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 0).map((s) => `spell:${s.id}`));
+const spellKeys = new Set(srd.spells.filter((s) => s.resolution.length === 0 && !s.summon).map((s) => `spell:${s.id}`));
+const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 0 || s.summon).map((s) => `spell:${s.id}`));
 
 describe('automation backlog (Fase 1.5)', () => {
   it('classifies every feature, magic item, monster trait, text action and spell without effects', () => {

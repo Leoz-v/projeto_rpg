@@ -17,6 +17,34 @@ export function sortByInitiative<T extends InitiativeOrder>(combatants: readonly
   return [...combatants].sort((a, b) => b.initiative - a.initiative || b.modifier - a.modifier);
 }
 
+export interface FollowerOrder extends InitiativeOrder {
+  tokenId: string;
+  /** Age logo depois deste combatente, na mesma iniciativa (a criatura invocada; nota 0119). */
+  follows?: string | undefined;
+}
+
+/**
+ * A ordem com quem age depois de outro (nota 0119): os demais pela
+ * iniciativa e, logo depois de cada um, quem o segue, na ordem de entrada.
+ * Quem segue alguém que não está no combate entra pela própria iniciativa.
+ */
+export function sortWithFollowers<T extends FollowerOrder>(combatants: readonly T[]): T[] {
+  const present = new Set(combatants.map((c) => c.tokenId));
+  const leads = sortByInitiative(combatants.filter((c) => c.follows === undefined || c.follows === c.tokenId || !present.has(c.follows)));
+  const out: T[] = [];
+  const placed = new Set<string>();
+  const place = (c: T): void => {
+    if (placed.has(c.tokenId)) return;
+    placed.add(c.tokenId);
+    out.push(c);
+    for (const f of combatants) if (f.follows === c.tokenId) place(f);
+  };
+  for (const c of leads) place(c);
+  // Um ciclo (A segue B, B segue A) não tem por onde entrar: vai no fim, pela iniciativa.
+  for (const c of sortByInitiative(combatants)) place(c);
+  return out;
+}
+
 export interface TurnPosition {
   round: number;
   /** Índice do combatente da vez. */

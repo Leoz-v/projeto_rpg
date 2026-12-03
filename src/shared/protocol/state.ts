@@ -1,6 +1,6 @@
 import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
@@ -144,6 +144,23 @@ const d20Fields = {
   notes: LogList,
   reminders: LogList,
 };
+
+/**
+ * Invocação oferecida por uma magia conjurada ou por um item (nota 0119): as
+ * criaturas com nome, tamanho e quantas cabem no círculo usado, como o motor
+ * calcula (`SummonView`). `random`: o Host sorteia a criatura.
+ */
+export const SummonOfferSchema = z.strictObject({
+  options: z.array(z.strictObject({ monsterId: IdSchema, name: NameSchema, size: SizeSchema, count: z.int().min(1).max(MAX_SUMMONED) })).min(1).max(40),
+  random: z.literal(true).optional(),
+  range: z.int().min(5).max(1000),
+  initiative: z.enum(['after', 'own']),
+  vanish: z.literal(true).optional(),
+  concentration: z.literal(true).optional(),
+  unique: z.literal(true).optional(),
+  duration: LabelSchema.optional(),
+});
+export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 
 /** Maestrias com ação de seguimento (`mastery.use`, nota 0038). */
 export const MasteryActionSchema = z.enum(['cleave', 'graze', 'topple']);
@@ -540,6 +557,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
         area: AreaSchema.optional(),
       })
       .optional(),
+    /** As criaturas que a magia cria (nota 0119), no círculo usado; a entrada `summoned` com `entryOf` diz que já foram postas. */
+    summon: SummonOfferSchema.extend({ spellId: IdSchema }).optional(),
   }),
   /** Item consumível usado (nota 0074), com o texto para a mesa ler. O que ele faz vai nas entradas seguintes (`spellOf` aponta para esta). */
   z.strictObject({
@@ -834,6 +853,27 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
    * (`result`: o projétil, num `spell_damage`) e, por alvo com proposta, o
    * dano antes e depois das defesas.
    */
+  /** Criaturas invocadas (nota 0119): os tokens postos no mapa, de quem e de onde. */
+  z.strictObject({
+    kind: z.literal('summoned'),
+    ...entryBase,
+    /** O `spell_cast` da magia que invocou. */
+    entryOf: UuidSchema.optional(),
+    characterId: UuidSchema.optional(),
+    tokenId: UuidSchema.optional(),
+    summonerName: NameSchema,
+    sourceName: LabelSchema,
+    creatures: z.array(z.strictObject({ tokenId: UuidSchema, name: NameSchema })).min(1).max(MAX_SUMMONED),
+    notes: LogList,
+  }),
+  /** A criatura invocada saiu da mesa (nota 0119): dispensada, a 0 PV, com a Concentração encerrada ou trocada por outra. */
+  z.strictObject({
+    kind: z.literal('summon_ended'),
+    ...entryBase,
+    name: NameSchema,
+    sourceName: LabelSchema,
+    reason: z.enum(['dismissed', 'zero_hp', 'concentration', 'replaced']),
+  }),
   z.strictObject({
     kind: z.literal('metamagic_roll'),
     ...entryBase,
@@ -976,6 +1016,21 @@ export const MonsterUsesSchema = z.strictObject({
 export type MonsterUses = z.infer<typeof MonsterUsesSchema>;
 export const NO_MONSTER_USES: MonsterUses = { spent: {}, lair: false };
 
+/**
+ * De onde vem a criatura invocada (nota 0119): quem invocou (o personagem ou o
+ * token), o nome e a chave da fonte (a magia ou o item: `unique` troca a
+ * anterior da mesma chave), a Concentração que a mantém e se some a 0 PV.
+ */
+export const TokenSummonSchema = z.strictObject({
+  by: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
+  source: LabelSchema,
+  key: IdSchema,
+  concentration: z.strictObject({ spellId: z.string().min(1).max(64) }).optional(),
+  vanish: z.literal(true).optional(),
+  duration: LabelSchema.optional(),
+});
+export type TokenSummon = z.infer<typeof TokenSummonSchema>;
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   mapId: UuidSchema,
@@ -1011,6 +1066,8 @@ export const TokenSchema = z.strictObject({
   hidden: z.boolean(),
   /** Se o token está marcado como morto (automático a 0 PV em monstros ou override do mestre; nota 0070). */
   dead: z.boolean(),
+  /** Criatura invocada (nota 0119), ou `null`. */
+  summon: TokenSummonSchema.nullable().default(null),
 });
 export type Token = z.infer<typeof TokenSchema>;
 
@@ -1186,6 +1243,8 @@ export const CombatantSchema = z.strictObject({
   initiative: InitiativeSchema.nullable(),
   /** Desempate: o modificador da iniciativa (`null` como a iniciativa). */
   modifier: z.int().nullable(),
+  /** Age logo depois deste combatente, na mesma iniciativa (a criatura invocada; nota 0119). */
+  follows: UuidSchema.optional(),
 });
 export type Combatant = z.infer<typeof CombatantSchema>;
 

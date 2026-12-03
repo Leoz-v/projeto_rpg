@@ -27,12 +27,14 @@ from pathlib import Path
 import item_casting
 import item_riders
 import item_use
+import summons
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "src" / "srd" / "data"
 PDF = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parent / "SRD_CC_v5.2.1.pdf")
 used = set()
+summoned = set()
 riders = set()
 problems = []
 
@@ -190,6 +192,10 @@ DRAGONS = [("black", "acid"), ("blue", "lightning"), ("brass", "fire"), ("bronze
            ("gold", "fire"), ("green", "poison"), ("red", "fire"), ("silver", "cold"), ("white", "cold")]
 # Escolha do mestre com efeito fixo por tipo: uma variante por tipo, mesma raridade do item.
 CHOICE_VARIANTS = {
+    # A cor da bolsa e a gema decidem a criatura invocada (nota 0119).
+    "Bag of Tricks": [(c, f"Bag of Tricks ({c.capitalize()})", []) for c in ("gray", "rust", "tan")],
+    "Elemental Gem": [(g, f"Elemental Gem ({n})", []) for g, n in (("blue_sapphire", "Blue Sapphire"), ("emerald", "Emerald"),
+                                                                    ("red_corundum", "Red Corundum"), ("yellow_diamond", "Yellow Diamond"))],
     "Ring of Resistance": [(t, f"Ring of Resistance ({t.capitalize()})", [{"type": "resistance", "damageType": t}]) for t in DAMAGE_TYPES],
     "Armor of Resistance": [(t, f"Armor of Resistance ({t.capitalize()})", [{"type": "resistance", "damageType": t}]) for t in DAMAGE_TYPES],
     "Dragon Scale Mail": [(d, f"Dragon Scale Mail ({d.capitalize()})", [{"type": "resistance", "damageType": t}]) for d, t in DRAGONS],
@@ -203,7 +209,10 @@ CHOICE_VARIANTS = {
 PLUS = {
     "Weapon, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.weapon", "value": n},
                                         {"type": "flat_bonus", "target": "damage.weapon", "value": n}],
-    "Ammunition, +1, +2, or +3": lambda n: [],  # o bônus é do disparo com esta munição (Fase 4)
+    # O bônus vale nos disparos com munição (nota 0116).
+    "Ammunition, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.ranged", "value": n, "when": {"weaponProperty": "ammunition"},
+                                             "note": "Depois de acertar, a munição deixa de ser mágica (gaste uma)"},
+                                            {"type": "flat_bonus", "target": "damage.ranged", "value": n, "when": {"weaponProperty": "ammunition"}}],
     "Armor, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "ac", "value": n}],
     "Shield, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "ac", "value": n}],
     "Wand of the War Mage, +1, +2, or +3": lambda n: [{"type": "flat_bonus", "target": "attack.spell", "value": n}],
@@ -234,6 +243,25 @@ def vs_magic(source):
 
 NOT_DWARF = {"not": {"species": "dwarf"}}
 EFFECTS = {
+    # Na ficha e na defesa (nota 0116).
+    "Adamantine Armor": ([{"type": "crit_immunity"}], "any Critical Hit against you becomes a normal hit"),
+    "Arrow-Catching Shield": ([{"type": "defense_against", "range": "ranged", "ac": 2,
+                                "note": "Reação: tornar-se o alvo de um ataque à distância contra uma criatura a até 5 ft (o mestre troca o alvo)"}],
+                              ["+2 bonus to Armor Class against ranged attack rolls", "you can take a Reaction to become the target of the attack instead"]),
+    "Shield of Missile Attraction": ([{"type": "defense_against", "range": "ranged", "resistance": True, "weaponOnly": True,
+                                       "note": "Maldição: um ataque com arma à distância contra uma criatura a até 10 ft muda para você (o mestre troca o alvo)"}],
+                                     ["Resistance to damage from attacks made with Ranged weapons", "the curse causes you to become the target instead"]),
+    "Periapt of Health": ([{"type": "advantage", "target": "save.all", "when": {"against": {"condition": "poisoned"}}}],
+                          "Advantage on saving throws to avoid or end the Poisoned condition"),
+    "Periapt of Wound Closure": ([{"type": "d20_rule", "target": "death_save", "rule": "minimum_die", "value": 10}, {"type": "hit_die_healing", "double": True}],
+                                 ["change a roll of 9 or lower to a 10", "double the number of Hit Points it restores"]),
+    "Ring of Evasion": ([{"type": "self_inspiration", "id": "ring_of_evasion", "name": "Ring of Evasion", "charges": 1, "use": "succeed", "rolls": ["save"], "ability": "dex",
+                          "note": "Reação"}], "expend 1 charge to succeed on that save instead"),
+    # No ataque e nas reações (nota 0117).
+    "Gloves of Missile Snaring": ([{"type": "damage_reaction", "id": "gloves_of_missile_snaring", "name": "Gloves of Missile Snaring", "trigger": "attack_hit",
+                                    "reduce": {"kind": "roll", "dice": "1d10", "bonus": [{"ability": "dex"}]}, "attackRange": "ranged", "weaponOnly": True,
+                                    "note": "Com uma mão livre; reduzido a 0, você pega a munição ou a arma"}],
+                                  "reduce the damage by 1d10 plus your Dexterity modifier"),
     "Amulet of Health": ([{"type": "set_minimum_score", "ability": "con", "value": 19}], "Your Constitution is 19"),
     "Armor of Invulnerability": ([{"type": "resistance", "damageType": t} for t in ("bludgeoning", "piercing", "slashing")],
                                  "You have Resistance to Bludgeoning, Piercing, and Slashing damage while you wear this armor"),
@@ -505,6 +533,7 @@ for n, h in enumerate(starts):
     used |= item_use.put(item, item_use.MAGIC_USE, problems)
     item_casting.put(item, SPELL_IDS, problems)
     riders |= item_riders.put(item, problems)
+    summoned |= summons.put(item, problems)
     if name == "Spell Scroll":
         for v, (level, (dc, atk)) in zip(item["variants"], enumerate(SCROLL_STATS), strict=True):
             v["scroll"] = {"level": level, "saveDc": dc, "attackBonus": atk}
@@ -518,6 +547,14 @@ for k in list(item_casting.CASTING) + [k for ids in item_casting.LAST_CHARGE.val
 for k in item_riders.RIDERS:
     if k not in riders:
         problems.append(f"dano extra curado sem item: {k}")
+for k in summons.ALL_KEYS - summoned:
+    problems.append(f"invocação curada sem item: {k}")
+monster_ids = {m["id"] for m in json.loads((DATA / "monsters.json").read_text(encoding="utf-8"))}
+for it in items:
+    for holder in [it] + it.get("variants", []):
+        for o in holder.get("summon", {}).get("options", []):
+            if o["monsterId"] not in monster_ids:
+                problems.append(f"{it['name']}: invocação de monstro inexistente: {o['monsterId']}")
 for k in item_use.MAGIC_USE:
     if k not in used:
         problems.append(f"uso curado sem item: {k}")
@@ -534,7 +571,7 @@ for it in items:
         problems.append(f"{it['name']}: descrição curta demais")
 
 ORDER = ["id", "name", "kind", "category", "rarity", "attunement", "activation", "weight", "base", "variants", "charges", "casting", "consumable",
-         "use", "effects", "description"]
+         "use", "summon", "effects", "description"]
 items = [{k: it[k] for k in ORDER if k in it} for it in items]
 with open(DATA / "magic-items.json", "w", encoding="utf-8", newline="\n") as fh:
     json.dump(items, fh, indent=2, ensure_ascii=False)

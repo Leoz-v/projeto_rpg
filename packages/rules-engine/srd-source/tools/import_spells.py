@@ -15,6 +15,8 @@ from pathlib import Path
 
 from spell_resolution import RESOLUTION
 from areas import parse_area
+import summons
+
 
 # O "Cube" e a "Sphere" que são o tamanho de um objeto, de uma ilusão ou de algo criado, ou uma área à escolha
 # (Control Water, Private Sanctum): sem gabarito (nota 0098).
@@ -27,6 +29,9 @@ AREA_COUNT = {"meteor_swarm": 4, "fire_storm": 10}
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = Path(__file__).resolve().parent
+# As Feras de ND 0 para o Find Familiar (nota 0119): o compêndio de monstros vem antes.
+MONSTERS = json.loads((HERE.parent.parent / "src" / "srd" / "data" / "monsters.json").read_text(encoding="utf-8"))
+MONSTER_IDS = {m["id"] for m in MONSTERS}
 PDF = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parent / "SRD_CC_v5.2.1.pdf")
 OUT = sys.argv[2] if len(sys.argv) > 2 else str(HERE.parent.parent / "src" / "srd" / "data" / "spells.json")
 SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"]
@@ -211,6 +216,14 @@ for n, h in enumerate(starts):
         if spell["id"] in AREA_COUNT:
             area["count"] = AREA_COUNT[spell["id"]]
         spell["area"] = area
+    # As criaturas que a magia cria (nota 0119).
+    if name in summons.SPELL_SUMMONS:
+        curated, quotes = summons.SPELL_SUMMONS[name]
+        spell["summon"] = curated if curated is not None else summons.familiar(MONSTERS)
+        summons.check(name, quotes, description, problems)
+        for o in spell["summon"]["options"]:
+            if o["monsterId"] not in MONSTER_IDS:
+                problems.append(f"{name}: invocação de monstro inexistente: {o['monsterId']}")
     spells.append(spell)
 
 # --- Conferência contra as listas de magias das classes -------------------------
@@ -245,6 +258,8 @@ for cls, (first, last) in LIST_PAGES.items():
             continue
         problems.append(f"{cls}: '{nm}' está na lista mas não declara a classe")
 
+for nm in sorted(set(summons.SPELL_SUMMONS) - {s["name"] for s in spells}):
+    problems.append(f"invocação curada para magia inexistente: {nm}")
 for nm in sorted(set(RESOLUTION) - {s["name"] for s in spells}):
     problems.append(f"resolução curada para magia inexistente: {nm}")
 

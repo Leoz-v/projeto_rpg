@@ -13,17 +13,18 @@ import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision } from './fog';
 import { removeTokenEffect } from './spell-effects';
 import { endTokenConcentration } from './monster-concentration';
-import { dropPendingSaves, resolvePendingSave } from './legendary';
-import { discardInspiration, dropInspirationWaits, resolveInspirationSave, resolvePendingAttack, useInspiration } from './inspiration';
+import { resolvePendingSave } from './legendary';
+import { discardInspiration, resolveInspirationSave, resolvePendingAttack, useInspiration } from './inspiration';
 import { multiattackStep, requireMultiattack } from './multiattack';
 import { changeMonsterUse, restMonster, setMonsterLair } from './monsters';
-import { createMap, createToken, moveToken, roll, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
+import { dismissSummon, endedSummons, placeSummons } from './summons';
+import { createMap, createToken, moveToken, removeToken, roll, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
 import { readScroll } from './scrolls';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
-import { addLight, configureLighting, removeLight, removeTokenLights, setMapPropLight, toggleLight, updateLight } from './lights';
+import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
 import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
@@ -171,7 +172,8 @@ export class HostSession extends SessionContext {
     const before = this.current;
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
-    const ops = concealEntries([...raw, ...endedFeatures(this, this.gm.playerId, next)], before.tokens);
+    // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => endedSummons(this, this.gm.playerId)]), before.tokens);
     this.current = applyPatch(this.current, ops);
     this.previous = before;
     const baseRev = this.revision;
@@ -201,11 +203,11 @@ export class HostSession extends SessionContext {
         return [{ op: 'replace', path: '/activeMapId', value: intent.data.mapId }];
       case 'token.create':
         this.requireGm(role);
-        return createToken(this, intent.data);
+        return createToken(this, intent.data).ops;
       case 'token.remove':
         this.requireGm(role);
         // O que a Concentração do monstro mantinha sai com ele (nota 0068).
-        return [...endTokenConcentration(this, playerId, this.token(intent.data.tokenId), 'ended'), ...dropPendingSaves(this, intent.data.tokenId), ...dropInspirationWaits(this, { tokenId: intent.data.tokenId }), { op: 'remove', path: toPointer('tokens', intent.data.tokenId) }, ...leaveCombat(this, playerId, intent.data.tokenId), ...removeTokenLights(this, intent.data.tokenId)];
+        return removeToken(this, playerId, this.token(intent.data.tokenId));
       case 'character.create':
         return createCharacter(this, playerId, role, intent.data);
       case 'character.update':
@@ -464,6 +466,10 @@ export class HostSession extends SessionContext {
         return toggleLight(this, playerId, role, intent.data);
       case 'light.remove':
         return removeLight(this, playerId, role, intent.data);
+      case 'summon.place':
+        return placeSummons(this, playerId, role, intent.data);
+      case 'summon.dismiss':
+        return dismissSummon(this, playerId, role, intent.data);
       case 'map_prop_light.set':
         return setMapPropLight(this, playerId, role, intent.data);
     }

@@ -18,12 +18,12 @@
         "plate_armor"
       ]
     },
-    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit.",
     "effects": [
       {
         "type": "crit_immunity"
       }
-    ]
+    ],
+    "description": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any Critical Hit against you becomes a normal hit."
   },
   {
     "id": "ammunition_plus",
@@ -503,7 +503,6 @@
         "shield"
       ]
     },
-    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead.",
     "effects": [
       {
         "type": "defense_against",
@@ -511,7 +510,8 @@
         "ac": 2,
         "note": "Reação: tornar-se o alvo de um ataque à distância contra uma criatura a até 5 ft (o mestre troca o alvo)"
       }
-    ]
+    ],
+    "description": "You gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead."
   },
   {
     "id": "bag_of_beans",
@@ -542,7 +542,154 @@
     "name": "Bag of Tricks",
     "kind": "magic_item",
     "category": "wondrous",
-    "rarity": "uncommon",
+    "variants": [
+      {
+        "id": "gray",
+        "name": "Bag of Tricks (Gray)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "weasel",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_rat",
+              "count": 1
+            },
+            {
+              "monsterId": "badger",
+              "count": 1
+            },
+            {
+              "monsterId": "boar",
+              "count": 1
+            },
+            {
+              "monsterId": "panther",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_badger",
+              "count": 1
+            },
+            {
+              "monsterId": "dire_wolf",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_elk",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      },
+      {
+        "id": "rust",
+        "name": "Bag of Tricks (Rust)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "rat",
+              "count": 1
+            },
+            {
+              "monsterId": "owl",
+              "count": 1
+            },
+            {
+              "monsterId": "mastiff",
+              "count": 1
+            },
+            {
+              "monsterId": "goat",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_goat",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_boar",
+              "count": 1
+            },
+            {
+              "monsterId": "lion",
+              "count": 1
+            },
+            {
+              "monsterId": "brown_bear",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      },
+      {
+        "id": "tan",
+        "name": "Bag of Tricks (Tan)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "jackal",
+              "count": 1
+            },
+            {
+              "monsterId": "ape",
+              "count": 1
+            },
+            {
+              "monsterId": "baboon",
+              "count": 1
+            },
+            {
+              "monsterId": "axe_beak",
+              "count": 1
+            },
+            {
+              "monsterId": "black_bear",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_weasel",
+              "count": 1
+            },
+            {
+              "monsterId": "giant_hyena",
+              "count": 1
+            },
+            {
+              "monsterId": "tiger",
+              "count": 1
+            }
+          ],
+          "random": true,
+          "range": 20,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até o próximo amanhecer"
+        }
+      }
+    ],
+    "charges": {
+      "max": 3,
+      "regain": "all at dawn",
+      "regainDice": "3"
+    },
     "description": "This bag made from gray, rust, or tan cloth appears empty. Reaching inside the bag, however, reveals the presence of a small, fuzzy object.\nYou can take a Magic action to pull the fuzzy object from the bag and throw it up to 20 feet. When the object lands, it transforms into a creature you determine by rolling on the table that corresponds to the bag's color. See \"Monsters\" for the creature's stat block. The creature vanishes at the next dawn or when it is reduced to 0 Hit Points.\nThe creature is Friendly to you and your allies, and it acts immediately after you on your Initiative count. You can take a Bonus Action to command how the creature moves and what action it takes on its next turn, such as attacking an enemy. In the absence of such orders, the creature acts in a fashion appropriate to its nature.\nOnce three fuzzy objects have been pulled from the bag, the bag can't be used again until the next dawn.\nGray Bag of Tricks 1d8 Creature 1d8 Creature 1 Weasel 5 Panther 2 Giant Rat 6 Giant Badger 3 Badger 7 Dire Wolf 4 Boar 8 Giant Elk Rust Bag of Tricks 1d8 Creature 1d8 Creature 1 Rat 5 Giant Goat 2 Owl 6 Giant Boar 3 Mastiff 7 Lion 4 Goat 8 Brown Bear Tan Bag of Tricks 1d8 Creature 1d8 Creature 1 Jackal 5 Black Bear 2 Ape 6 Giant Weasel 3 Baboon 7 Giant Hyena 4 Axe Beak 8 Tiger"
   },
   {
@@ -774,7 +921,6 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While you wear these boots, you can cast Levitate on yourself.",
     "casting": {
       "spells": [
         {
@@ -783,7 +929,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While you wear these boots, you can cast Levitate on yourself."
   },
   {
     "id": "boots_of_speed",
@@ -834,6 +981,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "water_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While this bowl is filled with water and you are within 5 feet of it, you can take a Magic action to summon a Water Elemental. The elemental appears in an unoccupied space as close to the bowl as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The bowl can't be used this way again until the next dawn.\nThe bowl is about 1 foot in diameter and half as deep. It holds about 3 gallons."
   },
   {
@@ -906,6 +1070,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "fire_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While you are within 5 feet of this brazier, you can take a Magic action to summon a Fire Elemental.\nThe elemental appears in an unoccupied space as close to the brazier as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The brazier can't be used this way again until the next dawn."
   },
   {
@@ -950,7 +1131,11 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "spells": [
         {
@@ -960,11 +1145,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "This cape smells faintly of brimstone. While wearing it, you can use it to cast Dimension Door as a Magic action. This property can't be used again until the next dawn.\nWhen you teleport with that spell, you leave behind a cloud of smoke. The space you left is Lightly Obscured by that smoke until the end of your next turn."
   },
   {
     "id": "carpet_of_flying",
@@ -980,6 +1161,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "air_elemental",
+          "count": 1
+        }
+      ],
+      "range": 5,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While gently swinging this censer, you can take a Magic action to summon an Air Elemental. The elemental appears in an unoccupied space as close to the censer as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The censer can't be used this way again until the next dawn."
   },
   {
@@ -988,7 +1186,10 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless.",
+    "charges": {
+      "max": 10,
+      "lastCharge": "destroyed"
+    },
     "casting": {
       "spells": [
         {
@@ -998,10 +1199,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 10,
-      "lastCharge": "destroyed"
-    }
+    "description": "This hollow metal tube measures about 1 foot long and weighs 1 pound. As a Magic action, you can strike the chime to cast Knock. The spell's customary knocking sound is replaced by the clear, ringing tone of the chime, which is audible out to 300 feet.\nThe chime can be used 10 times. After the tenth time, it cracks and becomes useless."
   },
   {
     "id": "circlet_of_blasting",
@@ -1009,7 +1207,11 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "attackBonus": 5,
       "spells": [
@@ -1019,11 +1221,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). The circlet can't cast this spell again until the next dawn."
   },
   {
     "id": "cloak_of_arachnida",
@@ -1085,10 +1283,8 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak.",
     "use": {
       "duration": "1 hora, ou até baixar o capuz ou tirar a capa",
-      "charges": 1,
       "parts": [
         {
           "kind": "condition",
@@ -1096,8 +1292,10 @@
             "invisible"
           ]
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This cloak has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the cloak, you can take a Magic action to pull its hood over your head and expend 1 charge to give yourself the Invisible condition for 1 hour. The effect ends early if you pull the hood down (no action required) or cease wearing the cloak."
   },
   {
     "id": "cloak_of_protection",
@@ -1162,7 +1360,6 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1171,7 +1368,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it."
   },
   {
     "id": "crystal_ball_of_mind_reading",
@@ -1181,7 +1379,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1196,7 +1393,8 @@
           "note": "Em criaturas a até 30 ft do sensor; acaba com o Scrying"
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can cast Detect Thoughts (save DC 17) targeting creatures you can see within 30 feet of the spell's sensor. You don't need to concentrate on this Detect Thoughts spell to maintain it during its duration, but it ends if the Scrying spell ends."
   },
   {
     "id": "crystal_ball_of_telepathy",
@@ -1206,7 +1404,11 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn.",
+    "charges": {
+      "max": 1,
+      "regain": "daily at dawn",
+      "regainDice": "1"
+    },
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1222,11 +1424,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 1,
-      "regain": "daily at dawn",
-      "regainDice": "1"
-    }
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you can communicate telepathically with creatures you can see within 30 feet of the spell's sensor. You can also cast Suggestion (save DC 17) through the sensor on one of those creatures. You don't need to concentrate on this Suggestion to maintain it during its duration, but it ends if Scrying ends. You can't cast Suggestion in this way again until the next dawn."
   },
   {
     "id": "crystal_ball_of_true_seeing",
@@ -1236,7 +1434,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor.",
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1246,7 +1443,8 @@
           "note": "Visão Verdadeira de 120 ft centrada no sensor"
         }
       ]
-    }
+    },
+    "description": "While touching this crystal orb, you can cast Scrying (save DC 17) with it. In addition, you have Truesight with a range of 120 feet centered on the spell's sensor."
   },
   {
     "id": "cube_of_force",
@@ -1256,7 +1454,11 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5",
+    "charges": {
+      "max": 10,
+      "regain": "1d6 daily at dawn",
+      "regainDice": "1d6"
+    },
     "casting": {
       "saveDc": 17,
       "spells": [
@@ -1286,11 +1488,7 @@
         }
       ]
     },
-    "charges": {
-      "max": 10,
-      "regain": "1d6 daily at dawn",
-      "regainDice": "1d6"
-    }
+    "description": "This cube is about an inch across. Each face has a distinct marking on it. You can press one of those faces, expend the number of charges required for it, and thereby cast the spell associated with it (save DC 17), as shown in the Cube of Force Faces table.\nThe cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.\nCube of Force Faces Spell Charge Cost Mage Armor 1 Shield 1 Tiny Hut 3 Private Sanctum 4 Resilient Sphere 4 Wall of Force 5"
   },
   {
     "id": "cubic_gate",
@@ -1779,6 +1977,17 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "efreeti",
+          "count": 1
+        }
+      ],
+      "range": 30,
+      "initiative": "own",
+      "duration": "1 hora (pela tabela)"
+    },
     "description": "When you take a Magic action to remove the stopper of this painted brass bottle, a cloud of thick smoke flows out of it. At the end of your turn, the smoke disappears with a flash of harmless fire, and an Efreeti appears in an unoccupied space within 30 feet of you.\nThe first time the bottle is opened, the GM rolls on the following table to determine what happens. 1d10 Effect 1 The efreeti attacks you. After fighting for 5 rounds, the efreeti disappears, and the bottle loses its magic. 2-9 The efreeti understands your languages and obeys your commands for 1 hour, after which it returns to the bottle, and a new stopper contains it. The stopper can't be removed for 24 hours. The next two times the bottle is opened, the same effect occurs. If the bottle is opened a fourth time, the efreeti escapes and disappears, and the bottle loses its magic. 10 The efreeti understands your languages and can cast Wish once for you. It disappears when it grants the wish or after 1 hour, and the bottle loses its magic."
   },
   {
@@ -1786,7 +1995,81 @@
     "name": "Elemental Gem",
     "kind": "magic_item",
     "category": "wondrous",
-    "rarity": "uncommon",
+    "variants": [
+      {
+        "id": "blue_sapphire",
+        "name": "Elemental Gem (Blue Sapphire)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "air_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "emerald",
+        "name": "Elemental Gem (Emerald)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "water_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "red_corundum",
+        "name": "Elemental Gem (Red Corundum)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "fire_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      },
+      {
+        "id": "yellow_diamond",
+        "name": "Elemental Gem (Yellow Diamond)",
+        "rarity": "uncommon",
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "earth_elemental",
+              "count": 1
+            }
+          ],
+          "range": 5,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "1 hora"
+        }
+      }
+    ],
+    "consumable": true,
     "description": "This gem contains a mote of elemental energy.\nWhen you take a Utilize action to break the gem, an elemental is summoned (see \"Monsters\" for its stat block), and the gem ceases to be magical. The elemental appears in an unoccupied space as close to the broken gem as possible, understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count.\nThe elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The type of gem determines the elemental, as shown in the following table.\nGem Summoned Elemental Blue sapphire Air Elemental Emerald Water Elemental Red corundum Fire Elemental Yellow diamond Earth Elemental"
   },
   {
@@ -1888,7 +2171,6 @@
       "regain": "all daily at dawn",
       "regainDice": "3"
     },
-    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -1898,7 +2180,8 @@
           "maxCharges": 3
         }
       ]
-    }
+    },
+    "description": "These crystal lenses fit over the eyes. They have 3 charges. While wearing them, you can expend 1 or more charges to cast Charm Person (save DC 13). For 1 charge, you cast the level 1 version of the spell. You increase the spell's level by one for each additional charge you expend. The lenses regain all expended charges daily at dawn."
   },
   {
     "id": "eyes_of_minute_seeing",
@@ -1986,7 +2269,19 @@
         "id": "bronze_griffon",
         "name": "Figurine of Wondrous Power (Bronze Griffon)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "griffon",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 6 horas"
+        }
       },
       {
         "id": "ebony_fly",
@@ -1998,43 +2293,130 @@
         "id": "golden_lions",
         "name": "Figurine of Wondrous Power (Golden Lions)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "lion",
+              "count": 2
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 1 hora"
+        }
       },
       {
         "id": "ivory_goats",
         "name": "Figurine of Wondrous Power (Ivory Goats)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "giant_goat",
+              "count": 1
+            },
+            {
+              "monsterId": "riding_horse",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true
+        }
       },
       {
         "id": "marble_elephant",
         "name": "Figurine of Wondrous Power (Marble Elephant)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "elephant",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 24 horas"
+        }
       },
       {
         "id": "obsidian_steed",
         "name": "Figurine of Wondrous Power (Obsidian Steed)",
         "rarity": "very_rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "nightmare",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 24 horas"
+        }
       },
       {
         "id": "onyx_dog",
         "name": "Figurine of Wondrous Power (Onyx Dog)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "mastiff",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 6 horas"
+        }
       },
       {
         "id": "serpentine_owl",
         "name": "Figurine of Wondrous Power (Serpentine Owl)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "giant_owl",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 8 horas"
+        }
       },
       {
         "id": "silver_raven",
         "name": "Figurine of Wondrous Power (Silver Raven)",
         "rarity": "uncommon",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "raven",
+              "count": 1
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "vanish": true,
+          "duration": "Até 12 horas"
+        }
       }
     ],
     "description": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine's description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn't enough space for the creature, the figurine doesn't become a creature.\nThe creature is Friendly to you and your allies.\nIt understands your languages, obeys your commands, and takes its turn immediately after you on your Initiative count. If you issue no commands, the creature defends itself but takes no other actions.\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 Hit Points or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can't be used again until a certain amount of time has passed, as specified in the figurine's description.\nBronze Griffon (Rare). This bronze statuette is of a griffon rampant. It can become a Griffon for up to 6 hours. Once it has been used, it can't be used again until 5 days have passed.\nEbony Fly (Rare). This ebony statuette, carved in the likeness of a horsefly, can become a Giant Fly (see the accompanying stat block) for up to 12 hours and can be ridden as a mount. Once it has been used, it can't be used again until 2 days have passed.\nGiant Fly Large Beast, Unaligned AC 11 Initiative +1 (11)\nHP 19 (3d10 + 3)\nSpeed 30 ft., Fly 60 ft.\nMOD SAVE MOD SAVE MOD SAVE Str 14 +2 +2 Dex 13 +1 +1 Con 13 +1 +1 Int 2 -4 -4 Wis 10 +0 +0 Cha 3 -4 -4 Senses Darkvision 60 ft., Passive Perception 10 Languages None CR 0 (XP 0; PB +2)\nGolden Lions (Rare). These gold statuettes of lions are always created in pairs. You can use one figurine or both simultaneously. Each can become a Lion for up to 1 hour. Once a lion has been used, it can't be used again until 7 days have passed.\nIvory Goats (Rare). These ivory statuettes of goats are always created in sets of three. Each goat looks unique and functions differently from the others. Their properties are as follows:\nGoat of Terror. This figurine can become a Giant Goat for up to 3 hours. The goat can't attack, but you can (harmlessly) remove its horns and use them as weapons. One horn becomes a +1 Lance, and the other becomes a +2 Longsword. Removing a horn requires a Magic action, and the weapons disappear and the horns return when the goat reverts to figurine form. While you ride the goat, any Hostile creature that starts its turn within a 30-foot Emanation originating from the goat must succeed on a DC 15 Wisdom saving throw or have the Frightened condition for 1 minute, until you are no longer riding the goat, or until the goat reverts to figurine form. The Frightened creature repeats the save at the end of each of its turns, ending the effect on itself on a success. Once it succeeds on the save, a creature is immune to this effect for the next 24 hours. Once the figurine has been used, it can't be used again until 15 days have passed.\nGoat of Traveling. This figurine can become a Large goat with the same statistics as a Riding Horse. It has 24 charges, and each hour or portion thereof it spends in goat form costs 1 charge.\nWhile it has charges, you can use it as often as you wish. When it runs out of charges, it reverts to a figurine and can't be used again until 7 days have passed, when it regains all expended charges.\nGoat of Travail. This figurine can become a Giant Goat for up to 3 hours. Once it has been used, it can't be used again until 30 days have passed.\nMarble Elephant (Rare). This marble statuette resembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can't be used again until 7 days have passed.\nObsidian Steed (Very Rare). This polished obsidian horse can become a Nightmare for up to 24 hours. The nightmare fights only to defend itself.\nOnce it has been used, it can't be used again until 5 days have passed.\nThe figurine has a 10 percent chance each time you use it to ignore your orders, including a command to revert to figurine form. If you mount the nightmare while it is ignoring your orders, you and the nightmare are instantly transported to a random location on the plane of Hades, where the nightmare reverts to figurine form.\nOnyx Dog (Rare). This onyx statuette of a dog can become a Mastiff for up to 6 hours. The mastiff has an Intelligence of 8 and can speak Common. It also has Blindsight with a range of 60 feet. Once it has been used, it can't be used again until 7 days have passed.\nSerpentine Owl (Rare). This serpentine statuette of an owl can become a Giant Owl for up to 8 hours.\nThe owl can communicate telepathically with you at any range if you and it are on the same plane of existence. Once it has been used, it can't be used again until 2 days have passed.\nSilver Raven (Uncommon). This silver statuette of a raven can become a Raven for up to 12 hours.\nOnce it has been used, it can't be used again until 2 days have passed. While in raven form, the figurine grants you the ability to cast Animal Messenger on it."
@@ -2217,7 +2599,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand.",
     "effects": [
       {
         "type": "damage_reaction",
@@ -2237,7 +2618,8 @@
         "weaponOnly": true,
         "note": "Com uma mão livre; reduzido a 0, você pega a munição ou a arma"
       }
-    ]
+    ],
+    "description": "If you're hit by an attack roll made with a Ranged or Thrown weapon while wearing these gloves, you can take a Reaction to reduce the damage by 1d10 plus your Dexterity modifier if you have a free hand.\nIf you reduce the damage to 0, you can catch the ammunition or weapon if it is small enough for you to hold in that hand."
   },
   {
     "id": "gloves_of_swimming_and_climbing",
@@ -2342,7 +2724,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed.",
     "casting": {
       "spells": [
         {
@@ -2351,7 +2732,8 @@
           "note": "Acaba se o chapéu sair"
         }
       ]
-    }
+    },
+    "description": "While wearing this hat, you can cast the Disguise Self spell. The spell ends if the hat is removed."
   },
   {
     "id": "hat_of_many_spells",
@@ -2401,7 +2783,6 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "uncommon",
-    "description": "While wearing this helm, you can cast Comprehend Languages from it.",
     "casting": {
       "spells": [
         {
@@ -2409,7 +2790,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While wearing this helm, you can cast Comprehend Languages from it."
   },
   {
     "id": "helm_of_telepathy",
@@ -2543,25 +2925,73 @@
         "id": "silver",
         "name": "Horn of Valhalla (Silver)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 2
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "brass",
         "name": "Horn of Valhalla (Brass)",
         "rarity": "rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 3
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "bronze",
         "name": "Horn of Valhalla (Bronze)",
         "rarity": "very_rare",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 4
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       },
       {
         "id": "iron",
         "name": "Horn of Valhalla (Iron)",
         "rarity": "legendary",
-        "effects": []
+        "effects": [],
+        "summon": {
+          "options": [
+            {
+              "monsterId": "berserker",
+              "count": 5
+            }
+          ],
+          "range": 60,
+          "initiative": "own",
+          "vanish": true,
+          "duration": "1 hora"
+        }
       }
     ],
     "description": "You can take a Magic action to blow this horn. In response, warrior spirits from the plane of Ysgard appear in unoccupied spaces within 60 feet of you.\nEach spirit uses the Berserker stat block and returns to Ysgard after 1 hour or when it drops to 0 Hit Points. The spirits look like living, breathing warriors, and they have Immunity to the Charmed and Frightened conditions. Once you use the horn, it can't be used again until 7 days have passed.\nFour types of Horn of Valhalla are known to exist, each made of a different metal. The horn's type determines how many spirits it summons, as well as the requirement for its use. The GM chooses the horn's type or determines it randomly by rolling on the following table.\nIf you blow the horn without meeting its requirement, the summoned spirits attack you. If you meet the requirement, they are Friendly to you and your allies and follow your commands. 1d100 Horn Type Spirits Requirement 01-40 Silver 2 None 41-75 Brass 3 Proficiency with all Simple weapons 76-90 Bronze 4 Training with all Medium armor 91-00 Iron 5 Proficiency with all Martial weapons"
@@ -2764,14 +3194,12 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "duration": "Até você soltar com uma Ação Bônus (teste de FOR CD 20 para quebrar)",
       "parts": [
         {
@@ -2790,8 +3218,10 @@
           ],
           "maxSize": "huge"
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This rusty iron sphere measures 3 inches in diameter and weighs 1 pound. You can take a Magic action to throw the sphere at a Huge or smaller creature you can see within 60 feet of yourself. As the sphere moves through the air, it opens into a tangle of metal bands.\nMake a ranged attack roll with an attack bonus equal to your Dexterity modifier plus your Proficiency Bonus. On a hit, the target has the Restrained condition until you take a Bonus Action to issue a command that releases it. Doing so or missing with the attack causes the bands to contract and become a sphere once more.\nA creature that can touch the bands, including the one Restrained, can take an action to make a DC 20 Strength (Athletics) check to break the iron bands.\nOn a successful check, the item is destroyed, and the Restrained creature is freed. On a failed check, any further attempts made by that creature automatically fail until 24 hours have elapsed.\nOnce the bands are used, they can't be used again until the next dawn."
   },
   {
     "id": "iron_flask",
@@ -3198,7 +3628,6 @@
       ]
     },
     "activation": "attuned",
-    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk",
     "casting": {
       "spells": [
         {
@@ -3233,7 +3662,8 @@
           "note": "Bead of Wind Walking: só com essa conta; cada conta uma vez por amanhecer (Ação Bônus)"
         }
       ]
-    }
+    },
+    "description": "This necklace has 1d4 + 2 magic beads made from aquamarine, black pearl, or topaz. It also has many nonmagical beads made from stones such as amber, bloodstone, citrine, coral, jade, pearl, or quartz. If a magic bead is removed from the necklace, that bead loses its magic.\nSix types of magic beads exist. The GM decides the type of each bead on the necklace or determines it randomly by rolling on the table below. A necklace can have more than one bead of the same type. To use one, you must be wearing the necklace. Each bead contains a spell that you can cast from it as a Bonus Action (using your spell save DC if a save is necessary). Once a magic bead's spell is cast, that bead can't be used again until the next dawn. 1d20 Bead Spell 1-6 Bead of Blessing Bless 7-12 Bead of Curing Cure Wounds (level 2 version) 13-16 Bead of Favor Greater Restoration 17-18 Bead of Smiting Shining Smite 19 Bead of Summons Guardian of Faith 20 Bead of Wind Walking Wind Walk"
   },
   {
     "id": "nine_lives_stealer",
@@ -3333,7 +3763,6 @@
     "category": "potion",
     "rarity": "very_rare",
     "consumable": true,
-    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards.",
     "use": {
       "parts": [
         {
@@ -3359,7 +3788,8 @@
           }
         }
       ]
-    }
+    },
+    "description": "One vial of this oil can coat one Melee weapon or twenty pieces of ammunition, but only ammunition and Melee weapons that are nonmagical and deal Slashing or Piercing damage are affected. Applying the oil takes 1 minute, after which the oil magically seeps into whatever it coats, turning the coated weapon into a +3 Weapon or the coated ammunition into +3 Ammunition.\nThis clear, gelatinous oil sparkles with tiny, ultrathin silver shards."
   },
   {
     "id": "oil_of_slipperiness",
@@ -3381,21 +3811,21 @@
       "spellcaster": true
     },
     "activation": "attuned",
-    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "parts": [
         {
           "kind": "recover_slot",
           "maxLevel": 3
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "While this pearl is on your person, you can take a Magic action to regain one expended spell slot of level 3 or lower. Once you use the pearl, it can't be used again until the next dawn."
   },
   {
     "id": "periapt_of_health",
@@ -3405,20 +3835,19 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant.",
     "charges": {
       "max": 1,
       "regain": "daily at dawn",
       "regainDice": "1"
     },
     "use": {
-      "charges": 1,
       "parts": [
         {
           "kind": "heal",
           "dice": "2d4+2"
         }
-      ]
+      ],
+      "charges": 1
     },
     "effects": [
       {
@@ -3430,7 +3859,8 @@
           }
         }
       }
-    ]
+    ],
+    "description": "While wearing this pendant, you can take a Magic action to regain 2d4 + 2 Hit Points. Once used, this property can't be used again until the next dawn.\nIn addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant."
   },
   {
     "id": "periapt_of_proof_against_poison",
@@ -3460,7 +3890,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores.",
     "effects": [
       {
         "type": "d20_rule",
@@ -3472,7 +3901,8 @@
         "type": "hit_die_healing",
         "double": true
       }
-    ]
+    ],
+    "description": "While wearing this pendant, you gain the following benefits.\nLife Preservation. Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.\nNatural Healing Boost. Whenever you roll a Hit Point Die to regain Hit Points, double the number of Hit Points it restores."
   },
   {
     "id": "philter_of_love",
@@ -3561,8 +3991,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "uncommon",
-    "consumable": true,
-    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -3572,7 +4000,9 @@
           "level": 3
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you can cast the level 3 version of the Animal Friendship spell (save DC 13).\nAgitating this potion's muddy liquid brings little bits into view: a fish scale, a hummingbird feather, a cat claw, or a squirrel hair."
   },
   {
     "id": "potion_of_clairvoyance",
@@ -3580,8 +4010,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened.",
     "casting": {
       "spells": [
         {
@@ -3590,7 +4018,9 @@
           "noConcentration": true
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Clairvoyance spell (no Concentration required).\nAn eyeball bobs in this potion's yellowish liquid but vanishes when the potion is opened."
   },
   {
     "id": "potion_of_climbing",
@@ -3678,8 +4108,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water.",
     "casting": {
       "spells": [
         {
@@ -3689,7 +4117,9 @@
           "note": "Dura 1 hora, ou até você encerrar com uma Ação Bônus"
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Gaseous Form spell for 1 hour (no Concentration required) or until you end the effect as a Bonus Action.\nThis potion's container seems to hold fog that moves and pours like water."
   },
   {
     "id": "potion_of_giant_strength",
@@ -4048,8 +4478,6 @@
     "kind": "magic_item",
     "category": "potion",
     "rarity": "rare",
-    "consumable": true,
-    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it.",
     "casting": {
       "saveDc": 13,
       "spells": [
@@ -4060,7 +4488,9 @@
           "note": "Dura 10 minutos"
         }
       ]
-    }
+    },
+    "consumable": true,
+    "description": "When you drink this potion, you gain the effect of the Detect Thoughts spell (save DC 13) for 10 minutes (no Concentration required).\nThis potion's dense, purple liquid has an ovoid cloud of pink floating in it."
   },
   {
     "id": "potion_of_poison",
@@ -4345,6 +4775,19 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "djinni",
+          "count": 1
+        }
+      ],
+      "range": 120,
+      "initiative": "own",
+      "vanish": true,
+      "concentration": true,
+      "duration": "Concentração, até 1 hora"
+    },
     "description": "While wearing this ring, you can take a Magic action to summon a particular Djinni from the Elemental Plane of Air. The djinni appears in an unoccupied space you choose within 120 feet of yourself. It remains as long as you maintain Concentration, to a maximum of 1 hour, or until it drops to 0 Hit Points.\nWhile summoned, the djinni is Friendly to you and your allies, and it obeys your commands. If you fail to command it, the djinni defends itself against attackers but takes no other actions.\nAfter the djinni departs, it can't be summoned again for 24 hours, and the ring becomes nonmagical if the djinni dies.\nRings of Djinni Summoning are often created by the djinn they summon and given to mortals as gifts of friendship or tokens of esteem."
   },
   {
@@ -4465,7 +4908,6 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead.",
     "effects": [
       {
         "type": "self_inspiration",
@@ -4479,7 +4921,8 @@
         "ability": "dex",
         "note": "Reação"
       }
-    ]
+    ],
+    "description": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn. When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead."
   },
   {
     "id": "ring_of_feather_falling",
@@ -4509,7 +4952,6 @@
     "rarity": "legendary",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again.",
     "use": {
       "duration": "Até tirar o anel ou ficar visível com uma Ação Bônus",
       "parts": [
@@ -4520,7 +4962,8 @@
           ]
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again."
   },
   {
     "id": "ring_of_jumping",
@@ -4530,7 +4973,6 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so.",
     "casting": {
       "spells": [
         {
@@ -4539,7 +4981,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can cast Jump from it, but can target only yourself when you do so."
   },
   {
     "id": "ring_of_mind_shielding",
@@ -4787,7 +5230,6 @@
     "rarity": "very_rare",
     "attunement": {},
     "activation": "attuned",
-    "description": "While wearing this ring, you can cast Telekinesis from it.",
     "casting": {
       "spells": [
         {
@@ -4795,7 +5237,8 @@
           "charges": 0
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you can cast Telekinesis from it."
   },
   {
     "id": "ring_of_the_ram",
@@ -4810,10 +5253,7 @@
       "regain": "1d3 daily at dawn",
       "regainDice": "1d3"
     },
-    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend.",
     "use": {
-      "charges": 1,
-      "maxCharges": 3,
       "parts": [
         {
           "kind": "attack",
@@ -4828,8 +5268,11 @@
           ],
           "perCharge": true
         }
-      ]
-    }
+      ],
+      "charges": 1,
+      "maxCharges": 3
+    },
+    "description": "This ring has 3 charges and regains 1d3 expended charges daily at dawn. While wearing the ring, you can take a Magic action to expend 1 to 3 charges to make a ranged spell attack against one creature you can see within 60 feet of yourself. The ring produces a spectral ram's head and makes its attack roll with a +7 bonus. On a hit, for each charge you spend, the target takes 2d10 Force damage and is pushed 5 feet away from you.\nAlternatively, you can expend 1 to 3 of the ring's charges as a Magic action to try to break a nonmagical object you can see within 60 feet of yourself that isn't being worn or carried. The ring makes a Strength check with a +5 bonus for each charge you spend."
   },
   {
     "id": "ring_of_three_wishes",
@@ -4862,7 +5305,6 @@
     "kind": "magic_item",
     "category": "ring",
     "rarity": "uncommon",
-    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself.",
     "casting": {
       "spells": [
         {
@@ -4871,7 +5313,8 @@
           "note": "Só em você"
         }
       ]
-    }
+    },
+    "description": "While wearing this ring, you cast Water Walk from it, targeting only yourself."
   },
   {
     "id": "ring_of_x_ray_vision",
@@ -5070,7 +5513,6 @@
       "regainDice": "1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance.",
     "casting": {
       "spells": [
         {
@@ -5082,7 +5524,8 @@
           "charges": 5
         }
       ]
-    }
+    },
+    "description": "The rod has 5 charges. While you hold it, you can cast one of the following spells from it: Heal (expends 1 charge) or Resurrection (expends 5 charges).\nThe rod regains 1 expended charge daily at dawn.\nIf you expend the last charge, roll 1d20. On a 1, the rod disappears in a harmless burst of radiance."
   },
   {
     "id": "rod_of_rulership",
@@ -5134,7 +5577,6 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
-    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed.",
     "use": {
       "duration": "Até soltar a corda (teste de FOR ou DES CD 15 para escapar)",
       "parts": [
@@ -5147,7 +5589,8 @@
           ]
         }
       ]
-    }
+    },
+    "description": "This rope is 30 feet long. While holding one end of the rope, you can take a Magic action to command the other end to dart forward and entangle one creature you can see within 20 feet of yourself. The target must succeed on a DC 15 Dexterity saving throw or have the Restrained condition. You can release the target by letting go of your end of the rope (causing the rope to coil up in the target's space) or by using a Bonus Action to repeat the command (causing the rope to coil up in your hand).\nA target Restrained by the rope can take an action to make its choice of a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check. On a successful check, the target is no longer Restrained by the rope. If you're still holding onto the rope when a target escapes from it, you can take a Reaction to command the rope to coil up in your hand; otherwise, the rope coils up in the target's space.\nThe rope has AC 20, HP 20, and Immunity to Poison and Psychic damage. It regains 1 Hit Point every 5 minutes as long as it has at least 1 Hit Point. If the rope drops to 0 Hit Points, it is destroyed."
   },
   {
     "id": "scarab_of_protection",
@@ -5304,7 +5747,6 @@
         "shield"
       ]
     },
-    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead.",
     "effects": [
       {
         "type": "defense_against",
@@ -5313,7 +5755,8 @@
         "weaponOnly": true,
         "note": "Maldição: um ataque com arma à distância contra uma criatura a até 10 ft muda para você (o mestre troca o alvo)"
       }
-    ]
+    ],
+    "description": "While holding this Shield, you have Resistance to damage from attacks made with Ranged weapons.\nCurse. This Shield is cursed. Attuning to it curses you until you are targeted by a Remove Curse spell or similar magic. Removing the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature within 10 feet of you, the curse causes you to become the target instead."
   },
   {
     "id": "shield_of_the_cavalier",
@@ -6021,6 +6464,16 @@
     "rarity": "uncommon",
     "attunement": {},
     "activation": "attuned",
+    "summon": {
+      "options": [
+        {
+          "monsterId": "giant_constrictor_snake",
+          "count": 1
+        }
+      ],
+      "range": 10,
+      "initiative": "after"
+    },
     "description": "As a Magic action, you can throw this staff so that it lands in an unoccupied space within 10 feet of you, causing the staff to become a Giant Constrictor Snake in that space. The snake is under your control and shares your Initiative count, taking its turn immediately after yours.\nOn your turn, you can mentally command the snake (no action required) if it is within 60 feet of you and you don't have the Incapacitated condition.\nYou decide what action the snake takes and where it moves during its turn, or you can issue it a general command, such as to attack your enemies or guard a location. Absent commands from you, the snake defends itself.\nAs a Bonus Action, you can command the snake to revert to staff form in its current space, and you can't use the staff's property again for 1 hour. If the snake is reduced to 0 Hit Points, it dies and reverts to its staff form; the staff then shatters and is destroyed. If the snake reverts to staff form before losing all its Hit Points, it regains all of them."
   },
   {
@@ -6177,6 +6630,23 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "rare",
+    "charges": {
+      "max": 1,
+      "regain": "all at dawn",
+      "regainDice": "1"
+    },
+    "summon": {
+      "options": [
+        {
+          "monsterId": "earth_elemental",
+          "count": 1
+        }
+      ],
+      "range": 30,
+      "initiative": "after",
+      "vanish": true,
+      "duration": "1 hora"
+    },
     "description": "While touching this 5-pound stone to the ground, you can take a Magic action to summon an Earth Elemental. The elemental appears in an unoccupied space you choose within 30 feet of yourself, obeys your commands, and takes its turn immediately after you on your Initiative count. The elemental disappears after 1 hour, when it dies, or when you dismiss it as a Bonus Action. The stone can't be used this way again until the next dawn."
   },
   {
@@ -6771,9 +7241,7 @@
       "regainDice": "1d6+1",
       "lastCharge": "destroyed_on_1"
     },
-    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed.",
     "use": {
-      "charges": 1,
       "duration": "1 minuto (repete a salvaguarda no fim de cada turno dele)",
       "parts": [
         {
@@ -6784,8 +7252,10 @@
             "paralyzed"
           ]
         }
-      ]
-    }
+      ],
+      "charges": 1
+    },
+    "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge to cause a thin blue ray to streak from the tip toward a creature you can see within 60 feet of yourself. The target must succeed on a DC 15 Constitution saving throw or have the Paralyzed condition for 1 minute.\nAt the end of each of the target's turns, it repeats the save, ending the effect on itself on a success.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed."
   },
   {
     "id": "wand_of_polymorph",

@@ -20,6 +20,7 @@ import { HitDieBody, RestBody } from './Rest';
 import { SpellSlotBody } from './SpellSlots';
 import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
+import { SummonedBody, SummonEndedBody } from './Summons';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
 
@@ -134,6 +135,10 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <MonsterReactionBody entry={entry} header={header} />;
     case 'monster_action':
       return <MonsterActionBody entry={entry} header={header} />;
+    case 'summoned':
+      return <SummonedBody entry={entry} header={header} />;
+    case 'summon_ended':
+      return <SummonEndedBody entry={entry} header={header} />;
     case 'attack_roll':
       // O mestre recebe todas as propostas; o jogador, as das rolagens que ele vê (notas 0088 e 0090).
       return (

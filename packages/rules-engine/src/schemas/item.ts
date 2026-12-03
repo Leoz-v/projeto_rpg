@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AbilitySchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, TextSchema, WeaponMasterySchema, WeaponPropertySchema } from './common';
 import { EffectSchema } from './effect';
 import { ItemUseSchema } from './item-use';
+import { SummonSchema } from './summon';
 
 /**
  * Itens do compêndio (SRD ou homebrew). Um item carrega seus efeitos
@@ -160,6 +161,8 @@ export const MagicVariantSchema = z.strictObject({
   use: ItemUseSchema.optional(),
   /** Pergaminho de magia (nota 0076): o círculo, a CD e o bônus de ataque. A magia fica na entrada do inventário. */
   scroll: z.strictObject({ level: z.int().min(0).max(9), saveDc: z.int().min(1).max(40), attackBonus: z.int().min(0).max(20) }).optional(),
+  /** A invocação desta variante, no lugar da do item (as Figurines of Wondrous Power; nota 0119). */
+  summon: SummonSchema.optional(),
 });
 export type MagicVariant = z.infer<typeof MagicVariantSchema>;
 
@@ -214,6 +217,8 @@ export const MagicItemSchema = z
     consumable: z.boolean().default(false),
     /** O que acontece ao usar (nota 0074). */
     use: ItemUseSchema.optional(),
+    /** As criaturas que o item invoca (nota 0119). Num item com cargas, cada invocação gasta uma; num consumível, uma unidade. */
+    summon: SummonSchema.optional(),
   })
   .superRefine((m, ctx) => {
     if ((m.rarity === undefined) === (m.variants.length === 0)) {

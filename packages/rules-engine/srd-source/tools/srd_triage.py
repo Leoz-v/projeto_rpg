@@ -31,19 +31,12 @@ GROUPS = [
         "item:robe_of_scintillating_colors", "item:ring_of_shooting_stars#spheres", "item:eversmoking_bottle", "item:gem_of_brightness",
     ]),
     ("features", "Característica com área ligada a um recurso ou à magia de quem conjura (Sculpt Spells, as auras do paladino e do druida).", [
-        "feature:subclass:evoker/sculpt_spells", "feature:subclass:circle_of_the_land/lands_aid",
-        "feature:subclass:circle_of_the_land/natures_sanctuary", "feature:subclass:oath_of_devotion/holy_nimbus",
-        "feature:class:paladin/aura_expansion",
     ]),
     # --- Invocações e formas ----------------------------------------------------------------------
     ("summons", "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém).", [
         "monster_action:animate_trees", "monster_action:create_specter", "monster_action:split",
         "monster_trait:loathsome_limbs",
-        "item:bag_of_tricks", "item:bowl_of_commanding_water_elementals", "item:brazier_of_commanding_fire_elementals",
-        "item:censer_of_controlling_air_elementals", "item:stone_of_controlling_earth_elementals", "item:elemental_gem",
-        "item:figurine_of_wondrous_power", "item:horn_of_valhalla", "item:ring_of_djinni_summoning",
-        "item:efreeti_bottle", "item:staff_of_the_python",
-        "feature:class:druid/wild_companion",
+        # Os itens, o Wild Companion e as magias que criam criaturas de blocos do compêndio saíram com a nota 0119.
     ]),
     ("summons", "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco.", [
         "feature:class:druid/wild_shape#use", "monster_action:shape_shift",
@@ -51,39 +44,16 @@ GROUPS = [
     ]),
     # --- Características --------------------------------------------------------------------------
     ("features", "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109).", [
-        "feature:class:sorcerer/empowered_spell", "feature:class:sorcerer/seeking_spell",
         # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).
-        "feature:subclass:evoker/overchannel",
     ]),
     ("features", "Ataques no turno: o que sobrou (o dano do Overwhelming Strike depende do atributo que o talento aumentou; a imunidade do Mindless Rage durante a Rage).", [
-        "feature:feat:boon_of_irresistible_offense/overwhelming_strike", "feature:subclass:berserker/mindless_rage#immunity",
     ]),
     ("features", "Recursos convertidos ou recuperados (espaços de magia, usos, Inspiração Heroica).", [
-        "feature:class:bard/font_of_inspiration#use", "feature:class:paladin/channel_divinity#use",
-        "feature:class:druid/wild_resurgence", "feature:class:druid/archdruid#nature_magician",
-        "feature:class:wizard/arcane_recovery#use", "feature:subclass:circle_of_the_land/natural_recovery#use",
-        "feature:class:wizard/memorize_spell", "feature:class:wizard/ritual_adept", "feature:feat:boon_of_spell_recall/free_casting",
-        "feature:species:human/resourceful", "feature:class:ranger/tireless#exhaustion",
-        "feature:class:warlock/magical_cunning#use", "feature:class:warlock/eldritch_master",
-        "feature:subclass:life_domain/preserve_life", "feature:class:warlock/gift_of_the_protectors",
     ]),
     # --- Itens ------------------------------------------------------------------------------------
     ("items", "Conjura uma magia do compêndio (com cargas ou uma vez por amanhecer).", [
-        "item:boots_of_levitation", "item:cape_of_the_mountebank", "item:chime_of_opening", "item:circlet_of_blasting",
-        "item:crystal_ball", "item:crystal_ball_of_mind_reading", "item:crystal_ball_of_telepathy", "item:crystal_ball_of_true_seeing",
-        "item:eyes_of_charming", "item:hat_of_disguise", "item:helm_of_comprehending_languages", "item:ring_of_jumping",
-        "item:ring_of_telekinesis", "item:ring_of_water_walking", "item:rod_of_resurrection", "item:necklace_of_prayer_beads",
-        "item:potion_of_animal_friendship", "item:potion_of_clairvoyance", "item:potion_of_gaseous_form", "item:potion_of_mind_reading",
-        "item:cube_of_force",
     ]),
     ("items", "Efeito na ficha, no ataque ou numa reação (CA, crítico, Resistência, dano, condição, recurso).", [
-        "item:adamantine_armor", "item:ammunition_plus", "item:ammunition_of_slaying", "item:arrow_catching_shield",
-        "item:shield_of_missile_attraction", "item:gloves_of_missile_snaring", "item:ring_of_evasion", "item:staff_of_charming#enchantment",
-        "item:cloak_of_invisibility", "item:ring_of_invisibility", "item:pearl_of_power", "item:periapt_of_health",
-        "item:periapt_of_wound_closure", "item:potion_of_vitality#hit_dice", "item:ring_of_the_ram", "item:wand_of_paralysis",
-        "item:rope_of_entanglement", "item:iron_bands", "item:dancing_sword", "item:animated_shield", "item:oil_of_sharpness",
-        "item:sword_of_wounding#save", "item:staff_of_withering#save", "item:mace_of_disruption#destroy", "item:oathbow#sworn_enemy",
-        "item:rod_of_absorption",
     ]),
     # --- Mestre -----------------------------------------------------------------------------------
     ("gm", "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem).", [
@@ -121,6 +91,28 @@ GROUPS = [
     # --- Já resolvido -----------------------------------------------------------------------------
     ("structural", "Já resolvido por outro mecanismo: a Resistência Lendária oferecida ao mestre (nota 0069) e o Multiattack (nota 0066; a Hydra ataca conforme as cabeças e fica como texto).", [
         "monster_trait:legendary_resistance", "monster_action:multiattack",
+    ]),
+    # --- Saídas das frentes de características e de itens (notas 0112, 0116 e 0117) ---------------------------------
+    ("structural", "Coberto pelo modelo atual: o grimório inteiro do Mago conta como preparado, então trocar uma preparada e conjurar ritual do livro já valem (nota 0112).", [
+        "feature:class:wizard/memorize_spell", "feature:class:wizard/ritual_adept",
+    ]),
+    ("gm", "O tipo de criatura é escolhido pelo mestre; a salvaguarda de 6d10 fica com a mesa (nota 0117).", [
+        "item:ammunition_of_slaying",
+    ]),
+    ("gm", "Narrativo: o escudo equipado já conta na CA; flutuar e deixar as mãos livres fica com a mesa (nota 0116).", [
+        "item:animated_shield",
+    ]),
+    ("gm", "Refletir e resistir a magias de Encantamento ficam com a mesa (nota 0117).", [
+        "item:staff_of_charming#enchantment",
+    ]),
+    ("gm", "A energia absorvida e os espaços criados com ela ficam com a mesa (nota 0117).", [
+        "item:rod_of_absorption",
+    ]),
+    ("gm", "Narrativo: a espada voa e ataca com o seu bônus; os ataques dela ficam com a mesa (nota 0117).", [
+        "item:dancing_sword",
+    ]),
+    ("gm", "Destruir com 25 PV ou menos depois do dano fica com o mestre ao aplicar o dano (nota 0117).", [
+        "item:mace_of_disruption#destroy",
     ]),
 ]
 

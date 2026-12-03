@@ -20,6 +20,7 @@ Scripts de desenvolvimento para gerar dados do compêndio a partir de `../SRD_CC
 | `item_use.py` | curadoria de usar itens (nota 0074), lida por `import_gear.py` e `import_magic_items.py` | cada uso tem o seu trecho de apoio na descrição, e nenhuma curadoria fica sem item |
 | `item_casting.py` | curadoria das magias de itens e da última carga (nota 0075), lida por `import_magic_items.py` | cada magia existe, tem o seu trecho de apoio e cabe nas cargas; CD e última carga contra o texto |
 | `item_riders.py` | curadoria do dano extra das armas mágicas (nota 0077), lida por `import_magic_items.py` | cada arma existe e tem o seu trecho de apoio |
+| `summons.py` | curadoria das invocações (nota 0119), lida por `import_spells.py` e `import_magic_items.py` | cada invocação tem o seu trecho de apoio, cada criatura existe em `monsters.json`, e nenhuma curadoria fica sem magia ou item |
 | `automation_backlog.py` | `tests/srd/automation-backlog.json` (backlog da Fase 1.5) | toda exceção listada existe no compêndio e ainda não tem efeito (magias: ainda sem resolução); toda mecânica tem entradas; o teste `automation-backlog.test.ts` confere a classificação de novo, em TypeScript |
 | `import_monsters.py` | `src/srd/data/monsters.json` (330 criaturas) | números redundantes de cada bloco (XP e PB pelo ND, PV pela fórmula, modificadores, salvaguardas, perícias, Percepção passiva, iniciativa, dano médio) e referências a magias e itens; erros conhecidos do SRD listados no script |
 
@@ -33,11 +34,12 @@ python packages/rules-engine/srd-source/tools/import_monsters.py
 python packages/rules-engine/srd-source/tools/automation_backlog.py
 ```
 
-A ordem importa: `import_gear.py` lê armas e armaduras, e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências.
+A ordem importa: `import_gear.py` lê armas e armaduras, e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
 
 Cada script imprime as contagens, as inconsistências conhecidas do SRD e os problemas encontrados. Sai com código 1 se houver problema. Depois de rodar, confira o `git diff` do JSON e rode `pnpm --filter rules-engine test`.
 
 ## Regras
 
 - **O JSON gerado é a fonte da verdade.** Uma correção pontual pode ser feita direto no JSON. Se for um erro de extração que se repete, corrija o script e gere de novo, para a próxima reimportação não desfazer a correção.
+- **Curadoria nova (efeito, uso, magia, carga, invocação) entra no script, não só no JSON.** Rodar todos os scripts na ordem acima tem que reproduzir os arquivos sem diferença. Os conversores do editor de conteúdo vão partir destes scripts (roadmap, Fase 10, item 7). Os PRs 13a a 13c curaram os itens só no JSON, e a nota 0119 levou essa curadoria de volta para os scripts.
 - Um script novo entra nesta pasta com a sua linha na tabela acima e uma conferência independente.
