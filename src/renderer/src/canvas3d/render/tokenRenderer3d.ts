@@ -4,9 +4,14 @@ import type { Point, Token } from '../../../../shared/protocol';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import type { Scene } from '../../canvas/MapStage';
-import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
-import { pickTerrain } from '../terrain/raycast';
+import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
+import {
+  checkTokenMovement3d,
+  type GroundSurfaceSampler,
+  pickGroundSurface,
+  sampleGroundSurfaceY,
+} from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
 import { pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
@@ -40,7 +45,7 @@ const DOUBLE_CLICK_MS = 350;
 
 export interface TokenRenderer3dEvents {
   onSelect: (tokenIds: string[]) => void;
-  onMove: (tokenId: string, to: Point) => void;
+  onMove: (tokenId: string, to: Point, mode: 'drag' | 'walk') => void;
   onRotate: (tokenId: string, rotation: number) => void;
   onOpenSheet: (tokenId: string) => void;
   onOpenHud: (tokenId: string, screenPos: Point) => void;
@@ -292,6 +297,7 @@ export class TokenRenderer3d {
     private readonly sceneMgr: SceneManager,
     private readonly grid: TerrainGrid,
     private readonly events: TokenRenderer3dEvents,
+    private readonly groundSurface?: GroundSurfaceSampler,
   ) {
     this.tokensRoot = new Container3D({ label: 'tokensRoot' });
     this.sceneMgr.worldRoot.addChild(this.tokensRoot);
@@ -399,7 +405,7 @@ export class TokenRenderer3d {
 
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
-        const fp = tokenTo3dFootprint(token, this.grid);
+        const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
         this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
       }
     }
@@ -422,12 +428,23 @@ export class TokenRenderer3d {
     this.sceneMgr.setKeyboardPanEnabled(this.selectedMovableTokens().length === 0);
   }
 
+  /** Re-calcula a altura de todos os tokens após carregar ou atualizar modelos de piso 3D. */
+  refreshGroundHeights(): void {
+    if (this.destroyed) return;
+    for (const entry of this.entries.values()) {
+      const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === entry.token.id);
+      if (isDragged) continue;
+      const fp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface);
+      this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
+    }
+  }
+
   /** O Host recusou o movimento: devolve o token para a posição autoritativa. */
   revert(tokenId: string): void {
     const entry = this.entries.get(tokenId);
     const token = this.sceneState.tokens.find((t) => t.id === tokenId);
     if (!entry || !token) return;
-    const fp = tokenTo3dFootprint(token, this.grid);
+    const fp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
     this.placeEntry(entry, fp.centerX, fp.groundY, fp.centerZ, fp.sideMeters);
     entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
   }
@@ -776,7 +793,7 @@ export class TokenRenderer3d {
         if (e.button === 2) {
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode);
+          const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface);
           this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null };
           return;
         }
@@ -786,7 +803,7 @@ export class TokenRenderer3d {
         this.events.onCloseHud();
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
-        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode);
+        const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface);
         this.downClient = { x: e.clientX, y: e.clientY, button: 0, tokenId: hit?.id ?? null };
 
         if (!hit) return;
@@ -812,14 +829,15 @@ export class TokenRenderer3d {
         }
 
         if (this.sceneState.canDrag(hit)) {
-          const terrainHit = pickTerrain(this.grid, ray);
+          const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+          const groundHit = pickGroundSurface(this.grid, ray, surfaces);
           const groupIds = !e.shiftKey && alreadySelected ? this.sceneState.selectedIds : [hit.id];
           const items: { id: string; originWorldX: number; originWorldZ: number; offsetX: number; offsetZ: number }[] = [];
           for (const gid of groupIds) {
             const entry = this.entries.get(gid);
             if (entry && this.sceneState.canDrag(entry.token)) {
-              const offsetX = terrainHit ? entry.worldX - terrainHit.worldX : 0;
-              const offsetZ = terrainHit ? entry.worldZ - terrainHit.worldZ : 0;
+              const offsetX = groundHit ? entry.worldX - groundHit.worldX : 0;
+              const offsetZ = groundHit ? entry.worldZ - groundHit.worldZ : 0;
               items.push({ id: gid, originWorldX: entry.worldX, originWorldZ: entry.worldZ, offsetX, offsetZ });
             }
           }
@@ -865,18 +883,16 @@ export class TokenRenderer3d {
           canvas.style.cursor = 'grabbing';
         }
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
-        const terrainHit = pickTerrain(this.grid, ray);
-        if (!terrainHit) return;
+        const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+        const groundHit = pickGroundSurface(this.grid, ray, surfaces);
+        if (!groundHit) return;
         for (const item of this.drag.items) {
           const entry = this.entries.get(item.id);
           if (!entry) continue;
-          const worldX = terrainHit.worldX + item.offsetX;
-          const worldZ = terrainHit.worldZ + item.offsetZ;
-          const tileX = worldX / TILE_SIZE_METERS;
-          const tileZ = worldZ / TILE_SIZE_METERS;
-          const groundY =
-            this.grid.sampleHeightAtTileCoord(tileX, tileZ) * METERS_PER_HEIGHT_UNIT +
-            entry.token.elevation * METERS_PER_FOOT;
+          const worldX = groundHit.worldX + item.offsetX;
+          const worldZ = groundHit.worldZ + item.offsetZ;
+          const surfaceY = sampleGroundSurfaceY(this.grid, worldX, worldZ, surfaces);
+          const groundY = surfaceY + entry.token.elevation * METERS_PER_FOOT;
           this.placeEntry(entry, worldX, groundY, worldZ, entry.sideMeters);
         }
       },
@@ -932,16 +948,41 @@ export class TokenRenderer3d {
       const map = this.sceneState.map;
       if (!map) return;
       const snapToGrid = !e.shiftKey;
+      // Only GM can ignore height & collision when dragging a token; players can never ignore them.
+      const canIgnoreCollision = this.sceneState.viewer.role === 'gm';
+      const walkableSurfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+      const blockingObstacles = this.groundSurface?.getBlockingObstacles?.() ?? [];
 
       for (const item of activeDrag.items) {
         const entry = this.entries.get(item.id);
         if (!entry) continue;
         const to = world3dToTokenCorner(entry.worldX, entry.worldZ, entry.token.size, map, snapToGrid);
-        const snappedFp = tokenTo3dFootprint({ position: to, size: entry.token.size, elevation: entry.token.elevation }, this.grid);
+        const snappedFp = tokenTo3dFootprint({ position: to, size: entry.token.size, elevation: entry.token.elevation }, this.grid, this.groundSurface);
+
+        if (!canIgnoreCollision && (to.x !== entry.token.position.x || to.y !== entry.token.position.y)) {
+          const fromFp = tokenTo3dFootprint(entry.token, this.grid, this.groundSurface);
+          const check = checkTokenMovement3d({
+            grid: this.grid,
+            fromX: fromFp.centerX,
+            fromZ: fromFp.centerZ,
+            toX: snappedFp.centerX,
+            toZ: snappedFp.centerZ,
+            sideMeters: fromFp.sideMeters,
+            elevationFeet: entry.token.elevation,
+            walkableSurfaces,
+            blockingObstacles,
+            walls: map.walls,
+          });
+          if (check.blocked) {
+            this.revert(entry.token.id);
+            continue;
+          }
+        }
+
         this.placeEntry(entry, snappedFp.centerX, snappedFp.groundY, snappedFp.centerZ, snappedFp.sideMeters);
 
         if (to.x !== entry.token.position.x || to.y !== entry.token.position.y) {
-          this.events.onMove(entry.token.id, to);
+          this.events.onMove(entry.token.id, to, 'drag');
         }
       }
     };
@@ -981,11 +1022,28 @@ export class TokenRenderer3d {
         else return;
 
         e.preventDefault();
+        const walkableSurfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+        const blockingObstacles = this.groundSurface?.getBlockingObstacles?.() ?? [];
+        // Walking with WASD/arrows always respects walls, 3D obstacles, and height limits (even for GM).
         for (const token of tokens) {
           const to = stepTokenByCameraDirection(token, map, this.sceneMgr.orbit.azimuthAngle, forward, strafe);
-          if (to.x !== token.position.x || to.y !== token.position.y) {
-            this.events.onMove(token.id, to);
-          }
+          if (to.x === token.position.x && to.y === token.position.y) continue;
+          const fromFp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
+          const toFp = tokenTo3dFootprint({ position: to, size: token.size, elevation: token.elevation }, this.grid, this.groundSurface);
+          const check = checkTokenMovement3d({
+            grid: this.grid,
+            fromX: fromFp.centerX,
+            fromZ: fromFp.centerZ,
+            toX: toFp.centerX,
+            toZ: toFp.centerZ,
+            sideMeters: fromFp.sideMeters,
+            elevationFeet: token.elevation,
+            walkableSurfaces,
+            blockingObstacles,
+            walls: map.walls,
+          });
+          if (check.blocked) continue;
+          this.events.onMove(token.id, to, 'walk');
         }
       },
       { signal },

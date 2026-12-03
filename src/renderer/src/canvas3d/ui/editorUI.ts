@@ -1485,6 +1485,10 @@ export class EditorUI {
           </label>`
             : ''
         }
+        <label class="checkbox-row" title="Place model purely as visual decoration, disabling all floor and obstacle collision">
+          <input type="checkbox" id="as-decoration" ${a.decoration ? 'checked' : ''} />
+          <span>Place as Decoration (disable collision)</span>
+        </label>
         ${
           a.snapMode === 'wall'
             ? `
@@ -1961,6 +1965,13 @@ export class EditorUI {
       stackCb.onchange = () => {
         a.stackOnModels = stackCb.checked;
         this.controller.refreshAssetPreview();
+      };
+    }
+    const decorationCb = this.inspectorEl.querySelector<HTMLInputElement>('#as-decoration');
+    if (decorationCb) {
+      decorationCb.onchange = () => {
+        this.controller.setAssetDecoration(decorationCb.checked);
+        this.renderInspector();
       };
     }
     const dropGroundBtn = this.inspectorEl.querySelector<HTMLButtonElement>('#as-drop-ground');

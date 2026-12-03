@@ -159,6 +159,7 @@ describe('HostSession: walls, doors, and token movement collision', () => {
       props: [
         { key: 'blackbeck.retaining_wall', tileX: 5, tileZ: 3, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
         { key: 'reedbank.swing_door', tileX: 5, tileZ: 6, rotationDegrees: 0, scaleX: 1, scaleZ: 1 },
+        { key: 'blackbeck.retaining_wall', tileX: 8, tileZ: 8, rotationDegrees: 0, scaleX: 1, scaleZ: 1, decoration: true },
       ],
     };
     const session = setup(doc);
@@ -224,5 +225,79 @@ describe('HostSession: walls, doors, and token movement collision', () => {
     // GM opens secret_door -> now visible as open secret_door to player
     applyAndCheck(GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: secretId } });
     expect(session.viewFor(ANA.playerId).maps[mapId]?.walls[0]).toMatchObject({ kind: 'secret_door', open: true });
+  });
+
+  it('enforces wall & terrain height limits for GM walking (mode: walk) and always for players, while allowing GM drag placement', () => {
+    // 10x10 3D map with a 5 ft raised plateau (128 height units) on tiles x >= 5
+    const width = 10;
+    const length = 10;
+    const heights = new Array<number>((width + 1) * (length + 1)).fill(0);
+    for (let vz = 0; vz <= length; vz++) {
+      for (let vx = 5; vx <= width; vx++) {
+        heights[vz * (width + 1) + vx] = 128; // 5 ft tall
+      }
+    }
+    const doc = {
+      terrain: { width, length, heights, holes: new Array<number>(width * length).fill(0) },
+      props: [],
+    };
+    const session = setup(doc);
+    expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cliff', width, length, scene3d: SCENE_3D_SHA } }).result.status).toBe('applied');
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    session.handle(GM.playerId, {
+      kind: 'wall.add',
+      data: { mapId, walls: [{ x1: 2, y1: 0, x2: 2, y2: 10, kind: 'wall' }] },
+    });
+    session.handle(GM.playerId, {
+      kind: 'token.create',
+      data: { mapId, name: 'Ana', position: { x: 1 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, size: 'medium', ownerIds: [ANA.playerId] },
+    });
+    const anaTokenId = Object.keys(session.state.tokens)[0] ?? '';
+
+    // Player cannot bypass wall even with mode: 'drag'
+    expect(
+      session.handle(ANA.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 3 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'drag' },
+      }).result.status,
+    ).toBe('rejected');
+
+    // GM walking (WASD/arrows -> mode: 'walk') is ALSO blocked by the wall
+    expect(
+      session.handle(GM.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 3 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'walk' },
+      }).result.status,
+    ).toBe('rejected');
+
+    // GM dragging (mode: 'drag') ignores walls and places token at x = 3 (flat 0 ft ground)
+    expect(
+      session.handle(GM.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 3 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'drag' },
+      }).result.status,
+    ).toBe('applied');
+
+    // From x = 3 (0 ft), stepping up onto the 5 ft plateau at x = 6 is blocked for both player (even drag) and GM walking
+    expect(
+      session.handle(ANA.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 6 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'drag' },
+      }).result.status,
+    ).toBe('rejected');
+    expect(
+      session.handle(GM.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 6 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'walk' },
+      }).result.status,
+    ).toBe('rejected');
+
+    // GM dragging CAN place the token up onto the 5 ft plateau
+    expect(
+      session.handle(GM.playerId, {
+        kind: 'token.move',
+        data: { tokenId: anaTokenId, to: { x: 6 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'drag' },
+      }).result.status,
+    ).toBe('applied');
   });
 });

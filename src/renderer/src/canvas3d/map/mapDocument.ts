@@ -85,6 +85,8 @@ export interface SerializedProp {
   caveVoid?: boolean;
   /** Optional roof-layer tag so roof cutaway can toggle ceilings/crowns cleanly. */
   roofLayer?: boolean;
+  /** Optional decoration flag disabling all floor and obstacle collision for this model. */
+  decoration?: boolean;
   /** Optional custom hex light color (`#rrggbb`) overriding the default profile color for light-emitting props. */
   lightColor?: string;
   /** Optional baked unrotated world dimensions `(sizeX, sizeY, sizeZ)` in tiles for accurate wall/collision extraction. */
@@ -441,6 +443,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       ...(wallSide ? { wallSide } : {}),
       ...(typeof p.caveVoid === 'boolean' ? { caveVoid: p.caveVoid } : {}),
       ...(typeof p.roofLayer === 'boolean' ? { roofLayer: p.roofLayer } : {}),
+      ...(p.decoration === true ? { decoration: true } : {}),
       ...(lightColor ? { lightColor } : {}),
       ...(boundsTiles ? { boundsTiles } : {}),
     });

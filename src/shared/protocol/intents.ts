@@ -43,7 +43,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('dice.roll'),
     data: z.strictObject({ formula: FormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema }),
   }),
-  z.strictObject({ kind: z.literal('token.move'), data: z.strictObject({ tokenId: UuidSchema, to: PointSchema }) }),
+  z.strictObject({
+    kind: z.literal('token.move'),
+    data: z.strictObject({
+      tokenId: UuidSchema,
+      to: PointSchema,
+      mode: z.enum(['drag', 'walk']).optional(),
+    }),
+  }),
   z.strictObject({
     kind: z.literal('token.update'),
     data: z

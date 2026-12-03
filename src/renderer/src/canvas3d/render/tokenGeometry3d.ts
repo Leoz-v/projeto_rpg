@@ -2,9 +2,10 @@ import { spaceSquares } from 'rules-engine/space';
 import type { Size } from 'rules-engine/schemas';
 import { type GameMap, type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { placeToken, tokenSide } from '../../canvas/geometry';
-import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
+import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { Ray3 } from '../terrain/raycast';
 import type { TerrainGrid } from '../terrain/terrainGrid';
+import { type GroundSurfaceSampler, sampleGroundSurfaceY } from './groundSurface3d';
 import type { CameraViewMode } from './sceneManager';
 
 /**
@@ -16,7 +17,7 @@ export interface TokenFootprint3d {
   /** Centro do token no espaço 3D (metros). */
   centerX: number;
   centerZ: number;
-  /** Altura do terreno sob o centro do token (metros). */
+  /** Altura da base do token no espaço 3D (metros = superfície caminhável + elevação D&D). */
   groundY: number;
   /** Lado do espaço ocupado pelo token (metros; ex.: Medium = 1,5 m, Large = 3,0 m). */
   sideMeters: number;
@@ -25,13 +26,18 @@ export interface TokenFootprint3d {
   tileZ: number;
 }
 
-export function tokenTo3dFootprint(token: Pick<Token, 'position' | 'size'> & { elevation?: number }, grid: TerrainGrid): TokenFootprint3d {
+export function tokenTo3dFootprint(
+  token: Pick<Token, 'position' | 'size'> & { elevation?: number },
+  grid: TerrainGrid,
+  groundSurface?: GroundSurfaceSampler,
+): TokenFootprint3d {
   const sideUnits = tokenSide(token.size);
   const tileX = (token.position.x + sideUnits / 2) / WORLD_UNITS_PER_CELL;
   const tileZ = (token.position.y + sideUnits / 2) / WORLD_UNITS_PER_CELL;
   const centerX = tileX * TILE_SIZE_METERS;
   const centerZ = tileZ * TILE_SIZE_METERS;
-  const groundY = grid.sampleHeightAtTileCoord(tileX, tileZ) * METERS_PER_HEIGHT_UNIT + (token.elevation ?? 0) * METERS_PER_FOOT;
+  const surfaceY = sampleGroundSurfaceY(grid, centerX, centerZ, groundSurface?.getWalkableSurfaces() ?? []);
+  const groundY = surfaceY + (token.elevation ?? 0) * METERS_PER_FOOT;
   const sideMeters = spaceSquares(token.size) * TILE_SIZE_METERS;
   return { centerX, centerZ, groundY, sideMeters, tileX, tileZ };
 }
@@ -148,12 +154,13 @@ export function pickToken3d(
   tokens: readonly Token[],
   grid: TerrainGrid,
   viewMode: CameraViewMode,
+  groundSurface?: GroundSurfaceSampler,
 ): Token | null {
   let best: Token | null = null;
   let bestT = Infinity;
 
   for (const token of tokens) {
-    const fp = tokenTo3dFootprint(token, grid);
+    const fp = tokenTo3dFootprint(token, grid, groundSurface);
     const radius = fp.sideMeters * 0.48;
     let hitT = intersectRayDisc(ray, fp.centerX, fp.groundY + 0.04, fp.centerZ, radius);
 
