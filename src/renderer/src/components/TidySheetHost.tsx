@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import 'tidy5e-sheet/styles.css';
 import {
+  createWindowVttBridge,
+  tidy5eProjetoRpgApi,
   TidyCharacterSheet,
   TidyNpcSheet,
   type RollState as TidyRollState,
@@ -10,7 +12,7 @@ import {
   type TidyHostSlots,
 } from 'tidy5e-sheet';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import type { SessionCharacter, Token } from '../../../shared/protocol';
+import type { Intent, SessionCharacter, Token } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { Adjustments } from './Adjustments';
 import { BuildPanel } from './BuildPanel';
@@ -28,6 +30,15 @@ import { HitDiceControl } from './Rest';
 import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
+import { toTidyIntentResult } from './tidy-intent';
+
+// A ponte padrão da ficha lê `window.vtt`, mas espera outro formato na resposta das
+// Intents: sem a tradução, toda ação da ficha mostrava "Ação recusada pelo Host.".
+// A Intent segue como veio: o processo main a valida com Zod.
+tidy5eProjetoRpgApi.setHostBridge({
+  ...createWindowVttBridge(),
+  sendIntent: async (intent) => toTidyIntentResult(await window.vtt.sendIntent(intent as Intent)),
+});
 
 /**
  * Conecta `TidyCharacterSheet` (do pacote `tidy5e-sheet`) aos painéis nativos
