@@ -31,7 +31,7 @@ import {
 } from './fog-render';
 import { type Camera, fitMap, placeToken, screenToWorld, stepRotation, toggleSelection, tokenSide, worldToScreen, zoomAt } from './geometry';
 import { type Health, healthColor } from './health';
-import { composeSmooth2dVisionAndLight, type VisionMaskBuffer } from './lighting-2d';
+import { composeSmooth2dVisionAndLight, LIGHT_TINT_LAYER_ALPHA, type VisionMaskBuffer } from './lighting-2d';
 import { backgroundWorldSize } from './map-grid';
 import {
   DEFAULT_RULER_OPTIONS,
@@ -1351,6 +1351,7 @@ export class MapStage {
         source: new CanvasSource({ resource: this.lightTintCanvas, scaleMode: 'linear' }),
       });
       this.lightTintSprite = new Sprite(this.lightTintTexture);
+      this.lightTintSprite.alpha = LIGHT_TINT_LAYER_ALPHA;
       this.lightTintSprite.eventMode = 'none';
       this.lightTintLayer.addChild(this.lightTintSprite);
 

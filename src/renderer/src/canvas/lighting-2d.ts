@@ -51,6 +51,14 @@ export interface Smooth2dComposeResult {
 
 const MAX_CANVAS_PX = 440;
 
+/**
+ * Teto de opacidade da camada de cor das luzes 2D.
+ * Revelar o mapa fica a cargo da máscara de visão (`VisionLightingFilter`); o tingimento
+ * colorido entra só como pista atmosférica sutil, sem lavar nem esconder o mapa mesmo quando
+ * várias fontes se sobrepõem.
+ */
+export const LIGHT_TINT_LAYER_ALPHA = 0.14;
+
 function pxScaleForMap(width: number, height: number): number {
   const maxDim = Math.max(1, width, height);
   return Math.max(4, Math.min(12, Math.floor(MAX_CANVAS_PX / maxDim)));
@@ -93,12 +101,12 @@ function paintLightGradient(
   tracePoly(ctx, poly, scale);
   ctx.clip();
 
-  // Pintura aditiva suave das cores das fontes de luz embutidas ou carregadas.
-  ctx.globalCompositeOperation = 'screen';
+  // Mistura suave (não aditiva): evita estouro para branco e acúmulo agressivo ao sobrepor luzes.
+  ctx.globalCompositeOperation = 'source-over';
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radiusPx);
-  grad.addColorStop(0, `${src.color}42`);
-  grad.addColorStop(brightStop, `${src.color}33`);
-  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}18`);
+  grad.addColorStop(0, `${src.color}38`);
+  grad.addColorStop(brightStop, `${src.color}20`);
+  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}0e`);
   grad.addColorStop(1, `${src.color}00`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, pxW, pxH);
