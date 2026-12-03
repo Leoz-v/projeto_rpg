@@ -242,7 +242,7 @@ describe('HostSession: walls, doors, and token movement collision', () => {
       props: [],
     };
     const session = setup(doc);
-    expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cliff', width, length, scene3d: SCENE_3D_SHA } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cliff', width, height: length, scene3d: SCENE_3D_SHA } }).result.status).toBe('applied');
     const mapId = Object.keys(session.state.maps)[0] ?? '';
     session.handle(GM.playerId, {
       kind: 'wall.add',
