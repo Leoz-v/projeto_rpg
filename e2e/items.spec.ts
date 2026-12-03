@@ -39,7 +39,8 @@ async function createBard(gm: Person): Promise<string> {
 
 async function openInventory(player: Person, name: string) {
   await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name }).click();
-  return player.page.getByRole('region', { name: 'Inventário' });
+  await player.page.getByRole('tab', { name: 'Inventário' }).click();
+  return player.page.locator('.tidy-tab[data-tab="inventory"]');
 }
 
 test('the player drinks a potion from the sheet: the Host rolls, heals and takes it from the inventory', async ({ table: { gm, player } }) => {
@@ -97,6 +98,7 @@ test('Sneak Attack: the player marks it on the sheet, and the GM gets the damage
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'rapier' } });
   const inventory = await openInventory(player, 'Nix');
   await inventory.getByLabel('equipado').click();
+  await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Zumbi' });
   const sneak = player.page.getByLabel(/Sneak Attack/);
   // Até acertar: a caixa se desmarca a cada ataque.
@@ -160,6 +162,7 @@ test('Bardic Inspiration on a missed attack: the attack waits and the player add
 
   const inventory = await openInventory(player, 'Thorin');
   await inventory.getByLabel('equipado').click();
+  await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
   const attack = player.page.getByRole('region', { name: 'Ataques' }).getByRole('row').filter({ hasText: 'Longsword' }).getByRole('button', { name: 'atacar' });
   // Até errar (o 20 natural ainda acerta): no acerto o dado continua guardado.
@@ -235,11 +238,13 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
 test('a spell scroll: the player picks the spell when adding it and reads it', async ({ table: { gm, player } }) => {
   await createCharacter(player, 'elf-wizard-7', 'Lia');
   const inventory = await openInventory(player, 'Lia');
+  await inventory.getByRole('button', { name: 'Adicionar item' }).first().click();
   await inventory.getByLabel('Adicionar item do compêndio').fill('spell scroll');
   await inventory.getByRole('button', { name: 'Spell Scroll', exact: true }).click();
   await inventory.getByLabel('Variante').selectOption({ label: 'Spell Scroll (Level 3)' });
   await inventory.getByLabel('Magia').selectOption({ label: 'Fireball' });
   await inventory.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await inventory.getByRole('button', { name: 'Fechar compêndio' }).click();
 
   const scroll = inventory.getByRole('listitem').filter({ hasText: 'Spell Scroll (Level 3): Fireball' });
   await scroll.getByRole('button', { name: 'ler' }).click();

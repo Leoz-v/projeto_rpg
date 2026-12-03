@@ -5,13 +5,12 @@ import { leaveTable } from '../store/table';
 import { AboutButton } from './About';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
-import { CharacterSheet } from './CharacterSheet';
+import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
 import { Characters } from './Characters';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
 import { Map3DEditorModal } from './Map3DEditorModal';
-import { MonsterBlock } from './MonsterBlock';
 import { type MapViewerMode, MapView } from './MapView';
 import { SidebarSection } from './SidebarSection';
 
@@ -114,30 +113,24 @@ export function TableScreen({ view }: { view: TableView }) {
     setTargetedIds((prev) => (prev.includes(tokenId) ? prev.filter((id) => id !== tokenId) : [...prev, tokenId]));
   }, []);
   const isHost = view.info.mode === 'host';
-  const [openCharacterId, setOpenCharacterId] = useState<string | null>(null);
-  const [openBlockId, setOpenBlockId] = useState<string | null>(null);
-  const blockToken = openBlockId !== null ? view.state.tokens[openBlockId] : undefined;
-  const closeBlock = useCallback(() => {
-    setOpenBlockId(null);
-  }, []);
+  const sheetWindows = useTidyWindowManager();
   const openTokenSheet = useCallback(
     (tokenId: string) => {
       const chId = view.state.tokens[tokenId]?.characterId;
-      if (chId) setOpenCharacterId(chId);
+      if (chId) sheetWindows.openCharacter(chId);
       else {
         // Monstro: o bloco, para o mestre e os donos do token.
         const token = view.state.tokens[tokenId];
-        if (token && token.monsterId !== null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId))) setOpenBlockId(tokenId);
+        if (token && token.monsterId !== null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId))) {
+          sheetWindows.openNpc(tokenId);
+        }
       }
     },
-    [view.state.tokens, view.info.role, view.info.playerId],
+    [view.state.tokens, view.info.role, view.info.playerId, sheetWindows],
   );
   const [editor3d, setEditor3d] = useState<{ map: GameMap | null } | null>(null);
   const is3dEditorOpen = view.info.role === 'gm' && editor3d !== null;
   const [viewerByMap, setViewerByMap] = useState<Record<string, MapViewerMode>>({});
-  const closeSheet = useCallback(() => {
-    setOpenCharacterId(null);
-  }, []);
   const open3dEditor = useCallback((map: GameMap | null) => {
     setEditor3d({ map });
   }, []);
@@ -170,6 +163,9 @@ export function TableScreen({ view }: { view: TableView }) {
       <header className="table-header">
         <h1>{view.state.campaign.name}</h1>
         <span className="tag">{view.info.role === 'gm' ? 'Mestre' : 'Jogador'}</span>
+        <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
+          Temas Tidy 5e
+        </button>
         <AboutButton className="secondary about-button" />
         <button type="button" onClick={() => void leave()} disabled={leaving}>
           {isHost ? 'Encerrar mesa' : 'Sair da mesa'}
@@ -178,8 +174,8 @@ export function TableScreen({ view }: { view: TableView }) {
       <aside className="sidebar">
         <CombatTracker view={view} onSelect={selectSingle} />
         <Players view={view} />
-        <Characters view={view} onOpen={setOpenCharacterId} />
-        {selectedId !== null && <SelectedCharacter view={view} tokenId={selectedId} onOpen={setOpenCharacterId} />}
+        <Characters view={view} onOpen={sheetWindows.openCharacter} />
+        {selectedId !== null && <SelectedCharacter view={view} tokenId={selectedId} onOpen={sheetWindows.openCharacter} />}
         {view.info.role === 'gm' && (
           <GmPanel
             view={view}
@@ -213,8 +209,7 @@ export function TableScreen({ view }: { view: TableView }) {
         />
       )}
       <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} />
-      {openCharacterId !== null && <CharacterSheet view={view} characterId={openCharacterId} onClose={closeSheet} />}
-      {blockToken && <MonsterBlock key={blockToken.id} token={blockToken} isGm={view.info.role === 'gm'} onClose={closeBlock} />}
+      <TidyWindowLayer view={view} manager={sheetWindows} />
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
     </div>
   );

@@ -19,3 +19,11 @@ The SRD material is not covered by the MIT License. It is found in:
 
 This project is not affiliated with, endorsed, sponsored or approved by
 Wizards of the Coast LLC.
+
+Tidy 5e Sheets
+--------------
+The Quadrone character sheet CSS, visual assets (badges, textures, fonts),
+and layout structure in src/renderer/src/styles/tidy5e/ and
+src/renderer/src/components/tidy-sheet/ are adapted from Tidy 5e Sheets
+(https://github.com/kgar/foundry-vtt-tidy-5e-sheets), licensed under the
+MIT License.

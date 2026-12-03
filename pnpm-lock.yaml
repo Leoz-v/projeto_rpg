@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fortawesome/fontawesome-free':
+        specifier: ^7.3.1
+        version: 7.3.1
       '@pixi/3d':
         specifier: ^0.1.0
         version: 0.1.0(pixi.js@8.23.0)
@@ -17,6 +20,9 @@ importers:
       pixi.js:
         specifier: ^8.23.0
         version: 8.23.0
+      tidy5e-sheet:
+        specifier: github:MOTHblank/tidy-5e-sheets#main
+        version: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/7697d9591e299f9786e3bc290e10550797e3f854(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ws:
         specifier: ^8.23.0
         version: 8.23.0
@@ -267,6 +273,10 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@fortawesome/fontawesome-free@7.3.1':
+    resolution: {integrity: sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg==}
+    engines: {node: '>=6'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -791,6 +801,9 @@ packages:
   chownr@3.0.0:
     resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
     engines: {node: '>=18'}
+
+  chroma-js@3.3.0:
+    resolution: {integrity: sha512-afEEP0zHO4dxwrqTllKSFWs83+u+htEsmyvSe8IPjKjrfy3qmNk+vpWAdpbA2fJa14LTgkGyemC74J6v3HSUZA==}
 
   chromium-pickle-js@0.2.0:
     resolution: {integrity: sha512-1R5Fho+jBq0DDydt+/vHWj5KJNJCKdARKOCwZUen84I5BreWoLqRLANH1U87eJy1tiASPtMnGqJJq0ZsLoRPOw==}
@@ -1861,6 +1874,13 @@ packages:
     resolution: {integrity: sha512-yYrrsWnrXMcdsnu/7YMYAofM1ktpL5By7vZhf15CrXijWWrEYZks5AXBudalfSWJLlnen/QUJUB5aoB0kqZUGA==}
     engines: {node: '>=6.0.0'}
 
+  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/7697d9591e299f9786e3bc290e10550797e3f854:
+    resolution: {gitHosted: true, integrity: sha512-IAExvQksIu5hXHPAU8fg9xVUY233sWBy2bBK9/A/qbVdBERvWJlF2js+qpvi2XifLwgka06wpjSMgQYiXiZVQg==, tarball: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/7697d9591e299f9786e3bc290e10550797e3f854}
+    version: 0.1.0
+    peerDependencies:
+      react: ^19.0.0
+      react-dom: ^19.0.0
+
   tiny-async-pool@1.3.0:
     resolution: {integrity: sha512-01EAw5EDrcVrdgyCLgoSPvqznC0sVxDSVeiOz09FUpjh71G79VCqneOr+xvt7T1r76CF6ZZfPjHorN2+d+3mqA==}
 
@@ -2395,6 +2415,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@fortawesome/fontawesome-free@7.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -2943,6 +2965,8 @@ snapshots:
       supports-color: 7.2.0
 
   chownr@3.0.0: {}
+
+  chroma-js@3.3.0: {}
 
   chromium-pickle-js@0.2.0: {}
 
@@ -4045,6 +4069,13 @@ snapshots:
     dependencies:
       mkdirp: 0.5.6
       rimraf: 2.6.3
+
+  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/7697d9591e299f9786e3bc290e10550797e3f854(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      '@fortawesome/fontawesome-free': 7.3.1
+      chroma-js: 3.3.0
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   tiny-async-pool@1.3.0:
     dependencies:
