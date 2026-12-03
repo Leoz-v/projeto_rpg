@@ -13,6 +13,8 @@ import type {
 import {
   CylinderGeometry,
   FlatMaterial,
+  getAttributeData,
+  Matrix4,
   Mesh3D,
   Model3D,
   type BaseMaterial3D,
@@ -45,6 +47,12 @@ import {
   stablePhase,
   type AmbientAnimKind,
 } from './objectAnimator';
+import {
+  buildBlockingObstacleCollider,
+  buildWalkableSurfaceCollider,
+  type MeshCollisionData,
+  type WalkableSurfaceCollider,
+} from './groundSurface3d';
 import {
   computePlacedWorldBounds,
   type StackablePropBounds,
@@ -86,6 +94,7 @@ export interface AssetTransformOptions {
   wallSide?: 'N' | 'S' | 'E' | 'W' | 'DIAG';
   caveVoid?: boolean;
   roofLayer?: boolean;
+  decoration?: boolean;
   lightColor?: string;
 }
 
@@ -110,6 +119,7 @@ export interface PlacedAsset {
   caveVoidMesh: Mesh3D | null;
   caveVoidEnabled: boolean;
   roofLayer: boolean;
+  decoration: boolean;
   tileX: number;
   tileZ: number;
   rotationDegrees: number;
@@ -164,6 +174,9 @@ export class AssetManager {
   private _autoCutawayZoomThreshold = 18;
   private readonly sourceCache = new Map<string, Promise<Scene3DSource>>();
   private readonly placed: PlacedAsset[] = [];
+  private readonly localTrianglesCache = new Map<string, Float32Array>();
+  private readonly walkableSurfaceCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
+  private readonly blockingObstacleCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
 
   private catalog: WorldLabAssetEntry[] = [];
   private catalogRoot = '';
@@ -257,6 +270,17 @@ export class AssetManager {
 
   setInteriorOffsetY(offsetMeters: number): void {
     this.interiorOffsetY = offsetMeters;
+    this.invalidateWalkableSurfaceCache('interior');
+  }
+
+  private invalidateWalkableSurfaceCache(layer?: MapLayerId): void {
+    if (layer) {
+      this.walkableSurfaceCache.delete(layer);
+      this.blockingObstacleCache.delete(layer);
+    } else {
+      this.walkableSurfaceCache.clear();
+      this.blockingObstacleCache.clear();
+    }
   }
 
   get autoCaveVoidEnabled(): boolean {
@@ -561,6 +585,187 @@ export class AssetManager {
     return this.placed
       .filter((p) => p.layer === this.activeLayer && p.model.visible)
       .map((p) => computePlacedWorldBounds(grid, p, offsetY));
+  }
+
+  private getOrExtractModelLocalTriangles(p: PlacedAsset): Float32Array {
+    const cached = this.localTrianglesCache.get(p.entry.glbUrl);
+    if (cached) return cached;
+
+    const rootWorld = p.model.getGlobalTransform(new Matrix4());
+    const invRoot = new Matrix4().getInverse(rootWorld);
+    const rel = new Matrix4();
+    const meshWorld = new Matrix4();
+    const verts: number[] = [];
+
+    const visit = (node: Container3D): void => {
+      if (node === p.shadowDisc || node === p.caveVoidMesh) return;
+      if (node instanceof Mesh3D && node.geometry.attributes.aPosition) {
+        try {
+          const pos = getAttributeData(node.geometry, 'aPosition', 3);
+          const idx = node.geometry.indices;
+          const hasIndices = idx.length >= 3;
+          const triCount = hasIndices ? Math.floor(idx.length / 3) : Math.floor(pos.length / 9);
+          if (triCount > 0) {
+            node.getGlobalTransform(meshWorld);
+            rel.multiplyMatrices(invRoot, meshWorld);
+            const e = rel.elements;
+            const m0 = e[0];
+            const m1 = e[1] ?? 0;
+            const m2 = e[2] ?? 0;
+            const m4 = e[4] ?? 0;
+            const m5 = e[5] ?? 0;
+            const m6 = e[6] ?? 0;
+            const m8 = e[8] ?? 0;
+            const m9 = e[9] ?? 0;
+            const m10 = e[10] ?? 0;
+            const m12 = e[12] ?? 0;
+            const m13 = e[13] ?? 0;
+            const m14 = e[14] ?? 0;
+            for (let t = 0; t < triCount; t++) {
+              const i0 = hasIndices ? idx[t * 3]! : t * 3;
+              const i1 = hasIndices ? idx[t * 3 + 1]! : t * 3 + 1;
+              const i2 = hasIndices ? idx[t * 3 + 2]! : t * 3 + 2;
+              const indices = [i0, i1, i2];
+              for (const vi of indices) {
+                const vx = pos[vi * 3] ?? 0;
+                const vy = pos[vi * 3 + 1] ?? 0;
+                const vz = pos[vi * 3 + 2] ?? 0;
+                verts.push(
+                  m0 * vx + m4 * vy + m8 * vz + m12,
+                  m1 * vx + m5 * vy + m9 * vz + m13,
+                  m2 * vx + m6 * vy + m10 * vz + m14,
+                );
+              }
+            }
+          }
+        } catch {
+          // Ignore geometries with unreadable/interleaved attributes; OBB fallback applies.
+        }
+      }
+      for (const child of node.children) {
+        if ('children' in child && Array.isArray(child.children)) {
+          visit(child);
+        }
+      }
+    };
+
+    visit(p.model);
+    const out = new Float32Array(verts);
+    this.localTrianglesCache.set(p.entry.glbUrl, out);
+    return out;
+  }
+
+  private buildMeshCollisionData(p: PlacedAsset): MeshCollisionData | undefined {
+    const triangles = this.getOrExtractModelLocalTriangles(p);
+    if (triangles.length < 9) return undefined;
+    const world = p.model.getGlobalTransform(new Matrix4());
+    const invWorld = new Matrix4().getInverse(world);
+    return {
+      triangles,
+      invWorldElements: new Float32Array(invWorld.elements),
+    };
+  }
+
+  /** Toggles whether a placed prop is purely decorative (disables floor and obstacle collision). */
+  setPropDecoration(id: string, decoration: boolean): PlacedAsset | null {
+    const p = this.placed.find((item) => item.id === id);
+    if (!p) return null;
+    if (p.decoration === decoration) return p;
+    p.decoration = decoration;
+    this.invalidateWalkableSurfaceCache(p.layer);
+    return p;
+  }
+
+  /**
+   * Returns cached world-space colliders for walkable floor/platform props on the given layer.
+   * Ignores fog-of-war visibility so tokens remain seated on floor models even in unexplored areas.
+   */
+  getWalkableSurfaceColliders(layer: MapLayerId = this.activeLayer): readonly WalkableSurfaceCollider[] {
+    const cached = this.walkableSurfaceCache.get(layer);
+    if (cached) return cached;
+    const grid = this.gridForLayer(layer);
+    const offsetY = this.offsetYForLayer(layer);
+    const out: WalkableSurfaceCollider[] = [];
+    for (const p of this.placed) {
+      if (p.layer !== layer || p.propLightState === 'removed' || p.decoration) continue;
+      const mesh = this.buildMeshCollisionData(p);
+      const collider = buildWalkableSurfaceCollider(
+        grid,
+        {
+          id: p.id,
+          entry: p.entry,
+          roofLayer: p.roofLayer,
+          visible: true,
+          tileX: p.tileX,
+          tileZ: p.tileZ,
+          rotationDegrees: p.rotationDegrees,
+          rotationXDegrees: p.rotationXDegrees,
+          rotationZDegrees: p.rotationZDegrees,
+          baseScaleX: p.baseScaleX,
+          baseScaleY: p.baseScaleY,
+          baseScaleZ: p.baseScaleZ,
+          scaleX: p.scaleX,
+          scaleY: p.scaleY,
+          scaleZ: p.scaleZ,
+          yOffsetFeet: p.yOffsetFeet,
+          localMinY: p.localMinY,
+          localSizeX: p.localSizeX,
+          localSizeY: p.localSizeY,
+          localSizeZ: p.localSizeZ,
+          ...(mesh ? { mesh } : {}),
+        },
+        offsetY,
+      );
+      if (collider) out.push(collider);
+    }
+    this.walkableSurfaceCache.set(layer, out);
+    return out;
+  }
+
+  /**
+   * Returns cached world-space colliders for solid blocking obstacles (walls, pillars, doors,
+   * fences, trees, boulders, furniture, tall props) on the given layer.
+   */
+  getBlockingObstacleColliders(layer: MapLayerId = this.activeLayer): readonly WalkableSurfaceCollider[] {
+    const cached = this.blockingObstacleCache.get(layer);
+    if (cached) return cached;
+    const grid = this.gridForLayer(layer);
+    const offsetY = this.offsetYForLayer(layer);
+    const out: WalkableSurfaceCollider[] = [];
+    for (const p of this.placed) {
+      if (p.layer !== layer || p.propLightState === 'removed' || p.decoration) continue;
+      const mesh = this.buildMeshCollisionData(p);
+      const collider = buildBlockingObstacleCollider(
+        grid,
+        {
+          id: p.id,
+          entry: p.entry,
+          roofLayer: p.roofLayer,
+          visible: true,
+          tileX: p.tileX,
+          tileZ: p.tileZ,
+          rotationDegrees: p.rotationDegrees,
+          rotationXDegrees: p.rotationXDegrees,
+          rotationZDegrees: p.rotationZDegrees,
+          baseScaleX: p.baseScaleX,
+          baseScaleY: p.baseScaleY,
+          baseScaleZ: p.baseScaleZ,
+          scaleX: p.scaleX,
+          scaleY: p.scaleY,
+          scaleZ: p.scaleZ,
+          yOffsetFeet: p.yOffsetFeet,
+          localMinY: p.localMinY,
+          localSizeX: p.localSizeX,
+          localSizeY: p.localSizeY,
+          localSizeZ: p.localSizeZ,
+          ...(mesh ? { mesh } : {}),
+        },
+        offsetY,
+      );
+      if (collider) out.push(collider);
+    }
+    this.blockingObstacleCache.set(layer, out);
+    return out;
   }
 
   /** Raycasts directly against placed props on the active layer (picks top stacked props cleanly). */
@@ -967,6 +1172,7 @@ export class AssetManager {
       caveVoidMesh,
       caveVoidEnabled,
       roofLayer,
+      decoration: Boolean(transform.decoration),
       tileX,
       tileZ,
       rotationDegrees: normalizeAngleDegrees(transform.rotationDegrees ?? 0),
@@ -1010,6 +1216,7 @@ export class AssetManager {
     }
     this.rootForLayer(layer).addChild(model);
     this.placed.push(placed);
+    this.invalidateWalkableSurfaceCache(layer);
     return placed;
   }
 
@@ -1052,9 +1259,11 @@ export class AssetManager {
         }
       }
     }
+    this.invalidateWalkableSurfaceCache();
   }
 
   private applyPlacedTransform(p: PlacedAsset): void {
+    this.invalidateWalkableSurfaceCache(p.layer);
     const layerGrid = this.gridForLayer(p.layer);
     this.syncModelFlipWinding(p.model, p.flatMaterials, p.flipX);
     this.applyModelTransform(
@@ -1305,6 +1514,7 @@ export class AssetManager {
       wallSide: src.wallSide,
       caveVoid: src.caveVoidEnabled,
       roofLayer: src.roofLayer,
+      decoration: src.decoration,
     });
   }
 
@@ -1367,6 +1577,7 @@ export class AssetManager {
     const [removed] = this.placed.splice(idx, 1);
     if (!removed) return null;
     this.disposePlacedResources(removed);
+    this.invalidateWalkableSurfaceCache(removed.layer);
     return removed;
   }
 
@@ -1375,12 +1586,16 @@ export class AssetManager {
       const last = this.placed.pop();
       if (!last) return null;
       this.disposePlacedResources(last);
+      this.invalidateWalkableSurfaceCache(last.layer);
       return last;
     }
     for (let i = this.placed.length - 1; i >= 0; i--) {
       if (this.placed[i]!.layer === layer) {
         const [removed] = this.placed.splice(i, 1);
-        if (removed) this.disposePlacedResources(removed);
+        if (removed) {
+          this.disposePlacedResources(removed);
+          this.invalidateWalkableSurfaceCache(removed.layer);
+        }
         return removed ?? null;
       }
     }
@@ -1398,6 +1613,7 @@ export class AssetManager {
         this.disposePlacedResources(p);
       }
       this.placed.length = 0;
+      this.invalidateWalkableSurfaceCache();
       return;
     }
     for (let i = this.placed.length - 1; i >= 0; i--) {
@@ -1407,6 +1623,7 @@ export class AssetManager {
         this.placed.splice(i, 1);
       }
     }
+    this.invalidateWalkableSurfaceCache(layer);
   }
 
   /** Swaps the underlying Surface & Interior TerrainGrids when creating or loading a map of any size. */
@@ -1447,6 +1664,7 @@ export class AssetManager {
         ...(p.wallSide ? { wallSide: p.wallSide } : {}),
         ...(p.caveVoidEnabled ? { caveVoid: true } : {}),
         ...(p.roofLayer ? { roofLayer: true } : {}),
+        ...(p.decoration ? { decoration: true } : {}),
         ...(p.lightColor ? { lightColor: p.lightColor } : {}),
         ...(hasBounds ? { boundsTiles: [bx, by, bz] as [number, number, number] } : {}),
       };
@@ -1501,6 +1719,7 @@ export class AssetManager {
           wallSide: item.wallSide,
           caveVoid: item.caveVoid,
           roofLayer: item.roofLayer,
+          decoration: item.decoration,
           ...(item.lightColor ? { lightColor: item.lightColor } : {}),
         });
         loaded++;

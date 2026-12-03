@@ -183,6 +183,7 @@ export interface AssetToolSettings {
   rotationXDegrees: number;
   rotationZDegrees: number;
   flipX: boolean;
+  decoration: boolean;
   showRotationGizmo: boolean;
   scalePolicy: AssetScalePolicy;
   uniformScale: boolean;
@@ -282,6 +283,7 @@ export class ToolController {
     rotationXDegrees: 0,
     rotationZDegrees: 0,
     flipX: false,
+    decoration: false,
     showRotationGizmo: true,
     scalePolicy: 'auto_dnd',
     uniformScale: true,
@@ -972,6 +974,7 @@ export class ToolController {
       this.assetTool.rotationXDegrees = p.rotationXDegrees;
       this.assetTool.rotationZDegrees = p.rotationZDegrees;
       this.assetTool.flipX = p.flipX;
+      this.assetTool.decoration = p.decoration;
       this.assetTool.scalePolicy = p.scalePolicy;
       this.assetTool.scaleX = p.scaleX;
       this.assetTool.scaleY = p.scaleY;
@@ -1116,6 +1119,19 @@ export class ToolController {
   toggleAssetFlipX(): void {
     this.assetTool.flipX = !this.assetTool.flipX;
     this.applyAssetTransformChange();
+    this.onStateChange?.();
+  }
+
+  /** Toggles decoration (no-collision) mode for placement and any currently selected prop(s). */
+  setAssetDecoration(decoration: boolean): void {
+    this.assetTool.decoration = decoration;
+    const selected = this.getSelectedPlacedProps();
+    if (selected.length > 0) {
+      for (const p of selected) {
+        this.assets.setPropDecoration(p.id, decoration);
+      }
+      this.isDirty = true;
+    }
     this.onStateChange?.();
   }
 
@@ -1434,6 +1450,7 @@ export class ToolController {
       rotationXDegrees: a.rotationXDegrees,
       rotationZDegrees: a.rotationZDegrees,
       flipX: a.flipX,
+      decoration: a.decoration,
       scalePolicy: a.scalePolicy,
       scaleX: a.scaleX,
       scaleY: a.scaleY,

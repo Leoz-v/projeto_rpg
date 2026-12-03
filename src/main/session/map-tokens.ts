@@ -4,13 +4,16 @@ import {
   defaultMapFog,
   defaultMapLighting,
   extractDefaultLightingFrom3dMapDocument,
+  extractHeightfieldFromMapDoc,
   extractWallsFrom3dMapDocument,
   type GameMap,
   type IntentData,
   isMovementBlocked,
+  isSurfaceHole,
   NO_CONDITIONS,
   type PatchOp,
   type Role,
+  sampleHeightFeet,
   type Token,
   type TokenSummon,
   toPointer,
@@ -57,12 +60,16 @@ function extractBakedWalls(ctx: SessionContext, sceneDoc: unknown): WallSegment[
   return extractWallsFrom3dMapDocument(sceneDoc, () => ctx.deps.newId(), ctx.deps.resolve3dAssetMetrics);
 }
 
+const MAX_STEP_UP_FEET = 4.0;
+
 export function moveToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.move'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const map = ctx.map(token.mapId);
   ctx.requireInside(map, data.to, token.size);
-  if (role !== 'gm' && map.walls.length > 0) {
+  // Players can never ignore collision/height; GM can only ignore when dragging (not when walking via WASD/arrows).
+  const enforceCollision = role !== 'gm' || data.mode === 'walk';
+  if (enforceCollision) {
     const side = spaceSquares(token.size);
     const fromCenter = {
       x: token.position.x / WORLD_UNITS_PER_CELL + side * 0.5,
@@ -72,8 +79,26 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
       x: data.to.x / WORLD_UNITS_PER_CELL + side * 0.5,
       y: data.to.y / WORLD_UNITS_PER_CELL + side * 0.5,
     };
-    if (isMovementBlocked(fromCenter, toCenter, map.walls, 'surface') !== null) {
+    if (map.walls.length > 0 && isMovementBlocked(fromCenter, toCenter, map.walls, 'surface') !== null) {
       throw violation('Movimento bloqueado por parede ou porta fechada');
+    }
+    if (map.scene3d !== null) {
+      const hf = extractHeightfieldFromMapDoc(readScene3dJson(ctx, map.scene3d));
+      if (hf) {
+        const fromFeet = sampleHeightFeet(hf, fromCenter.x, fromCenter.y, 'surface') + token.elevation;
+        const maxReachableFeet = fromFeet + MAX_STEP_UP_FEET + 1e-4;
+        const distCells = Math.hypot(toCenter.x - fromCenter.x, toCenter.y - fromCenter.y);
+        const steps = Math.max(2, Math.ceil(distCells * 4));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const sx = fromCenter.x + (toCenter.x - fromCenter.x) * t;
+          const sy = fromCenter.y + (toCenter.y - fromCenter.y) * t;
+          if (isSurfaceHole(hf, sx, sy)) continue;
+          if (sampleHeightFeet(hf, sx, sy, 'surface') > maxReachableFeet) {
+            throw violation('Local muito alto para alcançar a partir da altura atual');
+          }
+        }
+      }
     }
   }
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'position'), value: data.to }];

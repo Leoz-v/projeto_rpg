@@ -277,8 +277,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         onSelect: (ids) => {
           latest.current.onSelect(ids);
         },
-        onMove: (tokenId, to) => {
-          void sendIntent({ kind: 'token.move', data: { tokenId, to } }).then((refused) => {
+        onMove: (tokenId, to, mode) => {
+          void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
             setError(refused);
             if (refused) tokens3d.revert(tokenId);
           });
@@ -463,35 +463,43 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         assets,
         doc.liquids ?? [],
       );
-      const tokens3d = new TokenRenderer3d(scene, surfaceGrid, {
-        onSelect: (ids) => {
-          latest.current.onSelect(ids);
+      const tokens3d = new TokenRenderer3d(
+        scene,
+        surfaceGrid,
+        {
+          onSelect: (ids) => {
+            latest.current.onSelect(ids);
+          },
+          onMove: (tokenId, to, mode) => {
+            void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
+              setError(refused);
+              if (refused) tokens3d.revert(tokenId);
+            });
+          },
+          onRotate: (tokenId, rotation) => {
+            void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
+              setError(refused);
+              if (refused) tokens3d.revert(tokenId);
+            });
+          },
+          onOpenSheet: (tokenId) => {
+            latest.current.onOpenSheet(tokenId);
+          },
+          onOpenHud: (tokenId, screenPos) => {
+            setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
+          },
+          onCloseHud: () => {
+            setHudState(null);
+          },
+          onToggleTarget: (tokenId) => {
+            latest.current.onToggleTarget(tokenId);
+          },
         },
-        onMove: (tokenId, to) => {
-          void sendIntent({ kind: 'token.move', data: { tokenId, to } }).then((refused) => {
-            setError(refused);
-            if (refused) tokens3d.revert(tokenId);
-          });
+        {
+          getWalkableSurfaces: () => assets.getWalkableSurfaceColliders('surface'),
+          getBlockingObstacles: () => assets.getBlockingObstacleColliders('surface'),
         },
-        onRotate: (tokenId, rotation) => {
-          void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
-            setError(refused);
-            if (refused) tokens3d.revert(tokenId);
-          });
-        },
-        onOpenSheet: (tokenId) => {
-          latest.current.onOpenSheet(tokenId);
-        },
-        onOpenHud: (tokenId, screenPos) => {
-          setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
-        },
-        onCloseHud: () => {
-          setHudState(null);
-        },
-        onToggleTarget: (tokenId) => {
-          latest.current.onToggleTarget(tokenId);
-        },
-      });
+      );
 
       scene.app.ticker.add((ticker) => {
         assets.tickAnimations(ticker);
@@ -595,6 +603,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       if (isCancelled()) return;
 
       propsReady = true;
+      tokens3d.refreshGroundHeights();
       if (latestSync) {
         lastLightsSig = '';
         syncLightingAndVision(

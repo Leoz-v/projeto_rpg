@@ -434,7 +434,7 @@ export function extractWallsFrom3dMapDocument(
   for (const item of propsRaw) {
     if (!item || typeof item !== 'object') continue;
     const p = item as Record<string, unknown>;
-    if (typeof p['key'] !== 'string' || p['roofLayer'] === true) continue;
+    if (typeof p['key'] !== 'string' || p['roofLayer'] === true || p['decoration'] === true) continue;
     const key = p['key'];
     const lowerKey = key.toLowerCase();
     const metrics = resolveAssetMetrics?.(key);
