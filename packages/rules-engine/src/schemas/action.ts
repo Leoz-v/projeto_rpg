@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { OnDamageEffectSchema } from './effect';
+import { SummonSchema } from './summon';
 
 /**
  * Ações declarativas de criaturas (ataque `+5`, dano `2d6+3` cortante, teste
@@ -202,6 +203,19 @@ export const MonsterBoostSchema = z
   .refine((b) => b.tempHp !== undefined || b.effects !== undefined || b.conditions !== undefined || b.selfHeal !== undefined || b.then !== undefined, { message: 'o efeito precisa fazer algo' });
 export type MonsterBoost = z.infer<typeof MonsterBoostSchema>;
 
+/**
+ * Dividir-se (nota 0120; Split do Black Pudding e do Ochre Jelly): a Reação
+ * quando a criatura, de um dos tamanhos `sizes` e com `minHp` PV ou mais,
+ * fica Sangrando ou sofre dano de um dos `damageTypes`. Vira duas, um tamanho
+ * menores, com metade dos PV cada (arredondada para baixo), na iniciativa dela.
+ */
+export const SplitSchema = z.strictObject({
+  sizes: z.array(SizeSchema).min(1),
+  minHp: z.int().min(1),
+  damageTypes: z.array(DamageTypeSchema).min(1),
+});
+export type Split = z.infer<typeof SplitSchema>;
+
 /** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras, as reações estruturadas, as que conjuram magias e as de efeito direto). */
 export const TextActionSchema = z.strictObject({
   ...actionBase,
@@ -212,6 +226,9 @@ export const TextActionSchema = z.strictObject({
   casts: ActionCastsSchema.optional(),
   boost: MonsterBoostSchema.optional(),
   swallow: SwallowSchema.optional(),
+  /** Cria criaturas no mapa (Animate Trees, Create Specter; nota 0120). */
+  summon: SummonSchema.optional(),
+  split: SplitSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion('kind', [

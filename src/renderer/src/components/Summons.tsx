@@ -160,6 +160,7 @@ const ENDED: Record<Extract<ChatEntry, { kind: 'summon_ended' }>['reason'], stri
   zero_hp: 'caiu a 0 PV e sumiu',
   concentration: 'a Concentração acabou',
   replaced: 'trocada por outra',
+  summoner_gone: 'quem invocou morreu ou saiu da mesa',
 };
 
 export function SummonEndedBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'summon_ended' }>; header: ReactNode }) {
@@ -187,5 +188,38 @@ export function DismissSummon({ token, onError }: { token: Token; onError?: (mes
     >
       Dispensar invocação
     </button>
+  );
+}
+
+/** O Split que o dano disparou (nota 0120): o botão do mestre, uma vez, com o monstro ainda na mesa. */
+export function SplitAction({ entry, state, viewer }: { entry: Extract<ChatEntry, { kind: 'damage_applied' }>; state: SessionState; viewer: ChatViewer }) {
+  const [error, setError] = useState<string | null>(null);
+  const { split } = entry;
+  if (!split || viewer.role !== 'gm') return null;
+  const used = state.chat.some((e) => e.kind === 'summoned' && e.entryOf === entry.id);
+  const gone = state.tokens[entry.targetTokenId] === undefined;
+  return (
+    <div className="row">
+      {used ? (
+        <span className="tag">{split.name} usado</span>
+      ) : (
+        !gone && (
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => {
+              void sendIntent({ kind: 'monster.split', data: { entryId: entry.id } }).then(setError);
+            }}
+          >
+            {split.name}: dividir {entry.targetName} (Reação)
+          </button>
+        )
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

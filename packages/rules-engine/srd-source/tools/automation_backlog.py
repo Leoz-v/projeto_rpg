@@ -265,7 +265,7 @@ for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m
     else:
         put(key, "phase_4", MONSTER_REASONS["phase_4"])
 # As reações estruturadas (nota 0095) são resolvidas pelo botão do mestre no chat; as que conjuram, pelo bloco (nota 0096); os efeitos diretos e o Swallow, pelo painel (nota 0097).
-for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction") and not a.get("casts") and not a.get("boost") and not a.get("swallow")}):
+for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction") and not a.get("casts") and not a.get("boost") and not a.get("swallow") and not a.get("summon") and not a.get("split")}):
     put(f"monster_action:{name}", "phase_4", MONSTER_REASONS["phase_4"])
 
 # Magias sem resolução estruturada.

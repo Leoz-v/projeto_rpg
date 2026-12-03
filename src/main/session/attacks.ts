@@ -1,5 +1,5 @@
 import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
-import { type ChatEntry, type Combat, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
+import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
 import { damageEndsConditions } from './conditions';
@@ -18,6 +18,7 @@ import { areaWards } from './area-wards';
 import { characterAurasOnToken } from './character-auras';
 import { type IncomingAttack, monsterTraitAttacksAgainst, monsterTraitRoll } from './monster-traits';
 import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
+import { recordTurnDamage, splitOffer } from './monster-summons';
 import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
 
@@ -841,6 +842,8 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   let result: Pick<HitPointResult, 'absorbed' | 'droppedToZero' | 'massiveDamage' | 'damagedAtZero'>;
   let ops: PatchOp[];
   let traitNotes: string[] = [];
+  let split: ReturnType<typeof splitOffer>;
+  let turnDamage: DamageProposal['parts'] = [];
   if (token.characterId !== null) {
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
@@ -859,6 +862,9 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     result = { ...damaged, massiveDamage: false };
     ops = damaged.ops;
     traitNotes = damaged.notes;
+    // O Split que o dano disparou, para o mestre (nota 0120); o dano por tipo do turno (Loathsome Limbs).
+    split = damaged.hp.damage < damaged.hp.max ? splitOffer(ctx, token, token.hp, damaged.hp, proposal.parts) : undefined;
+    turnDamage = proposal.parts;
   }
   // Condições que acabam com dano (nota 0082), menos as do mesmo uso que causou este dano (Sear Undead).
   if (amount > 0) {
@@ -874,7 +880,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     ...traitNotes,
   ];
   // O registro do dano vem antes das consequências (Inconsciente, falhas, morte).
-  return [
+  const applied: PatchOp[] = [
     { op: 'remove', path: toPointer('proposals', proposalId) },
     ctx.appendChat({
       kind: 'damage_applied',
@@ -884,9 +890,12 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
       amount,
       ...(override !== undefined && override !== proposal.amount ? { proposed: proposal.amount } : {}),
       notes,
+      ...(split ? { split } : {}),
     }),
     ...ops,
   ];
+  if (turnDamage.length === 0) return applied;
+  return ctx.inSequence(applied, [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])]);
 }
 
 /**

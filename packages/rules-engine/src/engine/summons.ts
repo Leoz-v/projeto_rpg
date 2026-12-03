@@ -60,6 +60,9 @@ export interface SummonView {
   concentration?: true | undefined;
   unique?: true | undefined;
   duration?: string | undefined;
+  withSummoner?: true | undefined;
+  maxActive?: number | undefined;
+  note?: string | undefined;
 }
 
 /** A invocação no círculo usado, com o nome e o tamanho de cada criatura (o primeiro do bloco). */
@@ -77,6 +80,9 @@ export function summonView(summon: Summon, creatureOf: (id: string) => Pick<Crea
     ...(summon.concentration ? { concentration: true as const } : {}),
     ...(summon.unique ? { unique: true as const } : {}),
     ...(summon.duration !== undefined ? { duration: summon.duration } : {}),
+    ...(summon.withSummoner ? { withSummoner: true as const } : {}),
+    ...(summon.maxActive !== undefined ? { maxActive: summon.maxActive } : {}),
+    ...(summon.note !== undefined ? { note: summon.note } : {}),
   };
 }
 

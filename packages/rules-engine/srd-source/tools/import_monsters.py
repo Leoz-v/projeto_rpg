@@ -366,6 +366,19 @@ BOOSTS = {
                 r"^Immediately after dealing damage to a creature that (?:is|was) already Bloodied, the [\w -]+ (?:can )?moves? up to half its Speed, and it makes one (Rend|Bite) attack\.$"),
 }
 boosts_seen = set()
+
+# Ações que criam criaturas (nota 0120): a invocação (Animate Trees, Create Specter) e o Split. Valor: (campos pelo texto, texto de apoio).
+MONSTER_SUMMONS = {
+    "Animate Trees": (lambda m: {"summon": {"options": [{"monsterId": "treant", "count": 2}], "range": 60, "initiative": "after", "duration": "1 dia",
+                                            "withSummoner": True, "note": "INT e CAR 1, não fala, sem Animate Trees; sai a mais de 120 ft do Treant (o mestre tira)"}},
+                      r"animates up to two trees it can see within 60 feet of itself\. Each tree uses the Treant stat block.*takes its turn immediately after the treant on the same Initiative count.*until it dies, the treant dies"),
+    "Create Specter": (lambda m: {"summon": {"options": [{"monsterId": "specter", "count": 1}], "range": 10, "initiative": "own", "maxActive": 7,
+                                             "note": "Num cadáver Humanoide morto há até 1 minuto, a até 10 ft; sob o controle do Wraith"}},
+                       r"The target's spirit rises as a Specter in the space of its corpse.*no more than seven specters under its control"),
+    "Split": (lambda m: {"split": {"sizes": ["large", "medium"], "minHp": 10, "damageTypes": ["lightning", "slashing"]}},
+              r"While the \w+ is Large or Medium and has 10\+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage\. Response: The \w+ splits into two new [\w ]+\. Each new \w+ is one size smaller than the original \w+ and acts on its Initiative\. The original \w+'s Hit Points are divided evenly between the new \w+ \(round down\)"),
+}
+monster_summons_seen = set()
 NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
 
@@ -743,6 +756,10 @@ CORROSIVE_WEAPON = {"type": "contact_damage", "on": "hit",
                     "note": "Corrosive Form: munição não mágica é destruída; arma não mágica sofre -1 cumulativo nos ataques (destruída em -5; Mending remove)"}
 ALL_CHECKS_DIS = [{"type": "disadvantage", "target": f"check.{a}", "note": "Na luz do sol"} for a in ("str", "dex", "con", "int", "wis", "cha")]
 TRAIT_EFFECTS = {
+    # O membro decepado vira um Troll Limb (nota 0120).
+    "Loathsome Limbs": ([{"type": "severed_limb", "monsterId": "troll_limb", "damageType": "slashing", "min": 15,
+                          "note": "1 nível de Exaustão por membro perdido; os membros crescem de novo quando recupera PV"}],
+                        r"If the troll ends any turn Bloodied and took 15\+ Slashing damage during that turn, one of the troll's limbs is severed"),
     "Magic Resistance": ([{"type": "advantage", "target": "save.all", "when": {"against": {"source": "magic"}}}],
                          r"^The [\w -]+ has Advantage on saving throws against spells and other magical effects\.$"),
     # Sucesso automático (d20_rule) e os ataques de magia erram (nota 0093).
@@ -985,6 +1002,15 @@ for n, h in enumerate(starts):
             else:
                 problems.append(f"{who} / {e['name']}: efeito direto sem o texto de apoio {evidence}")
             boosts_seen.add(cast_name)
+        made = MONSTER_SUMMONS.get(cast_name)
+        if made and action["kind"] == "text":
+            build, evidence = made
+            found = re.search(evidence, " ".join(description.split()))
+            if found:
+                action.update(build(found))
+            else:
+                problems.append(f"{who} / {e['name']}: criaturas curadas sem o texto de apoio {evidence}")
+            monster_summons_seen.add(cast_name)
         if cast_name in CAST_ACTIONS and action["kind"] == "text":
             casts = parse_casts(f"{who} / {e['name']}", description)
             if casts:
@@ -1042,6 +1068,9 @@ for c in creatures:
         kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
 print("criaturas:", len(creatures), "ações por tipo:", kinds)
 print("linhas descartadas (títulos de seção entre blocos):", len(dropped))
+for name in MONSTER_SUMMONS:
+    if name not in monster_summons_seen:
+        problems.append(f"criaturas curadas sem ação no compêndio: {name}")
 for name in BOOSTS:
     if name not in boosts_seen:
         problems.append(f"efeito direto sem ação no compêndio: {name}")

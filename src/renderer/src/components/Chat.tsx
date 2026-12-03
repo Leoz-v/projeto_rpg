@@ -20,7 +20,7 @@ import { HitDieBody, RestBody } from './Rest';
 import { SpellSlotBody } from './SpellSlots';
 import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
-import { SummonedBody, SummonEndedBody } from './Summons';
+import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
 
@@ -196,7 +196,12 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     }
     case 'damage_applied':
-      return <DamageAppliedBody entry={entry} header={header} />;
+      return (
+        <>
+          <DamageAppliedBody entry={entry} header={header} />
+          <SplitAction entry={entry} state={context.state} viewer={context.viewer} />
+        </>
+      );
     case 'damage_reaction':
       return <DamageReactionBody entry={entry} header={header} />;
     case 'zero_hp':

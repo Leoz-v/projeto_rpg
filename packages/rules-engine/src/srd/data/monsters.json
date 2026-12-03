@@ -3375,7 +3375,18 @@
         "name": "Split",
         "activation": "reaction",
         "description": "Trigger: While the pudding is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The pudding splits into two new Black Puddings. Each new pudding is one size smaller than the original pudding and acts on its Initiative. The original pudding's Hit\nPoints are divided evenly between the new puddings (round down).",
-        "kind": "text"
+        "kind": "text",
+        "split": {
+          "sizes": [
+            "large",
+            "medium"
+          ],
+          "minHp": 10,
+          "damageTypes": [
+            "lightning",
+            "slashing"
+          ]
+        }
       }
     ]
   },
@@ -23169,7 +23180,18 @@
         "name": "Split",
         "activation": "reaction",
         "description": "Trigger: While the jelly is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The jelly splits into two new Ochre Jellies. Each new jelly is one size smaller than the original jelly and acts on its Initiative. The original jelly's Hit Points are divided evenly between the new jellies (round down).",
-        "kind": "text"
+        "kind": "text",
+        "split": {
+          "sizes": [
+            "large",
+            "medium"
+          ],
+          "minHp": 10,
+          "damageTypes": [
+            "lightning",
+            "slashing"
+          ]
+        }
       }
     ]
   },
@@ -32102,7 +32124,20 @@
         },
         "activation": "action",
         "description": "The treant magically animates up to two trees it can see within 60 feet of itself. Each tree uses the Treant stat block, except it has Intelligence and Charisma scores of 1, it can't speak, and it lacks this action. The tree takes its turn immediately after the treant on the same Initiative count, and it obeys the treant. A tree remains animate for 1 day or until it dies, the treant dies, or it is more than 120 feet from the treant. The tree then takes root if possible.",
-        "kind": "text"
+        "kind": "text",
+        "summon": {
+          "options": [
+            {
+              "monsterId": "treant",
+              "count": 2
+            }
+          ],
+          "range": 60,
+          "initiative": "after",
+          "duration": "1 dia",
+          "withSummoner": true,
+          "note": "INT e CAR 1, não fala, sem Animate Trees; sai a mais de 120 ft do Treant (o mestre tira)"
+        }
       }
     ]
   },
@@ -32154,7 +32189,16 @@
           "per": "day",
           "count": 4
         },
-        "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+        "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+        "effects": [
+          {
+            "type": "severed_limb",
+            "monsterId": "troll_limb",
+            "damageType": "slashing",
+            "min": 15,
+            "note": "1 nível de Exaustão por membro perdido; os membros crescem de novo quando recupera PV"
+          }
+        ]
       },
       {
         "id": "regeneration",
@@ -35866,7 +35910,19 @@
         "name": "Create Specter",
         "activation": "action",
         "description": "The wraith targets a Humanoid corpse within 10 feet of itself that has been dead for no longer than 1 minute. The target's spirit rises as a Specter in the space of its corpse or in the nearest unoccupied space. The specter is under the wraith's control. The wraith can have no more than seven specters under its control at a time.",
-        "kind": "text"
+        "kind": "text",
+        "summon": {
+          "options": [
+            {
+              "monsterId": "specter",
+              "count": 1
+            }
+          ],
+          "range": 10,
+          "initiative": "own",
+          "maxActive": 7,
+          "note": "Num cadáver Humanoide morto há até 1 minuto, a até 10 ft; sob o controle do Wraith"
+        }
       }
     ]
   },

@@ -5,6 +5,7 @@ import { joinCombat, ordered } from './combat';
 import { type SessionContext, notAllowed, violation } from './context';
 import { spendUseCharges } from './item-charges';
 import { createToken, removeToken } from './map-tokens';
+import { spendMonsterUse } from './monsters';
 import { endConcentration } from './vitality';
 
 /**
@@ -15,10 +16,19 @@ import { endConcentration } from './vitality';
  * Concentração de quem invocou. Funções do executor da sessão (`HostSession`).
  */
 
+/** Quem invoca: um personagem (pelo token dele no mapa) ou um monstro (nota 0120), com os donos das criaturas. */
+interface Summoner {
+  by: TokenSummon['by'];
+  name: string;
+  ownerIds: string[];
+  token: (mapId: string) => Token | undefined;
+  character?: SessionCharacter | undefined;
+}
+
 /** De onde vem a invocação: a oferta, quem invoca, o nome e a chave da fonte, e o que gastar. */
 interface Source {
   offer: SummonOffer;
-  character: SessionCharacter;
+  summoner: Summoner;
   name: string;
   key: string;
   /** A Concentração que mantém as criaturas: a da magia conjurada, ou a que o item começa. */
@@ -29,11 +39,12 @@ interface Source {
 }
 
 export function placeSummons(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'summon.place'>): PatchOp[] {
-  const source = 'entryId' in data.from ? fromCast(ctx, playerId, role, data.from.entryId) : fromItem(ctx, playerId, role, data.from.characterId, data.from.instanceId);
-  const { offer, character } = source;
+  const { from } = data;
+  const source = 'entryId' in from ? fromCast(ctx, playerId, role, from.entryId) : 'instanceId' in from ? fromItem(ctx, playerId, role, from.characterId, from.instanceId) : fromMonster(ctx, role, from.tokenId, from.actionId);
+  const { offer, summoner } = source;
   const map = ctx.map(data.mapId);
-  const own = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === map.id);
-  if (!own) throw violation(`Ponha um token de ${character.name} neste mapa para invocar`);
+  const own = summoner.token(map.id);
+  if (!own) throw violation(`Ponha um token de ${summoner.name} neste mapa para invocar`);
 
   // As criaturas: escolhidas (e conferidas pelo motor) ou sorteadas pelo Host.
   const notes: string[] = [];
@@ -52,39 +63,42 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
   const checked = checkSummonPicks(offer.options, ids);
   if (!checked.ok) throw violation(checked.error);
 
-  const owner = character.ownerId;
+  // No máximo tantas ao mesmo tempo (os sete Specters; nota 0120).
+  const active = Object.values(ctx.current.tokens).filter((t) => t.summon?.key === source.key && sameSummoner(t.summon.by, summoner.by));
+  if (offer.maxActive !== undefined && active.length + ids.length > offer.maxActive) throw violation(`${summoner.name}: no máximo ${offer.maxActive} de ${source.name} ao mesmo tempo`);
   const summon: TokenSummon = {
-    by: { characterId: character.id },
+    by: summoner.by,
     source: source.name.slice(0, 100),
     key: source.key,
     ...(source.concentration ? { concentration: { spellId: source.concentration.spellId } } : {}),
     ...(offer.vanish ? { vanish: true as const } : {}),
     ...(offer.duration !== undefined ? { duration: offer.duration } : {}),
+    ...(offer.withSummoner ? { withSummoner: true as const } : {}),
   };
   const created: Token[] = [];
   const steps: (() => PatchOp[])[] = data.picks.map((pick, i) => () => {
     const option = offer.options.find((o) => o.monsterId === ids[i]);
     if (!option) throw violation('Criatura fora das opções desta invocação');
-    const made = createToken(ctx, { mapId: map.id, name: numbered(option.name, ids, i), position: pick.at, size: option.size, monsterId: option.monsterId, ownerIds: [owner] }, summon);
+    const made = createToken(ctx, { mapId: map.id, name: numbered(option.name, ids, i), position: pick.at, size: option.size, monsterId: option.monsterId, ownerIds: summoner.ownerIds }, summon);
     const distance = ctx.distanceBetween(own, made.token);
-    if (distance === undefined || distance > offer.range) throw violation(`${option.name} precisa aparecer a até ${offer.range} ft de ${character.name}`);
+    if (distance === undefined || distance > offer.range) throw violation(`${option.name} precisa aparecer a até ${offer.range} ft de ${summoner.name}`);
     created.push(made.token);
     return made.ops;
   });
   // Uma de cada vez (Find Familiar): a anterior da mesma fonte sai.
-  const replaced = offer.unique ? Object.values(ctx.current.tokens).filter((t) => t.summon?.key === source.key && 'characterId' in t.summon.by && t.summon.by.characterId === character.id) : [];
+  const replaced = offer.unique ? active : [];
   const first: PatchOp[] = [...replaced.flatMap((t) => ended(ctx, playerId, t, 'replaced')), ...source.spend()];
-  if (source.concentration?.start !== undefined) first.push(...concentrateOnItem(ctx, playerId, character, source.concentration.spellId, source.concentration.start));
+  if (source.concentration?.start !== undefined && summoner.character) first.push(...concentrateOnItem(ctx, playerId, summoner.character, source.concentration.spellId, source.concentration.start));
   const ops = ctx.inSequence(first, [
     ...steps,
-    () => joinSummoner(ctx, playerId, offer, own, created),
+    () => joinSummoner(ctx, playerId, offer.initiative, own, created),
     () => [
       ctx.appendChat({
         kind: 'summoned',
         ...ctx.entryBase(playerId),
         ...(source.entryOf !== undefined ? { entryOf: source.entryOf } : {}),
-        characterId: character.id,
-        summonerName: character.name,
+        ...('characterId' in summoner.by ? { characterId: summoner.by.characterId } : { tokenId: summoner.by.tokenId }),
+        summonerName: summoner.name,
         sourceName: source.name.slice(0, 100),
         creatures: created.map((t) => ({ tokenId: t.id, name: t.name })),
         notes: [...notes, ...(offer.duration !== undefined ? [`Duração: ${offer.duration}`] : [])].slice(0, 50),
@@ -92,6 +106,37 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
     ],
   ]);
   return ops;
+}
+
+const sameSummoner = (a: TokenSummon['by'], b: TokenSummon['by']): boolean =>
+  'characterId' in a ? 'characterId' in b && a.characterId === b.characterId : 'tokenId' in b && a.tokenId === b.tokenId;
+
+/** O personagem invoca pelo token dele no mapa; as criaturas são do dono dele. */
+function characterSummoner(ctx: SessionContext, character: SessionCharacter): Summoner {
+  return {
+    by: { characterId: character.id },
+    name: character.name,
+    ownerIds: [character.ownerId],
+    token: (mapId) => Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId),
+    character,
+  };
+}
+
+/** A ação de um monstro que cria criaturas (Animate Trees, Create Specter; nota 0120): só o mestre, com o uso da ação. */
+function fromMonster(ctx: SessionContext, role: Role, tokenId: string, actionId: string): Source {
+  ctx.requireGm(role);
+  const token = ctx.token(tokenId);
+  const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
+  if (action?.kind !== 'text' || !action.summon) throw violation('Ação que cria criaturas não encontrada no bloco do monstro');
+  if (token.dead) throw violation(`${token.name} está morto`);
+  const { summon } = action;
+  return {
+    offer: summonView(summon, (id) => ctx.deps.creature(id)),
+    summoner: { by: { tokenId: token.id }, name: token.name, ownerIds: token.ownerIds, token: (mapId) => (token.mapId === mapId ? token : undefined) },
+    name: action.name,
+    key: action.id,
+    spend: () => spendMonsterUse(ctx, token, action.id),
+  };
 }
 
 /** "Skeleton 2" quando a mesma criatura vem mais de uma vez. */
@@ -112,7 +157,7 @@ function fromCast(ctx: SessionContext, playerId: string, role: Role, entryId: st
   if (entry.concentration && character.concentration?.spellId !== summon.spellId) throw violation(`${character.name} não está mais concentrado em ${entry.spellName}`);
   return {
     offer: summon,
-    character,
+    summoner: characterSummoner(ctx, character),
     name: entry.spellName,
     key: summon.spellId,
     ...(entry.concentration ? { concentration: { spellId: summon.spellId } } : {}),
@@ -136,7 +181,7 @@ function fromItem(ctx: SessionContext, playerId: string, role: Role, characterId
   const consumed = isConsumed(item);
   return {
     offer: summonView(summon, (id) => ctx.deps.creature(id)),
-    character,
+    summoner: characterSummoner(ctx, character),
     name,
     key: item.id,
     ...(summon.concentration ? { concentration: { spellId: item.id, start: name } } : {}),
@@ -161,11 +206,11 @@ function concentrateOnItem(ctx: SessionContext, playerId: string, character: Ses
  * No combate, com quem invocou nele: logo depois dele, na mesma iniciativa
  * (`after`), ou com a iniciativa rolada pelo Host (`own`).
  */
-function joinSummoner(ctx: SessionContext, playerId: string, offer: SummonOffer, own: Token, created: readonly Token[]): PatchOp[] {
+export function joinSummoner(ctx: SessionContext, playerId: string, initiative: SummonOffer['initiative'], own: Token, created: readonly Token[]): PatchOp[] {
   const combat = ctx.current.combat;
   const leader = combat?.combatants.find((c) => c.tokenId === own.id);
   if (!combat || !leader || created.length === 0) return [];
-  if (offer.initiative === 'own') return joinCombat(ctx, playerId, { tokenIds: created.map((t) => t.id) });
+  if (initiative === 'own') return joinCombat(ctx, playerId, { tokenIds: created.map((t) => t.id) });
   const combatants: Combat['combatants'] = [...combat.combatants, ...created.map((t) => ({ tokenId: t.id, initiative: leader.initiative, modifier: leader.modifier, follows: own.id }))];
   const order = ordered(ctx, combatants, combat.combatants[combat.turn]?.tokenId);
   return [ctx.replaceCombat({ ...combat, combatants: order.combatants, turn: order.turn })];
@@ -192,18 +237,29 @@ function ended(ctx: SessionContext, playerId: string, token: Token, reason: Extr
  * Avalia o estado atual do contexto (`commit` roda dentro de `inSequence`).
  */
 export function endedSummons(ctx: SessionContext, playerId: string): PatchOp[] {
-  const over: { token: Token; reason: 'zero_hp' | 'concentration' }[] = [];
+  const over: { token: Token; reason: 'zero_hp' | 'concentration' | 'summoner_gone' }[] = [];
   for (const token of Object.values(ctx.current.tokens)) {
     const summon = token.summon;
     if (!summon) continue;
     if (summon.vanish && token.hp && token.hp.damage >= token.hp.max) over.push({ token, reason: 'zero_hp' });
     else if (summon.concentration && concentrationOf(ctx, summon) !== summon.concentration.spellId) over.push({ token, reason: 'concentration' });
+    else if (summon.withSummoner && summonerGone(ctx, summon.by)) over.push({ token, reason: 'summoner_gone' });
   }
   if (over.length === 0) return [];
   return ctx.inSequence(
     [],
     over.map(({ token, reason }) => () => ended(ctx, playerId, ctx.token(token.id), reason)),
   );
+}
+
+/** Quem invocou morreu ou saiu da mesa (nota 0120). */
+function summonerGone(ctx: SessionContext, by: TokenSummon['by']): boolean {
+  if ('characterId' in by) {
+    const character = ctx.current.characters[by.characterId];
+    return !character || character.deathSaves.dead;
+  }
+  const token = ctx.current.tokens[by.tokenId];
+  return !token || token.dead;
 }
 
 /** A magia em que quem invocou se concentra agora, se ainda está na mesa. */

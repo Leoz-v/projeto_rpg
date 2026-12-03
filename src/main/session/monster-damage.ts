@@ -11,6 +11,7 @@ import {
   type DamagePart,
   type DamageType,
   damagePartsOf,
+  splitDamage,
   type DamageResult,
   monsterTurnStartHeal,
   type NamedEffects,
@@ -53,7 +54,10 @@ export function worthProposing(ctx: SessionContext, target: Token, damage: Damag
   if (damage.total > 0) return true;
   if (target.characterId !== null) return false;
   const parts = 'parts' in damage ? damage.parts : damagePartsOf(damage.instances);
-  return absorbedHealing(traitsOf(ctx, target), parts).length > 0;
+  if (absorbedHealing(traitsOf(ctx, target), parts).length > 0) return true;
+  // O dano zerado pela imunidade ainda dispara o Split (nota 0120).
+  const creature = target.monsterId !== null ? ctx.deps.creature(target.monsterId) : undefined;
+  return creature?.actions.some((a) => a.kind === 'text' && a.split !== undefined && splitDamage(a.split, parts)) === true;
 }
 
 /** O traço que impede a cura do token (Swarm), se houver. */
@@ -69,6 +73,8 @@ export interface MonsterDamage {
   /** Caiu a 0 PV e ficou (o Undead Fortitude pode segurar a 1). */
   droppedToZero: boolean;
   damagedAtZero: boolean;
+  /** Os PV depois do dano (o Split compara com os de antes; nota 0120). */
+  hp: { max: number; damage: number; temp: number };
 }
 
 /**
@@ -131,6 +137,7 @@ export function damageMonster(
     absorbed: result.absorbed,
     droppedToZero: result.droppedToZero && current === 0,
     damagedAtZero: result.damagedAtZero,
+    hp,
   };
 }
 

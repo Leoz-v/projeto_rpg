@@ -665,10 +665,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:animate_trees": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
-    },
     "monster_action:aquatic_charge": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
@@ -704,10 +700,6 @@
     "monster_action:commanding_presence": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:create_specter": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:create_whirlwind": {
       "category": "gm",
@@ -864,10 +856,6 @@
     "monster_action:sonic_boom": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:split": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_action:storm_bolt": {
       "category": "structural",
@@ -1056,10 +1044,6 @@
     "monster_trait:limited_amphibiousness": {
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
-    },
-    "monster_trait:loathsome_limbs": {
-      "category": "summons",
-      "reason": "Cria criaturas a partir de um bloco do compêndio (tokens novos controlados por alguém)."
     },
     "monster_trait:magic_rope": {
       "category": "gm",

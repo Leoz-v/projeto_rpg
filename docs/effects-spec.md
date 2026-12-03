@@ -888,6 +888,10 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "hit_die_healing", "double": true }` ou `{ "type": "hit_die_healing", "maximum": true }`: a cura de um Dado de Vida (no descanso curto ou numa característica, como o Lifedrinker) vale o dobro (Periapt of Wound Closure) ou usa o dado no máximo (Potion of Vitality; nota 0116).
 
+### 3.72 `severed_limb`
+
+`{ "type": "severed_limb", "monsterId": "troll_limb", "damageType": "slashing", "min": 15 }`: no fim de qualquer turno em que o monstro está Sangrando (com PV) e sofreu `min` ou mais de dano `damageType` naquele turno, um membro cai no espaço dele e vira uma criatura do bloco `monsterId`, que age logo depois dele; o monstro ganha 1 nível de Exaustão por membro perdido, e os membros crescem de novo (a Exaustão deles sai) quando ele recupera PV (Loathsome Limbs do Troll; nota 0120). Só de monstro.
+
 ### Efeitos numa arma
 
 Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos fossem do próprio item (nota 0063): `attack.weapon` e `damage.weapon` (Magic Weapon), `base_override` e os efeitos com `scope: "weapon"`.
@@ -898,7 +902,7 @@ Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O 
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 
-Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll`, `aura` (nota 0100) e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
+Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll`, `aura` (nota 0100), `severed_limb` (nota 0120) e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
 
 ## 4. Ordem de cálculo da ficha
 

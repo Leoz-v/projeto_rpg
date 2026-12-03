@@ -2,7 +2,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Area, Condition, DamageType, Size } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState } from './protocol';
+import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
 import type { z } from 'zod';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
@@ -140,6 +140,14 @@ export type MonsterAction =
       name: string;
       target: 'self' | 'other' | 'self_or_other';
       summary: string;
+      limit?: ActionLimit;
+    }
+  | {
+      /** Cria criaturas no mapa (Animate Trees, Create Specter; nota 0120). */
+      kind: 'summon';
+      id: string;
+      name: string;
+      offer: SummonOffer;
       limit?: ActionLimit;
     };
 

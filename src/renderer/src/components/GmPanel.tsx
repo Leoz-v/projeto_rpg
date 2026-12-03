@@ -28,6 +28,7 @@ import { DawnPanel } from './ItemCharges';
 import { RestPanel } from './Rest';
 import { forceSave, SaveEffectForm, TargetChecklist, type TargetOption } from './SaveEffect';
 import { SidebarSection } from './SidebarSection';
+import { SummonForm } from './Summons';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-labels';
 import { nextTokenName } from './token-name';
 
@@ -664,6 +665,7 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
   const [targetId, setTargetId] = useState('');
   const [saveTargets, setSaveTargets] = useState<string[]>([]);
   const [declared, setDeclared] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
+  const [summoning, setSummoning] = useState<string | null>(null);
   const table = useTable();
   useEffect(() => {
     let current = true;
@@ -678,6 +680,7 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
   const attacks = actions.filter((a) => a.kind === 'attack');
   const saves = actions.filter((a) => a.kind === 'save');
   const acts = actions.filter((a) => a.kind === 'act');
+  const summons = actions.filter((a) => a.kind === 'summon');
   // Os gabaritos das ações deste monstro (nota 0099): a salvaguarda vai em quem está dentro.
   const templateOf = (actionId: string) =>
     table.status === 'table' ? Object.values(table.view.state.templates).find((t) => t.source !== undefined && 'tokenId' in t.source && t.source.tokenId === tokenId && t.source.actionId === actionId) : undefined;
@@ -786,6 +789,29 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
                 )}
                 <span className="hint">
                   {a.summary}
+                  {limitText(a)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {summons.length > 0 && (
+        <>
+          <h3>Criaturas</h3>
+          <ul>
+            {summons.map((a) => (
+              <li key={a.id}>
+                {summoning === a.id ? (
+                  <SummonForm offer={a.offer} label={a.name} from={{ tokenId, actionId: a.id }} mapId={table.status === 'table' ? table.view.state.activeMapId : null} onDone={() => { setSummoning(null); }} />
+                ) : (
+                  <button type="button" className="secondary small" disabled={spent(a)} onClick={() => { setSummoning(a.id); }}>
+                    {a.name}
+                  </button>
+                )}
+                <span className="hint">
+                  {a.offer.options.map((o) => `${o.name} (até ${o.count})`).join(', ')}
+                  {a.offer.note !== undefined ? ` · ${a.offer.note}` : ''}
                   {limitText(a)}
                 </span>
               </li>

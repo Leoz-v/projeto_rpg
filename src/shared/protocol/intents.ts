@@ -690,11 +690,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('summon.place'),
     data: z.strictObject({
-      from: z.union([z.strictObject({ entryId: UuidSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema })]),
+      from: z.union([z.strictObject({ entryId: UuidSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema })]),
       mapId: UuidSchema,
       picks: z.array(z.strictObject({ monsterId: IdSchema.optional(), at: PointSchema })).min(1).max(MAX_SUMMONED),
     }),
   }),
+  /** O Split do monstro (nota 0120), na entrada `damage_applied` que o disparou: só o mestre. */
+  z.strictObject({ kind: z.literal('monster.split'), data: z.strictObject({ entryId: UuidSchema }) }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
   z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({

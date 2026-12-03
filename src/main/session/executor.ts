@@ -18,6 +18,7 @@ import { discardInspiration, resolveInspirationSave, resolvePendingAttack, useIn
 import { multiattackStep, requireMultiattack } from './multiattack';
 import { changeMonsterUse, restMonster, setMonsterLair } from './monsters';
 import { dismissSummon, endedSummons, placeSummons } from './summons';
+import { regrowLimbs, severLimbs, splitMonster } from './monster-summons';
 import { createMap, createToken, moveToken, removeToken, roll, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -173,7 +174,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => endedSummons(this, this.gm.playerId)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before)]), before.tokens);
     this.current = applyPatch(this.current, ops);
     this.previous = before;
     const baseRev = this.revision;
@@ -377,7 +378,8 @@ export class HostSession extends SessionContext {
         this.requireGm(role);
         return setInitiative(this, intent.data.tokenId, intent.data.initiative);
       case 'combat.next':
-        return advanceTurn(this, playerId, role);
+        // Os membros decepados no turno que acaba vêm antes (Loathsome Limbs; nota 0120).
+        return this.inSequence(severLimbs(this, playerId), [() => advanceTurn(this, playerId, role)]);
       case 'combat.previous': {
         this.requireGm(role);
         const combat = this.combat();
@@ -468,6 +470,8 @@ export class HostSession extends SessionContext {
         return removeLight(this, playerId, role, intent.data);
       case 'summon.place':
         return placeSummons(this, playerId, role, intent.data);
+      case 'monster.split':
+        return splitMonster(this, playerId, role, intent.data);
       case 'summon.dismiss':
         return dismissSummon(this, playerId, role, intent.data);
       case 'map_prop_light.set':
