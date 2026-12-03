@@ -100,6 +100,7 @@ const state: SessionState = {
       marks: {},
       heroicInspiration: false,
       form: null,
+      portrait: null,
     },
   },
 };
@@ -117,6 +118,14 @@ describe('client messages', () => {
     expect(ok(ClientMessageSchema, handshake)).toBe(true);
     expect(ok(ClientMessageSchema, { type: 'Intent', id: ID, payload: { kind: 'token.move', data: { tokenId: TOKEN, to: { x: 300, y: 500 } } } })).toBe(true);
     expect(ok(ClientMessageSchema, { type: 'AssetRequest', id: ID, payload: { sha256: SHA } })).toBe(true);
+    expect(
+      ok(ClientMessageSchema, {
+        type: 'AssetUploadChunk',
+        id: ID,
+        payload: { uploadId: REPLY, sha256: SHA, mime: 'image/png', totalSize: 5, index: 0, count: 1, data: 'aGVsbG8=' },
+      }),
+    ).toBe(true);
+    expect(ok(HostMessageSchema, { type: 'AssetUploadAck', id: ID, replyTo: REPLY, payload: { sha256: SHA } })).toBe(true);
     expect(ok(ClientMessageSchema, { type: 'Ping', id: ID, payload: { t: 1763769600000 } })).toBe(true);
     expect(ok(ClientMessageSchema, { type: 'Pong', id: ID, replyTo: REPLY, payload: { t: 1763769600000 } })).toBe(true);
   });

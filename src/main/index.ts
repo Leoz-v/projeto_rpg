@@ -110,8 +110,8 @@ function createUpdateService(controller: TableController): UpdateService {
   });
 }
 
-/** O mestre escolhe uma imagem no disco; ela entra no armazenamento pelo hash. `null` se cancelou. */
-async function importAsset(assets: AssetStore): Promise<StoredAsset | null> {
+/** Escolhe uma imagem no disco; entra no armazenamento local e, se jogador conectado, é enviada ao Host. `null` se cancelou. */
+async function importAsset(assets: AssetStore, table: TableController): Promise<StoredAsset | null> {
   const win = BrowserWindow.getFocusedWindow();
   const options: Electron.OpenDialogOptions = {
     title: 'Escolher imagem',
@@ -123,7 +123,9 @@ async function importAsset(assets: AssetStore): Promise<StoredAsset | null> {
   if (result.canceled || file === undefined) return null;
   // Confere o tamanho antes de ler tudo para a memória.
   if (statSync(file).size > MAX_ASSET_BYTES) throw new AssetError('Imagem maior que 32 MiB');
-  return assets.put(readFileSync(file));
+  const stored = assets.put(readFileSync(file));
+  await table.uploadAsset(stored.sha256);
+  return stored;
 }
 
 function isExistingDir(dirPath: string): boolean {
@@ -163,7 +165,7 @@ async function addAsset3dFolder(appDb: AppDb, catalog3d: Catalog3dController): P
 }
 
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
-  handle(IpcChannel.importAsset, () => importAsset(assets));
+  handle(IpcChannel.importAsset, () => importAsset(assets, table));
   handle(IpcChannel.save3dMapAsset, (payload) => {
     const json = parse(z.string().min(2).max(MAX_ASSET_BYTES), payload);
     const bytes = Buffer.from(json, 'utf8');

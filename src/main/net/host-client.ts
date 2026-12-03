@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type RawData, WebSocket } from 'ws';
-import { AssetError, ChunkAssembler } from '../assets';
+import { AssetError, ChunkAssembler, toChunks } from '../assets';
 import {
   applyPatch,
   ASSET_TIMEOUT_MS,
@@ -71,6 +71,13 @@ interface AssetDownload {
   reject: (error: AssetError) => void;
 }
 
+interface AssetUpload {
+  chunkIds: readonly string[];
+  timer: NodeJS.Timeout;
+  resolve: () => void;
+  reject: (error: AssetError) => void;
+}
+
 export class HostClient {
   private current: SessionState;
   private revision: number;
@@ -86,6 +93,8 @@ export class HostClient {
   private readonly downloads = new Map<string, AssetDownload>();
   /** O mesmo hash pedido de novo antes de terminar reaproveita o download. */
   private readonly downloadsBySha = new Map<string, Promise<{ bytes: Buffer; mime: AssetMime }>>();
+  /** Envios de imagens em andamento, indexados por cada `id` de `AssetUploadChunk`. */
+  private readonly uploads = new Map<string, AssetUpload>();
   /** Prazo sem pedaço novo (só os testes mudam). */
   assetTimeoutMs = ASSET_TIMEOUT_MS;
 
@@ -102,6 +111,7 @@ export class HostClient {
       for (const resolve of this.pending.values()) resolve({ status: 'rejected', code: 'internal_error', message: 'Conexão com o Host perdida' });
       this.pending.clear();
       for (const [id, download] of this.downloads) this.failDownload(id, download, new AssetError('Conexão com o Host perdida'));
+      for (const upload of new Set(this.uploads.values())) this.failUpload(upload, new AssetError('Conexão com o Host perdida'));
       for (const history of this.histories.values()) {
         clearTimeout(history.timer);
         history.reject(new Error('Conexão com o Host perdida'));
@@ -244,6 +254,46 @@ export class HostClient {
     return promise;
   }
 
+  /** Envia uma imagem local ao Host em pedaços e aguarda a confirmação (`AssetUploadAck`). */
+  uploadAsset(sha256: string, mime: 'image/png' | 'image/jpeg' | 'image/webp', bytes: Buffer): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (this.socket.readyState !== WebSocket.OPEN) {
+        reject(new AssetError('Sem conexão com o Host'));
+        return;
+      }
+      const uploadId = randomUUID();
+      const chunks = toChunks(sha256, mime, bytes);
+      const chunkIds = chunks.map(() => randomUUID());
+      const upload: AssetUpload = {
+        chunkIds,
+        timer: setTimeout(() => {
+          this.failUpload(upload, new AssetError('O Host não confirmou o envio da imagem'));
+        }, this.assetTimeoutMs),
+        resolve,
+        reject,
+      };
+      for (const id of chunkIds) this.uploads.set(id, upload);
+      chunks.forEach((chunk, i) => {
+        const id = chunkIds[i];
+        if (id !== undefined) {
+          this.write({ type: 'AssetUploadChunk', id, payload: { uploadId, ...chunk, mime } });
+        }
+      });
+    });
+  }
+
+  private finishUpload(upload: AssetUpload): void {
+    clearTimeout(upload.timer);
+    for (const id of upload.chunkIds) this.uploads.delete(id);
+    upload.resolve();
+  }
+
+  private failUpload(upload: AssetUpload, error: AssetError): void {
+    clearTimeout(upload.timer);
+    for (const id of upload.chunkIds) this.uploads.delete(id);
+    upload.reject(error);
+  }
+
   private assetTimer(id: string): NodeJS.Timeout {
     return setTimeout(() => {
       const download = this.downloads.get(id);
@@ -318,10 +368,20 @@ export class HostClient {
       case 'AssetChunk':
         this.receiveChunk(message.replyTo, message.payload);
         return;
+      case 'AssetUploadAck': {
+        const upload = this.uploads.get(message.replyTo);
+        if (upload) this.finishUpload(upload);
+        return;
+      }
       case 'Error': {
         const download = message.replyTo !== undefined ? this.downloads.get(message.replyTo) : undefined;
         if (download && message.replyTo !== undefined) {
           this.failDownload(message.replyTo, download, new AssetError(message.payload.code === 'asset_not_found' ? 'O Host não tem essa imagem' : 'Erro do Host ao enviar a imagem'));
+          return;
+        }
+        const upload = message.replyTo !== undefined ? this.uploads.get(message.replyTo) : undefined;
+        if (upload) {
+          this.failUpload(upload, new AssetError(message.payload.message));
         }
         return;
       }

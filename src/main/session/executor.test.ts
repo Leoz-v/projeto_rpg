@@ -289,7 +289,7 @@ describe('HostSession: characters', () => {
   it('creates an empty draft owned by whoever asked', () => {
     const session = setup();
     const id = create(session, ANA.playerId);
-    expect(session.state.characters[id]).toEqual({ id, ownerId: ANA.playerId, name: 'Thorin', baseScores: null, rolledScores: null, steps: [], inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [] }, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: { active: [], exhaustion: 0 }, deathSaves: { successes: 0, failures: 0, stable: false, dead: false }, concentration: null, hitDiceSpent: {}, spellSlotsSpent: { byLevel: {}, pact: 0 }, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null });
+    expect(session.state.characters[id]).toEqual({ id, ownerId: ANA.playerId, name: 'Thorin', baseScores: null, rolledScores: null, steps: [], inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [] }, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: { active: [], exhaustion: 0 }, deathSaves: { successes: 0, failures: 0, stable: false, dead: false }, concentration: null, hitDiceSpent: {}, spellSlotsSpent: { byLevel: {}, pact: 0 }, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null });
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
@@ -309,6 +309,37 @@ describe('HostSession: characters', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'character.update', data: { characterId: id, name: 'Thorin II', baseScores: STANDARD } }))).toBe(true);
     expect(rejection(session.handle(BRUNO.playerId, { kind: 'character.update', data: { characterId: id, name: 'Roubado' } }))).toBe('not_allowed');
     expect(session.state.characters[id]).toMatchObject({ name: 'Thorin II', baseScores: STANDARD, steps: [{ kind: 'class_level', classId: 'fighter' }] });
+  });
+
+  it('updates character portrait, validates asset existence, and syncs linked tokens', () => {
+    const portraitA = 'a'.repeat(64);
+    const portraitB = 'b'.repeat(64);
+    const missing = 'f'.repeat(64);
+    const knownAssets = new Set([portraitA, portraitB]);
+    const session = setup({ assetExists: (sha) => knownAssets.has(sha) });
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Taverna', width: 10, height: 10 } });
+    const mapId = session.state.activeMapId ?? '';
+    const charId = create(session, ANA.playerId);
+
+    // Asset desconhecido é recusado; outro jogador não pode alterar.
+    expect(rejection(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: charId, portrait: missing } }))).toBe('rule_violation');
+    expect(rejection(session.handle(BRUNO.playerId, { kind: 'character.update', data: { characterId: charId, portrait: portraitA } }))).toBe('not_allowed');
+
+    // Dono define o retrato antes de colocar o token: o token criado herda o retrato.
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: charId, portrait: portraitA } }))).toBe(true);
+    expect(session.state.characters[charId]?.portrait).toBe(portraitA);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Thorin', position: { x: 0, y: 0 }, size: 'medium', ownerIds: [ANA.playerId], characterId: charId } }))).toBe(true);
+    const tokenId = Object.keys(session.state.tokens)[0] ?? '';
+    expect(session.state.tokens[tokenId]?.image).toBe(portraitA);
+
+    // Trocar o retrato atualiza o token já colocado; remover (null) limpa ambos.
+    expect(applied(session.handle(GM.playerId, { kind: 'character.update', data: { characterId: charId, portrait: portraitB } }))).toBe(true);
+    expect(session.state.characters[charId]?.portrait).toBe(portraitB);
+    expect(session.state.tokens[tokenId]?.image).toBe(portraitB);
+
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: charId, portrait: null } }))).toBe(true);
+    expect(session.state.characters[charId]?.portrait).toBeNull();
+    expect(session.state.tokens[tokenId]?.image).toBeNull();
   });
 
   it('keeps manual ability scores for the GM', () => {

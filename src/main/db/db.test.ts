@@ -182,6 +182,7 @@ describe('CampaignDb', () => {
         marks: { quivering_palm: { tokenId: TOKEN, targetName: 'Goblin 1' } },
         heroicInspiration: true,
         form: null,
+        portrait: 'a'.repeat(64),
       },
     },
     ...overrides,

@@ -110,8 +110,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         name: NameSchema.optional(),
         baseScores: BaseScoresSchema.optional(),
         steps: CharacterSchema.shape.steps.optional(),
+        portrait: Sha256Schema.nullable().optional(),
       })
-      .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined, { message: 'nada para alterar' }),
+      .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({ kind: z.literal('character.roll_scores'), data: z.strictObject({ characterId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('character.remove'), data: z.strictObject({ characterId: UuidSchema }) }),

@@ -35,19 +35,19 @@ export function createCharacter(ctx: SessionContext, playerId: string, role: Rol
     ctx.requireGm(role);
     if (ctx.current.players[ownerId] === undefined) throw violation('Dono do personagem não está na mesa');
   }
-  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null };
+  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null };
   return [{ op: 'add', path: toPointer('characters', character.id), value: character }];
 }
 
 /**
- * Troca nome, atributos ou passos de construção. O Host confere só a
+ * Troca nome, atributos, passos de construção ou retrato. O Host confere só a
  * estrutura e a origem dos atributos: a construção pode estar incompleta
  * (rascunho), e o motor aponta o que falta na ficha.
  */
 export function updateCharacter(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.update'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
   const ops: PatchOp[] = [];
-  const set = (field: 'name' | 'baseScores' | 'steps', value: unknown): void => {
+  const set = (field: 'name' | 'baseScores' | 'steps' | 'portrait', value: unknown): void => {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, field), value });
   };
   if (data.name !== undefined) set('name', data.name);
@@ -61,6 +61,16 @@ export function updateCharacter(ctx: SessionContext, playerId: string, role: Rol
   }
   // Desfazer uma escolha deixa soltas as seleções de dentro dela: o Host as descarta.
   if (data.steps !== undefined) set('steps', ctx.deps.pruneSteps(data.steps));
+  if (data.portrait !== undefined) {
+    if (data.portrait !== null) ctx.requireAsset(data.portrait);
+    set('portrait', data.portrait);
+    // Sincroniza a imagem de todos os tokens já colocados para este personagem.
+    for (const token of Object.values(ctx.current.tokens)) {
+      if (token.characterId === character.id && token.image !== data.portrait) {
+        ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'image'), value: data.portrait });
+      }
+    }
+  }
   return withCharacterExploredOps(ctx, character.id, ops);
 }
 

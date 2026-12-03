@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import {
+  ASSET_TIMEOUT_MS,
   type AssetMime,
   type ClientMessage,
   ClientMessageSchema,
@@ -14,7 +15,7 @@ import {
   PONG_TIMEOUT_MS,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
-import { toChunks } from '../assets';
+import { AssetError, ChunkAssembler, toChunks } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 
@@ -41,8 +42,16 @@ export interface HostServerOptions {
   onChange?: (change: StateChange) => void;
   /** Problemas que não chegam a nenhum cliente. */
   log?: (message: string) => void;
-  /** Assets que o Host entrega (`AssetRequest`); sem ele, todo pedido é `asset_not_found`. */
-  assets?: { read(sha256: string): { bytes: Buffer; mime: AssetMime } | undefined };
+  /** Assets que o Host entrega (`AssetRequest`) e recebe (`AssetUploadChunk`); sem ele, todo pedido é `asset_not_found`. */
+  assets?: {
+    read(sha256: string): { bytes: Buffer; mime: AssetMime } | undefined;
+    put?(bytes: Buffer, expectedSha256?: string): { sha256: string; mime: AssetMime; size: number };
+  };
+}
+
+interface PendingUpload {
+  assembler: ChunkAssembler;
+  timer: NodeJS.Timeout;
 }
 
 interface Peer {
@@ -50,6 +59,7 @@ interface Peer {
   playerId?: string;
   lastPong: number;
   handshakeTimer?: NodeJS.Timeout;
+  uploads?: Map<string, PendingUpload>;
 }
 
 const DEFAULT_MAX_PLAYERS = 8;
@@ -151,6 +161,9 @@ export class HostServer {
       case 'AssetRequest':
         this.sendAsset(peer, message.id, message.payload.sha256);
         return;
+      case 'AssetUploadChunk':
+        this.receiveAssetUpload(peer, message.id, message.payload);
+        return;
       case 'ChatHistoryRequest': {
         const { before, limit } = message.payload;
         this.send(peer, { type: 'ChatHistory', replyTo: message.id, payload: this.options.session.chatHistory(peer.playerId, before, limit) });
@@ -176,6 +189,54 @@ export class HostServer {
       return;
     }
     for (const chunk of toChunks(sha256, asset.mime, asset.bytes)) this.send(peer, { type: 'AssetChunk', replyTo, payload: chunk });
+  }
+
+  /** Recebe pedaços de uma imagem enviada por um jogador, valida e grava no `AssetStore`. */
+  private receiveAssetUpload(
+    peer: Peer,
+    replyTo: string,
+    payload: Extract<ClientMessage, { type: 'AssetUploadChunk' }>['payload'],
+  ): void {
+    const put = this.options.assets?.put?.bind(this.options.assets);
+    if (!put) {
+      this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message: 'Envio de imagens não suportado' } });
+      return;
+    }
+    peer.uploads ??= new Map();
+    const { uploadId } = payload;
+    let entry = peer.uploads.get(uploadId);
+    if (!entry) {
+      const timer = setTimeout(() => {
+        peer.uploads?.delete(uploadId);
+      }, ASSET_TIMEOUT_MS);
+      entry = { assembler: new ChunkAssembler(payload.sha256), timer };
+      peer.uploads.set(uploadId, entry);
+    }
+    const cleanup = (): void => {
+      clearTimeout(entry.timer);
+      peer.uploads?.delete(uploadId);
+    };
+    try {
+      const assembled = entry.assembler.add(payload);
+      if (!assembled) {
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => {
+          peer.uploads?.delete(uploadId);
+        }, ASSET_TIMEOUT_MS);
+        return;
+      }
+      cleanup();
+      const stored = put(assembled.bytes, payload.sha256);
+      if (stored.mime === 'application/json') {
+        this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message: 'Apenas imagens (PNG, JPEG, WebP) são permitidas' } });
+        return;
+      }
+      this.send(peer, { type: 'AssetUploadAck', replyTo, payload: { sha256: stored.sha256 } });
+    } catch (err: unknown) {
+      cleanup();
+      const message = err instanceof AssetError ? err.message : 'Falha ao receber a imagem';
+      this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message } });
+    }
   }
 
   private rejectHandshake(peer: Peer, replyTo: string, reason: HandshakeRejectReason): void {
@@ -245,6 +306,10 @@ export class HostServer {
 
   private drop(peer: Peer): void {
     clearTimeout(peer.handshakeTimer);
+    if (peer.uploads) {
+      for (const upload of peer.uploads.values()) clearTimeout(upload.timer);
+      peer.uploads.clear();
+    }
     this.peers.delete(peer);
     if (peer.playerId === undefined) return;
     const change = this.options.session.disconnect(peer.playerId);
