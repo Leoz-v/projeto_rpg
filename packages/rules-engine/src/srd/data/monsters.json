@@ -10053,7 +10053,25 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The doppelganger shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "humanoid_medium",
+              "name": "Humanoide Médio",
+              "size": "medium"
+            },
+            {
+              "id": "humanoid_small",
+              "name": "Humanoide Pequeno",
+              "size": "small"
+            }
+          ]
+        }
       }
     ]
   },
@@ -18387,7 +18405,38 @@
         "name": "Shape-Shift",
         "activation": "action",
         "description": "The imp shape-shifts to resemble a rat (Speed 20 ft.), a raven (20 ft., Fly 60 ft.), or a spider (20 ft., Climb 20 ft.), or it returns to its true form. Its game statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "rat",
+              "name": "Rato",
+              "speed": {
+                "walk": 20
+              }
+            },
+            {
+              "id": "raven",
+              "name": "Corvo",
+              "speed": {
+                "walk": 20,
+                "fly": 60
+              }
+            },
+            {
+              "id": "spider",
+              "name": "Aranha",
+              "speed": {
+                "walk": 20,
+                "climb": 20
+              }
+            }
+          ]
+        }
       }
     ]
   },
@@ -18457,7 +18506,10 @@
       {
         "id": "succubus_form",
         "name": "Succubus Form",
-        "description": "When the incubus finishes a Long Rest, it can shape-shift into a Succubus, using that stat block instead of this one. Any equipment it is wearing or carrying isn't transformed."
+        "description": "When the incubus finishes a Long Rest, it can shape-shift into a Succubus, using that stat block instead of this one. Any equipment it is wearing or carrying isn't transformed.",
+        "becomes": {
+          "monsterId": "succubus"
+        }
       }
     ],
     "actions": [
@@ -21968,7 +22020,25 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The mimic shape-shifts to resemble a Medium or Small object while retaining its game statistics, or it returns to its true blob form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "blob",
+            "name": "Forma de massa"
+          },
+          "forms": [
+            {
+              "id": "object_medium",
+              "name": "Objeto Médio",
+              "size": "medium"
+            },
+            {
+              "id": "object_small",
+              "name": "Objeto Pequeno",
+              "size": "small"
+            }
+          ]
+        }
       }
     ]
   },
@@ -22902,7 +22972,25 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The hag shape-shifts into a Small or Medium Humanoid, or it returns to its true form. Other than its size, its game statistics are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "humanoid_medium",
+              "name": "Humanoide Médio",
+              "size": "medium"
+            },
+            {
+              "id": "humanoid_small",
+              "name": "Humanoide Pequeno",
+              "size": "small"
+            }
+          ]
+        }
       }
     ]
   },
@@ -23436,7 +23524,30 @@
         "name": "Shape-Shift",
         "activation": "action",
         "description": "The oni shape-shifts into a Small or Medium Humanoid or a Large Giant, or it returns to its true form. Other than its size, its game statistics are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "humanoid_medium",
+              "name": "Humanoide Médio",
+              "size": "medium"
+            },
+            {
+              "id": "humanoid_small",
+              "name": "Humanoide Pequeno",
+              "size": "small"
+            },
+            {
+              "id": "giant",
+              "name": "Gigante Grande",
+              "size": "large"
+            }
+          ]
+        }
       },
       {
         "id": "spellcasting",
@@ -25386,7 +25497,39 @@
         "name": "Shape-Shift",
         "activation": "action",
         "description": "The quasit shape-shifts to resemble a bat (Speed 10 ft., Fly 40 ft.), a centipede (40 ft., Climb 40 ft.), or a toad (40 ft., Swim 40 ft.), or it returns to its true form. Its game statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "bat",
+              "name": "Morcego",
+              "speed": {
+                "walk": 10,
+                "fly": 40
+              }
+            },
+            {
+              "id": "centipede",
+              "name": "Centopeia",
+              "speed": {
+                "walk": 40,
+                "climb": 40
+              }
+            },
+            {
+              "id": "toad",
+              "name": "Sapo",
+              "speed": {
+                "walk": 40,
+                "swim": 40
+              }
+            }
+          ]
+        }
       }
     ]
   },
@@ -31337,7 +31480,10 @@
       {
         "id": "incubus_form",
         "name": "Incubus Form",
-        "description": "When the succubus finishes a Long Rest, it can shape-shift into an Incubus, using that stat block instead of this one."
+        "description": "When the succubus finishes a Long Rest, it can shape-shift into an Incubus, using that stat block instead of this one.",
+        "becomes": {
+          "monsterId": "incubus"
+        }
       }
     ],
     "actions": [
@@ -31424,7 +31570,31 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics are the same in each form, except its Fly Speed is available only in its true form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "true",
+            "name": "Forma verdadeira"
+          },
+          "forms": [
+            {
+              "id": "humanoid_medium",
+              "name": "Humanoide Médio",
+              "size": "medium",
+              "speed": {
+                "walk": 30
+              }
+            },
+            {
+              "id": "humanoid_small",
+              "name": "Humanoide Pequeno",
+              "size": "small",
+              "speed": {
+                "walk": 30
+              }
+            }
+          ]
+        }
       }
     ]
   },
@@ -33114,7 +33284,102 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft. [hover]), or it returns to its vampire form. Anything it is wearing transforms with it.\nWhile in bat form, the vampire can't speak. Its game statistics, other than its size and Speed, are unchanged.\nWhile in mist form, the vampire can't take any actions, speak, or manipulate objects. It is weightless and can enter an enemy's space and stop there. If air can pass through a space, the mist can do so, but it can't pass through liquid. It has Resistance to all damage, except the damage it takes from sunlight.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "vampire",
+            "name": "Forma de vampiro"
+          },
+          "forms": [
+            {
+              "id": "bat",
+              "name": "Morcego",
+              "size": "tiny",
+              "speed": {
+                "walk": 5,
+                "fly": 30
+              }
+            },
+            {
+              "id": "mist",
+              "name": "Névoa",
+              "size": "medium",
+              "speed": {
+                "walk": 5,
+                "fly": 20,
+                "hover": true
+              },
+              "effects": [
+                {
+                  "type": "resistance",
+                  "damageType": "acid"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "bludgeoning"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "cold"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "fire"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "force"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "lightning"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "necrotic"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "piercing"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "poison"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "psychic"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "radiant"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "slashing"
+                },
+                {
+                  "type": "resistance",
+                  "damageType": "thunder"
+                }
+              ],
+              "noActions": true
+            }
+          ],
+          "atZeroHp": "mist",
+          "onlyIn": {
+            "multiattack_vampire_form_only": [
+              "vampire"
+            ],
+            "grave_strike_vampire_form_only": [
+              "vampire"
+            ],
+            "bite_bat_or_vampire_form_only": [
+              "bat",
+              "vampire"
+            ]
+          }
+        }
       },
       {
         "id": "beguile",
@@ -33895,7 +34160,43 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The werebear shape-shifts into a Large bear-humanoid hybrid form or a Large bear, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "humanoid",
+            "name": "Forma humanoide"
+          },
+          "forms": [
+            {
+              "id": "hybrid",
+              "name": "Híbrido",
+              "size": "large"
+            },
+            {
+              "id": "bear",
+              "name": "Urso",
+              "size": "large",
+              "speed": {
+                "walk": 40,
+                "climb": 30
+              }
+            }
+          ],
+          "onlyIn": {
+            "bite_bear_or_hybrid_form_only": [
+              "bear",
+              "hybrid"
+            ],
+            "handaxe_humanoid_or_hybrid_form_only": [
+              "humanoid",
+              "hybrid"
+            ],
+            "rend_bear_or_hybrid_form_only": [
+              "bear",
+              "hybrid"
+            ]
+          }
+        }
       }
     ]
   },
@@ -34033,7 +34334,42 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The wereboar shape-shifts into a Medium boar-humanoid hybrid or a Small boar, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "humanoid",
+            "name": "Forma humanoide"
+          },
+          "forms": [
+            {
+              "id": "hybrid",
+              "name": "Híbrido",
+              "size": "medium"
+            },
+            {
+              "id": "boar",
+              "name": "Javali",
+              "size": "small",
+              "speed": {
+                "walk": 40
+              }
+            }
+          ],
+          "onlyIn": {
+            "gore_boar_or_hybrid_form_only": [
+              "boar",
+              "hybrid"
+            ],
+            "javelin_humanoid_or_hybrid_form_only": [
+              "humanoid",
+              "hybrid"
+            ],
+            "tusk_boar_or_hybrid_form_only": [
+              "boar",
+              "hybrid"
+            ]
+          }
+        }
       }
     ]
   },
@@ -34176,7 +34512,35 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The wererat shape-shifts into a Medium rat-humanoid hybrid or a Small rat, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "humanoid",
+            "name": "Forma humanoide"
+          },
+          "forms": [
+            {
+              "id": "hybrid",
+              "name": "Híbrido",
+              "size": "medium"
+            },
+            {
+              "id": "rat",
+              "name": "Rato",
+              "size": "small"
+            }
+          ],
+          "onlyIn": {
+            "bite_rat_or_hybrid_form_only": [
+              "rat",
+              "hybrid"
+            ],
+            "hand_crossbow_humanoid_or_hybrid_form_only": [
+              "humanoid",
+              "hybrid"
+            ]
+          }
+        }
       }
     ]
   },
@@ -34326,7 +34690,42 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The weretiger shape-shifts into a Large tiger-humanoid hybrid or a Large tiger, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "humanoid",
+            "name": "Forma humanoide"
+          },
+          "forms": [
+            {
+              "id": "hybrid",
+              "name": "Híbrido",
+              "size": "large"
+            },
+            {
+              "id": "tiger",
+              "name": "Tigre",
+              "size": "large",
+              "speed": {
+                "walk": 40
+              }
+            }
+          ],
+          "onlyIn": {
+            "bite_tiger_or_hybrid_form_only": [
+              "tiger",
+              "hybrid"
+            ],
+            "longbow_humanoid_or_hybrid_form_only": [
+              "humanoid",
+              "hybrid"
+            ],
+            "prowl_tiger_or_hybrid_form_only": [
+              "tiger",
+              "hybrid"
+            ]
+          }
+        }
       }
     ]
   },
@@ -34485,7 +34884,38 @@
         "name": "Shape-Shift",
         "activation": "bonus_action",
         "description": "The werewolf shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
-        "kind": "text"
+        "kind": "text",
+        "shapeShift": {
+          "trueForm": {
+            "id": "humanoid",
+            "name": "Forma humanoide"
+          },
+          "forms": [
+            {
+              "id": "hybrid",
+              "name": "Híbrido",
+              "size": "large"
+            },
+            {
+              "id": "wolf",
+              "name": "Lobo",
+              "size": "medium",
+              "speed": {
+                "walk": 40
+              }
+            }
+          ],
+          "onlyIn": {
+            "bite_wolf_or_hybrid_form_only": [
+              "wolf",
+              "hybrid"
+            ],
+            "longbow_humanoid_or_hybrid_form_only": [
+              "humanoid",
+              "hybrid"
+            ]
+          }
+        }
       }
     ]
   },

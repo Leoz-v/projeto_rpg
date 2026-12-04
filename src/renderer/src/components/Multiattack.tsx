@@ -7,6 +7,7 @@ import type { Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { usesLabel } from './MonsterBlock';
 import { type TargetOption, TargetChecklist } from './SaveEffect';
+import { shiftedVariant } from 'rules-engine/forms';
 
 /** Multiattack de um monstro (nota 0066): um alvo por ataque, e o Host rola tudo de uma vez. */
 
@@ -167,7 +168,7 @@ export function Multiattack({ token, targets, onError }: { token: Token; targets
   if (!block) return null;
   return (
     <>
-      {block.creature.actions.map((a) =>
+      {shiftedVariant(block.creature, token.shift?.formId).actions.map((a) =>
         a.kind === 'text' && a.multiattack !== undefined ? (
           a.activation === 'legendary' ? (
             <details key={a.id}>

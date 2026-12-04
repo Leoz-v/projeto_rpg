@@ -755,6 +755,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       willing: z.boolean().optional(),
     }),
   }),
+  /**
+   * Shape-Shift do monstro (nota 0125): uma forma do próprio bloco, ou `null`
+   * para a forma verdadeira. Quem controla o token ou o mestre.
+   */
+  z.strictObject({ kind: z.literal('monster.shift'), data: z.strictObject({ tokenId: UuidSchema, formId: IdSchema.nullable() }) }),
   /** Deixar a forma (notas 0121 e 0124): quem controla a criatura, se a forma deixa, ou o mestre. */
   z.strictObject({ kind: z.literal('form.end'), data: z.strictObject({ target: CreatureTargetSchema }) }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */

@@ -66,6 +66,7 @@ export function selfTarget(ctx: SessionContext, character: SessionCharacter): { 
       dead: false,
       summon: null,
       form: null,
+      shift: null,
     },
   };
 }

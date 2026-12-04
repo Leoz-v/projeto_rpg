@@ -6,6 +6,7 @@ import type { Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { describeEffect } from './effect-forms';
 import { ABILITY_LABEL, SIZE_LABEL, SKILL_LABEL } from './sheet-labels';
+import { shiftedVariant } from 'rules-engine/forms';
 
 /** Bloco de estatísticas de um token de monstro, com os usos limitados (nota 0064). */
 
@@ -100,7 +101,8 @@ export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boo
   // Numa forma (nota 0124), o bloco da forma.
   const monsterId = token.form?.monsterId ?? token.monsterId;
   const [block, setBlock] = useState<MonsterBlockView | null>(null);
-  const creature = block?.creature ?? null;
+  // Na forma do Shape-Shift (nota 0125), só as ações dela.
+  const creature = block ? shiftedVariant(block.creature, token.shift?.formId) : null;
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;

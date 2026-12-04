@@ -34,9 +34,7 @@ GROUPS = [
     ]),
     # --- Invocações e formas ----------------------------------------------------------------------
     # Criar criaturas a partir de blocos do compêndio: os itens, o Wild Companion e as magias saíram com a nota 0119; os monstros, com a 0120.
-    ("summons", "Troca o bloco de estatísticas (Wild Shape, formas): a ficha passa a usar outro bloco.", [ "monster_action:shape_shift",
-        "monster_trait:incubus_form", "monster_trait:succubus_form", "monster_trait:misty_escape",
-    ]),
+    # As formas: o Wild Shape e as magias saíram com as notas 0121 e 0124; as trocas de forma dos monstros, com a 0125.
     # --- Características --------------------------------------------------------------------------
     ("features", "Metamagic depois da rolagem (Empowered, Seeking) e o Overchannel: mudam os dados já rolados ou o dano da magia (a Metamagic ao conjurar e os Pontos de Feitiçaria saíram com a nota 0109).", [
         # Overchannel também se escolhe ao conjurar (dano máximo, com dano Necrotic em quem conjura a partir do segundo uso).

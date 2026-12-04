@@ -1110,6 +1110,8 @@ export const CreatureFormSchema = z.strictObject({
   size: SizeSchema.optional(),
   /** Posta pela falha na salvaguarda `save_roll` desta entrada, para desfazer se ela virar sucesso. */
   fromSave: UuidSchema.optional(),
+  /** O bloco inteiro troca pelo da forma (Incubus Form, Succubus Form; nota 0125). */
+  swap: z.literal(true).optional(),
 });
 export type CreatureForm = z.infer<typeof CreatureFormSchema>;
 
@@ -1160,6 +1162,8 @@ export const TokenSchema = z.strictObject({
   summon: TokenSummonSchema.nullable().default(null),
   /** Forma ativa do monstro (nota 0124), ou `null`; vale o bloco dela, com os PV do token. */
   form: CreatureFormSchema.nullable().default(null),
+  /** Forma do próprio Shape-Shift do monstro (nota 0125) e o tamanho do token antes dela, ou `null` (a forma verdadeira). */
+  shift: z.strictObject({ formId: IdSchema, size: SizeSchema }).nullable().default(null),
 });
 export type Token = z.infer<typeof TokenSchema>;
 

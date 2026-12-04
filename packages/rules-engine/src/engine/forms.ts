@@ -1,4 +1,5 @@
 import type { CreatureType, Size } from '../schemas/common';
+import type { ShapeShift } from '../schemas/action';
 import type { Creature } from '../schemas/creature';
 import type { BeastFormLimit } from '../schemas/source';
 
@@ -88,6 +89,35 @@ export function shiftedCreature(own: Creature, form: Creature, keep: { mental: b
     xp: own.xp,
     abilities,
     saves,
+  };
+}
+
+/** O Shape-Shift do bloco (nota 0125): a ação de texto que o traz, ou nenhum. */
+export function shapeShiftOf(creature: Creature): { actionId: string; shift: ShapeShift } | undefined {
+  for (const action of creature.actions) {
+    if (action.kind === 'text' && action.shapeShift) return { actionId: action.id, shift: action.shapeShift };
+  }
+  return undefined;
+}
+
+/**
+ * O bloco na forma do próprio Shape-Shift (nota 0125); `undefined`, a forma
+ * verdadeira. As ações que só valem em outras formas saem; na forma com
+ * `noActions`, só a troca fica. Os deslocamentos da forma substituem os do
+ * bloco e os efeitos dela (Resistências) somam aos dele. O tamanho é do token.
+ */
+export function shiftedVariant(creature: Creature, formId: string | undefined): Creature {
+  const found = shapeShiftOf(creature);
+  if (!found) return creature;
+  const { actionId, shift } = found;
+  const current = formId ?? shift.trueForm.id;
+  const form = shift.forms.find((f) => f.id === current);
+  const actions = creature.actions.filter((a) => (form?.noActions ? a.id === actionId : (shift.onlyIn[a.id] ?? [current]).includes(current)));
+  return {
+    ...creature,
+    actions,
+    ...(form?.speed ? { speed: form.speed } : {}),
+    ...(form && form.effects.length > 0 ? { effects: [...creature.effects, ...form.effects] } : {}),
   };
 }
 

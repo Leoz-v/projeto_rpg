@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beastFormLimit, beastFormProblem, shapeProblem, shiftedCreature } from '../../src/engine';
+import { beastFormLimit, beastFormProblem, shapeProblem, shiftedCreature, shiftedVariant } from '../../src/engine';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
 
@@ -71,5 +71,24 @@ describe('a monster in another form (note 0124)', () => {
     expect(animal.saves.dex).toBeUndefined();
     // True Polymorph: o tipo também é o da forma.
     expect(shiftedCreature(own, toad, { mental: false, type: false }).type).toBe('beast');
+  });
+});
+
+describe('monster Shape-Shift (note 0125)', () => {
+  it('the actions of each form, the form speed and the mist defenses', () => {
+    const werewolf = creature('werewolf');
+    const ids = (formId: string | undefined) => shiftedVariant(werewolf, formId).actions.map((a) => a.id);
+    expect(ids(undefined)).toContain('longbow_humanoid_or_hybrid_form_only');
+    expect(ids(undefined)).not.toContain('bite_wolf_or_hybrid_form_only');
+    expect(ids('wolf')).toContain('bite_wolf_or_hybrid_form_only');
+    expect(ids('wolf')).not.toContain('longbow_humanoid_or_hybrid_form_only');
+    expect(ids('hybrid')).toEqual(expect.arrayContaining(['bite_wolf_or_hybrid_form_only', 'longbow_humanoid_or_hybrid_form_only', 'scratch', 'shape_shift']));
+    expect(shiftedVariant(werewolf, 'wolf').speed.walk).toBe(40);
+    const mist = shiftedVariant(creature('vampire'), 'mist');
+    expect(mist.actions.map((a) => a.id)).toEqual(['shape_shift']);
+    expect(mist.speed).toMatchObject({ fly: 20, hover: true });
+    expect(new Set(mist.effects.flatMap((e) => (e.type === 'resistance' ? [e.damageType] : []))).size).toBe(13);
+    // Sem Shape-Shift, o bloco não muda.
+    expect(shiftedVariant(creature('wolf'), 'mist')).toEqual(creature('wolf'));
   });
 });

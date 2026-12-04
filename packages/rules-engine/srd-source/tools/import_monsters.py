@@ -379,6 +379,63 @@ MONSTER_SUMMONS = {
               r"While the \w+ is Large or Medium and has 10\+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage\. Response: The \w+ splits into two new [\w ]+\. Each new \w+ is one size smaller than the original \w+ and acts on its Initiative\. The original \w+'s Hit Points are divided evenly between the new \w+ \(round down\)"),
 }
 monster_summons_seen = set()
+
+# Shape-Shift dos monstros (nota 0125): as formas do próprio bloco, por monstro. Valor: (formas, texto de apoio da ação).
+# As ações "(X or Y Form Only)" viram `onlyIn` pelo nome; os ids das formas são os nomes em snake_case.
+HUMANOID_SIZES = [{"id": "humanoid_medium", "name": "Humanoide Médio", "size": "medium"}, {"id": "humanoid_small", "name": "Humanoide Pequeno", "size": "small"}]
+ALL_DAMAGE = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]
+SHAPE_SHIFTS = {
+    "Doppelganger": ({"trueForm": {"id": "true", "name": "Forma verdadeira"}, "forms": HUMANOID_SIZES},
+                     r"shape-shifts into a Medium or Small Humanoid, or it returns to its true form\. Its game statistics, other than its size, are the same"),
+    "Imp": ({"trueForm": {"id": "true", "name": "Forma verdadeira"},
+             "forms": [{"id": "rat", "name": "Rato", "speed": {"walk": 20}}, {"id": "raven", "name": "Corvo", "speed": {"walk": 20, "fly": 60}},
+                       {"id": "spider", "name": "Aranha", "speed": {"walk": 20, "climb": 20}}]},
+            r"a rat \(Speed 20 ft\.\), a raven \(20 ft\., Fly 60 ft\.\), or a spider \(20 ft\., Climb 20 ft\.\).*except for its Speed"),
+    "Mimic": ({"trueForm": {"id": "blob", "name": "Forma de massa"},
+               "forms": [{"id": "object_medium", "name": "Objeto Médio", "size": "medium"}, {"id": "object_small", "name": "Objeto Pequeno", "size": "small"}]},
+              r"resemble a Medium or Small object while retaining its game statistics, or it returns to its true blob form"),
+    "Night Hag": ({"trueForm": {"id": "true", "name": "Forma verdadeira"}, "forms": HUMANOID_SIZES},
+                  r"shape-shifts into a Small or Medium Humanoid, or it returns to its true form\. Other than its size, its game statistics are the same"),
+    "Oni": ({"trueForm": {"id": "true", "name": "Forma verdadeira"},
+             "forms": HUMANOID_SIZES + [{"id": "giant", "name": "Gigante Grande", "size": "large"}]},
+            r"shape-shifts into a Small or Medium Humanoid or a Large Giant, or it returns to its true form\. Other than its size"),
+    "Quasit": ({"trueForm": {"id": "true", "name": "Forma verdadeira"},
+                "forms": [{"id": "bat", "name": "Morcego", "speed": {"walk": 10, "fly": 40}}, {"id": "centipede", "name": "Centopeia", "speed": {"walk": 40, "climb": 40}},
+                          {"id": "toad", "name": "Sapo", "speed": {"walk": 40, "swim": 40}}]},
+               r"a bat \(Speed 10 ft\., Fly 40 ft\.\), a centipede \(40 ft\., Climb 40 ft\.\), or a toad \(40 ft\., Swim 40 ft\.\).*except for its Speed"),
+    "Succubus": ({"trueForm": {"id": "true", "name": "Forma verdadeira"}, "forms": [{**f, "speed": {"walk": 30}} for f in HUMANOID_SIZES]},
+                 r"shape-shifts into a Medium or Small Humanoid, or it returns to its true form\. Its game statistics are the same in each form, except its Fly Speed is available only in its true form"),
+    "Vampire": ({"trueForm": {"id": "vampire", "name": "Forma de vampiro"},
+                 "forms": [{"id": "bat", "name": "Morcego", "size": "tiny", "speed": {"walk": 5, "fly": 30}},
+                           {"id": "mist", "name": "Névoa", "size": "medium", "speed": {"walk": 5, "fly": 20, "hover": True},
+                            "effects": [{"type": "resistance", "damageType": t} for t in ALL_DAMAGE], "noActions": True}],
+                 "atZeroHp": "mist"},
+                r"a Tiny bat \(Speed 5 ft\., Fly Speed 30 ft\.\) or a Medium cloud of mist \(Speed 5 ft\., Fly Speed 20 ft\. \[hover\]\).*While in mist form, the vampire can't take any actions.*It has Resistance to all damage"),
+    "Werebear": ({"trueForm": {"id": "humanoid", "name": "Forma humanoide"},
+                  "forms": [{"id": "hybrid", "name": "Híbrido", "size": "large"}, {"id": "bear", "name": "Urso", "size": "large", "speed": {"walk": 40, "climb": 30}}]},
+                 r"shape-shifts into a Large bear-humanoid hybrid form or a Large bear, or it returns to its true humanoid form\. Its game statistics, other than its size"),
+    "Wereboar": ({"trueForm": {"id": "humanoid", "name": "Forma humanoide"},
+                  "forms": [{"id": "hybrid", "name": "Híbrido", "size": "medium"}, {"id": "boar", "name": "Javali", "size": "small", "speed": {"walk": 40}}]},
+                 r"shape-shifts into a Medium boar-humanoid hybrid or a Small boar, or it returns to its true humanoid form\. Its game statistics, other than its size"),
+    "Wererat": ({"trueForm": {"id": "humanoid", "name": "Forma humanoide"},
+                 "forms": [{"id": "hybrid", "name": "Híbrido", "size": "medium"}, {"id": "rat", "name": "Rato", "size": "small"}]},
+                r"shape-shifts into a Medium rat-humanoid hybrid or a Small rat, or it returns to its true humanoid form\. Its game statistics, other than its size"),
+    "Weretiger": ({"trueForm": {"id": "humanoid", "name": "Forma humanoide"},
+                   "forms": [{"id": "hybrid", "name": "Híbrido", "size": "large"}, {"id": "tiger", "name": "Tigre", "size": "large", "speed": {"walk": 40}}]},
+                  r"shape-shifts into a Large tiger-humanoid hybrid or a Large tiger, or it returns to its true humanoid form\. Its game statistics, other than its size"),
+    "Werewolf": ({"trueForm": {"id": "humanoid", "name": "Forma humanoide"},
+                  "forms": [{"id": "hybrid", "name": "Híbrido", "size": "large"}, {"id": "wolf", "name": "Lobo", "size": "medium", "speed": {"walk": 40}}]},
+                 r"shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form\. Its game statistics, other than its size"),
+}
+shape_shifts_seen = set()
+# O Misty Escape (nota 0125): a forma a 0 PV tem de bater com o traço.
+MISTY_ESCAPE = r"If the vampire drops to 0 Hit Points outside its resting place, the vampire uses Shape-Shift to become mist"
+# Incubus Form e Succubus Form (nota 0125): o outro bloco. Valor: (id do bloco, texto de apoio).
+TRAIT_BECOMES = {
+    "Incubus Form": ("incubus", r"When the succubus finishes a Long Rest, it can shape-shift into an Incubus, using that stat block instead of this one"),
+    "Succubus Form": ("succubus", r"When the incubus finishes a Long Rest, it can shape-shift into a Succubus, using that stat block instead of this one"),
+}
+becomes_seen = set()
 NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
 
@@ -981,6 +1038,13 @@ for n, h in enumerate(starts):
                     # Uma curadoria pode montar os efeitos pelo texto (os números da aura; nota 0100).
                     trait["effects"] = found[0](found[1]) if callable(found[0]) else found[0]
                 traits_curated.add(e["name"])
+            becomes = TRAIT_BECOMES.get(e["name"])
+            if becomes:
+                if re.search(becomes[1], " ".join(description.split())):
+                    trait["becomes"] = {"monsterId": becomes[0]}
+                else:
+                    problems.append(f"{who} / {e['name']}: troca de bloco sem o texto de apoio {becomes[1]}")
+                becomes_seen.add(e["name"])
             traits.append(trait)
             continue
         if e["section"] is None:
@@ -1044,6 +1108,28 @@ for n, h in enumerate(starts):
             multi = parse_multiattack(text, actions)
             if multi:
                 a["multiattack"] = multi
+    shift_curated = SHAPE_SHIFTS.get(who)
+    if shift_curated:
+        shift_def, evidence = shift_curated
+        shift_action = next((a for a in actions if a["id"] == "shape_shift" and a["kind"] == "text"), None)
+        if shift_action is None or not re.search(evidence, " ".join(shift_action["description"].split())):
+            problems.append(f"{who}: Shape-Shift curado sem o texto de apoio {evidence}")
+        else:
+            form_ids = {shift_def["trueForm"]["id"], *(f["id"] for f in shift_def["forms"])}
+            only = {}
+            for a in actions:
+                found = re.search(r"\(([\w ]+?) Forms? Only\)", a["name"])
+                if found:
+                    names = [snake(x) for x in found.group(1).split(" or ")]
+                    names = [shift_def["trueForm"]["id"] if x in ("humanoid", "vampire") and shift_def["trueForm"]["id"] == x else x for x in names]
+                    unknown = [x for x in names if x not in form_ids]
+                    if unknown:
+                        problems.append(f"{who} / {a['name']}: forma desconhecida {unknown}")
+                    only[a["id"]] = names
+            if shift_def.get("atZeroHp") and not any(re.search(MISTY_ESCAPE, " ".join(t["description"].split())) for t in traits):
+                problems.append(f"{who}: forma a 0 PV sem o texto de apoio {MISTY_ESCAPE}")
+            shift_action["shapeShift"] = {**shift_def, **({"onlyIn": only} if only else {})}
+        shape_shifts_seen.add(who)
     c["actions"] = actions
     if not actions:
         problems.append(f"{who}: sem ações")
@@ -1068,6 +1154,12 @@ for c in creatures:
         kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
 print("criaturas:", len(creatures), "ações por tipo:", kinds)
 print("linhas descartadas (títulos de seção entre blocos):", len(dropped))
+for name in SHAPE_SHIFTS:
+    if name not in shape_shifts_seen:
+        problems.append(f"Shape-Shift curado sem monstro no compêndio: {name}")
+for name in TRAIT_BECOMES:
+    if name not in becomes_seen:
+        problems.append(f"troca de bloco sem traço no compêndio: {name}")
 for name in MONSTER_SUMMONS:
     if name not in monster_summons_seen:
         problems.append(f"criaturas curadas sem ação no compêndio: {name}")
