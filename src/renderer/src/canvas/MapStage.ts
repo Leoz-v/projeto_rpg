@@ -42,6 +42,7 @@ import {
   type RulerOptions,
   worldToGridCell,
 } from './ruler';
+import { calculateTokenScatterOffsets } from './token-scatter';
 import { VisionLightingFilter } from './vision-filter';
 
 /**
@@ -300,6 +301,7 @@ export class MapStage {
   private readonly rulerBadgeBg = new Graphics();
   private readonly rulerBadgeText: Text;
   private readonly views = new Map<string, TokenView>();
+  private scatterOffsets = new Map<string, Point>();
   private readonly textures = new Map<string, Promise<Texture | null>>();
   private visionMask: VisionMaskBuffer | undefined;
   private visionMaskSprite: Sprite | undefined;
@@ -580,12 +582,19 @@ export class MapStage {
     this.rulerHud.visible = false;
   }
 
+  private visualPosition(token: Token): Point {
+    const offset = this.scatterOffsets.get(token.id);
+    if (!offset) return token.position;
+    return { x: token.position.x + offset.x, y: token.position.y + offset.y };
+  }
+
   /** O Host recusou o movimento: o token volta para onde o estado diz. */
   revert(tokenId: string): void {
     const token = this.scene.tokens.find((t) => t.id === tokenId);
     const view = this.views.get(tokenId);
     if (token && view) {
-      view.container.position.set(token.position.x, token.position.y);
+      const pos = this.visualPosition(token);
+      view.container.position.set(pos.x, pos.y);
       view.body.rotation = (token.rotation * Math.PI) / 180;
     }
   }
@@ -759,6 +768,9 @@ export class MapStage {
     }
     const selectedSet = new Set(this.scene.selectedIds);
     const targetedSet = new Set(this.scene.targetedIds);
+    this.scatterOffsets = calculateTokenScatterOffsets(visible, {
+      isDead: this.scene.isDead,
+    });
     for (const token of visible) {
       const conditions = this.scene.conditions(token);
       const dead = this.scene.isDead(token);
@@ -788,7 +800,8 @@ export class MapStage {
       if (!isDragged) {
         view.container.cursor = this.rulerMode ? 'crosshair' : this.scene.canDrag(token) ? 'grab' : 'pointer';
         // Quem está sendo arrastado fica onde o ponteiro está, até soltar.
-        view.container.position.set(token.position.x, token.position.y);
+        const pos = this.visualPosition(token);
+        view.container.position.set(pos.x, pos.y);
       }
     }
   }
@@ -1000,7 +1013,7 @@ export class MapStage {
         const t = this.scene.tokens.find((x) => x.id === gid);
         const c = this.views.get(gid)?.container;
         if (t && c && this.scene.canDrag(t)) {
-          items.push({ id: gid, origin: { x: t.position.x, y: t.position.y }, offset: { x: world.x - c.x, y: world.y - c.y } });
+          items.push({ id: gid, origin: { x: c.x, y: c.y }, offset: { x: world.x - c.x, y: world.y - c.y } });
         }
       }
       if (items.length > 0) {
@@ -1246,7 +1259,8 @@ export class MapStage {
         const token = this.scene.tokens.find((t) => t.id === action.tokenId);
         if (token) {
           const side = tokenSide(token.size);
-          const screenPos = worldToScreen(this.camera, { x: token.position.x + side, y: token.position.y + side / 2 });
+          const pos = this.visualPosition(token);
+          const screenPos = worldToScreen(this.camera, { x: pos.x + side, y: pos.y + side / 2 });
           this.events.onOpenHud(token.id, screenPos);
         }
       } else {
@@ -1311,8 +1325,13 @@ export class MapStage {
       const token = this.scene.tokens.find((t) => t.id === item.id);
       if (!view || !token) continue;
       const to = placeToken({ x: view.x, y: view.y }, token.size, map, snapToGrid);
-      view.position.set(to.x, to.y);
-      if (to.x !== token.position.x || to.y !== token.position.y) this.events.onMove(token.id, to);
+      if (to.x !== token.position.x || to.y !== token.position.y) {
+        view.position.set(to.x, to.y);
+        this.events.onMove(token.id, to);
+      } else {
+        const pos = this.visualPosition(token);
+        view.position.set(pos.x, pos.y);
+      }
     }
   }
 
