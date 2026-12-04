@@ -1,6 +1,7 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { sendIntent } from '../store/table';
+import { clearActiveMapDrag, startMapDrag } from './map-drag';
 import { SidebarSection } from './SidebarSection';
 
 /**
@@ -12,6 +13,7 @@ import { SidebarSection } from './SidebarSection';
 export function Characters({ view, onOpen }: { view: TableView; onOpen: (characterId: string) => void }) {
   const { playerId, role } = view.info;
   const isGm = role === 'gm';
+  const canDragToMap = isGm && view.state.activeMapId !== null;
   const [name, setName] = useState('');
   const [ownerId, setOwnerId] = useState(playerId);
   const [error, setError] = useState<string | null>(null);
@@ -61,8 +63,26 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
       ) : (
         <ul>
           {characters.map((c) => (
-            <li key={c.id} className="character-row">
-              {c.portrait && <img src={`vtt-asset://${c.portrait}`} alt="" className="character-portrait-thumb" />}
+            <li
+              key={c.id}
+              className={canDragToMap ? 'character-row draggable-to-map' : 'character-row'}
+              draggable={canDragToMap}
+              title={canDragToMap ? 'Arraste para o mapa para colocar o token' : undefined}
+              onDragStart={
+                canDragToMap
+                  ? (e) => {
+                      startMapDrag(e.dataTransfer, { kind: 'character', characterId: c.id, label: c.name });
+                    }
+                  : undefined
+              }
+              onDragEnd={canDragToMap ? clearActiveMapDrag : undefined}
+            >
+              {canDragToMap && (
+                <span className="drag-grip" aria-hidden="true">
+                  ⋮⋮
+                </span>
+              )}
+              {c.portrait && <img src={`vtt-asset://${c.portrait}`} alt="" className="character-portrait-thumb" draggable={false} />}
               <button
                 type="button"
                 className="link"

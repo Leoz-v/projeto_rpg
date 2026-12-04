@@ -14,7 +14,7 @@ import {
   sampleGroundSurfaceY,
 } from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
-import { pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
+import { cameraTargetToWorld2d, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
 /**
  * Renderização e interação de tokens (jogadores e NPCs) no mapa 3D:
@@ -487,6 +487,24 @@ export class TokenRenderer3d {
       entry.condLabel.position.set(topScreen.x, topScreen.y - 4);
       entry.elevLabel.position.set(topScreen.x, topScreen.y - (entry.condLabel.visible ? 18 : 4));
     }
+  }
+
+  /**
+   * Converte um ponto de viewport (`clientX`, `clientY`) em coordenadas lógicas 2D
+   * do mundo, usando raycast no terreno/superfícies (com fallback no plano `y = 0`).
+   */
+  clientToWorld2d(clientX: number, clientY: number): Point | null {
+    const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
+    const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
+    const hit = pickGroundSurface(this.grid, ray, surfaces);
+    if (hit) return cameraTargetToWorld2d(hit.worldX, hit.worldZ);
+    if (Math.abs(ray.dirY) > 1e-5) {
+      const t = -ray.originY / ray.dirY;
+      if (t > 0) {
+        return cameraTargetToWorld2d(ray.originX + ray.dirX * t, ray.originZ + ray.dirZ * t);
+      }
+    }
+    return null;
   }
 
   destroy(): void {

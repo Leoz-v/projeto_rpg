@@ -23,6 +23,7 @@ import { HitPointsControl, HitPointsSummary } from './HitPoints';
 import { MapCard } from './MapCard';
 import { MapGridModal } from './MapGridModal';
 import type { MapViewerMode } from './MapView';
+import { clearActiveMapDrag, type MapDragPayload, startMapDrag } from './map-drag';
 import { countTokensByMap } from './map-preview';
 import { DawnPanel } from './ItemCharges';
 import { RestPanel } from './Rest';
@@ -457,6 +458,33 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
     if (monster) setName(nextTokenName(monster.name, [...namesOnMap, name.trim()]));
   };
 
+  const parsedHpMax = hpMax.trim() !== '' && Number.isInteger(Number(hpMax)) && Number(hpMax) >= 1 ? Number(hpMax) : undefined;
+
+  const buildFormDragPayload = (): MapDragPayload | null => {
+    const trimmed = name.trim();
+    if (monster) {
+      return {
+        kind: 'monster',
+        monsterId: monster.id,
+        name: monster.name,
+        size,
+        ...(trimmed !== '' ? { customName: trimmed } : {}),
+        ...(parsedHpMax !== undefined ? { hpMax: parsedHpMax } : {}),
+        ...(image ? { image: image.sha256 } : {}),
+        ...(owners.length > 0 ? { ownerIds: owners } : {}),
+      };
+    }
+    if (trimmed === '') return null;
+    return {
+      kind: 'custom',
+      name: trimmed,
+      size,
+      ...(parsedHpMax !== undefined ? { hpMax: parsedHpMax } : {}),
+      ...(image ? { image: image.sha256 } : {}),
+      ...(owners.length > 0 ? { ownerIds: owners } : {}),
+    };
+  };
+
   return (
     <SidebarSection
       id="tokens"
@@ -548,8 +576,20 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
       )}
       <form className="stack" onSubmit={(e) => void place(e)}>
         {monster ? (
-          <div className="chosen">
+          <div
+            className="chosen draggable-to-map"
+            draggable
+            title="Arraste para o mapa para colocar o token"
+            onDragStart={(e) => {
+              const payload = buildFormDragPayload();
+              if (payload) startMapDrag(e.dataTransfer, payload);
+            }}
+            onDragEnd={clearActiveMapDrag}
+          >
             <span>
+              <span className="drag-grip" aria-hidden="true">
+                ⋮⋮
+              </span>{' '}
               {monster.name}{' '}
               <span className="hint">
                 ({sizeLabel(monster.size)}, ND {crLabel(monster.cr)})
@@ -580,7 +620,19 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
         {results.length > 0 && (
           <ul className="results">
             {results.map((m) => (
-              <li key={m.id}>
+              <li
+                key={m.id}
+                className="draggable-to-map"
+                draggable
+                title="Clique para configurar ou arraste para o mapa"
+                onDragStart={(e) => {
+                  startMapDrag(e.dataTransfer, { kind: 'monster', monsterId: m.id, name: m.name, size: m.size });
+                }}
+                onDragEnd={clearActiveMapDrag}
+              >
+                <span className="drag-grip" aria-hidden="true">
+                  ⋮⋮
+                </span>{' '}
                 <button
                   type="button"
                   className="link"
@@ -653,7 +705,19 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
           />
         </label>
         <ImagePicker value={image} onChange={setImage} onError={onError} />
-        <button type="submit">Colocar no mapa</button>
+        <button
+          type="submit"
+          className={name.trim() !== '' || monster ? 'draggable-to-map' : undefined}
+          draggable={name.trim() !== '' || monster !== null}
+          title={name.trim() !== '' || monster ? 'Clique para colocar no centro ou arraste para o mapa' : undefined}
+          onDragStart={(e) => {
+            const payload = buildFormDragPayload();
+            if (payload) startMapDrag(e.dataTransfer, payload);
+          }}
+          onDragEnd={clearActiveMapDrag}
+        >
+          Colocar no mapa
+        </button>
       </form>
     </SidebarSection>
   );
@@ -935,7 +999,18 @@ function CharacterTokens({ view, stage, onError }: { view: TableView; stage: Map
           </select>
         </label>
         {onMap && <p className="hint">Já tem um token neste mapa.</p>}
-        <button type="button" disabled={busy} onClick={() => void place()}>
+        <button
+          type="button"
+          className="draggable-to-map"
+          disabled={busy}
+          draggable={!busy}
+          title="Clique para colocar no centro ou arraste para o mapa"
+          onClick={() => void place()}
+          onDragStart={(e) => {
+            startMapDrag(e.dataTransfer, { kind: 'character', characterId: chosen.id, label: chosen.name });
+          }}
+          onDragEnd={clearActiveMapDrag}
+        >
           Colocar personagem
         </button>
       </div>

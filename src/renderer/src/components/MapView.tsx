@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
@@ -15,6 +15,7 @@ import type { Area } from 'rules-engine/schemas';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { WallTool } from './lighting-hud-helpers';
+import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
 import { RulerOptionsBar } from './RulerControls';
 import { TokenHud } from './TokenHud';
@@ -140,6 +141,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
+  const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [renderResult, setRenderResult] = useState<
     { key: string; bg: RenderedMapBackground } | { key: string; error: string } | null
   >(null);
@@ -354,9 +356,45 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
     };
   }, [map]);
 
+  const handleDragOver = (e: DragEvent<HTMLElement>): void => {
+    if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    const active = getActiveMapDrag();
+    const label = active ? mapDragLabel(active) : 'Token';
+    if (dropHoverLabel !== label) setDropHoverLabel(label);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLElement>): void => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDropHoverLabel(null);
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>): void => {
+    setDropHoverLabel(null);
+    if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    const payload = readMapDrag(e.dataTransfer);
+    if (!payload) return;
+    const worldCenter = stage?.clientToWorld(e.clientX, e.clientY) ?? stage?.viewCenter() ?? { x: 0, y: 0 };
+    void dropTokenOnMap(payload, worldCenter, map, state, !e.shiftKey).then(setError);
+  };
+
   return (
-    <section className="map" aria-label={map ? `Mapa 2D: ${map.name}` : 'Mapa'}>
+    <section
+      className={dropHoverLabel !== null ? 'map map-drop-active' : 'map'}
+      aria-label={map ? `Mapa 2D: ${map.name}` : 'Mapa'}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div ref={host} className="map-canvas" />
+      {dropHoverLabel !== null && (
+        <p className="map-drop-hint" role="status">
+          Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
+        </p>
+      )}
       {map && (placing || mapTemplates.length > 0 || isGm) && (
         <div className="map-areas" role="status">
           {isGm && !placing && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}

@@ -1,6 +1,6 @@
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { ImageSource, Texture } from 'pixi.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import {
@@ -45,6 +45,7 @@ import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
 import { sendIntent } from '../store/table';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
+import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import type { MapViewerMode } from './MapView';
 import { RulerOptionsBar } from './RulerControls';
 import { TokenHud } from './TokenHud';
@@ -146,6 +147,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
+  const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
 
   const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget });
   useLayoutEffect(() => {
@@ -731,9 +733,48 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     v.scene.resetCameraToMap(v.width, v.length);
   };
 
+  const handleDragOver = (e: DragEvent<HTMLElement>): void => {
+    if (!isGm || !hasMapDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    const active = getActiveMapDrag();
+    const label = active ? mapDragLabel(active) : 'Token';
+    if (dropHoverLabel !== label) setDropHoverLabel(label);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLElement>): void => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDropHoverLabel(null);
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>): void => {
+    setDropHoverLabel(null);
+    if (!isGm || !hasMapDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    const payload = readMapDrag(e.dataTransfer);
+    if (!payload) return;
+    const v = viewerRef.current;
+    const worldCenter =
+      v?.tokens3d.clientToWorld2d(e.clientX, e.clientY) ??
+      (v ? cameraTargetToWorld2d(v.scene.orbit.target.x, v.scene.orbit.target.z) : { x: 0, y: 0 });
+    void dropTokenOnMap(payload, worldCenter, map, state, !e.shiftKey).then(setError);
+  };
+
   return (
-    <section className="map" aria-label={`Mapa 3D: ${map.name}`}>
+    <section
+      className={dropHoverLabel !== null ? 'map map-drop-active' : 'map'}
+      aria-label={`Mapa 3D: ${map.name}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div ref={hostRef} className="map-canvas" />
+      {dropHoverLabel !== null && (
+        <p className="map-drop-hint" role="status">
+          Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
+        </p>
+      )}
       <div className="map3d-hud" role="toolbar" aria-label="Controles da câmera 3D">
         <span className="map3d-badge">3D · {map.name}</span>
         <div className="map3d-hud-group" role="group" aria-label="Visualizador">
