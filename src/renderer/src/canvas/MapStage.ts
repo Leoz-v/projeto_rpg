@@ -479,6 +479,12 @@ export class MapStage {
     return screenToWorld(this.camera, { x: this.app.screen.width / 2, y: this.app.screen.height / 2 });
   }
 
+  /** Converte coordenadas de viewport (`clientX`, `clientY`) para o mundo lógico. */
+  clientToWorld(clientX: number, clientY: number): Point {
+    const rect = this.app.canvas.getBoundingClientRect();
+    return screenToWorld(this.camera, { x: clientX - rect.left, y: clientY - rect.top });
+  }
+
   setScene(scene: Scene): void {
     if (this.destroyed) return;
     this.scene = scene;

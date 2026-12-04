@@ -536,6 +536,49 @@ button.link.danger:focus-visible {
   bottom: 1rem;
 }
 
+.map-drop-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--accent);
+  background: rgba(143, 124, 247, 0.08);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.map-drop-hint {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(15, 19, 26, 0.9);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: 0.85rem;
+  pointer-events: none;
+  z-index: 21;
+  white-space: nowrap;
+}
+
+.draggable-to-map {
+  cursor: grab;
+}
+
+.draggable-to-map:active {
+  cursor: grabbing;
+}
+
+.drag-grip {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: -1px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
 /* HUD mínima da visualização 3D na mesa (sem ferramentas de edição) */
 /* Gabaritos de área no mapa (nota 0099): o que está posicionado e quantos estão dentro. */
 .map-areas {
