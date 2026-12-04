@@ -8,6 +8,7 @@ import {
   IdSchema,
   SizeSchema,
   SkillSchema,
+  SpeedSchema,
   TextSchema,
 } from './common';
 import { ActionLimitSchema, ActionSchema } from './action';
@@ -29,16 +30,6 @@ export const ChallengeRatingSchema = z.union([
 ]);
 export type ChallengeRating = z.infer<typeof ChallengeRatingSchema>;
 
-export const SpeedSchema = z.strictObject({
-  walk: FeetSchema.default(30),
-  fly: FeetSchema.optional(),
-  swim: FeetSchema.optional(),
-  climb: FeetSchema.optional(),
-  burrow: FeetSchema.optional(),
-  hover: z.boolean().optional(),
-  /** Deslocamentos condicionais, só texto (ex.: `40 ft. (wolf form only)`). */
-  note: z.string().optional(),
-});
 
 export const TraitSchema = z.strictObject({
   id: IdSchema,
@@ -47,6 +38,8 @@ export const TraitSchema = z.strictObject({
   limit: ActionLimitSchema.optional(),
   description: TextSchema,
   effects: z.array(EffectSchema).default([]),
+  /** O outro bloco que o monstro pode passar a usar (Incubus Form, Succubus Form; nota 0125): o mestre troca pela camada de forma. */
+  becomes: z.strictObject({ monsterId: IdSchema }).optional(),
 });
 
 /** Equipamento listado no bloco (`Gear`). `itemId` quando o item existe no compêndio. */

@@ -180,3 +180,15 @@ export const SpellSchoolSchema = z.enum([
   'necromancy',
   'transmutation',
 ]);
+
+/** Deslocamentos de uma criatura, em pés. */
+export const SpeedSchema = z.strictObject({
+  walk: FeetSchema.default(30),
+  fly: FeetSchema.optional(),
+  swim: FeetSchema.optional(),
+  climb: FeetSchema.optional(),
+  burrow: FeetSchema.optional(),
+  hover: z.boolean().optional(),
+  /** Deslocamentos condicionais, só texto (ex.: `40 ft. (wolf form only)`). */
+  note: z.string().optional(),
+});

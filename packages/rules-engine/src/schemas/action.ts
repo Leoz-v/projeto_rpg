@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, SpeedSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
-import { OnDamageEffectSchema } from './effect';
+import { EffectSchema, OnDamageEffectSchema } from './effect';
 import { SummonSchema } from './summon';
 
 /**
@@ -216,6 +216,33 @@ export const SplitSchema = z.strictObject({
 });
 export type Split = z.infer<typeof SplitSchema>;
 
+/**
+ * O Shape-Shift do monstro (nota 0125): as formas do próprio bloco, que mudam
+ * o tamanho, os deslocamentos (substituídos) e as defesas (`effects`, a névoa
+ * do vampiro), sem trocar o resto das estatísticas. `noActions`: na forma, só
+ * a própria troca (a névoa). `onlyIn`: as ações que valem só em algumas formas
+ * (pelo id da forma, com o da forma verdadeira). `atZeroHp`: a forma que o
+ * monstro toma a 0 PV em vez de morrer (Misty Escape).
+ */
+export const ShapeShiftSchema = z.strictObject({
+  trueForm: z.strictObject({ id: IdSchema, name: TextSchema }),
+  forms: z
+    .array(
+      z.strictObject({
+        id: IdSchema,
+        name: TextSchema,
+        size: SizeSchema.optional(),
+        speed: SpeedSchema.optional(),
+        effects: z.array(EffectSchema).default([]),
+        noActions: z.literal(true).optional(),
+      }),
+    )
+    .min(1),
+  onlyIn: z.record(IdSchema, z.array(IdSchema).min(1)).default({}),
+  atZeroHp: IdSchema.optional(),
+});
+export type ShapeShift = z.infer<typeof ShapeShiftSchema>;
+
 /** Ação sem resolução automática: só texto para o mestre (menos o Multiattack, as ações lendárias que encadeiam as outras, as reações estruturadas, as que conjuram magias e as de efeito direto). */
 export const TextActionSchema = z.strictObject({
   ...actionBase,
@@ -229,6 +256,7 @@ export const TextActionSchema = z.strictObject({
   /** Cria criaturas no mapa (Animate Trees, Create Specter; nota 0120). */
   summon: SummonSchema.optional(),
   split: SplitSchema.optional(),
+  shapeShift: ShapeShiftSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion('kind', [

@@ -256,7 +256,10 @@ for key, (category, reason, mechanic) in PARTIAL.items():
 
 # Traços e ações de monstro (por nome, sem o limite entre parênteses).
 monsters = load("monsters.json")
-for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m.get("traits", []) if not t.get("effects")}):
+# A troca de bloco (Incubus Form) e a forma a 0 PV (Misty Escape, pelo `atZeroHp` do Shape-Shift) saíram com a nota 0125.
+def zero_hp_shift(m, t):
+    return "uses Shape-Shift" in t["description"] and any(a.get("shapeShift", {}).get("atZeroHp") for a in m["actions"])
+for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m.get("traits", []) if not t.get("effects") and not t.get("becomes") and not zero_hp_shift(m, t)}):
     key = f"monster_trait:{name}"
     if name in MONSTER_TRAIT["automate"]:
         put(key, "automate", "Passivo da criatura.", MONSTER_TRAIT["automate"][name])
@@ -264,8 +267,9 @@ for name in sorted({snake(t["name"].split(" (")[0]) for m in monsters for t in m
         put(key, "gm", MONSTER_REASONS["gm"])
     else:
         put(key, "phase_4", MONSTER_REASONS["phase_4"])
+# O Shape-Shift (nota 0125) também sai: o Host troca a forma.
 # As reações estruturadas (nota 0095) são resolvidas pelo botão do mestre no chat; as que conjuram, pelo bloco (nota 0096); os efeitos diretos e o Swallow, pelo painel (nota 0097).
-for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction") and not a.get("casts") and not a.get("boost") and not a.get("swallow") and not a.get("summon") and not a.get("split")}):
+for name in sorted({snake(a["name"].split(" (")[0]) for m in monsters for a in m["actions"] if a["kind"] == "text" and not a.get("reaction") and not a.get("casts") and not a.get("boost") and not a.get("swallow") and not a.get("summon") and not a.get("split") and not a.get("shapeShift")}):
     put(f"monster_action:{name}", "phase_4", MONSTER_REASONS["phase_4"])
 
 # Magias sem resolução estruturada.

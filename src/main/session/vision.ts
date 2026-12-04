@@ -81,7 +81,7 @@ function creatureHasPoisonousAttack(creature: ReturnType<SessionDeps['creature']
 
 export function resolveTokenVisionProfile(
   state: Pick<SessionState, 'characters'>,
-  token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
+  token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'shift' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
     readonly visionMode?: Token['visionMode'];
     readonly visionStatuses?: Token['visionStatuses'];
     readonly spellEffects?: Token['spellEffects'];

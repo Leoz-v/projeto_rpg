@@ -87,7 +87,7 @@ export function startForm(ctx: SessionContext, playerId: string, role: Role, dat
 /** Wild Shape: uma forma conhecida; cada uso gasta um do recurso, mesmo trocando de forma. */
 function wildShape(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'form.start'>, featureId: string, creature: Creature): PatchOp[] {
   const target = subjectOf(ctx, data.target);
-  if (!target.character) throw violation('Só personagens têm Wild Shape');
+  if (!target.character) return swapBlock(ctx, playerId, role, target.token, featureId, creature);
   const { character, sheet } = ctx.sheetOf(playerId, role, target.character.id);
   if (character.deathSaves.dead) throw violation(`${character.name} está morto`);
   if (effectiveConditions(character.conditions.active.map((c) => c.condition)).has('incapacitated')) throw violation(`${character.name} está Incapacitado`);
@@ -99,6 +99,33 @@ function wildShape(ctx: SessionContext, playerId: string, role: Role, data: Inte
   const ops = changeResource(ctx, playerId, role, { kind: 'resource.spend', data: { characterId: character.id, resourceId: resource.id } });
   const form: CreatureForm = { monsterId: creature.id, name: creature.name.slice(0, 100), source: { featureId: WILD_SHAPE.featureId }, sourceName: 'Wild Shape', keepItems: data.keepItems === true, keepMental: true, spells: false };
   return [...ops, ...putForm(ctx, playerId, { character, token: target.token }, form, creature, wildShapeTempHp(sheet.classes))];
+}
+
+/**
+ * A troca de bloco do monstro (Incubus Form, Succubus Form; nota 0125): só o
+ * mestre (o Host não confere o Descanso Longo); o bloco inteiro troca, com os
+ * PV do token. Voltar é deixar a forma.
+ */
+function swapBlock(ctx: SessionContext, playerId: string, role: Role, token: Token, featureId: string, creature: Creature): PatchOp[] {
+  ctx.requireGm(role);
+  const own = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const trait = own?.traits.find((t) => t.id === featureId && t.becomes?.monsterId === creature.id);
+  if (!trait) throw violation(`${token.name} não troca de bloco para ${creature.name}`);
+  if (token.form) throw violation(`${token.name} já está em outra forma`);
+  if (token.shift) throw violation(`${token.name} precisa voltar à forma verdadeira antes`);
+  const form: CreatureForm = {
+    monsterId: creature.id,
+    name: creature.name.slice(0, 100),
+    source: { featureId: trait.id },
+    sourceName: trait.name.slice(0, 100),
+    keepItems: false,
+    keepMental: false,
+    spells: true,
+    locked: true,
+    takesType: true,
+    swap: true,
+  };
+  return putForm(ctx, playerId, { character: null, token }, form, creature, 0);
 }
 
 /** Quem conjurou a magia de forma: o personagem ou o token do monstro, e quem o controla. */
@@ -255,6 +282,8 @@ function leaveForm(ctx: SessionContext, playerId: string, subject: Subject, reas
     const { token } = subject;
     vanished = form.vanishTempHp === true && (token.hp?.temp ?? 0) > 0;
     ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'form'), value: null });
+    // O Shape-Shift do outro bloco não vale no de volta.
+    if (form.swap && token.shift) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'shift'), value: null });
     if (vanished && token.hp) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, temp: 0 } });
     if (form.size !== undefined && form.size !== token.size) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'size'), value: form.size });
   }
@@ -304,7 +333,8 @@ export function endedForms(ctx: SessionContext, playerId: string): PatchOp[] {
     if (character.form) check({ character, token: undefined }, character.form, character.deathSaves.dead, character.hp.temp);
   }
   for (const token of Object.values(ctx.current.tokens)) {
-    if (token.form && token.characterId === null) check({ character: null, token }, token.form, token.dead, token.hp?.temp ?? 0);
+    // A troca de bloco (Incubus Form) fica com a morte: só o mestre a desfaz.
+    if (token.form && token.characterId === null) check({ character: null, token }, token.form, token.dead && token.form.swap !== true, token.hp?.temp ?? 0);
   }
   if (over.length === 0) return [];
   return ctx.inSequence(

@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
-import type { MonsterAction, MonsterSummary } from '../../../shared/ipc';
+import { shapeShiftOf } from 'rules-engine/forms';
+import type { MonsterAction, MonsterBlockView, MonsterSummary } from '../../../shared/ipc';
 import type { ChatEntry, CreatureForm, CreatureTarget, SessionCharacter, SessionState, Token } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { ChatViewer } from './Chat';
@@ -141,6 +142,56 @@ export function TokenForm({ token, onError }: { token: Token; onError: (error: s
         deixar a forma
       </button>
     </p>
+  );
+}
+
+/**
+ * O Shape-Shift do monstro e a troca de bloco (Incubus Form; nota 0125), no
+ * painel do mestre: as formas do próprio bloco e a forma verdadeira. Numa
+ * forma de magia, nada.
+ */
+export function TokenShift({ token, onError }: { token: Token; onError: (error: string | null) => void }) {
+  const blockId = token.form?.swap ? token.form.monsterId : token.form ? null : token.monsterId;
+  const [block, setBlock] = useState<MonsterBlockView | null>(null);
+  useEffect(() => {
+    let current = true;
+    if (blockId !== null) {
+      void window.vtt.monsterBlock(blockId).then((r) => {
+        if (current && r.ok) setBlock(r.value);
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, [blockId]);
+  if (!block || blockId === null) return null;
+  const found = shapeShiftOf(block.creature);
+  const swaps = token.form ? [] : block.creature.traits.filter((t) => t.becomes !== undefined);
+  if (!found && swaps.length === 0) return null;
+  const run = (intent: Parameters<typeof sendIntent>[0]): void => {
+    void sendIntent(intent).then(onError);
+  };
+  const currentId = token.shift?.formId ?? null;
+  return (
+    <div className="row" role="group" aria-label="Forma do monstro">
+      {found && (
+        <>
+          <span className="hint">Shape-Shift:</span>
+          {[{ id: null, name: found.shift.trueForm.name }, ...found.shift.forms].map((f) => (
+            <button key={f.id ?? 'true'} type="button" className="secondary small" aria-pressed={currentId === f.id} disabled={currentId === f.id} onClick={() => { run({ kind: 'monster.shift', data: { tokenId: token.id, formId: f.id } }); }}>
+              {f.name}
+            </button>
+          ))}
+        </>
+      )}
+      {swaps.map((t) =>
+        t.becomes ? (
+          <button key={t.id} type="button" className="secondary small" onClick={() => { if (t.becomes) run({ kind: 'form.start', data: { target: { tokenId: token.id }, monsterId: t.becomes.monsterId, source: { featureId: t.id } } }); }}>
+            {t.name}
+          </button>
+        ) : null,
+      )}
+    </div>
   );
 }
 

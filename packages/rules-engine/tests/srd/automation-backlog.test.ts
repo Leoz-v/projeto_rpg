@@ -60,15 +60,18 @@ const itemKeys = new Set(
   magic.filter((i) => i.effects.length === 0 && !i.use && !i.casting && !i.summon && i.variants.every((v) => v.effects.length === 0 && !v.use && !v.scroll && !v.summon)).map((i) => `item:${i.id}`),
 );
 const variantKeys = new Set(magic.flatMap((i) => i.variants.filter((v) => v.effects.length === 0 && !v.use && !v.scroll && !v.summon).map((v) => `item:${i.id}/${v.id}`)));
+// A troca de bloco e a forma a 0 PV do Shape-Shift (Misty Escape) saem do backlog (nota 0125).
+const zeroHpShift = (c: (typeof srd.creatures)[number], t: (typeof srd.creatures)[number]['traits'][number]): boolean =>
+  t.description.includes('uses Shape-Shift') && c.actions.some((a) => a.kind === 'text' && a.shapeShift?.atZeroHp !== undefined);
 const traitKeys = new Set(
-  srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length === 0).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
+  srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length === 0 && !t.becomes && !zeroHpShift(c, t)).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
 );
 const traitsWithEffects = new Set(
   srd.creatures.flatMap((c) => c.traits.filter((t) => t.effects.length > 0).map((t) => `monster_trait:${snake(t.name.split(' (')[0] ?? t.name)}`)),
 );
 // As reações estruturadas (nota 0095), as ações que conjuram (nota 0096) e os efeitos diretos (nota 0097) já são resolvidos: saem do backlog, menos as partes pendentes (`#counterspell`).
 const actionKeys = new Set(
-  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && !a.reaction && !a.casts && !a.boost && !a.swallow && !a.summon && !a.split).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
+  srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind === 'text' && !a.reaction && !a.casts && !a.boost && !a.swallow && !a.summon && !a.split && !a.shapeShift).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
 );
 const reactions = new Set(
   srd.creatures.flatMap((c) => c.actions.filter((a) => a.kind !== 'text' || a.reaction !== undefined).map((a) => `monster_action:${snake(a.name.split(' (')[0] ?? a.name)}`)),
@@ -81,7 +84,8 @@ const structuredSpells = new Set(srd.spells.filter((s) => s.resolution.length > 
 describe('automation backlog (Fase 1.5)', () => {
   it('classifies every feature, magic item, monster trait, text action and spell without effects', () => {
     const required = [...features.keys(), ...itemKeys, ...traitKeys, ...actionKeys, ...spellKeys];
-    expect(required.length).toBeGreaterThan(450);
+    // Piso de sanidade: os conjuntos não podem sair vazios; cai conforme a automação avança.
+    expect(required.length).toBeGreaterThan(400);
     expect(required.filter((k) => !(k in entries))).toEqual([]);
   });
 

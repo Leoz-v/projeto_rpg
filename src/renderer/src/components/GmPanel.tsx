@@ -1,4 +1,5 @@
 import { type ChangeEvent, type SyntheticEvent, useEffect, useRef, useState } from 'react';
+import { shiftedVariant } from 'rules-engine/forms';
 import { availableMonsterUses } from 'rules-engine/monster-uses';
 import type { Size } from 'rules-engine/schemas';
 import type { ImportedAsset, MonsterAction, MonsterSummary, TableView } from '../../../shared/ipc';
@@ -12,7 +13,7 @@ import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { usesLabel } from './MonsterBlock';
-import { TokenForm } from './Forms';
+import { TokenForm, TokenShift } from './Forms';
 import { Multiattack } from './Multiattack';
 import { TokenConcentration } from './Concentration';
 import { TokenEffects } from './TokenEffects';
@@ -541,6 +542,7 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
               <TokenConcentration tokenId={selected.id} current={selected.concentration} canEdit />
               <TokenEffects token={selected} canEdit />
               {selected.form && <TokenForm token={selected} onError={onError} />}
+              {selected.monsterId !== null && <TokenShift key={`shift:${selected.id}`} token={selected} onError={onError} />}
               {selected.monsterId !== null && (
                 <Multiattack
                   key={`multi:${selected.id}`}
@@ -555,6 +557,7 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
                   tokenId={selected.id}
                   uses={selected.uses}
                   monsterId={selected.form?.monsterId ?? selected.monsterId}
+                  shiftId={selected.shift?.formId}
                   targets={Object.values(state.tokens).filter((t) => t.mapId === selected.mapId && t.id !== selected.id)}
                   onError={onError}
                 />
@@ -725,8 +728,10 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
 }
 
 /** Ações do monstro do token selecionado: ataques contra um alvo e salvaguardas contra vários (o dano vira proposta no chat). */
-function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenId: string; uses: Token['uses']; monsterId: string; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
-  const [actions, setActions] = useState<MonsterAction[]>([]);
+function MonsterActions({ tokenId, uses, monsterId, shiftId, targets, onError }: { tokenId: string; uses: Token['uses']; monsterId: string; shiftId: string | undefined; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
+  const [all, setActions] = useState<MonsterAction[]>([]);
+  // Na forma do Shape-Shift (nota 0125), só as ações que valem nela.
+  const [allowed, setAllowed] = useState<ReadonlySet<string> | null>(null);
   const [targetId, setTargetId] = useState('');
   const [saveTargets, setSaveTargets] = useState<string[]>([]);
   const [declared, setDeclared] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
@@ -737,10 +742,14 @@ function MonsterActions({ tokenId, uses, monsterId, targets, onError }: { tokenI
     void window.vtt.monsterActions(monsterId).then((r) => {
       if (current && r.ok) setActions(r.value);
     });
+    void window.vtt.monsterBlock(monsterId).then((r) => {
+      if (current && r.ok && r.value) setAllowed(new Set(shiftedVariant(r.value.creature, shiftId).actions.map((a) => a.id)));
+    });
     return () => {
       current = false;
     };
-  }, [monsterId]);
+  }, [monsterId, shiftId]);
+  const actions = allowed ? all.filter((a) => allowed.has(a.id)) : all;
   if (actions.length === 0) return null;
   const attacks = actions.filter((a) => a.kind === 'attack');
   const saves = actions.filter((a) => a.kind === 'save');
