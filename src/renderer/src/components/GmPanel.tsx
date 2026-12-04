@@ -12,6 +12,7 @@ import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { usesLabel } from './MonsterBlock';
+import { TokenForm } from './Forms';
 import { Multiattack } from './Multiattack';
 import { TokenConcentration } from './Concentration';
 import { TokenEffects } from './TokenEffects';
@@ -30,7 +31,7 @@ import { RestPanel } from './Rest';
 import { forceSave, SaveEffectForm, TargetChecklist, type TargetOption } from './SaveEffect';
 import { SidebarSection } from './SidebarSection';
 import { SummonForm } from './Summons';
-import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-labels';
+import { ABILITY_LABEL, CONDITION_LABEL, crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
 import { nextTokenName } from './token-name';
 
 /** Painel do mestre: mapas (criar e mostrar) e tokens (colocar e remover). Tudo vira `Intent`. */
@@ -44,7 +45,6 @@ const SIZES: readonly { value: Size; label: string }[] = [
   { value: 'gargantuan', label: 'Imenso' },
 ];
 const sizeLabel = (size: Size): string => SIZES.find((s) => s.value === size)?.label ?? size;
-const crLabel = (cr: number): string => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' })[cr] ?? String(cr);
 
 /** Abre o seletor de imagens; devolve a imagem, `null` se cancelou, ou a mensagem de erro. */
 async function chooseImage(): Promise<ImportedAsset | null | string> {
@@ -540,6 +540,7 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
               <ConditionsControl key={`conditions:${selected.id}`} target={{ tokenId: selected.id }} state={selected.conditions} canEdit combatants={combatantOptions(state)} />
               <TokenConcentration tokenId={selected.id} current={selected.concentration} canEdit />
               <TokenEffects token={selected} canEdit />
+              {selected.form && <TokenForm token={selected} onError={onError} />}
               {selected.monsterId !== null && (
                 <Multiattack
                   key={`multi:${selected.id}`}
@@ -553,7 +554,7 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
                   key={`actions:${selected.id}`}
                   tokenId={selected.id}
                   uses={selected.uses}
-                  monsterId={selected.monsterId}
+                  monsterId={selected.form?.monsterId ?? selected.monsterId}
                   targets={Object.values(state.tokens).filter((t) => t.mapId === selected.mapId && t.id !== selected.id)}
                   onError={onError}
                 />

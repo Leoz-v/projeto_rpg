@@ -155,7 +155,7 @@ describe('CampaignDb', () => {
     maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {} } },
     activeMapId: MAP,
     tokens: {
-      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true }),
+      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' } }),
       [HERO_TOKEN]: makeToken({ id: HERO_TOKEN, mapId: MAP, name: 'Thorin', position: { x: 0, y: 0 }, size: 'medium', ownerIds: [ANA], characterId: HERO, visionFeet: 120 }),
     },
     characters: {
@@ -358,6 +358,25 @@ describe('CampaignDb', () => {
     const reloaded = migrated.load();
     expect(reloaded.maps[withGrid]).toEqual(calibratedMap);
     expect(reloaded.maps[with3d]).toEqual(map3d);
+    migrated.close();
+  });
+
+  it('migrates a character form Concentration to the caster link and adds the token form (note 0124)', () => {
+    const path = join(tempDir(), 'forms.db');
+    const s = state();
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    db.close();
+    const legacy = openDatabase(path);
+    const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
+    legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
+    legacy.exec(`ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 1};`);
+    legacy.close();
+    const migrated = CampaignDb.open(path);
+    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 1);
+    const loaded = migrated.load();
+    expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
+    expect(loaded.tokens[TOKEN]?.form).toBeNull();
     migrated.close();
   });
 

@@ -150,7 +150,8 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
 }
 
 export function Multiattack({ token, targets, onError }: { token: Token; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
-  const { monsterId } = token;
+  // Numa forma (nota 0124), o Multiattack da forma.
+  const monsterId = token.form?.monsterId ?? token.monsterId;
   const [block, setBlock] = useState<MonsterBlockView | null>(null);
   useEffect(() => {
     let alive = true;

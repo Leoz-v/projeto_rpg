@@ -27,6 +27,7 @@ import {
   summonView,
   transmuteParts,
 } from 'rules-engine';
+import type { Shape } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -153,7 +154,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       // As criaturas que a magia cria, no círculo usado (nota 0119).
       ...(spell.summon ? { summon: { ...summonView(spell.summon, (id) => ctx.deps.creature(id), castLevel, spell.level), spellId: spell.id } } : {}),
       // A forma que a magia dá (nota 0121): o ND máximo pelo nível de quem conjura.
-      ...(spell.shape ? { shape: { ...spell.shape, spellId: spell.id, maxCr: typeof spell.shape.maxCr === 'number' ? spell.shape.maxCr : sheet.level } } : {}),
+      ...(spell.shape ? { shape: castShape(spell.shape, spell.id, sheet.level, caster.saveDc) } : {}),
       ...(parts.length > 0
         ? {
             effect: {
@@ -169,6 +170,14 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+}
+
+/**
+ * A forma da magia na entrada (notas 0121 e 0124): o Nível de Desafio máximo
+ * pelo nível (ou o ND) de quem conjura, ou o do alvo, e a CD da salvaguarda.
+ */
+function castShape(shape: Shape, spellId: string, level: number, dc: number): NonNullable<CastEntry['shape']> {
+  return { ...shape, spellId, maxCr: shape.maxCr === 'level' ? level : shape.maxCr, ...(shape.save !== undefined ? { dc } : {}) };
 }
 
 /** A opção sem custo do turno (Arcane Apotheosis), anotada com os usos do turno no combate. */
@@ -328,6 +337,8 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
         ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : []),
         ...(known.note !== undefined ? [known.note.slice(0, 200)] : []),
       ],
+      // A forma da magia (Shapechange; nota 0124): o ND máximo é o do monstro.
+      ...(spell.shape ? { shape: castShape(spell.shape, spell.id, block.creature.cr, known.saveDc) } : {}),
       ...(parts.length > 0
         ? {
             effect: {

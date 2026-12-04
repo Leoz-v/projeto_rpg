@@ -29,9 +29,9 @@ Tudo o que tem mecânica mas não tem efeito declarado:
 | `summons` | Criam criaturas ou trocam o bloco (invocações, Wild Shape, formas). Os itens que invocam, o Wild Companion e as magias Find Familiar, Animate Dead e Create Undead saíram com a nota 0119; sobram as formas e os monstros. Os monstros que criam criaturas saíram com a nota 0120. O Wild Shape e o Shapechange saíram com a nota 0121. | 4 |
 | `phase_5` | Depende do estado de combate. Vazia desde a Concentração (nota 0045); conteúdo novo que dependa de turnos, iniciativa ou Concentração entra aqui. | 0 |
 | `phase_7` | Magias com mecânica a estruturar. Vazia desde a nota 0063. | 0 |
-| `gm` | Exploração, percepção, narrativa ou efeito permanente que é ajuste do mestre (Bag of Holding, Manuals e Tomes, Spider Climb), e 192 entradas de magias: 154 de utilidade, 8 com dano, 12 com cura ou condição e 3 com bônus que ficam com o mestre (invocações, Wish, Mass Heal, Sleep, Death Ward), e 15 partes de magias já estruturadas (a cura do Vampiric Touch, os PV do Heroes' Feast). Desde a triagem da nota 0092, também movimento e posição (o Host não controla o deslocamento: Charge, Flyby, Cunning Action, botas e tapetes de voo) e o narrativo da antiga `phase_4` (Crystal Ball fica em `items`, Wand of Secrets aqui). Cloud's Jaunt saiu com a nota 0105. | 403 |
+| `gm` | Exploração, percepção, narrativa ou efeito permanente que é ajuste do mestre (Bag of Holding, Manuals e Tomes, Spider Climb), e 189 entradas de magias: 151 de utilidade, 8 com dano, 12 com cura ou condição e 3 com bônus que ficam com o mestre (invocações, Wish, Mass Heal, Sleep, Death Ward), e 15 partes de magias já estruturadas (a cura do Vampiric Touch, os PV do Heroes' Feast). Desde a triagem da nota 0092, também movimento e posição (o Host não controla o deslocamento: Charge, Flyby, Cunning Action, botas e tapetes de voo) e o narrativo da antiga `phase_4` (Crystal Ball fica em `items`, Wand of Secrets aqui). Cloud's Jaunt saiu com a nota 0105. Polymorph, True Polymorph e Animal Shapes saíram com a nota 0124. | 400 |
 
-Total: 488 entradas.
+Total: 485 entradas.
 
 Uma entrada **parcial** (`<chave>#<aspecto>`) marca a parte pendente de um item, característica ou traço de monstro que já tem outros efeitos (ex.: `item:sun_blade#longsword_with_finesse`, `feature:subclass:champion/survivor#heroic_rally`).
 

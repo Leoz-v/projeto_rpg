@@ -5,7 +5,7 @@ import { notAllowed, type SessionContext, violation } from './context';
 /** Usos limitados e recarga dos monstros (nota 0064). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
 function creatureOfToken(ctx: SessionContext, token: Token): Creature {
-  const creature = token.characterId === null && token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = token.characterId === null ? ctx.blockOf(token) : undefined;
   if (!creature) throw violation('O token não tem bloco de monstro');
   return creature;
 }
@@ -39,7 +39,7 @@ export function spendMonsterUse(ctx: SessionContext, token: Token, featureId: st
 
 /** O monstro ainda tem Resistência Lendária. */
 export function hasLegendaryResistance(ctx: SessionContext, token: Token): boolean {
-  const trait = token.characterId === null && token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.traits.find((t) => t.id === LEGENDARY_RESISTANCE_ID) : undefined;
+  const trait = token.characterId === null ? ctx.blockOf(token)?.traits.find((t) => t.id === LEGENDARY_RESISTANCE_ID) : undefined;
   return trait?.limit !== undefined && availableMonsterUses({ id: trait.id, limit: trait.limit }, token.uses) > 0;
 }
 
@@ -75,7 +75,7 @@ export function rechargeMonster(ctx: SessionContext, playerId: string, state: Se
   const token = state.tokens[tokenId];
   if (!token || token.characterId !== null || token.monsterId === null) return [];
   if (token.hp && token.hp.damage >= token.hp.max) return [];
-  const creature = ctx.deps.creature(token.monsterId);
+  const creature = ctx.blockOf(token);
   if (!creature) return [];
   const features = featuresOf(ctx, creature);
   let spent = monsterUsesAtTurnStart(features, token.uses.spent);

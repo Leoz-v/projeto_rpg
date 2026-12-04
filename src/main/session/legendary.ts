@@ -2,6 +2,7 @@ import type { IntentData, PatchOp, PendingSave, Token } from '../../shared/proto
 import { toPointer } from '../../shared/protocol';
 import { applySpellFailure } from './casting';
 import { type SessionContext, violation } from './context';
+import { formFromSave } from './forms';
 import { applyItemFailure } from './items';
 import { endTokenConcentration } from './monster-concentration';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
@@ -49,11 +50,13 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   if (pending.impose) {
     const actor = ctx.current.tokens[pending.impose.actorTokenId];
     const { actionId } = pending.impose;
-    const action = actor && actor.monsterId !== null ? ctx.deps.creature(actor.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
+    const action = actor ? ctx.blockOf(actor)?.actions.find((a) => a.id === actionId) : undefined;
     if (actor && action?.kind === 'save') ops.push(...imposeFromAction(ctx, playerId, action.imposes, actor, token, `${action.name} (${actor.name})`, pending.entryId).ops);
   }
   if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token], pending.entryId));
   if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));
+  // A forma da magia (Polymorph; nota 0124).
+  if (pending.form) ops.push(...formFromSave(ctx, playerId, pending.form, token, pending.entryId));
   // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.
   if (pending.zeroHp) ops.push(...zeroHpFlipped(ctx, token, false).ops);
   // A magia pode ter trocado enquanto a falha esperava.

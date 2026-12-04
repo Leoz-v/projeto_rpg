@@ -2,6 +2,7 @@ import { availableUses, CONDITION_NAME, d20StepNotes, damagePartsOf, effectiveCo
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, sameSpellLink, type SpellLink, toPointer } from '../../shared/protocol';
 import { saveOf, targetOf } from './attacks';
 import { type SessionContext, violation } from './context';
+import { undoFormFromSave } from './forms';
 import { addPendingSave, settleSave } from './legendary';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { hasLegendaryResistance } from './monsters';
@@ -291,6 +292,8 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   }
   const link = entry.failure?.spell ? spellLinkOf(ctx, entry.failure.spell.entryId) : undefined;
   if (link) ops.push(...liftSpellEffects(ctx, playerId, token, link));
+  // A forma que a falha pôs (Polymorph; nota 0124).
+  if (entry.failure?.form) ops.push(...undoFormFromSave(ctx, playerId, token, entry.id));
   // Undead Fortitude (nota 0094): a falha deixou o monstro a 0 PV; o sucesso o devolve a 1.
   if (entry.failure?.zeroHp) {
     const flipped = zeroHpFlipped(ctx, token, true);

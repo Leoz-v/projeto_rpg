@@ -158,7 +158,7 @@ function attacksAgainst(ctx: SessionContext, token: Token, attack: IncomingAttac
 export function creatureTypeOf(ctx: SessionContext, token: Token | undefined): CreatureType | undefined {
   if (!token) return undefined;
   if (token.characterId !== null) return 'humanoid';
-  return token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.type : undefined;
+  return ctx.blockOf(token)?.type;
 }
 
 /**
@@ -512,8 +512,7 @@ export function makeAttack(
     if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
     // O personagem em outra forma ataca com o bloco dela (nota 0121).
     const form = token.characterId !== null ? ctx.current.characters[token.characterId]?.form : undefined;
-    const blockId = form?.monsterId ?? token.monsterId;
-    const creature = blockId !== null ? ctx.deps.creature(blockId) : undefined;
+    const creature = form ? ctx.deps.creature(form.monsterId) : ctx.blockOf(token);
     const actionId = data.attacker.actionId;
     const action = creature?.actions.find((a) => a.id === actionId);
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
@@ -918,7 +917,7 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     const token = ctx.token(data.source.tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
     const actionId = data.source.actionId;
-    const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
+    const action = ctx.blockOf(token)?.actions.find((a) => a.id === actionId);
     if (action?.kind !== 'save') throw violation('Ação de salvaguarda não encontrada no bloco do monstro');
     actorName = token.name;
     if (action.swallow) {
@@ -983,7 +982,7 @@ export function rollSaves(
     /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
     impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
     /** O que entra na falha, para esperar a Resistência Lendária (nota 0069). */
-    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item'>;
+    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */

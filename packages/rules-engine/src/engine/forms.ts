@@ -61,6 +61,36 @@ export function shapeProblem(limit: ShapeLimit, creature: Creature): string | un
   return undefined;
 }
 
+const MENTAL = ['int', 'wis', 'cha'] as const;
+
+/**
+ * O bloco de um monstro em outra forma (nota 0124): as estatísticas da forma,
+ * com os PV, o alinhamento, o Nível de Desafio e o XP do monstro. `keepMental`:
+ * INT, SAB e CAR (e as salvaguardas delas) ficam as do monstro (Animal Shapes,
+ * Shapechange); `keepType`: o tipo de criatura fica o dele (todas, menos o
+ * True Polymorph). Os PV atuais continuam os do token.
+ */
+export function shiftedCreature(own: Creature, form: Creature, keep: { mental: boolean; type: boolean }): Creature {
+  const abilities = keep.mental ? { ...form.abilities, int: own.abilities.int, wis: own.abilities.wis, cha: own.abilities.cha } : form.abilities;
+  const mental = new Set<string>(MENTAL);
+  const saves: Creature['saves'] = keep.mental
+    ? { ...Object.fromEntries(Object.entries(form.saves).filter(([a]) => !mental.has(a))), ...Object.fromEntries(Object.entries(own.saves).filter(([a]) => mental.has(a))) }
+    : form.saves;
+  const rest: Creature = { ...form };
+  delete rest.lairXp;
+  return {
+    ...rest,
+    ...(own.lairXp !== undefined ? { lairXp: own.lairXp } : {}),
+    ...(keep.type ? { type: own.type, tags: own.tags } : {}),
+    ...(own.alignment !== undefined ? { alignment: own.alignment } : {}),
+    hp: own.hp,
+    cr: own.cr,
+    xp: own.xp,
+    abilities,
+    saves,
+  };
+}
+
 /**
  * O Wild Shape (nota 0121): a característica, o recurso que ela gasta e a
  * classe cujo nível dá os PV temporários ao assumir a forma.

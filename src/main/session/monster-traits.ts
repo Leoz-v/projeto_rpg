@@ -47,7 +47,7 @@ export interface IncomingAttack {
 
 /** Os traços do bloco do token, ou nenhum (personagem ou monstro fora do compêndio). */
 export function traitsOf(ctx: SessionContext, token: Token): NamedEffects[] {
-  const creature = token.characterId === null && token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = token.characterId === null ? ctx.blockOf(token) : undefined;
   return creature ? creatureTraits(creature) : [];
 }
 

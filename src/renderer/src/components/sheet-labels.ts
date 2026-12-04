@@ -105,6 +105,9 @@ export function nameOf(id: string, names: Readonly<Record<string, string>>): str
 }
 
 /** `+3`, `−1`, `+0`. */
+/** Nível de Desafio: "1/8", "1/4", "1/2" ou o número. */
+export const crLabel = (cr: number): string => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' })[cr] ?? String(cr);
+
 export function signed(value: number): string {
   return value < 0 ? `−${-value}` : `+${value}`;
 }

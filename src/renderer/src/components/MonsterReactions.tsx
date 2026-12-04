@@ -32,7 +32,7 @@ export function useMonsterReactions(state: SessionState, viewer: Viewer): Readon
     ...new Set(
       Object.values(state.tokens)
         .filter((t) => t.characterId === null && t.monsterId !== null && (viewer.role === 'gm' || t.ownerIds.includes(viewer.playerId)))
-        .flatMap((t) => (t.monsterId !== null ? [t.monsterId] : [])),
+        .flatMap((t) => { const id = t.form?.monsterId ?? t.monsterId; return id !== null ? [id] : []; }),
     ),
   ].sort();
   const key = ids.join(',');
@@ -110,7 +110,7 @@ export function MonsterReactionActions({
   const used = new Set(state.combat?.usedReactions?.flatMap((r) => (r.tokenId !== undefined ? [r.tokenId] : [])) ?? []);
   const options = Object.values(state.tokens)
     .filter((t) => t.characterId === null && t.monsterId !== null && !t.dead && !used.has(t.id) && (viewer.role === 'gm' || t.ownerIds.includes(viewer.playerId)))
-    .flatMap((token) => (monsters.get(token.monsterId ?? '') ?? []).filter((o) => fits(o, token, entry, state, targetTokenId)).map((option) => ({ token, option })));
+    .flatMap((token) => (monsters.get(token.form?.monsterId ?? token.monsterId ?? '') ?? []).filter((o) => fits(o, token, entry, state, targetTokenId)).map((option) => ({ token, option })));
   if (options.length === 0) return null;
   const send = (tokenId: string, actionId: string): void => {
     setBusy(true);
