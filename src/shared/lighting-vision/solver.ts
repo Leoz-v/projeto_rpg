@@ -1,12 +1,18 @@
 import { FEET_PER_SQUARE, spaceSquares } from 'rules-engine/space';
 import {
   ambientLightLevel,
+  buildObserverVisionActor,
   classifyPerception,
+  DETECTION_LEVELS,
   type IlluminationContribution,
   isPerceived,
   maxVisionRangeFeet,
   type PerceptionKind,
   resolveEffectiveLight,
+  type RulesVersion,
+  type TargetDetectionResult,
+  type TargetVisionActor,
+  testTargetDetection,
   type VisionProfile,
 } from 'rules-engine/vision';
 import {
@@ -19,6 +25,8 @@ import {
   type TerrainHeightfield,
   wallBlocksFromPoint,
   wallBlocksLight,
+  wallBlocksSound,
+  wallBlocksSoundFromPoint,
   wallBlocksVision,
   type WallSegment,
 } from '../collision';
@@ -52,11 +60,11 @@ interface IndexedWall {
   readonly maxY: number;
 }
 
-function indexWalls(walls: readonly WallSegment[], layer: MapLayer, mode: 'vision' | 'light'): IndexedWall[] {
+function indexWalls(walls: readonly WallSegment[], layer: MapLayer, mode: 'vision' | 'light' | 'sound'): IndexedWall[] {
   const out: IndexedWall[] = [];
   for (const wall of walls) {
     if (wall.layer !== layer) continue;
-    const blocks = mode === 'light' ? wallBlocksLight(wall) : wallBlocksVision(wall);
+    const blocks = mode === 'light' ? wallBlocksLight(wall) : mode === 'sound' ? wallBlocksSound(wall) : wallBlocksVision(wall);
     if (!blocks) continue;
     out.push({
       wall,
@@ -69,7 +77,12 @@ function indexWalls(walls: readonly WallSegment[], layer: MapLayer, mode: 'visio
   return out;
 }
 
-function hasLineOfSight2DFast(from: Point2D, to: Point2D, indexedWalls: readonly IndexedWall[]): boolean {
+function hasLineOfSight2DFast(
+  from: Point2D,
+  to: Point2D,
+  indexedWalls: readonly IndexedWall[],
+  soundReversed = false,
+): boolean {
   if (indexedWalls.length === 0) return true;
   if (Math.hypot(to.x - from.x, to.y - from.y) < 1e-5) return true;
 
@@ -82,7 +95,8 @@ function hasLineOfSight2DFast(from: Point2D, to: Point2D, indexedWalls: readonly
   for (const entry of indexedWalls) {
     if (entry.maxX < rMinX || entry.minX > rMaxX || entry.maxY < rMinY || entry.minY > rMaxY) continue;
     const w = entry.wall;
-    if (!wallBlocksFromPoint(w, from)) continue;
+    const blocks = soundReversed ? wallBlocksSoundFromPoint(w, from) : wallBlocksFromPoint(w, from);
+    if (!blocks) continue;
     const hit = segmentIntersectsSegment(from, to, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
     if (!hit || hit.t <= 1e-4 || hit.t >= 1 - 1e-4) continue;
     if (w.kind !== 'terrain_wall') return false;
@@ -157,6 +171,8 @@ export function resolveActiveLightSources(
     } else {
       const holder = tokenMap.get(light.attach.tokenId);
       if (!holder) continue;
+      // Tokens no Plano Etéreo não emitem luz no Plano Material (vision-5e/scripts/token.mjs `_isLightSource`).
+      if (holder.visionStatuses?.includes('ethereal')) continue;
       const center = tokenCenterCells(holder);
       x = center.x;
       y = center.y;
@@ -381,7 +397,9 @@ export function computeTokenVisionGrid(
       });
       if (!isPerceived(optimistic)) continue;
 
-      if (!hasOccludedLineOfSight(from3d, { x: cx, y: cy, elevationFeet: 2.5, layer }, wallsByLayer, heightfield)) {
+      const withinUnconstrained =
+        (profile.unconstrainedRadiusFeet ?? 0) > 0 && distanceFeet <= (profile.unconstrainedRadiusFeet ?? 0);
+      if (!withinUnconstrained && !hasOccludedLineOfSight(from3d, { x: cx, y: cy, elevationFeet: 2.5, layer }, wallsByLayer, heightfield)) {
         continue;
       }
 
@@ -564,4 +582,139 @@ export function isTokenPerceivedByPlayer(
     if (isPerceived(kind)) return true;
   }
   return false;
+}
+
+const UNDETECTED_RESULT: TargetDetectionResult = {
+  visible: false,
+  level: DETECTION_LEVELS.NONE,
+  filters: [],
+  matchedModes: [],
+};
+
+const PRECISE_SELF_RESULT: TargetDetectionResult = {
+  visible: true,
+  level: DETECTION_LEVELS.PRECISE,
+  filters: [],
+  matchedModes: [],
+};
+
+/**
+ * Avalia a detecção completa (`vision-5e`) de `targetToken` pelo conjunto de observadores do jogador,
+ * retornando nível (`NONE` / `IMPRECISE` / `PRECISE`), filtros visuais e modos que dispararam.
+ */
+export function evaluateTokenDetectionByPlayer(
+  map: LightingVisionMapLike | undefined,
+  tokens: readonly LightingVisionTokenLike[],
+  targetToken: LightingVisionTokenLike,
+  getProfile: (token: LightingVisionTokenLike) => VisionProfile,
+  isObserver: (token: LightingVisionTokenLike) => boolean,
+  getTargetActor: (token: LightingVisionTokenLike) => TargetVisionActor,
+  options?: LightingVisionSceneOptions & { readonly rulesVersion?: RulesVersion },
+): TargetDetectionResult {
+  if (isObserver(targetToken)) return PRECISE_SELF_RESULT;
+  if (!map || targetToken.mapId !== map.id) return PRECISE_SELF_RESULT;
+
+  const manual = options?.manualFogBits ?? decodeFogBits(map.fog.manual, map.width, map.height);
+  const tgtSide = spaceSquares(targetToken.size);
+  const tx0 = targetToken.position.x / WORLD_UNITS_PER_CELL;
+  const ty0 = targetToken.position.y / WORLD_UNITS_PER_CELL;
+  const minCol = Math.max(0, Math.floor(tx0));
+  const maxCol = Math.min(map.width - 1, Math.ceil(tx0 + tgtSide) - 1);
+  const minRow = Math.max(0, Math.floor(ty0));
+  const maxRow = Math.min(map.height - 1, Math.ceil(ty0 + tgtSide) - 1);
+
+  if (!map.fog.autoEnabled) {
+    for (let row = minRow; row <= maxRow; row++) {
+      for (let col = minCol; col <= maxCol; col++) {
+        if (!getFogCell(manual, map.width, col, row)) return PRECISE_SELF_RESULT;
+      }
+    }
+    return UNDETECTED_RESULT;
+  }
+
+  const layer: MapLayer = options?.layer ?? 'surface';
+  const heightfield = options?.heightfield ?? null;
+  const lightGrid =
+    options?.lightGrid ??
+    computeMapLightGrid(map, tokens, {
+      layer,
+      heightfield,
+      ...(options?.bakedPropLights ? { bakedPropLights: options.bakedPropLights } : {}),
+    });
+
+  const sightWallsByLayer = {
+    surface: indexWalls(map.walls, 'surface', 'vision'),
+    interior: indexWalls(map.walls, 'interior', 'vision'),
+  };
+  const soundWalls = indexWalls(map.walls, layer, 'sound');
+
+  const observers = tokens.filter((t) => t.mapId === map.id && isObserver(t));
+  if (observers.length === 0) return UNDETECTED_RESULT;
+
+  const observerActors = observers.map((obs) => {
+    const side = spaceSquares(obs.size);
+    const ox0 = obs.position.x / WORLD_UNITS_PER_CELL;
+    const oy0 = obs.position.y / WORLD_UNITS_PER_CELL;
+    return {
+      actor: buildObserverVisionActor(obs.id, getProfile(obs)),
+      ox0,
+      oy0,
+      ox1: ox0 + side,
+      oy1: oy0 + side,
+      from3d: { x: ox0 + side * 0.5, y: oy0 + side * 0.5, elevationFeet: 5, layer },
+    };
+  });
+
+  const targetActor = getTargetActor(targetToken);
+  let best: TargetDetectionResult = UNDETECTED_RESULT;
+
+  for (let row = minRow; row <= maxRow; row++) {
+    const cy = row + 0.5;
+    for (let col = minCol; col <= maxCol; col++) {
+      if (getFogCell(manual, map.width, col, row)) continue;
+      const cx = col + 0.5;
+      const light = lightLevelFromCode(lightGrid.levels[row * map.width + col] ?? 0);
+      const illuminated = light === 'bright' || light === 'dim';
+      const darknessPriority = light === 'magical_darkness' ? 50 : 0;
+
+      const cellObservers = observerActors.map((obs) => {
+        const dx = cx < obs.ox0 ? obs.ox0 - cx : cx > obs.ox1 ? cx - obs.ox1 : 0;
+        const dy = cy < obs.oy0 ? obs.oy0 - cy : cy > obs.oy1 ? cy - obs.oy1 : 0;
+        const distanceFeet = Math.hypot(dx, dy) * FEET_PER_SQUARE;
+        const hasSightLos = hasOccludedLineOfSight(
+          obs.from3d,
+          { x: cx, y: cy, elevationFeet: 2.5, layer },
+          sightWallsByLayer,
+          heightfield,
+        );
+        const hasSoundLos = hasLineOfSight2DFast(obs.from3d, { x: cx, y: cy }, soundWalls, true);
+        return {
+          actor: obs.actor,
+          ctx: {
+            distanceFeet,
+            light,
+            darknessPriority,
+            illuminated,
+            hasSightLos,
+            hasSoundLos,
+            withinAngle: true,
+          },
+        };
+      });
+
+      const cellResult = testTargetDetection(
+        cellObservers,
+        targetActor,
+        options?.rulesVersion ? { rulesVersion: options.rulesVersion } : undefined,
+      );
+      if (
+        cellResult.level > best.level ||
+        (cellResult.level === best.level && cellResult.filters.length > best.filters.length)
+      ) {
+        best = cellResult;
+      }
+    }
+  }
+
+  return best;
 }

@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import {
+  VISION_MODES,
+  type SelectableVisionModeId,
+  type ToggleableVisionStatus,
+  type VisionProfile,
+} from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
 import type { CreatureTarget, Point, Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
@@ -19,6 +25,7 @@ import { HitPointsControl, HitPointsSummary } from './HitPoints';
 interface Props {
   view: TableView;
   token: Token;
+  visionProfile?: VisionProfile | undefined;
   maxima: Record<string, number>;
   position: Point;
   isTargeted: boolean;
@@ -30,7 +37,14 @@ interface Props {
 const HUD_WIDTH = 280;
 const HUD_MARGIN = 12;
 
-export function TokenHud({ view, token, maxima, position, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
+const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus; readonly label: string }[] = [
+  { status: 'inaudible', label: 'Inaudível' },
+  { status: 'ethereal', label: 'Etéreo' },
+  { status: 'burrowing', label: 'Escavando' },
+  { status: 'burning', label: 'Em chamas' },
+];
+
+export function TokenHud({ view, token, visionProfile, maxima, position, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const canControl = isGm || token.ownerIds.includes(info.playerId);
@@ -62,6 +76,26 @@ export function TokenHud({ view, token, maxima, position, isTargeted, onToggleTa
       setError(refused);
     });
   };
+
+  const selectVisionMode = (mode: SelectableVisionModeId): void => {
+    setBusy(true);
+    void sendIntent({ kind: 'token.visionMode', data: { tokenId: token.id, visionMode: mode } }).then((refused) => {
+      setBusy(false);
+      setError(refused);
+    });
+  };
+
+  const toggleVisionStatus = (status: ToggleableVisionStatus): void => {
+    const active = !token.visionStatuses.includes(status);
+    setBusy(true);
+    void sendIntent({ kind: 'token.visionStatus', data: { tokenId: token.id, status, active } }).then((refused) => {
+      setBusy(false);
+      setError(refused);
+    });
+  };
+
+  const selectableVisionModes = visionProfile?.selectableVisionModes ?? [];
+  const activeVisionMode = visionProfile?.activeVisionMode ?? token.visionMode ?? 'darkvision';
 
   const adjustElevation = (delta: number): void => {
     const next = Math.max(-1000, Math.min(1000, token.elevation + delta));
@@ -159,6 +193,45 @@ export function TokenHud({ view, token, maxima, position, isTargeted, onToggleTa
               <button type="button" className="secondary small" disabled={busy} onClick={() => { adjustRotation(45); }}>
                 +45°
               </button>
+            </div>
+          </div>
+          {selectableVisionModes.length >= 2 && (
+            <div className="token-hud-stepper">
+              <span>Visão</span>
+              <div className="token-hud-stepper-controls">
+                {selectableVisionModes.map((modeId) => (
+                  <button
+                    key={modeId}
+                    type="button"
+                    className={`secondary small ${activeVisionMode === modeId ? 'active' : ''}`}
+                    aria-pressed={activeVisionMode === modeId}
+                    disabled={busy}
+                    onClick={() => { selectVisionMode(modeId); }}
+                  >
+                    {VISION_MODES[modeId].labelPtBr}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="token-hud-stepper">
+            <span>Sentidos</span>
+            <div className="token-hud-stepper-controls">
+              {QUICK_VISION_STATUSES.map(({ status, label }) => {
+                const isActive = token.visionStatuses.includes(status);
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    className={`secondary small ${isActive ? 'active' : ''}`}
+                    aria-pressed={isActive}
+                    disabled={busy}
+                    onClick={() => { toggleVisionStatus(status); }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

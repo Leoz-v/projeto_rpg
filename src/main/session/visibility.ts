@@ -1,4 +1,10 @@
-import { DEFAULT_VISION_PROFILE, type VisionProfile } from 'rules-engine/vision';
+import {
+  DEFAULT_VISION_PROFILE,
+  DETECTION_LEVELS,
+  type TargetDetectionResult,
+  type TargetVisionActor,
+  type VisionProfile,
+} from 'rules-engine/vision';
 import {
   AreaTemplateSchema,
   type ChatEntry,
@@ -9,8 +15,8 @@ import {
   DamageProposalSchema,
   computeMapLightGrid,
   decodeFogBits,
+  evaluateTokenDetectionByPlayer,
   type GameMap,
-  isTokenPerceivedByPlayer,
   type MapFog,
   MapFogSchema,
   type MapLightGrid,
@@ -25,7 +31,7 @@ import {
   NO_MONSTER_USES,
   type WallSegment,
 } from '../../shared/protocol';
-import { createSessionVisionResolver, isTokenControlledBy, type SessionVisionResolver } from './vision';
+import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
 
 /**
  * Visibilidade por cliente (docs/network-protocol.md, seção 2.12): o mestre vê
@@ -59,6 +65,8 @@ interface MapVisionContext {
   readonly manualFogBits: Uint8Array;
   readonly heightfield: TerrainHeightfield | null;
   readonly profiles: Map<string, VisionProfile>;
+  readonly targets: Map<string, TargetVisionActor>;
+  readonly observerIdsByPlayer: Map<string, ReadonlySet<string>>;
 }
 
 /** Os campos de uma entrada do log que citam tokens, sejam quais forem os tipos. */
@@ -161,9 +169,20 @@ export function seesInitiative(token: Pick<Token, 'ownerIds' | 'characterId'> | 
   return token !== undefined && (token.characterId !== null || seesTokenHp(token, viewer));
 }
 
-function redactCombat(combat: Combat | null, viewer: Viewer, tokens: SessionState['tokens']): Combat | null {
+function redactCombat(
+  combat: Combat | null,
+  viewer: Viewer,
+  tokens: SessionState['tokens'],
+  isPreciseVisible?: (tokenId: string) => boolean,
+): Combat | null {
   if (!combat || viewer.role === 'gm') return combat;
-  const isHidden = (id: string): boolean => tokens[id]?.hidden === true;
+  const isHidden = (id: string): boolean => {
+    const token = tokens[id];
+    if (token?.hidden === true) return true;
+    // Combat Tracker `vision-5e`: só exibe combatentes com detecção PRECISE (combat-tracker.mjs).
+    if (isPreciseVisible && token && !isPreciseVisible(id)) return true;
+    return false;
+  };
   const visible = combat.combatants.filter((c) => !isHidden(c.tokenId));
   if (visible.length === 0) return null;
   const current = combat.combatants[combat.turn]?.tokenId;
@@ -180,8 +199,32 @@ function redactCombat(combat: Combat | null, viewer: Viewer, tokens: SessionStat
   };
 }
 
-function redactToken(token: Token, viewer: Viewer): Token {
-  return seesTokenHp(token, viewer) ? token : { ...token, hp: null, uses: NO_MONSTER_USES };
+function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionResult): Token {
+  if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
+    return {
+      ...token,
+      name: UNKNOWN_ACTOR,
+      image: null,
+      monsterId: null,
+      characterId: null,
+      hp: null,
+      uses: NO_MONSTER_USES,
+      conditions: { active: [], exhaustion: 0 },
+      spellEffects: [],
+      concentration: null,
+      detectionLevel: 'imprecise',
+      ...(detection.filters.length > 0 ? { detectionFilters: [...detection.filters] } : {}),
+    };
+  }
+  const base = seesTokenHp(token, viewer) ? token : { ...token, hp: null, uses: NO_MONSTER_USES };
+  if (viewer.role !== 'gm' && detection && detection.filters.length > 0) {
+    return {
+      ...base,
+      detectionLevel: 'precise',
+      detectionFilters: [...detection.filters],
+    };
+  }
+  return base;
 }
 
 function redactExplored(explored: MapFog['explored'], playerId: string): MapFog['explored'] {
@@ -251,25 +294,55 @@ function computeVisionCache(state: SessionState, vision: SessionVisionResolver):
       manualFogBits,
       heightfield: scene.heightfield,
       profiles: new Map(),
+      targets: new Map(),
+      observerIdsByPlayer: new Map(),
     });
   }
   return cache;
 }
 
-function tokenVisibleInState(
+const GM_PRECISE_RESULT: TargetDetectionResult = {
+  visible: true,
+  level: DETECTION_LEVELS.PRECISE,
+  filters: [],
+  matchedModes: [],
+};
+
+const HIDDEN_RESULT: TargetDetectionResult = {
+  visible: false,
+  level: DETECTION_LEVELS.NONE,
+  filters: [],
+  matchedModes: [],
+};
+
+function tokenDetectionInState(
   state: SessionState,
   allTokens: readonly Token[],
   token: Token | undefined,
   viewer: Viewer,
   visionCache: Map<string, MapVisionContext>,
   vision: SessionVisionResolver,
-): boolean {
-  if (!token) return false;
-  if (viewer.role === 'gm') return true;
-  if (token.hidden) return false;
+): TargetDetectionResult {
+  if (!token) return HIDDEN_RESULT;
+  if (viewer.role === 'gm') return GM_PRECISE_RESULT;
+  if (token.hidden) return HIDDEN_RESULT;
   const map = state.maps[token.mapId];
   const ctx = map ? visionCache.get(map.id) : undefined;
-  return isTokenPerceivedByPlayer(
+
+  let observerIds: ReadonlySet<string> | undefined;
+  if (map) {
+    if (ctx) {
+      observerIds = ctx.observerIdsByPlayer.get(viewer.playerId);
+      if (!observerIds) {
+        observerIds = vision.observerIdsFor(state, map, allTokens, viewer.playerId);
+        ctx.observerIdsByPlayer.set(viewer.playerId, observerIds);
+      }
+    } else {
+      observerIds = vision.observerIdsFor(state, map, allTokens, viewer.playerId);
+    }
+  }
+
+  return evaluateTokenDetectionByPlayer(
     map,
     allTokens,
     token,
@@ -286,7 +359,20 @@ function tokenVisibleInState(
       }
       return vision.profileFor(state, fullToken, map);
     },
-    (t) => isTokenControlledBy(t, state.characters, viewer.playerId),
+    (t) => observerIds?.has(t.id) ?? false,
+    (t) => {
+      const fullToken = state.tokens[t.id] ?? (t as Token);
+      if (!map) return { id: fullToken.id, statuses: new Set() };
+      if (ctx) {
+        let cached = ctx.targets.get(fullToken.id);
+        if (!cached) {
+          cached = vision.targetActorFor(state, fullToken, map);
+          ctx.targets.set(fullToken.id, cached);
+        }
+        return cached;
+      }
+      return vision.targetActorFor(state, fullToken, map);
+    },
     ctx
       ? {
           lightGrid: ctx.lightGrid,
@@ -297,17 +383,31 @@ function tokenVisibleInState(
   );
 }
 
+function detectionSignature(det: TargetDetectionResult): string {
+  return `${det.level}:${det.filters.join(',')}`;
+}
+
 /** O estado que esse cliente pode ver. */
 export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
   if (viewer.role === 'gm') return state;
   const visionCache = visionCacheFor(state, vision);
   const allTokens = Object.values(state.tokens);
   const visibleTokens: SessionState['tokens'] = {};
+  const detections = new Map<string, TargetDetectionResult>();
   for (const [id, token] of Object.entries(state.tokens)) {
-    if (tokenVisibleInState(state, allTokens, token, viewer, visionCache, vision)) {
-      visibleTokens[id] = redactToken(token, viewer);
+    const det = tokenDetectionInState(state, allTokens, token, viewer, visionCache, vision);
+    detections.set(id, det);
+    if (det.visible) {
+      visibleTokens[id] = redactToken(token, viewer, det);
     }
   }
+  const isPreciseForCombat = (tokenId: string): boolean => {
+    const tok = state.tokens[tokenId];
+    if (!tok) return false;
+    const map = state.maps[tok.mapId];
+    if (!map?.fog.autoEnabled) return !tok.hidden;
+    return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
+  };
   return {
     ...state,
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
@@ -317,7 +417,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
     pendingAttacks: Object.fromEntries(Object.entries(state.pendingAttacks).filter(([, p]) => state.tokens[p.targetTokenId]?.hidden !== true)),
-    combat: redactCombat(state.combat, viewer, state.tokens),
+    combat: redactCombat(state.combat, viewer, state.tokens, isPreciseForCombat),
     // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
     templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, { ...t, targets: t.targets.filter((tokenId) => tokenId in visibleTokens) }])),
     // Alvos marcados pelos jogadores: só os tokens visíveis (nota 0122).
@@ -386,23 +486,44 @@ export function opsFor(
   const nextVision = visionCacheFor(state, vision);
   const prevVision = prevState ? visionCacheFor(prevState, vision) : nextVision;
   // Cada token é conferido várias vezes (nas operações e nas transições): uma conta por patch.
-  const seenBefore = new Map<string, boolean>();
-  const seenAfter = new Map<string, boolean>();
-  const memo = (seen: Map<string, boolean>, id: string, compute: () => boolean): boolean => {
-    const known = seen.get(id);
+  const detBefore = new Map<string, TargetDetectionResult>();
+  const detAfter = new Map<string, TargetDetectionResult>();
+  const memoDet = (
+    cache: Map<string, TargetDetectionResult>,
+    id: string,
+    compute: () => TargetDetectionResult,
+  ): TargetDetectionResult => {
+    const known = cache.get(id);
     if (known !== undefined) return known;
     const value = compute();
-    seen.set(id, value);
+    cache.set(id, value);
     return value;
   };
-  const wasVisibleRaw = (id: string): boolean =>
-    prevState
-      ? tokenVisibleInState(prevState, prevTokens, prevState.tokens[id], viewer, prevVision, vision)
-      : tokenVisibleInState(state, nextTokens, state.tokens[id], viewer, nextVision, vision);
-  const wasVisible = (id: string): boolean => memo(seenBefore, id, () => wasVisibleRaw(id));
-  const isVisibleRaw = (id: string): boolean =>
-    tokenVisibleInState(state, nextTokens, state.tokens[id], viewer, nextVision, vision);
-  const isVisible = (id: string): boolean => memo(seenAfter, id, () => isVisibleRaw(id));
+  const getDetBefore = (id: string): TargetDetectionResult =>
+    memoDet(detBefore, id, () =>
+      prevState
+        ? tokenDetectionInState(prevState, prevTokens, prevState.tokens[id], viewer, prevVision, vision)
+        : tokenDetectionInState(state, nextTokens, state.tokens[id], viewer, nextVision, vision),
+    );
+  const getDetAfter = (id: string): TargetDetectionResult =>
+    memoDet(detAfter, id, () => tokenDetectionInState(state, nextTokens, state.tokens[id], viewer, nextVision, vision));
+  const wasVisible = (id: string): boolean => getDetBefore(id).visible;
+  const isVisible = (id: string): boolean => getDetAfter(id).visible;
+  const wasPreciseForCombat = (id: string): boolean => {
+    const st = prevState ?? state;
+    const tok = st.tokens[id];
+    if (!tok) return false;
+    const map = st.maps[tok.mapId];
+    if (!map?.fog.autoEnabled) return !tok.hidden;
+    return getDetBefore(id).level === DETECTION_LEVELS.PRECISE;
+  };
+  const isPreciseForCombat = (id: string): boolean => {
+    const tok = state.tokens[id];
+    if (!tok) return false;
+    const map = state.maps[tok.mapId];
+    if (!map?.fog.autoEnabled) return !tok.hidden;
+    return getDetAfter(id).level === DETECTION_LEVELS.PRECISE;
+  };
 
   const filtered = ops.flatMap((op): PatchOp[] => {
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.
@@ -416,7 +537,7 @@ export function opsFor(
     }
     if (op.path === '/combat' && op.op !== 'remove') {
       const combat = CombatSchema.nullable().safeParse(op.value);
-      return [combat.success ? { ...op, value: redactCombat(combat.data, viewer, state.tokens) } : op];
+      return [combat.success ? { ...op, value: redactCombat(combat.data, viewer, state.tokens, isPreciseForCombat) } : op];
     }
     // Propostas de dano são a fila de trabalho do mestre; o dono do personagem alvo vê as dele, para as reações (nota 0088).
     const proposal = PROPOSAL_PATH.exec(op.path);
@@ -468,12 +589,21 @@ export function opsFor(
     const tokenAny = TOKEN_ANY_PATH.exec(op.path);
     if (tokenAny?.[1] !== undefined) {
       const tokenId = tokenAny[1];
-      // Quando temos prevState, transições de visibilidade são emitidas abaixo via add/remove.
-      if (prevState && (!wasVisible(tokenId) || !isVisible(tokenId))) return [];
-      if (!prevState && !isVisible(tokenId)) return [];
+      const beforeDet = getDetBefore(tokenId);
+      const afterDet = getDetAfter(tokenId);
+      // Quando temos prevState, transições de visibilidade ou nível/filtros são emitidas abaixo via add/remove/replace.
+      if (prevState && (!beforeDet.visible || !afterDet.visible || detectionSignature(beforeDet) !== detectionSignature(afterDet))) {
+        return [];
+      }
+      if (!prevState && !afterDet.visible) return [];
+      // Se o token é detectado de forma imprecisa, só mudanças de posição/tamanho chegam (o resto fica oculto).
+      if (afterDet.level === DETECTION_LEVELS.IMPRECISE && !TOKEN_PATH.test(op.path)) {
+        const isSpatial = op.path.endsWith('/position') || op.path.endsWith('/size') || op.path.endsWith('/elevation');
+        if (!isSpatial) return [];
+      }
       if (op.op !== 'remove' && TOKEN_PATH.test(op.path)) {
         const token = TokenSchema.safeParse(op.value);
-        return [token.success ? { ...op, value: redactToken(token.data, viewer) } : op];
+        return [token.success ? { ...op, value: redactToken(token.data, viewer, afterDet) } : op];
       }
       const hp = TOKEN_HP_PATH.exec(op.path);
       if (hp?.[1] !== undefined) {
@@ -487,8 +617,8 @@ export function opsFor(
 
   if (!prevState) return filtered;
 
-  const combatBefore = redactCombat(prevState.combat, viewer, prevState.tokens);
-  const combatAfter = redactCombat(state.combat, viewer, state.tokens);
+  const combatBefore = redactCombat(prevState.combat, viewer, prevState.tokens, wasPreciseForCombat);
+  const combatAfter = redactCombat(state.combat, viewer, state.tokens, isPreciseForCombat);
   if (JSON.stringify(combatBefore) !== JSON.stringify(combatAfter)) filtered.push({ op: 'replace', path: '/combat', value: combatAfter });
 
   const targetsBefore = redactTargets(prevState.targets, wasVisible);
@@ -503,16 +633,19 @@ export function opsFor(
     if (JSON.stringify(visibleLights(before, prevState.tokens)) !== JSON.stringify(after)) filtered.push({ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: after });
   }
 
-  // Emite `add`/`remove` para tokens que entraram ou saíram da visão deste jogador.
+  // Emite `add`/`remove`/`replace` para tokens que entraram, saíram ou mudaram de nível/filtros de detecção.
   const allTokenIds = new Set([...Object.keys(prevState.tokens), ...Object.keys(state.tokens)]);
   for (const id of allTokenIds) {
-    const before = wasVisible(id);
-    const after = isVisible(id);
-    if (!before && after) {
+    const before = getDetBefore(id);
+    const after = getDetAfter(id);
+    if (!before.visible && after.visible) {
       const token = state.tokens[id];
-      if (token) filtered.push({ op: 'add', path: toPointer('tokens', id), value: redactToken(token, viewer) });
-    } else if (before && !after) {
+      if (token) filtered.push({ op: 'add', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
+    } else if (before.visible && !after.visible) {
       filtered.push({ op: 'remove', path: toPointer('tokens', id) });
+    } else if (before.visible && after.visible && detectionSignature(before) !== detectionSignature(after)) {
+      const token = state.tokens[id];
+      if (token) filtered.push({ op: 'replace', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
     }
   }
   return filtered;

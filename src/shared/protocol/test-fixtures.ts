@@ -22,6 +22,8 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     concentration: null,
     uses: NO_MONSTER_USES,
     visionFeet: null,
+    visionMode: null,
+    visionStatuses: [],
     rotation: 0,
     elevation: 0,
     hidden: false,

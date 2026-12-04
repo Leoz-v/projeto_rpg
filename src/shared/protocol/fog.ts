@@ -32,6 +32,8 @@ export const MapFogSchema = z.strictObject({
   rememberExplored: z.boolean(),
   /** Células já vistas por jogador (playerId → bitset em base64, 1 = já vista). */
   explored: z.record(UuidSchema, z.base64()),
+  /** Modo Espectador (`vision-5e`): quando todos os tokens do jogador estão derrotados/petrificados/inconscientes, compartilha a visão dos aliados. */
+  spectatorMode: z.boolean().default(true),
 });
 export type MapFog = z.infer<typeof MapFogSchema>;
 
@@ -100,6 +102,7 @@ export function defaultMapFog(width: number, height: number): MapFog {
     visionFeet: DEFAULT_VISION_FEET,
     rememberExplored: true,
     explored: {},
+    spectatorMode: true,
   };
 }
 

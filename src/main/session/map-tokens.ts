@@ -240,6 +240,8 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     uses: { spent: {}, lair: false },
     concentration: null,
     visionFeet: null,
+    visionMode: null,
+    visionStatuses: [],
     rotation: 0,
     elevation: 0,
     hidden: false,

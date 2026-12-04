@@ -58,6 +58,8 @@ export function selfTarget(ctx: SessionContext, character: SessionCharacter): { 
       concentration: null,
       uses: { spent: {}, lair: false },
       visionFeet: null,
+      visionMode: null,
+      visionStatuses: [],
       rotation: 0,
       elevation: 0,
       hidden: false,

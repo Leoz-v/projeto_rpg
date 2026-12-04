@@ -637,6 +637,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
             <TokenHud
               view={view}
               token={hudToken}
+              visionProfile={visionProfiles[hudToken.id]}
               maxima={maxima}
               position={hudState.pos}
               isTargeted={targetedIds.includes(hudToken.id)}

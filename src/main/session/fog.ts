@@ -164,6 +164,10 @@ export function configureFog(ctx: SessionContext, data: IntentData<'fog.config'>
     nextFog.rememberExplored = data.rememberExplored;
     ops.push({ op: 'replace', path: toPointer('maps', map.id, 'fog', 'rememberExplored'), value: data.rememberExplored });
   }
+  if (data.spectatorMode !== undefined) {
+    nextFog.spectatorMode = data.spectatorMode;
+    ops.push({ op: 'replace', path: toPointer('maps', map.id, 'fog', 'spectatorMode'), value: data.spectatorMode });
+  }
   ops.push(...recordExploredOps(ctx, { ...map, fog: nextFog }, Object.values(ctx.current.tokens)));
   return ops;
 }
@@ -185,6 +189,52 @@ export function setTokenVision(ctx: SessionContext, data: IntentData<'token.visi
   const map = ctx.map(token.mapId);
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'visionFeet'), value: data.visionFeet }];
   const tokens = Object.values(ctx.current.tokens).map((t) => (t.id === token.id ? { ...t, visionFeet: data.visionFeet } : t));
+  const owners = tokenPlayerOwners(ctx.current, token);
+  ops.push(...recordExploredOps(ctx, map, tokens, owners.length > 0 ? owners : [token.id]));
+  return ops;
+}
+
+/** Alterna o modo de visão preferido do token (`vision-5e` HUD: Blindsight / Darkvision / Devil's Sight / Truesight). */
+export function setTokenVisionMode(
+  ctx: SessionContext,
+  playerId: string,
+  role: 'gm' | 'player',
+  data: IntentData<'token.visionMode'>,
+): PatchOp[] {
+  const token = ctx.token(data.tokenId);
+  if (role !== 'gm' && !isTokenControlledBy(token, ctx.current.characters, playerId)) {
+    throw violation('Apenas o mestre ou o dono do token pode alterar o modo de visão');
+  }
+  if (token.visionMode === data.visionMode) return [];
+  const map = ctx.map(token.mapId);
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'visionMode'), value: data.visionMode }];
+  const tokens = Object.values(ctx.current.tokens).map((t) => (t.id === token.id ? { ...t, visionMode: data.visionMode } : t));
+  const owners = tokenPlayerOwners(ctx.current, token);
+  ops.push(...recordExploredOps(ctx, map, tokens, owners.length > 0 ? owners : [token.id]));
+  return ops;
+}
+
+/** Alterna um status especial de visão no token (`vision-5e`: `inaudible`, `ethereal`, `burrowing`, etc.). */
+export function setTokenVisionStatus(
+  ctx: SessionContext,
+  playerId: string,
+  role: 'gm' | 'player',
+  data: IntentData<'token.visionStatus'>,
+): PatchOp[] {
+  const token = ctx.token(data.tokenId);
+  if (role !== 'gm' && !isTokenControlledBy(token, ctx.current.characters, playerId)) {
+    throw violation('Apenas o mestre ou o dono do token pode alterar os status de visão');
+  }
+  const has = token.visionStatuses.includes(data.status);
+  if (has === data.active) return [];
+  const nextStatuses = data.active
+    ? [...token.visionStatuses, data.status]
+    : token.visionStatuses.filter((s) => s !== data.status);
+  const map = ctx.map(token.mapId);
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'visionStatuses'), value: nextStatuses }];
+  const tokens = Object.values(ctx.current.tokens).map((t) =>
+    t.id === token.id ? { ...t, visionStatuses: nextStatuses } : t,
+  );
   const owners = tokenPlayerOwners(ctx.current, token);
   ops.push(...recordExploredOps(ctx, map, tokens, owners.length > 0 ? owners : [token.id]));
   return ops;

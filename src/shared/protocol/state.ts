@@ -4,7 +4,24 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
+import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
 import { MapFogSchema, VisionFeetSchema } from './fog';
+
+export const SelectableVisionModeSchema = z.enum(SELECTABLE_VISION_MODE_IDS);
+export const ToggleableVisionStatusSchema = z.enum(TOGGLEABLE_VISION_STATUSES);
+export const DetectionFilterKindSchema = z.enum([
+  'none',
+  'outline',
+  'outline_wave',
+  'ping',
+  'glow_yellow',
+  'glow_magenta',
+  'glow_green',
+  'glow_cyan',
+  'glow_teal',
+  'glow_red',
+  'glow_orange',
+]);
 
 /** Os efeitos temporários do combate (notas 0042, 0083, 0088 e 0105). */
 export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended']);
@@ -1080,6 +1097,14 @@ export const TokenSchema = z.strictObject({
   uses: MonsterUsesSchema.default(NO_MONSTER_USES),
   /** Alcance de visão próprio em pés (5–300), ou `null` para usar o padrão do mapa (nota 0056). */
   visionFeet: VisionFeetSchema.nullable(),
+  /** Modo de visão preferido do token (`vision-5e`: `blindsight`, `darkvision`, `devilsSight`, `truesight`), ou `null` para automático. */
+  visionMode: SelectableVisionModeSchema.nullable().default(null),
+  /** Status especiais de visão alternáveis no token (`vision-5e`, ex.: `inaudible`, `ethereal`, `burrowing`). */
+  visionStatuses: z.array(ToggleableVisionStatusSchema).max(16).default([]),
+  /** Nível de detecção entregue ao cliente pela filtragem de visibilidade (`precise` ou `imprecise`). */
+  detectionLevel: z.enum(['precise', 'imprecise']).optional(),
+  /** Filtros/auras de detecção ativos neste token para o visualizador (`vision-5e`). */
+  detectionFilters: z.array(DetectionFilterKindSchema).max(8).optional(),
   /** Orientação do token em graus (0..359, sentido horário). */
   rotation: TokenRotationSchema.default(0),
   /** Elevação do token em pés (−1000..1000). */

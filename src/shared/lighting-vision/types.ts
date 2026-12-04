@@ -1,5 +1,5 @@
 import type { Size } from 'rules-engine/schemas';
-import type { LightLevel, PerceptionKind } from 'rules-engine/vision';
+import type { LightLevel, PerceptionKind, VisionStatus } from 'rules-engine/vision';
 import type { MapLayer, TerrainHeightfield, WallSegment } from '../collision';
 import type { ExtractedPropLight, MapLightSource, MapLightingConfig, PropLightOverrides } from '../lighting';
 import type { Point } from '../protocol/common';
@@ -114,6 +114,7 @@ export interface LightingVisionTokenLike {
   readonly ownerIds: readonly string[];
   readonly characterId: string | null;
   readonly visionFeet: number | null;
+  readonly visionStatuses?: readonly VisionStatus[] | undefined;
 }
 
 export interface LightingVisionSceneOptions {
