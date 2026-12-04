@@ -42,12 +42,12 @@ describe('searchItems (SRD compendium)', () => {
 
 describe('monsterActions', () => {
   it('lists the attack and save actions of a stat block', () => {
-    const { creatures } = loadSrdCompendium();
-    expect(monsterActions(creatures, 'goblin_warrior')).toEqual([
+    const compendium = loadSrdCompendium();
+    expect(monsterActions(compendium, 'goblin_warrior')).toEqual([
       { kind: 'attack', id: 'scimitar', name: 'Scimitar', toHit: 4, damage: [{ dice: '1d6+2', type: 'slashing' }], reach: 5 },
       { kind: 'attack', id: 'shortbow', name: 'Shortbow', toHit: 4, damage: [{ dice: '1d6+2', type: 'piercing' }], range: 80 },
     ]);
-    expect(monsterActions(creatures, 'ankheg').find((a) => a.id === 'acid_spray')).toEqual({
+    expect(monsterActions(compendium, 'ankheg').find((a) => a.id === 'acid_spray')).toEqual({
       kind: 'save',
       id: 'acid_spray',
       name: 'Acid Spray',
@@ -60,7 +60,7 @@ describe('monsterActions', () => {
       // A área do alvo, para o gabarito no mapa (nota 0099).
       area: { shape: 'line', length: 30, width: 5 },
     });
-    expect(monsterActions(creatures, 'nao_existe')).toEqual([]);
+    expect(monsterActions(compendium, 'nao_existe')).toEqual([]);
   });
 });
 

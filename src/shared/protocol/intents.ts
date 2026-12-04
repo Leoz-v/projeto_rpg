@@ -725,14 +725,17 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    * Invocar criaturas (nota 0119): da magia conjurada (`entryId` do
    * `spell_cast`) ou do item no inventário. Uma escolha por criatura, com a
    * posição do canto do token em unidades do mundo; `monsterId` ausente
-   * quando o Host sorteia (Bag of Tricks).
+   * quando o Host sorteia (Bag of Tricks) e no bloco dentro da magia.
    */
   z.strictObject({
     kind: z.literal('summon.place'),
     data: z.strictObject({
       from: z.union([z.strictObject({ entryId: UuidSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema })]),
       mapId: UuidSchema,
-      picks: z.array(z.strictObject({ monsterId: IdSchema.optional(), at: PointSchema })).min(1).max(MAX_SUMMONED),
+      /** `variant`: a variante do bloco dentro da magia (nota 0126). */
+      picks: z.array(z.strictObject({ monsterId: IdSchema.optional(), variant: IdSchema.optional(), at: PointSchema })).min(1).max(MAX_SUMMONED),
+      /** A Resistência do bloco que quem conjura ganha enquanto a magia durar (Shared Resistances; nota 0126). */
+      shared: DamageTypeSchema.optional(),
     }),
   }),
   /** O Split do monstro (nota 0120), na entrada `damage_applied` que o disparou: só o mestre. */

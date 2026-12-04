@@ -1,5 +1,6 @@
 import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, sizeAtMost, rollDice, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
+import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
 import { untilNextTurn } from './conditions';
@@ -234,6 +235,13 @@ export function applyHealing(
         ops.push(...changed.ops);
         ledger.set(toPointer('characters', character.id, 'conditions'), changed.after.conditions);
         notes.push(options.temporary ? `${amount} PV temporários` : `+${changed.result.hpChange} PV`);
+        // Life Bond (nota 0126): a cura de uma magia de 1º círculo ou mais também vale para o corcel a até 5 ft.
+        const cast = ctx.current.chat.find((e) => e.id === options.spellOf.entryId);
+        if (!options.temporary && cast?.kind === 'spell_cast' && cast.level >= 1) {
+          const bond = lifeBond(ctx, character.id, target, changed.result.hpChange);
+          ops.push(...bond.ops);
+          notes.push(...bond.notes);
+        }
       }
     } else if (!target.hp) {
       notes.push('Sem PV definidos: o mestre aplica');

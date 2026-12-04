@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IdSchema, TextSchema } from './common';
+import { SpellBlockSchema } from './spell-block';
 
 /**
  * Invocar criaturas (nota 0119): a magia, o item ou a característica cria
@@ -24,7 +25,9 @@ export type SummonOption = z.infer<typeof SummonOptionSchema>;
 export const SummonSchema = z
   .strictObject({
     /** As criaturas à escolha. Quem invoca escolhe a de cada uma; somadas, não passam da menor quantidade das escolhidas. */
-    options: z.array(SummonOptionSchema).min(1).max(40),
+    options: z.array(SummonOptionSchema).max(40).default([]),
+    /** O bloco dentro da magia (nota 0126), no lugar das opções do compêndio. */
+    block: SpellBlockSchema.optional(),
     /** O Host sorteia a criatura entre as opções (Bag of Tricks): uma por uso. */
     random: z.literal(true).optional(),
     /** Até onde a criatura aparece, em pés, a partir de quem invoca. */
@@ -47,6 +50,7 @@ export const SummonSchema = z
     note: TextSchema.optional(),
   })
   .superRefine((s, ctx) => {
+    if ((s.options.length > 0) === (s.block !== undefined)) ctx.addIssue({ code: 'custom', path: ['options'], message: 'opções do compêndio ou o bloco da magia, um dos dois' });
     if (new Set(s.options.map((o) => o.monsterId)).size !== s.options.length) ctx.addIssue({ code: 'custom', path: ['options'], message: 'criatura repetida' });
     if (s.random && s.options.some((o) => o.count !== 1 || o.perSlot !== undefined || o.minSlot !== undefined)) ctx.addIssue({ code: 'custom', path: ['random'], message: 'sorteio só com uma criatura por opção' });
   });

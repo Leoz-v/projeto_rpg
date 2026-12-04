@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { type Compendium, inventoryEntryProblems, loadSrdCompendium, pruneSelections, RULES_ENGINE_VERSION } from 'rules-engine';
+import { type Compendium, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
@@ -78,9 +78,11 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 let compendium: Compendium | undefined;
 const getCompendium = (): Compendium => (compendium ??= loadSrdCompendium());
 let monsterIds: Set<string> | undefined;
+/** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
+const creatureOf = (id: string) => resolveCreature(getCompendium().creatures, getCompendium().spells, id);
 const monsterExists = (id: string): boolean => {
   monsterIds ??= new Set(getCompendium().creatures.map((c) => c.id));
-  return monsterIds.has(id);
+  return monsterIds.has(id) || creatureOf(id) !== undefined;
 };
 
 const emit = (event: TableEvent): void => {
@@ -223,7 +225,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);
   });
-  handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium().creatures, parse(z.string().max(100), payload)));
+  handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium(), parse(z.string().max(100), payload)));
   handle(IpcChannel.characterHpMaxima, () => {
     const characters = Object.values(table.view()?.state.characters ?? {});
     return Object.fromEntries(characters.flatMap((c) => {
@@ -236,7 +238,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     if (!state) return {};
     return resolveAllTokenVisionProfiles(state, {
       characterSheet: (c) => characterSheet(c, getCompendium()).sheet ?? undefined,
-      creature: (id) => getCompendium().creatures.find((cr) => cr.id === id),
+      creature: creatureOf,
     });
   });
   handle(IpcChannel.searchItems, (payload) => searchItems(getCompendium(), parse(z.string().max(100), payload)));
@@ -285,8 +287,8 @@ void app.whenReady().then(() => {
     monsterExists,
     pruneSteps: (steps) => pruneSelections(steps, getCompendium()),
     characterSheet: (character) => characterSheet(character, getCompendium()).sheet ?? undefined,
-    monsterHpMax: (id) => getCompendium().creatures.find((c) => c.id === id)?.hp.average,
-    creature: (id) => getCompendium().creatures.find((c) => c.id === id),
+    monsterHpMax: (id) => creatureOf(id)?.hp.average,
+    creature: creatureOf,
     item: (id) => getCompendium().items.find((i) => i.id === id),
     spell: (id) => getCompendium().spells.find((s) => s.id === id),
     itemProblems: (entry) => inventoryEntryProblems(entry, getCompendium()),

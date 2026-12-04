@@ -12,3 +12,4 @@ export * from './spell';
 export * from './source';
 export * from './character';
 export * from './inventory';
+export * from './spell-block';

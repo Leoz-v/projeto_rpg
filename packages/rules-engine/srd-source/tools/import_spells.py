@@ -221,7 +221,7 @@ for n, h in enumerate(starts):
         curated, quotes = summons.SPELL_SUMMONS[name]
         spell["summon"] = curated if curated is not None else summons.familiar(MONSTERS)
         summons.check(name, quotes, description, problems)
-        for o in spell["summon"]["options"]:
+        for o in spell["summon"].get("options", []):
             if o["monsterId"] not in MONSTER_IDS:
                 problems.append(f"{name}: invocação de monstro inexistente: {o['monsterId']}")
     if name in summons.SPELL_FORMS:
