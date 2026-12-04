@@ -39,6 +39,128 @@ AFTER = "immediately after you on your Initiative count"
 FAMILIAR_TEXT = ["Appearing in an unoccupied space within range", "It rolls its own Initiative and acts on its own turn",
                  "When the familiar drops to 0 Hit Points, it disappears", "You can't have more than one familiar at a time"]
 
+# Os blocos que ficam dentro das magias (nota 0126): montados pelo motor no círculo usado, com o ataque, a CD e o
+# modificador de quem conjura. `sc(base, por_círculo, a_partir_de)` é um número que cresce com o círculo.
+def sc(base, per_level=0, from_level=0):
+    v = {"base": base}
+    if per_level:
+        v["perLevel"] = per_level
+    if from_level:
+        v["fromLevel"] = from_level
+    return v
+
+
+def dmg(count, die, bonus=None, type_=None, ability=False):
+    d = {"count": count if isinstance(count, dict) else sc(count), "die": die}
+    if bonus is not None:
+        d["bonus"] = bonus if isinstance(bonus, dict) else sc(bonus)
+    if ability:
+        d["ability"] = True
+    if type_:
+        d["type"] = type_
+    return d
+
+
+def scores(s, d, c, i, w, ch):
+    return {"str": s, "dex": d, "con": c, "int": i, "wis": w, "cha": ch}
+
+
+def block_summon(block, *, range_, concentration=False, unique=False, with_summoner=False, duration=None):
+    s = {"block": block, "range": range_, "initiative": "after", "vanish": True}
+    if concentration:
+        s["concentration"] = True
+    if unique:
+        s["unique"] = True
+    if with_summoner:
+        s["withSummoner"] = True
+    if duration:
+        s["duration"] = duration
+    return s
+
+
+STEED = {
+    "name": "Otherworldly Steed", "size": "large", "type": "celestial", "alignment": "Neutral",
+    "ac": sc(10, 1), "hp": sc(5, 10), "speed": {"walk": 60}, "levelSpeed": {"level": 4, "speed": {"fly": 60}},
+    "abilities": scores(18, 12, 14, 6, 12, 8), "passivePerception": 11, "languages": "Telepatia de 1 milha (só com quem conjurou)",
+    "traits": [{"id": "life_bond", "name": "Life Bond",
+                "description": "When you regain Hit Points from a level 1+ spell, the steed regains the same number of Hit Points if you're within 5 feet of it."}],
+    "actions": [
+        {"id": "otherworldly_slam", "name": "Otherworldly Slam", "kind": "attack", "attackKind": "melee", "reach": 5, "damage": [dmg(1, 8, sc(0, 1))],
+         "description": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 5 ft. Hit: 1d8 plus the spell's level of Radiant (Celestial), Psychic (Fey), or Necrotic (Fiend) damage."},
+        {"id": "fell_glare", "name": "Fell Glare", "kind": "save", "activation": "bonus_action", "perLongRest": True, "onlyIn": ["fiend"], "ability": "wis",
+         "imposes": [{"conditions": ["frightened"], "end": "actor_turn_end"}],
+         "description": "Wisdom Saving Throw: DC equals your spell save DC, one creature within 60 feet the steed can see. Failure: The target has the Frightened condition until the end of your next turn."},
+        {"id": "fey_step", "name": "Fey Step", "kind": "text", "activation": "bonus_action", "perLongRest": True, "onlyIn": ["fey"],
+         "description": "The steed teleports, along with its rider, to an unoccupied space of your choice up to 60 feet away from itself."},
+        {"id": "healing_touch", "name": "Healing Touch", "kind": "text", "activation": "bonus_action", "perLongRest": True, "onlyIn": ["celestial"],
+         "description": "One creature within 5 feet of the steed regains a number of Hit Points equal to 2d8 plus the spell's level."},
+    ],
+    "variants": [{"id": "celestial", "name": "Celestial", "type": "celestial", "damageType": "radiant"},
+                 {"id": "fey", "name": "Fada", "type": "fey", "damageType": "psychic"},
+                 {"id": "fiend", "name": "Corruptor", "type": "fiend", "damageType": "necrotic"}],
+    "lifeBond": True,
+}
+INSECT = {
+    "name": "Giant Insect", "size": "large", "type": "beast", "alignment": "Unaligned",
+    "ac": sc(11, 1), "hp": sc(30, 10, 4), "speed": {"walk": 40, "climb": 40},
+    "abilities": scores(17, 13, 15, 4, 14, 3), "passivePerception": 12, "languages": "Entende os idiomas de quem conjurou",
+    "effects": [{"type": "grant_sense", "sense": "darkvision", "range": 60}],
+    "traits": [{"id": "spider_climb", "name": "Spider Climb", "description": "The insect can climb difficult surfaces, including along ceilings, without needing to make an ability check."}],
+    "actions": [
+        {"id": "multiattack", "name": "Multiattack", "kind": "text", "multiattack": [{"count": "half_level", "actions": ["poison_jab", "web_bolt"]}],
+         "description": "The insect makes a number of attacks equal to half this spell's level (round down)."},
+        {"id": "poison_jab", "name": "Poison Jab", "kind": "attack", "attackKind": "melee", "reach": 10,
+         "damage": [dmg(1, 6, sc(3, 1), "piercing"), dmg(1, 4, None, "poison")],
+         "description": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 10 ft. Hit: 1d6 + 3 plus the spell's level Piercing damage plus 1d4 Poison damage."},
+        {"id": "web_bolt", "name": "Web Bolt", "kind": "attack", "attackKind": "ranged", "range": 60, "onlyIn": ["spider"], "damage": [dmg(1, 10, sc(3, 1), "bludgeoning")],
+         "description": "Ranged Attack Roll: Bonus equals your spell attack modifier, range 60 ft. Hit: 1d10 + 3 plus the spell's level Bludgeoning damage, and the target's Speed is reduced to 0 until the start of the insect's next turn."},
+        {"id": "venomous_spew", "name": "Venomous Spew", "kind": "save", "activation": "bonus_action", "onlyIn": ["centipede"], "ability": "con",
+         "imposes": [{"conditions": ["poisoned"], "end": "actor_turn_start"}],
+         "description": "Constitution Saving Throw: Your spell save DC, one creature the insect can see within 10 feet. Failure: The target has the Poisoned condition until the start of the insect's next turn."},
+    ],
+    "variants": [{"id": "centipede", "name": "Centopeia"}, {"id": "spider", "name": "Aranha"}, {"id": "wasp", "name": "Vespa", "speed": {"fly": 40}}],
+}
+DRAGON = {
+    "name": "Draconic Spirit", "size": "large", "type": "dragon", "alignment": "Neutral",
+    "ac": sc(14, 1), "hp": sc(50, 10, 5), "speed": {"walk": 30, "fly": 60, "swim": 30},
+    "abilities": scores(19, 14, 17, 10, 14, 14), "passivePerception": 12, "languages": "Draconic, entende os idiomas de quem conjurou",
+    "effects": [*[{"type": "resistance", "damageType": t} for t in ["acid", "cold", "fire", "lightning", "poison"]],
+                *[{"type": "immunity", "condition": c} for c in ["charmed", "frightened", "poisoned"]],
+                {"type": "grant_sense", "sense": "blindsight", "range": 30}, {"type": "grant_sense", "sense": "darkvision", "range": 60}],
+    "traits": [{"id": "shared_resistances", "name": "Shared Resistances",
+                "description": "When you summon the spirit, choose one of its Resistances. You have Resistance to the chosen damage type until the spell ends."}],
+    "actions": [
+        {"id": "multiattack", "name": "Multiattack", "kind": "text", "multiattack": [{"count": "half_level", "actions": ["rend"]}, {"count": 1, "actions": ["breath_weapon"]}],
+         "description": "The spirit makes a number of Rend attacks equal to half the spell's level (round down), and it uses Breath Weapon."},
+        {"id": "rend", "name": "Rend", "kind": "attack", "attackKind": "melee", "reach": 10, "damage": [dmg(1, 6, sc(4, 1), "piercing")],
+         "description": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 10 feet. Hit: 1d6 + 4 + the spell's level Piercing damage."},
+        {"id": "breath_weapon", "name": "Breath Weapon", "kind": "save", "ability": "dex", "damage": [dmg(2, 6)], "onSuccess": "half", "area": {"shape": "cone", "length": 30},
+         "description": "Dexterity Saving Throw: DC equals your spell save DC, each creature in a 30-foot Cone. Failure: 2d6 damage of a type this spirit has Resistance to (your choice when you cast the spell). Success: Half damage."},
+    ],
+    "variants": [{"id": t, "name": n, "damageType": t} for t, n in [("acid", "Ácido"), ("cold", "Frio"), ("fire", "Fogo"), ("lightning", "Elétrico"), ("poison", "Veneno")]],
+    "sharedResistance": True,
+}
+OBJECT = {
+    "name": "Animated Object", "size": "medium", "type": "construct", "alignment": "Unaligned",
+    "ac": sc(15), "hp": sc(10), "speed": {"walk": 30},
+    "abilities": scores(16, 10, 10, 3, 3, 1), "passivePerception": 6, "languages": "Entende os idiomas de quem conjurou",
+    "effects": [*[{"type": "immunity", "damageType": t} for t in ["poison", "psychic"]],
+                *[{"type": "immunity", "condition": c} for c in ["charmed", "exhaustion", "frightened", "paralyzed", "poisoned"]],
+                {"type": "grant_sense", "sense": "blindsight", "range": 30}],
+    "actions": [
+        {"id": "slam", "name": "Slam", "kind": "attack", "attackKind": "melee", "reach": 5, "damage": [dmg(sc(1, 1, 5), 4, 3, "force")],
+         "description": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 5 ft. Hit: Force damage equal to 1d4 + 3 (Medium or smaller), 2d6 + 3 + your spellcasting ability modifier (Large), or 2d12 + 3 + your spellcasting ability modifier (Huge)."},
+    ],
+    "variants": [
+        {"id": "tiny", "name": "Miúdo", "size": "tiny"},
+        {"id": "small", "name": "Pequeno", "size": "small"},
+        {"id": "medium", "name": "Médio", "size": "medium"},
+        {"id": "large", "name": "Grande", "size": "large", "hp": sc(20), "weight": 2, "damage": {"slam": [dmg(sc(2, 1, 5), 6, 3, "force", ability=True)]}},
+        {"id": "huge", "name": "Enorme", "size": "huge", "hp": sc(40), "weight": 3, "damage": {"slam": [dmg(sc(2, 1, 5), 12, 3, "force", ability=True)]}},
+    ],
+    "count": "ability_modifier",
+}
+
 # Magias: nome -> (invocação, citações). `None` nas opções: as do Find Familiar.
 SPELL_SUMMONS = {
     "Find Familiar": (None, FAMILIAR_TEXT),
@@ -48,6 +170,29 @@ SPELL_SUMMONS = {
     "Create Undead": (summon(opt("ghoul", 3, per_slot=1), opt("ghast", 2, per_slot=1, min_slot=8), opt("wight", 2, per_slot=1, min_slot=8),
                              opt("mummy", 2, min_slot=9), range_=10, initiative="own", duration="Controle por 24 horas"),
                       ["Choose up to three corpses", "four Ghouls", "five Ghouls or two Ghasts or Wights", "six Ghouls, three Ghasts or Wights, or two Mummies"]),
+    # Nota 0126: os blocos dentro das magias.
+    "Find Steed": (block_summon(STEED, range_=30, unique=True, with_summoner=True),
+                   ["This creature uses the Otherworldly Steed stat block", "If you already have a steed from this spell, the steed is replaced by the new one",
+                    "choose the steed's creature type--Celestial, Fey, or Fiend", "The steed disappears if it drops to 0 Hit Points or if you die",
+                    "AC 10 + 1 per spell level HP 5 + 10 per spell level", "Speed 60 ft., Fly 60 ft. (requires level 4+ spell)",
+                    "Str 18 +4 +4 Dex 12 +1 +1 Con 14 +2 +2 Int 6 -2 -2 Wis 12 +1 +1 Cha 8 -1 -1", "Passive Perception 11"]),
+    "Giant Insect": (block_summon(INSECT, range_=60, concentration=True),
+                     ["You summon a giant centipede, spider, or wasp", "The creature disappears when it drops to 0 Hit Points or when the spell ends",
+                      "takes its turn immediately after yours", "AC 11 + the spell's level HP 30 + 10 for each spell level above 4",
+                      "Speed 40 ft., Climb 40 ft., Fly 40 ft. (Wasp only)", "Str 17 +3 +3 Dex 13 +1 +1 Con 15 +2 +2 Int 4 -3 -3 Wis 14 +2 +2 Cha 3 -4 -4",
+                      "Darkvision 60 ft.; Passive Perception 12"]),
+    "Summon Dragon": (block_summon(DRAGON, range_=60, concentration=True),
+                      ["uses the Draconic Spirit stat block", "The creature disappears when it drops to 0 Hit Points or when the spell ends",
+                       "takes its turn immediately after yours", "AC 14 + the spell's level HP 50 + 10 for each spell level above 5",
+                       "Speed 30 ft., Fly 60 ft., Swim 30 ft.", "Str 19 +4 +4 Dex 14 +2 +2 Con 17 +3 +3 Int 10 +0 +0 Wis 14 +2 +2 Cha 14 +2 +2",
+                       "Resistances Acid, Cold, Fire, Lightning, Poison Immunities Charmed, Frightened, Poisoned Senses Blindsight 30 ft., Darkvision 60 ft.;"]),
+    "Animate Objects": (block_summon(OBJECT, range_=120, concentration=True),
+                        ["The maximum number of objects is equal to your spellcasting ability modifier",
+                         "a Medium or smaller target counts as one object, a Large target counts as two, and a Huge target counts as three",
+                         "until the spell ends or until it is reduced to 0 Hit Points", "shares your Initiative count and takes its turn immediately after yours",
+                         "The creature's Slam damage increases by 1d4 (Medium or smaller), 1d6 (Large), or 1d12 (Huge) for each spell slot level above 5",
+                         "AC 15 HP 10 (Medium or smaller), 20 (Large), 40 (Huge) Speed 30 ft.",
+                         "Str 16 +3 +3 Dex 10 +0 +0 Con 10 +0 +0 Int 3 -4 -4 Wis 3 -4 -4 Cha 1 -5 -5"]),
 }
 
 

@@ -1,4 +1,4 @@
-import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, scrollSpells, summonView } from 'rules-engine';
+import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
 
 /**
@@ -51,7 +51,8 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
 
 /** Bloco inteiro de um monstro; `null` se não existe. */
 export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterBlockView | null {
-  const creature = creatures.find((c) => c.id === monsterId);
+  // O bloco dentro de uma magia (nota 0126) também: montado pelo id.
+  const creature = resolveCreature(creatures, spells, monsterId);
   if (!creature) return null;
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
@@ -74,8 +75,8 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
 }
 
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */
-export function monsterActions(creatures: readonly Creature[], monsterId: string): MonsterAction[] {
-  const creature = creatures.find((c) => c.id === monsterId);
+export function monsterActions({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterAction[] {
+  const creature = resolveCreature(creatures, spells, monsterId);
   if (!creature) return [];
   return creature.actions.flatMap((a): MonsterAction[] => {
     const damage = a.kind === 'attack' || a.kind === 'save' ? a.damage.map((d) => ({ dice: d.dice, type: d.type })) : [];

@@ -170,7 +170,7 @@ const d20Fields = {
  * calcula (`SummonView`). `random`: o Host sorteia a criatura.
  */
 export const SummonOfferSchema = z.strictObject({
-  options: z.array(z.strictObject({ monsterId: IdSchema, name: NameSchema, size: SizeSchema, count: z.int().min(1).max(MAX_SUMMONED) })).min(1).max(40),
+  options: z.array(z.strictObject({ monsterId: IdSchema, name: NameSchema, size: SizeSchema, count: z.int().min(1).max(MAX_SUMMONED) })).max(40),
   random: z.literal(true).optional(),
   range: z.int().min(5).max(1000),
   initiative: z.enum(['after', 'own']),
@@ -181,6 +181,22 @@ export const SummonOfferSchema = z.strictObject({
   withSummoner: z.literal(true).optional(),
   maxActive: z.int().min(1).max(MAX_SUMMONED).optional(),
   note: z.string().min(1).max(300).optional(),
+  /**
+   * O bloco dentro da magia (nota 0126): as variantes, quantas criaturas (ou
+   * o limite pelo modificador, somando os pesos), as Resistências para quem
+   * conjura escolher, o Life Bond e os números de quem conjurou no círculo usado.
+   */
+  block: z
+    .strictObject({
+      name: NameSchema,
+      size: SizeSchema,
+      variants: z.array(z.strictObject({ id: IdSchema, name: NameSchema, size: SizeSchema, weight: z.int().min(1).max(3) })).max(10),
+      count: z.union([z.int().min(1).max(MAX_SUMMONED), z.literal('ability_modifier')]),
+      sharedResistances: z.array(DamageTypeSchema).min(1).max(13).optional(),
+      lifeBond: z.literal(true).optional(),
+      params: z.strictObject({ level: z.int().min(1).max(9), attackBonus: z.int().min(-10).max(30), saveDc: z.int().min(1).max(40), abilityModifier: z.int().min(-5).max(10) }).optional(),
+    })
+    .optional(),
 });
 export type SummonOffer = z.infer<typeof SummonOfferSchema>;
 

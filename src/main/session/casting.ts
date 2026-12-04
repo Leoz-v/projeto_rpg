@@ -27,7 +27,7 @@ import {
   summonView,
   transmuteParts,
 } from 'rules-engine';
-import type { Shape } from 'rules-engine/schemas';
+import type { Shape, Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -152,7 +152,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       ...(data.metamagic ? { metamagic: data.metamagic.options } : {}),
       ...(over ? { overchannel: over.field } : {}),
       // As criaturas que a magia cria, no círculo usado (nota 0119).
-      ...(spell.summon ? { summon: { ...summonView(spell.summon, (id) => ctx.deps.creature(id), castLevel, spell.level), spellId: spell.id } } : {}),
+      ...(spell.summon ? { summon: castSummon(ctx, spell.summon, spell.id, { cast: castLevel, spell: spell.level }, { attackBonus: caster.attack.total, saveDc: caster.saveDc, abilityModifier: sheet.abilities[caster.ability].modifier }) } : {}),
       // A forma que a magia dá (nota 0121): o ND máximo pelo nível de quem conjura.
       ...(spell.shape ? { shape: castShape(spell.shape, spell.id, sheet.level, caster.saveDc) } : {}),
       ...(parts.length > 0
@@ -170,6 +170,21 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+}
+
+/**
+ * As criaturas da magia na entrada (nota 0119), no círculo usado; com o bloco
+ * dentro da magia (nota 0126), os números de quem conjura para montá-lo.
+ */
+function castSummon(
+  ctx: SessionContext,
+  summon: Summon,
+  spellId: string,
+  levels: { cast: number; spell: number },
+  numbers: { attackBonus: number; saveDc: number; abilityModifier: number },
+): NonNullable<CastEntry['summon']> {
+  const view = summonView(summon, (id) => ctx.deps.creature(id), levels.cast, levels.spell);
+  return { ...view, ...(view.block ? { block: { ...view.block, params: { level: levels.cast, ...numbers } } } : {}), spellId };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { availableCharges, chargedItem, checkSummonPicks, isConsumed, itemMagicProblems, itemSummon, summonView, usedItemName } from 'rules-engine';
+import { applyHitPointChange, availableCharges, chargedItem, checkSummonPicks, isConsumed, itemMagicProblems, itemSummon, parseSpellBlockId, spellBlockId, summonView, usedItemName } from 'rules-engine';
 import { type ChatEntry, type Combat, type IntentData, type PatchOp, type Role, type SessionCharacter, type SummonOffer, type Token, type TokenSummon, toPointer } from '../../shared/protocol';
 import { inventoryEntry } from './characters';
 import { joinCombat, ordered } from './combat';
@@ -6,6 +6,7 @@ import { type SessionContext, notAllowed, violation } from './context';
 import { spendUseCharges } from './item-charges';
 import { createToken, removeToken } from './map-tokens';
 import { spendMonsterUse } from './monsters';
+import { putSpellEffects } from './spell-effects';
 import { endConcentration } from './vitality';
 
 /**
@@ -46,23 +47,11 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
   const own = summoner.token(map.id);
   if (!own) throw violation(`Ponha um token de ${summoner.name} neste mapa para invocar`);
 
-  // As criaturas: escolhidas (e conferidas pelo motor) ou sorteadas pelo Host.
+  // As criaturas: o bloco dentro da magia (nota 0126), ou as do compêndio, escolhidas (e conferidas pelo motor) ou sorteadas pelo Host.
   const notes: string[] = [];
-  const ids = data.picks.map((pick) => {
-    if (offer.random) {
-      if (pick.monsterId !== undefined) throw violation(`${source.name} sorteia a criatura`);
-      const option = offer.options[ctx.deps.rng.roll(offer.options.length) - 1];
-      if (!option) throw violation('Sorteio sem criatura');
-      notes.push(`Sorteio (d${offer.options.length}): ${option.name}`);
-      return option.monsterId;
-    }
-    if (pick.monsterId === undefined) throw violation('Escolha a criatura');
-    return pick.monsterId;
-  });
-  if (offer.random && ids.length > 1) throw violation(`${source.name}: uma criatura por uso`);
-  const checked = checkSummonPicks(offer.options, ids);
-  if (!checked.ok) throw violation(checked.error);
-
+  const picked = offer.block ? blockPicks(source, offer.block, data) : compendiumPicks(ctx, source, data, notes);
+  const ids = picked.map((p) => p.monsterId);
+  const sharedOps = offer.block ? sharedResistance(ctx, playerId, source, offer.block, data, own) : [];
   // No máximo tantas ao mesmo tempo (os sete Specters; nota 0120).
   const active = Object.values(ctx.current.tokens).filter((t) => t.summon?.key === source.key && sameSummoner(t.summon.by, summoner.by));
   if (offer.maxActive !== undefined && active.length + ids.length > offer.maxActive) throw violation(`${summoner.name}: no máximo ${offer.maxActive} de ${source.name} ao mesmo tempo`);
@@ -77,9 +66,9 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
   };
   const created: Token[] = [];
   const steps: (() => PatchOp[])[] = data.picks.map((pick, i) => () => {
-    const option = offer.options.find((o) => o.monsterId === ids[i]);
+    const option = picked[i];
     if (!option) throw violation('Criatura fora das opções desta invocação');
-    const made = createToken(ctx, { mapId: map.id, name: numbered(option.name, ids, i), position: pick.at, size: option.size, monsterId: option.monsterId, ownerIds: summoner.ownerIds }, summon);
+    const made = createToken(ctx, { mapId: map.id, name: numbered(option.name, picked.map((p) => p.name), i), position: pick.at, size: option.size, monsterId: option.monsterId, ownerIds: summoner.ownerIds }, summon);
     const distance = ctx.distanceBetween(own, made.token);
     if (distance === undefined || distance > offer.range) throw violation(`${option.name} precisa aparecer a até ${offer.range} ft de ${summoner.name}`);
     created.push(made.token);
@@ -87,7 +76,7 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
   });
   // Uma de cada vez (Find Familiar): a anterior da mesma fonte sai.
   const replaced = offer.unique ? active : [];
-  const first: PatchOp[] = [...replaced.flatMap((t) => ended(ctx, playerId, t, 'replaced')), ...source.spend()];
+  const first: PatchOp[] = [...replaced.flatMap((t) => ended(ctx, playerId, t, 'replaced')), ...source.spend(), ...sharedOps];
   if (source.concentration?.start !== undefined && summoner.character) first.push(...concentrateOnItem(ctx, playerId, summoner.character, source.concentration.spellId, source.concentration.start));
   const ops = ctx.inSequence(first, [
     ...steps,
@@ -106,6 +95,105 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
     ],
   ]);
   return ops;
+}
+
+/** Uma criatura escolhida: o bloco (o id), o nome e o tamanho do token. */
+interface Picked {
+  monsterId: string;
+  name: string;
+  size: Token['size'];
+}
+
+/** As do compêndio: escolhidas e conferidas pelo motor, ou sorteadas pelo Host (Bag of Tricks). */
+function compendiumPicks(ctx: SessionContext, source: Source, data: IntentData<'summon.place'>, notes: string[]): Picked[] {
+  const { offer } = source;
+  if (data.shared !== undefined) throw violation(`${source.name} não dá Resistência a quem invoca`);
+  const ids = data.picks.map((pick) => {
+    if (pick.variant !== undefined) throw violation(`${source.name} não tem variantes`);
+    if (offer.random) {
+      if (pick.monsterId !== undefined) throw violation(`${source.name} sorteia a criatura`);
+      const option = offer.options[ctx.deps.rng.roll(offer.options.length) - 1];
+      if (!option) throw violation('Sorteio sem criatura');
+      notes.push(`Sorteio (d${offer.options.length}): ${option.name}`);
+      return option.monsterId;
+    }
+    if (pick.monsterId === undefined) throw violation('Escolha a criatura');
+    return pick.monsterId;
+  });
+  if (offer.random && ids.length > 1) throw violation(`${source.name}: uma criatura por uso`);
+  const checked = checkSummonPicks(offer.options, ids);
+  if (!checked.ok) throw violation(checked.error);
+  return ids.map((id) => {
+    const option = offer.options.find((o) => o.monsterId === id);
+    if (!option) throw violation('Criatura fora das opções desta invocação');
+    return { monsterId: option.monsterId, name: option.name, size: option.size };
+  });
+}
+
+type BlockOffer = NonNullable<SummonOffer['block']>;
+
+/**
+ * O bloco dentro da magia (nota 0126): a variante de cada criatura e quantas
+ * cabem (um número, ou o modificador do atributo de conjuração somando os
+ * pesos: Animate Objects). O token aponta para o bloco montado com os
+ * números de quem conjurou.
+ */
+function blockPicks(source: Source, block: BlockOffer, data: IntentData<'summon.place'>): Picked[] {
+  const params = block.params;
+  if (!params) throw violation(`${source.name}: faltam os números de quem conjurou`);
+  const picks = data.picks.map((pick) => {
+    if (pick.monsterId !== undefined) throw violation(`${source.name} usa o bloco da magia`);
+    if (block.variants.length === 0) {
+      if (pick.variant !== undefined) throw violation(`${source.name} não tem variantes`);
+      return { variant: undefined, name: block.name, size: block.size, weight: 1 };
+    }
+    const variant = block.variants.find((v) => v.id === pick.variant);
+    if (!variant) throw violation(`Escolha ${block.variants.map((v) => v.name).join(', ')}`);
+    return { variant: variant.id, name: `${block.name} (${variant.name})`, size: variant.size, weight: variant.weight };
+  });
+  if (block.count === 'ability_modifier') {
+    const limit = Math.max(1, params.abilityModifier);
+    const used = picks.reduce((sum, p) => sum + p.weight, 0);
+    if (used > limit) throw violation(`${source.name}: até ${limit} (Médio ou menor conta 1, Grande 2, Enorme 3); escolhidos ${used}`);
+  } else if (picks.length > block.count) throw violation(`${source.name}: no máximo ${block.count} criatura(s)`);
+  return picks.map((p) => ({ monsterId: spellBlockId({ spellId: source.key, variantId: p.variant, ...params }), name: p.name.slice(0, 100), size: p.size }));
+}
+
+/** Shared Resistances (nota 0126): quem conjura escolhe uma das Resistências do bloco e a ganha enquanto a magia durar. */
+function sharedResistance(ctx: SessionContext, playerId: string, source: Source, block: BlockOffer, data: IntentData<'summon.place'>, own: Token): PatchOp[] {
+  const choices = block.sharedResistances;
+  if (!choices) {
+    if (data.shared !== undefined) throw violation(`${source.name} não dá Resistência a quem invoca`);
+    return [];
+  }
+  if (data.shared === undefined || !choices.includes(data.shared)) throw violation('Escolha uma das Resistências do bloco para quem conjura');
+  if (!('characterId' in source.summoner.by)) return [];
+  const link = { characterId: source.summoner.by.characterId, spellId: source.key };
+  return putSpellEffects(ctx, { name: `Shared Resistances (${source.name})`.slice(0, 100), effects: [{ type: 'resistance', damageType: data.shared }], link, targets: [own], playerId }).ops;
+}
+
+/**
+ * Life Bond (nota 0126): quando o personagem recupera PV de uma magia de 1º
+ * círculo ou mais, a criatura do bloco com Life Bond dele a até 5 ft
+ * recupera o mesmo.
+ */
+export function lifeBond(ctx: SessionContext, characterId: string, from: Token | undefined, amount: number): { ops: PatchOp[]; notes: string[] } {
+  if (amount <= 0 || !from) return { ops: [], notes: [] };
+  const ops: PatchOp[] = [];
+  const notes: string[] = [];
+  for (const token of Object.values(ctx.current.tokens)) {
+    const by = token.summon?.by;
+    if (!by || !('characterId' in by) || by.characterId !== characterId || token.monsterId === null || !token.hp) continue;
+    const params = parseSpellBlockId(token.monsterId);
+    if (!params || ctx.deps.spell(params.spellId)?.summon?.block?.lifeBond !== true) continue;
+    const distance = ctx.distanceBetween(from, token);
+    if (distance === undefined || distance > 5) continue;
+    const result = applyHitPointChange(token.hp.max, token.hp, { kind: 'healing', amount });
+    if (result.hpChange <= 0) continue;
+    ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { max: token.hp.max, ...result.state } });
+    notes.push(`Life Bond: ${token.name} +${result.hpChange} PV`);
+  }
+  return { ops, notes };
 }
 
 const sameSummoner = (a: TokenSummon['by'], b: TokenSummon['by']): boolean =>

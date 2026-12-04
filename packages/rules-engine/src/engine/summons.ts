@@ -1,4 +1,4 @@
-import type { Size } from '../schemas/common';
+import type { DamageType, Size } from '../schemas/common';
 import type { InventoryEntry } from '../schemas/inventory';
 import type { Item } from '../schemas/item';
 import type { Summon } from '../schemas/summon';
@@ -63,6 +63,18 @@ export interface SummonView {
   withSummoner?: true | undefined;
   maxActive?: number | undefined;
   note?: string | undefined;
+  /** O bloco dentro da magia (nota 0126): as variantes, quantas criaturas e as Resistências para escolher. */
+  block?: SpellBlockView | undefined;
+}
+
+/** O bloco da magia como a mesa escolhe: as variantes com o tamanho e o peso. */
+export interface SpellBlockView {
+  name: string;
+  size: Size;
+  variants: { id: string; name: string; size: Size; weight: number }[];
+  count: number | 'ability_modifier';
+  sharedResistances?: DamageType[] | undefined;
+  lifeBond?: true | undefined;
 }
 
 /** A invocação no círculo usado, com o nome e o tamanho de cada criatura (o primeiro do bloco). */
@@ -83,6 +95,18 @@ export function summonView(summon: Summon, creatureOf: (id: string) => Pick<Crea
     ...(summon.withSummoner ? { withSummoner: true as const } : {}),
     ...(summon.maxActive !== undefined ? { maxActive: summon.maxActive } : {}),
     ...(summon.note !== undefined ? { note: summon.note } : {}),
+    ...(summon.block
+      ? {
+          block: {
+            name: summon.block.name,
+            size: summon.block.size,
+            variants: summon.block.variants.map((v) => ({ id: v.id, name: v.name, size: v.size ?? summon.block?.size ?? 'medium', weight: v.weight })),
+            count: summon.block.count,
+            ...(summon.block.sharedResistance ? { sharedResistances: summon.block.effects.flatMap((e) => (e.type === 'resistance' ? [e.damageType] : [])) } : {}),
+            ...(summon.block.lifeBond ? { lifeBond: true as const } : {}),
+          },
+        }
+      : {}),
   };
 }
 

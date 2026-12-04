@@ -1197,10 +1197,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:animate_objects": {
-      "category": "gm",
-      "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
-    },
     "spell:antilife_shell": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1429,10 +1425,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:find_steed": {
-      "category": "gm",
-      "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
-    },
     "spell:find_the_path": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1472,10 +1464,6 @@
     "spell:gentle_repose": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:giant_insect": {
-      "category": "gm",
-      "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
     },
     "spell:glibness": {
       "category": "gm",
@@ -1832,10 +1820,6 @@
     "spell:stone_shape": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:summon_dragon": {
-      "category": "gm",
-      "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
     },
     "spell:telekinesis": {
       "category": "gm",

@@ -22,7 +22,9 @@ describe('summons (note 0119)', () => {
       ...compendium.spells.flatMap((s) => (s.summon ? [s.summon] : [])),
       ...compendium.items.flatMap((i) => (i.kind === 'magic_item' ? [i.summon, ...i.variants.map((v) => v.summon)].flatMap((s) => (s ? [s] : [])) : [])),
     ];
-    expect(summons.length).toBe(29);
+    // 29 do compêndio e os 4 blocos dentro das magias (nota 0126).
+    expect(summons.length).toBe(33);
+    expect(summons.filter((s) => s.block).length).toBe(4);
     for (const s of summons) for (const o of s.options) expect(compendium.creatures.some((c) => c.id === o.monsterId), o.monsterId).toBe(true);
   });
 
