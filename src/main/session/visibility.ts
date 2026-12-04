@@ -253,6 +253,8 @@ function redactMap(map: GameMap, viewer: Viewer, tokens: SessionState['tokens'])
     fog: redactFog(map.fog, viewer.playerId),
     walls: redactWalls(map.walls),
     lights: visibleLights(map, tokens),
+    // As armadilhas escondidas são só do mestre (nota 0128).
+    traps: [],
   };
 }
 
@@ -462,6 +464,7 @@ const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
 const MAP_WALLS_PATH = /^\/maps\/([^/]+)\/walls$/;
+const MAP_TRAPS_PATH = /^\/maps\/([^/]+)\/traps(?:\/|$)/;
 const MAP_LIGHTS_PATH = /^\/maps\/([^/]+)\/lights(?:\/|$)/;
 const MAP_FOG_PATH = /^\/maps\/([^/]+)\/fog$/;
 const MAP_EXPLORED_PATH = /^\/maps\/([^/]+)\/fog\/explored$/;
@@ -573,6 +576,8 @@ export function opsFor(
       const parsed = MapSchema.safeParse(op.value);
       return [parsed.success ? { ...op, value: redactMap(parsed.data, viewer, state.tokens) } : op];
     }
+    // As armadilhas escondidas são só do mestre (nota 0128).
+    if (MAP_TRAPS_PATH.test(op.path)) return [];
     const wallsPath = MAP_WALLS_PATH.exec(op.path);
     if (wallsPath?.[1] !== undefined && op.op !== 'remove') {
       const map = state.maps[wallsPath[1]];

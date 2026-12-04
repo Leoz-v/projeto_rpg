@@ -28,6 +28,7 @@ import { dropPendingSaves } from './legendary';
 import { removeTokenLights } from './lights';
 import { endTokenConcentration } from './monster-concentration';
 import { concentrationBreaks, deathStateEntry } from './vitality';
+import { trapsOnMove } from './traps';
 
 /** Mapas, tokens e rolagens livres do chat. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -106,7 +107,15 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const targetOwners = charOwner !== undefined && !token.ownerIds.includes(charOwner) ? [...token.ownerIds, charOwner] : token.ownerIds;
   ops.push(...recordExploredOps(ctx, map, nextTokens, targetOwners.length > 0 ? targetOwners : [token.id]));
-  return ops;
+  // As armadilhas escondidas em que o token entrou disparam (nota 0128); o mestre arrastando reposiciona sem disparar.
+  if (!enforceCollision || map.traps.length === 0) return ops;
+  return ctx.inSequence(ops, [
+    () => {
+      const moved = ctx.current.tokens[token.id];
+      const now = ctx.current.maps[map.id];
+      return moved && now ? trapsOnMove(ctx, playerId, now, moved, token.position) : [];
+    },
+  ]);
 }
 
 export function updateToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.update'>): PatchOp[] {
@@ -171,6 +180,7 @@ export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): 
     lighting: sceneDoc !== undefined ? extractDefaultLightingFrom3dMapDocument(sceneDoc) : defaultMapLighting(),
     lights: [],
     propLightOverrides: {},
+    traps: [],
   };
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('maps', map.id), value: map }];
   if (ctx.current.activeMapId === null) ops.push({ op: 'replace', path: '/activeMapId', value: map.id });

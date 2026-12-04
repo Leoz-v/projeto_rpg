@@ -36,6 +36,7 @@ function dayMap(): GameMap {
     lighting: defaultMapLighting(),
     lights: [],
     propLightOverrides: {},
+    traps: [],
   };
 }
 

@@ -15,12 +15,13 @@ Scripts de desenvolvimento para gerar dados do compêndio a partir de `../SRD_CC
 | Script | Gera | Conferência |
 |---|---|---|
 | `import_spells.py` | `src/srd/data/spells.json` (339 magias; 162 com resolução, curada em `spell_resolution.py`) | classes do cabeçalho de cada magia contra as listas de magias dos capítulos de classe; cada parte da resolução contra o texto (dado base, tipo, atributo da salvaguarda, tipo de ataque, escala por círculo, melhoria do truque, cura e PV temporários, condições e até quando duram, tipos e números dos bônus, citações de apoio) |
-| `import_gear.py` | `src/srd/data/tools.json` (37) e `gear.json` (91) | linhas da tabela contra as descrições (preço), peso dos pacotes contra a soma do conteúdo, itens fabricados e conteúdo dos pacotes existem, proficiências em ferramenta citadas existem |
+| `import_gear.py` | `src/srd/data/tools.json` (37) e `gear.json` (105, com os 14 venenos de exemplo das pp. 197-198; nota 0127) | linhas da tabela contra as descrições (preço), peso dos pacotes contra a soma do conteúdo, itens fabricados e conteúdo dos pacotes existem, proficiências em ferramenta citadas existem, os 14 venenos com tipo e texto |
 | `import_magic_items.py` | `src/srd/data/magic-items.json` (258) | variantes transcritas contra as linhas das tabelas (com raridade), itens base existem, cada efeito curado tem o seu trecho de apoio na descrição |
 | `item_use.py` | curadoria de usar itens (nota 0074), lida por `import_gear.py` e `import_magic_items.py` | cada uso tem o seu trecho de apoio na descrição, e nenhuma curadoria fica sem item |
 | `item_casting.py` | curadoria das magias de itens e da última carga (nota 0075), lida por `import_magic_items.py` | cada magia existe, tem o seu trecho de apoio e cabe nas cargas; CD e última carga contra o texto |
 | `item_riders.py` | curadoria do dano extra das armas mágicas (nota 0077), lida por `import_magic_items.py` | cada arma existe e tem o seu trecho de apoio |
 | `summons.py` | curadoria das invocações (nota 0119), lida por `import_spells.py` e `import_magic_items.py` | cada invocação tem o seu trecho de apoio, cada criatura existe em `monsters.json`, e nenhuma curadoria fica sem magia ou item |
+| `import_traps.py` | `src/srd/data/traps.json` (8 armadilhas de exemplo, pp. 199-201; nota 0128) | o texto vem do PDF; a mecânica e a escala curadas no script têm cada uma o seu trecho de apoio no texto |
 | `automation_backlog.py` | `tests/srd/automation-backlog.json` (backlog da Fase 1.5) | toda exceção listada existe no compêndio e ainda não tem efeito (magias: ainda sem resolução); toda mecânica tem entradas; o teste `automation-backlog.test.ts` confere a classificação de novo, em TypeScript |
 | `import_monsters.py` | `src/srd/data/monsters.json` (330 criaturas) | números redundantes de cada bloco (XP e PB pelo ND, PV pela fórmula, modificadores, salvaguardas, perícias, Percepção passiva, iniciativa, dano médio) e referências a magias e itens; erros conhecidos do SRD listados no script |
 
@@ -31,6 +32,7 @@ python packages/rules-engine/srd-source/tools/import_spells.py
 python packages/rules-engine/srd-source/tools/import_gear.py
 python packages/rules-engine/srd-source/tools/import_magic_items.py
 python packages/rules-engine/srd-source/tools/import_monsters.py
+python packages/rules-engine/srd-source/tools/import_traps.py
 python packages/rules-engine/srd-source/tools/automation_backlog.py
 ```
 

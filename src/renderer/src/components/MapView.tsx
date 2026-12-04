@@ -362,6 +362,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
     stage?.setScene({
       map,
       templates: templateShapes,
+      // As armadilhas escondidas (nota 0128): o estado do jogador chega sempre sem elas.
+      traps: isGm ? (map?.traps ?? []).map((t) => ({ shape: { shape: 'square' as const, corner: { x: t.x, y: t.y }, size: t.size }, armed: t.armed })) : [],
       templateTargets,
       renderedBackground: activeRenderedBg,
       tokens: Object.values(state.tokens),

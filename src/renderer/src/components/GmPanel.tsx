@@ -32,6 +32,7 @@ import { RestPanel } from './Rest';
 import { forceSave, SaveEffectForm, TargetChecklist, type TargetOption } from './SaveEffect';
 import { SidebarSection } from './SidebarSection';
 import { SummonForm } from './Summons';
+import { TrapPanel } from './Traps';
 import { ABILITY_LABEL, CONDITION_LABEL, crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
 import { nextTokenName } from './token-name';
 
@@ -1120,6 +1121,9 @@ export function GmPanel({
           <SaveEffectForm targets={Object.values(view.state.tokens).filter((t) => t.mapId === view.state.activeMapId)} />
         </SidebarSection>
       )}
+      <SidebarSection id="traps" title="Armadilhas" ariaLabel="Armadilhas" className="panel" defaultOpen={false}>
+        <TrapPanel state={view.state} onError={setError} />
+      </SidebarSection>
     </>
   );
 }

@@ -931,6 +931,24 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     reason: z.enum(['ended', 'incapacitated', 'dead', 'concentration', 'replaced', 'temp_hp', 'saved']).optional(),
     notes: LogList,
   }),
+  /**
+   * Armadilha disparada (nota 0128): pelo painel do mestre ou escondida no
+   * mapa (`hidden`), a faixa de nível, quem a disparou e, sem salvaguarda, o
+   * dano em cada alvo com a proposta (com salvaguarda, vem a `save_roll`).
+   */
+  z.strictObject({
+    kind: z.literal('trap_triggered'),
+    ...entryBase,
+    trapName: NameSchema,
+    levels: LabelSchema,
+    hidden: z.boolean(),
+    triggeredBy: NameSchema.optional(),
+    results: z
+      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
+      .max(MAX_COMBATANTS)
+      .default([]),
+    notes: LogList,
+  }),
   /** A criatura invocada saiu da mesa (nota 0119): dispensada, a 0 PV, com a Concentração encerrada ou trocada por outra. */
   z.strictObject({
     kind: z.literal('summon_ended'),
@@ -1007,6 +1025,25 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
 ]);
 export type ChatEntry = z.infer<typeof ChatEntrySchema>;
 
+/**
+ * Armadilha escondida no mapa (nota 0128): a do compêndio, a faixa de nível
+ * (`tier`: 0 é a base), o quadrado em células e se está armada. Dispara
+ * quando um token entra no quadrado; só o mestre a vê.
+ */
+export const MapTrapSchema = z.strictObject({
+  id: UuidSchema,
+  trapId: IdSchema,
+  tier: z.int().min(0).max(3),
+  x: z.int().min(0),
+  y: z.int().min(0),
+  /** O lado do quadrado, em células. */
+  size: z.int().min(1).max(10),
+  armed: z.boolean(),
+  /** Quantas vezes já disparou (os dardos param no terceiro). */
+  triggered: z.int().min(0).max(1000).default(0),
+});
+export type MapTrap = z.infer<typeof MapTrapSchema>;
+
 export const MapSchema = z.strictObject({
   id: UuidSchema,
   name: NameSchema,
@@ -1028,6 +1065,8 @@ export const MapSchema = z.strictObject({
   lights: z.array(MapLightSourceSchema).max(MAX_MAP_LIGHTS).default([]),
   /** Overrides em tempo de execução de tochas/braseiros já existentes no mapa 3D (nota 0081). */
   propLightOverrides: PropLightOverridesSchema.default({}),
+  /** Armadilhas escondidas (nota 0128); para os jogadores, sempre vazia. */
+  traps: z.array(MapTrapSchema).max(100).default([]),
 });
 export type GameMap = z.infer<typeof MapSchema>;
 

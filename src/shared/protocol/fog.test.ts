@@ -38,6 +38,7 @@ function makeMap(width = 10, height = 10, overrides?: Partial<GameMap['fog']>): 
     lighting: defaultMapLighting(),
     lights: [],
     propLightOverrides: {},
+    traps: [],
   };
 }
 

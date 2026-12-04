@@ -102,6 +102,8 @@ export interface Scene {
   bakedPropLights?: readonly ExtractedPropLight[];
   /** Gabaritos de área no mapa (nota 0099), já posicionados. */
   templates?: readonly AreaShape[];
+  /** As armadilhas escondidas, só na tela do mestre (nota 0128): as desarmadas em tom apagado. */
+  traps?: readonly { shape: AreaShape; armed: boolean }[];
   /** Gabaritos com seus alvos para mira rápida via `Alt+Clique` na área (nota 0122). */
   templateTargets?: readonly { shape: AreaShape; targetTokenIds: readonly string[] }[];
   /** Preferências locais de mira (modo, estilo de retículo, indicadores). */
@@ -160,6 +162,8 @@ const COLORS = {
   rulerStart: 0x38bdf8,
   rulerEnd: 0xff7849,
   rulerArea: 0xff7849,
+  trap: 0xe5484d,
+  trapDisarmed: 0x6b6874,
   rulerBadgeBg: 0x0f131a,
   deadCross: 0xff5555,
   hiddenRing: 0xa799ff,
@@ -535,6 +539,7 @@ export class MapStage {
     const map = this.scene.map;
     if (!map) return;
     for (const shape of this.scene.templates ?? []) this.drawArea(g, shape, COLORS.rulerArea, map.width, map.height);
+    for (const trap of this.scene.traps ?? []) this.drawArea(g, trap.shape, trap.armed ? COLORS.trap : COLORS.trapDisarmed, map.width, map.height);
     const placing = this.areaPlacement;
     if (placing && this.areaPreview) {
       this.drawArea(g, placeArea(placing.area, { at: this.areaPreview, ...(placing.from ? { from: placing.from } : {}) }), COLORS.rulerLine, map.width, map.height);
