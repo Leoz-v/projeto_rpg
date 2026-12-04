@@ -152,7 +152,7 @@ describe('CampaignDb', () => {
         ].map((kept) => ({ dice: [1, ...kept], dropped: 0, total: kept.reduce((a, b) => a + b, 0) })),
       },
     ],
-    maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {} } },
+    maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] } },
     activeMapId: MAP,
     tokens: {
       [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
@@ -323,13 +323,13 @@ describe('CampaignDb', () => {
     const migrated = CampaignDb.open(path);
     expect(migrated.migration).toEqual({ from: 1, to: CAMPAIGN_DB_SCHEMA_VERSION, backup: `${path}.bak` });
     const loaded = migrated.load();
-    expect(loaded.maps[MAP]).toEqual({ id: MAP, name: 'Antigo', width: 20, height: 15, background: null, cellPx: null, scene3d: null, fog: defaultMapFog(20, 15), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {} });
+    expect(loaded.maps[MAP]).toEqual({ id: MAP, name: 'Antigo', width: 20, height: 15, background: null, cellPx: null, scene3d: null, fog: defaultMapFog(20, 15), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] });
 
     const withGrid = randomUUID();
     const with3d = randomUUID();
     const sha = 'a'.repeat(64);
     const sha3d = 'b'.repeat(64);
-    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {} };
+    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] };
     const map3d = {
       id: with3d,
       name: 'Masmorra 3D',
@@ -346,6 +346,7 @@ describe('CampaignDb', () => {
       lighting: defaultMapLighting('interior', 'night'),
       lights: [],
       propLightOverrides: {},
+      traps: [],
     };
     migrated.save({
       ...loaded,
@@ -370,14 +371,16 @@ describe('CampaignDb', () => {
     const legacy = openDatabase(path);
     const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
     legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
-    legacy.exec(`ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 2};`);
+    // Antes das notas 0124 (form), 0125 (shift) e 0128 (traps nos mapas).
+    legacy.exec(`ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 3};`);
     legacy.close();
     const migrated = CampaignDb.open(path);
-    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 2);
+    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 3);
     const loaded = migrated.load();
     expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
     expect(loaded.tokens[TOKEN]?.form).toBeNull();
     expect(loaded.tokens[TOKEN]?.shift).toBeNull();
+    expect(loaded.maps[MAP]?.traps).toEqual([]);
     migrated.close();
   });
 

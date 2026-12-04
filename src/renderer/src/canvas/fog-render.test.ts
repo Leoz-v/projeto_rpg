@@ -59,6 +59,7 @@ function makeCorridorMap(width: number, height: number, override?: Partial<GameM
     lighting: defaultMapLighting(),
     lights: [],
     propLightOverrides: {},
+    traps: [],
     ...override,
   };
 }

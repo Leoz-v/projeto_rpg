@@ -118,6 +118,8 @@ const MIGRATIONS = [
      WHERE form <> 'null' AND json_type(form, '$.concentration') = 'text';`,
   // A forma do próprio Shape-Shift do monstro (JSON ou null; nota 0125).
   `ALTER TABLE tokens ADD COLUMN shift TEXT NOT NULL DEFAULT 'null';`,
+  // As armadilhas escondidas no mapa (JSON; nota 0128).
+  `ALTER TABLE maps ADD COLUMN traps TEXT NOT NULL DEFAULT '[]';`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = MIGRATIONS.length;
@@ -131,7 +133,7 @@ export class CampaignDbError extends Error {
 
 const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string() });
-const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string() });
+const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), traps: z.string() });
 const TokenRow = z.object({
   id: z.string(),
   map_id: z.string(),
@@ -217,7 +219,7 @@ export class CampaignDb {
     );
     const maps = Object.fromEntries(
       this.db
-        .prepare('SELECT id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides FROM maps')
+        .prepare('SELECT id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, traps FROM maps')
         .all()
         .map((row) => {
           const m = MapRow.parse(row);
@@ -226,7 +228,7 @@ export class CampaignDb {
           const lighting: unknown = JSON.parse(m.lighting);
           const lights: unknown = JSON.parse(m.lights);
           const propLightOverrides: unknown = JSON.parse(m.prop_light_overrides);
-          return [m.id, { id: m.id, name: m.name, width: m.width, height: m.height, background: m.background, cellPx: m.cell_px, scene3d: m.scene_3d, fog, walls, lighting, lights, propLightOverrides }];
+          return [m.id, { id: m.id, name: m.name, width: m.width, height: m.height, background: m.background, cellPx: m.cell_px, scene3d: m.scene_3d, fog, walls, lighting, lights, propLightOverrides, traps: JSON.parse(m.traps) as unknown }];
         }),
     );
     const tokens = Object.fromEntries(
@@ -314,10 +316,10 @@ export class CampaignDb {
       this.removeMissing('tokens', Object.keys(state.tokens));
       this.removeMissing('maps', Object.keys(state.maps));
       const upsertMap = db.prepare(
-        `INSERT INTO maps (id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides`,
+        `INSERT INTO maps (id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, traps) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides, traps = excluded.traps`,
       );
-      for (const m of Object.values(state.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides));
+      for (const m of Object.values(state.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), JSON.stringify(m.traps));
       const upsertToken = db.prepare(
         `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, hidden, dead) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,

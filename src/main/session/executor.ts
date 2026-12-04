@@ -21,6 +21,7 @@ import { dismissSummon, endedSummons, placeSummons } from './summons';
 import { regrowLimbs, severLimbs, splitMonster } from './monster-summons';
 import { endedForms, endForm, startForm } from './forms';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
+import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -484,6 +485,14 @@ export class HostSession extends SessionContext {
         return endForm(this, playerId, role, intent.data);
       case 'monster.shift':
         return shiftMonster(this, playerId, role, intent.data);
+      case 'trap.trigger':
+        return triggerTrap(this, playerId, role, intent.data);
+      case 'trap.place':
+        return placeTrap(this, role, intent.data);
+      case 'trap.arm':
+        return armTrap(this, role, intent.data);
+      case 'trap.remove':
+        return removeTrap(this, role, intent.data);
       case 'monster.split':
         return splitMonster(this, playerId, role, intent.data);
       case 'summon.dismiss':

@@ -171,3 +171,4 @@ export { checkSummonPicks, itemSummon, type SummonChoice, summonChoices, summonV
 export { blockResistances, parseSpellBlockId, resolveCreature, scaled, spellBlockCreature, spellBlockId, spellBlockOf, type SpellBlockParams } from './spell-blocks';
 export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDamage, splitHalves, splitTriggered } from './monster-summons';
 export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProblem, type SheetForm, shapeShiftOf, shiftedCreature, shiftedVariant, WILD_SHAPE, wildShapeTempHp } from './forms';
+export { timesDice, trapEffect, trapLevels } from './traps';

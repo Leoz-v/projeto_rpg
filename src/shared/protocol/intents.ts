@@ -765,6 +765,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('monster.shift'), data: z.strictObject({ tokenId: UuidSchema, formId: IdSchema.nullable() }) }),
   /** Deixar a forma (notas 0121 e 0124): quem controla a criatura, se a forma deixa, ou o mestre. */
   z.strictObject({ kind: z.literal('form.end'), data: z.strictObject({ target: CreatureTargetSchema }) }),
+  /**
+   * Armadilhas (nota 0128), só o mestre: disparar uma do compêndio nos tokens
+   * escolhidos, na faixa de nível `tier` (0 é a base); esconder uma no mapa
+   * (o canto em células); armar ou desarmar; tirar.
+   */
+  z.strictObject({ kind: z.literal('trap.trigger'), data: z.strictObject({ trapId: IdSchema, tier: z.int().min(0).max(3), targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS) }) }),
+  z.strictObject({ kind: z.literal('trap.place'), data: z.strictObject({ mapId: UuidSchema, trapId: IdSchema, tier: z.int().min(0).max(3), x: z.int().min(0), y: z.int().min(0) }) }),
+  z.strictObject({ kind: z.literal('trap.arm'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema, armed: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('trap.remove'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema }) }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
   z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({
