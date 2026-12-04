@@ -30,7 +30,7 @@ interface Reacted {
 export function monsterReact(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'monster.react'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-  const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = ctx.blockOf(token);
   const action = creature?.actions.find((a) => a.id === data.actionId);
   if (action?.kind !== 'text' || !action.reaction) throw violation('Reação não encontrada no bloco do monstro');
   if (token.dead) throw violation(`${token.name} está morto`);
@@ -128,7 +128,7 @@ function lastingAc(ctx: SessionContext, token: Token, target: Token, name: strin
 
 /** A ação do bloco contra quem atacou (Riposte, Reflexive Antennae): sem o token dele no mapa, fica com o mestre. */
 function nextAction(ctx: SessionContext, playerId: string, role: Role, token: Token, actionId: string, entry: AttackEntry, notes: string[]): (() => PatchOp[]) | undefined {
-  const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = ctx.blockOf(token);
   const action: Action | undefined = creature?.actions.find((a) => a.id === actionId);
   const attacker = entry.attackerTokenId !== undefined ? ctx.current.tokens[entry.attackerTokenId] : undefined;
   if (!action || (action.kind !== 'attack' && action.kind !== 'save')) {

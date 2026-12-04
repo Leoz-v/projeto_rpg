@@ -56,7 +56,7 @@ export function worthProposing(ctx: SessionContext, target: Token, damage: Damag
   const parts = 'parts' in damage ? damage.parts : damagePartsOf(damage.instances);
   if (absorbedHealing(traitsOf(ctx, target), parts).length > 0) return true;
   // O dano zerado pela imunidade ainda dispara o Split (nota 0120).
-  const creature = target.monsterId !== null ? ctx.deps.creature(target.monsterId) : undefined;
+  const creature = ctx.blockOf(target);
   return creature?.actions.some((a) => a.kind === 'text' && a.split !== undefined && splitDamage(a.split, parts)) === true;
 }
 

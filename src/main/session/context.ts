@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
+import { tokenBlock } from './token-block';
 
 export type IntentResultPayload = z.infer<typeof IntentResultSchema>['payload'];
 
@@ -195,9 +196,14 @@ export class SessionContext {
     return { conditions: effectiveConditions(state.active.map((c) => c.condition)), exhaustion: state.exhaustion };
   }
 
+  /** O bloco do token de monstro, com a forma ativa por cima (nota 0124). */
+  blockOf(token: Token): Creature | undefined {
+    return tokenBlock((id) => this.deps.creature(id), token);
+  }
+
   /** O bloco do monstro com as condições e os efeitos de magia do token (nota 0062). */
   creatureOf(token: Token): { creature: Creature; ac: number; defenses: Defenses; reminders: string[] } | undefined {
-    const creature = token.monsterId !== null ? this.deps.creature(token.monsterId) : undefined;
+    const creature = this.blockOf(token);
     if (!creature) return undefined;
     const { defenses, reminders } = creatureDefenses(creature);
     return {

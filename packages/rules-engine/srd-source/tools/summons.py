@@ -179,8 +179,29 @@ ALL_KEYS = set(ITEM_SUMMONS) | {("charges", k) for k in ITEM_CHARGES} | {("consu
 
 # Magias que trocam a forma (nota 0121): nome -> (forma, citações).
 SPELL_FORMS = {
-    "Shapechange": ({"target": "self", "excludeTypes": ["construct", "undead"], "maxCr": "level", "keepMental": True, "spells": True},
+    "Shapechange": ({"target": "self", "excludeTypes": ["construct", "undead"], "maxCr": "level", "keepMental": True, "spells": True,
+                     "reshape": True},
                     ["Challenge Rating no higher than your level or Challenge Rating", "it can't be a Construct or an Undead",
                      "you retain your creature type; alignment; personality; Intelligence, Wisdom, and Charisma scores",
-                     "If you have the Spellcasting feature, you retain it too"]),
+                     "If you have the Spellcasting feature, you retain it too",
+                     "until you take a Magic action to shape-shift into a different eligible form"]),
+    # Nota 0124: as formas em outras criaturas.
+    "Polymorph": ({"target": "other", "types": ["beast"], "maxCr": "target", "keepMental": False, "save": "wis",
+                   "endsWithoutTempHp": True},
+                  ["The target must succeed on a Wisdom saving throw or shape-shift into a Beast form",
+                   "Challenge Rating equal to or less than the target's (or the target's level if it doesn't have a Challenge Rating)",
+                   "retains its alignment, personality, creature type, Hit Points, and Hit Point Dice",
+                   "The spell ends early on the target if it has no Temporary Hit Points left",
+                   "it can't speak or cast spells", "The target's gear melds into the new form"]),
+    "True Polymorph": ({"target": "other", "maxCr": "target", "keepMental": False, "save": "wis", "takesType": True},
+                       ["An unwilling creature can make a Wisdom saving throw",
+                        "Challenge Rating equal to or less than the target's Challenge Rating or level",
+                        "it retains its Hit Points, Hit Point Dice, alignment, and personality",
+                        "it can't speak or cast spells", "The target's gear melds into the new form"]),
+    "Animal Shapes": ({"target": "other", "types": ["beast"], "maxSize": "large", "maxCr": 4, "keepMental": True, "many": True,
+                       "reshape": True, "targetEnds": True},
+                      ["Choose any number of willing creatures", "a Large or smaller Beast of your choice that has a Challenge Rating of 4 or lower",
+                       "you can take a Magic action to transform the targets again",
+                       "Intelligence, Wisdom, and Charisma scores", "it can't cast spells",
+                       "until the target ends it as a Bonus Action"]),
 }

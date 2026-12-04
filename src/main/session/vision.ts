@@ -21,6 +21,7 @@ import {
   type Token,
 } from '../../shared/protocol';
 import type { SessionDeps } from './context';
+import { tokenBlock } from './token-block';
 
 /**
  * Resolução de `VisionProfile` e `TargetVisionActor` por token (porta 1-para-1 do `vision-5e`
@@ -80,7 +81,7 @@ function creatureHasPoisonousAttack(creature: ReturnType<SessionDeps['creature']
 
 export function resolveTokenVisionProfile(
   state: Pick<SessionState, 'characters'>,
-  token: Pick<Token, 'characterId' | 'monsterId' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
+  token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
     readonly visionMode?: Token['visionMode'];
     readonly visionStatuses?: Token['visionStatuses'];
     readonly spellEffects?: Token['spellEffects'];
@@ -138,7 +139,7 @@ export function resolveTokenVisionProfile(
 
   const tokenConditions = token.conditions.active.map((c) => c.condition);
   if (token.monsterId !== null) {
-    const creature = deps.creature(token.monsterId);
+    const creature = tokenBlock(deps.creature, token);
     if (creature) {
       const raw = creatureVisionProfile(creature, tokenConditions);
       const base =
@@ -183,7 +184,7 @@ export function resolveTargetVisionActor(
   if (token.characterId !== null) {
     creatureType = 'humanoid';
   } else if (token.monsterId !== null) {
-    creatureType = deps.creature(token.monsterId)?.type ?? null;
+    creatureType = tokenBlock(deps.creature, token)?.type ?? null;
   }
   return {
     id: token.id,

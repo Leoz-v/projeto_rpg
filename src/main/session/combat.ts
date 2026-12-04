@@ -29,7 +29,7 @@ export function rollInitiatives(ctx: SessionContext, data: IntentData<'combat.st
     const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;
     const roll = sheet ? sheetD20(sheet, { kind: 'initiative' }) : undefined;
-    const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+    const creature = ctx.blockOf(token);
     if (roll) {
       modifier = roll.input.modifier;
       advantage = roll.advantage;

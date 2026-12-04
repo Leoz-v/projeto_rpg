@@ -43,8 +43,8 @@ export function swallowOne(ctx: SessionContext, playerId: string, ledger: Condit
 
 /** A digestão no início ou no fim do turno do monstro: o dano em quem ele engoliu, proposto ao mestre. */
 export function digest(ctx: SessionContext, playerId: string, state: SessionState, token: Token, at: 'turn_start' | 'turn_end'): PatchOp[] {
-  if (token.dead || token.monsterId === null) return [];
-  const creature = ctx.deps.creature(token.monsterId);
+  if (token.dead) return [];
+  const creature = ctx.blockOf(token);
   const swallowed = swallowedBy(state, token).filter((t) => !t.dead);
   if (!creature || swallowed.length === 0) return [];
   return creature.actions.flatMap((a) => {
@@ -56,7 +56,7 @@ export function digest(ctx: SessionContext, playerId: string, state: SessionStat
 export function monsterAct(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'monster.act'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-  const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = ctx.blockOf(token);
   const action = creature?.actions.find((a) => a.id === data.actionId);
   if (action?.kind !== 'text' || (!action.boost && !action.swallow)) throw violation('Ação sem efeito direto no bloco do monstro');
   if (token.dead) throw violation(`${token.name} está morto`);

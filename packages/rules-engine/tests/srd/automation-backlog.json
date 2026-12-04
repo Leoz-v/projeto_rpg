@@ -1213,10 +1213,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:animal_shapes": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:animate_objects": {
       "category": "gm",
       "reason": "Invocação com bloco de estatísticas próprio: as ações da criatura são das ações de monstro (extra futuro)."
@@ -1705,10 +1701,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:polymorph": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:power_word_stun": {
       "category": "gm",
       "reason": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere."
@@ -1894,10 +1886,6 @@
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
     "spell:tree_stride": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:true_polymorph": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },

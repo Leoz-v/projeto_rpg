@@ -88,7 +88,7 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
   if (source) {
     const token = ctx.token(source.tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-    const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === source.actionId) : undefined;
+    const action = ctx.blockOf(token)?.actions.find((a) => a.id === source.actionId);
     if (action?.kind !== 'save' || !action.area) throw violation('Ação sem área de efeito no bloco do monstro');
     return { area: action.area, label: `${action.name} (${token.name})`, lasting: false, caster: token };
   }

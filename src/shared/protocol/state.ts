@@ -55,6 +55,8 @@ const SaveFailureFields = {
   spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
   /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
   item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
+  /** A forma da magia `entryId` (Polymorph; nota 0124). */
+  form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
   /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
   zeroHp: z.literal(true).optional(),
 };
@@ -579,8 +581,16 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
       .optional(),
     /** As criaturas que a magia cria (nota 0119), no círculo usado; a entrada `summoned` com `entryOf` diz que já foram postas. */
     summon: SummonOfferSchema.extend({ spellId: IdSchema }).optional(),
-    /** A forma que a magia dá (Shapechange; nota 0121), com o Nível de Desafio máximo já calculado. */
-    shape: ShapeSchema.omit({ maxCr: true }).extend({ spellId: IdSchema, maxCr: z.number().min(0).max(30) }).optional(),
+    /** A forma que a magia dá (Shapechange, nota 0121; Polymorph, True Polymorph e Animal Shapes, nota 0124), com o Nível de Desafio máximo já calculado. */
+    shape: ShapeSchema.omit({ maxCr: true })
+      .extend({
+        spellId: IdSchema,
+        /** Um número, ou `target`: o do alvo (o Nível de Desafio do monstro, o nível do personagem; nota 0124). */
+        maxCr: z.union([z.number().min(0).max(30), z.literal('target')]),
+        /** A CD da salvaguarda do alvo que não quer mudar (nota 0124). */
+        dc: z.int().min(1).max(40).optional(),
+      })
+      .optional(),
   }),
   /** Item consumível usado (nota 0074), com o texto para a mesa ler. O que ele faz vai nas entradas seguintes (`spellOf` aponta para esta). */
   z.strictObject({
@@ -894,13 +904,15 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('form_changed'),
     ...entryBase,
-    characterId: UuidSchema,
+    /** O personagem, ou o token do monstro (nota 0124), que mudou de forma. */
+    characterId: UuidSchema.optional(),
+    tokenId: UuidSchema.optional(),
     characterName: NameSchema,
     sourceName: LabelSchema,
     event: z.enum(['started', 'changed', 'ended']),
     formName: NameSchema.optional(),
     tempHp: z.int().nonnegative().optional(),
-    reason: z.enum(['ended', 'incapacitated', 'dead', 'concentration', 'replaced']).optional(),
+    reason: z.enum(['ended', 'incapacitated', 'dead', 'concentration', 'replaced', 'temp_hp', 'saved']).optional(),
     notes: LogList,
   }),
   /** A criatura invocada saiu da mesa (nota 0119): dispensada, a 0 PV, com a Concentração encerrada ou trocada por outra. */
@@ -1070,6 +1082,37 @@ export const TokenSummonSchema = z.strictObject({
 });
 export type TokenSummon = z.infer<typeof TokenSummonSchema>;
 
+/**
+ * Forma ativa de um personagem ou de um monstro (notas 0121 e 0124): o bloco
+ * do compêndio, de onde veio (a característica ou a magia conjurada), se os
+ * itens continuam valendo, se guarda INT, SAB e CAR e a conjuração, e a
+ * Concentração de quem conjurou que a mantém.
+ */
+export const CreatureFormSchema = z.strictObject({
+  monsterId: IdSchema,
+  name: NameSchema,
+  source: z.union([z.strictObject({ featureId: IdSchema }), z.strictObject({ spellId: IdSchema, entryId: UuidSchema })]),
+  sourceName: LabelSchema,
+  keepItems: z.boolean(),
+  keepMental: z.boolean(),
+  spells: z.boolean(),
+  /** Quem se concentra na magia que mantém a forma (o próprio, no Shapechange; quem conjurou, no Polymorph). */
+  concentration: ConditionSpellSchema.optional(),
+  /** Os PV temporários da forma somem quando ela acaba (as magias; o Wild Shape não). */
+  vanishTempHp: z.literal(true).optional(),
+  /** Acaba quando os PV temporários acabam (Polymorph). */
+  endsWithoutTempHp: z.literal(true).optional(),
+  /** O alvo não encerra a forma: só o mestre ou o fim da magia (Polymorph, True Polymorph). */
+  locked: z.literal(true).optional(),
+  /** O tipo de criatura passa a ser o da forma (True Polymorph). */
+  takesType: z.literal(true).optional(),
+  /** Num token de monstro: o tamanho dele antes da forma, para voltar. */
+  size: SizeSchema.optional(),
+  /** Posta pela falha na salvaguarda `save_roll` desta entrada, para desfazer se ela virar sucesso. */
+  fromSave: UuidSchema.optional(),
+});
+export type CreatureForm = z.infer<typeof CreatureFormSchema>;
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   mapId: UuidSchema,
@@ -1115,6 +1158,8 @@ export const TokenSchema = z.strictObject({
   dead: z.boolean(),
   /** Criatura invocada (nota 0119), ou `null`. */
   summon: TokenSummonSchema.nullable().default(null),
+  /** Forma ativa do monstro (nota 0124), ou `null`; vale o bloco dela, com os PV do token. */
+  form: CreatureFormSchema.nullable().default(null),
 });
 export type Token = z.infer<typeof TokenSchema>;
 
@@ -1139,25 +1184,6 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
-
-/**
- * Forma ativa de um personagem (nota 0121): o bloco do compêndio, de onde veio
- * (a característica ou a magia conjurada), se os itens continuam valendo, se
- * guarda INT, SAB e CAR e a conjuração, e a Concentração que a mantém.
- */
-export const CharacterFormSchema = z.strictObject({
-  monsterId: IdSchema,
-  name: NameSchema,
-  source: z.union([z.strictObject({ featureId: IdSchema }), z.strictObject({ spellId: IdSchema, entryId: UuidSchema })]),
-  sourceName: LabelSchema,
-  keepItems: z.boolean(),
-  keepMental: z.boolean(),
-  spells: z.boolean(),
-  concentration: z.string().min(1).max(64).optional(),
-  /** Os PV temporários da forma somem quando ela acaba (as magias; o Wild Shape não). */
-  vanishTempHp: z.literal(true).optional(),
-});
-export type CharacterForm = z.infer<typeof CharacterFormSchema>;
 
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
@@ -1191,7 +1217,7 @@ export const SessionCharacterSchema = z.strictObject({
   /** Inspiração Heroica: rola de novo um d20 do personagem (nota 0112). */
   heroicInspiration: z.boolean().default(false),
   /** A forma ativa (Wild Shape, Shapechange; nota 0121), ou `null`. */
-  form: CharacterFormSchema.nullable().default(null),
+  form: CreatureFormSchema.nullable().default(null),
   /** Retrato/token do personagem (SHA-256 de uma imagem no `AssetStore`), ou `null`. */
   portrait: Sha256Schema.nullable().default(null),
 });

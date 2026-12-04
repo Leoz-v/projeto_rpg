@@ -126,7 +126,7 @@ function characterSummoner(ctx: SessionContext, character: SessionCharacter): Su
 function fromMonster(ctx: SessionContext, role: Role, tokenId: string, actionId: string): Source {
   ctx.requireGm(role);
   const token = ctx.token(tokenId);
-  const action = token.monsterId !== null ? ctx.deps.creature(token.monsterId)?.actions.find((a) => a.id === actionId) : undefined;
+  const action = ctx.blockOf(token)?.actions.find((a) => a.id === actionId);
   if (action?.kind !== 'text' || !action.summon) throw violation('Ação que cria criaturas não encontrada no bloco do monstro');
   if (token.dead) throw violation(`${token.name} está morto`);
   const { summon } = action;

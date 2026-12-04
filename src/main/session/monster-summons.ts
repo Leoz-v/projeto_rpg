@@ -15,7 +15,7 @@ import { joinSummoner } from './summons';
 
 /** O uso do Split que o dano disparou, para a entrada `damage_applied`; sem Reação no combate, nada. */
 export function splitOffer(ctx: SessionContext, token: Token, before: { max: number; damage: number }, after: { max: number; damage: number }, parts: readonly DamagePart[]): { actionId: string; name: string } | undefined {
-  const creature = token.monsterId !== null && token.characterId === null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = token.characterId === null ? ctx.blockOf(token) : undefined;
   const action = creature?.actions.find((a) => a.kind === 'text' && a.split !== undefined);
   if (action?.kind !== 'text' || !action.split) return undefined;
   if (ctx.current.combat?.usedReactions?.some((r) => r.tokenId === token.id)) return undefined;

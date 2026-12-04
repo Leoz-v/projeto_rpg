@@ -97,7 +97,8 @@ function MonsterSpells({ token, spells, onError }: { token: Token; spells: Monst
 }
 
 export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boolean; onClose: () => void }) {
-  const { monsterId } = token;
+  // Numa forma (nota 0124), o bloco da forma.
+  const monsterId = token.form?.monsterId ?? token.monsterId;
   const [block, setBlock] = useState<MonsterBlockView | null>(null);
   const creature = block?.creature ?? null;
   const [error, setError] = useState<string | null>(null);

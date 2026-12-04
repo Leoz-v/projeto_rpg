@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beastFormLimit, beastFormProblem, shapeProblem } from '../../src/engine';
+import { beastFormLimit, beastFormProblem, shapeProblem, shiftedCreature } from '../../src/engine';
 import { loadSrdCompendium } from '../../src/srd';
 import { derive } from './helpers';
 
@@ -48,5 +48,28 @@ describe('forms (note 0121)', () => {
     expect(bear.form).toEqual({ monsterId: 'brown_bear', name: 'Brown Bear' });
     // Sem `keepMental` (Polymorph), INT, SAB e CAR também são do bloco.
     expect(derive({ inventory, form: { ...form, keepMental: false } }).abilities.int.total).toBe(2);
+  });
+});
+
+describe('a monster in another form (note 0124)', () => {
+  it('the form block with the HP, CR and XP of the monster; mental scores and type kept on request', () => {
+    const own = creature('adult_red_dragon');
+    const toad = creature('giant_toad');
+    const polymorph = shiftedCreature(own, toad, { mental: false, type: true });
+    expect(polymorph.name).toBe('Giant Toad');
+    expect(polymorph.actions.map((a) => a.id)).toEqual(toad.actions.map((a) => a.id));
+    expect(polymorph.ac).toBe(toad.ac);
+    expect(polymorph.abilities).toEqual(toad.abilities);
+    expect(polymorph.hp).toEqual(own.hp);
+    expect(polymorph.cr).toBe(own.cr);
+    expect(polymorph.type).toBe('dragon');
+    expect(polymorph.legendaryActionUses).toBeUndefined();
+    const animal = shiftedCreature(own, toad, { mental: true, type: true });
+    expect(animal.abilities.wis).toBe(own.abilities.wis);
+    expect(animal.abilities.str).toBe(toad.abilities.str);
+    expect(animal.saves.wis).toBe(own.saves.wis);
+    expect(animal.saves.dex).toBeUndefined();
+    // True Polymorph: o tipo também é o da forma.
+    expect(shiftedCreature(own, toad, { mental: false, type: false }).type).toBe('beast');
   });
 });

@@ -29,6 +29,7 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     hidden: false,
     dead: false,
     summon: null,
+    form: null,
     ...overrides,
   };
 }

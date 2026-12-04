@@ -11,7 +11,7 @@ import { notAllowed, type SessionContext, violation } from './context';
 export function requireMultiattack(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'attack.multi'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
-  const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = ctx.blockOf(token);
   // Sem `actionId`, o Multiattack; com ele, uma ação lendária que encadeia outras (nota 0069).
   const action = creature?.actions.find((a) => a.kind === 'text' && a.multiattack !== undefined && (data.actionId === undefined ? a.activation !== 'legendary' : a.id === data.actionId));
   if (action?.kind !== 'text' || !action.multiattack) throw violation('Este monstro não tem Multiattack estruturado');
@@ -22,7 +22,7 @@ export function requireMultiattack(ctx: SessionContext, playerId: string, role: 
 /** Um uso: o ataque contra o alvo dele, a magia do bloco, ou a salvaguarda dos alvos dela. */
 export function multiattackStep(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'attack.multi'>, step: IntentData<'attack.multi'>['steps'][number]): PatchOp[] {
   const token = ctx.token(data.tokenId);
-  const creature = token.monsterId !== null ? ctx.deps.creature(token.monsterId) : undefined;
+  const creature = ctx.blockOf(token);
   const action = creature?.actions.find((a) => a.id === step.actionId);
   const spell = creature && !action ? monsterSpells(creature).find((s) => monsterSpellUseId(s.spellId) === step.actionId) : undefined;
   if (spell) {

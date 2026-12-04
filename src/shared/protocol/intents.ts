@@ -738,21 +738,25 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** O Split do monstro (nota 0120), na entrada `damage_applied` que o disparou: só o mestre. */
   z.strictObject({ kind: z.literal('monster.split'), data: z.strictObject({ entryId: UuidSchema }) }),
   /**
-   * Assumir uma forma (nota 0121): pelo Wild Shape (`featureId`, uma forma
-   * conhecida) ou pela magia conjurada (`entryId` do `spell_cast`: Shapechange).
-   * `keepItems`: os itens equipados continuam valendo (Wild Shape).
+   * Assumir uma forma (notas 0121 e 0124): pelo Wild Shape (`featureId`, uma
+   * forma conhecida) ou pela magia conjurada (`entryId` do `spell_cast`).
+   * `target`: o personagem (Wild Shape, Shapechange) ou o token do alvo
+   * (Polymorph, True Polymorph, Animal Shapes; o de um personagem muda o
+   * personagem). `keepItems`: os itens equipados continuam valendo (Wild
+   * Shape, Shapechange). `willing`: o alvo aceita e não faz a salvaguarda.
    */
   z.strictObject({
     kind: z.literal('form.start'),
     data: z.strictObject({
-      characterId: UuidSchema,
+      target: CreatureTargetSchema,
       monsterId: IdSchema,
       source: z.union([z.strictObject({ featureId: IdSchema }), z.strictObject({ entryId: UuidSchema })]),
       keepItems: z.boolean().optional(),
+      willing: z.boolean().optional(),
     }),
   }),
-  /** Deixar a forma (nota 0121): o dono do personagem ou o mestre. */
-  z.strictObject({ kind: z.literal('form.end'), data: z.strictObject({ characterId: UuidSchema }) }),
+  /** Deixar a forma (notas 0121 e 0124): quem controla a criatura, se a forma deixa, ou o mestre. */
+  z.strictObject({ kind: z.literal('form.end'), data: z.strictObject({ target: CreatureTargetSchema }) }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
   z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({
