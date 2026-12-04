@@ -1,4 +1,11 @@
-import { deriveVisionProfile, type LightLevel, type PerceptionKind, type VisionProfile } from 'rules-engine/vision';
+import {
+  deriveVisionProfile,
+  resolveObserverTokenIdsWithSpectator,
+  type LightLevel,
+  type PerceptionKind,
+  type VisionProfile,
+  type VisionStatus,
+} from 'rules-engine/vision';
 import {
   computeMapLightGrid,
   computePlayerVisionGrid,
@@ -464,9 +471,33 @@ export function clampFogCell(world: Point, map: Pick<GameMap, 'width' | 'height'
   return { x, y };
 }
 
+export function resolveRendererObserverIds(
+  map: Pick<GameMap, 'id' | 'fog'>,
+  tokens: readonly Token[],
+  viewerPlayerId: string,
+  options?: Pick<FogRenderOptions, 'visionProfiles' | 'characters'>,
+): ReadonlySet<string> {
+  const candidates = tokens
+    .filter((t) => t.mapId === map.id)
+    .map((t) => {
+      const profile = resolveRendererTokenProfile(t, map, options);
+      const statuses = new Set<VisionStatus>(profile.statuses ?? []);
+      if (t.dead) statuses.add('defeated');
+      return {
+        id: t.id,
+        hidden: t.hidden,
+        hasSight: true,
+        isOwnedByViewer: isViewerObserverToken(t, viewerPlayerId, options?.characters),
+        isOwnedByAnyPlayer: isPlayerOwnedToken(t, options?.characters),
+        statuses,
+      };
+    });
+  return resolveObserverTokenIdsWithSpectator(candidates, map.fog.spectatorMode);
+}
+
 function profileSig(p: VisionProfile | undefined): string {
   if (!p) return '';
-  return `${p.normalRangeFeet ?? 'inf'}:${p.darkvisionFeet}:${p.magicalDarknessVisionFeet}:${p.blindsightFeet}:${p.tremorsenseFeet}:${p.truesightFeet}:${p.blinded ? '1' : '0'}`;
+  return `${p.normalRangeFeet ?? 'inf'}:${p.darkvisionFeet}:${p.magicalDarknessVisionFeet}:${p.blindsightFeet}:${p.tremorsenseFeet}:${p.truesightFeet}:${p.blinded ? '1' : '0'}:${p.activeVisionMode ?? ''}:${p.unconstrainedRadiusFeet ?? 0}:${(p.statuses ?? []).join(',')}`;
 }
 
 /** Assinatura do estado que afeta névoa, iluminação, oclusão e visão: só recalcula o canvas quando muda. */
@@ -523,6 +554,7 @@ export function fogSignature(
     fog.autoEnabled ? '1' : '0',
     String(fog.visionFeet),
     fog.rememberExplored ? '1' : '0',
+    fog.spectatorMode ? '1' : '0',
     exploredPart,
     lightingSig,
     wallSig,

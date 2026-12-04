@@ -168,6 +168,16 @@ export function FogPanel({ view, fogTool, onFogTool, onError }: Props) {
               />
               Lembrar áreas exploradas
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={fog.spectatorMode}
+                onChange={(e) => {
+                  void sendIntent({ kind: 'fog.config', data: { mapId: map.id, spectatorMode: e.target.checked } }).then(onError);
+                }}
+              />
+              Modo Espectador (compartilhar visão quando inconsciente/morto)
+            </label>
             <div className="stack">
               <button
                 type="button"

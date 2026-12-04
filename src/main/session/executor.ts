@@ -10,7 +10,7 @@ import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
 import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
-import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision } from './fog';
+import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
 import { removeTokenEffect } from './spell-effects';
 import { endTokenConcentration } from './monster-concentration';
 import { resolvePendingSave } from './legendary';
@@ -440,6 +440,10 @@ export class HostSession extends SessionContext {
       case 'token.vision':
         this.requireGm(role);
         return setTokenVision(this, intent.data);
+      case 'token.visionMode':
+        return setTokenVisionMode(this, playerId, role, intent.data);
+      case 'token.visionStatus':
+        return setTokenVisionStatus(this, playerId, role, intent.data);
       case 'token.hidden':
         this.requireGm(role);
         return setTokenHidden(this, intent.data);

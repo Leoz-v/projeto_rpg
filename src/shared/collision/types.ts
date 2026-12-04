@@ -91,6 +91,17 @@ export function wallBlocksMovement(w: Pick<WallSegment, 'kind' | 'open'>): boole
   );
 }
 
+/** Paredes sólidas, janelas e portas fechadas bloqueiam som (Hearing; 1-para-1 com `vision-5e`). */
+export function wallBlocksSound(w: Pick<WallSegment, 'kind' | 'open'>): boolean {
+  return (
+    w.kind === 'wall' ||
+    w.kind === 'terrain_wall' ||
+    w.kind === 'window' ||
+    w.kind === 'one_way' ||
+    (wallIsDoor(w) && !w.open)
+  );
+}
+
 /**
  * Para paredes `one_way`, o lado esquerdo do segmento dirigido `(x1, y1) → (x2, y2)` (produto vetorial `< 0`
  * em coordenadas de tela/mapa com `+Y` para baixo) é o lado transparente (pode ver através);
@@ -103,4 +114,14 @@ export function wallBlocksFromPoint(
   if (w.kind !== 'one_way') return true;
   const cross = (w.x2 - w.x1) * (origin.y - w.y1) - (w.y2 - w.y1) * (origin.x - w.x1);
   return cross >= 0;
+}
+
+/** Direção invertida para `Hearing` em paredes `one_way` (1-para-1 com `EDGE_DIRECTION_MODES.REVERSED` em `vision-5e`). */
+export function wallBlocksSoundFromPoint(
+  w: Pick<WallSegment, 'x1' | 'y1' | 'x2' | 'y2' | 'kind'>,
+  origin: { readonly x: number; readonly y: number },
+): boolean {
+  if (w.kind !== 'one_way') return true;
+  const cross = (w.x2 - w.x1) * (origin.y - w.y1) - (w.y2 - w.y1) * (origin.x - w.x1);
+  return cross < 0;
 }

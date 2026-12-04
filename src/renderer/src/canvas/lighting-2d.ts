@@ -24,7 +24,7 @@ import {
   type FogRenderOptions,
   type FogViewer,
   isPlayerOwnedToken,
-  isViewerObserverToken,
+  resolveRendererObserverIds,
   MASK_DARKNESS_UNLIT,
   MASK_GM_AUTO_OUTSIDE,
   MASK_GM_PREVIEW_MANUAL,
@@ -274,6 +274,14 @@ function buildObserverRasters(
       tracePoly(sCtx, poly, scale);
       sCtx.fill();
     }
+    // Ghostly Gaze (`unconstrainedRadiusFeet` = 30 ft): visão atravessa paredes nesse raio (`vision-source.mjs`).
+    const unconstrainedFeet = profile.unconstrainedRadiusFeet ?? 0;
+    if (unconstrainedFeet > 0) {
+      sCtx.fillStyle = '#ffffff';
+      sCtx.beginPath();
+      sCtx.arc((x0 + side * 0.5) * scale, (y0 + side * 0.5) * scale, (unconstrainedFeet / 5) * scale, 0, Math.PI * 2);
+      sCtx.fill();
+    }
     const losMask = sCtx.getImageData(0, 0, pxW, pxH).data;
     out.push({ token, profile, x0, y0, x1, y1, losMask });
   }
@@ -398,10 +406,13 @@ export function composeSmooth2dVisionAndLight(
     return { selfUnseenTokenIds };
   }
 
-  // Visão de jogador ou pré-visualização de token do mestre.
+  // Visão de jogador (com Modo Espectador) ou pré-visualização de token do mestre.
+  const viewerObserverIds = previewToken
+    ? null
+    : resolveRendererObserverIds(map, tokens, viewer.playerId, options);
   const observers = previewToken
     ? [previewToken]
-    : tokens.filter((t) => t.mapId === map.id && isViewerObserverToken(t, viewer.playerId, options?.characters));
+    : tokens.filter((t) => t.mapId === map.id && (viewerObserverIds?.has(t.id) ?? false));
   const rasters = map.fog.autoEnabled ? buildObserverRasters(map, observers, pxW, pxH, scale, options) : [];
 
   let explored: Uint8Array | null = null;

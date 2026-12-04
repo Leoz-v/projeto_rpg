@@ -836,7 +836,9 @@ export class MapStage {
     for (const token of visible) {
       const conditions = this.scene.conditions(token);
       const dead = this.scene.isDead(token);
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, conditions.join(',')].join('|');
+      const detLevel = token.detectionLevel ?? 'precise';
+      const detFilters = token.detectionFilters?.join(',') ?? '';
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, conditions.join(','), detLevel, detFilters].join('|');
       let view = this.views.get(token.id);
       if (view?.signature !== signature) {
         const old = view?.container;
@@ -860,7 +862,11 @@ export class MapStage {
       } else {
         view.elevationLabel.visible = false;
       }
-      drawHealthBar(view.bar, tokenSide(token.size), this.scene.health(token));
+      if (token.detectionLevel === 'imprecise') {
+        view.bar.clear();
+      } else {
+        drawHealthBar(view.bar, tokenSide(token.size), this.scene.health(token));
+      }
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
         view.container.cursor = this.rulerMode ? 'crosshair' : this.scene.canDrag(token) ? 'grab' : 'pointer';
@@ -879,24 +885,75 @@ export class MapStage {
     body.pivot.set(radius, radius);
     body.position.set(radius, radius);
 
-    const color = token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const imprecise = token.detectionLevel === 'imprecise';
+    const color = imprecise ? 0x334155 : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const strokeColor = imprecise ? 0x94a3b8 : token.hidden ? COLORS.hiddenRing : COLORS.outline;
     const disc = new Graphics()
       .circle(radius, radius, radius * 0.92)
-      .fill(color)
-      .stroke({ width: Math.max(3, side * 0.04), color: token.hidden ? COLORS.hiddenRing : COLORS.outline });
+      .fill({ color, alpha: imprecise ? 0.55 : 1 })
+      .stroke({ width: Math.max(3, side * 0.04), color: strokeColor });
     if (token.hidden) body.alpha = 0.5;
-    // Indicador discreto de frente no topo do disco (gira junto com o corpo do token).
-    const arrowTipY = radius - radius * 0.92;
-    const arrowHalfW = Math.max(6, radius * 0.16);
-    const arrowDepth = Math.max(8, radius * 0.22);
-    const facing = new Graphics()
-      .moveTo(radius, arrowTipY - arrowDepth * 0.45)
-      .lineTo(radius - arrowHalfW, arrowTipY + arrowDepth * 0.55)
-      .lineTo(radius + arrowHalfW, arrowTipY + arrowDepth * 0.55)
-      .closePath()
-      .fill({ color: COLORS.facing, alpha: 0.9 })
-      .stroke({ width: Math.max(2, side * 0.025), color: COLORS.outline });
-    body.addChild(disc, facing);
+    if (imprecise) {
+      // Silhueta anônima (1-para-1 com `#impreciseMesh` em `vision-5e/scripts/token.mjs`).
+      const q = new Text({
+        text: '?',
+        style: { fill: 0xe2e8f0, fontSize: Math.max(24, side * 0.45), fontWeight: '700', fontFamily: 'system-ui, sans-serif' },
+        resolution: 2,
+      });
+      q.anchor.set(0.5, 0.5);
+      q.position.set(radius, radius);
+      body.addChild(disc, q);
+    } else {
+      // Indicador discreto de frente no topo do disco (gira junto com o corpo do token).
+      const arrowTipY = radius - radius * 0.92;
+      const arrowHalfW = Math.max(6, radius * 0.16);
+      const arrowDepth = Math.max(8, radius * 0.22);
+      const facing = new Graphics()
+        .moveTo(radius, arrowTipY - arrowDepth * 0.45)
+        .lineTo(radius - arrowHalfW, arrowTipY + arrowDepth * 0.55)
+        .lineTo(radius + arrowHalfW, arrowTipY + arrowDepth * 0.55)
+        .closePath()
+        .fill({ color: COLORS.facing, alpha: 0.9 })
+        .stroke({ width: Math.max(2, side * 0.025), color: COLORS.outline });
+      body.addChild(disc, facing);
+    }
+
+    // Sobreposições de filtros de detecção (`vision-5e`: ping, outline, auras de Detect Magic/Evil/Thoughts/Life/Thermal).
+    const detectionOverlay = new Graphics();
+    const filters = token.detectionFilters ?? [];
+    for (let i = 0; i < filters.length; i++) {
+      const f = filters[i];
+      const ringR = radius * (1.02 + i * 0.07);
+      if (f === 'ping') {
+        detectionOverlay
+          .circle(radius, radius, radius * 0.65)
+          .stroke({ width: Math.max(2, side * 0.025), color: 0xffffff, alpha: 0.65 })
+          .circle(radius, radius, radius * 0.96)
+          .stroke({ width: Math.max(2, side * 0.025), color: 0xffffff, alpha: 0.45 });
+      } else if (f === 'outline' || f === 'outline_wave') {
+        detectionOverlay
+          .circle(radius, radius, ringR)
+          .stroke({ width: Math.max(3, side * 0.04), color: 0xffffff, alpha: f === 'outline_wave' ? 0.85 : 0.7 });
+      } else if (f && f !== 'none') {
+        const glowColor =
+          f === 'glow_yellow'
+            ? 0xfacc15
+            : f === 'glow_magenta'
+              ? 0xe879f9
+              : f === 'glow_green'
+                ? 0x4ade80
+                : f === 'glow_cyan'
+                  ? 0x22d3ee
+                  : f === 'glow_teal'
+                    ? 0x14b8a6
+                    : f === 'glow_red'
+                      ? 0xf87171
+                      : 0xfb923c;
+        detectionOverlay
+          .circle(radius, radius, ringR)
+          .stroke({ width: Math.max(5, side * 0.065), color: glowColor, alpha: 0.75 });
+      }
+    }
 
     const ring = new Graphics().circle(radius, radius, radius * 0.98).stroke({ width: Math.max(4, side * 0.06), color: COLORS.selected });
     ring.visible = false;
@@ -911,9 +968,9 @@ export class MapStage {
     targetCustomSprite.visible = false;
     const targetPips = new Container();
 
-    container.addChild(turn, targetRing, targetCustomSprite, body, ring, targetPips);
+    container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, ring, targetPips);
 
-    if (token.image) {
+    if (token.image && !imprecise) {
       const sha = token.image;
       void this.texture(sha).then((texture) => {
         if (!texture || container.destroyed) return;
@@ -966,8 +1023,9 @@ export class MapStage {
     elevationLabel.position.set(side, 0);
     elevationLabel.visible = false;
 
+    if (imprecise) label.visible = false;
     container.addChild(label, bar, elevationLabel);
-    if (conditions.length > 0) {
+    if (conditions.length > 0 && !imprecise) {
       // Condições acima do token.
       const tags = new Text({
         text: conditions.join(' · '),

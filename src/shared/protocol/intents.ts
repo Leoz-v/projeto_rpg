@@ -5,7 +5,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { InitiativeSchema, VisibilitySchema } from './state';
+import { InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -536,8 +536,16 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         autoEnabled: z.boolean().optional(),
         visionFeet: VisionFeetSchema.optional(),
         rememberExplored: z.boolean().optional(),
+        spectatorMode: z.boolean().optional(),
       })
-      .refine((d) => d.autoEnabled !== undefined || d.visionFeet !== undefined || d.rememberExplored !== undefined, { message: 'nada para alterar' }),
+      .refine(
+        (d) =>
+          d.autoEnabled !== undefined ||
+          d.visionFeet !== undefined ||
+          d.rememberExplored !== undefined ||
+          d.spectatorMode !== undefined,
+        { message: 'nada para alterar' },
+      ),
   }),
   z.strictObject({
     kind: z.literal('fog.memory.clear'),
@@ -551,6 +559,21 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({
       tokenId: UuidSchema,
       visionFeet: VisionFeetSchema.nullable(),
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('token.visionMode'),
+    data: z.strictObject({
+      tokenId: UuidSchema,
+      visionMode: SelectableVisionModeSchema.nullable(),
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('token.visionStatus'),
+    data: z.strictObject({
+      tokenId: UuidSchema,
+      status: ToggleableVisionStatusSchema,
+      active: z.boolean(),
     }),
   }),
   z.strictObject({

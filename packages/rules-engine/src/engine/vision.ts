@@ -2,6 +2,22 @@ import type { Condition } from '../schemas/common';
 import type { Creature } from '../schemas/creature';
 import type { Effect } from '../schemas/effect';
 import { effectiveConditions } from './conditions';
+import { deriveActorVision5eExtras, type ActorVisionDerivationInput } from './vision/matcher';
+import type {
+  DetectionModeId,
+  DetectionModeRangeMap,
+  ObserverVisionActor,
+  SelectableVisionModeId,
+  VisionModeId,
+  VisionStatus,
+} from './vision/types';
+import { getSelectableVisionModes, resolveActiveVisionMode } from './vision/vision-modes';
+
+export * from './vision/types';
+export * from './vision/vision-modes';
+export * from './vision/detection-modes';
+export * from './vision/matcher';
+export * from './vision/spectator';
 
 /**
  * Regras puras de iluminação e visão de D&D 2024 (SRD 5.2.1), sem dependências
@@ -28,6 +44,16 @@ export interface VisionProfile {
   truesightFeet: number;
   /** Verdadeiro quando sentidos baseados em visão estão desabilitados (`blinded` ou `unconscious`). */
   blinded: boolean;
+  /** Modos de detecção `vision-5e` derivados (alcance em pés; `Infinity` = ilimitado). */
+  detectionModes?: DetectionModeRangeMap;
+  /** Status especiais `vision-5e` ativos na criatura/token. */
+  statuses?: readonly VisionStatus[];
+  /** Modo de visão ativo selecionado ou derivado automaticamente (`darkvision`, `blindsight`, `devilsSight`, `truesight`, `etherealness`). */
+  activeVisionMode?: VisionModeId;
+  /** Modos de visão selecionáveis no HUD (quando >= 2). */
+  selectableVisionModes?: readonly SelectableVisionModeId[];
+  /** Raio em pés sem bloqueio de paredes (ex.: Ghostly Gaze = 30 ft). */
+  unconstrainedRadiusFeet?: number;
 }
 
 export const DEFAULT_VISION_PROFILE: VisionProfile = {
@@ -462,4 +488,177 @@ export function creatureVisionProfile(
 ): VisionProfile {
   const allEffects: Effect[] = [...creature.effects, ...creature.traits.flatMap((t) => t.effects)];
   return deriveVisionProfile(allEffects, activeConditions);
+}
+
+const CONDITION_TO_VISION_STATUS: Partial<Record<Condition, VisionStatus>> = {
+  blinded: 'blinded',
+  deafened: 'deafened',
+  incapacitated: 'incapacitated',
+  invisible: 'invisible',
+  petrified: 'petrified',
+  poisoned: 'poisoned',
+  unconscious: 'unconscious',
+};
+
+/** Converte condições D&D 5e (incluindo implicadas, ex.: `unconscious` → `incapacitated`) para `VisionStatus`. */
+export function conditionsToVisionStatuses(activeConditions: Iterable<Condition>): Set<VisionStatus> {
+  const effective = effectiveConditions(activeConditions);
+  const out = new Set<VisionStatus>();
+  for (const c of effective) {
+    const mapped = CONDITION_TO_VISION_STATUS[c];
+    if (mapped) out.add(mapped);
+  }
+  return out;
+}
+
+/**
+ * Converte um `VisionProfile` em mapa de modos de detecção `vision-5e` (alcance em pés).
+ * Se `profile.detectionModes` já estiver preenchido, mescla preservando os maiores alcances.
+ */
+export function visionProfileToDetectionModes(profile: VisionProfile): DetectionModeRangeMap {
+  const modes: DetectionModeRangeMap = {};
+  const setMax = (id: DetectionModeId, range: number | undefined): void => {
+    if (range === undefined || range <= 0) return;
+    const cur = modes[id];
+    modes[id] = cur !== undefined ? Math.max(cur, range) : range;
+  };
+
+  // Light Perception: usa normalRangeFeet (null = Infinity).
+  if (profile.normalRangeFeet === null) {
+    setMax('lightPerception', Infinity);
+  } else if (profile.normalRangeFeet > 0) {
+    setMax('lightPerception', profile.normalRangeFeet);
+  }
+
+  setMax('basicSight', profile.darkvisionFeet);
+  setMax('devilsSight', profile.magicalDarknessVisionFeet);
+  setMax('blindsight', profile.blindsightFeet);
+  setMax('feelTremor', profile.tremorsenseFeet);
+  setMax('seeAll', profile.truesightFeet);
+
+  if (profile.detectionModes) {
+    for (const [id, range] of Object.entries(profile.detectionModes) as [DetectionModeId, number | undefined][]) {
+      setMax(id, range);
+    }
+  }
+  return modes;
+}
+
+export interface EnrichVisionProfileInput {
+  readonly base: VisionProfile;
+  readonly activeConditions?: Iterable<Condition> | undefined;
+  readonly manualStatuses?: Iterable<VisionStatus> | undefined;
+  readonly preferredVisionMode?: SelectableVisionModeId | null | undefined;
+  readonly actorExtras?: ActorVisionDerivationInput | undefined;
+}
+
+/**
+ * Enriquece um `VisionProfile` com a derivação completa de `vision-5e`
+ * (20 modos de detecção, status especiais, modo de visão ativo, modos selecionáveis no HUD e Ghostly Gaze).
+ */
+export function enrichVisionProfile(input: EnrichVisionProfileInput): VisionProfile {
+  const modes = visionProfileToDetectionModes(input.base);
+  const statuses = new Set<VisionStatus>(input.base.statuses ?? []);
+
+  if (input.base.blinded) statuses.add('blinded');
+  if (input.activeConditions) {
+    for (const s of conditionsToVisionStatuses(input.activeConditions)) {
+      statuses.add(s);
+    }
+  }
+  if (input.manualStatuses) {
+    for (const s of input.manualStatuses) {
+      statuses.add(s);
+    }
+  }
+
+  let unconstrainedRadiusFeet = input.base.unconstrainedRadiusFeet ?? 0;
+
+  if (input.actorExtras) {
+    const extras = deriveActorVision5eExtras(input.actorExtras);
+    for (const [id, range] of Object.entries(extras.detectionModes) as [DetectionModeId, number | undefined][]) {
+      if (range !== undefined && range > 0) {
+        const cur = modes[id];
+        modes[id] = cur !== undefined ? Math.max(cur, range) : range;
+      }
+    }
+    for (const s of extras.statuses) statuses.add(s);
+    if (extras.unconstrainedRadiusFeet > unconstrainedRadiusFeet) {
+      unconstrainedRadiusFeet = extras.unconstrainedRadiusFeet;
+    }
+  }
+
+  if (statuses.has('ethereal')) {
+    for (const id of Object.keys(modes) as DetectionModeId[]) {
+      const r = modes[id];
+      if (r !== undefined) modes[id] = Math.min(r, 60);
+    }
+  }
+
+  const active = resolveActiveVisionMode(modes, input.preferredVisionMode, statuses);
+  const selectableVisionModes = getSelectableVisionModes(modes);
+
+  const darkvisionFeet = Math.max(input.base.darkvisionFeet, modes.basicSight ?? 0);
+  const magicalDarknessVisionFeet = Math.max(input.base.magicalDarknessVisionFeet, modes.devilsSight ?? 0);
+  const blindsightFeet = Math.max(input.base.blindsightFeet, modes.blindsight ?? 0);
+  const tremorsenseFeet = Math.max(input.base.tremorsenseFeet, modes.feelTremor ?? 0);
+  const truesightFeet = Math.max(input.base.truesightFeet, modes.seeAll ?? 0);
+
+  const sightBlocked =
+    statuses.has('blinded') ||
+    statuses.has('burrowing') ||
+    statuses.has('defeated') ||
+    statuses.has('petrified') ||
+    statuses.has('sleeping') ||
+    statuses.has('unconscious');
+
+  return {
+    ...input.base,
+    darkvisionFeet: sightBlocked ? 0 : darkvisionFeet,
+    magicalDarknessVisionFeet: sightBlocked ? 0 : magicalDarknessVisionFeet,
+    blindsightFeet:
+      statuses.has('burrowing') ||
+      statuses.has('defeated') ||
+      statuses.has('petrified') ||
+      statuses.has('sleeping') ||
+      statuses.has('unconscious') ||
+      ((statuses.has('echolocation') || statuses.has('blindSenses')) && statuses.has('deafened'))
+        ? 0
+        : blindsightFeet,
+    tremorsenseFeet:
+      statuses.has('defeated') ||
+      statuses.has('flying') ||
+      statuses.has('hovering') ||
+      statuses.has('petrified') ||
+      statuses.has('unconscious')
+        ? 0
+        : tremorsenseFeet,
+    truesightFeet: sightBlocked ? 0 : truesightFeet,
+    blinded: sightBlocked,
+    detectionModes: modes,
+    statuses: [...statuses],
+    activeVisionMode: active.visionMode,
+    selectableVisionModes,
+    unconstrainedRadiusFeet,
+  };
+}
+
+/** Constrói um `ObserverVisionActor` a partir de um `VisionProfile` para uso em `testTargetDetection`. */
+export function buildObserverVisionActor(id: string, profile: VisionProfile): ObserverVisionActor {
+  const detectionModes = visionProfileToDetectionModes(profile);
+  const statuses = new Set<VisionStatus>(profile.statuses ?? []);
+  if (profile.blinded) statuses.add('blinded');
+  const active = resolveActiveVisionMode(
+    detectionModes,
+    profile.activeVisionMode && profile.activeVisionMode !== 'etherealness' ? profile.activeVisionMode : undefined,
+    statuses,
+  );
+  return {
+    id,
+    detectionModes,
+    statuses,
+    activeVisionMode: active.visionMode,
+    activeDetectionMode: active.detectionMode,
+    unconstrainedRadiusFeet: profile.unconstrainedRadiusFeet ?? 0,
+  };
 }

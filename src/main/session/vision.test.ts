@@ -195,14 +195,16 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     const nearId = Object.values(session.state.tokens).find((t) => t.name === 'Inimigo Perto')?.id ?? '';
     const farId = Object.values(session.state.tokens).find((t) => t.name === 'Inimigo Longe')?.id ?? '';
 
-    // Total darkness: Human Ana sees neither foreign token and explores 0 cells; Elf Bruno sees near (30 ft <= 60 ft) but not far (100 ft) and even sees Miriel next to him
-    expect(views[ANA.playerId]?.tokens[nearId]).toBeUndefined();
-    expect(views[ANA.playerId]?.tokens[elariaTokenId]).toBeUndefined();
+    // Total darkness: Human Ana has no sight (explores 0 cells), only hears nearby audible tokens imprecisely (`vision-5e`);
+    // Elf Bruno sees near precisely (Darkvision 60 ft) but not far (100 ft).
+    expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
+    expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Desconhecido');
+    expect(views[ANA.playerId]?.tokens[elariaTokenId]?.detectionLevel).toBe('imprecise');
     expect(hasAnyFogBit(decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 30, 10))).toBe(false);
-    expect(views[BRUNO.playerId]?.tokens[nearId]).toBeDefined();
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[BRUNO.playerId]?.tokens[farId]).toBeUndefined();
 
-    // Human lights a carried Torch (20 ft bright + 20 ft dim = 40 ft total): now Ana sees Inimigo Perto (30 ft away) & Elaria!
+    // Human lights a carried Torch (20 ft bright + 20 ft dim = 40 ft total): now Ana sees Inimigo Perto & Elaria precisely!
     applyAndCheckViews(
       session,
       ANA.playerId,
@@ -215,8 +217,8 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       },
       views,
     );
-    expect(views[ANA.playerId]?.tokens[nearId]).toBeDefined();
-    expect(views[ANA.playerId]?.tokens[elariaTokenId]).toBeDefined();
+    expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
+    expect(views[ANA.playerId]?.tokens[elariaTokenId]?.name).toBe('Elaria');
 
     // Cast Magical Darkness (level 2, 15 ft) centered at (8.5, 5.5) covering Inimigo Perto: both Ana (torch) and Bruno (Darkvision) lose sight!
     applyAndCheckViews(
@@ -231,7 +233,7 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       },
       views,
     );
-    expect(views[ANA.playerId]?.tokens[nearId]).toBeUndefined();
+    expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
     expect(views[BRUNO.playerId]?.tokens[nearId]).toBeUndefined();
 
     // Grant Elaria Devil's Sight adjustment -> Elf now sees through Magical Darkness!
@@ -248,8 +250,8 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       },
       views,
     );
-    expect(views[BRUNO.playerId]?.tokens[nearId]).toBeDefined();
-    expect(views[ANA.playerId]?.tokens[nearId]).toBeUndefined();
+    expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
+    expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
 
     // Cast level 3 Daylight overlapping Darkness -> Ana sees Inimigo Perto again!
     applyAndCheckViews(
@@ -294,7 +296,7 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     const scoutId = Object.values(session.state.tokens).find((t) => t.name === 'Batedor')?.id ?? '';
     expect(views[ANA.playerId]?.tokens[scoutId]).toBeDefined();
 
-    // Cap normal sight to 15 ft -> Scout 25 ft away vanishes
+    // Cap normal sight to 15 ft -> Scout 25 ft away drops from precise sight to imprecise hearing ping
     applyAndCheckViews(
       session,
       GM.playerId,
@@ -304,7 +306,8 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       },
       views,
     );
-    expect(views[ANA.playerId]?.tokens[scoutId]).toBeUndefined();
+    expect(views[ANA.playerId]?.tokens[scoutId]?.detectionLevel).toBe('imprecise');
+    expect(views[ANA.playerId]?.tokens[scoutId]?.name).toBe('Desconhecido');
 
     // Raise cap to 60 ft -> Scout reappears; Blinded hides it again; removing Blinded brings it back
     applyAndCheckViews(
@@ -425,7 +428,7 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     // Miriel has NO darkvision and no carried light, yet sees Rato thanks to the baked 3D torch
     expect(views[ANA.playerId]?.tokens[ratId]).toBeDefined();
 
-    // Extinguish that 3D torch at runtime without editing scene3d -> Rato plunges into darkness and disappears via patch
+    // Extinguish that 3D torch at runtime without editing scene3d -> Rato plunges into darkness (loses precise sight; becomes imprecise ping, and disappears if inaudible)
     applyAndCheckViews(
       session,
       ANA.playerId,
@@ -433,7 +436,109 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       views,
     );
     expect(session.state.maps[mapId]?.scene3d).toBe(SEWER_SHA);
+    expect(views[ANA.playerId]?.tokens[ratId]?.detectionLevel).toBe('imprecise');
+    expect(views[ANA.playerId]?.tokens[ratId]?.name).toBe('Desconhecido');
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'token.visionStatus', data: { tokenId: ratId, status: 'inaudible', active: true } },
+      views,
+    );
     expect(views[ANA.playerId]?.tokens[ratId]).toBeUndefined();
+  });
+
+  it('supports vision-5e HUD visionMode switching, inaudible/ethereal statuses, Combat Tracker precise filter, and Spectator Mode', () => {
+    const session = setup();
+    const views: Record<string, SessionState> = {
+      [GM.playerId]: session.viewFor(GM.playerId),
+      [ANA.playerId]: session.viewFor(ANA.playerId),
+      [BRUNO.playerId]: session.viewFor(BRUNO.playerId),
+    };
+    applyAndCheckViews(session, GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 30, height: 10 } }, views);
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    applyAndCheckViews(session, GM.playerId, { kind: 'fog.config', data: { mapId, autoEnabled: true } }, views);
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'lighting.config', data: { mapId, environment: 'exterior', timeOfDay: 'day' } },
+      views,
+    );
+    const mirielId = createCharacterFromFixture(session, ANA.playerId, humanCleric.character, views);
+    const elariaId = createCharacterFromFixture(session, BRUNO.playerId, elfWizard.character, views);
+
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'token.create', data: { mapId, name: 'Miriel', characterId: mirielId, position: { x: 200, y: 500 }, size: 'medium' } },
+      views,
+    );
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'token.create', data: { mapId, name: 'Elaria', characterId: elariaId, position: { x: 1500, y: 600 }, size: 'medium' } },
+      views,
+    );
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 1800, y: 600 }, size: 'medium' } },
+      views,
+    );
+
+    const mirielTokenId = Object.values(session.state.tokens).find((t) => t.name === 'Miriel')?.id ?? '';
+    const elariaTokenId = Object.values(session.state.tokens).find((t) => t.name === 'Elaria')?.id ?? '';
+    const goblinId = Object.values(session.state.tokens).find((t) => t.name === 'Goblin')?.id ?? '';
+
+    // Grant Blindsight + Darkvision to Elaria and let Bruno switch visionMode via token.visionMode
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'adjustment.add', data: { characterId: elariaId, name: 'Blindsight', effects: [{ type: 'grant_sense', sense: 'blindsight', range: 30 }] } },
+      views,
+    );
+    applyAndCheckViews(
+      session,
+      BRUNO.playerId,
+      { kind: 'token.visionMode', data: { tokenId: elariaTokenId, visionMode: 'blindsight' } },
+      views,
+    );
+    expect(session.state.tokens[elariaTokenId]?.visionMode).toBe('blindsight');
+
+    // Non-owner Ana cannot switch Elaria's visionMode
+    const denied = session.handle(ANA.playerId, {
+      kind: 'token.visionMode',
+      data: { tokenId: elariaTokenId, visionMode: 'darkvision' },
+    });
+    expect(denied.result.status).toBe('rejected');
+
+    // Spectator Mode: put a wall at x=6 between Miriel (x=2) and Goblin (x=18) / Elaria (x=15).
+    // When Miriel dies, Spectator Mode lets Ana see Goblin via Elaria!
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'wall.add', data: { mapId, walls: [{ x1: 6, y1: 0, x2: 6, y2: 10, kind: 'wall' }] } },
+      views,
+    );
+    expect(views[ANA.playerId]?.tokens[goblinId]).toBeUndefined();
+    expect(views[BRUNO.playerId]?.tokens[goblinId]?.name).toBe('Goblin');
+
+    // Miriel becomes dead -> Spectator Mode activates for Ana -> Ana sees Goblin via Elaria!
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'token.dead', data: { tokenId: mirielTokenId, dead: true } },
+      views,
+    );
+    expect(views[ANA.playerId]?.tokens[goblinId]?.name).toBe('Goblin');
+
+    // Disabling Spectator Mode on the map removes shared ally vision for Ana
+    applyAndCheckViews(
+      session,
+      GM.playerId,
+      { kind: 'fog.config', data: { mapId, spectatorMode: false } },
+      views,
+    );
+    expect(views[ANA.playerId]?.tokens[goblinId]).toBeUndefined();
   });
 
   it('resolves character, monster, and fallback tokenVisionProfiles for IPC consumers', () => {
