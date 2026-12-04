@@ -1395,6 +1395,8 @@ export const SessionStateSchema = z.strictObject({
   pendingZeroHp: z.record(UuidSchema, PendingZeroHpSchema).default({}),
   /** Gabaritos de área no mapa (nota 0099): todos veem; não são gravados. */
   templates: z.record(UuidSchema, AreaTemplateSchema).default({}),
+  /** Alvos marcados por cada jogador (playerId → tokenIds; nota 0122). Estado da sessão; não é gravado. */
+  targets: z.record(UuidSchema, z.array(UuidSchema).max(500)).default({}),
   /** Combate em andamento, ou `null`. */
   combat: CombatSchema.nullable(),
   /** Descanso em andamento, ou `null` (nota 0050). */

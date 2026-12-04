@@ -57,6 +57,7 @@ export function SaveEffectForm({ targets, defaultDc, title = 'Efeito com salvagu
   const [onSuccess, setOnSuccess] = useState<'half' | 'none'>('half');
   const [condition, setCondition] = useState<Condition | ''>('');
   const [spell, setSpell] = useState(true);
+  // TODO(targeting): inicializar `selected` com os tokens mirados no mapa (`state.targets[playerId]`, nota 0122).
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -320,7 +320,18 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     combat: redactCombat(state.combat, viewer, state.tokens),
     // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
     templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, { ...t, targets: t.targets.filter((tokenId) => tokenId in visibleTokens) }])),
+    // Alvos marcados pelos jogadores: só os tokens visíveis (nota 0122).
+    targets: redactTargets(state.targets, (tokenId) => tokenId in visibleTokens),
   };
+}
+
+function redactTargets(targets: SessionState['targets'], isVisible: (tokenId: string) => boolean): SessionState['targets'] {
+  const out: SessionState['targets'] = {};
+  for (const [playerId, ids] of Object.entries(targets)) {
+    const kept = ids.filter(isVisible);
+    if (kept.length > 0) out[playerId] = kept;
+  }
+  return out;
 }
 
 const TEMPLATE_PATH = /^\/templates\/([^/]+)$/;
@@ -394,8 +405,11 @@ export function opsFor(
   const isVisible = (id: string): boolean => memo(seenAfter, id, () => isVisibleRaw(id));
 
   const filtered = ops.flatMap((op): PatchOp[] => {
-    // Com o estado anterior, o combate é comparado inteiro no fim: esconder um token também o muda.
-    if (prevState && op.path === '/combat') return [];
+    // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.
+    if (prevState && (op.path === '/combat' || op.path === '/targets' || op.path.startsWith('/targets/'))) return [];
+    if (!prevState && (op.path === '/targets' || op.path.startsWith('/targets/'))) {
+      return [{ op: 'replace', path: '/targets', value: redactTargets(state.targets, isVisible) }];
+    }
     if (op.op === 'add' && op.path.startsWith('/chat/')) {
       const entry = ChatEntrySchema.safeParse(op.value);
       return [entry.success ? { ...op, value: redactEntry(entry.data, viewer, state.tokens) } : op];
@@ -476,6 +490,10 @@ export function opsFor(
   const combatBefore = redactCombat(prevState.combat, viewer, prevState.tokens);
   const combatAfter = redactCombat(state.combat, viewer, state.tokens);
   if (JSON.stringify(combatBefore) !== JSON.stringify(combatAfter)) filtered.push({ op: 'replace', path: '/combat', value: combatAfter });
+
+  const targetsBefore = redactTargets(prevState.targets, wasVisible);
+  const targetsAfter = redactTargets(state.targets, isVisible);
+  if (JSON.stringify(targetsBefore) !== JSON.stringify(targetsAfter)) filtered.push({ op: 'replace', path: '/targets', value: targetsAfter });
 
   // As luzes que o jogador vê mudaram (luz nova, ou o token que a leva foi escondido ou revelado).
   for (const map of Object.values(state.maps)) {

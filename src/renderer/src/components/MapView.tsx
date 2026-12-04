@@ -8,6 +8,7 @@ import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import { MapStage, type MapStageHandle, type RenderedMapBackground } from '../canvas/MapStage';
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
+import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
 import { cancelAreaPlacement, startAreaPlacement, useAreaPlacement } from '../store/area-placement';
@@ -17,6 +18,7 @@ import { LightingHudControls } from './LightingHudControls';
 import type { WallTool } from './lighting-hud-helpers';
 import { Map3DView } from './Map3DView';
 import { RulerOptionsBar } from './RulerControls';
+import { TargetHudControls } from './TargetHudControls';
 import { TokenHud } from './TokenHud';
 import { WallHudControls } from './WallHudControls';
 
@@ -35,10 +37,15 @@ interface Props {
   onViewerModeChange: (mode: MapViewerMode) => void;
   selectedIds: readonly string[];
   targetedIds: readonly string[];
+  targetingSettings: TargetingSettings;
+  onTargetingSettings: (next: TargetingSettings) => void;
   fogTool: FogTool;
   onFogTool: (tool: FogTool) => void;
   onSelect: (tokenIds: string[]) => void;
   onToggleTarget: (tokenId: string) => void;
+  onTargetToken: (tokenId: string, shiftKey: boolean) => void;
+  onTargetTemplate: (tokenIds: string[], shiftKey: boolean) => void;
+  onClearTargets: () => void;
   onOpenSheet: (tokenId: string) => void;
   /** O palco pronto (2D ou 3D; `null` ao sair), para o painel do mestre saber o centro da tela. */
   onStage: (stage: MapStageHandle | null) => void;
@@ -117,22 +124,28 @@ interface Map2DProps {
   visionProfiles: Record<string, VisionProfile>;
   selectedIds: readonly string[];
   targetedIds: readonly string[];
+  targetingSettings: TargetingSettings;
+  onTargetingSettings: (next: TargetingSettings) => void;
   fogTool: FogTool;
   onFogTool: (tool: FogTool) => void;
   onSelect: (tokenIds: string[]) => void;
   onToggleTarget: (tokenId: string) => void;
+  onTargetToken: (tokenId: string, shiftKey: boolean) => void;
+  onTargetTemplate: (tokenIds: string[], shiftKey: boolean) => void;
+  onClearTargets: () => void;
   onOpenSheet: (tokenId: string) => void;
   onStage: (stage: MapStageHandle | null) => void;
   onViewerModeChange: (mode: MapViewerMode) => void;
   onEdit3dMap?: ((map: GameMap) => void) | undefined;
 }
 
-function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fogTool, onFogTool, onSelect, onToggleTarget, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
+function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rulerActive, setRulerActive] = useState(false);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
+  const [targetHudOpen, setTargetHudOpen] = useState(false);
   const [fogHudOpen, setFogHudOpen] = useState(false);
   const [lightingHudOpen, setLightingHudOpen] = useState(false);
   const [wallHudOpen, setWallHudOpen] = useState(false);
@@ -148,9 +161,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   const isGm = info.role === 'gm';
 
   // O palco é criado uma vez; os callbacks leem sempre a versão atual.
-  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget });
+  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate });
   useLayoutEffect(() => {
-    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget };
+    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate };
   });
 
   useEffect(() => {
@@ -185,6 +198,12 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
       },
       onToggleTarget: (tokenId) => {
         latest.current.onToggleTarget(tokenId);
+      },
+      onTargetToken: (tokenId, shiftKey) => {
+        latest.current.onTargetToken(tokenId, shiftKey);
+      },
+      onTargetTemplate: (tokenIds, shiftKey) => {
+        latest.current.onTargetTemplate(tokenIds, shiftKey);
       },
       onFogPaint: (mapId, mode, cells) => {
         void sendIntent({ kind: 'fog.manual.paint', data: { mapId, mode, cells } }).then(setError);
@@ -276,6 +295,40 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
       }),
     [mapTemplates, state.tokens],
   );
+  const templateTargets = useMemo(
+    () =>
+      mapTemplates.map((t, index) => {
+        const shape = templateShapes[index];
+        return shape ? { shape, targetTokenIds: t.targets } : null;
+      }).filter((x): x is { shape: (typeof templateShapes)[number]; targetTokenIds: string[] } => x !== null),
+    [mapTemplates, templateShapes],
+  );
+  const otherTargets = useMemo(() => {
+    const byToken: Record<string, TargetPipEntry[]> = {};
+    const allTokens = Object.values(state.tokens);
+    const allChars = Object.values(state.characters);
+    for (const [playerId, ids] of Object.entries(state.targets)) {
+      if (playerId === info.playerId) continue;
+      const player = state.players[playerId];
+      if (!player) continue;
+      const ownedChar = allChars.find((c) => c.ownerId === playerId);
+      const ownedToken = allTokens.find((t) => t.ownerIds.includes(playerId) && t.image !== null);
+      const imageSha = targetingSettings.useTokenImage
+        ? (ownedToken?.image ?? ownedChar?.portrait ?? null)
+        : (ownedChar?.portrait ?? ownedToken?.image ?? null);
+      const entry: TargetPipEntry = {
+        playerId,
+        displayName: player.displayName,
+        color: playerColorHex(playerId),
+        imageSha,
+      };
+      for (const tokenId of ids) {
+        const list = byToken[tokenId] ?? (byToken[tokenId] = []);
+        list.push(entry);
+      }
+    }
+    return byToken;
+  }, [state.targets, state.players, state.tokens, state.characters, info.playerId, targetingSettings.useTokenImage]);
   const placing = useAreaPlacement();
   useEffect(() => {
     if (!stage) return;
@@ -306,11 +359,14 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
     stage?.setScene({
       map,
       templates: templateShapes,
+      templateTargets,
       renderedBackground: activeRenderedBg,
       tokens: Object.values(state.tokens),
       canDrag: (token) => isGm || token.ownerIds.includes(info.playerId),
       selectedIds,
       targetedIds,
+      targeting: targetingSettings,
+      otherTargets,
       activeId: state.combat && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null,
       conditions: (token) => [...conditionLabels(tokenConditions(token, state.characters)), ...spellEffectLabels(token, state.characters), ...timedEffectLabels(token, { combat: state.combat, tokens: state.tokens })],
       health: (token) => tokenHealth(token, state.characters, maxima),
@@ -322,7 +378,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
       characters: state.characters,
       bakedPropLights,
     });
-  }, [stage, templateShapes, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, primarySelectedId, previewTokenVision, fogTool, wallTool]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, wallTool]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
@@ -398,6 +454,37 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
                 3D
               </button>
             </div>
+            <button
+              type="button"
+              className={targetHudOpen ? 'active' : ''}
+              aria-pressed={targetHudOpen}
+              title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
+              onClick={() => {
+                setTargetHudOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setRulerActive(false);
+                    setLightingHudOpen(false);
+                    setFogHudOpen(false);
+                    onFogTool('none');
+                    setWallHudOpen(false);
+                    setWallTool('none');
+                  }
+                  return next;
+                });
+              }}
+            >
+              {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+            </button>
+            {targetedIds.length > 0 && (
+              <button
+                type="button"
+                title="Limpar todos os alvos (Alt+C)"
+                onClick={onClearTargets}
+              >
+                Limpar alvos
+              </button>
+            )}
             <button
               type="button"
               className={rulerActive ? 'active' : ''}
@@ -500,6 +587,15 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
               </button>
             )}
           </div>
+          {targetHudOpen && (
+            <TargetHudControls
+              settings={targetingSettings}
+              targetCount={targetedIds.length}
+              isGm={isGm}
+              onChange={onTargetingSettings}
+              onClearTargets={onClearTargets}
+            />
+          )}
           {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
           {lightingHudOpen && (
             <LightingHudControls
@@ -563,7 +659,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
   );
 }
 
-export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, targetedIds, fogTool, onFogTool, onSelect, onToggleTarget, onOpenSheet, onStage, onEdit3dMap }: Props) {
+export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
   const { state, info } = view;
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const maxima = useHpMaxima(state.characters);
@@ -579,10 +675,14 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
         bakedPropLights={bakedPropLights}
         selectedIds={selectedIds}
         targetedIds={targetedIds}
+        targetingSettings={targetingSettings}
+        onTargetingSettings={onTargetingSettings}
         fogTool={info.role === 'gm' ? fogTool : 'none'}
         onFogTool={onFogTool}
         onSelect={onSelect}
         onToggleTarget={onToggleTarget}
+        onTargetToken={onTargetToken}
+        onClearTargets={onClearTargets}
         onOpenSheet={onOpenSheet}
         onStage={onStage}
         isGm={info.role === 'gm'}
@@ -598,10 +698,15 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
       visionProfiles={visionProfiles}
       selectedIds={selectedIds}
       targetedIds={targetedIds}
+      targetingSettings={targetingSettings}
+      onTargetingSettings={onTargetingSettings}
       fogTool={fogTool}
       onFogTool={onFogTool}
       onSelect={onSelect}
       onToggleTarget={onToggleTarget}
+      onTargetToken={onTargetToken}
+      onTargetTemplate={onTargetTemplate}
+      onClearTargets={onClearTargets}
       onOpenSheet={onOpenSheet}
       onStage={onStage}
       onViewerModeChange={onViewerModeChange}

@@ -19,6 +19,7 @@ import type { FogTool, FogViewer } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
 import type { MapStageHandle } from '../canvas/MapStage';
 import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
+import type { TargetingSettings } from '../canvas/targeting';
 import {
   DEFAULT_INTERIOR_DEPTH_FEET,
   gridFromMapDocument,
@@ -47,6 +48,7 @@ import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { MapViewerMode } from './MapView';
 import { RulerOptionsBar } from './RulerControls';
+import { TargetHudControls } from './TargetHudControls';
 import { TokenHud } from './TokenHud';
 
 /**
@@ -67,10 +69,14 @@ interface Props {
   bakedPropLights?: readonly ExtractedPropLight[];
   selectedIds: readonly string[];
   targetedIds: readonly string[];
+  targetingSettings: TargetingSettings;
+  onTargetingSettings: (next: TargetingSettings) => void;
   fogTool: FogTool;
   onFogTool: (tool: FogTool) => void;
   onSelect: (tokenIds: string[]) => void;
   onToggleTarget: (tokenId: string) => void;
+  onTargetToken: (tokenId: string, shiftKey: boolean) => void;
+  onClearTargets: () => void;
   onOpenSheet: (tokenId: string) => void;
   onStage: (stage: MapStageHandle | null) => void;
   isGm: boolean;
@@ -131,7 +137,7 @@ function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
   });
 }
 
-export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], selectedIds, targetedIds, fogTool, onFogTool, onSelect, onToggleTarget, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap }: Props) {
+export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
@@ -141,15 +147,16 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [gridVisible, setGridVisible] = useState(true);
   const [rulerActive, setRulerActive] = useState(false);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
+  const [targetHudOpen, setTargetHudOpen] = useState(false);
   const [fogHudOpen, setFogHudOpen] = useState(false);
   const [lightingHudOpen, setLightingHudOpen] = useState(false);
   const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
 
-  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget });
+  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken });
   useLayoutEffect(() => {
-    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget };
+    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken };
   });
 
   const sceneHash = map.scene3d;
@@ -300,6 +307,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         },
         onToggleTarget: (tokenId) => {
           latest.current.onToggleTarget(tokenId);
+        },
+        onTargetToken: (tokenId, shiftKey) => {
+          latest.current.onTargetToken(tokenId, shiftKey);
         },
       });
 
@@ -494,6 +504,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           onToggleTarget: (tokenId) => {
             latest.current.onToggleTarget(tokenId);
           },
+          onTargetToken: (tokenId, shiftKey) => {
+            latest.current.onTargetToken(tokenId, shiftKey);
+          },
         },
         {
           getWalkableSurfaces: () => assets.getWalkableSurfaceColliders('surface'),
@@ -656,6 +669,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       canDrag: (token) => info.role === 'gm' || token.ownerIds.includes(info.playerId),
       selectedIds,
       targetedIds,
+      targeting: targetingSettings,
       activeId: state.combat && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null,
       conditions: (token) => [
         ...conditionLabels(tokenConditions(token, state.characters)),
@@ -668,7 +682,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       fogTool: isGm ? fogTool : 'none',
     });
     viewer.syncLightingAndVision(map, tokens, viewerInfo, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, selectedIds, targetedIds, primarySelectedId, isGm, previewTokenVision, fogTool]);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, fogTool]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -781,6 +795,35 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         </div>
         <button
           type="button"
+          className={targetHudOpen ? 'active' : ''}
+          aria-pressed={targetHudOpen}
+          title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
+          onClick={() => {
+            setTargetHudOpen((prev) => {
+              const next = !prev;
+              if (next) {
+                setRulerActive(false);
+                setLightingHudOpen(false);
+                setFogHudOpen(false);
+                onFogTool('none');
+              }
+              return next;
+            });
+          }}
+        >
+          {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+        </button>
+        {targetedIds.length > 0 && (
+          <button
+            type="button"
+            title="Limpar todos os alvos (Alt+C)"
+            onClick={onClearTargets}
+          >
+            Limpar alvos
+          </button>
+        )}
+        <button
+          type="button"
           className={rulerActive ? 'active' : ''}
           aria-pressed={rulerActive}
           title="Medir distância ou área de impacto (R)"
@@ -860,6 +903,15 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           </button>
         )}
       </div>
+      {targetHudOpen && (
+        <TargetHudControls
+          settings={targetingSettings}
+          targetCount={targetedIds.length}
+          isGm={isGm}
+          onChange={onTargetingSettings}
+          onClearTargets={onClearTargets}
+        />
+      )}
       {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
       {lightingHudOpen && (
         <LightingHudControls
