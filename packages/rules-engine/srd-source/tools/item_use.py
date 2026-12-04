@@ -178,6 +178,69 @@ MAGIC_USE = {
 }
 
 
+# Venenos (nota 0127): os de ferimento cobrem uma arma (ou munição) que cause dano perfurante ou cortante, e a salvaguarda
+# entra no primeiro acerto, uma vez; os de contato, ingestão e inalação são usados no alvo (inalação: um cubo de 5 ft).
+# As durações longas, as salvaguardas repetidas e o efeito à meia-noite ficam com o mestre, pelo texto.
+INJURY_WEAPON = {"damageTypes": ["piercing", "slashing"], "ranged": True}
+CUBE_5 = {"shape": "cube", "size": 5, "origin": "point"}
+
+
+def coat(rider, duration=None):
+    """O veneno na arma: um `attack_rider` da arma, entregue uma vez (`consumed`)."""
+    return use({"kind": "buff", "effects": [{"type": "attack_rider", "mode": "auto", "scope": "weapon", "consumed": True, **rider}], "weapon": INJURY_WEAPON},
+               duration=duration)
+
+
+def injury(id_, name, dc, damage=None, conditions=(), fail_note=None):
+    save_ = {"ability": "con", "dc": dc, **({"conditions": list(conditions)} if conditions else {})}
+    if damage:
+        save_["damage"] = {"dice": damage, "type": "poison"}
+        save_["onSuccess"] = "half"
+    if fail_note:
+        save_["failNote"] = fail_note
+    return coat({"id": id_, "name": name, "dice": "0", "onHitSave": save_}, duration="Até o acerto ou ser lavado")
+
+
+POISON_USE = {
+    "basic_poison": (coat({"id": "basic_poison", "name": "Basic Poison", "dice": "1d4", "damageType": "poison"}, duration="1 minuto ou até o dano"),
+                     ["coat one weapon or up to three pieces of ammunition", "takes an extra 1d4 Poison damage"]),
+    "assassins_blood": (use(save("con", 10, dmg("1d12", "poison"), on_fail=("poisoned",), half=True), duration="Envenenado por 24 horas"),
+                        ["DC 10 Constitution saving throw", "takes 6 (1d12) Poison damage and has the Poisoned condition for 24 hours",
+                         "takes half as much damage only"]),
+    "burnt_othur_fumes": (use(save("con", 13, dmg("3d6", "poison")), many=True, area=CUBE_5,
+                              duration="Repete a salvaguarda no início de cada turno: 1d6 a cada falha; termina com três sucessos (o mestre conduz)"),
+                          ["DC 13 Constitution saving throw or take 10 (3d6) Poison damage", "repeat the save at the start of each of its turns"]),
+    "crawler_mucus": (use(save("con", 13, on_fail=("poisoned", "paralyzed")), duration="1 minuto; repete a salvaguarda no fim de cada turno (o mestre tira)"),
+                      ["DC 13 Constitution saving throw or have the Poisoned condition for 1 minute", "also has the Paralyzed condition while Poisoned"]),
+    "essence_of_ether": (use(save("con", 15, on_fail=("poisoned", "unconscious")), many=True, area=CUBE_5,
+                             duration="8 horas; acorda com dano ou sacudido (o mestre tira)"),
+                         ["DC 15 Constitution saving throw or have the Poisoned condition for 8 hours", "also has the Unconscious condition while Poisoned"]),
+    "malice": (use(save("con", 15, on_fail=("poisoned", "blinded")), many=True, area=CUBE_5, duration="1 hora"),
+               ["DC 15 Constitution saving throw or have the Poisoned condition for 1 hour", "also has the Blinded condition while Poisoned"]),
+    "oil_of_taggit": (use(save("con", 13, on_fail=("poisoned", "unconscious")), duration="24 horas; acorda com dano (o mestre tira)"),
+                      ["DC 13 Constitution saving throw or have the Poisoned condition for 24 hours", "also has the Unconscious condition while Poisoned"]),
+    "pale_tincture": (use(save("con", 16, dmg("1d6", "poison"), on_fail=("poisoned",)),
+                          duration="Repete a salvaguarda a cada 24 horas (1d6 na falha); sete sucessos encerram (o mestre conduz)"),
+                      ["DC 16 Constitution saving throw or take 3 (1d6) Poison damage and have the Poisoned condition"]),
+    "purple_worm_poison": (injury("purple_worm_poison", "Purple Worm Poison", 21, "10d6"),
+                           ["DC 21 Constitution saving throw, taking 35 (10d6) Poison damage on a failed save or half as much damage"]),
+    "serpent_venom": (injury("serpent_venom", "Serpent Venom", 11, "3d6"),
+                      ["DC 11 Constitution saving throw, taking 10 (3d6) Poison damage on a failed save or half as much damage"]),
+    "spiders_sting": (injury("spiders_sting", "Spider's Sting", 13, conditions=("poisoned",),
+                             fail_note="Por 1 hora; falhando por 5 ou mais, também Inconsciente enquanto Envenenado (acorda com dano ou sacudido)"),
+                      ["DC 13 Constitution saving throw or have the Poisoned condition for 1 hour", "fails the save by 5 or more"]),
+    "torpor": (use(save("con", 15, on_fail=("poisoned",)), duration="4d6 horas; o deslocamento cai pela metade enquanto Envenenado (o mestre aplica)"),
+               ["DC 15 Constitution saving throw or have the Poisoned condition for 4d6 hours", "Speed is halved"]),
+    "truth_serum": (use(save("con", 11, on_fail=("poisoned",)), duration="1 hora; não consegue mentir de propósito"),
+                    ["DC 11 Constitution saving throw or have the Poisoned condition for 1 hour", "can't knowingly communicate a lie"]),
+    "wyvern_poison": (injury("wyvern_poison", "Wyvern Poison", 14, "7d6"),
+                      ["DC 14 Constitution saving throw, taking 24 (7d6) Poison damage on a failed save or half as much damage"]),
+}
+
+# O Basic Poison está na tabela de equipamento (pp. 93-100), não entre os venenos de exemplo.
+GEAR_USE["basic_poison"] = POISON_USE.pop("basic_poison")
+
+
 def check(who, quotes, description, problems):
     flat = " ".join(description.split())
     for quote in quotes:

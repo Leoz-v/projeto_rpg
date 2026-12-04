@@ -309,8 +309,13 @@ const AttackRiderSchema = z.strictObject({
       dc: z.int().min(1).max(40),
       conditions: z.array(ConditionSchema.exclude(['exhaustion'])).default([]),
       failNote: z.string().min(1).max(200).optional(),
+      /** O dano da salvaguarda (o veneno da arma; nota 0127), com `onSuccess` no sucesso. */
+      damage: z.strictObject({ dice: DiceSchema, type: DamageTypeSchema }).optional(),
+      onSuccess: z.enum(['half', 'none']).default('none'),
     })
     .optional(),
+  /** Entregue uma vez (o veneno na arma; nota 0127): o ajuste que dá o efeito sai no acerto em que ele entra. */
+  consumed: z.literal(true).optional(),
   /** O que gasta no acerto: um uso do recurso, o espaço de Pacto (`perSlotLevel` por círculo) ou cargas da arma. */
   cost: z
     .union([

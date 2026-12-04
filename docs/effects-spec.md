@@ -472,6 +472,7 @@ Dano extra do ataque com arma que depende do alvo, do d20 ou da escolha de quem 
 - `scope: "weapon"`: como no `extra_damage`. Os dados dobram no Acerto Crítico; um número fixo, não. `note` vira lembrete no ataque.
 - `pactWeapon`: só nos ataques com a arma do pacto (Lifedrinker; nota 0104).
 - Nota 0117: `marked` só entra contra o alvo que quem ataca marcou com essa marca (a parte `mark` de um uso; Oathbow). `onHitSave` (`ability`, `dc`, `conditions`, `failNote`): no acerto em que o dano extra entra, o alvo rola a salvaguarda, como uma parte `save` de característica (Staff of Withering, Sword of Wounding).
+- Nota 0127 (venenos): `onHitSave.damage` (`dice` e `type`) é o dano da salvaguarda, com `onSuccess` (`half` ou `none`, padrão `none`). `consumed: true`: o efeito é entregue uma vez; o Host tira da arma o ajuste que o dá no acerto em que ele entra. Com `dice: "0"`, não há dano extra, só a salvaguarda (Wyvern Poison).
 
 ### 3.30 `feature_use`
 

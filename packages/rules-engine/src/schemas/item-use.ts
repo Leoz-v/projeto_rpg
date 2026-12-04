@@ -28,7 +28,14 @@ export const ItemUsePartSchema = z.discriminatedUnion('kind', [
      * Os efeitos vão numa arma do alvo, escolhida no uso (Oil of Sharpness;
      * nota 0116): corpo a corpo, não mágica e destes tipos de dano.
      */
-    weapon: z.strictObject({ nonmagical: z.literal(true).optional(), damageTypes: z.array(DamageTypeSchema).min(1).optional() }).optional(),
+    weapon: z
+      .strictObject({
+        nonmagical: z.literal(true).optional(),
+        damageTypes: z.array(DamageTypeSchema).min(1).optional(),
+        /** Também uma arma à distância (o veneno na munição; nota 0127). */
+        ranged: z.literal(true).optional(),
+      })
+      .optional(),
   }),
   /**
    * Uma jogada de ataque de quem usa contra o alvo (nota 0117): o bônus é

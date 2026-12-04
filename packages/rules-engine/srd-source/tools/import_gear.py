@@ -270,6 +270,36 @@ for row in table:
     item["description"] = clean_description(d["lines"])
     used |= item_use.put(item, item_use.GEAR_USE, problems)
     gear.append(item)
+# --- Venenos (pp. 197-198; nota 0127) ---------------------------------------------------------------------
+# "Sample Poisons": o nome com o preço, o tipo e o texto até o próximo veneno. O uso curado fica em item_use.POISON_USE.
+POISON_HEAD = re.compile(r"(.+?) \(([\d,]+ GP)\)")
+POISON_KIND = re.compile(r"(Contact|Ingested|Inhaled|Injury) Poison")
+poison_lines = text(197, 198)
+start = poison_lines.index("Sample Poisons")
+current = None
+poisons = []
+for line in poison_lines[start + 2:]:
+    if not line or is_footer(line):
+        continue
+    head = POISON_HEAD.fullmatch(line)
+    if head:
+        current = {"name": head.group(1), "cost": head.group(2), "kind": None, "lines": []}
+        poisons.append(current)
+    elif current and current["kind"] is None and POISON_KIND.fullmatch(line):
+        current["kind"] = line
+    elif current:
+        current["lines"].append(line)
+for p in poisons:
+    if p["kind"] is None or not p["lines"]:
+        problems.append(f"veneno sem tipo ou texto: {p['name']}")
+        continue
+    item = {"id": snake(p["name"]), "name": p["name"], "kind": "gear", "weight": 0, "cost": cost(p["cost"]), "consumable": True,
+            "description": f"{p['kind']}. {join(p['lines'])}"}
+    used |= item_use.put(item, item_use.POISON_USE, problems)
+    gear.append(item)
+if len(poisons) != 14:
+    problems.append(f"venenos: {len(poisons)} (o SRD traz 14)")
+
 for name in descriptions:
     if name not in table_names and name not in GENERIC and name not in MAGIC and name != "Spell Scroll":
         problems.append(f"{name}: descrição sem linha na tabela")
@@ -357,7 +387,7 @@ if dups:
 
 ORDER = ["id", "name", "kind", "category", "focus", "ability", "weight", "cost", "perPurchase", "consumable", "use", "utilize",
          "craft", "contents", "description"]
-for k in item_use.GEAR_USE:
+for k in [*item_use.GEAR_USE, *item_use.POISON_USE]:
     if k not in used:
         problems.append(f"uso curado sem item: {k}")
 for path, items in (("tools.json", tool_items), ("gear.json", gear)):

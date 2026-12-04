@@ -710,7 +710,9 @@ export function makeAttack(
       : [];
   const riderCosts = onHitRiders.applied.flatMap((a) => riders?.costs.get(a.rider.id) ?? []);
   // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).
-  const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts];
+  // O veneno da arma é entregue uma vez (nota 0127): o ajuste que o dá sai no acerto.
+  const delivered = inspirable && result.hit ? deliveredRiders(inspirable, onHitRiders.applied.filter((a) => a.rider.consumed === true).map((a) => a.rider.id)) : [];
+  const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts, ...delivered];
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   const characterId = inspirable?.character.id;
   if (characterId === undefined) return done;
@@ -1118,6 +1120,14 @@ export function rollSaves(
   };
   const combatOps = combat && consumed.size > 0 ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter((e) => !consumed.has(e.id)) })] : [];
   return { ops: [ctx.appendChat(entry), ...ops, ...combatOps], failed, succeeded, entryId, consumed };
+}
+
+/** Tira da arma os ajustes cujos danos extras foram entregues (o veneno; nota 0127). */
+function deliveredRiders(holder: { character: SessionCharacter; instanceId: string }, riderIds: readonly string[]): PatchOp[] {
+  if (riderIds.length === 0) return [];
+  const { character, instanceId } = holder;
+  const kept = character.adjustments.filter((a) => !(a.weapon === instanceId && a.effects.some((e) => e.type === 'attack_rider' && e.consumed === true && riderIds.includes(e.id))));
+  return kept.length === character.adjustments.length ? [] : [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments'), value: kept }];
 }
 
 /** A salvaguarda de um token: a da ficha do personagem ligado ou a do bloco do monstro, com as defesas dele. */

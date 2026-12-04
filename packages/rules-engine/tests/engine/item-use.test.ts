@@ -58,7 +58,8 @@ describe('item use (note 0074)', () => {
 
   it('every usable item of the SRD is consumable, has an area (note 0102), spends charges or is used at will (note 0116), and no item shares its id with a spell (the id links the effect)', () => {
     const usable = compendium.items.filter((i) => itemUse(i, undefined) ?? (i.kind === 'magic_item' && i.variants.some((v) => itemUse(i, v.id))));
-    expect(usable).toHaveLength(35);
+    // Mais o Basic Poison e 13 dos 14 venenos de exemplo (Midnight Tears fica com o mestre; nota 0127).
+    expect(usable).toHaveLength(49);
     const atWill = ['ring_of_invisibility', 'rope_of_entanglement'];
     for (const i of usable) {
       const use = itemUse(i, undefined);

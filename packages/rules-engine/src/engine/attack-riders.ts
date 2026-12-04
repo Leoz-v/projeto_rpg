@@ -39,6 +39,8 @@ export interface AttackRider {
   note?: string | undefined;
   /** O que dá para trocar pelos dados dele, até `max` por ataque (Cunning Strike; nota 0085). */
   options?: { max: number; list: SheetRiderOption[] } | undefined;
+  /** Entregue uma vez (o veneno na arma; nota 0127): o Host tira o ajuste que o dá no acerto em que entra. */
+  consumed?: true | undefined;
   source: SourceLabel;
 }
 

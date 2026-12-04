@@ -729,7 +729,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
                   kind: 'save' as const,
                   ability: effect.onHitSave.ability,
                   dc: effect.onHitSave.dc,
-                  onSuccess: 'none' as const,
+                  onSuccess: effect.onHitSave.onSuccess,
+                  ...(effect.onHitSave.damage ? { damage: effect.onHitSave.damage } : {}),
                   conditions: effect.onHitSave.conditions,
                   endsOnDamage: false,
                   ...(effect.onHitSave.failNote !== undefined ? { failNote: effect.onHitSave.failNote } : {}),
@@ -739,6 +740,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
           : {}),
         ...(cost ? { cost: 'resource' in cost ? { kind: 'resource' as const, resourceId: cost.resource } : 'charges' in cost ? { kind: 'charges' as const, amount: cost.charges } : { kind: 'pact_slot' as const } } : {}),
         ...(effect.note !== undefined ? { note: effect.note } : {}),
+        ...(effect.consumed ? { consumed: true as const } : {}),
         source: namedSource(e),
       });
     }
@@ -945,6 +947,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
               ...(use.charges !== undefined ? { charges: use.charges } : {}),
               ...(use.maxCharges !== undefined ? { maxCharges: use.maxCharges } : {}),
               ...(use.parts.some((p) => p.kind === 'buff' && p.weapon !== undefined) ? { weapon: true as const } : {}),
+              ...(use.parts.some((p) => p.kind === 'buff' && p.weapon?.ranged === true) ? { weaponRanged: true as const } : {}),
             },
           }
         : {}),

@@ -21,8 +21,8 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   const others = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId && t.characterId !== character.id);
   const [targets, setTargets] = useState<string[]>([SELF]);
   const [option, setOption] = useState(0);
-  // A arma corpo a corpo de quem usa que recebe os efeitos (Oil of Sharpness; nota 0116); o Host confere.
-  const weapons = useOwnMeleeWeapons(character.id, use.weapon === true);
+  // A arma de quem usa que recebe os efeitos: corpo a corpo (Oil of Sharpness; nota 0116) ou qualquer uma (o veneno; nota 0127). O Host confere.
+  const weapons = useOwnWeapons(character.id, use.weapon === true, use.weaponRanged === true);
   const [weaponId, setWeaponId] = useState('');
   // As cargas à escolha (Ring of the Ram: 1 a 3; nota 0117).
   const minCharges = use.charges ?? 1;
@@ -196,18 +196,18 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
   );
 }
 
-/** As armas corpo a corpo da ficha de quem usa (nota 0116). */
-function useOwnMeleeWeapons(characterId: string, enabled: boolean): { id: string; name: string }[] {
+/** As armas da ficha de quem usa: as corpo a corpo (nota 0116) ou, com `ranged`, também as à distância (nota 0127). */
+function useOwnWeapons(characterId: string, enabled: boolean, ranged: boolean): { id: string; name: string }[] {
   const [weapons, setWeapons] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     let alive = true;
     if (!enabled) return;
     void window.vtt.characterSheet(characterId).then((result) => {
-      if (alive && result.ok) setWeapons((result.value.sheet?.attacks ?? []).filter((a) => a.kind === 'melee' && a.instanceId !== 'unarmed').map((a) => ({ id: a.instanceId, name: a.name })));
+      if (alive && result.ok) setWeapons((result.value.sheet?.attacks ?? []).filter((a) => (ranged || a.kind === 'melee') && a.instanceId !== 'unarmed').map((a) => ({ id: a.instanceId, name: a.name })));
     });
     return () => {
       alive = false;
     };
-  }, [characterId, enabled]);
+  }, [characterId, enabled, ranged]);
   return enabled ? weapons : [];
 }
