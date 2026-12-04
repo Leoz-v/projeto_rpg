@@ -202,5 +202,6 @@ pnpm build
 - **Contratos fechados:** mensagens de rede e tipos de efeito só existem se estiverem em `docs/`.
 - **Erros tratados:** no processo main, nunca deixar exceções derrubarem a sessão; erros de IPC e de rede são convertidos em respostas tipadas e serializáveis.
 - **Escopo disciplinado:** por padrão, respeitar a fase atual do Roadmap, sem abstrações especulativas de fases futuras. Se o usuário pedir algo fora da fase atual, implementar normalmente e atualizar o Roadmap (ver "Evolução do Projeto").
+- **Trabalho de interface com o Claude Code:** antes de criar, mudar ou revisar componentes, CSS, layout ou acessibilidade do renderer, carregar a skill `ui-ux-pro-max` (plugin compartilhado em `.claude/settings.json`). As recomendações dela seguem estas convenções: não trocam a stack (ex.: Tailwind ou shadcn/ui) sem a decisão do usuário.
 - **Estas restrições valem até serem mudadas:** qualquer uma pode ser revista a pedido do usuário, seguindo as regras de "Evolução do Projeto".
 - **Documentação modular:** manter especificações extensas em `docs/` para não inflar este arquivo.
