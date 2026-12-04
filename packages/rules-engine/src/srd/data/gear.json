@@ -162,6 +162,38 @@
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Quiver."
   },
   {
+    "id": "assassins_blood",
+    "name": "Assassin's Blood",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 150,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Envenenado por 24 horas",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 10,
+          "damage": [
+            {
+              "dice": "1d12",
+              "type": "poison"
+            }
+          ],
+          "onSuccess": "half",
+          "onFailConditions": [
+            "poisoned"
+          ]
+        }
+      ]
+    },
+    "description": "Ingested Poison. A creature subjected to Assassin's Blood makes a DC 10 Constitution saving throw. On a failed save, the creature takes 6 (1d12) Poison damage and has the Poisoned condition for 24 hours. On a successful save, the creature takes half as much damage only."
+  },
+  {
     "id": "backpack",
     "name": "Backpack",
     "kind": "gear",
@@ -204,6 +236,33 @@
       "coin": "gp"
     },
     "consumable": true,
+    "use": {
+      "duration": "1 minuto ou até o dano",
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "attack_rider",
+              "mode": "auto",
+              "scope": "weapon",
+              "consumed": true,
+              "id": "basic_poison",
+              "name": "Basic Poison",
+              "dice": "1d4",
+              "damageType": "poison"
+            }
+          ],
+          "weapon": {
+            "damageTypes": [
+              "piercing",
+              "slashing"
+            ],
+            "ranged": true
+          }
+        }
+      ]
+    },
     "description": "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition. A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage. Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first."
   },
   {
@@ -365,6 +424,40 @@
     "description": "A Burglar's Pack contains the following items: Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin."
   },
   {
+    "id": "burnt_othur_fumes",
+    "name": "Burnt Othur Fumes",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 500,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "targets": "many",
+      "duration": "Repete a salvaguarda no início de cada turno: 1d6 a cada falha; termina com três sucessos (o mestre conduz)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 13,
+          "damage": [
+            {
+              "dice": "3d6",
+              "type": "poison"
+            }
+          ]
+        }
+      ],
+      "area": {
+        "shape": "cube",
+        "size": 5,
+        "origin": "point"
+      }
+    },
+    "description": "Inhaled Poison. A creature subjected to Burnt Othur Fumes must succeed on a DC 13 Constitution saving throw or take 10 (3d6) Poison damage, and it must repeat the save at the start of each of its turns. On each successive failed save, the creature takes 3 (1d6) Poison damage. After three successful saves, the poison ends."
+  },
+  {
     "id": "caltrops",
     "name": "Caltrops",
     "kind": "gear",
@@ -441,6 +534,32 @@
       "coin": "gp"
     },
     "description": "While wearing a Costume, you have Advantage on any ability check you make to impersonate the person or type of person it represents."
+  },
+  {
+    "id": "crawler_mucus",
+    "name": "Crawler Mucus",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "1 minuto; repete a salvaguarda no fim de cada turno (o mestre tira)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 13,
+          "onFailConditions": [
+            "poisoned",
+            "paralyzed"
+          ]
+        }
+      ]
+    },
+    "description": "Contact Poison. A creature subjected to Crawler Mucus must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 minute. The creature also has the Paralyzed condition while Poisoned in this way. The creature repeats the save at the end of each of its turns, ending the effect on itself on a success."
   },
   {
     "id": "crossbow_bolt_case",
@@ -658,6 +777,38 @@
       }
     ],
     "description": "An Entertainer's Pack contains the following items: Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin."
+  },
+  {
+    "id": "essence_of_ether",
+    "name": "Essence of Ether",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 300,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "targets": "many",
+      "duration": "8 horas; acorda com dano ou sacudido (o mestre tira)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 15,
+          "onFailConditions": [
+            "poisoned",
+            "unconscious"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "cube",
+        "size": 5,
+        "origin": "point"
+      }
+    },
+    "description": "Inhaled Poison. A creature subjected to Essence of Ether must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 8 hours. The creature also has the Unconscious condition while Poisoned in this way. The creature wakes up if it takes damage or if another creature takes an action to shake it awake."
   },
   {
     "id": "explorers_pack",
@@ -965,6 +1116,38 @@
     "description": "A Magnifying Glass grants Advantage on any ability check made to appraise or inspect a highly detailed item. Lighting a fire with a Magnifying Glass requires light as bright as sunlight to focus, tinder to ignite, and about 5 minutes for the fire to ignite."
   },
   {
+    "id": "malice",
+    "name": "Malice",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 250,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "targets": "many",
+      "duration": "1 hora",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 15,
+          "onFailConditions": [
+            "poisoned",
+            "blinded"
+          ]
+        }
+      ],
+      "area": {
+        "shape": "cube",
+        "size": 5,
+        "origin": "point"
+      }
+    },
+    "description": "Inhaled Poison. A creature subjected to Malice must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 1 hour. The creature also has the Blinded condition while Poisoned in this way."
+  },
+  {
     "id": "manacles",
     "name": "Manacles",
     "kind": "gear",
@@ -996,6 +1179,18 @@
       "coin": "gp"
     },
     "description": "A Map or Scroll Case holds up to 10 sheets of paper or 5 sheets of parchment."
+  },
+  {
+    "id": "midnight_tears",
+    "name": "Midnight Tears",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 1500,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "description": "Ingested Poison. A creature that ingests Midnight Tears suffers no effect until the stroke of midnight. Any effect that ends the Poisoned condition neutralizes this poison. If the poison hasn't been neutralized before midnight, the creature makes a DC 17 Constitution saving throw, taking 31 (9d6) Poison damage on a failed save or half as much damage on a successful one."
   },
   {
     "id": "mirror",
@@ -1043,6 +1238,63 @@
     },
     "consumable": true,
     "description": "You can douse a creature, object, or space with Oil or use it as fuel, as detailed below.\nDousing a Creature or an Object. When you take the Attack action, you can replace one of your attacks with throwing an Oil flask. Target one creature or object within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or be covered in oil. If the target takes Fire damage before the oil dries (after 1 minute), the target takes an extra 5 Fire damage from burning oil.\nDousing a Space. You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself. If lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or ends its turn there. A creature can take this damage only once per turn.\nFuel. Oil serves as fuel for Lamps and Lanterns. Once lit, a flask of Oil burns for 6 hours in a Lamp or Lantern. That duration doesn't need to be consecutive; you can extinguish the burning Oil (as a Utilize action) and rekindle it again until it has burned for a total of 6 hours."
+  },
+  {
+    "id": "oil_of_taggit",
+    "name": "Oil of Taggit",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 400,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "24 horas; acorda com dano (o mestre tira)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 13,
+          "onFailConditions": [
+            "poisoned",
+            "unconscious"
+          ]
+        }
+      ]
+    },
+    "description": "Contact Poison. A creature subjected to Oil of Taggit must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 24 hours. The creature also has the Unconscious condition while Poisoned in this way. It wakes up if it takes damage."
+  },
+  {
+    "id": "pale_tincture",
+    "name": "Pale Tincture",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 250,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Repete a salvaguarda a cada 24 horas (1d6 na falha); sete sucessos encerram (o mestre conduz)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 16,
+          "damage": [
+            {
+              "dice": "1d6",
+              "type": "poison"
+            }
+          ],
+          "onFailConditions": [
+            "poisoned"
+          ]
+        }
+      ]
+    },
+    "description": "Ingested Poison. A creature subjected to Pale Tincture must succeed on a DC 16 Constitution saving throw or take 3 (1d6) Poison damage and have the Poisoned condition. The Poisoned creature repeats the save every 24 hours, taking 3 (1d6) Poison damage on a failed save. The damage the poison deals can't be healed by any means while the creature remains Poisoned. After seven successful saves against the poison, the creature is no longer Poisoned."
   },
   {
     "id": "paper",
@@ -1155,6 +1407,53 @@
     "description": "A Priest's Pack contains the following items: Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox."
   },
   {
+    "id": "purple_worm_poison",
+    "name": "Purple Worm Poison",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 2000,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Até o acerto ou ser lavado",
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "attack_rider",
+              "mode": "auto",
+              "scope": "weapon",
+              "consumed": true,
+              "id": "purple_worm_poison",
+              "name": "Purple Worm Poison",
+              "dice": "0",
+              "onHitSave": {
+                "ability": "con",
+                "dc": 21,
+                "damage": {
+                  "dice": "10d6",
+                  "type": "poison"
+                },
+                "onSuccess": "half"
+              }
+            }
+          ],
+          "weapon": {
+            "damageTypes": [
+              "piercing",
+              "slashing"
+            ],
+            "ranged": true
+          }
+        }
+      ]
+    },
+    "description": "Injury Poison. A creature subjected to Purple Worm Poison makes a DC 21 Constitution saving throw, taking 35 (10d6) Poison damage on a failed save or half as much damage on a successful one."
+  },
+  {
     "id": "quiver",
     "name": "Quiver",
     "kind": "gear",
@@ -1256,6 +1555,53 @@
     "description": "A Scholar's Pack contains the following items: Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox."
   },
   {
+    "id": "serpent_venom",
+    "name": "Serpent Venom",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Até o acerto ou ser lavado",
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "attack_rider",
+              "mode": "auto",
+              "scope": "weapon",
+              "consumed": true,
+              "id": "serpent_venom",
+              "name": "Serpent Venom",
+              "dice": "0",
+              "onHitSave": {
+                "ability": "con",
+                "dc": 11,
+                "damage": {
+                  "dice": "3d6",
+                  "type": "poison"
+                },
+                "onSuccess": "half"
+              }
+            }
+          ],
+          "weapon": {
+            "damageTypes": [
+              "piercing",
+              "slashing"
+            ],
+            "ranged": true
+          }
+        }
+      ]
+    },
+    "description": "Injury Poison. A creature subjected to Serpent Venom must succeed on a DC 11 Constitution saving throw, taking 10 (3d6) Poison damage on a failed save or half as much damage on a successful one."
+  },
+  {
     "id": "shovel",
     "name": "Shovel",
     "kind": "gear",
@@ -1289,6 +1635,52 @@
     "perPurchase": 20,
     "consumable": true,
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Pouch."
+  },
+  {
+    "id": "spiders_sting",
+    "name": "Spider's Sting",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Até o acerto ou ser lavado",
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "attack_rider",
+              "mode": "auto",
+              "scope": "weapon",
+              "consumed": true,
+              "id": "spiders_sting",
+              "name": "Spider's Sting",
+              "dice": "0",
+              "onHitSave": {
+                "ability": "con",
+                "dc": 13,
+                "conditions": [
+                  "poisoned"
+                ],
+                "failNote": "Por 1 hora; falhando por 5 ou mais, também Inconsciente enquanto Envenenado (acorda com dano ou sacudido)"
+              }
+            }
+          ],
+          "weapon": {
+            "damageTypes": [
+              "piercing",
+              "slashing"
+            ],
+            "ranged": true
+          }
+        }
+      ]
+    },
+    "description": "Injury Poison. A creature subjected to Spider's Sting must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 hour. If the creature fails the save by 5 or more, the creature also has the Unconscious condition while Poisoned in this way. The creature wakes up if it takes damage or if another creature takes an action to shake it awake."
   },
   {
     "id": "spyglass",
@@ -1347,6 +1739,31 @@
     "description": "A Torch burns for 1 hour, casting Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. When you take the Attack action, you can attack with the Torch, using it as a Simple Melee weapon. On a hit, the target takes 1 Fire damage."
   },
   {
+    "id": "torpor",
+    "name": "Torpor",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 600,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "4d6 horas; o deslocamento cai pela metade enquanto Envenenado (o mestre aplica)",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 15,
+          "onFailConditions": [
+            "poisoned"
+          ]
+        }
+      ]
+    },
+    "description": "Ingested Poison. A creature subjected to Torpor poison must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 4d6 hours. The creature's Speed is halved while the creature is Poisoned in this way."
+  },
+  {
     "id": "travelers_clothes",
     "name": "Traveler's Clothes",
     "kind": "gear",
@@ -1356,6 +1773,31 @@
       "coin": "gp"
     },
     "description": "Traveler's Clothes are resilient garments designed for travel in various environments."
+  },
+  {
+    "id": "truth_serum",
+    "name": "Truth Serum",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 150,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "1 hora; não consegue mentir de propósito",
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "con",
+          "dc": 11,
+          "onFailConditions": [
+            "poisoned"
+          ]
+        }
+      ]
+    },
+    "description": "Ingested Poison. A creature subjected to Truth Serum must succeed on a DC 11 Constitution saving throw or have the Poisoned condition for 1 hour. The Poisoned creature can't knowingly communicate a lie."
   },
   {
     "id": "vial",
@@ -1378,5 +1820,52 @@
       "coin": "sp"
     },
     "description": "A Waterskin holds up to 4 pints. If you don't drink sufficient water, you risk dehydration (see \"Rules Glossary\")."
+  },
+  {
+    "id": "wyvern_poison",
+    "name": "Wyvern Poison",
+    "kind": "gear",
+    "weight": 0,
+    "cost": {
+      "amount": 1200,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "use": {
+      "duration": "Até o acerto ou ser lavado",
+      "parts": [
+        {
+          "kind": "buff",
+          "effects": [
+            {
+              "type": "attack_rider",
+              "mode": "auto",
+              "scope": "weapon",
+              "consumed": true,
+              "id": "wyvern_poison",
+              "name": "Wyvern Poison",
+              "dice": "0",
+              "onHitSave": {
+                "ability": "con",
+                "dc": 14,
+                "damage": {
+                  "dice": "7d6",
+                  "type": "poison"
+                },
+                "onSuccess": "half"
+              }
+            }
+          ],
+          "weapon": {
+            "damageTypes": [
+              "piercing",
+              "slashing"
+            ],
+            "ranged": true
+          }
+        }
+      ]
+    },
+    "description": "Injury Poison. A creature subjected to Wyvern Poison makes a DC 14 Constitution saving throw, taking 24 (7d6) Poison damage on a failed save or half as much damage on a successful one."
   }
 ]

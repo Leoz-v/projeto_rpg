@@ -270,7 +270,7 @@ function requireItemWeapon(ctx: SessionContext, rule: NonNullable<Extract<ItemUs
   if (!holder || targets.length !== 1) throw violation('Escolha um personagem com a arma');
   const attack = ctx.deps.characterSheet(holder)?.attacks.find((a) => a.instanceId === weaponId);
   const entry = holder.inventory.items.find((i) => i.instanceId === weaponId);
-  if (!attack || !entry || attack.kind !== 'melee') throw violation('Escolha uma arma corpo a corpo do alvo');
+  if (!attack || !entry || (attack.kind !== 'melee' && !rule.ranged)) throw violation(rule.ranged ? 'Escolha uma arma do alvo' : 'Escolha uma arma corpo a corpo do alvo');
   if (rule.nonmagical && entry.itemId !== attack.itemId) throw violation('A arma já é mágica');
   if (rule.damageTypes && !rule.damageTypes.includes(attack.damage.type)) throw violation('O tipo de dano da arma não serve');
 }
