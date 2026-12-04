@@ -172,3 +172,4 @@ export { blockResistances, parseSpellBlockId, resolveCreature, scaled, spellBloc
 export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDamage, splitHalves, splitTriggered } from './monster-summons';
 export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProblem, type SheetForm, shapeShiftOf, shiftedCreature, shiftedVariant, WILD_SHAPE, wildShapeTempHp } from './forms';
 export { timesDice, trapEffect, trapLevels } from './traps';
+export { encounterBudget, type EncounterDifficulty, encounterDifficulty } from './encounters';

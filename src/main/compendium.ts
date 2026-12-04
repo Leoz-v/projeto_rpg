@@ -18,7 +18,7 @@ export function searchMonsters(creatures: readonly Creature[], query: string, li
     .filter(({ name }) => name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.c.name.localeCompare(b.c.name, 'en'))
     .slice(0, limit)
-    .map(({ c }) => ({ id: c.id, name: c.name, size: c.size[0] ?? 'medium', cr: c.cr }));
+    .map(({ c }) => ({ id: c.id, name: c.name, size: c.size[0] ?? 'medium', cr: c.cr, xp: c.xp, ...(c.lairXp !== undefined ? { lairXp: c.lairXp } : {}) }));
 }
 
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'very_rare', 'legendary', 'artifact'];
