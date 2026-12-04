@@ -27,3 +27,11 @@ and layout structure in src/renderer/src/styles/tidy5e/ and
 src/renderer/src/components/tidy-sheet/ are adapted from Tidy 5e Sheets
 (https://github.com/kgar/foundry-vtt-tidy-5e-sheets), licensed under the
 MIT License.
+
+Visual Active Effects
+---------------------
+The active effects HUD styling and layout in
+src/renderer/src/styles/visual-active-effects.css and
+src/renderer/src/components/ActiveEffectsHud.tsx are adapted from
+Visual Active Effects (https://git.gay/Zhell/visual-active-effects),
+Copyright (c) 2026 Zhell (zhell9201), licensed under the MIT License.

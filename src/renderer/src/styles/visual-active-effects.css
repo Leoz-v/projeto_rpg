@@ -1,0 +1,234 @@
+/*
+ * Adapted from Visual Active Effects (https://git.gay/Zhell/visual-active-effects)
+ * Copyright (c) 2026 Zhell (zhell9201) — MIT License
+ */
+
+:root {
+  --vae-icon-size: 44px;
+  --vae-max-width: 280px;
+  --vae-border-color-temporary: rgba(158, 192, 255, 0.8);
+  --vae-border-color-passive: rgba(255, 242, 167, 0.72);
+  --vae-dropshadow: drop-shadow(2px 3px 5px rgba(0, 0, 0, 0.6));
+  --vae-backdrop-color: rgba(31, 34, 42, 0.96);
+  --vae-tile-bg: rgba(20, 23, 30, 0.88);
+  --vae-name-color: #ffffff;
+  --vae-name-border: 1px dashed rgba(150, 158, 175, 0.45);
+  --vae-tag-border: 1px solid rgba(210, 216, 228, 0.65);
+  --vae-tag-color-duration: rgba(88, 118, 220, 0.55);
+  --vae-tag-color-passive: rgba(180, 152, 72, 0.42);
+  --vae-tag-color-source: rgba(154, 88, 198, 0.48);
+}
+
+.vae-panel {
+  position: absolute;
+  top: 3.75rem;
+  right: 0.75rem;
+  z-index: 12;
+  max-height: calc(100% - 4.75rem);
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  filter: var(--vae-dropshadow);
+  pointer-events: none;
+}
+
+.vae-panel > * {
+  pointer-events: auto;
+}
+
+.vae-item {
+  position: relative;
+}
+
+.vae-icon-btn {
+  position: relative;
+  width: var(--vae-icon-size);
+  height: var(--vae-icon-size);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--vae-tile-bg);
+  box-shadow: 0 0 0 1px rgba(192, 198, 210, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.vae-icon-btn.temporary {
+  box-shadow: 0 0 0 1.5px var(--vae-border-color-temporary);
+}
+
+.vae-icon-btn.passive {
+  box-shadow: 0 0 0 1.5px var(--vae-border-color-passive);
+}
+
+.vae-icon-btn:hover,
+.vae-icon-btn:focus-visible {
+  transform: scale(1.06);
+  outline: none;
+}
+
+.vae-icon-btn.pinned {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 10px rgba(158, 192, 255, 0.55);
+}
+
+.vae-badge {
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 4px #000000, 0 1px 2px #000000;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vae-divider {
+  width: var(--vae-icon-size);
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid rgba(200, 206, 218, 0.55);
+}
+
+/* Flyout tooltip card opening to the left of the icon column */
+.vae-tooltip {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 10px);
+  width: var(--vae-max-width);
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--vae-backdrop-color);
+  color: #e6eaf2;
+  border-radius: 4px;
+  border-left: 8px solid var(--vae-border-color-temporary);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  z-index: 20;
+}
+
+.vae-tooltip.temporary {
+  border-left-color: var(--vae-border-color-temporary);
+}
+
+.vae-tooltip.passive {
+  border-left-color: var(--vae-border-color-passive);
+}
+
+.vae-tooltip-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: var(--vae-name-border);
+}
+
+.vae-tooltip-header:last-child {
+  border-bottom: none;
+}
+
+.vae-tooltip-name {
+  margin: 0;
+  color: var(--vae-name-color);
+  text-align: center;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vae-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.vae-tag {
+  position: relative;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #f0f3f8;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vae-tag::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 2px;
+  border: var(--vae-tag-border);
+  pointer-events: none;
+}
+
+.vae-tag.temporary {
+  background-color: var(--vae-tag-color-duration);
+}
+
+.vae-tag.passive {
+  background-color: var(--vae-tag-color-passive);
+}
+
+.vae-tag.source {
+  background-color: var(--vae-tag-color-source);
+}
+
+.vae-tooltip-body {
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #d6dce8;
+}
+
+.vae-tooltip-body p {
+  margin: 0;
+}
+
+.vae-buttons {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px 8px;
+  border-top: var(--vae-name-border);
+}
+
+.vae-action-btn {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  background: rgba(110, 118, 136, 0.38);
+  color: #f2f5fa;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.vae-action-btn:hover:not(:disabled) {
+  background: rgba(196, 72, 72, 0.55);
+  border-color: rgba(255, 160, 160, 0.55);
+}
+
+.vae-action-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.vae-error {
+  margin: 0 8px 8px;
+  font-size: 0.76rem;
+  color: #ff9c9c;
+}

@@ -43,6 +43,7 @@ import {
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
 import { sendIntent } from '../store/table';
+import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { MapViewerMode } from './MapView';
@@ -899,6 +900,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           }}
         />
       )}
+      <ActiveEffectsHud view={view} selectedIds={selectedIds} />
       {loading && <p className="map-empty hint">Carregando mapa 3D…</p>}
       {error && (
         <p className="map-error error" role="alert">

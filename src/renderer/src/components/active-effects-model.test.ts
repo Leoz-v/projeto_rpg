@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import type { TableView } from '../../../shared/ipc';
+import { NO_CONDITIONS, type SessionCharacter, type Token } from '../../../shared/protocol';
+import { makeToken } from '../../../shared/protocol/test-fixtures';
+import { buildActiveEffects, resolveActiveEffectsToken } from './active-effects-model';
+
+const MAP_ID = '00000000-0000-4000-8000-000000000010';
+const OTHER_MAP_ID = '00000000-0000-4000-8000-000000000011';
+const GM_ID = '00000000-0000-4000-8000-000000000100';
+const PLAYER_ID = '00000000-0000-4000-8000-000000000101';
+const OTHER_PLAYER_ID = '00000000-0000-4000-8000-000000000102';
+const CHAR_ID = '00000000-0000-4000-8000-000000000200';
+const HERO_TOKEN_ID = '00000000-0000-4000-8000-000000000001';
+const GOBLIN_TOKEN_ID = '00000000-0000-4000-8000-000000000002';
+
+function makeCharacter(overrides: Partial<SessionCharacter> = {}): SessionCharacter {
+  return {
+    id: CHAR_ID,
+    name: 'Thorin',
+    ownerId: PLAYER_ID,
+    choices: [],
+    inventory: [],
+    adjustments: [],
+    hp: { current: 24, temp: 0 },
+    deathSaves: { successes: 0, failures: 0 },
+    hitDiceSpent: {},
+    spellSlotsSpent: {},
+    resourcesSpent: {},
+    conditions: NO_CONDITIONS,
+    concentration: null,
+    inspiration: null,
+    heroicInspiration: false,
+    portrait: null,
+    ...overrides,
+  } as SessionCharacter;
+}
+
+function makeView({
+  role = 'gm',
+  playerId = role === 'gm' ? GM_ID : PLAYER_ID,
+  tokens = [],
+  characters = [],
+  combat = null,
+}: {
+  role?: 'gm' | 'player';
+  playerId?: string;
+  tokens?: Token[];
+  characters?: SessionCharacter[];
+  combat?: TableView['state']['combat'];
+} = {}): TableView {
+  return {
+    info: {
+      mode: role === 'gm' ? 'host' : 'client',
+      role,
+      playerId,
+      campaignName: 'Teste',
+    },
+    chatFrom: 0,
+    state: {
+      campaign: { id: '00000000-0000-4000-8000-000000000000', name: 'Teste', createdAt: '2026-01-01T00:00:00Z' },
+      players: {},
+      maps: {},
+      activeMapId: MAP_ID,
+      tokens: Object.fromEntries(tokens.map((t) => [t.id, t])),
+      characters: Object.fromEntries(characters.map((c) => [c.id, c])),
+      combat,
+      chat: [],
+      proposals: {},
+      pendingSaves: {},
+      pendingAttacks: {},
+      pendingInspirations: {},
+      pendingZeroHp: {},
+      templates: {},
+      homebrew: { species: [], backgrounds: [], classes: [], subclasses: [], feats: [], spells: [], items: [], monsters: [] },
+    },
+  } as unknown as TableView;
+}
+
+describe('resolveActiveEffectsToken', () => {
+  it('returns the last selected token on the active map', () => {
+    const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, name: 'Thorin' });
+    const goblin = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, name: 'Goblin' });
+    const offMap = makeToken({ id: '00000000-0000-4000-8000-000000000003', mapId: OTHER_MAP_ID, name: 'Longe' });
+    const view = makeView({ tokens: [hero, goblin, offMap] });
+
+    expect(resolveActiveEffectsToken(view, [HERO_TOKEN_ID, GOBLIN_TOKEN_ID])?.id).toBe(GOBLIN_TOKEN_ID);
+    expect(resolveActiveEffectsToken(view, [HERO_TOKEN_ID, offMap.id])?.id).toBe(HERO_TOKEN_ID);
+  });
+
+  it('falls back to the player character token when nothing is selected, but returns null for GM', () => {
+    const char = makeCharacter();
+    const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, name: 'Thorin', characterId: CHAR_ID, ownerIds: [PLAYER_ID] });
+    const goblin = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, name: 'Goblin' });
+
+    const playerView = makeView({ role: 'player', playerId: PLAYER_ID, tokens: [goblin, hero], characters: [char] });
+    expect(resolveActiveEffectsToken(playerView, [])?.id).toBe(HERO_TOKEN_ID);
+
+    const gmView = makeView({ role: 'gm', tokens: [goblin, hero], characters: [char] });
+    expect(resolveActiveEffectsToken(gmView, [])).toBeNull();
+  });
+});
+
+describe('buildActiveEffects', () => {
+  it('groups temporary and passive effects across all sources for a character token', () => {
+    const char = makeCharacter({
+      concentration: { spellId: 'bless', name: 'Bless' },
+      conditions: {
+        active: [
+          { condition: 'poisoned', until: { at: 'turn_end', tokenId: GOBLIN_TOKEN_ID, round: 3 } },
+          { condition: 'prone' },
+        ],
+        exhaustion: 2,
+      },
+      adjustments: [
+        {
+          id: 'adj-spell',
+          name: 'Mage Armor',
+          spell: { characterId: CHAR_ID, spellId: 'mage_armor' },
+          effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }],
+        },
+        {
+          id: 'adj-gm',
+          name: 'Bênção do Templo',
+          effects: [{ type: 'resistance', damageType: 'fire' }],
+        },
+      ],
+    });
+    const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, name: 'Thorin', characterId: CHAR_ID, ownerIds: [PLAYER_ID] });
+    const goblin = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, name: 'Goblin' });
+    const combat: TableView['state']['combat'] = {
+      round: 2,
+      turn: 0,
+      combatants: [
+        { tokenId: HERO_TOKEN_ID, initiative: 15, modifier: 2 },
+        { tokenId: GOBLIN_TOKEN_ID, initiative: 12, modifier: 1 },
+      ],
+      effects: [
+        { id: 'timed-1', kind: 'vex', sourceTokenId: GOBLIN_TOKEN_ID, targetTokenId: HERO_TOKEN_ID, until: { at: 'turn_end', tokenId: GOBLIN_TOKEN_ID, round: 2 } },
+        { id: 'timed-2', kind: 'resistance', damageType: 'cold', sourceTokenId: HERO_TOKEN_ID, targetTokenId: HERO_TOKEN_ID, until: { at: 'turn_start', tokenId: HERO_TOKEN_ID, round: 3 } },
+      ],
+    };
+
+    const playerView = makeView({ role: 'player', playerId: PLAYER_ID, tokens: [hero, goblin], characters: [char], combat });
+    const grouped = buildActiveEffects(playerView, hero);
+
+    expect(grouped.temporary.map((e) => e.name)).toEqual(['Bless', 'Envenenado', 'Vex', 'Resistência a Frio', 'Mage Armor']);
+    expect(grouped.passive.map((e) => e.name)).toEqual(['Caído', 'Exaustão 2', 'Bênção do Templo']);
+
+    // Exhaustion carries level badge and D&D 2024 penalty summary
+    const exhaustion = grouped.passive.find((e) => e.id === 'exhaustion');
+    expect(exhaustion?.badge).toEqual({ kind: 'level', text: '2' });
+    expect(exhaustion?.description).toContain('−4');
+    expect(exhaustion?.description).toContain('−10 ft');
+
+    // Player can end their own spell adjustment, but cannot remove a plain GM adjustment
+    const spellAdj = grouped.temporary.find((e) => e.id === 'adjustment:adj-spell');
+    const gmAdj = grouped.passive.find((e) => e.id === 'adjustment:adj-gm');
+    expect(spellAdj?.action?.intent).toEqual({ kind: 'adjustment.remove', data: { characterId: CHAR_ID, adjustmentId: 'adj-spell' } });
+    expect(gmAdj?.action).toBeUndefined();
+
+    // GM can remove the GM adjustment
+    const gmView = makeView({ role: 'gm', tokens: [hero, goblin], characters: [char], combat });
+    const gmGrouped = buildActiveEffects(gmView, hero);
+    expect(gmGrouped.passive.find((e) => e.id === 'adjustment:adj-gm')?.action?.intent).toEqual({
+      kind: 'adjustment.remove',
+      data: { characterId: CHAR_ID, adjustmentId: 'adj-gm' },
+    });
+  });
+
+  it('handles monster token concentration and spell effects with tokenId intents and permission gating', () => {
+    const goblin = makeToken({
+      id: GOBLIN_TOKEN_ID,
+      mapId: MAP_ID,
+      name: 'Goblin Xamã',
+      concentration: { spellId: 'bane', name: 'Bane' },
+      spellEffects: [
+        {
+          id: 'eff-1',
+          name: 'Faerie Fire',
+          effects: [{ type: 'disadvantage', target: 'skill.stealth' }],
+        },
+      ],
+    });
+
+    const gmView = makeView({ role: 'gm', tokens: [goblin] });
+    const gmGrouped = buildActiveEffects(gmView, goblin);
+    expect(gmGrouped.temporary).toHaveLength(2);
+    expect(gmGrouped.temporary[0]?.action?.intent).toEqual({ kind: 'concentration.end', data: { tokenId: GOBLIN_TOKEN_ID } });
+    expect(gmGrouped.temporary[1]?.action?.intent).toEqual({ kind: 'token.effect_remove', data: { tokenId: GOBLIN_TOKEN_ID, effectId: 'eff-1' } });
+
+    const bystanderView = makeView({ role: 'player', playerId: OTHER_PLAYER_ID, tokens: [goblin] });
+    const bystanderGrouped = buildActiveEffects(bystanderView, goblin);
+    expect(bystanderGrouped.temporary).toHaveLength(2);
+    expect(bystanderGrouped.temporary.every((e) => e.action === undefined)).toBe(true);
+  });
+});
