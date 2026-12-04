@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultMapFog, defaultMapLighting, type GameMap } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
 import { MASK_BRIGHT } from './fog-render';
-import { composeSmooth2dVisionAndLight, type VisionMaskBuffer } from './lighting-2d';
+import { composeSmooth2dVisionAndLight, LIGHT_TINT_LAYER_ALPHA, type VisionMaskBuffer } from './lighting-2d';
 
 const MAP_ID = '00000000-0000-4000-8000-000000000001';
 const PLAYER_ID = '00000000-0000-4000-8000-000000000010';
@@ -11,7 +11,12 @@ const PLAYER_ID = '00000000-0000-4000-8000-000000000010';
 function stubTintCanvas(): HTMLCanvasElement {
   const noop = (): void => undefined;
   const ctx = new Proxy(
-    { createRadialGradient: () => ({ addColorStop: noop }) },
+    {
+      createRadialGradient: () => ({ addColorStop: noop }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4),
+      }),
+    },
     { get: (target, key) => (key in target ? target[key as keyof typeof target] : noop), set: () => true },
   );
   return { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
@@ -58,5 +63,63 @@ describe('composeSmooth2dVisionAndLight', () => {
 
     composeSmooth2dVisionAndLight(mask, stubTintCanvas(), map, [hero], { role: 'player', playerId: PLAYER_ID });
     expect(pixel(mask, 0, 0)).toEqual([...MASK_BRIGHT]);
+  });
+
+  it('paints light tints non-additively with subtle stops and a hard layer opacity cap', () => {
+    const ops: string[] = [];
+    const stops: Array<[number, string]> = [];
+    const noop = (): void => undefined;
+    const tintCtx = new Proxy(
+      {
+        createRadialGradient: () => ({
+          addColorStop: (offset: number, color: string) => {
+            stops.push([offset, color]);
+          },
+        }),
+      },
+      {
+        get: (target, key) => (key in target ? target[key as keyof typeof target] : noop),
+        set: (_target, key, value) => {
+          if (key === 'globalCompositeOperation') ops.push(String(value));
+          return true;
+        },
+      },
+    );
+    const tintCanvas = { width: 0, height: 0, getContext: () => tintCtx } as unknown as HTMLCanvasElement;
+
+    const map: GameMap = {
+      ...dayMap(),
+      lights: [
+        {
+          id: '00000000-0000-4000-8000-000000000099',
+          name: 'Tocha',
+          kind: 'light',
+          enabled: true,
+          brightFeet: 20,
+          dimFeet: 20,
+          darknessFeet: 0,
+          spellLevel: null,
+          angleDeg: 360,
+          directionDeg: 0,
+          color: '#ff9442',
+          flicker: true,
+          layer: 'surface',
+          elevationFeet: 5,
+          ownerId: PLAYER_ID,
+          attach: { kind: 'point', x: 2, y: 1.5 },
+        },
+      ],
+    };
+    const mask: VisionMaskBuffer = { width: 0, height: 0, data: new Uint8ClampedArray(0) };
+    composeSmooth2dVisionAndLight(mask, tintCanvas, map, [], { role: 'gm', playerId: 'gm' });
+
+    expect(ops).toContain('source-over');
+    expect(ops).not.toContain('screen');
+    expect(ops).not.toContain('lighter');
+    expect(LIGHT_TINT_LAYER_ALPHA).toBeGreaterThan(0);
+    expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.15);
+    expect(stops.length).toBeGreaterThanOrEqual(4);
+    const maxStopAlpha = Math.max(...stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255));
+    expect(maxStopAlpha * LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.05);
   });
 });
