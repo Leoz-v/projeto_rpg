@@ -1,0 +1,284 @@
+import type { TableView } from '../../../shared/ipc';
+import type { CreatureTarget, Intent, TableCondition, TimedEffect, Token } from '../../../shared/protocol';
+import { combatantOptions, tokenConditions } from '../canvas/conditions';
+import { untilLabel } from './Conditions';
+import { describeEffect } from './effect-forms';
+import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from './sheet-labels';
+
+/**
+ * Modelo de dados do painel de efeitos ativos (adaptado de Visual Active Effects).
+ * Unifica concentração, condições, exaustão, efeitos temporários de combate,
+ * magias em tokens e ajustes de ficha em uma única lista categorizada.
+ */
+
+export type VisualEffectCategory = 'temporary' | 'passive';
+
+export type VisualEffectIconId =
+  | TableCondition
+  | 'exhaustion'
+  | 'concentration'
+  | 'spell'
+  | 'feature'
+  | 'adjustment'
+  | 'timed'
+  | 'resistance';
+
+export interface VisualEffectAction {
+  label: string;
+  confirm?: string;
+  intent: Intent;
+}
+
+export interface VisualEffectEntry {
+  id: string;
+  name: string;
+  category: VisualEffectCategory;
+  icon: VisualEffectIconId;
+  tint: string;
+  badge?: { kind: 'clock' } | { kind: 'level'; text: string };
+  durationLabel?: string;
+  sourceLabel?: string;
+  description?: string;
+  action?: VisualEffectAction;
+}
+
+export interface GroupedActiveEffects {
+  temporary: VisualEffectEntry[];
+  passive: VisualEffectEntry[];
+}
+
+const CONDITION_TINT: Record<TableCondition, string> = {
+  blinded: '#a8b3c7',
+  charmed: '#f08db8',
+  deafened: '#b5a8c9',
+  frightened: '#c98cf2',
+  grappled: '#d9a468',
+  incapacitated: '#e08585',
+  invisible: '#8fd6f7',
+  paralyzed: '#f5d061',
+  petrified: '#a3a8ad',
+  poisoned: '#7ed97e',
+  prone: '#d9b17e',
+  restrained: '#d99a6c',
+  stunned: '#f5dc6e',
+  unconscious: '#e06c75',
+};
+
+const TIMED_DESCRIPTION: Record<TimedEffect['kind'], string> = {
+  sap: 'Desvantagem na próxima jogada de ataque.',
+  vex: 'O atacante tem Vantagem na próxima jogada de ataque contra este alvo.',
+  slow: 'Deslocamento reduzido em 10 ft.',
+  stunning: 'Deslocamento reduzido pela metade e o próximo ataque contra o alvo tem Vantagem.',
+  resistance: 'Resistência temporária ao tipo de dano indicado.',
+  studied: 'O atacante tem Vantagem na próxima jogada de ataque contra este alvo.',
+  steady: 'Vantagem na próxima jogada de ataque neste turno.',
+  hamstring: 'Deslocamento reduzido em 15 ft.',
+  staggering: 'Desvantagem na próxima salvaguarda.',
+  sundering: 'Próximo ataque contra este alvo recebe bônus de dano.',
+  defended: 'Ataques subsequentes da fonte têm penalidade até o fim do turno.',
+};
+
+/**
+ * Escolhe o token cujos efeitos serão exibidos no HUD:
+ * 1. O último token selecionado no mapa ativo;
+ * 2. Sem seleção, para jogadores, o próprio token de personagem no mapa ativo.
+ */
+export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly string[]): Token | null {
+  const { state, info } = view;
+  const activeMapId = state.activeMapId;
+  if (activeMapId === null) return null;
+
+  for (let i = selectedIds.length - 1; i >= 0; i--) {
+    const id = selectedIds[i];
+    if (id === undefined) continue;
+    const token = state.tokens[id];
+    if (token && token.mapId === activeMapId) return token;
+  }
+
+  if (info.role === 'player') {
+    for (const token of Object.values(state.tokens)) {
+      if (token.mapId !== activeMapId) continue;
+      if (token.characterId !== null && state.characters[token.characterId]?.ownerId === info.playerId) {
+        return token;
+      }
+    }
+    for (const token of Object.values(state.tokens)) {
+      if (token.mapId !== activeMapId) continue;
+      if (token.ownerIds.includes(info.playerId)) return token;
+    }
+  }
+
+  return null;
+}
+
+/** Constrói a lista agrupada de efeitos ativos (temporários e passivos) para o token. */
+export function buildActiveEffects(view: TableView, token: Token): GroupedActiveEffects {
+  const { state, info } = view;
+  const isGm = info.role === 'gm';
+  const character = token.characterId !== null ? state.characters[token.characterId] : undefined;
+  const canControl = isGm || token.ownerIds.includes(info.playerId) || character?.ownerId === info.playerId;
+  const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
+
+  const names = new Map<string, string>(combatantOptions(state).map((c) => [c.tokenId, c.name]));
+  for (const t of Object.values(state.tokens)) {
+    if (!names.has(t.id)) names.set(t.id, t.name);
+  }
+
+  const temporary: VisualEffectEntry[] = [];
+  const passive: VisualEffectEntry[] = [];
+
+  // 1. Concentração (personagem ou monstro)
+  const concentration = character ? character.concentration : token.concentration;
+  if (concentration !== null) {
+    const endIntent: Intent = character
+      ? { kind: 'concentration.end', data: { characterId: character.id } }
+      : { kind: 'concentration.end', data: { tokenId: token.id } };
+    temporary.push({
+      id: `concentration:${concentration.spellId}`,
+      name: concentration.name,
+      category: 'temporary',
+      icon: 'concentration',
+      tint: '#7ec8ff',
+      badge: { kind: 'clock' },
+      durationLabel: 'Concentração',
+      sourceLabel: 'Magia',
+      description: 'Mantida por Concentração. Sofrendo dano, exige salvaguarda de Constituição.',
+      ...(canControl
+        ? {
+            action: {
+              label: 'Encerrar concentração',
+              intent: endIntent,
+            },
+          }
+        : {}),
+    });
+  }
+
+  // 2. Condições e Exaustão
+  const conditions = tokenConditions(token, state.characters);
+  for (const { condition, until } of conditions.active) {
+    const isTemp = until !== undefined;
+    const entry: VisualEffectEntry = {
+      id: `condition:${condition}`,
+      name: CONDITION_LABEL[condition],
+      category: isTemp ? 'temporary' : 'passive',
+      icon: condition,
+      tint: CONDITION_TINT[condition],
+      sourceLabel: 'Condição',
+      ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: untilLabel(until, names) } : {}),
+      ...(canControl
+        ? {
+            action: {
+              label: 'Remover condição',
+              intent: { kind: 'condition.remove', data: { target, condition } },
+            },
+          }
+        : {}),
+    };
+    if (isTemp) temporary.push(entry);
+    else passive.push(entry);
+  }
+
+  if (conditions.exhaustion > 0) {
+    const level = conditions.exhaustion;
+    passive.push({
+      id: 'exhaustion',
+      name: `${CONDITION_LABEL.exhaustion} ${level}`,
+      category: 'passive',
+      icon: 'exhaustion',
+      tint: '#e89b6c',
+      badge: { kind: 'level', text: String(level) },
+      sourceLabel: 'Condição',
+      description: `−${level * 2} em testes d20 · −${level * 5} ft de deslocamento.`,
+      ...(canControl
+        ? {
+            action: {
+              label: level === 1 ? 'Remover exaustão' : `Reduzir para ${level - 1}`,
+              intent: { kind: 'exhaustion.set', data: { target, level: level - 1 } },
+            },
+          }
+        : {}),
+    });
+  }
+
+  // 3. Efeitos temporários do combate (Sap, Vex, Slow, Resistance, etc.)
+  const timedEffects = (state.combat?.effects ?? []).filter((e) => e.targetTokenId === token.id);
+  for (const effect of timedEffects) {
+    const sourceName = names.get(effect.sourceTokenId);
+    const name =
+      effect.kind === 'resistance'
+        ? `Resistência a ${effect.damageType ? DAMAGE_LABEL[effect.damageType] : 'dano'}`
+        : TIMED_LABEL[effect.kind];
+    temporary.push({
+      id: `timed:${effect.id}`,
+      name,
+      category: 'temporary',
+      icon: effect.kind === 'resistance' ? 'resistance' : 'timed',
+      tint: effect.kind === 'resistance' || effect.kind === 'defended' || effect.kind === 'steady' ? '#7dd8b8' : '#f2a27c',
+      badge: { kind: 'clock' },
+      durationLabel: untilLabel(effect.until, names),
+      ...(sourceName ? { sourceLabel: sourceName } : {}),
+      description: TIMED_DESCRIPTION[effect.kind],
+    });
+  }
+
+  // 4. Efeitos de magia em tokens de monstros
+  if (token.characterId === null) {
+    for (const spellEffect of token.spellEffects) {
+      const desc = spellEffect.effects.map(describeEffect).join(' · ');
+      temporary.push({
+        id: `token-effect:${spellEffect.id}`,
+        name: spellEffect.name,
+        category: 'temporary',
+        icon: 'spell',
+        tint: '#9ec0ff',
+        badge: { kind: 'clock' },
+        durationLabel: 'Efeito de magia',
+        sourceLabel: 'Magia',
+        ...(desc ? { description: desc } : {}),
+        ...(canControl
+          ? {
+              action: {
+                label: 'Encerrar efeito',
+                intent: { kind: 'token.effect_remove', data: { tokenId: token.id, effectId: spellEffect.id } },
+              },
+            }
+          : {}),
+      });
+    }
+  }
+
+  // 5. Ajustes do mestre, magias e características em personagens
+  if (character) {
+    for (const adj of character.adjustments) {
+      const isSpell = adj.spell !== undefined;
+      const isFeature = adj.feature !== undefined;
+      const isTemp = isSpell || isFeature;
+      const canRemove = isGm || (isTemp && canControl);
+      const desc = adj.effects.map(describeEffect).join(' · ');
+      const entry: VisualEffectEntry = {
+        id: `adjustment:${adj.id}`,
+        name: adj.name,
+        category: isTemp ? 'temporary' : 'passive',
+        icon: isSpell ? 'spell' : isFeature ? 'feature' : 'adjustment',
+        tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
+        ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
+        sourceLabel: isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        ...(desc ? { description: desc } : {}),
+        ...(canRemove
+          ? {
+              action: {
+                label: isTemp ? 'Encerrar efeito' : 'Remover ajuste',
+                confirm: isTemp ? `Encerrar o efeito "${adj.name}"?` : `Remover o ajuste "${adj.name}"?`,
+                intent: { kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: adj.id } },
+              },
+            }
+          : {}),
+      };
+      if (isTemp) temporary.push(entry);
+      else passive.push(entry);
+    }
+  }
+
+  return { temporary, passive };
+}

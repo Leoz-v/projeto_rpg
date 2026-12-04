@@ -12,6 +12,7 @@ import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
 import { cancelAreaPlacement, startAreaPlacement, useAreaPlacement } from '../store/area-placement';
 import type { Area } from 'rules-engine/schemas';
+import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import type { WallTool } from './lighting-hud-helpers';
@@ -550,6 +551,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, fog
               }}
             />
           )}
+          <ActiveEffectsHud view={view} selectedIds={selectedIds} />
         </>
       )}
       {!map && <p className="map-empty hint">{isGm ? 'Crie um mapa no painel ao lado para começar.' : 'O mestre ainda não mostrou um mapa.'}</p>}
