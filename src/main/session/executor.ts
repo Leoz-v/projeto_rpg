@@ -20,7 +20,7 @@ import { changeMonsterUse, restMonster, setMonsterLair } from './monsters';
 import { dismissSummon, endedSummons, placeSummons } from './summons';
 import { regrowLimbs, severLimbs, splitMonster } from './monster-summons';
 import { endedForms, endForm, startForm } from './forms';
-import { createMap, createToken, moveToken, removeToken, roll, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
+import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
@@ -74,7 +74,7 @@ export class HostSession extends SessionContext {
       characters: restored?.characters ?? {},
       proposals: {},
       pendingSaves: {},
-      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {},
+      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
       combat: restored?.combat ?? null,
       rest: restored?.rest ?? null,
     };
@@ -193,6 +193,8 @@ export class HostSession extends SessionContext {
         return moveToken(this, playerId, role, intent.data);
       case 'token.update':
         return updateToken(this, playerId, role, intent.data);
+      case 'token.target':
+        return setPlayerTargets(this, playerId, role, intent.data);
       case 'map.create':
         this.requireGm(role);
         return createMap(this, intent.data);

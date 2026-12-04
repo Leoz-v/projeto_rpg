@@ -1,7 +1,7 @@
 // O PixiJS gera código de shader com `new Function`, que a CSP da tela bloqueia; este módulo troca por versões prontas.
 import 'pixi.js/unsafe-eval';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
-import { areaCells, type AreaTemplate as AreaShape, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
+import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
 import type { Footprint, GridCell } from 'rules-engine/space';
 import type { VisionProfile } from 'rules-engine/vision';
@@ -42,6 +42,16 @@ import {
   type RulerOptions,
   worldToGridCell,
 } from './ruler';
+import {
+  computePipOrigin,
+  DEFAULT_TARGETING_SETTINGS,
+  drawTargetReticle,
+  resolveReticleColor,
+  shouldTargetOnLeftClick,
+  type TargetingSettings,
+  targetingVisualSignature,
+  type TargetPipEntry,
+} from './targeting';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { VisionLightingFilter } from './vision-filter';
 
@@ -92,6 +102,12 @@ export interface Scene {
   bakedPropLights?: readonly ExtractedPropLight[];
   /** Gabaritos de área no mapa (nota 0099), já posicionados. */
   templates?: readonly AreaShape[];
+  /** Gabaritos com seus alvos para mira rápida via `Alt+Clique` na área (nota 0122). */
+  templateTargets?: readonly { shape: AreaShape; targetTokenIds: readonly string[] }[];
+  /** Preferências locais de mira (modo, estilo de retículo, indicadores). */
+  targeting?: TargetingSettings;
+  /** Outros jogadores que miram cada token (para bolinhas/retratos de indicador). */
+  otherTargets?: Readonly<Record<string, readonly TargetPipEntry[]>>;
 }
 
 /** Posicionar uma área (nota 0099): a prévia segue o ponteiro e o clique confirma o ponto. */
@@ -114,6 +130,8 @@ export interface MapStageEvents {
   onOpenHud: (tokenId: string, screenPos: Point) => void;
   onCloseHud: () => void;
   onToggleTarget: (tokenId: string) => void;
+  onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
+  onTargetTemplate?: (tokenIds: string[], shiftKey: boolean) => void;
   onFogPaint: (mapId: string, mode: FogMode, cells: FogCell[]) => void;
   onFogRect: (mapId: string, mode: FogMode, from: FogCell, to: FogCell) => void;
   onDoorToggle?: (mapId: string, wallId: string) => void;
@@ -153,6 +171,21 @@ const TEMP_HP_COLOR = 0x6fb6ff;
 const DRAG_THRESHOLD_PX = 5;
 const DOUBLE_CLICK_MS = 350;
 
+/** Ponto central aproximado de um gabarito de área (em quadrados), para desempatar cliques em áreas sobrepostas. */
+function templateAnchor(shape: AreaShape): GridPoint {
+  switch (shape.shape) {
+    case 'circle':
+      return shape.center;
+    case 'cone':
+    case 'line':
+      return shape.origin;
+    case 'square':
+      return { x: shape.corner.x + shape.size / 10, y: shape.corner.y + shape.size / 10 };
+    case 'emanation':
+      return { x: shape.around.x + 0.5, y: shape.around.y + 0.5 };
+  }
+}
+
 /** Barra de PV sob o token: fundo, PV atuais na cor do estado e os temporários em azul por cima. */
 function drawHealthBar(bar: Graphics, side: number, health: Health | null): void {
   bar.clear();
@@ -174,8 +207,16 @@ interface TokenView {
   ring: Graphics;
   /** Anel do combatente da vez, como o de seleção. */
   turn: Graphics;
-  /** Retículo de alvo (duplo clique direito). */
+  /** Retículo de alvo do jogador local. */
   targetRing: Graphics;
+  /** Imagem personalizada de alvo (quando `indicatorStyle === 'custom-image'`). */
+  targetCustomSprite: Container;
+  /** Indicadores (bolinhas ou retratos) de outros jogadores mirando este token. */
+  targetPips: Container;
+  /** Assinatura do último desenho do retículo. */
+  reticleSig: string;
+  /** Assinatura do último desenho dos pips. */
+  pipsSig: string;
   /** Rótulo de elevação (visível quando `elevation !== 0`). */
   elevationLabel: Text;
   /** Barra de PV, redesenhada a cada cena (barata). */
@@ -756,6 +797,25 @@ export class MapStage {
     return texture;
   }
 
+  private customImageTexture(url: string): Promise<Texture | null> {
+    const key = `url:${url}`;
+    let texture = this.textures.get(key);
+    if (!texture) {
+      texture = new Promise<Texture | null>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          resolve(new Texture({ source: new ImageSource({ resource: img }) }));
+        };
+        img.onerror = () => {
+          resolve(null);
+        };
+        img.src = url;
+      });
+      this.textures.set(key, texture);
+    }
+    return texture;
+  }
+
   private syncTokens(): void {
     const mapId = this.scene.map?.id;
     const visible = this.scene.tokens.filter((t) => t.mapId === mapId);
@@ -768,6 +828,8 @@ export class MapStage {
     }
     const selectedSet = new Set(this.scene.selectedIds);
     const targetedSet = new Set(this.scene.targetedIds);
+    const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
+    const visualSig = targetingVisualSignature(targeting);
     this.scatterOffsets = calculateTokenScatterOffsets(visible, {
       isDead: this.scene.isDead,
     });
@@ -787,7 +849,10 @@ export class MapStage {
       }
       view.ring.visible = selectedSet.has(token.id);
       view.turn.visible = this.scene.activeId === token.id;
-      view.targetRing.visible = targetedSet.has(token.id);
+      const isTargeted = targetedSet.has(token.id);
+      this.updateTokenReticle(view, token, isTargeted, targeting, visualSig);
+      const pips = this.scene.otherTargets?.[token.id] ?? [];
+      this.updateTokenPips(view, token, pips, targeting, visualSig);
       view.body.rotation = (token.rotation * Math.PI) / 180;
       if (token.elevation !== 0) {
         view.elevationLabel.text = token.elevation > 0 ? `↑ ${token.elevation} ft` : `↓ ${Math.abs(token.elevation)} ft`;
@@ -839,23 +904,14 @@ export class MapStage {
     const turn = new Graphics().circle(radius, radius, radius * 1.1).stroke({ width: Math.max(4, side * 0.05), color: COLORS.active });
     turn.visible = false;
 
-    // Retículo de alvo (duplo clique direito): anel vermelho com 4 marcas de mira.
-    const targetRadius = radius * 1.16;
-    const tick = Math.max(8, radius * 0.24);
-    const targetRing = new Graphics()
-      .circle(radius, radius, targetRadius)
-      .moveTo(radius, radius - targetRadius - tick * 0.5)
-      .lineTo(radius, radius - targetRadius + tick * 0.5)
-      .moveTo(radius, radius + targetRadius - tick * 0.5)
-      .lineTo(radius, radius + targetRadius + tick * 0.5)
-      .moveTo(radius - targetRadius - tick * 0.5, radius)
-      .lineTo(radius - targetRadius + tick * 0.5, radius)
-      .moveTo(radius + targetRadius - tick * 0.5, radius)
-      .lineTo(radius + targetRadius + tick * 0.5, radius)
-      .stroke({ width: Math.max(4, side * 0.055), color: COLORS.target });
+    // Retículo de alvo e indicadores de outros jogadores (desenhados sob demanda em `syncTokens`).
+    const targetRing = new Graphics();
     targetRing.visible = false;
+    const targetCustomSprite = new Container();
+    targetCustomSprite.visible = false;
+    const targetPips = new Container();
 
-    container.addChild(turn, targetRing, body, ring);
+    container.addChild(turn, targetRing, targetCustomSprite, body, ring, targetPips);
 
     if (token.image) {
       const sha = token.image;
@@ -927,7 +983,133 @@ export class MapStage {
     container.on('pointerdown', (e) => {
       this.tokenDown(token.id, e);
     });
-    return { container, body, ring, turn, targetRing, elevationLabel, bar };
+    return {
+      container,
+      body,
+      ring,
+      turn,
+      targetRing,
+      targetCustomSprite,
+      targetPips,
+      reticleSig: '',
+      pipsSig: '',
+      elevationLabel,
+      bar,
+    };
+  }
+
+  private updateTokenReticle(
+    view: TokenView,
+    token: Token,
+    isTargeted: boolean,
+    targeting: TargetingSettings,
+    visualSig: string,
+  ): void {
+    if (!isTargeted) {
+      view.targetRing.visible = false;
+      view.targetCustomSprite.visible = false;
+      return;
+    }
+    const color = resolveReticleColor(targeting, token, this.scene.viewer.playerId, this.scene.viewer.role === 'gm');
+    const nextSig = `${visualSig}|${color}|${token.size}`;
+    const useCustom = targeting.indicatorStyle === 'custom-image' && targeting.customImageUrl.trim().length > 0;
+    if (view.reticleSig !== nextSig) {
+      view.reticleSig = nextSig;
+      const side = tokenSide(token.size);
+      view.targetCustomSprite.removeChildren().forEach((child) => {
+        child.destroy({ children: true });
+      });
+      if (useCustom) {
+        view.targetRing.clear();
+        const url = targeting.customImageUrl.trim();
+        const scale = targeting.customImageScale;
+        void this.customImageTexture(url).then((tex) => {
+          if (view.container.destroyed || view.reticleSig !== nextSig) return;
+          if (!tex) {
+            drawTargetReticle(view.targetRing, side, 'default', color);
+            view.targetRing.visible = this.scene.targetedIds.includes(token.id);
+            return;
+          }
+          const sprite = new Sprite(tex);
+          sprite.anchor.set(0.5);
+          sprite.position.set(side / 2, side / 2);
+          sprite.width = side * scale;
+          sprite.height = side * scale;
+          view.targetCustomSprite.addChild(sprite);
+          view.targetCustomSprite.visible = this.scene.targetedIds.includes(token.id);
+        });
+      } else {
+        const style = targeting.indicatorStyle === 'custom-image' ? 'default' : targeting.indicatorStyle;
+        drawTargetReticle(view.targetRing, side, style, color);
+      }
+    }
+    view.targetRing.visible = !useCustom;
+    view.targetCustomSprite.visible = useCustom && view.targetCustomSprite.children.length > 0;
+  }
+
+  private updateTokenPips(
+    view: TokenView,
+    token: Token,
+    pips: readonly TargetPipEntry[],
+    targeting: TargetingSettings,
+    visualSig: string,
+  ): void {
+    const nextSig = `${visualSig}|${pips.map((p) => `${p.playerId}:${p.color}:${p.imageSha ?? ''}`).join(',')}`;
+    if (view.pipsSig === nextSig) return;
+    view.pipsSig = nextSig;
+    view.targetPips.removeChildren().forEach((child) => {
+      child.destroy({ children: true });
+    });
+    if (pips.length === 0) return;
+
+    const side = tokenSide(token.size);
+    const origin = computePipOrigin(side, side, pips.length, targeting);
+    const r = targeting.pipSize;
+    const step = targeting.pipOffset;
+    const borderW = targeting.borderThickness;
+
+    for (let i = 0; i < pips.length; i++) {
+      const entry = pips[i];
+      if (!entry) continue;
+      const cx = origin.x + r + i * step + targeting.pipOffsetX;
+      const cy = origin.y + r + targeting.pipOffsetY;
+      const pipContainer = new Container();
+
+      if (targeting.portraitPips && entry.imageSha !== null) {
+        const baseCircle = new Graphics().circle(cx, cy, r).fill(entry.color);
+        pipContainer.addChild(baseCircle);
+        const sha = entry.imageSha;
+        void this.texture(sha).then((tex) => {
+          if (!tex || pipContainer.destroyed || view.pipsSig !== nextSig) return;
+          const diameter = r * 2 * targeting.pipImgScale;
+          const sprite = new Sprite(tex);
+          sprite.anchor.set(0.5);
+          sprite.position.set(cx, cy);
+          sprite.width = diameter;
+          sprite.height = diameter;
+          const mask = new Graphics().circle(cx, cy, r).fill(0xffffff);
+          sprite.mask = mask;
+          pipContainer.addChildAt(mask, 1);
+          pipContainer.addChildAt(sprite, 2);
+        });
+        if (borderW > 0) {
+          const border = new Graphics()
+            .circle(cx, cy, r)
+            .stroke({ width: borderW, color: 0x000000 })
+            .circle(cx, cy, r)
+            .stroke({ width: Math.max(1, borderW / 2), color: entry.color });
+          pipContainer.addChild(border);
+        }
+      } else {
+        const dot = new Graphics()
+          .circle(cx, cy, Math.max(4, r * 0.65))
+          .fill(entry.color)
+          .stroke({ width: Math.max(1, borderW), color: 0x000000 });
+        pipContainer.addChild(dot);
+      }
+
+      view.targetPips.addChild(pipContainer);
+    }
   }
 
   private cancelDrag(): void {
@@ -986,6 +1168,28 @@ export class MapStage {
 
     this.events.onCloseHud();
 
+    const token = this.scene.tokens.find((t) => t.id === id);
+    const container = this.views.get(id)?.container;
+    if (!token || !container) return;
+
+    const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
+    if (
+      shouldTargetOnLeftClick({
+        mode: targeting.mode,
+        isGm: this.scene.viewer.role === 'gm',
+        isOwner: this.scene.canDrag(token),
+        altHeld: e.altKey,
+      })
+    ) {
+      this.lastLeftClick = undefined;
+      if (this.events.onTargetToken) {
+        this.events.onTargetToken(id, e.shiftKey);
+      } else {
+        this.events.onToggleTarget(id);
+      }
+      return;
+    }
+
     // Duplo clique esquerdo abre a ficha referenciada pelo token.
     const now = performance.now();
     if (!e.shiftKey && this.lastLeftClick && this.lastLeftClick.tokenId === id && now - this.lastLeftClick.time <= DOUBLE_CLICK_MS) {
@@ -995,10 +1199,6 @@ export class MapStage {
       return;
     }
     this.lastLeftClick = { time: now, tokenId: id };
-
-    const token = this.scene.tokens.find((t) => t.id === id);
-    const container = this.views.get(id)?.container;
-    if (!token || !container) return;
 
     const alreadySelected = this.scene.selectedIds.includes(id);
     if (!e.shiftKey && !alreadySelected) {
@@ -1126,6 +1326,30 @@ export class MapStage {
         this.renderRuler();
       }
       return;
+    }
+
+    const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
+    if (map && e.altKey && targeting.templateTargeting && (this.scene.templateTargets?.length ?? 0) > 0) {
+      const world = screenToWorld(this.camera, e.global);
+      const gx = world.x / WORLD_UNITS_PER_CELL;
+      const gy = world.y / WORLD_UNITS_PER_CELL;
+      const cell = { x: Math.floor(gx), y: Math.floor(gy) };
+      let best: { shape: AreaShape; targetTokenIds: readonly string[] } | undefined;
+      let bestDist = Infinity;
+      for (const entry of this.scene.templateTargets ?? []) {
+        if (!cellInArea(entry.shape, cell)) continue;
+        const anchor = templateAnchor(entry.shape);
+        const dist = Math.hypot(anchor.x - gx, anchor.y - gy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = entry;
+        }
+      }
+      if (best) {
+        this.events.onCloseHud();
+        this.events.onTargetTemplate?.([...best.targetTokenIds], e.shiftKey);
+        return;
+      }
     }
 
     // Clique esquerdo no canvas vazio: fecha HUD e limpa seleção (sem fazer pan).

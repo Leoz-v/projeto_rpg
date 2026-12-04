@@ -150,6 +150,7 @@ Feitas por outros contribuidores ao lado das fases.
    - ✅ UI da mesa e da ficha para ambiente, luzes, paredes/portas e alcance de visão.
    - ✅ Ajustes da revisão de 28/11/2026: a grade de luz é calculada uma vez por mudança e compartilhada entre os jogadores (cerca de 3,5× mais rápido no Host), e as luzes de tokens ocultos não chegam aos jogadores.
    - ✅ Extração fiel de paredes 3D (rotação YXZ/`flipX`, eixo X/Z, dimensões reais via `boundsTiles`/catálogo 3D e OBBs de blocos/torres) e novos tipos de parede inspirados no Foundry VTT (`terrain_wall` com bloqueio de movimento, `invisible_wall`, `ethereal_wall`, `secret_door` mascarada para jogadores e `one_way`; nota 0113, `PROTOCOL_VERSION = 72`).
+- **✅ Mira de tokens sincronizada (nota 0122, `PROTOCOL_VERSION = 80`):** `token.target` e `targets` em `SessionState` (filtrados na visão dos jogadores), modos `Alt+Clique` e `Sempre mirar`, seleção `Padrão`/`Fixo` com `Shift`, mira por gabarito de área (`Alt+Clique`), atalho `Alt+C` / botão para limpar alvos, retículos personalizáveis e indicadores/retratos dos alvos de outros jogadores no mapa 2D/3D.
 
 ## Revisões
 

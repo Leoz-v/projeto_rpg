@@ -62,6 +62,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine((d) => d.rotation !== undefined || d.elevation !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({
+    kind: z.literal('token.target'),
+    data: z.strictObject({
+      tokenIds: z
+        .array(UuidSchema)
+        .max(500)
+        .refine((ids) => new Set(ids).size === ids.length, { message: 'token repetido' }),
+    }),
+  }),
+  z.strictObject({
     kind: z.literal('map.create'),
     data: z.strictObject({
       name: NameSchema,

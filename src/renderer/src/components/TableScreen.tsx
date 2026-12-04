@@ -1,10 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import type { GameMap } from '../../../shared/protocol';
-import { leaveTable } from '../store/table';
+import { leaveTable, sendIntent } from '../store/table';
 import { AboutButton } from './About';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
+import {
+  computeNextTargets,
+  computeTemplateTargets,
+  loadTargetingSettings,
+  saveTargetingSettings,
+  type TargetingSettings,
+} from '../canvas/targeting';
 import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
 import { Characters } from './Characters';
 import { Chat } from './Chat';
@@ -100,18 +107,63 @@ export function TableScreen({ view }: { view: TableView }) {
   const [leaving, setLeaving] = useState(false);
   const [stage, setStage] = useState<MapStageHandle | null>(null);
   const [selected, setSelectedIds] = useState<string[]>([]);
-  const [targeted, setTargetedIds] = useState<string[]>([]);
+  const [targetingSettings, setTargetingSettings] = useState<TargetingSettings>(() => loadTargetingSettings());
   const [fogTool, setFogTool] = useState<FogTool>('none');
   // Tokens removidos deixam de estar selecionados ou marcados como alvo.
   const selectedIds = selected.filter((id) => id in view.state.tokens);
-  const targetedIds = targeted.filter((id) => id in view.state.tokens);
+  const targetedIds = useMemo(
+    () => (view.state.targets[view.info.playerId] ?? []).filter((id) => id in view.state.tokens),
+    [view.state.targets, view.info.playerId, view.state.tokens],
+  );
   const selectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectSingle = useCallback((tokenId: string | null) => {
     setSelectedIds(tokenId === null ? [] : [tokenId]);
   }, []);
-  const toggleTarget = useCallback((tokenId: string) => {
-    setTargetedIds((prev) => (prev.includes(tokenId) ? prev.filter((id) => id !== tokenId) : [...prev, tokenId]));
+  const updateTargetingSettings = useCallback((next: TargetingSettings) => {
+    setTargetingSettings(next);
+    saveTargetingSettings(next);
   }, []);
+  const sendTargets = useCallback((tokenIds: string[]) => {
+    void sendIntent({ kind: 'token.target', data: { tokenIds } });
+  }, []);
+  const toggleTarget = useCallback(
+    (tokenId: string) => {
+      sendTargets(computeNextTargets(targetedIds, tokenId, 'sticky', false));
+    },
+    [targetedIds, sendTargets],
+  );
+  const handleTargetToken = useCallback(
+    (tokenId: string, shiftKey: boolean) => {
+      sendTargets(computeNextTargets(targetedIds, tokenId, targetingSettings.releaseBehavior, shiftKey));
+    },
+    [targetedIds, targetingSettings.releaseBehavior, sendTargets],
+  );
+  const handleTargetTemplate = useCallback(
+    (tokenIds: string[], shiftKey: boolean) => {
+      sendTargets(computeTemplateTargets(targetedIds, tokenIds, targetingSettings.releaseBehavior, shiftKey));
+    },
+    [targetedIds, targetingSettings.releaseBehavior, sendTargets],
+  );
+  const handleClearTargets = useCallback(() => {
+    if (targetedIds.length > 0) sendTargets([]);
+  }, [targetedIds.length, sendTargets]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC') {
+        e.preventDefault();
+        handleClearTargets();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [handleClearTargets]);
   const isHost = view.info.mode === 'host';
   const sheetWindows = useTidyWindowManager();
   const openTokenSheet = useCallback(
@@ -199,10 +251,15 @@ export function TableScreen({ view }: { view: TableView }) {
           onViewerModeChange={handleActiveViewerChange}
           selectedIds={selectedIds}
           targetedIds={targetedIds}
+          targetingSettings={targetingSettings}
+          onTargetingSettings={updateTargetingSettings}
           fogTool={fogTool}
           onFogTool={setFogTool}
           onSelect={setSelectedIds}
           onToggleTarget={toggleTarget}
+          onTargetToken={handleTargetToken}
+          onTargetTemplate={handleTargetTemplate}
+          onClearTargets={handleClearTargets}
           onOpenSheet={openTokenSheet}
           onStage={setStage}
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}

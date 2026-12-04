@@ -118,6 +118,38 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
   return ops;
 }
 
+/** Define a lista de tokens mirados por um jogador na sessão (nota 0122). */
+export function setPlayerTargets(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.target'>): PatchOp[] {
+  for (const tokenId of data.tokenIds) {
+    const token = ctx.token(tokenId);
+    if (role !== 'gm' && token.hidden && token.characterId === null) {
+      throw notAllowed('Token não está visível');
+    }
+  }
+  const prev = ctx.current.targets[playerId];
+  if (data.tokenIds.length === 0) {
+    return prev !== undefined ? [{ op: 'remove', path: toPointer('targets', playerId) }] : [];
+  }
+  if (prev !== undefined && prev.length === data.tokenIds.length && prev.every((id, i) => id === data.tokenIds[i])) {
+    return [];
+  }
+  return [{ op: prev !== undefined ? 'replace' : 'add', path: toPointer('targets', playerId), value: [...data.tokenIds] }];
+}
+
+function clearTokenFromTargets(ctx: SessionContext, tokenId: string): PatchOp[] {
+  const ops: PatchOp[] = [];
+  for (const [pid, ids] of Object.entries(ctx.current.targets)) {
+    if (!ids.includes(tokenId)) continue;
+    const next = ids.filter((id) => id !== tokenId);
+    if (next.length === 0) {
+      ops.push({ op: 'remove', path: toPointer('targets', pid) });
+    } else {
+      ops.push({ op: 'replace', path: toPointer('targets', pid), value: next });
+    }
+  }
+  return ops;
+}
+
 export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): PatchOp[] {
   ctx.requireAsset(data.background);
   ctx.requireAsset(data.scene3d);
@@ -231,6 +263,7 @@ export function removeToken(ctx: SessionContext, playerId: string, token: Token)
     ...endTokenConcentration(ctx, playerId, token, 'ended'),
     ...dropPendingSaves(ctx, token.id),
     ...dropInspirationWaits(ctx, { tokenId: token.id }),
+    ...clearTokenFromTargets(ctx, token.id),
     { op: 'remove', path: toPointer('tokens', token.id) },
     ...leaveCombat(ctx, playerId, token.id),
     ...removeTokenLights(ctx, token.id),

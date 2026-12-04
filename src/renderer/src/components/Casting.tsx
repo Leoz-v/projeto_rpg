@@ -272,6 +272,9 @@ function WeaponPicker({ characterId, value, onChange }: { characterId: string | 
 /** Alvos e opções de uma parte: um alvo por ataque ou projétil (pode repetir), ou alvos distintos (salvaguarda, cura, condição). */
 function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part: SpellEffectPart; index: number; targets: { id: string; name: string; characterId: string | null }[] }) {
   const slots = pickPerSlot(part) ? part.count : 0;
+  // TODO(targeting): pré-preencher `picks` e `selected` a partir dos tokens mirados no mapa
+  // (`table.view.state.targets[table.view.info.playerId]`, nota 0122), respeitando `part.count`
+  // e mantendo o override manual (ou botão "Usar alvos do mapa") quando não houver gabarito de área.
   const [picks, setPicks] = useState<string[]>(() => Array.from({ length: slots }, () => ''));
   const [selected, setSelected] = useState<string[]>([]);
   const choices = 'damage' in part ? part.damage.flatMap((d) => (typeof d.type === 'string' ? [] : d.type)) : [];

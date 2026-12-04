@@ -57,6 +57,7 @@ export function useRoller(characterId: string): RollState {
   const [declared, setDeclared] = useState<Declared>('normal');
   const [secret, setSecret] = useState(false);
   const [versatile, setVersatile] = useState(false);
+  // TODO(targeting): sincronizar ou pré-selecionar `targetId` a partir do token mirado no mapa (`state.targets[playerId]`, nota 0122).
   const [targetId, setTargetId] = useState<string | null>(null);
   const [riders, setRiders] = useState<ReadonlyMap<string, DamageType | undefined>>(new Map());
   const [riderOptions, setRiderOptions] = useState<ReadonlyMap<string, readonly string[]>>(new Map());

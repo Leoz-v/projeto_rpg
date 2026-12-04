@@ -4,6 +4,7 @@ import type { Point, Token } from '../../../../shared/protocol';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
+import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
@@ -52,6 +53,7 @@ export interface TokenRenderer3dEvents {
   onOpenHud: (tokenId: string, screenPos: Point) => void;
   onCloseHud: () => void;
   onToggleTarget: (tokenId: string) => void;
+  onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
 }
 
 interface Token3dEntry {
@@ -817,6 +819,24 @@ export class TokenRenderer3d {
         e.stopImmediatePropagation();
         e.stopPropagation();
         e.preventDefault();
+
+        const targeting: TargetingSettings = this.sceneState.targeting ?? DEFAULT_TARGETING_SETTINGS;
+        if (
+          shouldTargetOnLeftClick({
+            mode: targeting.mode,
+            isGm: this.sceneState.viewer.role === 'gm',
+            isOwner: this.sceneState.canDrag(hit),
+            altHeld: e.altKey,
+          })
+        ) {
+          this.lastLeftClick = null;
+          if (this.events.onTargetToken) {
+            this.events.onTargetToken(hit.id, e.shiftKey);
+          } else {
+            this.events.onToggleTarget(hit.id);
+          }
+          return;
+        }
 
         // Duplo clique esquerdo abre a ficha referenciada pelo token.
         const now = performance.now();
