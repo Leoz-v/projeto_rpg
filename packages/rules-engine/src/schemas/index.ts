@@ -14,3 +14,4 @@ export * from './character';
 export * from './inventory';
 export * from './spell-block';
 export * from './trap';
+export * from './encounter';

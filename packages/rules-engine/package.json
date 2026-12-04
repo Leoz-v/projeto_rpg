@@ -20,7 +20,8 @@
     "./inspiration": "./src/engine/inspiration.ts",
     "./damage-reactions": "./src/engine/damage-reactions.ts",
     "./metamagic": "./src/engine/metamagic.ts",
-    "./forms": "./src/engine/forms.ts"
+    "./forms": "./src/engine/forms.ts",
+    "./encounters": "./src/engine/encounters.ts"
   },
   "scripts": {
     "test": "vitest run",

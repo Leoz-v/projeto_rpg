@@ -71,6 +71,9 @@ export interface MonsterSummary {
   size: Size;
   /** Nível de desafio (0,125 = 1/8). */
   cr: number;
+  /** XP do bloco e, quando houver, o XP no covil (o cálculo de encontros; nota 0129). */
+  xp: number;
+  lairXp?: number | undefined;
 }
 
 /** Um item do compêndio, para o inventário. Item mágico genérico: escolher `variants` e `bases`. */
