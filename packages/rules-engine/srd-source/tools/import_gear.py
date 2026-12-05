@@ -503,6 +503,27 @@ for s in after("Spell Level Availability Cost", {"Magic Items"}):
     gear.append({"id": snake(name), "name": name, "kind": "gear", "cost": cost(m.group(3)), "service": {},
                  "description": f"{spellcasting_text}\nAvailability: {m.group(2)}."})
 
+# --- Bugigangas (pp. 26-27; nota 0131) -------------------------------------------------------------------------
+# A tabela de 1d100: cada linha vira um item (o nome com o texto, para a busca achar "Trinket"), com o número da
+# rolagem em `trinket`. As linhas partidas no PDF continuam até o próximo número.
+tl = [s for s in text(26, 27, raw=True) if s and not is_footer(s)]
+trinket_rows, cur = [], None
+for s in tl[tl.index("1d100 Trinket"):]:
+    if s == "1d100 Trinket":
+        continue
+    m = re.fullmatch(r"(\d\d) (.+)", s)
+    if m and int(m.group(1)) == (len(trinket_rows) + 1) % 100:
+        cur = [int(m.group(1)) or 100, [m.group(2)]]
+        trinket_rows.append(cur)
+    elif cur:
+        cur[1].append(s)
+for roll, parts in trinket_rows:
+    desc = join(parts)
+    gear.append({"id": f"trinket_{roll:02d}", "name": f"Trinket: {desc}", "kind": "gear", "weight": 0, "trinket": roll,
+                 "description": f"A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, {roll:02d}). {desc}."})
+if [r for r, _ in trinket_rows] != list(range(1, 101)):
+    problems.append(f"bugigangas: {len(trinket_rows)} linhas (o SRD traz 100, de 01 a 00)")
+
 # --- Conteúdo dos pacotes --------------------------------------------------------------------------------------
 by_name = {}
 for f in ("weapons.json", "armor.json"):
@@ -568,7 +589,7 @@ dups = {i for i in ids if ids.count(i) > 1}
 if dups:
     problems.append(f"ids repetidos: {sorted(dups)}")
 
-ORDER = ["id", "name", "kind", "category", "focus", "ability", "weight", "cost", "perPurchase", "consumable", "mount", "vehicle", "service", "use", "utilize",
+ORDER = ["id", "name", "kind", "category", "focus", "ability", "weight", "cost", "perPurchase", "consumable", "mount", "vehicle", "service", "trinket", "use", "utilize",
          "craft", "contents", "description"]
 for k in [*item_use.GEAR_USE, *item_use.POISON_USE]:
     if k not in used:

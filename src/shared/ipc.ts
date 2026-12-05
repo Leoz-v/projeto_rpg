@@ -185,6 +185,9 @@ export interface CreationOptions {
   species: { id: string; name: string; sizes: Size[]; speed: number; traits: string[] }[];
   backgrounds: { id: string; name: string; abilityOptions: [Ability, Ability, Ability]; traits: string[] }[];
   classes: { id: string; name: string; hitDie: number; primaryAbilities: Ability[]; traits: string[] }[];
+  /** Para o antecedente próprio (nota 0131): os talentos de Origem e as ferramentas. */
+  originFeats: { id: string; name: string }[];
+  tools: { id: string; name: string }[];
 }
 
 /** O que o renderer precisa para desenhar a mesa. */

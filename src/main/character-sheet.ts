@@ -137,5 +137,7 @@ export function creationOptions(compendium: Compendium): CreationOptions {
       primaryAbilities: c.primaryAbilities,
       traits: featureNames(c.levels.filter((l) => l.level === 1)),
     })),
+    originFeats: byName(compendium.feats.filter((f) => f.category === 'origin')).map((f) => ({ id: f.id, name: f.name })),
+    tools: byName(compendium.items.filter((i) => i.kind === 'tool')).map((t) => ({ id: t.id, name: t.name })),
   };
 }

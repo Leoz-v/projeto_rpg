@@ -99,7 +99,7 @@ function Summary({ sheet, names }: { sheet: DerivedSheet; names: Record<string, 
   const classes = sheet.classes.map((c) => `${nameOf(c.classId, names)} ${c.level}${c.subclassId ? ` (${nameOf(c.subclassId, names)})` : ''}`);
   const parts = [
     sheet.speciesId ? nameOf(sheet.speciesId, names) : 'sem espécie',
-    sheet.backgroundId ? nameOf(sheet.backgroundId, names) : 'sem antecedente',
+    sheet.backgroundId ? (sheet.backgroundName ?? nameOf(sheet.backgroundId, names)) : 'sem antecedente',
     classes.length > 0 ? classes.join(' / ') : 'sem classe',
   ];
   return (

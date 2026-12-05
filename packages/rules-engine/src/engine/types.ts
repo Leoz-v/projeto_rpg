@@ -322,6 +322,8 @@ export interface DerivedSheet {
   classes: { classId: string; level: number; subclassId?: string | undefined }[];
   speciesId?: string | undefined;
   backgroundId?: string | undefined;
+  /** O nome do antecedente (o próprio, nota 0131, não está no compêndio). */
+  backgroundName?: string | undefined;
   size?: Size | undefined;
   /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco por cima da ficha. */
   form?: { monsterId: string; name: string } | undefined;

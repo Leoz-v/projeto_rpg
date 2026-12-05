@@ -1236,6 +1236,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     classes: build.classes,
     speciesId: build.speciesId,
     backgroundId: build.backgroundId,
+    backgroundName: build.backgroundName,
     size: form ? form.creature.size[0] : build.size,
     ...(form ? { form: { monsterId: form.creature.id, name: form.creature.name } } : {}),
     knownForms: effectsOf('known_form').map(({ effect }) => ({ monsterId: effect.monsterId, name: find(compendium.creatures, effect.monsterId)?.name ?? effect.monsterId })),

@@ -13,9 +13,9 @@ const BRUNO = { playerId: randomUUID(), displayName: 'Bruno' };
 
 const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
 
-function table() {
+function table(rolls: number[] = []) {
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
-    rng: { roll: () => 1 },
+    rng: { roll: () => rolls.shift() ?? 1 },
     now: () => 1763769600000,
     newId: randomUUID,
     monsterExists: () => true,
@@ -61,5 +61,19 @@ describe('paying for services (note 0130)', () => {
     const t = table();
     expect(reason(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: 'stabling' } }))).toBe('Stabling é um serviço: pague em vez de guardar.');
     expect(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: 'riding_horse' } }).result.status).toBe('applied');
+  });
+});
+
+describe('trinkets (note 0131)', () => {
+  it('rolls 1d100 into the inventory: the owner once, the GM always', () => {
+    const t = table([7, 100]);
+    expect(t.session.handle(ANA.playerId, { kind: 'trinket.roll', data: { characterId: t.id } }).result.status).toBe('applied');
+    expect(t.character().inventory.items.map((e) => e.itemId)).toEqual(['trinket_07']);
+    const rolled = t.session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: 'trinket_rolled' }> => e.kind === 'trinket_rolled');
+    expect(rolled).toMatchObject({ characterName: 'Herói', roll: 7 });
+    expect(rolled?.itemName).toContain('knucklebone dice');
+    expect(reason(t.session.handle(ANA.playerId, { kind: 'trinket.roll', data: { characterId: t.id } }))).toBe('Herói já tem uma bugiganga; peça ao mestre para rolar outra');
+    expect(t.session.handle(GM.playerId, { kind: 'trinket.roll', data: { characterId: t.id } }).result.status).toBe('applied');
+    expect(t.character().inventory.items.map((e) => e.itemId)).toEqual(['trinket_07', 'trinket_100']);
   });
 });

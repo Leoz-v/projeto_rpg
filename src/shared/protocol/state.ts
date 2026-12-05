@@ -949,6 +949,14 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
       .default([]),
     notes: LogList,
   }),
+  /** Uma bugiganga rolada (nota 0131): o d100 e o item que entrou no inventário. */
+  z.strictObject({
+    kind: z.literal('trinket_rolled'),
+    ...entryBase,
+    characterName: NameSchema,
+    roll: z.int().min(1).max(100),
+    itemName: z.string().min(1).max(200),
+  }),
   /** Um personagem pagou um serviço (nota 0130): quantos dias, milhas ou vezes e o total na moeda do preço. */
   z.strictObject({
     kind: z.literal('service_paid'),

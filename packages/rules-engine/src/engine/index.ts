@@ -174,3 +174,4 @@ export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProble
 export { timesDice, trapEffect, trapLevels } from './traps';
 export { encounterBudget, type EncounterDifficulty, encounterDifficulty } from './encounters';
 export { COIN_VALUE_CP, costInCp, payCoins, purseInCp, serviceOf, servicePrice } from './coins';
+export { customBackground, trinketItemId } from './backgrounds';

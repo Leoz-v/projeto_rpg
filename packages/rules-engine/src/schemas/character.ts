@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type AbilityScores, AbilitySchema, AbilityScoresSchema, ABILITIES, IdSchema, SizeSchema, TextSchema } from './common';
+import { type AbilityScores, AbilitySchema, AbilityScoresSchema, ABILITIES, IdSchema, SizeSchema, SkillSchema, TextSchema } from './common';
 import { EffectSchema } from './effect';
 
 /**
@@ -95,6 +95,23 @@ export const BackgroundIncreasesSchema = z
     { message: 'aumentos do antecedente devem ser +2/+1 ou +1/+1/+1' },
   );
 
+/** O id do antecedente próprio no passo (nota 0131): o que ele concede vem em `custom`. */
+export const CUSTOM_BACKGROUND_ID = 'custom';
+
+/**
+ * Antecedente próprio (SRD 5.2.1, "Creating a Background"; nota 0131): três
+ * atributos, um talento de Origem, duas perícias e uma ferramenta. O
+ * equipamento de 50 PO entra pelo inventário.
+ */
+export const CustomBackgroundSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  abilityOptions: z.tuple([AbilitySchema, AbilitySchema, AbilitySchema]).refine((a) => new Set(a).size === 3, { message: 'atributos repetidos' }),
+  featId: IdSchema,
+  skills: z.tuple([SkillSchema, SkillSchema]).refine(([a, b]) => a !== b, { message: 'perícias repetidas' }),
+  toolId: IdSchema,
+});
+export type CustomBackground = z.infer<typeof CustomBackgroundSchema>;
+
 /**
  * Cada passo resolve as escolhas que ficam pendentes nele, de qualquer fonte
  * (ex.: um `class_level` resolve as escolhas da classe naquele nível e as da
@@ -112,6 +129,8 @@ export const BuildStepSchema = z.discriminatedUnion('kind', [
     kind: z.literal('background'),
     backgroundId: IdSchema,
     abilityIncreases: BackgroundIncreasesSchema,
+    /** O antecedente próprio (nota 0131), com `backgroundId` `custom`. */
+    custom: CustomBackgroundSchema.optional(),
     selections,
   }),
   z.strictObject({ kind: z.literal('class_level'), classId: IdSchema, selections }),
