@@ -52,6 +52,8 @@ export function matchesAgainst(when: Predicate | undefined, against: RollAgainst
 export interface DeclaredRoll {
   advantage?: boolean | undefined;
   disadvantage?: boolean | undefined;
+  /** Circunstâncias da mesa que a sessão conhece, com o nome (o ritmo da viagem; nota 0134). */
+  circumstances?: { advantage?: readonly string[] | undefined; disadvantage?: readonly string[] | undefined } | undefined;
 }
 
 export interface SheetD20 {
@@ -140,11 +142,13 @@ function statD20(stat: RollStat, critMin: number | undefined, declared: Declared
     ...stat.roll.advantage.map((s) => s.name),
     ...situational.filter((s) => s.kind === 'advantage').map((s) => s.source.name),
     ...(declared.advantage ? [DECLARED] : []),
+    ...(declared.circumstances?.advantage ?? []),
   ];
   const disadvantage = [
     ...stat.roll.disadvantage.map((s) => s.name),
     ...situational.filter((s) => s.kind === 'disadvantage').map((s) => s.source.name),
     ...(declared.disadvantage ? [DECLARED] : []),
+    ...(declared.circumstances?.disadvantage ?? []),
   ];
   const mode = d20Mode(advantage.length > 0, disadvantage.length > 0);
   const rules = [...stat.roll.rules, ...situationalRules];

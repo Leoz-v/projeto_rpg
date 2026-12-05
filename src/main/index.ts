@@ -228,6 +228,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.traps, () => getCompendium().traps);
   handle(IpcChannel.hazards, () => getCompendium().hazards);
   handle(IpcChannel.afflictions, () => getCompendium().afflictions);
+  handle(IpcChannel.vessels, () => getCompendium().items.flatMap((i) => (i.kind === 'gear' && i.vehicle ? [{ id: i.id, name: i.name, mph: i.vehicle.speedMph }] : [])));
   handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium(), parse(z.string().max(100), payload)));
   handle(IpcChannel.characterHpMaxima, () => {
     const characters = Object.values(table.view()?.state.characters ?? {});

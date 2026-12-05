@@ -34,6 +34,7 @@ export const IpcChannel = {
   traps: 'compendium:traps',
   hazards: 'compendium:hazards',
   afflictions: 'compendium:afflictions',
+  vessels: 'compendium:vessels',
   sendIntent: 'table:intent',
   chatHistory: 'table:chat-history',
   tableEvent: 'table:event',
@@ -263,6 +264,8 @@ export interface VttApi {
   hazards(): Promise<IpcResult<Hazard[]>>;
   /** As maldições e os contágios do compêndio (nota 0133), para o painel do mestre e as condições. */
   afflictions(): Promise<IpcResult<Affliction[]>>;
+  /** Os navios do equipamento, com a velocidade, para a viagem (nota 0134). */
+  vessels(): Promise<IpcResult<{ id: string; name: string; mph: number }[]>>;
   /** PV máximos da ficha de cada personagem da mesa atual (os sem atributos ficam de fora). */
   characterHpMaxima(): Promise<IpcResult<Record<string, number>>>;
   /** Perfis de visão derivados para cada token visível na mesa atual (ficha, monstro e condições). */

@@ -24,6 +24,7 @@ import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { rollTrinket } from './trinkets';
+import { advanceTravel, rollTravel, setTravel } from './travel';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, endAffliction, possessionSeizes } from './afflictions';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
@@ -83,6 +84,7 @@ export class HostSession extends SessionContext {
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
       combat: restored?.combat ?? null,
       rest: restored?.rest ?? null,
+      travel: restored?.travel ?? null,
     };
   }
 
@@ -429,6 +431,12 @@ export class HostSession extends SessionContext {
         return applyHazard(this, playerId, role, intent.data);
       case 'hazard.end':
         return endHazard(this, playerId, role, intent.data);
+      case 'travel.set':
+        return setTravel(this, playerId, role, intent.data);
+      case 'travel.advance':
+        return advanceTravel(this, playerId, role, intent.data);
+      case 'travel.roll':
+        return rollTravel(this, playerId, role, intent.data);
       case 'affliction.apply':
         return applyAffliction(this, playerId, role, intent.data);
       case 'affliction.end':

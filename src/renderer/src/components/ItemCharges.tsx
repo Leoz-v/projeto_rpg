@@ -87,7 +87,7 @@ export function DawnPanel() {
   return (
     <SidebarSection id="dawn" title="Recarga de itens" ariaLabel="Amanhecer" className="panel" defaultOpen>
       <div className="row">
-        <span className="hint">Os itens de todos recuperam cargas, e os contágios correm um dia.</span>
+        <span className="hint">Os itens de todos recuperam cargas, os contágios correm um dia e a viagem começa outro dia.</span>
         <button type="button" className="secondary" onClick={() => void sendIntent({ kind: 'items.dawn', data: {} }).then(setError)}>
           Amanhecer
         </button>

@@ -29,6 +29,7 @@ const api: VttApi = {
   traps: () => ipcRenderer.invoke(IpcChannel.traps),
   hazards: () => ipcRenderer.invoke(IpcChannel.hazards),
   afflictions: () => ipcRenderer.invoke(IpcChannel.afflictions),
+  vessels: () => ipcRenderer.invoke(IpcChannel.vessels),
   getUpdateStatus: () => ipcRenderer.invoke(IpcChannel.getUpdateStatus),
   installUpdate: () => ipcRenderer.invoke(IpcChannel.installUpdate),
   onUpdateStatus: (listener) => {

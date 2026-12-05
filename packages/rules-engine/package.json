@@ -21,7 +21,8 @@
     "./damage-reactions": "./src/engine/damage-reactions.ts",
     "./metamagic": "./src/engine/metamagic.ts",
     "./forms": "./src/engine/forms.ts",
-    "./encounters": "./src/engine/encounters.ts"
+    "./encounters": "./src/engine/encounters.ts",
+    "./travel": "./src/engine/travel.ts"
   },
   "scripts": {
     "test": "vitest run",

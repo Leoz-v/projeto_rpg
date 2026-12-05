@@ -130,6 +130,7 @@ describe('CampaignDb', () => {
     proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
     combat: null,
     rest: null,
+    travel: null,
     campaign: { id: randomUUID(), name: 'A Mina Perdida' },
     players: { [GM]: { displayName: 'Mestre', role: 'gm', connected: true }, [ANA]: { displayName: 'Ana', role: 'player', connected: true } },
     chat: [
@@ -371,16 +372,21 @@ describe('CampaignDb', () => {
     const legacy = openDatabase(path);
     const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
     legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
-    // Antes das notas 0124 (form), 0125 (shift) e 0128 (traps nos mapas).
-    legacy.exec(`ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 3};`);
+    // Antes das notas 0124 (form), 0125 (shift), 0128 (traps nos mapas) e 0134 (a viagem).
+    legacy.exec(`ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 4};`);
     legacy.close();
     const migrated = CampaignDb.open(path);
-    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 3);
+    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 4);
     const loaded = migrated.load();
     expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
     expect(loaded.tokens[TOKEN]?.form).toBeNull();
     expect(loaded.tokens[TOKEN]?.shift).toBeNull();
     expect(loaded.maps[MAP]?.traps).toEqual([]);
+    expect(loaded.travel).toBeNull();
+    // A viagem em andamento vai e volta do banco (nota 0134).
+    const travel = { terrainId: 'forest', mode: { kind: 'pace' as const, pace: 'normal' as const }, road: true, flying: false, slower: false, gear: false, highAltitude: false, characterIds: [HERO], hours: 9, exertion: 9, gallopHours: 1 };
+    migrated.save({ ...loaded, travel });
+    expect(migrated.load().travel).toEqual(travel);
     migrated.close();
   });
 

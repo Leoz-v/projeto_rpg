@@ -1,10 +1,11 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, ShapeSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
+import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
 
 export const SelectableVisionModeSchema = z.enum(SELECTABLE_VISION_MODE_IDS);
@@ -979,6 +980,33 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     event: z.enum(['infected', 'resisted', 'symptoms', 'fight', 'care', 'seized', 'regained', 'laughter_ended', 'ended']),
     notes: LogList,
   }),
+  /**
+   * Viagem (nota 0134): começou, mudou, acabou, as horas que passaram (com a
+   * distância), a distância do encontro ou os testes de forragear, navegar e
+   * buscar contra a CD do terreno, com o ritmo.
+   */
+  z.strictObject({
+    kind: z.literal('travel'),
+    ...entryBase,
+    event: z.enum(['started', 'changed', 'ended', 'advanced', 'encounter', 'check']),
+    label: LabelSchema,
+    notes: LogList,
+    checks: z
+      .array(
+        z.strictObject({
+          characterId: UuidSchema,
+          characterName: NameSchema,
+          skill: SkillSchema,
+          dice: z.array(z.int().min(1).max(20)).min(1).max(3),
+          total: z.int(),
+          dc: z.int().min(1).max(40),
+          success: z.boolean(),
+          mode: z.enum(['normal', 'advantage', 'disadvantage']),
+        }),
+      )
+      .max(MAX_COMBATANTS)
+      .optional(),
+  }),
   /** Uma bugiganga rolada (nota 0131): o d100 e o item que entrou no inventário. */
   z.strictObject({
     kind: z.literal('trinket_rolled'),
@@ -1277,6 +1305,19 @@ export const SessionRestSchema = z.strictObject({
 });
 export type SessionRest = z.infer<typeof SessionRestSchema>;
 
+/**
+ * Viagem em andamento (nota 0134): a etapa escolhida pelo mestre, quem viaja
+ * e o dia corrente (as horas, as horas contadas para a viagem estendida, que
+ * dobram em grande altitude, e as de galope). O "Amanhecer" começa outro dia.
+ */
+export const SessionTravelSchema = TravelSetupSchema.extend({
+  characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS),
+  hours: z.int().min(0).max(MAX_TRAVEL_HOURS),
+  exertion: z.int().min(0).max(2 * MAX_TRAVEL_HOURS),
+  gallopHours: z.int().min(0).max(MAX_TRAVEL_HOURS),
+});
+export type SessionTravel = z.infer<typeof SessionTravelSchema>;
+
 /** Valor de atributo rolado (3 a 18). */
 const RolledScoreSchema = z.int().min(3).max(18);
 
@@ -1559,5 +1600,7 @@ export const SessionStateSchema = z.strictObject({
   combat: CombatSchema.nullable(),
   /** Descanso em andamento, ou `null` (nota 0050). */
   rest: SessionRestSchema.nullable(),
+  /** Viagem em andamento, ou `null` (nota 0134). */
+  travel: SessionTravelSchema.nullable().default(null),
 });
 export type SessionState = z.infer<typeof SessionStateSchema>;
