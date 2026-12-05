@@ -24,6 +24,7 @@ import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 import { FormChangedBody } from './Forms';
 import { ServicePaidBody } from './Services';
 import { TrapTriggeredBody } from './Traps';
+import { HazardAppliedBody } from './Hazards';
 import { TrinketRolledBody } from './Trinkets';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
@@ -147,6 +148,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <SummonEndedBody entry={entry} header={header} />;
     case 'trap_triggered':
       return <TrapTriggeredBody entry={entry} header={header} />;
+    case 'hazard_applied':
+      return <HazardAppliedBody entry={entry} header={header} />;
     case 'service_paid':
       return <ServicePaidBody entry={entry} header={header} />;
     case 'trinket_rolled':

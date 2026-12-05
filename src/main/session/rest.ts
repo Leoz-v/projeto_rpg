@@ -1,4 +1,4 @@
-import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
+import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { expireInspirations } from './inspiration';
@@ -118,11 +118,16 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: {} });
     recovered.push(`${spent} Dado(s) de Vida`);
   }
-  const { exhaustion } = character.conditions;
+  const { exhaustion, exhaustionFrom } = character.conditions;
   if (exhaustion > 0) {
-    const level = exhaustionAfterLongRest(exhaustion);
-    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions', 'exhaustion'), value: level });
-    recovered.push(`Exaustão ${exhaustion} → ${level}`);
+    // A Exaustão presa a uma causa que não acabou (desidratação, desnutrição, sufocamento; nota 0132) fica.
+    const level = exhaustionAfterLongRest(exhaustion, lockedExhaustion(exhaustionFrom));
+    if (level !== exhaustion) {
+      ops.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions', 'exhaustion'), value: level });
+      recovered.push(`Exaustão ${exhaustion} → ${level}`);
+    } else {
+      recovered.push(`Exaustão ${exhaustion}: presa à ${Object.keys(exhaustionFrom ?? {}).map((c) => ({ dehydration: 'desidratação', malnutrition: 'desnutrição', suffocation: 'sufocamento' })[c] ?? c).join(' e à ')}`);
+    }
   }
   return { ops, recovered };
 }

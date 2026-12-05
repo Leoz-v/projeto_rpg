@@ -1,6 +1,6 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Area, Condition, DamageType, Size, Trap } from 'rules-engine/schemas';
+import type { Ability, Area, Condition, DamageType, Hazard, Size, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
 import type { z } from 'zod';
@@ -32,6 +32,7 @@ export const IpcChannel = {
   monsterActions: 'compendium:monster-actions',
   monsterBlock: 'compendium:monster-block',
   traps: 'compendium:traps',
+  hazards: 'compendium:hazards',
   sendIntent: 'table:intent',
   chatHistory: 'table:chat-history',
   tableEvent: 'table:event',
@@ -257,6 +258,8 @@ export interface VttApi {
   monsterBlock(monsterId: string): Promise<IpcResult<MonsterBlockView | null>>;
   /** As armadilhas de exemplo do compêndio (nota 0128), para o painel do mestre. */
   traps(): Promise<IpcResult<Trap[]>>;
+  /** Os perigos, o ambiente e o medo do compêndio (nota 0132), para o painel do mestre. */
+  hazards(): Promise<IpcResult<Hazard[]>>;
   /** PV máximos da ficha de cada personagem da mesa atual (os sem atributos ficam de fora). */
   characterHpMaxima(): Promise<IpcResult<Record<string, number>>>;
   /** Perfis de visão derivados para cada token visível na mesa atual (ficha, monstro e condições). */

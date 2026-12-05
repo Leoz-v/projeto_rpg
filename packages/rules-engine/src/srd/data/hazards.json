@@ -1,0 +1,285 @@
+[
+  {
+    "id": "falling",
+    "name": "Falling",
+    "group": "hazard",
+    "apply": {
+      "kind": "fall",
+      "waterCheck": {
+        "dc": 15,
+        "skills": [
+          "athletics",
+          "acrobatics"
+        ]
+      }
+    },
+    "description": "A creature that falls takes 1d6 Bludgeoning damage at the end of the fall for every 10 feet it fell, to a maximum of 20d6. When the creature lands, it has the Prone condition unless it avoids taking any damage from the fall. A creature that falls into water or another liquid can use its Reaction to make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check to hit the surface head or feet first. On a successful check, any damage resulting from the fall is halved."
+  },
+  {
+    "id": "burning",
+    "name": "Burning",
+    "group": "hazard",
+    "every": "turn",
+    "apply": {
+      "kind": "ongoing",
+      "state": "burning"
+    },
+    "description": "A burning creature or object takes 1d4 Fire damage at the start of each of its turns. As an action, you can extinguish fire on yourself by giving yourself the Prone condition and rolling on the ground. The fire also goes out if it is doused, submerged, or suffocated."
+  },
+  {
+    "id": "suffocation",
+    "name": "Suffocation",
+    "group": "hazard",
+    "every": "turn",
+    "apply": {
+      "kind": "ongoing",
+      "state": "suffocating"
+    },
+    "description": "A creature can hold its breath for a number of minutes equal to 1 plus its Constitution modifier (minimum of 30 seconds) before suffocation begins. When a creature runs out of breath or is choking, it gains 1 Exhaustion level at the end of each of its turns. When a creature can breathe again, it removes all levels of Exhaustion it gained from suffocating."
+  },
+  {
+    "id": "dehydration",
+    "name": "Dehydration",
+    "group": "need",
+    "every": "day",
+    "apply": {
+      "kind": "exhaustion",
+      "cause": "dehydration"
+    },
+    "description": "A creature requires an amount of water per day based on its size, as shown in the Water Needs per Day table. A creature that drinks less than half the required water for a day gains 1 Exhaustion level at the day's end. Exhaustion caused by dehydration can't be removed until the creature drinks the full amount of water required for a day. See also \"Exhaustion.\""
+  },
+  {
+    "id": "malnutrition",
+    "name": "Malnutrition (Too Little Food)",
+    "group": "need",
+    "every": "day",
+    "apply": {
+      "kind": "save",
+      "ability": "con",
+      "dc": 10,
+      "exhaustion": true,
+      "cause": "malnutrition"
+    },
+    "description": "A creature needs an amount of food per day based on its size, as shown in the Food Needs per Day table. A creature that eats but consumes less than half the required food for a day must succeed on a DC 10 Constitution saving throw or gain 1 Exhaustion level at the day's end. A creature that eats nothing for 5 days automatically gains 1 Exhaustion level at the end of the fifth day as well as an additional level at the end of each subsequent day without food. Exhaustion caused by malnutrition can't be removed until the creature eats the full amount of food required for a day. See also \"Exhaustion.\""
+  },
+  {
+    "id": "starvation",
+    "name": "Malnutrition (No Food for 5 Days)",
+    "group": "need",
+    "every": "day",
+    "apply": {
+      "kind": "exhaustion",
+      "cause": "malnutrition"
+    },
+    "description": "A creature needs an amount of food per day based on its size, as shown in the Food Needs per Day table. A creature that eats but consumes less than half the required food for a day must succeed on a DC 10 Constitution saving throw or gain 1 Exhaustion level at the day's end. A creature that eats nothing for 5 days automatically gains 1 Exhaustion level at the end of the fifth day as well as an additional level at the end of each subsequent day without food. Exhaustion caused by malnutrition can't be removed until the creature eats the full amount of food required for a day. See also \"Exhaustion.\""
+  },
+  {
+    "id": "deep_water",
+    "name": "Deep Water",
+    "group": "environment",
+    "every": "hour",
+    "apply": {
+      "kind": "save",
+      "ability": "con",
+      "dc": 10,
+      "exhaustion": true,
+      "skipSwimmers": true
+    },
+    "description": "Swimming through deep water (more than 100 feet deep) presents additional challenges because of the water's pressure and cold temperature. After each hour of swimming in deep water, a creature that lacks a Swim Speed must succeed on a DC 10 Constitution saving throw or gain 1 Exhaustion level."
+  },
+  {
+    "id": "extreme_cold",
+    "name": "Extreme Cold",
+    "group": "environment",
+    "every": "hour",
+    "apply": {
+      "kind": "save",
+      "ability": "con",
+      "dc": 10,
+      "exhaustion": true,
+      "autoSucceedResistant": "cold"
+    },
+    "description": "When the temperature is 0 degrees Fahrenheit or lower, a creature exposed to the extreme cold must succeed on a DC 10 Constitution saving throw at the end of each hour or gain 1 Exhaustion level. Creatures that have Resistance or Immunity to Cold damage automatically succeed on the save."
+  },
+  {
+    "id": "extreme_heat",
+    "name": "Extreme Heat",
+    "group": "environment",
+    "every": "hour",
+    "apply": {
+      "kind": "save",
+      "ability": "con",
+      "dc": 5,
+      "dcStep": 1,
+      "exhaustion": true,
+      "armorDisadvantage": true,
+      "autoSucceedResistant": "fire"
+    },
+    "description": "When the temperature is 100 degrees Fahrenheit or higher, a creature exposed to the extreme heat and without access to drinkable water must succeed on a Constitution saving throw at the end of each hour or gain 1 Exhaustion level. The DC is 5 for the first hour and increases by 1 for each additional hour. Creatures wearing Medium or Heavy armor have Disadvantage on the save. Creatures that have Resistance or Immunity to Fire damage automatically succeed on the save."
+  },
+  {
+    "id": "frigid_water",
+    "name": "Frigid Water",
+    "group": "environment",
+    "every": "minute",
+    "apply": {
+      "kind": "save",
+      "ability": "con",
+      "dc": 10,
+      "exhaustion": true,
+      "autoSucceedResistant": "cold"
+    },
+    "description": "A creature can be immersed in frigid water for a number of minutes equal to its Constitution score before suffering any ill effects. Each additional minute spent in frigid water requires the creature to succeed on a DC 10 Constitution saving throw or gain 1 Exhaustion level. Creatures with Resistance or Immunity to Cold damage automatically succeed on the save, as do creatures that are naturally adapted to living in ice-cold water."
+  },
+  {
+    "id": "heavy_precipitation",
+    "name": "Heavy Precipitation",
+    "group": "environment",
+    "apply": {
+      "kind": "note"
+    },
+    "description": "Everything within an area of heavy rain or heavy snowfall is Lightly Obscured, and creatures in the area have Disadvantage on all Wisdom (Perception) checks. Heavy rain also extinguishes open flames."
+  },
+  {
+    "id": "high_altitude",
+    "name": "High Altitude",
+    "group": "environment",
+    "apply": {
+      "kind": "note"
+    },
+    "description": "Traveling at altitudes of 10,000 feet or higher above sea level is taxing for most creatures because of the reduced amount of oxygen in the air. Each hour such a creature spends traveling at high altitude counts as 2 hours for the purpose of determining how long that creature can travel (see \"Travel Pace\"). Creatures can become acclimated to a high altitude by spending 30 days or more at this elevation. Creatures can't become acclimated to elevations above 20,000 feet unless they are native to such environments."
+  },
+  {
+    "id": "slippery_ice",
+    "name": "Slippery Ice",
+    "group": "environment",
+    "apply": {
+      "kind": "save",
+      "ability": "dex",
+      "dc": 10,
+      "conditions": [
+        "prone"
+      ]
+    },
+    "description": "Slippery ice is Difficult Terrain. A creature that moves onto slippery ice for the first time on a turn or starts its turn there must succeed on a DC 10 Dexterity saving throw or have the Prone condition."
+  },
+  {
+    "id": "strong_wind",
+    "name": "Strong Wind",
+    "group": "environment",
+    "apply": {
+      "kind": "note"
+    },
+    "description": "Strong wind imposes Disadvantage on ranged attack rolls with weapons. It also extinguishes open flames and disperses fog. A flying creature in a strong wind must land at the end of its turn or fall. A strong wind in a desert can create a sandstorm that imposes Disadvantage on Wisdom (Perception) checks."
+  },
+  {
+    "id": "thin_ice",
+    "name": "Thin Ice",
+    "group": "environment",
+    "apply": {
+      "kind": "note",
+      "roll": {
+        "dice": "3d10",
+        "times": 10,
+        "unit": "lb por quadrado de 10 ft"
+      }
+    },
+    "description": "Thin ice has a weight tolerance of 3d10 × 10 pounds per 10-foot-square area. Whenever the total weight on an area of thin ice exceeds its tolerance, the ice in that area breaks. All creatures on broken ice fall through. Below the ice is frigid water (see \"Frigid Water\" above)."
+  },
+  {
+    "id": "fear_dc_10",
+    "name": "Fear (DC 10)",
+    "group": "fear",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 10,
+      "conditions": [
+        "frightened"
+      ],
+      "failNote": "Repete a salvaguarda no fim de cada turno; no sucesso, o mestre tira a condição"
+    },
+    "description": "Whenever the characters encounter something that is supernaturally frightful, use the Frightened condition as the baseline effect. Fear effects typically require a Wisdom saving throw, with a save DC based on how terrifying the situation is. The Sample Fear DCs table provides some examples. Sample Fear DCs Example Save DC When the characters open a sarcophagus, a harmless yet terrifying apparition appears. A character triggers a magical trap that creates an illusory manifestation of that character's worst fears, visible only to that character. A portal to the Abyss opens, revealing a nightmarish realm of torment and slaughter. Typically, a Frightened creature repeats the saving throw at the end of each of its turns, ending the effect on itself on a success. Example: When the characters open a sarcophagus, a harmless yet terrifying apparition appears."
+  },
+  {
+    "id": "fear_dc_15",
+    "name": "Fear (DC 15)",
+    "group": "fear",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 15,
+      "conditions": [
+        "frightened"
+      ],
+      "failNote": "Repete a salvaguarda no fim de cada turno; no sucesso, o mestre tira a condição"
+    },
+    "description": "Whenever the characters encounter something that is supernaturally frightful, use the Frightened condition as the baseline effect. Fear effects typically require a Wisdom saving throw, with a save DC based on how terrifying the situation is. The Sample Fear DCs table provides some examples. Sample Fear DCs Example Save DC When the characters open a sarcophagus, a harmless yet terrifying apparition appears. A character triggers a magical trap that creates an illusory manifestation of that character's worst fears, visible only to that character. A portal to the Abyss opens, revealing a nightmarish realm of torment and slaughter. Typically, a Frightened creature repeats the saving throw at the end of each of its turns, ending the effect on itself on a success. Example: A character triggers a magical trap that creates an illusory manifestation of that character's worst fears, visible only to that character."
+  },
+  {
+    "id": "fear_dc_20",
+    "name": "Fear (DC 20)",
+    "group": "fear",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 20,
+      "conditions": [
+        "frightened"
+      ],
+      "failNote": "Repete a salvaguarda no fim de cada turno; no sucesso, o mestre tira a condição"
+    },
+    "description": "Whenever the characters encounter something that is supernaturally frightful, use the Frightened condition as the baseline effect. Fear effects typically require a Wisdom saving throw, with a save DC based on how terrifying the situation is. The Sample Fear DCs table provides some examples. Sample Fear DCs Example Save DC When the characters open a sarcophagus, a harmless yet terrifying apparition appears. A character triggers a magical trap that creates an illusory manifestation of that character's worst fears, visible only to that character. A portal to the Abyss opens, revealing a nightmarish realm of torment and slaughter. Typically, a Frightened creature repeats the saving throw at the end of each of its turns, ending the effect on itself on a success. Example: A portal to the Abyss opens, revealing a nightmarish realm of torment and slaughter."
+  },
+  {
+    "id": "mental_stress_dc_10",
+    "name": "Mental Stress (DC 10)",
+    "group": "mental_stress",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 10,
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "psychic"
+        }
+      ]
+    },
+    "description": "When a character is subjected to an effect that causes intense mental stress, Psychic damage is the best way to emulate that effect. The Sample Mental Stress Effects table provides a few examples of such effects, with suggested saving throw DCs and damage. Mental stress can usually be resisted with a successful Wisdom save, but sometimes an Intelligence or Charisma save is more appropriate. On a successful save, a character might take half as much damage instead of no damage, at your discretion. Example: A character ingests a hallucinogenic substance that distorts the character's perception of reality."
+  },
+  {
+    "id": "mental_stress_dc_15",
+    "name": "Mental Stress (DC 15)",
+    "group": "mental_stress",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 15,
+      "damage": [
+        {
+          "dice": "3d6",
+          "type": "psychic"
+        }
+      ]
+    },
+    "description": "When a character is subjected to an effect that causes intense mental stress, Psychic damage is the best way to emulate that effect. The Sample Mental Stress Effects table provides a few examples of such effects, with suggested saving throw DCs and damage. Mental stress can usually be resisted with a successful Wisdom save, but sometimes an Intelligence or Charisma save is more appropriate. On a successful save, a character might take half as much damage instead of no damage, at your discretion. Example: A character touches a fiendish idol that tears at the character's mind, threatening to shatter it."
+  },
+  {
+    "id": "mental_stress_dc_20",
+    "name": "Mental Stress (DC 20)",
+    "group": "mental_stress",
+    "apply": {
+      "kind": "save",
+      "ability": "wis",
+      "dc": 20,
+      "damage": [
+        {
+          "dice": "9d6",
+          "type": "psychic"
+        }
+      ]
+    },
+    "description": "When a character is subjected to an effect that causes intense mental stress, Psychic damage is the best way to emulate that effect. The Sample Mental Stress Effects table provides a few examples of such effects, with suggested saving throw DCs and damage. Mental stress can usually be resisted with a successful Wisdom save, but sometimes an Intelligence or Charisma save is more appropriate. On a successful save, a character might take half as much damage instead of no damage, at your discretion. Example: A magical trap flings a character into the Far Realm until the end of that character's next turn."
+  }
+]

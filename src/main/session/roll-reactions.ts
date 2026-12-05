@@ -301,6 +301,8 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
     notes.push(...flipped.notes);
   }
   if (imposed.length > 0) notes.push('O que a condição já encerrou (como a Concentração) fica com o mestre');
+  // A Exaustão de um perigo (nota 0132) fica com o mestre.
+  if (entry.failure?.exhaustion) notes.push('A Exaustão da falha fica com o mestre');
   return { ops, notes };
 }
 

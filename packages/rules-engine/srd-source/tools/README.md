@@ -22,6 +22,7 @@ Scripts de desenvolvimento para gerar dados do compêndio a partir de `../SRD_CC
 | `item_riders.py` | curadoria do dano extra das armas mágicas (nota 0077), lida por `import_magic_items.py` | cada arma existe e tem o seu trecho de apoio |
 | `summons.py` | curadoria das invocações (nota 0119), lida por `import_spells.py` e `import_magic_items.py` | cada invocação tem o seu trecho de apoio, cada criatura existe em `monsters.json`, e nenhuma curadoria fica sem magia ou item |
 | `import_traps.py` | `src/srd/data/traps.json` (8 armadilhas de exemplo, pp. 199-201; nota 0128) | o texto vem do PDF; a mecânica e a escala curadas no script têm cada uma o seu trecho de apoio no texto |
+| `import_hazards.py` | `src/srd/data/hazards.json` (21 perigos: os do glossário, o ambiente, o medo e o estresse mental, pp. 176-196; nota 0132) | o texto vem do PDF, do título ao fim do trecho; a mecânica curada no script tem cada uma o seu trecho de apoio, e os exemplos das tabelas estão no texto |
 | `import_encounters.py` | `src/srd/data/encounters.json` (o orçamento de XP por personagem, p. 202; nota 0129) | os 20 níveis, uma linha cada, crescendo com o nível e com a dificuldade; os dois exemplos do texto batem |
 | `automation_backlog.py` | `tests/srd/automation-backlog.json` (backlog da Fase 1.5) | toda exceção listada existe no compêndio e ainda não tem efeito (magias: ainda sem resolução); toda mecânica tem entradas; o teste `automation-backlog.test.ts` confere a classificação de novo, em TypeScript |
 | `import_monsters.py` | `src/srd/data/monsters.json` (330 criaturas) | números redundantes de cada bloco (XP e PB pelo ND, PV pela fórmula, modificadores, salvaguardas, perícias, Percepção passiva, iniciativa, dano médio) e referências a magias e itens; erros conhecidos do SRD listados no script |
@@ -34,6 +35,7 @@ python packages/rules-engine/srd-source/tools/import_gear.py
 python packages/rules-engine/srd-source/tools/import_magic_items.py
 python packages/rules-engine/srd-source/tools/import_monsters.py
 python packages/rules-engine/srd-source/tools/import_traps.py
+python packages/rules-engine/srd-source/tools/import_hazards.py
 python packages/rules-engine/srd-source/tools/import_encounters.py
 python packages/rules-engine/srd-source/tools/automation_backlog.py
 ```

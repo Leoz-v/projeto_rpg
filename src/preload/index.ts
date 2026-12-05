@@ -27,6 +27,7 @@ const api: VttApi = {
   tokenVisionProfiles: () => ipcRenderer.invoke(IpcChannel.tokenVisionProfiles),
   monsterActions: (monsterId) => ipcRenderer.invoke(IpcChannel.monsterActions, monsterId),
   traps: () => ipcRenderer.invoke(IpcChannel.traps),
+  hazards: () => ipcRenderer.invoke(IpcChannel.hazards),
   getUpdateStatus: () => ipcRenderer.invoke(IpcChannel.getUpdateStatus),
   installUpdate: () => ipcRenderer.invoke(IpcChannel.installUpdate),
   onUpdateStatus: (listener) => {

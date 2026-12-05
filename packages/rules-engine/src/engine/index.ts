@@ -175,3 +175,4 @@ export { timesDice, trapEffect, trapLevels } from './traps';
 export { encounterBudget, type EncounterDifficulty, encounterDifficulty } from './encounters';
 export { COIN_VALUE_CP, costInCp, payCoins, purseInCp, serviceOf, servicePrice } from './coins';
 export { customBackground, trinketItemId } from './backgrounds';
+export { clampExhaustionCauses, fallDice, hazardDc, lockedExhaustion, MAX_FALL_DICE } from './hazards';

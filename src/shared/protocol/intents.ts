@@ -778,6 +778,28 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    * (o canto em células); armar ou desarmar; tirar.
    */
   z.strictObject({ kind: z.literal('trap.trigger'), data: z.strictObject({ trapId: IdSchema, tier: z.int().min(0).max(3), targetTokenIds: z.array(UuidSchema).max(MAX_SAVE_TARGETS) }) }),
+  /**
+   * Perigos, ambiente e medo (nota 0132): o mestre aplica um perigo do catálogo nos tokens marcados. `feet`: a altura
+   * da queda; `water`: caiu na água; `repeat`: a vez (a hora no calor, a CD sobe); `dc`: outra CD; `halfOnSuccess`:
+   * metade do dano no sucesso (o estresse mental, a critério do mestre).
+   */
+  z.strictObject({
+    kind: z.literal('hazard.apply'),
+    data: z.strictObject({
+      hazardId: IdSchema,
+      targetTokenIds: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS),
+      feet: z.int().min(0).max(10000).optional(),
+      water: z.literal(true).optional(),
+      repeat: z.int().min(1).max(100).optional(),
+      dc: z.int().min(1).max(40).optional(),
+      halfOnSuccess: z.literal(true).optional(),
+    }),
+  }),
+  /** Acaba um perigo no token (nota 0132): apaga o fogo (`roll`: rolando no chão, fica Caído), volta a respirar, bebe ou come o bastante. */
+  z.strictObject({
+    kind: z.literal('hazard.end'),
+    data: z.strictObject({ target: CreatureTargetSchema, cause: z.enum(['burning', 'suffocating', 'dehydration', 'malnutrition']), roll: z.literal(true).optional() }),
+  }),
   z.strictObject({ kind: z.literal('trap.place'), data: z.strictObject({ mapId: UuidSchema, trapId: IdSchema, tier: z.int().min(0).max(3), x: z.int().min(0), y: z.int().min(0) }) }),
   z.strictObject({ kind: z.literal('trap.arm'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema, armed: z.boolean() }) }),
   z.strictObject({ kind: z.literal('trap.remove'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema }) }),
