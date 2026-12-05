@@ -1,6 +1,7 @@
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortWithFollowers, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
+import { hazardTurn } from './hazards';
 import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -179,6 +180,13 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
  * lembretes dos efeitos no token e os traços do início do turno.
  */
 export function triggers(ctx: SessionContext, playerId: string, state: SessionState, on: TriggerMoment, tokenId: string): PatchOp[] {
+  const token = state.tokens[tokenId];
+  // Os perigos que duram turnos (em chamas, sufocando; nota 0132).
+  const hazards = token && (on === 'turn_start' || on === 'turn_end') ? hazardTurn(ctx, playerId, token, on) : [];
+  return [...hazards, ...turnTriggers(ctx, playerId, state, on, tokenId)];
+}
+
+function turnTriggers(ctx: SessionContext, playerId: string, state: SessionState, on: TriggerMoment, tokenId: string): PatchOp[] {
   const token = state.tokens[tokenId];
   const character = token && token.characterId !== null ? state.characters[token.characterId] : undefined;
   if (!token) return [];

@@ -19,8 +19,9 @@ export function hitDieHealing(roll: number, conModifier: number, double = false)
 }
 
 /** O descanso longo reduz a Exaustão em 1. */
-export function exhaustionAfterLongRest(level: number): number {
-  return Math.max(0, level - 1);
+export function exhaustionAfterLongRest(level: number, locked = 0): number {
+  // Os níveis presos a uma causa que não acabou (desidratação, desnutrição, sufocamento; nota 0132) ficam.
+  return Math.max(Math.min(level, locked), level - 1, 0);
 }
 
 /** Para começar um descanso, curto ou longo, é preciso ter pelo menos 1 PV. */

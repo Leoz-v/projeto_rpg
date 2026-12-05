@@ -47,7 +47,7 @@ export function ConditionsControl({
     });
   };
   const missing = ALL.filter((c) => !state.active.some((a) => a.condition === c));
-  if (!canEdit && state.active.length === 0 && state.exhaustion === 0) return null;
+  if (!canEdit && state.active.length === 0 && state.exhaustion === 0 && (state.ongoing ?? []).length === 0) return null;
   return (
     <div className="conditions" aria-label="Condições">
       <div className="condition-tags">
@@ -75,6 +75,40 @@ export function ConditionsControl({
           <span className="tag condition-tag">
             {CONDITION_LABEL.exhaustion} {state.exhaustion}
           </span>
+        )}
+        {/* Os perigos que duram turnos e a Exaustão presa a uma causa (nota 0132). */}
+        {(state.ongoing ?? []).map((hazard) => (
+          <span key={hazard} className="tag condition-tag">
+            {hazard === 'burning' ? 'Em chamas' : 'Sufocando'}
+            {canEdit && (
+              <>
+                {' '}
+                <button type="button" className="link" disabled={busy} onClick={() => { send({ kind: 'hazard.end', data: { target, cause: hazard } }); }}>
+                  {hazard === 'burning' ? 'apagar' : 'respirou'}
+                </button>
+                {hazard === 'burning' && (
+                  <button type="button" className="link" disabled={busy} title="Uma ação: fica Caído e apaga o fogo" onClick={() => { send({ kind: 'hazard.end', data: { target, cause: 'burning', roll: true } }); }}>
+                    rolar no chão
+                  </button>
+                )}
+              </>
+            )}
+          </span>
+        ))}
+        {(['dehydration', 'malnutrition'] as const).map((cause) =>
+          state.exhaustionFrom?.[cause] ? (
+            <span key={cause} className="tag condition-tag" title="O descanso longo não tira estes níveis até a causa acabar">
+              Exaustão presa ({cause === 'dehydration' ? 'sede' : 'fome'}): {state.exhaustionFrom[cause]}
+              {canEdit && (
+                <>
+                  {' '}
+                  <button type="button" className="link" disabled={busy} onClick={() => { send({ kind: 'hazard.end', data: { target, cause } }); }}>
+                    {cause === 'dehydration' ? 'bebeu' : 'comeu'}
+                  </button>
+                </>
+              )}
+            </span>
+          ) : null,
         )}
       </div>
       {canEdit && (

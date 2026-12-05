@@ -3,6 +3,7 @@ import { CreatureSchema, type Creature } from '../schemas/creature';
 import { ItemSchema, type Item } from '../schemas/item';
 import { SpellSchema, type Spell } from '../schemas/spell';
 import { TrapSchema, type Trap } from '../schemas/trap';
+import { HazardSchema, type Hazard } from '../schemas/hazard';
 import {
   BackgroundSchema,
   CharacterCreationSchema,
@@ -30,6 +31,7 @@ import spells from './data/spells.json';
 import subclasses from './data/subclasses.json';
 import tools from './data/tools.json';
 import traps from './data/traps.json';
+import hazards from './data/hazards.json';
 import weapons from './data/weapons.json';
 
 /**
@@ -58,6 +60,7 @@ export interface Compendium {
   creatures: Creature[];
   /** Armadilhas de exemplo (pp. 199-201; nota 0128). */
   traps: Trap[];
+  hazards: Hazard[];
   creation: CharacterCreation;
 }
 
@@ -71,6 +74,7 @@ const CompendiumSchema = z.strictObject({
   spells: z.array(SpellSchema),
   creatures: z.array(CreatureSchema),
   traps: z.array(TrapSchema),
+  hazards: z.array(HazardSchema),
   creation: CharacterCreationSchema,
 });
 
@@ -85,6 +89,7 @@ export const SRD_RAW = {
   spells,
   creatures: monsters,
   traps,
+  hazards,
   creation,
 } as const;
 

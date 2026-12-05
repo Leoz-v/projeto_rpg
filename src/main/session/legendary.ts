@@ -3,11 +3,12 @@ import { toPointer } from '../../shared/protocol';
 import { applySpellFailure } from './casting';
 import { type SessionContext, violation } from './context';
 import { formFromSave } from './forms';
+import { gainExhaustion } from './hazards';
 import { applyItemFailure } from './items';
 import { endTokenConcentration } from './monster-concentration';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { spendMonsterUse } from './monsters';
-import { imposeFromAction } from './spell-effects';
+import { ConditionLedger, imposeFromAction } from './spell-effects';
 import { proposalOp } from './proposals';
 
 /** Resistência Lendária (nota 0069): a falha espera o mestre. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -55,6 +56,8 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   }
   if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token], pending.entryId));
   if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));
+  // A Exaustão de um perigo (nota 0132).
+  if (pending.exhaustion) ops.push(...gainExhaustion(ctx, playerId, new ConditionLedger(ctx), token, pending.exhaustion.cause, pending.exhaustion.label).ops);
   // A forma da magia (Polymorph; nota 0124).
   if (pending.form) ops.push(...formFromSave(ctx, playerId, pending.form, token, pending.entryId));
   // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.

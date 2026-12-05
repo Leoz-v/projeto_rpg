@@ -1,4 +1,4 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, ShapeSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, ShapeSchema, SpellConditionEndSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -57,6 +57,8 @@ const SaveFailureFields = {
   item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
   /** A forma da magia `entryId` (Polymorph; nota 0124). */
   form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
+  /** A Exaustão de um perigo (nota 0132), com a causa que a prende. */
+  exhaustion: z.strictObject({ label: LabelSchema, cause: ExhaustionCauseSchema.optional() }).optional(),
   /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
   zeroHp: z.literal(true).optional(),
 };
@@ -943,6 +945,17 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     levels: LabelSchema,
     hidden: z.boolean(),
     triggeredBy: NameSchema.optional(),
+    results: z
+      .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
+      .max(MAX_COMBATANTS)
+      .default([]),
+    notes: LogList,
+  }),
+  /** Um perigo aplicado (nota 0132): o nome, as notas e, sem salvaguarda, o dano de cada alvo (a salvaguarda vem numa `save_roll`). */
+  z.strictObject({
+    kind: z.literal('hazard_applied'),
+    ...entryBase,
+    hazardName: NameSchema,
     results: z
       .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
       .max(MAX_COMBATANTS)

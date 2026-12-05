@@ -33,6 +33,7 @@ import { forceSave, SaveEffectForm, TargetChecklist, type TargetOption } from '.
 import { SidebarSection } from './SidebarSection';
 import { SummonForm } from './Summons';
 import { TrapPanel } from './Traps';
+import { HazardPanel } from './Hazards';
 import { EncounterPanel } from './Encounters';
 import { ABILITY_LABEL, CONDITION_LABEL, crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
 import { nextTokenName } from './token-name';
@@ -1127,6 +1128,9 @@ export function GmPanel({
       </SidebarSection>
       <SidebarSection id="traps" title="Armadilhas" ariaLabel="Armadilhas" className="panel" defaultOpen={false}>
         <TrapPanel state={view.state} onError={setError} />
+      </SidebarSection>
+      <SidebarSection id="hazards" title="Perigos" ariaLabel="Perigos, ambiente e medo" className="panel" defaultOpen={false}>
+        <HazardPanel state={view.state} onError={setError} />
       </SidebarSection>
     </>
   );

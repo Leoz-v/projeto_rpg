@@ -1,4 +1,4 @@
-import { CONDITION_NAME, nextTurnRound, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { clampExhaustionCauses, CONDITION_NAME, nextTurnRound, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { applyPatch, type ChatEntry, type ConditionState, type TableCondition, type Intent, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, MAX_EXHAUSTION_LEVEL, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { endTokenConcentration, tokenConcentrationBreaks } from './monster-concentration';
@@ -41,6 +41,41 @@ export function conditionHolder(
   return { path: toPointer('characters', character.id, 'conditions'), state: character.conditions, name: character.name, immune, logTarget: { characterId: character.id } };
 }
 
+/**
+ * Depois de mudar as condições de alguém: a Exaustão 6 (`exhaustion`, o nível
+ * novo) mata (no personagem, o estado das Salvaguardas contra a Morte
+ * registra a morte; no token, marca `dead`), e Incapacitado ou morto
+ * termina a Concentração. Também usada pelos perigos (nota 0132).
+ */
+export function conditionAftermath(ctx: SessionContext, playerId: string, logTarget: { characterId: string } | { tokenId: string }, state: ConditionState, exhaustion: number | undefined): PatchOp[] {
+  const ops: PatchOp[] = [];
+  const character = 'characterId' in logTarget ? ctx.current.characters[logTarget.characterId] : undefined;
+  let deathSaves = character?.deathSaves;
+  if (character && exhaustion !== undefined && exhaustion >= MAX_EXHAUSTION_LEVEL && !character.deathSaves.dead) {
+    deathSaves = { ...character.deathSaves, dead: true };
+    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'deathSaves'), value: deathSaves });
+    ops.push(deathStateEntry(ctx, playerId, character, 'exhaustion', deathSaves, [`Exaustão ${MAX_EXHAUSTION_LEVEL}: morto`]));
+  } else if ('tokenId' in logTarget && exhaustion !== undefined && exhaustion >= MAX_EXHAUSTION_LEVEL) {
+    const token = ctx.current.tokens[logTarget.tokenId];
+    if (token && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
+    if (token) ops.push(...endTokenConcentration(ctx, playerId, token, 'dead', state));
+  }
+  // Incapacitado (ou o que o inclui) ou morto: a Concentração termina.
+  if ('tokenId' in logTarget) ops.push(...tokenConcentrationBreaks(ctx, playerId, ctx.token(logTarget.tokenId), state));
+  if (character && deathSaves) ops.push(...concentrationBreaks(ctx, playerId, character, state, deathSaves));
+  return ops;
+}
+
+/** O estado com as causas da Exaustão (sem o campo, quando não sobra nenhuma). */
+export function withCauses(state: ConditionState, causes: ConditionState['exhaustionFrom']): ConditionState {
+  return { active: state.active, exhaustion: state.exhaustion, ...(state.ongoing ? { ongoing: state.ongoing } : {}), ...(causes && Object.keys(causes).length > 0 ? { exhaustionFrom: causes } : {}) };
+}
+
+/** O estado com os perigos que duram turnos (sem o campo, quando não sobra nenhum; nota 0132). */
+export function withOngoing(state: ConditionState, ongoing: NonNullable<ConditionState['ongoing']>): ConditionState {
+  return { active: state.active, exhaustion: state.exhaustion, ...(ongoing.length > 0 ? { ongoing } : {}), ...(state.exhaustionFrom ? { exhaustionFrom: state.exhaustionFrom } : {}) };
+}
+
 /** Notas das condições que saíram junto com `condition`. */
 function endedTogether(before: ConditionState['active'], after: ConditionState['active'], condition: TableCondition): string[] {
   return before.filter((c) => c.condition !== condition && !after.some((a) => a.condition === c.condition)).map((c) => `Também acabou: ${CONDITION_NAME[c.condition]}`);
@@ -63,7 +98,8 @@ export function changeConditions(ctx: SessionContext, playerId: string, role: Ro
     if (level === holder.state.exhaustion) throw violation(`${holder.name} já está com Exaustão ${level}`);
     if (level > holder.state.exhaustion) checkImmunity('exhaustion');
     if (level >= MAX_EXHAUSTION_LEVEL) notes.push(`Exaustão ${MAX_EXHAUSTION_LEVEL}: ${holder.name} morre (SRD)`);
-    state = { ...holder.state, exhaustion: level };
+    // As causas presas (nota 0132) não guardam mais níveis do que sobram.
+    state = withCauses({ ...holder.state, exhaustion: level }, clampExhaustionCauses(holder.state.exhaustionFrom, level));
     change = { kind: 'exhaustion', from: holder.state.exhaustion, to: level };
   } else {
     const { condition } = intent.data;
@@ -85,21 +121,8 @@ export function changeConditions(ctx: SessionContext, playerId: string, role: Ro
     { op: 'replace', path: holder.path, value: state },
     ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: holder.logTarget, targetName: holder.name, change, notes }),
   ];
-  // Exaustão 6 mata: no personagem, o estado das Salvaguardas contra a Morte registra a morte; no token, marca `dead`.
+  ops.push(...conditionAftermath(ctx, playerId, holder.logTarget, state, change.kind === 'exhaustion' ? change.to : undefined));
   const character = 'characterId' in holder.logTarget ? ctx.current.characters[holder.logTarget.characterId] : undefined;
-  let deathSaves = character?.deathSaves;
-  if (character && change.kind === 'exhaustion' && change.to >= MAX_EXHAUSTION_LEVEL && !character.deathSaves.dead) {
-    deathSaves = { ...character.deathSaves, dead: true };
-    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'deathSaves'), value: deathSaves });
-    ops.push(deathStateEntry(ctx, playerId, character, 'exhaustion', deathSaves, [`Exaustão ${MAX_EXHAUSTION_LEVEL}: morto`]));
-  } else if ('tokenId' in holder.logTarget && change.kind === 'exhaustion' && change.to >= MAX_EXHAUSTION_LEVEL) {
-    const token = ctx.current.tokens[holder.logTarget.tokenId];
-    if (token && !token.dead) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'dead'), value: true });
-    if (token) ops.push(...endTokenConcentration(ctx, playerId, token, 'dead', state));
-  }
-  // Incapacitado (ou o que o inclui) ou morto: a Concentração termina.
-  if ('tokenId' in holder.logTarget) ops.push(...tokenConcentrationBreaks(ctx, playerId, ctx.token(holder.logTarget.tokenId), state));
-  if (character && deathSaves) ops.push(...concentrationBreaks(ctx, playerId, character, state, deathSaves));
 
   if (intent.kind === 'condition.remove' && (intent.data.condition === 'blinded' || intent.data.condition === 'unconscious')) {
     const tokens = Object.values(ctx.current.tokens).filter((t) =>

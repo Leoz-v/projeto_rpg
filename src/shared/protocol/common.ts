@@ -1,4 +1,4 @@
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, IdSchema, SkillSchema } from 'rules-engine/schemas';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_CELL_PX, MAX_MAP_CELLS } from './constants';
 
@@ -66,6 +66,10 @@ export const ConditionStateSchema = z.strictObject({
     .max(TableConditionSchema.options.length)
     .refine((list) => new Set(list.map((c) => c.condition)).size === list.length, { message: 'condição repetida' }),
   exhaustion: z.int().min(0).max(MAX_EXHAUSTION_LEVEL),
+  /** Perigos que duram turnos (nota 0132): em chamas e sufocando. */
+  ongoing: z.array(OngoingHazardSchema).max(OngoingHazardSchema.options.length).refine((l) => new Set(l).size === l.length, { message: 'perigo repetido' }).optional(),
+  /** Os níveis de Exaustão presos a uma causa que não acabou (nota 0132): o descanso longo não os tira. */
+  exhaustionFrom: z.partialRecord(ExhaustionCauseSchema, z.int().min(1).max(MAX_EXHAUSTION_LEVEL)).optional(),
 });
 export type ConditionState = z.infer<typeof ConditionStateSchema>;
 
