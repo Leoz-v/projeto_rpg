@@ -32,6 +32,7 @@ const state: SessionState = {
   proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
   combat: null,
   rest: null,
+  travel: null,
   campaign: { id: CAMPAIGN, name: 'A Mina Perdida' },
   players: {
     [PLAYER]: { displayName: 'Ana', role: 'player', connected: true },

@@ -22,13 +22,16 @@ import { recordTurnDamage, splitOffer } from './monster-summons';
 import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
 import { laughterOnDamage } from './afflictions';
+import { travelDeclared } from './travel';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
 /** Teste d20 a partir da ficha: modificador, Vantagem/Desvantagem e regras do d20 vêm do motor; o dado, do RNG do Host. */
 export function rollFromSheet(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'roll.d20'>): ChatEntry {
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
-  const roll = sheetD20(sheet, data.target, { advantage: data.advantage, disadvantage: data.disadvantage });
+  // O ritmo da viagem nos testes de perícia de quem viaja (nota 0134).
+  const travel = data.target.kind === 'skill' ? travelDeclared(ctx, character.id, data.target.skill) : {};
+  const roll = sheetD20(sheet, data.target, { advantage: data.advantage, disadvantage: data.disadvantage, ...travel });
   if (!roll) throw violation('Este ataque não está na ficha (a arma precisa estar equipada)');
   const result = rollD20(roll.input, ctx.deps.rng);
   const { target } = data;

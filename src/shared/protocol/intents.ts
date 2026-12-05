@@ -1,4 +1,5 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
@@ -815,6 +816,21 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('trap.place'), data: z.strictObject({ mapId: UuidSchema, trapId: IdSchema, tier: z.int().min(0).max(3), x: z.int().min(0), y: z.int().min(0) }) }),
   z.strictObject({ kind: z.literal('trap.arm'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema, armed: z.boolean() }) }),
   z.strictObject({ kind: z.literal('trap.remove'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema }) }),
+  /**
+   * Viagem (nota 0134), só o mestre: começa ou muda a etapa (o terreno, o modo,
+   * a estrada, quem viaja) ou acaba (`null`). O Host confere o ritmo máximo.
+   */
+  z.strictObject({
+    kind: z.literal('travel.set'),
+    data: z.strictObject({ travel: TravelSetupSchema.extend({ mode: TravelModeChoiceSchema, characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS) }).nullable() }),
+  }),
+  /** Passam horas de viagem (só o mestre): depois da 8ª, uma por vez, com as salvaguardas de CON; `gallop` dobra a hora (montados). */
+  z.strictObject({ kind: z.literal('travel.advance'), data: z.strictObject({ hours: z.int().min(1).max(MAX_TRAVEL_HOURS), gallop: z.literal(true).optional() }) }),
+  /** Uma rolagem da viagem (só o mestre): a distância do encontro ou o teste do terreno dos personagens marcados (sem eles, todo o grupo). */
+  z.strictObject({
+    kind: z.literal('travel.roll'),
+    data: z.strictObject({ roll: z.enum(['encounter', 'forage', 'navigate', 'search']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).optional() }),
+  }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
   z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({

@@ -177,3 +177,4 @@ export { COIN_VALUE_CP, costInCp, payCoins, purseInCp, serviceOf, servicePrice }
 export { customBackground, trinketItemId } from './backgrounds';
 export { clampExhaustionCauses, fallDice, hazardDc, lockedExhaustion, MAX_FALL_DICE } from './hazards';
 export { afflictionRestRules, catchesAffliction, fightAffliction, halvedHitDieHealing, laughterOver, symptomatic } from './afflictions';
+export { exertionPerHour, extendedTravelDcs, MAX_TRAVEL_HOURS, maxTravelPace, PACE_NAME, TERRAIN_NAME, TRAVEL, TRAVEL_CHECK, TRAVEL_DAY_HOURS, type TravelCheck, travelMiles, travelPaceCheck, travelPaceOf, travelSetupProblem, travelTerrain } from './travel';
