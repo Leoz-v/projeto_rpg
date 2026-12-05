@@ -164,7 +164,7 @@ export function HitDieBody({ entry, header }: { entry: Extract<ChatEntry, { kind
         <span className="modifier" title="Modificador de Constituição">
           {signed(entry.conModifier)}
         </span>
-        <span className="total">= recupera {entry.healed} PV</span>
+        <span className="total">= recupera {entry.healed} PV{entry.halved ? ' (metade: contágio)' : ''}</span>
       </p>
     </li>
   );

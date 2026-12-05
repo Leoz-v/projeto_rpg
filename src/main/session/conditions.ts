@@ -68,12 +68,34 @@ export function conditionAftermath(ctx: SessionContext, playerId: string, logTar
 
 /** O estado com as causas da Exaustão (sem o campo, quando não sobra nenhuma). */
 export function withCauses(state: ConditionState, causes: ConditionState['exhaustionFrom']): ConditionState {
-  return { active: state.active, exhaustion: state.exhaustion, ...(state.ongoing ? { ongoing: state.ongoing } : {}), ...(causes && Object.keys(causes).length > 0 ? { exhaustionFrom: causes } : {}) };
+  const rest: ConditionState = { ...state };
+  delete rest.exhaustionFrom;
+  if (causes && Object.keys(causes).length > 0) rest.exhaustionFrom = causes;
+  return rest;
 }
 
 /** O estado com os perigos que duram turnos (sem o campo, quando não sobra nenhum; nota 0132). */
 export function withOngoing(state: ConditionState, ongoing: NonNullable<ConditionState['ongoing']>): ConditionState {
-  return { active: state.active, exhaustion: state.exhaustion, ...(ongoing.length > 0 ? { ongoing } : {}), ...(state.exhaustionFrom ? { exhaustionFrom: state.exhaustionFrom } : {}) };
+  const rest: ConditionState = { ...state };
+  delete rest.ongoing;
+  if (ongoing.length > 0) rest.ongoing = ongoing;
+  return rest;
+}
+
+/** O estado com as maldições e os contágios (sem o campo, quando não sobra nenhum; nota 0133). */
+export function withAfflictions(state: ConditionState, afflictions: NonNullable<ConditionState['afflictions']>): ConditionState {
+  const rest: ConditionState = { ...state };
+  delete rest.afflictions;
+  if (afflictions.length > 0) rest.afflictions = afflictions;
+  return rest;
+}
+
+/** O estado com as proteções contra os contágios (sem o campo, quando não sobra nenhuma; nota 0133). */
+export function withGuard(state: ConditionState, guard: NonNullable<ConditionState['afflictionGuard']>): ConditionState {
+  const rest: ConditionState = { ...state };
+  delete rest.afflictionGuard;
+  if (guard.length > 0) rest.afflictionGuard = guard;
+  return rest;
 }
 
 /** Notas das condições que saíram junto com `condition`. */

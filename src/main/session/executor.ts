@@ -25,6 +25,7 @@ import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { rollTrinket } from './trinkets';
 import { applyHazard, endHazard } from './hazards';
+import { applyAffliction, careForAffliction, endAffliction, possessionSeizes } from './afflictions';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -180,7 +181,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw)]), before.tokens);
     this.current = applyPatch(this.current, ops);
     this.previous = before;
     const baseRev = this.revision;
@@ -428,6 +429,12 @@ export class HostSession extends SessionContext {
         return applyHazard(this, playerId, role, intent.data);
       case 'hazard.end':
         return endHazard(this, playerId, role, intent.data);
+      case 'affliction.apply':
+        return applyAffliction(this, playerId, role, intent.data);
+      case 'affliction.end':
+        return endAffliction(this, playerId, role, intent.data);
+      case 'affliction.care':
+        return careForAffliction(this, playerId, role, intent.data);
       case 'trinket.roll':
         return rollTrinket(this, playerId, role, intent.data.characterId);
       case 'inventory.pay':

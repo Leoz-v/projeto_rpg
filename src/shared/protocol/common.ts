@@ -1,6 +1,6 @@
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
+import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_CELL_PX, MAX_MAP_CELLS } from './constants';
+import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_MAP_CELLS } from './constants';
 
 /** Ids de mensagens, jogadores, campanhas e de tudo o que o Host gera. */
 export const UuidSchema = z.uuid();
@@ -70,6 +70,10 @@ export const ConditionStateSchema = z.strictObject({
   ongoing: z.array(OngoingHazardSchema).max(OngoingHazardSchema.options.length).refine((l) => new Set(l).size === l.length, { message: 'perigo repetido' }).optional(),
   /** Os níveis de Exaustão presos a uma causa que não acabou (nota 0132): o descanso longo não os tira. */
   exhaustionFrom: z.partialRecord(ExhaustionCauseSchema, z.int().min(1).max(MAX_EXHAUSTION_LEVEL)).optional(),
+  /** Maldições e contágios (nota 0133), só nos personagens. */
+  afflictions: z.array(AfflictionStateSchema).max(MAX_AFFLICTIONS).refine((l) => new Set(l.map((a) => a.id)).size === l.length, { message: 'contágio repetido' }).optional(),
+  /** De onde não pega até o próximo amanhecer (`from`: o token do infectado) ou nunca mais (sem `from`: venceu o contágio). */
+  afflictionGuard: z.array(z.strictObject({ id: IdSchema, from: UuidSchema.optional() })).max(MAX_AFFLICTION_GUARDS).optional(),
 });
 export type ConditionState = z.infer<typeof ConditionStateSchema>;
 

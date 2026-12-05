@@ -303,6 +303,8 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   if (imposed.length > 0) notes.push('O que a condição já encerrou (como a Concentração) fica com o mestre');
   // A Exaustão de um perigo (nota 0132) fica com o mestre.
   if (entry.failure?.exhaustion) notes.push('A Exaustão da falha fica com o mestre');
+  // O contágio que pegou (nota 0133) fica com o mestre (o botão de acabar).
+  if (entry.failure?.affliction) notes.push(entry.failure.affliction.event === 'infect' ? 'O contágio da falha fica com o mestre' : 'O riso da falha fica com o mestre');
   return { ops, notes };
 }
 

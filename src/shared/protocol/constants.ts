@@ -71,3 +71,7 @@ export const MAX_FORMULA_DICE = 100;
 
 /** Usos num Multiattack (Marilith: seis ataques e Constrict). */
 export const MAX_MULTIATTACK_STEPS = 12;
+/** Maldições e contágios num personagem ao mesmo tempo (nota 0133). */
+export const MAX_AFFLICTIONS = 10;
+/** Infectados de quem um personagem não pega até o amanhecer, mais as imunidades (nota 0133). */
+export const MAX_AFFLICTION_GUARDS = 50;

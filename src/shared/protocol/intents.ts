@@ -800,6 +800,18 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('hazard.end'),
     data: z.strictObject({ target: CreatureTargetSchema, cause: z.enum(['burning', 'suffocating', 'dehydration', 'malnutrition']), roll: z.literal(true).optional() }),
   }),
+  /**
+   * Maldições e contágios (nota 0133): o mestre expõe os personagens dos tokens marcados e o Host rola a
+   * salvaguarda de cada um (`noSave`: pega sem salvaguarda; `dc`: outra CD).
+   */
+  z.strictObject({
+    kind: z.literal('affliction.apply'),
+    data: z.strictObject({ afflictionId: IdSchema, targetTokenIds: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS), noSave: z.literal(true).optional(), dc: z.int().min(1).max(40).optional() }),
+  }),
+  /** Acaba a maldição ou o contágio: por uma das magias que o acabam (`spellId`; o mestre e o dono) ou pelo mestre, sem magia. */
+  z.strictObject({ kind: z.literal('affliction.end'), data: z.strictObject({ target: CreatureTargetSchema, afflictionId: IdSchema, spellId: IdSchema.optional() }) }),
+  /** Cuida do contágio: a pomada (Sight Rot; o mestre e o dono) ou os 3 dias de recuperação (o mestre; o Host rola). */
+  z.strictObject({ kind: z.literal('affliction.care'), data: z.strictObject({ target: CreatureTargetSchema, afflictionId: IdSchema, care: z.enum(['ointment', 'recuperate']) }) }),
   z.strictObject({ kind: z.literal('trap.place'), data: z.strictObject({ mapId: UuidSchema, trapId: IdSchema, tier: z.int().min(0).max(3), x: z.int().min(0), y: z.int().min(0) }) }),
   z.strictObject({ kind: z.literal('trap.arm'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema, armed: z.boolean() }) }),
   z.strictObject({ kind: z.literal('trap.remove'), data: z.strictObject({ mapId: UuidSchema, trapRefId: UuidSchema }) }),

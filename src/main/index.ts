@@ -227,6 +227,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.traps, () => getCompendium().traps);
   handle(IpcChannel.hazards, () => getCompendium().hazards);
+  handle(IpcChannel.afflictions, () => getCompendium().afflictions);
   handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium(), parse(z.string().max(100), payload)));
   handle(IpcChannel.characterHpMaxima, () => {
     const characters = Object.values(table.view()?.state.characters ?? {});

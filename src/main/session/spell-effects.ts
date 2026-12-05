@@ -2,6 +2,7 @@ import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, 
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
+import { endAfflictionsBySpell } from './afflictions';
 import { notAllowed, type SessionContext, violation } from './context';
 import { untilNextTurn } from './conditions';
 import { removeSpellLights } from './lights';
@@ -261,6 +262,9 @@ export function applyHealing(
       const lifted = liftConditions(ctx, playerId, ledger, target, options.endConditions, label);
       ops.push(...lifted.ops);
       notes.push(...lifted.notes);
+      // A magia que também acaba com um contágio (o Heal e a Sight Rot; nota 0133).
+      const cast = ctx.current.chat.find((e) => e.id === options.spellOf.entryId);
+      if (cast?.kind === 'spell_cast' && cast.effect) ops.push(...endAfflictionsBySpell(ctx, playerId, ledger, target, cast.effect.spellId, cast.spellName));
     }
     results.push({ targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) });
   }
