@@ -1007,6 +1007,15 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
       .max(MAX_COMBATANTS)
       .optional(),
   }),
+  /** Montaria (nota 0136): montou, desmontou ou caiu (a salvaguarda vem numa `save_roll`). */
+  z.strictObject({
+    kind: z.literal('mount'),
+    ...entryBase,
+    riderName: NameSchema,
+    mountName: NameSchema,
+    event: z.enum(['mounted', 'dismounted', 'fell']),
+    notes: LogList,
+  }),
   /** Fabricação (nota 0135): o projeto começou, avançou, ficou pronto, foi cancelado, ou faltaram os materiais. */
   z.strictObject({
     kind: z.literal('crafting'),
@@ -1306,6 +1315,10 @@ export const TokenSchema = z.strictObject({
   form: CreatureFormSchema.nullable().default(null),
   /** Forma do próprio Shape-Shift do monstro (nota 0125) e o tamanho do token antes dela, ou `null` (a forma verdadeira). */
   shift: z.strictObject({ formId: IdSchema, size: SizeSchema }).nullable().default(null),
+  /** Montado (nota 0136): o token da montaria e se ela é controlada (age na iniciativa de quem monta), ou `null`. */
+  mounted: z.strictObject({ tokenId: UuidSchema, controlled: z.boolean() }).nullable().default(null),
+  /** Debaixo d'água (nota 0136): os ataques com arma e a Resistência a fogo. */
+  underwater: z.boolean().default(false),
 });
 export type Token = z.infer<typeof TokenSchema>;
 

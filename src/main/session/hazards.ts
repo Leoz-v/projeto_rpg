@@ -83,7 +83,7 @@ function skillCheck(ctx: SessionContext, token: Token, skill: Skill): { modifier
 }
 
 /** O deslocamento de natação do token (a ficha ou o bloco). */
-function swims(ctx: SessionContext, token: Token): boolean {
+export function swims(ctx: SessionContext, token: Token): boolean {
   if (token.characterId !== null) {
     const character = ctx.current.characters[token.characterId];
     const sheet = character ? ctx.deps.characterSheet(character) : undefined;

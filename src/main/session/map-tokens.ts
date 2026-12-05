@@ -27,6 +27,7 @@ import { dropInspirationWaits } from './inspiration';
 import { dropPendingSaves } from './legendary';
 import { removeTokenLights } from './lights';
 import { endTokenConcentration } from './monster-concentration';
+import { mountedMoveProblem, mountPartnerMove } from './mounts';
 import { concentrationBreaks, deathStateEntry } from './vitality';
 import { trapsOnMove } from './traps';
 
@@ -68,6 +69,12 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const map = ctx.map(token.mapId);
   ctx.requireInside(map, data.to, token.size);
+  // Montado (nota 0136): a montaria independente se move sozinha; os outros andam juntos.
+  const riding = mountedMoveProblem(ctx, token);
+  if (riding !== undefined && role !== 'gm') throw violation(riding);
+  const along = mountPartnerMove(ctx, token, data.to);
+  if (along) ctx.requireInside(map, along.to, along.partner.size);
+  const partner: PatchOp[] = along ? [{ op: 'replace', path: toPointer('tokens', along.partner.id, 'position'), value: along.to }] : [];
   // Players can never ignore collision/height; GM can only ignore when dragging (not when walking via WASD/arrows).
   const enforceCollision = role !== 'gm' || data.mode === 'walk';
   if (enforceCollision) {
@@ -102,7 +109,7 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
       }
     }
   }
-  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'position'), value: data.to }];
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'position'), value: data.to }, ...partner];
   const nextTokens = Object.values(ctx.current.tokens).map((t) => (t.id === token.id ? { ...t, position: data.to } : t));
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const targetOwners = charOwner !== undefined && !token.ownerIds.includes(charOwner) ? [...token.ownerIds, charOwner] : token.ownerIds;
@@ -259,6 +266,8 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     summon,
     form: null,
     shift: null,
+    mounted: null,
+    underwater: false,
   };
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('tokens', token.id), value: token }];
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;

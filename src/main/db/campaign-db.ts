@@ -124,6 +124,9 @@ const MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN travel TEXT;`,
   // Os projetos de fabricação do personagem (JSON; nota 0135).
   `ALTER TABLE characters ADD COLUMN crafting TEXT NOT NULL DEFAULT '[]';`,
+  // A montaria e o debaixo d'água do token (nota 0136).
+  `ALTER TABLE tokens ADD COLUMN mounted TEXT NOT NULL DEFAULT 'null';
+   ALTER TABLE tokens ADD COLUMN underwater INTEGER NOT NULL DEFAULT 0;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = MIGRATIONS.length;
@@ -160,6 +163,8 @@ const TokenRow = z.object({
   summon: z.string(),
   form: z.string(),
   shift: z.string(),
+  mounted: z.string(),
+  underwater: z.number(),
   hidden: z.number(),
   dead: z.number(),
 });
@@ -237,7 +242,7 @@ export class CampaignDb {
     );
     const tokens = Object.fromEntries(
       this.db
-        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, hidden, dead FROM tokens')
+        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, hidden, dead FROM tokens')
         .all()
         .map((row) => {
           const t = TokenRow.parse(row);
@@ -265,6 +270,8 @@ export class CampaignDb {
               summon: JSON.parse(t.summon) as unknown,
               form: JSON.parse(t.form) as unknown,
               shift: JSON.parse(t.shift) as unknown,
+              mounted: JSON.parse(t.mounted) as unknown,
+              underwater: t.underwater === 1,
               hidden: t.hidden !== 0,
               dead: t.dead !== 0,
             },
@@ -325,13 +332,13 @@ export class CampaignDb {
       );
       for (const m of Object.values(state.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), JSON.stringify(m.traps));
       const upsertToken = db.prepare(
-        `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, hidden, dead) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, hidden, dead) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,
            monster_id = excluded.monster_id, image = excluded.image, owner_ids = excluded.owner_ids, character_id = excluded.character_id, hp = excluded.hp,
-           conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, hidden = excluded.hidden, dead = excluded.dead`,
+           conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, hidden = excluded.hidden, dead = excluded.dead`,
       );
       for (const t of Object.values(state.tokens)) {
-        upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), t.hidden ? 1 : 0, t.dead ? 1 : 0);
+        upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, t.hidden ? 1 : 0, t.dead ? 1 : 0);
       }
 
       this.removeMissing('characters', Object.keys(state.characters));

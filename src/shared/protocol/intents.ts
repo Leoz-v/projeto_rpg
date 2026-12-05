@@ -832,6 +832,16 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({ roll: z.enum(['encounter', 'forage', 'navigate', 'search']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).optional() }),
   }),
   /**
+   * Combate montado (nota 0136): monta (o mestre, ou quem controla os dois
+   * tokens). O Host confere o tamanho e os 5 ft; a montaria controlada passa
+   * para a iniciativa de quem monta.
+   */
+  z.strictObject({ kind: z.literal('token.mount'), data: z.strictObject({ riderTokenId: UuidSchema, mountTokenId: UuidSchema, controlled: z.boolean() }) }),
+  /** Desmonta (o mestre, ou quem controla quem monta). */
+  z.strictObject({ kind: z.literal('token.dismount'), data: z.strictObject({ riderTokenId: UuidSchema }) }),
+  /** Debaixo d'água (nota 0136), só o mestre: marca ou desmarca os tokens. */
+  z.strictObject({ kind: z.literal('token.underwater'), data: z.strictObject({ tokenIds: z.array(UuidSchema).min(1).max(500), underwater: z.boolean() }) }),
+  /**
    * Fabricação (nota 0135), o dono e o mestre: começa um projeto. O Host confere
    * os requisitos (`override`, só o mestre, libera), paga a matéria-prima e,
    * num item mágico, rola os materiais no lugar (`place`). `baseInstanceId`:
