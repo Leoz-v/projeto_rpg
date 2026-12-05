@@ -27,6 +27,7 @@ import { TrapTriggeredBody } from './Traps';
 import { HazardAppliedBody } from './Hazards';
 import { AfflictionBody } from './Afflictions';
 import { TravelBody } from './Travel';
+import { CraftingBody } from './Crafting';
 import { TrinketRolledBody } from './Trinkets';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
@@ -156,6 +157,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <AfflictionBody entry={entry} header={header} />;
     case 'travel':
       return <TravelBody entry={entry} header={header} />;
+    case 'crafting':
+      return <CraftingBody entry={entry} header={header} />;
     case 'service_paid':
       return <ServicePaidBody entry={entry} header={header} />;
     case 'trinket_rolled':

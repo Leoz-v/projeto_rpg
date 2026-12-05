@@ -31,6 +31,7 @@ function makeCharacter(overrides: Partial<SessionCharacter> = {}): SessionCharac
     inspiration: null,
     heroicInspiration: false,
     portrait: null,
+    crafting: [],
     ...overrides,
   } as SessionCharacter;
 }

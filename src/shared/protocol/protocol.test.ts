@@ -102,6 +102,7 @@ const state: SessionState = {
       heroicInspiration: false,
       form: null,
       portrait: null,
+      crafting: [],
     },
   },
 };

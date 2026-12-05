@@ -8,6 +8,7 @@ import { ItemUseForm } from './ItemUse';
 import { costLabel, itemSearchHint, servicePriceLabel, serviceUnitLabel } from './Services';
 import { SummonForm } from './Summons';
 import { TrinketButton } from './Trinkets';
+import { CraftingSection } from './Crafting';
 
 /**
  * Inventário na ficha. A lista e o que está ativo vêm do motor (`sheet.inventory`);
@@ -444,6 +445,7 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
           <TrinketButton characterId={id} onError={setError} />
         </div>
       )}
+      <CraftingSection character={character} sheet={sheet} state={state} canEdit={canEdit} onError={setError} />
     </section>
   );
 }

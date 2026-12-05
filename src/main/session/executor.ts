@@ -25,6 +25,7 @@ import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { rollTrinket } from './trinkets';
 import { advanceTravel, rollTravel, setTravel } from './travel';
+import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, endAffliction, possessionSeizes } from './afflictions';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
@@ -431,6 +432,12 @@ export class HostSession extends SessionContext {
         return applyHazard(this, playerId, role, intent.data);
       case 'hazard.end':
         return endHazard(this, playerId, role, intent.data);
+      case 'craft.start':
+        return startCrafting(this, playerId, role, intent.data);
+      case 'craft.work':
+        return workOnCrafting(this, playerId, role, intent.data);
+      case 'craft.cancel':
+        return cancelCrafting(this, playerId, role, intent.data);
       case 'travel.set':
         return setTravel(this, playerId, role, intent.data);
       case 'travel.advance':

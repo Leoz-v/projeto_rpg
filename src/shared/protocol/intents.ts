@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -831,6 +831,29 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('travel.roll'),
     data: z.strictObject({ roll: z.enum(['encounter', 'forage', 'navigate', 'search']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).optional() }),
   }),
+  /**
+   * Fabricação (nota 0135), o dono e o mestre: começa um projeto. O Host confere
+   * os requisitos (`override`, só o mestre, libera), paga a matéria-prima e,
+   * num item mágico, rola os materiais no lugar (`place`). `baseInstanceId`:
+   * o item base vem da mochila, em vez de pago.
+   */
+  z.strictObject({
+    kind: z.literal('craft.start'),
+    data: z.strictObject({
+      characterId: UuidSchema,
+      choice: CraftChoiceSchema,
+      place: z.enum(['city', 'settlement']).optional(),
+      baseInstanceId: InstanceIdSchema.optional(),
+      override: z.literal(true).optional(),
+    }),
+  }),
+  /** Dias de trabalho no projeto (o dono e o mestre); cada dia rende por quem trabalha, com os ajudantes (mais de um, só o mestre). */
+  z.strictObject({
+    kind: z.literal('craft.work'),
+    data: z.strictObject({ characterId: UuidSchema, projectId: z.string().min(1).max(64), days: z.int().min(1).max(365), helperIds: z.array(UuidSchema).max(10).optional() }),
+  }),
+  /** Desiste do projeto (o dono e o mestre): a matéria-prima não volta. */
+  z.strictObject({ kind: z.literal('craft.cancel'), data: z.strictObject({ characterId: UuidSchema, projectId: z.string().min(1).max(64) }) }),
   /** Dispensar a criatura invocada (nota 0119): o mestre ou o dono. */
   z.strictObject({ kind: z.literal('summon.dismiss'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({

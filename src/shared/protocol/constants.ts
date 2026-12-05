@@ -35,6 +35,8 @@ export const MAX_PROP_LIGHT_OVERRIDES = 500;
 export const LIGHT_INTERACT_CELLS = 2;
 /** Entradas no inventário de um personagem e quantidade por entrada. */
 export const MAX_INVENTORY_ITEMS = 500;
+/** Projetos de fabricação em andamento por personagem (nota 0135). */
+export const MAX_CRAFTING_PROJECTS = 20;
 export const MAX_ITEM_QUANTITY = 9999;
 /** Ajustes do mestre por personagem e efeitos por ajuste. */
 export const MAX_ADJUSTMENTS = 50;

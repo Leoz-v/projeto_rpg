@@ -24,6 +24,7 @@ Scripts de desenvolvimento para gerar dados do compêndio a partir de `../SRD_CC
 | `import_traps.py` | `src/srd/data/traps.json` (8 armadilhas de exemplo, pp. 199-201; nota 0128) | o texto vem do PDF; a mecânica e a escala curadas no script têm cada uma o seu trecho de apoio no texto |
 | `import_hazards.py` | `src/srd/data/hazards.json` (21 perigos: os do glossário, o ambiente, o medo e o estresse mental, pp. 176-196; nota 0132) | o texto vem do PDF, do título ao fim do trecho; a mecânica curada no script tem cada uma o seu trecho de apoio, e os exemplos das tabelas estão no texto |
 | `import_afflictions.py` | `src/srd/data/afflictions.json` (a Possessão Demoníaca e os três contágios de exemplo, pp. 193-194; nota 0133) | o texto vem do PDF, do título ao fim do trecho, com o da recuperação nos contágios; a mecânica curada no script tem cada uma o seu trecho de apoio |
+| `import_crafting.py` | `src/srd/data/crafting.json` (as tabelas dos pergaminhos, p. 103, e dos itens mágicos, p. 207, as ferramentas por categoria e os itens comuns de cada ferramenta; nota 0135) | os 10 círculos e as 5 raridades, as citações das regras, cada item do "Craft" das ferramentas resolvido para um id (com as regras por categoria e as exceções) e os exemplos do texto (Plate Armor, Heavy Crossbow) |
 | `import_travel.py` | `src/srd/data/travel.json` (as tabelas de ritmo, p. 12, e de terreno, p. 192, com o texto das duas seções; nota 0134) | 3 ritmos com 4/3/2 milhas por hora e 30/24/18 por dia, 11 terrenos, as notas da tabela, as citações do efeito de cada ritmo e as fórmulas do deslocamento especial |
 | `import_encounters.py` | `src/srd/data/encounters.json` (o orçamento de XP por personagem, p. 202; nota 0129) | os 20 níveis, uma linha cada, crescendo com o nível e com a dificuldade; os dois exemplos do texto batem |
 | `automation_backlog.py` | `tests/srd/automation-backlog.json` (backlog da Fase 1.5) | toda exceção listada existe no compêndio e ainda não tem efeito (magias: ainda sem resolução); toda mecânica tem entradas; o teste `automation-backlog.test.ts` confere a classificação de novo, em TypeScript |
@@ -40,11 +41,12 @@ python packages/rules-engine/srd-source/tools/import_traps.py
 python packages/rules-engine/srd-source/tools/import_hazards.py
 python packages/rules-engine/srd-source/tools/import_afflictions.py
 python packages/rules-engine/srd-source/tools/import_travel.py
+python packages/rules-engine/srd-source/tools/import_crafting.py
 python packages/rules-engine/srd-source/tools/import_encounters.py
 python packages/rules-engine/srd-source/tools/automation_backlog.py
 ```
 
-A ordem importa: `import_gear.py` lê armas e armaduras (e o `monsters.json` já gerado, para conferir as montarias; nota 0130), e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
+A ordem importa: `import_crafting.py` lê as ferramentas, armas, armaduras e o equipamento já gerados; `import_gear.py` lê armas e armaduras (e o `monsters.json` já gerado, para conferir as montarias; nota 0130), e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
 
 Cada script imprime as contagens, as inconsistências conhecidas do SRD e os problemas encontrados. Sai com código 1 se houver problema. Depois de rodar, confira o `git diff` do JSON e rode `pnpm --filter rules-engine test`.
 

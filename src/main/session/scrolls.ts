@@ -66,7 +66,8 @@ export function readScroll(ctx: SessionContext, playerId: string, role: Role, da
       spell,
       level: spell.level,
       itemName: item.name,
-      caster: { ability: reading.ability, modifier: reading.modifier, saveDc: scroll.saveDc, attackBonus: scroll.attackBonus },
+      // O pergaminho escrito por um personagem usa a CD e o bônus dele (nota 0135).
+      caster: { ability: reading.ability, modifier: reading.modifier, saveDc: entry.scribed?.saveDc ?? scroll.saveDc, attackBonus: entry.scribed?.attackBonus ?? scroll.attackBonus },
       notes: [name, ...(reading.onList ? [] : ['Permitido pelo mestre: fora da lista de magias do personagem'])],
     }),
     ...(spell.concentration && character.concentration?.spellId !== spell.id ? concentrate(ctx, playerId, role, character.id, spell.id, true) : []),
