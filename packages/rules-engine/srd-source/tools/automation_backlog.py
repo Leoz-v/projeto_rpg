@@ -239,7 +239,6 @@ PARTIAL = {
     "monster_action:paralyzing_breath#second_failure": ("gm", "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica.", None),
     "monster_action:petrifying_breath#second_failure": ("gm", "A segunda falha (Petrificado) e a repetição da salvaguarda: o mestre aplica.", None),
     "monster_action:petrifying_gaze#second_failure": ("gm", "A segunda falha (Petrificado), a repetição e o reflexo no Cone: o mestre aplica.", None),
-    "monster_trait:mucus_cloud#curse": ("gm", "A maldição do muco (respira água, não recupera PV fora dela): o mestre aplica.", None),
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [

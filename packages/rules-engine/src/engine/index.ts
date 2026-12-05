@@ -176,7 +176,7 @@ export { encounterBudget, type EncounterDifficulty, encounterDifficulty } from '
 export { COIN_VALUE_CP, costInCp, payCoins, purseInCp, serviceOf, servicePrice } from './coins';
 export { customBackground, trinketItemId } from './backgrounds';
 export { clampExhaustionCauses, fallDice, hazardDc, lockedExhaustion, MAX_FALL_DICE } from './hazards';
-export { afflictionRestRules, catchesAffliction, fightAffliction, halvedHitDieHealing, laughterOver, symptomatic } from './afflictions';
+export { afflictionRestRules, catchesAffliction, fightAffliction, halvedHitDieHealing, healingBlocked, laughterOver, symptomatic } from './afflictions';
 export { exertionPerHour, extendedTravelDcs, MAX_TRAVEL_HOURS, maxTravelPace, PACE_NAME, TERRAIN_NAME, TRAVEL, TRAVEL_CHECK, TRAVEL_DAY_HOURS, type TravelCheck, travelMiles, travelPaceCheck, travelPaceOf, travelSetupProblem, travelTerrain } from './travel';
 export { CRAFT_ARCANA_NAME, type CraftLookup, type CraftPlan, CRAFTING, craftPlan, craftProblems, craftProgress, MATERIALS_CHANCE, scribedScroll } from './crafting';
 export { MOUNT_FALL_DC, mountMovementCost, mountProblem, type UnderwaterAttack, underwaterAttack, UNDERWATER_RESISTANCE } from './mounted-underwater';

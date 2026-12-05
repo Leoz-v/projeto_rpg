@@ -31,11 +31,13 @@ function useAfflictions(): Affliction[] {
 
 /** "CON CD 10 · incubação 1d4 dias · Exaustão presa". */
 function summary(a: Affliction): string {
-  const parts = [`${ABILITY_LABEL[a.infection.ability].short} CD ${a.infection.dc} para não pegar`];
+  const parts = a.infection ? [`${ABILITY_LABEL[a.infection.ability].short} CD ${a.infection.dc} para não pegar`] : ['pega direto (o acerto do monstro)'];
   if (a.incubation !== undefined) parts.push(`efeitos em ${a.incubation} dias`);
   if (a.symptoms.conditions.length > 0) parts.push(a.symptoms.conditions.map((c) => CONDITION_LABEL[c]).join(', '));
   if (a.symptoms.exhaustion) parts.push(a.symptoms.exhaustion === 'locked' ? 'Exaustão até acabar' : 'Exaustão');
   if (a.possession) parts.push('o demônio assume num 1 natural');
+  if (a.source) parts.push('pelo acerto ou pela falha na ação do monstro');
+  if (a.maxHpLoss !== undefined) parts.push(`PV máximos −${a.maxHpLoss} a cada amanhecer`);
   if (a.fight) parts.push(`combate ${a.fight.at === 'dawn' ? 'ao amanhecer' : 'no descanso longo'} (${ABILITY_LABEL[a.fight.ability].short} CD ${a.fight.dc})`);
   if (a.spread?.kind === 'emanation') parts.push(`espalha a ${a.spread.radius} ft no início do turno`);
   if (a.spread?.kind === 'contact') parts.push('espalha pelo contato (aplique aqui)');
@@ -98,7 +100,7 @@ export function AfflictionPanel({ state, onError }: { state: SessionState; onErr
           <input type="checkbox" checked={noSave} onChange={(e) => { setNoSave(e.target.checked); }} />
           pega sem salvaguarda
         </label>
-        {!noSave && (
+        {!noSave && affliction.infection && (
           <label>
             Outra CD{' '}
             <input type="number" min={1} max={40} value={dc} placeholder={String(affliction.infection.dc)} onChange={(e) => { setDc(e.target.value); }} />
@@ -123,6 +125,10 @@ function status(a: Affliction, s: AfflictionState): string {
   if (s.advantage) parts.push('Vantagem para combater');
   if (s.laughing) parts.push('rindo');
   if (s.controlled) parts.push('o demônio no controle');
+  if (s.maxHpLost !== undefined) parts.push(`−${s.maxHpLost} PV máximos`);
+  if (a.noHealing === 'always') parts.push('sem cura');
+  if (a.noHealing === 'unless_underwater') parts.push("sem cura fora d'água");
+  if (a.noRest && a.noRest.length > 0) parts.push(`sem descanso ${a.noRest.map((r) => (r === 'short' ? 'curto' : 'longo')).join(' e ')}`);
   return parts.join(', ');
 }
 

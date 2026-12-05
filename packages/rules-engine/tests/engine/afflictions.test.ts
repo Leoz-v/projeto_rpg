@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afflictionRestRules, catchesAffliction, clampExhaustionCauses, exhaustionAfterLongRest, fightAffliction, halvedHitDieHealing, laughterOver, loadSrdCompendium, lockedExhaustion, symptomatic } from '../../src';
+import { afflictionRestRules, catchesAffliction, clampExhaustionCauses, exhaustionAfterLongRest, fightAffliction, halvedHitDieHealing, healingBlocked, laughterOver, loadSrdCompendium, lockedExhaustion, symptomatic } from '../../src';
 
 /** Maldições e contágios (nota 0133). */
 
@@ -12,7 +12,7 @@ describe('curses and magical contagions (note 0133)', () => {
   };
 
   it('imports Demonic Possession and the three example contagions', () => {
-    expect(afflictions.map((a) => a.id)).toEqual(['demonic_possession', 'cackle_fever', 'sewer_plague', 'sight_rot']);
+    expect(afflictions.filter((a) => !a.source).map((a) => a.id)).toEqual(['demonic_possession', 'cackle_fever', 'sewer_plague', 'sight_rot']);
     expect(of('cackle_fever')).toMatchObject({ incubation: '1d4', immuneSpecies: ['gnome'], symptoms: { exhaustion: 'locked' }, spread: { kind: 'emanation', radius: 10, dc: 10 } });
     expect(of('sewer_plague').fight).toMatchObject({ at: 'dawn', dc: 11, exhaustionSteps: true });
     expect(of('sight_rot').symptoms.conditions).toEqual(['blinded']);
@@ -59,9 +59,9 @@ describe('curses and magical contagions (note 0133)', () => {
 
   it('Sewer Plague halves Hit Dice and blocks Long Rest recovery only with symptoms and Exhaustion', () => {
     const sewer = { affliction: of('sewer_plague'), state: {} };
-    expect(afflictionRestRules([sewer], 1)).toEqual({ halfHitDice: true, noLongRestRecovery: true });
-    expect(afflictionRestRules([sewer], 0)).toEqual({ halfHitDice: false, noLongRestRecovery: false });
-    expect(afflictionRestRules([{ ...sewer, state: { incubating: 2 } }], 1)).toEqual({ halfHitDice: false, noLongRestRecovery: false });
+    expect(afflictionRestRules([sewer], 1)).toEqual({ halfHitDice: true, noLongRestRecovery: true, noBenefit: {} });
+    expect(afflictionRestRules([sewer], 0)).toEqual({ halfHitDice: false, noLongRestRecovery: false, noBenefit: {} });
+    expect(afflictionRestRules([{ ...sewer, state: { incubating: 2 } }], 1)).toEqual({ halfHitDice: false, noLongRestRecovery: false, noBenefit: {} });
     expect(halvedHitDieHealing(7)).toBe(3);
     expect(symptomatic({ incubating: 1 })).toBe(false);
   });
@@ -76,5 +76,32 @@ describe('curses and magical contagions (note 0133)', () => {
     expect(laughterOver(3, 12, 10)).toBe(false);
     expect(laughterOver(3, 13, 10)).toBe(true);
     expect(laughterOver(undefined, 13, 10)).toBe(false);
+  });
+});
+
+describe('monster curses (note 0137)', () => {
+  const { afflictions } = loadSrdCompendium();
+  const of = (id: string) => {
+    const a = afflictions.find((x) => x.id === id);
+    if (!a) throw new Error(id);
+    return a;
+  };
+
+  it('imports the five monster curses with their source action', () => {
+    expect(afflictions.filter((a) => a.source).map((a) => [a.id, a.source?.monsters, a.source?.actionId])).toEqual([
+      ['mummy_rot', ['mummy'], 'rotting_fist'],
+      ['mummy_lord_rot', ['mummy_lord'], 'rotting_fist'],
+      ['rakshasa_curse', ['rakshasa'], 'cursed_touch'],
+      ['incubus_curse', ['incubus'], 'restless_touch'],
+      ['aboleth_mucus', ['aboleth'], 'mucus_cloud'],
+    ]);
+  });
+
+  it('blocks healing and the benefits of rests', () => {
+    expect(healingBlocked([{ affliction: of('mummy_rot'), state: {} }], true)).toBe('Mummy Rot');
+    expect(healingBlocked([{ affliction: of('aboleth_mucus'), state: {} }], false)).toBe('Mucus Cloud');
+    expect(healingBlocked([{ affliction: of('aboleth_mucus'), state: {} }], true)).toBeUndefined();
+    expect(afflictionRestRules([{ affliction: of('rakshasa_curse'), state: {} }], 0).noBenefit).toEqual({ short: 'Rakshasa Curse', long: 'Rakshasa Curse' });
+    expect(afflictionRestRules([{ affliction: of('incubus_curse'), state: {} }], 0).noBenefit).toEqual({ short: 'Restless Touch' });
   });
 });

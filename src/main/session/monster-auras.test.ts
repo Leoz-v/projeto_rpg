@@ -125,13 +125,13 @@ describe('HostSession: monster auras (note 0100)', () => {
     expect(t.valid()).toBe(true);
   });
 
-  it('Mucus Cloud: the save at the end of the aboleth turn, with the note on a failure', () => {
+  it("Mucus Cloud: the save at the end of the aboleth turn, only underwater (the curse is note 0137's)", () => {
     const t = table(1);
     const aboleth = t.place('Aboleth', 'aboleth', 11, 10, 'large');
+    t.session.handle(GM.playerId, { kind: 'token.underwater', data: { tokenIds: [aboleth], underwater: true } });
     t.fight(aboleth, t.hero);
     t.next();
     expect(t.all('save_roll')[0]).toMatchObject({ label: 'Mucus Cloud (Aboleth)', ability: 'con', dc: 14, results: [{ targetTokenId: t.hero, success: false }] });
-    expect(t.all('turn_trigger').at(-1)?.items[0]?.text).toMatch(/^Só debaixo d'água/);
   });
 
   it('Aura of Authority: Advantage for the allies of the hobgoblin within 10 feet', () => {

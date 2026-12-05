@@ -897,8 +897,8 @@ TRAIT_EFFECTS = {
                                  "damage": [{"dice": m[4], "type": m[5].lower()}, {"dice": m[6], "type": m[7].lower()}], "onSuccess": "half",
                                  "note": "Fora do Abismo, ele volta com todos os PV num lugar do Abismo"}],
                      r"^The [\w -]+ explodes when it dies\. (\w+) Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the [\w -]+\. Failure: \d+ \((\d+d\d+)\) (\w+) damage plus \d+ \((\d+d\d+)\) (\w+) damage\. Success: Half damage\."),
-    "Mucus Cloud": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "owner_turn_end", "save": {"ability": "con", "dc": int(m[1])},
-                                "note": "Só debaixo d'água; na falha, amaldiçoado (pele viscosa, respira água e não recupera PV fora dela): o mestre aplica"}],
+    # Só com o Aboleth debaixo d'água; na falha, a maldição do muco (`afflictions.json`, nota 0137).
+    "Mucus Cloud": (lambda m: [{"type": "aura", "radius": int(m[2]), "on": "owner_turn_end", "save": {"ability": "con", "dc": int(m[1])}, "underwaterOnly": True}],
                     r"^While underwater, the [\w -]+ is surrounded by mucus\. Constitution Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the [\w -]+ at the end of the [\w -]+'s turn\."),
     "Aura of Authority": (lambda m: [{"type": "aura", "radius": int(m[1]), "on": "passive", "notWhileIncapacitated": True,
                                       "effects": [{"type": "advantage", "target": "attack.all"}, {"type": "advantage", "target": "save.all"}]}],

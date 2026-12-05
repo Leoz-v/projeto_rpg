@@ -1,4 +1,5 @@
 import {
+  type Ability,
   type Affliction,
   type AfflictionState,
   afflictionRestRules,
@@ -10,6 +11,7 @@ import {
   loadSrdCompendium,
   rollD20,
   rollDice,
+  healingBlocked,
   sheetD20,
   symptomatic,
 } from 'rules-engine';
@@ -77,7 +79,7 @@ function replaced(conditions: ConditionState, id: string, next: AfflictionState 
 }
 
 /** Uma salvaguarda rolada pelo Host para o personagem, sem esperar ninguém (combater, recuperar, o demônio). */
-function ownSave(ctx: SessionContext, sheet: DerivedSheet, save: { ability: Affliction['infection']['ability']; dc: number }, advantage: boolean): { success: boolean; note: string } {
+function ownSave(ctx: SessionContext, sheet: DerivedSheet, save: { ability: Ability; dc: number }, advantage: boolean): { success: boolean; note: string } {
   const roll = sheetD20(sheet, { kind: 'save', ability: save.ability }, advantage ? { advantage: true } : {});
   if (!roll) return { success: false, note: 'Sem a salvaguarda na ficha' };
   const result = rollD20({ ...roll.input, dc: save.dc }, ctx.deps.rng);
@@ -136,13 +138,15 @@ function startSymptoms(ctx: SessionContext, playerId: string, ledger: ConditionL
  * Pega o contágio (depois da falha, ou sem salvaguarda): com incubação, os
  * efeitos esperam os amanheceres; sem, começam já.
  */
-export function infect(ctx: SessionContext, playerId: string, ledger: ConditionLedger, token: Token, affliction: Affliction, notes: string[] = []): PatchOp[] {
+export function infect(ctx: SessionContext, playerId: string, ledger: ConditionLedger, token: Token, affliction: Affliction, notes: string[] = [], from?: string): PatchOp[] {
   const holder = ledger.holder(token);
   if (!holder?.character) return [];
   const { character } = holder;
   if (stateIn(holder.state, affliction.id)) return [];
   const days = affliction.incubation !== undefined ? Math.max(1, rollDice(affliction.incubation, ctx.deps.rng).total) : undefined;
-  const state = replaced(holder.state, affliction.id, { id: affliction.id, ...(days !== undefined ? { incubating: Math.min(30, days) } : {}) });
+  // Quem amaldiçoou, para acabar quando ele morre (nota 0137).
+  const source = from !== undefined && affliction.endsWithSource ? { from } : {};
+  const state = replaced(holder.state, affliction.id, { id: affliction.id, ...(days !== undefined ? { incubating: Math.min(30, days) } : {}), ...source });
   ledger.set(holder.path, state);
   const ops: PatchOp[] = [{ op: 'replace', path: holder.path, value: state }];
   if (days !== undefined) {
@@ -150,8 +154,52 @@ export function infect(ctx: SessionContext, playerId: string, ledger: ConditionL
     return ops;
   }
   const symptoms = startSymptoms(ctx, playerId, ledger, token, affliction);
-  ops.push(entry(ctx, playerId, character, affliction, 'infected', [...notes, ...symptoms.notes]), ...symptoms.ops);
+  ops.push(entry(ctx, playerId, character, affliction, 'infected', [...notes, ...symptoms.notes, ...curseNotes(affliction)]), ...symptoms.ops);
   return ops;
+}
+
+/** O que a maldição do monstro faz, para a entrada (nota 0137). */
+function curseNotes(affliction: Affliction): string[] {
+  const notes: string[] = [];
+  if (affliction.noHealing === 'always') notes.push('Não recupera PV');
+  if (affliction.noHealing === 'unless_underwater') notes.push("Não recupera PV fora d'água");
+  if (affliction.noRest?.includes('short') && affliction.noRest.includes('long')) notes.push('Sem os benefícios dos descansos curto e longo');
+  else if (affliction.noRest?.includes('short')) notes.push('Sem os benefícios do descanso curto');
+  else if (affliction.noRest?.includes('long')) notes.push('Sem os benefícios do descanso longo');
+  if (affliction.maxHpLoss !== undefined) notes.push(`Os PV máximos caem ${affliction.maxHpLoss} a cada amanhecer`);
+  if (affliction.endsAtDawn) notes.push(`Acaba no próximo amanhecer${affliction.endsWithSource ? ' ou quando o monstro morrer' : ''}`);
+  return [...notes, ...affliction.notes];
+}
+
+const snake = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+/** A maldição da ação ou do traço do monstro (`key`: o id ou o nome), se houver. */
+export function monsterCurseOf(ctx: SessionContext, monster: Token, key: string): Affliction | undefined {
+  const id = ctx.blockOf(monster)?.id ?? monster.monsterId;
+  return id === null ? undefined : loadSrdCompendium().afflictions.find((a) => a.source?.monsters.includes(id) === true && (a.source.actionId === key || a.source.actionId === snake(key)));
+}
+
+/**
+ * A maldição do monstro no acerto ou na falha (nota 0137): só personagens
+ * pegam (como os contágios, nota 0133); num monstro, uma nota ao mestre.
+ */
+export function curseFromMonster(ctx: SessionContext, playerId: string, monster: Token, key: string, target: Token, label: string): PatchOp[] {
+  const affliction = monsterCurseOf(ctx, monster, key);
+  if (!affliction) return [];
+  if (target.characterId === null) {
+    return [ctx.appendChat({ kind: 'hazard_applied', ...ctx.entryBase(playerId), hazardName: affliction.name.slice(0, 100), results: [], notes: [`${target.name}: amaldiçoado (o mestre conduz nos monstros)`] })];
+  }
+  return infect(ctx, playerId, new ConditionLedger(ctx), target, affliction, [label.slice(0, 200)], monster.id);
+}
+
+/** A maldição que impede a cura do personagem (nota 0137): o nome dela, ou `undefined`. */
+export function curseBlocksHealing(ctx: SessionContext, character: SessionCharacter): string | undefined {
+  const list = (character.conditions.afflictions ?? []).flatMap((state) => {
+    const affliction = findAffliction(state.id);
+    return affliction ? [{ affliction, state }] : [];
+  });
+  const underwater = Object.values(ctx.current.tokens).some((t) => t.characterId === character.id && t.underwater);
+  return healingBlocked(list, underwater);
 }
 
 /** O que a falha faz, também quando esperou a inspiração (nota 0080): pega o contágio ou começa a rir. */
@@ -195,7 +243,7 @@ function exposed(ctx: SessionContext, ledger: ConditionLedger, targets: readonly
 }
 
 /** A salvaguarda de quem é exposto, rolada pelo Host (com a inspiração, como as outras); na falha, pega. */
-function exposeWithSave(ctx: SessionContext, playerId: string, ledger: ConditionLedger, targets: Token[], affliction: Affliction, save: { ability: Affliction['infection']['ability']; dc: number }, actorName: string): { ops: PatchOp[]; succeeded: Token[] } {
+function exposeWithSave(ctx: SessionContext, playerId: string, ledger: ConditionLedger, targets: Token[], affliction: Affliction, save: { ability: Ability; dc: number }, actorName: string): { ops: PatchOp[]; succeeded: Token[] } {
   const saves = rollSaves(ctx, playerId, {
     actorName,
     effect: { name: affliction.name, ability: save.ability, dc: save.dc, damage: [], onSuccess: 'none', conditions: [] },
@@ -220,11 +268,13 @@ export function applyAffliction(ctx: SessionContext, playerId: string, role: Rol
   const ops: PatchOp[] = [];
   if (notes.length > 0) ops.push(ctx.appendChat({ kind: 'hazard_applied', ...ctx.entryBase(playerId), hazardName: affliction.name.slice(0, 100), results: [], notes: notes.slice(0, 50) }));
   if (rolling.length === 0) return ops;
-  if (data.noSave) {
+  // Sem salvaguarda própria (a maldição do acerto de um monstro; nota 0137), pega direto.
+  const infection = affliction.infection;
+  if (data.noSave || !infection) {
     for (const target of rolling) ops.push(...infect(ctx, playerId, ledger, target, affliction, ['Sem salvaguarda (o mestre)']));
     return ops;
   }
-  ops.push(...exposeWithSave(ctx, playerId, ledger, rolling, affliction, { ...affliction.infection, dc: data.dc ?? affliction.infection.dc }, affliction.name).ops);
+  ops.push(...exposeWithSave(ctx, playerId, ledger, rolling, affliction, { ...infection, dc: data.dc ?? infection.dc }, affliction.name).ops);
   return ops;
 }
 
@@ -380,7 +430,7 @@ function fight(ctx: SessionContext, playerId: string, ledger: ConditionLedger, t
 }
 
 /** O que os contágios do personagem mudam no descanso (Sewer Plague). */
-export function restRules(character: SessionCharacter): { halfHitDice: boolean; noLongRestRecovery: boolean } {
+export function restRules(character: SessionCharacter): ReturnType<typeof afflictionRestRules> {
   const list = (character.conditions.afflictions ?? []).flatMap((state) => {
     const affliction = findAffliction(state.id);
     return affliction ? [{ affliction, state }] : [];
@@ -397,6 +447,44 @@ export function afflictionsAfterLongRest(ctx: SessionContext, playerId: string, 
     const affliction = findAffliction(a.id);
     return affliction?.fight?.at === 'long_rest' ? fight(ctx, playerId, ledger, token, affliction, 'Fim do descanso longo') : [];
   });
+}
+
+/** O ajuste que guarda os PV máximos perdidos para a maldição (nota 0137). */
+export const MAX_HP_CURSE_ADJUSTMENT = 'Maldição: PV máximos';
+
+/** No fim do descanso longo, sem maldição que tire PV máximos, eles voltam (a da múmia: só depois de ela acabar). */
+export function maxHpBackAfterLongRest(character: SessionCharacter): { ops: PatchOp[]; note?: string } {
+  const index = character.adjustments.findIndex((a) => a.name === MAX_HP_CURSE_ADJUSTMENT);
+  if (index < 0) return { ops: [] };
+  if ((character.conditions.afflictions ?? []).some((a) => findAffliction(a.id)?.maxHpLoss !== undefined)) return { ops: [] };
+  return { ops: [{ op: 'remove', path: toPointer('characters', character.id, 'adjustments', String(index)) }], note: 'os PV máximos tirados pela maldição' };
+}
+
+/** Os PV máximos que a maldição tira no amanhecer (nota 0137): o ajuste com o total perdido. */
+function loseMaxHp(ctx: SessionContext, character: SessionCharacter, lost: number): PatchOp {
+  const effects = [{ type: 'flat_bonus' as const, target: 'hp_max' as const, value: -lost }];
+  const index = character.adjustments.findIndex((a) => a.name === MAX_HP_CURSE_ADJUSTMENT);
+  const existing = character.adjustments[index];
+  return existing
+    ? { op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(index)), value: { ...existing, effects } }
+    : { op: 'add', path: toPointer('characters', character.id, 'adjustments', '-'), value: { id: ctx.deps.newId(), name: MAX_HP_CURSE_ADJUSTMENT, effects } };
+}
+
+/** Depois de cada mudança: a maldição que acaba com o monstro que a pôs (Restless Touch) acaba se ele morreu ou saiu da mesa. */
+export function cursesOfGoneSources(ctx: SessionContext, playerId: string): PatchOp[] {
+  const ops: PatchOp[] = [];
+  for (const character of Object.values(ctx.current.characters)) {
+    for (const a of character.conditions.afflictions ?? []) {
+      if (a.from === undefined) continue;
+      const source = ctx.current.tokens[a.from];
+      if (source && !source.dead) continue;
+      const affliction = findAffliction(a.id);
+      const token = characterToken(ctx, character.id);
+      if (!affliction || !token) continue;
+      ops.push(...endOn(ctx, playerId, new ConditionLedger(ctx), token, affliction, 'O monstro que amaldiçoou morreu'));
+    }
+  }
+  return ops;
 }
 
 /**
@@ -441,6 +529,18 @@ export function afflictionsAtDawn(ctx: SessionContext, playerId: string): PatchO
         const symptoms = startSymptoms(ctx, playerId, ledger, token, affliction);
         ops.push(entry(ctx, playerId, character, affliction, 'symptoms', ['Fim da incubação: os efeitos começam', ...symptoms.notes]), ...symptoms.ops);
         continue;
+      }
+      // As maldições dos monstros (nota 0137): a de 24 horas acaba; os PV máximos caem.
+      if (affliction.endsAtDawn) {
+        ops.push(...endOn(ctx, playerId, ledger, token, affliction, 'Passaram as 24 horas'));
+        continue;
+      }
+      if (affliction.maxHpLoss !== undefined) {
+        const roll = Math.max(0, rollDice(affliction.maxHpLoss, ctx.deps.rng).total);
+        const lost = Math.min(10000, (current.maxHpLost ?? 0) + roll);
+        const state = replaced(holder.state, a.id, { ...current, maxHpLost: lost });
+        ledger.set(holder.path, state);
+        ops.push({ op: 'replace', path: holder.path, value: state }, loseMaxHp(ctx, character, lost), entry(ctx, playerId, character, affliction, 'symptoms', [`Os PV máximos caem ${roll} (${affliction.maxHpLoss}); ${lost} no total`]));
       }
       if (affliction.fight?.at === 'dawn') ops.push(...fight(ctx, playerId, ledger, token, affliction, 'Amanhecer'));
       // A pomada e a Vantagem da recuperação duram até aqui.

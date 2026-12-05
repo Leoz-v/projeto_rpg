@@ -47,14 +47,24 @@ export function fightAffliction(
 
 /** O que os contágios ativos mudam no descanso (Sewer Plague: Weakness e Restlessness, só com Exaustão). */
 export function afflictionRestRules(
-  afflictions: readonly { affliction: Pick<Affliction, 'whileExhausted'>; state: Pick<AfflictionState, 'incubating'> }[],
+  afflictions: readonly { affliction: Pick<Affliction, 'whileExhausted' | 'noRest' | 'name'>; state: Pick<AfflictionState, 'incubating' | 'suppressed'> }[],
   exhaustion: number,
-): { halfHitDice: boolean; noLongRestRecovery: boolean } {
+): { halfHitDice: boolean; noLongRestRecovery: boolean; noBenefit: { short?: string; long?: string } } {
   const active = exhaustion > 0 ? afflictions.filter((a) => symptomatic(a.state)) : [];
+  // As maldições dos monstros (nota 0137): sem os benefícios do descanso, o nome de quem tira.
+  const blocking = (kind: 'short' | 'long') => afflictions.find((a) => symptomatic(a.state) && a.affliction.noRest?.includes(kind))?.affliction.name;
+  const short = blocking('short');
+  const long = blocking('long');
   return {
     halfHitDice: active.some((a) => a.affliction.whileExhausted?.halfHitDice === true),
     noLongRestRecovery: active.some((a) => a.affliction.whileExhausted?.noLongRestRecovery === true),
+    noBenefit: { ...(short !== undefined ? { short } : {}), ...(long !== undefined ? { long } : {}) },
   };
+}
+
+/** Não recupera PV pela maldição (nota 0137): o nome dela, ou `undefined`. `underwater`: algum token do personagem está debaixo d'água. */
+export function healingBlocked(afflictions: readonly { affliction: Pick<Affliction, 'noHealing' | 'name'>; state: Pick<AfflictionState, 'incubating' | 'suppressed'> }[], underwater: boolean): string | undefined {
+  return afflictions.find((a) => symptomatic(a.state) && (a.affliction.noHealing === 'always' || (a.affliction.noHealing === 'unless_underwater' && !underwater)))?.affliction.name;
 }
 
 /** A cura de um Dado de Vida com a Weakness: metade, arredondada para baixo. */

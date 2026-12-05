@@ -1041,10 +1041,6 @@
       "category": "gm",
       "reason": "Exploração ou narrativa: o mestre decide."
     },
-    "monster_trait:mucus_cloud#curse": {
-      "category": "gm",
-      "reason": "A maldição do muco (respira água, não recupera PV fora dela): o mestre aplica."
-    },
     "monster_trait:multiple_heads": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."

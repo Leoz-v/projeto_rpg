@@ -132,5 +132,122 @@
       "dc": 15
     },
     "description": "Any Beast or Humanoid that drinks water tainted by Sight Rot must succeed on a DC 15 Constitution saving throw or have the Blinded condition until the contagion ends. Fighting the Contagion. Magic such as a Heal or Lesser Restoration spell ends the contagion immediately. A character who is proficient with an Herbalism Kit can use it to create one dose of nonmagical ointment, which takes 1 hour. When applied to the eyes of a creature suffering from Sight Rot, the ointment suppresses the contagion on that creature for 24 hours. If the contagion is suppressed in this way for a total of 72 hours (requiring three doses and applications of the ointment), the contagion ends on the creature. Spreading the Contagion. Any Humanoid that makes skin contact with a creature infected with Sight Rot must succeed on a DC 15 Constitution saving throw or also become infected with the contagion. On a successful save, the Humanoid can't catch the contagion from that particular infected creature for the next 24 hours. Rest and Recuperation. If a creature infected with a magical contagion spends 3 days recuperating - engaging in no activities that would interrupt a Long Rest - the creature makes a DC 15 Constitution saving throw at the end of the recuperation period. On a successful save, the creature has Advantage on saving throws to fight off the magical contagion for the next 24 hours."
+  },
+  {
+    "id": "mummy_rot",
+    "name": "Mummy Rot",
+    "kind": "curse",
+    "source": {
+      "monsters": [
+        "mummy"
+      ],
+      "actionId": "rotting_fist"
+    },
+    "symptoms": {},
+    "noHealing": "always",
+    "maxHpLoss": "3d6",
+    "endedBy": [
+      "remove_curse",
+      "greater_restoration"
+    ],
+    "notes": [
+      "Os PV máximos perdidos só voltam no descanso longo depois do fim da maldição",
+      "Quem cai a 0 PV por este ataque morre e vira pó"
+    ],
+    "description": "Mummy, Rotting Fist. Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
+  },
+  {
+    "id": "mummy_lord_rot",
+    "name": "Mummy Lord Rot",
+    "kind": "curse",
+    "source": {
+      "monsters": [
+        "mummy_lord"
+      ],
+      "actionId": "rotting_fist"
+    },
+    "symptoms": {},
+    "noHealing": "always",
+    "noRest": [
+      "long"
+    ],
+    "maxHpLoss": "3d6",
+    "endedBy": [
+      "remove_curse",
+      "greater_restoration"
+    ],
+    "notes": [
+      "Quem cai a 0 PV por este ataque morre e vira pó"
+    ],
+    "description": "Mummy Lord, Rotting Fist. Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
+  },
+  {
+    "id": "rakshasa_curse",
+    "name": "Rakshasa Curse",
+    "kind": "curse",
+    "source": {
+      "monsters": [
+        "rakshasa"
+      ],
+      "actionId": "cursed_touch"
+    },
+    "symptoms": {},
+    "noRest": [
+      "short",
+      "long"
+    ],
+    "endedBy": [
+      "remove_curse",
+      "greater_restoration"
+    ],
+    "description": "Rakshasa, Cursed Touch. Melee Attack Roll: +10, reach 5 ft. Hit: 12 (2d6 + 5) Slashing damage plus 19 (3d12) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target gains no benefit from finishing a Short or Long Rest."
+  },
+  {
+    "id": "incubus_curse",
+    "name": "Restless Touch",
+    "kind": "curse",
+    "source": {
+      "monsters": [
+        "incubus"
+      ],
+      "actionId": "restless_touch"
+    },
+    "symptoms": {},
+    "noRest": [
+      "short"
+    ],
+    "endsAtDawn": true,
+    "endsWithSource": true,
+    "endedBy": [
+      "remove_curse",
+      "greater_restoration"
+    ],
+    "description": "Incubus, Restless Touch. Melee Attack Roll: +7, reach 5 ft. Hit: 15 (3d6 + 5) Psychic damage, and the target is cursed for 24 hours or until the incubus dies. Until the curse ends, the target gains no benefit from finishing Short Rests."
+  },
+  {
+    "id": "aboleth_mucus",
+    "name": "Mucus Cloud",
+    "kind": "curse",
+    "source": {
+      "monsters": [
+        "aboleth"
+      ],
+      "actionId": "mucus_cloud"
+    },
+    "infection": {
+      "ability": "con",
+      "dc": 14
+    },
+    "symptoms": {},
+    "noHealing": "unless_underwater",
+    "endedBy": [
+      "remove_curse",
+      "greater_restoration"
+    ],
+    "notes": [
+      "Respira ar e água",
+      "Fora d'água, 6 (1d12) de ácido no fim de cada 10 minutos, a menos que molhe a pele antes (o mestre aplica)"
+    ],
+    "description": "Aboleth, Mucus Cloud. While underwater, the aboleth is surrounded by mucus. Constitution Saving Throw: DC 14, each creature in a 5-foot Emanation originating from the aboleth at the end of the aboleth's turn. Failure: The target is cursed. Until the curse ends, the target's skin becomes slimy, the target can breathe air and water, and it can't regain Hit Points unless it is underwater.\nWhile the cursed creature is outside a body of water, the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed."
   }
 ]

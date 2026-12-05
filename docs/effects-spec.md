@@ -721,7 +721,7 @@ Só em traço de monstro (nota 0100): uma Emanação de `radius` ft em volta do 
 
 - `on: "owner_turn_end"`: no fim do turno do dono, o Host rola o `damage` uma vez e propõe o dano a cada criatura com alguma célula na Emanação (entrada `trait_damage`), como no Barbed Hide (nota 0094). Fire Aura, Heat Aura.
 - `on: "turn_start"`: no início do turno de uma criatura na Emanação, o Host rola a salvaguarda (`save`); na falha, as `conditions` até o início do próximo turno dela, com `by` e `fromSave`. Fear Aura, Stench, Gibbering, Vile Appearance.
-- `immuneOnSuccess`: quem já salvou contra esta aura deste monstro não rola mais (as 24 horas valem pela sessão: o Host procura o sucesso no chat). `enemiesOnly`: só o outro lado da mesa. `notWhileIncapacitated`: inativa com o dono Incapacitado.
+- `immuneOnSuccess`: quem já salvou contra esta aura deste monstro não rola mais (as 24 horas valem pela sessão: o Host procura o sucesso no chat). `enemiesOnly`: só o outro lado da mesa. `notWhileIncapacitated`: inativa com o dono Incapacitado. `underwaterOnly`: só com o dono debaixo d'água (o token marcado; Mucus Cloud, nota 0137).
 - `note`: o que fica com a mesa (a tabela do 1d8 do Gibbering, só na falha; "só Bestas e Humanoides"; "só as que ele escolher", descartando as outras propostas).
 - Desde a nota 0101:
   - `on: "owner_turn_end"` também aceita `save` sem dano (Mucus Cloud).

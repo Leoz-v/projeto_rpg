@@ -21,7 +21,7 @@ import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
 import { recordTurnDamage, splitOffer } from './monster-summons';
 import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
-import { laughterOnDamage } from './afflictions';
+import { curseFromMonster, laughterOnDamage } from './afflictions';
 import { travelDeclared } from './travel';
 import { swims } from './hazards';
 
@@ -419,6 +419,8 @@ export function makeAttack(
   let rollDamage: (critical: boolean, hit: boolean, natural: number) => { groups: ReturnType<typeof rollActionDamage>; bonus: number };
   /** Token do atacante (para a distância até o alvo), se estiver no mapa. */
   let attackerToken: Token | undefined;
+  /** A ação do monstro que ataca, para a maldição do acerto (nota 0137). */
+  let monsterAction: { token: Token; id: string; name: string } | undefined;
   /** Condições que o acerto da ação impõe (nota 0065). */
   let onHit: { imposes: ImposedConditions[]; actor: Token } | undefined;
   /** Uso gasto da ação do monstro, se ela é limitada. */
@@ -525,6 +527,7 @@ export function makeAttack(
     const action = creature?.actions.find((a) => a.id === actionId);
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
     useOps = form ? [] : spendMonsterUse(ctx, token, action.id);
+    monsterAction = form ? undefined : { token, id: action.id, name: action.name };
     onHit = action.imposes.length > 0 ? { imposes: action.imposes, actor: token } : undefined;
     // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
     incoming = action.attackKind !== 'melee_or_ranged' ? { kind: action.attackKind, range: action.attackKind } : undefined;
@@ -732,6 +735,9 @@ export function makeAttack(
   const delivered = inspirable && result.hit ? deliveredRiders(inspirable, onHitRiders.applied.filter((a) => a.rider.consumed === true).map((a) => a.rider.id)) : [];
   const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts, ...delivered];
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
+  // A maldição do acerto do monstro (Rotting Fist, Cursed Touch, Restless Touch; nota 0137), depois do resto.
+  const curse = monsterAction && result.hit ? monsterAction : undefined;
+  if (curse) return ctx.inSequence(done, [() => curseFromMonster(ctx, playerId, curse.token, curse.id, ctx.current.tokens[target.id] ?? target, `${curse.name} (${curse.token.name})`)]);
   const characterId = inspirable?.character.id;
   if (characterId === undefined) return done;
   const options = onHitRiders.applied.flatMap((a) => [

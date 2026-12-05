@@ -14,8 +14,10 @@ export const AfflictionSchema = z.strictObject({
   id: IdSchema,
   name: TextSchema,
   kind: z.enum(['curse', 'contagion']),
-  /** A salvaguarda de quem é exposto (a ferida, a água, a possessão). */
-  infection: SaveSchema,
+  /** A ação do monstro que amaldiçoa (nota 0137): no acerto, ou na falha da salvaguarda dela. */
+  source: z.strictObject({ monsters: z.array(IdSchema).min(1), actionId: IdSchema }).optional(),
+  /** A salvaguarda de quem é exposto (a ferida, a água, a possessão); sem ela, pega direto (o acerto do monstro). */
+  infection: SaveSchema.optional(),
   /** As espécies que não pegam (Cackle Fever: os gnomos). */
   immuneSpecies: z.array(IdSchema).default([]),
   /** Os dias até os efeitos começarem (Cackle Fever e Sewer Plague: 1d4), contados no amanhecer. */
@@ -27,6 +29,15 @@ export const AfflictionSchema = z.strictObject({
   }),
   /** Enquanto tem Exaustão (Sewer Plague): metade da cura dos Dados de Vida; o descanso longo não devolve PV nem tira Exaustão. */
   whileExhausted: z.strictObject({ halfHitDice: z.literal(true).optional(), noLongRestRecovery: z.literal(true).optional() }).optional(),
+  /** Não recupera PV (as múmias); `unless_underwater`: só debaixo d'água (o Aboleth). Nota 0137. */
+  noHealing: z.enum(['always', 'unless_underwater']).optional(),
+  /** Sem os benefícios de terminar o descanso (Rakshasa: os dois; Incubus: o curto; Mummy Lord: o longo). */
+  noRest: z.array(z.enum(['short', 'long'])).optional(),
+  /** Os PV máximos caem estes dados a cada amanhecer (a cada 24 horas). */
+  maxHpLoss: DiceSchema.optional(),
+  /** Acaba no amanhecer (por 24 horas) e quando o monstro que amaldiçoou morre. */
+  endsAtDawn: z.literal(true).optional(),
+  endsWithSource: z.literal(true).optional(),
   /**
    * O riso (Cackle Fever): com Exaustão, ao sofrer dano que não seja do tipo
    * `except`, a salvaguarda; na falha, o dano e a condição, com nova
@@ -57,6 +68,8 @@ export const AfflictionSchema = z.strictObject({
    * sucesso, não pega daquele infectado até o próximo amanhecer.
    */
   spread: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('emanation'), radius: z.int().min(5).max(120), ...SaveSchema.shape }), z.strictObject({ kind: z.literal('contact'), ...SaveSchema.shape })]).optional(),
+  /** O que fica com o mestre (respirar água, o ácido fora dela). */
+  notes: z.array(TextSchema).default([]),
   description: TextSchema,
 });
 export type Affliction = z.infer<typeof AfflictionSchema>;
@@ -77,5 +90,9 @@ export const AfflictionStateSchema = z.strictObject({
   laughing: z.strictObject({ round: z.int().min(1).optional() }).optional(),
   /** O demônio no controle. */
   controlled: z.literal(true).optional(),
+  /** O token do monstro que amaldiçoou (acaba quando ele morre; nota 0137). */
+  from: z.string().min(1).max(64).optional(),
+  /** Os PV máximos já perdidos. */
+  maxHpLost: z.int().min(1).max(10000).optional(),
 });
 export type AfflictionState = z.infer<typeof AfflictionStateSchema>;

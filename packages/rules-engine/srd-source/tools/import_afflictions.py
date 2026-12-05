@@ -128,8 +128,93 @@ AFFLICTIONS = [
     ]),
 ]
 
+# As maldições dos monstros (nota 0137): a ação do bloco que amaldiçoa, com o texto dela no `monsters.json`.
+# Nenhuma diz como acaba; vale a regra das maldições (Remove Curse e Greater Restoration, como na possessão).
+CURSE_ENDS = ["remove_curse", "greater_restoration"]
+MONSTER_CURSES = [
+    ({
+        "id": "mummy_rot", "name": "Mummy Rot", "kind": "curse",
+        "source": {"monsters": ["mummy"], "actionId": "rotting_fist"},
+        "symptoms": {},
+        "noHealing": "always",
+        "maxHpLoss": "3d6",
+        "endedBy": CURSE_ENDS,
+        "notes": ["Os PV máximos perdidos só voltam no descanso longo depois do fim da maldição", "Quem cai a 0 PV por este ataque morre e vira pó"],
+    }, [
+        "If the target is a creature, it is cursed",
+        "the target can't regain Hit Points",
+        "its Hit Point maximum doesn't return to normal when finishing a Long Rest",
+        "its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse",
+    ]),
+    ({
+        "id": "mummy_lord_rot", "name": "Mummy Lord Rot", "kind": "curse",
+        "source": {"monsters": ["mummy_lord"], "actionId": "rotting_fist"},
+        "symptoms": {},
+        "noHealing": "always",
+        "noRest": ["long"],
+        "maxHpLoss": "3d6",
+        "endedBy": CURSE_ENDS,
+        "notes": ["Quem cai a 0 PV por este ataque morre e vira pó"],
+    }, [
+        "If the target is a creature, it is cursed",
+        "the target can't regain Hit Points",
+        "it gains no benefit from finishing a Long Rest",
+        "its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse",
+    ]),
+    ({
+        "id": "rakshasa_curse", "name": "Rakshasa Curse", "kind": "curse",
+        "source": {"monsters": ["rakshasa"], "actionId": "cursed_touch"},
+        "symptoms": {},
+        "noRest": ["short", "long"],
+        "endedBy": CURSE_ENDS,
+    }, [
+        "If the target is a creature, it is cursed",
+        "the target gains no benefit from finishing a Short or Long Rest",
+    ]),
+    ({
+        "id": "incubus_curse", "name": "Restless Touch", "kind": "curse",
+        "source": {"monsters": ["incubus"], "actionId": "restless_touch"},
+        "symptoms": {},
+        "noRest": ["short"],
+        "endsAtDawn": True,
+        "endsWithSource": True,
+        "endedBy": CURSE_ENDS,
+    }, [
+        "the target is cursed for 24 hours or until the incubus dies",
+        "the target gains no benefit from finishing Short Rests",
+    ]),
+    ({
+        "id": "aboleth_mucus", "name": "Mucus Cloud", "kind": "curse",
+        "source": {"monsters": ["aboleth"], "actionId": "mucus_cloud"},
+        "infection": save("con", 14),
+        "symptoms": {},
+        "noHealing": "unless_underwater",
+        "endedBy": CURSE_ENDS,
+        "notes": ["Respira ar e água", "Fora d'água, 6 (1d12) de ácido no fim de cada 10 minutos, a menos que molhe a pele antes (o mestre aplica)"],
+    }, [
+        "While underwater, the aboleth is surrounded by mucus",
+        "Failure: The target is cursed",
+        "the target can breathe air and water, and it can't regain Hit Points unless it is underwater",
+        "the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin",
+    ]),
+]
+
+with open(HERE.parent.parent / "src" / "srd" / "data" / "monsters.json", encoding="utf-8") as fh:
+    MONSTERS = {m["id"]: m for m in json.load(fh)}
+
+
+def monster_text(monster_id, action_id):
+    """O texto da ação ou do traço no bloco do monstro."""
+    m = MONSTERS.get(monster_id, {})
+    for section in ("traits", "actions", "bonusActions", "reactions", "legendaryActions"):
+        for a in m.get(section) or []:
+            if a.get("id") == action_id:
+                return f"{m['name']}, {a['name']}. {a['description']}"
+    return None
+
+
 # A ordem dos campos no JSON segue o schema.
-FIELDS = ["id", "name", "kind", "infection", "immuneSpecies", "incubation", "symptoms", "whileExhausted", "laughter", "possession", "fight", "recuperation", "endedBy", "ointment", "spread"]
+FIELDS = ["id", "name", "kind", "source", "infection", "immuneSpecies", "incubation", "symptoms", "whileExhausted", "noHealing", "noRest", "maxHpLoss", "endsAtDawn", "endsWithSource", "laughter", "possession", "fight", "recuperation", "endedBy", "ointment", "spread", "notes"]
 
 problems = []
 afflictions = []
@@ -148,6 +233,19 @@ for data, start, end, quotes in AFFLICTIONS:
         # O trecho comum a todos os contágios, como está no SRD.
         rec = TOOLBOX.find("If a creature infected with a magical contagion")
         body = f"{body} Rest and Recuperation. {TOOLBOX[rec:TOOLBOX.find('for the next 24 hours.', rec) + len('for the next 24 hours.')]}"
+    entry = {k: data[k] for k in FIELDS if k in data}
+    entry["description"] = body
+    afflictions.append(entry)
+
+for data, quotes in MONSTER_CURSES:
+    texts = [monster_text(m, data["source"]["actionId"]) for m in data["source"]["monsters"]]
+    if any(t is None for t in texts):
+        problems.append(f"{data['name']}: ação não encontrada em {data['source']['monsters']}")
+        continue
+    body = texts[0]
+    for q in quotes:
+        if q not in body:
+            problems.append(f"{data['name']}: curadoria sem o texto de apoio '{q}'")
     entry = {k: data[k] for k in FIELDS if k in data}
     entry["description"] = body
     afflictions.append(entry)
