@@ -130,7 +130,13 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
       - ✅ 22a (os 14 venenos de exemplo no `import_gear.py`, `consumed` e o dano do `onHitSave` no `attack_rider`, `weapon.ranged` no uso de item, `PROTOCOL_VERSION = 85`; ver `docs/decisions/0127-venenos.md`): os de ferimento e o Basic Poison cobrem uma arma e entram uma vez no acerto; os de contato, ingestão e inalação são usados no alvo.
       - ✅ 22b (as 8 armadilhas no `import_traps.py` e o `traps.json`, `trapEffect`, `traps` no mapa (migração do banco), `trap.trigger`, `trap.place`, `trap.arm` e `trap.remove`, a entrada `trap_triggered`, `PROTOCOL_VERSION = 86`; ver `docs/decisions/0128-armadilhas.md`): o painel do mestre dispara nos tokens marcados, na faixa de nível escolhida; escondidas no mapa, disparam quando um token entra.
       - ✅ 22c (o `import_encounters.py` e o `encounters.json`, `encounterBudget` e `encounterDifficulty` no subcaminho `rules-engine/encounters`, o XP na busca de monstros; sem mudança de protocolo nem de banco; ver `docs/decisions/0129-calculo-de-encontros.md`): a seção "Encontro" do painel do mestre soma o XP dos monstros do mapa e dos planejados e mostra a dificuldade para o grupo.
-   7. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
+      - ✅ 22d (as pp. 100–102 no `import_gear.py`: 73 itens novos com `mount`, `vehicle` e `service` no `GearSchema`; `payCoins` com troco no motor; `inventory.pay` e a entrada `service_paid`, `PROTOCOL_VERSION = 87`; ver `docs/decisions/0130-montarias-veiculos-e-servicos.md`): as montarias ligadas ao bloco do monstro, a barda de cada armadura, os navios com as estatísticas, e os serviços pagos pelo inventário, sem ir para a mochila. O item 6 está fechado.
+   7. **O resto do SRD** (escolha do usuário, 04/12/2026): a triagem da nota 0092 partiu do backlog de automação e deixou de fora partes do SRD que nunca foram importadas; elas entram antes dos conversores. O plano de PRs de cada uma vem antes do código.
+      - Trinkets (p. 26): a tabela de bugigangas da criação, com rolagem.
+      - Gameplay Toolbox (pp. 192–196): maldições e contágios mágicos (com a salvaguarda e o efeito automatizados), efeitos do ambiente, medo e estresse mental, ritmo de viagem.
+      - Fabricação (pp. 103 e 206): itens comuns, Potions of Healing, Spell Scrolls e itens mágicos, com custo, tempo e ferramenta.
+      - Restos do backlog: as 3 entradas de monstro, uma revisão das deixadas com o mestre (`gm`) e o combate montado e subaquático (pp. 15–16).
+   8. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
 
 ## Trilhas paralelas
 

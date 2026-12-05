@@ -1,4 +1,4 @@
-"""Importa ferramentas e equipamento de aventura do SRD 5.2.1 (pp. 93-100) para JSON.
+"""Importa ferramentas, equipamento de aventura, montarias, veículos e serviços do SRD 5.2.1 (pp. 93-102) para JSON.
 
 Requisitos: Python 3.10+ e `pdftotext` (poppler) no PATH.
 
@@ -320,6 +320,189 @@ for section, rows in focuses.items():
         item["description"] = clean_description(descriptions[label]["lines"]) + (f"\n{note[0].upper() + note[1:]}." if note else "")
         gear.append(item)
 
+# --- Montarias, veículos e serviços (pp. 100-102; nota 0130) -----------------------------------------------
+# As tabelas vêm do texto `-raw` (uma linha por linha de tabela); as descrições, dos parágrafos que as cercam.
+# Montaria: o item liga ao bloco do monstro. Navio: as estatísticas do veículo. Serviço: paga-se (por dia, por
+# milha ou por vez), não vai para o inventário.
+mv = [s for s in text(100, 102, raw=True) if s and not is_footer(s)]
+
+
+def after(head, stops, start=0):
+    """As linhas depois do título `head` até o primeiro título de `stops`."""
+    i = mv.index(head, start) + 1
+    j = next(k for k in range(i, len(mv)) if mv[k] in stops)
+    return mv[i:j]
+
+
+def para(head, stops):
+    return join(after(head, stops))
+
+
+def mph(s):
+    m = re.fullmatch(r"(\d+)(½)? mph", s)
+    return int(m.group(1)) + (0.5 if m.group(2) else 0)
+
+
+def dash_int(s):
+    return 0 if s == "--" else int(s.replace(",", ""))
+
+
+mounts_cargo = para("Mounts and Cargo", {"Barding"})
+barding_rule = para("Barding", {"Saddles"})
+saddles_rule = para("Saddles", {"Mounts and Other Animals"})
+mount_intro = join(mv[mv.index("Mounts and Vehicles") + 1:mv.index("Mounts and Cargo")])
+monster_ids = {c["id"]: c["name"] for c in json.load(open(DATA / "monsters.json", encoding="utf-8"))}
+for s in after("Mounts and Other Animals", {"Tack, Harness, and Drawn Vehicles"})[1:]:
+    m = re.fullmatch(r"(.+?) ([\d,]+) lb\. ([\d,]+ GP)", s)
+    if not m:
+        problems.append(f"montaria não reconhecida: {s}")
+        continue
+    nat = natural(m.group(1)) if not m.group(1).startswith("Horse, ") else f"{m.group(1)[7:]} Horse"
+    monster = snake(nat)
+    if monster not in monster_ids:
+        problems.append(f"{nat}: montaria sem bloco no compêndio")
+    gear.append({"id": snake(nat), "name": nat, "kind": "gear", "cost": cost(m.group(3)),
+                 "mount": {"monsterId": monster, "carryingCapacity": int(m.group(2).replace(",", ""))},
+                 "description": f"{mount_intro}\n{mounts_cargo}"})
+
+TACK_TEXT = {"Saddle": saddles_rule, "Carriage": mounts_cargo, "Cart": mounts_cargo, "Chariot": mounts_cargo, "Sled": mounts_cargo,
+             "Wagon": mounts_cargo, "Feed per day": "Feed for one mount for one day.", "Stabling per day": "Stabling for one mount for one day."}
+group = None
+for s in after("Tack, Harness, and Drawn Vehicles", {"Large Vehicles"})[1:]:
+    if s == "Saddle":
+        group = s
+        continue
+    m = re.fullmatch(r"(.+?) (--|[\d,]+ lb\.) ([\d,]+ (?:GP|SP|CP))", s)
+    if not m:
+        problems.append(f"arreio ou veículo não reconhecido: {s}")
+        continue
+    label, w, c = m.groups()
+    if group and label in ("Exotic", "Military", "Riding"):
+        name, text_key = f"{label} Saddle", "Saddle"
+    else:
+        group, name, text_key = None, label, label
+    item = {"id": snake(name), "name": name, "kind": "gear", "cost": cost(c), "description": TACK_TEXT[text_key]}
+    if name == "Stabling per day":
+        item.update(id="stabling", name="Stabling", service={"per": "day"})
+    else:
+        item["weight"] = int(w.replace(",", "").removesuffix(" lb."))
+    if name == "Feed per day":
+        item.update(id="feed", name="Feed", consumable=True)
+    gear.append(item)
+
+for armor in json.load(open(DATA / "armor.json", encoding="utf-8")):
+    if armor["category"] == "shield":
+        continue
+    gear.append({"id": f"barding_{armor['id']}", "name": f"Barding ({armor['name']})", "kind": "gear", "weight": armor["weight"] * 2,
+                 "cost": {"amount": armor["cost"]["amount"] * 4, "coin": armor["cost"]["coin"]},
+                 "description": f"{barding_rule}\nThe mount's AC with this barding is that of {armor['name']}."})
+
+vehicle_notes = "\n".join(para(h, stops) for h, stops in (("Speed", {"Crew"}), ("Crew", {"Passengers"}), ("Passengers", {"Damage Threshold"}),
+                                                           ("Damage Threshold", {"Ship Repair"}), ("Ship Repair", {"Lifestyle Expenses"})))
+ships = 0
+for s in after("Airborne and Waterborne Vehicles", {"Item Cost"}, mv.index("Wretched (Free)"))[1:]:
+    m = re.fullmatch(r"(.+?) ([\d½]+ mph) (\d+|--) (\d+|--) ([\d/]+|--) (\d+) (\d+) (\d+|--) ([\d,]+ GP)", s)
+    if not m:
+        problems.append(f"navio não reconhecido: {s}")
+        continue
+    name, speed, crew, passengers, cargo, ac, hp, threshold, c = m.groups()
+    vehicle = {"speedMph": mph(speed), "crew": dash_int(crew), "passengers": dash_int(passengers),
+               "cargoTons": 0 if cargo == "--" else float(Fraction(cargo)), "ac": int(ac), "hp": int(hp)}
+    if threshold != "--":
+        vehicle["damageThreshold"] = int(threshold)
+    if vehicle["cargoTons"] == int(vehicle["cargoTons"]):
+        vehicle["cargoTons"] = int(vehicle["cargoTons"])
+    item = {"id": snake(name), "name": name, "kind": "gear", "cost": cost(c), "vehicle": vehicle, "description": vehicle_notes}
+    if name == "Rowboat":
+        item["weight"] = 100
+    gear.append(item)
+    ships += 1
+if ships != 7:
+    problems.append(f"navios: {ships} (o SRD traz 7)")
+
+# Passagem de navio: o parágrafo Passengers dá os preços por dia.
+passengers = para("Passengers", {"Damage Threshold"})
+for name, price, quote in (("Ship Passage (Hammock)", "5 SP", "pays 5 SP per day for a hammock"),
+                           ("Ship Passage (Private Cabin)", "2 GP", "A small private cabin usually costs 2 GP per day")):
+    if quote not in passengers:
+        problems.append(f"{name}: preço sem o texto de apoio '{quote}'")
+    gear.append({"id": snake(name), "name": name, "kind": "gear", "cost": cost(price), "service": {"per": "day"}, "description": passengers})
+
+LIFESTYLES = ["Wretched", "Squalid", "Poor", "Modest", "Comfortable", "Wealthy", "Aristocratic"]
+lifestyle_intro = join(mv[mv.index("Lifestyle Expenses") + 1:mv.index("Wretched (Free)")])
+heads = {}
+for n, name in enumerate(LIFESTYLES):
+    head = next((s for s in mv if re.fullmatch(rf"{name} \((Free|[\d,]+ (?:GP|SP|CP)) per Day\)|{name} \(Free\)", s)), None)
+    if not head:
+        problems.append(f"estilo de vida sem título: {name}")
+        continue
+    heads[name] = head
+for n, name in enumerate(LIFESTYLES):
+    if name not in heads:
+        continue
+    stop = {heads[x] for x in LIFESTYLES[n + 1:] if x in heads} | {"Food, Drink, and Lodging"}
+    price = re.search(r"\((Free|[\d,]+ (?:GP|SP|CP))", heads[name]).group(1)
+    gear.append({"id": f"lifestyle_{snake(name)}", "name": f"Lifestyle ({name})", "kind": "gear",
+                 "cost": {"amount": 0, "coin": "gp"} if price == "Free" else cost(price), "service": {"per": "day"},
+                 "description": f"{para(heads[name], stop)}\n{lifestyle_intro}"})
+
+# Comida, bebida e hospedagem: duas colunas que o texto intercala; os grupos (Inn Stay, Meal, Wine) têm subitens.
+fi = mv.index("Food, Drink, and Lodging")
+food_intro = join(mv[fi + 1:mv.index("Food, Drink, and Lodging", fi + 1)])
+food_rows = mv[mv.index("Food, Drink, and Lodging", fi + 1) + 1:]
+food_rows = [s for s in food_rows[:next(k for k, s in enumerate(food_rows) if s == "Hirelings")]
+             if s != "Item Cost" and not s.startswith(("Airborne", "Ship Speed")) and not re.search(r" mph ", s)]
+FOOD_GROUPS = {"Inn Stay per Day": "Inn Stay", "Meal": "Meal", "Wine (bottle)": "Wine"}
+group = None
+foods = 0
+for s in food_rows:
+    if s in FOOD_GROUPS:
+        group = FOOD_GROUPS[s]
+        continue
+    m = re.fullmatch(r"(.+?) ([\d,]+ (?:GP|SP|CP))", s)
+    if not m:
+        problems.append(f"comida ou hospedagem não reconhecida: {s}")
+        continue
+    label, price = m.groups()
+    if group and label in LIFESTYLES + ["Common", "Fine"]:
+        name = f"{group} ({label})"
+    else:
+        group, name = None, label
+    item = {"id": snake(name), "name": name, "kind": "gear", "cost": cost(price), "description": food_intro}
+    if name.startswith("Inn Stay"):
+        item["service"] = {"per": "day"}
+    elif name.startswith("Meal"):
+        item["service"] = {}
+    else:
+        item["consumable"] = True
+    gear.append(item)
+    foods += 1
+if foods != 17:
+    problems.append(f"comida, bebida e hospedagem: {foods} linhas (o SRD traz 17)")
+
+hirelings_text = para("Hirelings", {"Hirelings"})
+for s in after("Service Cost", {"Spellcasting"}):
+    m = re.fullmatch(r"(.+?) ([\d,]+ (?:GP|SP|CP)) per (day|mile)", s)
+    if not m:
+        problems.append(f"contratado não reconhecido: {s}")
+        continue
+    name = m.group(1)[0].upper() + m.group(1)[1:]
+    if name != "Messenger":
+        name = f"Hireling ({name.split()[0]})"
+    gear.append({"id": snake(name), "name": name, "kind": "gear", "cost": cost(m.group(2)), "service": {"per": m.group(3)},
+                 "description": hirelings_text})
+
+spellcasting_text = para("Spellcasting", {"Spellcasting Services"})
+for s in after("Spell Level Availability Cost", {"Magic Items"}):
+    m = re.fullmatch(r"(Cantrip|\d(?:-\d)?) (.+?) ([\d,]+ GP)", s)
+    if not m:
+        problems.append(f"conjuração paga não reconhecida: {s}")
+        continue
+    level = m.group(1)
+    name = f"Spellcasting Service ({'Cantrip' if level == 'Cantrip' else f'Level {level}'})"
+    gear.append({"id": snake(name), "name": name, "kind": "gear", "cost": cost(m.group(3)), "service": {},
+                 "description": f"{spellcasting_text}\nAvailability: {m.group(2)}."})
+
 # --- Conteúdo dos pacotes --------------------------------------------------------------------------------------
 by_name = {}
 for f in ("weapons.json", "armor.json"):
@@ -385,7 +568,7 @@ dups = {i for i in ids if ids.count(i) > 1}
 if dups:
     problems.append(f"ids repetidos: {sorted(dups)}")
 
-ORDER = ["id", "name", "kind", "category", "focus", "ability", "weight", "cost", "perPurchase", "consumable", "use", "utilize",
+ORDER = ["id", "name", "kind", "category", "focus", "ability", "weight", "cost", "perPurchase", "consumable", "mount", "vehicle", "service", "use", "utilize",
          "craft", "contents", "description"]
 for k in [*item_use.GEAR_USE, *item_use.POISON_USE]:
     if k not in used:

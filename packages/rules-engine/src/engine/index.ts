@@ -173,3 +173,4 @@ export { limbSevered, type SeveredLimbTrait, severedLimbOf, smallerSize, splitDa
 export { beastFormLimit, beastFormProblem, crLabel, type ShapeLimit, shapeProblem, type SheetForm, shapeShiftOf, shiftedCreature, shiftedVariant, WILD_SHAPE, wildShapeTempHp } from './forms';
 export { timesDice, trapEffect, trapLevels } from './traps';
 export { encounterBudget, type EncounterDifficulty, encounterDifficulty } from './encounters';
+export { COIN_VALUE_CP, costInCp, payCoins, purseInCp, serviceOf, servicePrice } from './coins';

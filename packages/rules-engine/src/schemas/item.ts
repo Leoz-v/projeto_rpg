@@ -116,6 +116,25 @@ export const GearSchema = z.strictObject({
   focus: z.enum(['arcane', 'druidic', 'holy_symbol']).optional(),
   /** Conteúdo de um pacote (Explorer's Pack etc.), em unidades. */
   contents: z.array(z.strictObject({ itemId: IdSchema, quantity: z.int().positive() })).default([]),
+  /** Montaria (nota 0130): o bloco no compêndio de monstros e a capacidade de carga, em libras. */
+  mount: z.strictObject({ monsterId: IdSchema, carryingCapacity: z.int().positive() }).optional(),
+  /** Navio (nota 0130): velocidade em milhas por hora, tripulação mínima, passageiros, carga em toneladas, CA, PV e limiar de dano. */
+  vehicle: z
+    .strictObject({
+      speedMph: z.number().positive(),
+      crew: z.int().nonnegative(),
+      passengers: z.int().nonnegative(),
+      cargoTons: z.number().nonnegative(),
+      ac: z.int().min(1).max(40),
+      hp: z.int().positive(),
+      damageThreshold: z.int().positive().optional(),
+    })
+    .optional(),
+  /**
+   * Serviço (nota 0130): paga-se, sem ir para o inventário. `per`: o preço vale
+   * por dia ou por milha; sem ele, por vez (uma refeição, uma conjuração).
+   */
+  service: z.strictObject({ per: z.enum(['day', 'mile']).optional() }).optional(),
 });
 export type Gear = z.infer<typeof GearSchema>;
 

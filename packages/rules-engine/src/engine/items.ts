@@ -63,6 +63,9 @@ export function inventoryEntryProblems(entry: Pick<InventoryEntry, 'itemId' | 'b
   const scroll = scrollOf(compendium.items.find((i) => i.id === entry.itemId), entry.variantId);
   const problems = issues.map((i) => i.message);
   if (!scroll && entry.spellId !== undefined) problems.push('Só um pergaminho de magia guarda uma magia.');
+  // Serviço (nota 0130): paga-se, não vai para o inventário.
+  const item = compendium.items.find((i) => i.id === entry.itemId);
+  if (item?.kind === 'gear' && item.service) problems.push(`${item.name} é um serviço: pague em vez de guardar.`);
   if (scroll && !scrollSpells(scroll, compendium.spells).some((s) => s.id === entry.spellId)) problems.push(`Escolha uma magia do círculo do pergaminho (${scroll.level === 0 ? 'truque' : `${scroll.level}º`}).`);
   return problems;
 }

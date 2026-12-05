@@ -30,13 +30,19 @@ describe('searchItems (SRD compendium)', () => {
 
   it('finds mundane and magic items with what the inventory needs to choose', () => {
     const rope = searchItems(compendium, 'rope').find((i) => i.id === 'rope');
-    expect(rope).toEqual({ id: 'rope', name: 'Rope', kind: 'gear', attunement: false, variants: [], bases: [] });
+    expect(rope).toEqual({ id: 'rope', name: 'Rope', kind: 'gear', attunement: false, variants: [], bases: [], cost: { amount: 1, coin: 'gp' } });
     const weapon = searchItems(compendium, 'weapon, +').find((i) => i.id === 'weapon_plus');
     expect(weapon?.variants.map((v) => v.id)).toEqual(['plus_1', 'plus_2', 'plus_3']);
     expect(weapon?.bases.map((b) => b.id)).toContain('longsword');
     expect(weapon?.rarity).toEqual(['uncommon', 'rare', 'very_rare']);
     expect(searchItems(compendium, 'ring of protection')[0]).toMatchObject({ attunement: true });
     expect(searchItems(compendium, '   ')).toEqual([]);
+  });
+
+  it('marks services and links mounts to their stat block (note 0130)', () => {
+    expect(searchItems(compendium, 'messenger')[0]).toMatchObject({ service: { per: 'mile' }, cost: { amount: 2, coin: 'cp' } });
+    expect(searchItems(compendium, 'meal (modest)')[0]?.service).toEqual({});
+    expect(searchItems(compendium, 'riding horse')[0]).toMatchObject({ mount: { monsterId: 'riding_horse', monsterName: 'Riding Horse', carryingCapacity: 480 } });
   });
 });
 

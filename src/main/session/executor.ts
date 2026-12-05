@@ -21,6 +21,7 @@ import { dismissSummon, endedSummons, placeSummons } from './summons';
 import { regrowLimbs, severLimbs, splitMonster } from './monster-summons';
 import { endedForms, endForm, startForm } from './forms';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
+import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
@@ -421,6 +422,8 @@ export class HostSession extends SessionContext {
       case 'condition.remove':
       case 'exhaustion.set':
         return changeConditions(this, playerId, role, intent);
+      case 'inventory.pay':
+        return payService(this, playerId, role, intent.data);
       case 'inventory.currency':
         this.ownCharacter(playerId, role, intent.data.characterId);
         return [{ op: 'replace', path: toPointer('characters', intent.data.characterId, 'inventory', 'currency'), value: intent.data.currency }];

@@ -15,7 +15,7 @@ Scripts de desenvolvimento para gerar dados do compêndio a partir de `../SRD_CC
 | Script | Gera | Conferência |
 |---|---|---|
 | `import_spells.py` | `src/srd/data/spells.json` (339 magias; 162 com resolução, curada em `spell_resolution.py`) | classes do cabeçalho de cada magia contra as listas de magias dos capítulos de classe; cada parte da resolução contra o texto (dado base, tipo, atributo da salvaguarda, tipo de ataque, escala por círculo, melhoria do truque, cura e PV temporários, condições e até quando duram, tipos e números dos bônus, citações de apoio) |
-| `import_gear.py` | `src/srd/data/tools.json` (37) e `gear.json` (105, com os 14 venenos de exemplo das pp. 197-198; nota 0127) | linhas da tabela contra as descrições (preço), peso dos pacotes contra a soma do conteúdo, itens fabricados e conteúdo dos pacotes existem, proficiências em ferramenta citadas existem, os 14 venenos com tipo e texto |
+| `import_gear.py` | `src/srd/data/tools.json` (37) e `gear.json` (178, com os 14 venenos de exemplo das pp. 197-198, nota 0127, e as montarias, os veículos e os serviços das pp. 100-102, nota 0130) | linhas da tabela contra as descrições (preço), peso dos pacotes contra a soma do conteúdo, itens fabricados e conteúdo dos pacotes existem, proficiências em ferramenta citadas existem, os 14 venenos com tipo e texto, cada montaria com bloco no compêndio, os 7 navios e as 17 linhas de comida e hospedagem |
 | `import_magic_items.py` | `src/srd/data/magic-items.json` (258) | variantes transcritas contra as linhas das tabelas (com raridade), itens base existem, cada efeito curado tem o seu trecho de apoio na descrição |
 | `item_use.py` | curadoria de usar itens (nota 0074), lida por `import_gear.py` e `import_magic_items.py` | cada uso tem o seu trecho de apoio na descrição, e nenhuma curadoria fica sem item |
 | `item_casting.py` | curadoria das magias de itens e da última carga (nota 0075), lida por `import_magic_items.py` | cada magia existe, tem o seu trecho de apoio e cabe nas cargas; CD e última carga contra o texto |
@@ -38,7 +38,7 @@ python packages/rules-engine/srd-source/tools/import_encounters.py
 python packages/rules-engine/srd-source/tools/automation_backlog.py
 ```
 
-A ordem importa: `import_gear.py` lê armas e armaduras, e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
+A ordem importa: `import_gear.py` lê armas e armaduras (e o `monsters.json` já gerado, para conferir as montarias; nota 0130), e `import_monsters.py` lê magias, armas, armaduras, ferramentas e equipamento para resolver referências. O `import_spells.py` lê o `monsters.json` já gerado (as Feras de Nível de Desafio 0 do Find Familiar; nota 0119).
 
 Cada script imprime as contagens, as inconsistências conhecidas do SRD e os problemas encontrados. Sai com código 1 se houver problema. Depois de rodar, confira o `git diff` do JSON e rode `pnpm --filter rules-engine test`.
 
