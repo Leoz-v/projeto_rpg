@@ -135,6 +135,8 @@ export const GearSchema = z.strictObject({
    * por dia ou por milha; sem ele, por vez (uma refeição, uma conjuração).
    */
   service: z.strictObject({ per: z.enum(['day', 'mile']).optional() }).optional(),
+  /** Bugiganga (nota 0131): a linha da tabela Trinkets, de 1 a 100 (o 00 do d100). */
+  trinket: z.int().min(1).max(100).optional(),
 });
 export type Gear = z.infer<typeof GearSchema>;
 

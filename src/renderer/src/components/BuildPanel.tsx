@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { DerivedSheet, PendingChoice } from 'rules-engine';
-import { type Ability, type Selection, SKILLS } from 'rules-engine/schemas';
+import { type Ability, ABILITIES, CUSTOM_BACKGROUND_ID, type Selection, type Skill, SKILLS } from 'rules-engine/schemas';
 import type { CharacterSheetView, CreationOptions } from '../../../shared/ipc';
 import type { SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
-import { type AbilityIncreases, addClassLevel, addSelection, removeLastLevel, removeSelection, setBackground, setFirstClass, setSpecies } from './build-steps';
+import { type AbilityIncreases, type CustomBackground, addClassLevel, addSelection, removeLastLevel, removeSelection, setBackground, setFirstClass, setSpecies } from './build-steps';
 import { ABILITY_LABEL, humanizeId, nameOf, SIZE_LABEL, SKILL_LABEL } from './sheet-labels';
 
 /**
@@ -280,13 +280,136 @@ function BackgroundIncreases({ abilities, value, onChange }: { abilities: [Abili
   );
 }
 
+/**
+ * Antecedente próprio (SRD 5.2.1, "Creating a Background"; nota 0131): o
+ * nome, três atributos, um talento de Origem, duas perícias e uma
+ * ferramenta. O motor confere; o equipamento de 50 PO entra pelo inventário.
+ */
+function CustomBackgroundForm({ value, options, busy, onChange }: { value: CustomBackground; options: CreationOptions; busy: boolean; onChange: (next: CustomBackground) => void }) {
+  const [name, setName] = useState(value.name);
+  const [seen, setSeen] = useState(value.name);
+  if (seen !== value.name) {
+    setSeen(value.name);
+    setName(value.name);
+  }
+  const ability = (i: 0 | 1 | 2) => (
+    <select
+      aria-label={`Atributo ${i + 1}`}
+      value={value.abilityOptions[i]}
+      disabled={busy}
+      onChange={(e) => {
+        const picked = ABILITIES.find((a) => a === e.target.value);
+        if (!picked) return;
+        const next: [Ability, Ability, Ability] = [...value.abilityOptions];
+        // Trocar por um que já está na lista troca os dois de lugar: os três ficam diferentes.
+        const other = next.indexOf(picked);
+        if (other >= 0) next[other] = next[i];
+        next[i] = picked;
+        onChange({ ...value, abilityOptions: next });
+      }}
+    >
+      {ABILITIES.map((a) => (
+        <option key={a} value={a}>
+          {ABILITY_LABEL[a].long}
+        </option>
+      ))}
+    </select>
+  );
+  const skill = (i: 0 | 1) => (
+    <select
+      aria-label={`Perícia ${i + 1}`}
+      value={value.skills[i]}
+      disabled={busy}
+      onChange={(e) => {
+        const picked = SKILLS.find((s) => s === e.target.value);
+        if (!picked) return;
+        const next: [Skill, Skill] = [...value.skills];
+        if (next[1 - i] === picked) next[1 - i] = next[i];
+        next[i] = picked;
+        onChange({ ...value, skills: next });
+      }}
+    >
+      {SKILLS.map((s) => (
+        <option key={s} value={s}>
+          {SKILL_LABEL[s]}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <fieldset className="stack" disabled={busy}>
+      <legend>Antecedente próprio</legend>
+      <label>
+        Nome
+        <input
+          value={name}
+          maxLength={100}
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
+          onBlur={() => {
+            const trimmed = name.trim();
+            if (trimmed !== '' && trimmed !== value.name) onChange({ ...value, name: trimmed });
+            else setName(value.name);
+          }}
+        />
+      </label>
+      <div className="row">
+        <span>Atributos</span>
+        {ability(0)}
+        {ability(1)}
+        {ability(2)}
+      </div>
+      <label>
+        Talento de Origem
+        <select
+          value={value.featId}
+          onChange={(e) => {
+            onChange({ ...value, featId: e.target.value });
+          }}
+        >
+          {options.originFeats.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="row">
+        <span>Perícias</span>
+        {skill(0)}
+        {skill(1)}
+      </div>
+      <label>
+        Ferramenta
+        <select
+          value={value.toolId}
+          onChange={(e) => {
+            onChange({ ...value, toolId: e.target.value });
+          }}
+        >
+          {options.tools.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">O equipamento (até 50 PO, sem armas marciais nem armadura) entra pelo inventário.</p>
+    </fieldset>
+  );
+}
+
 function Origin({ record, options, apply, busy }: { record: SessionCharacter; options: CreationOptions; apply: (steps: Steps) => void; busy: boolean }) {
   const species = record.steps.find((s) => s.kind === 'species');
   const background = record.steps.find((s) => s.kind === 'background');
   const classLevels = record.steps.filter((s) => s.kind === 'class_level');
   const firstClass = classLevels[0];
   const speciesInfo = options.species.find((s) => s.id === species?.speciesId);
-  const backgroundInfo = options.backgrounds.find((b) => b.id === background?.backgroundId);
+  const custom = background?.custom;
+  const backgroundInfo = custom
+    ? { id: CUSTOM_BACKGROUND_ID, name: custom.name, abilityOptions: custom.abilityOptions, traits: [`Talento: ${options.originFeats.find((f) => f.id === custom.featId)?.name ?? custom.featId}`] }
+    : options.backgrounds.find((b) => b.id === background?.backgroundId);
   const classInfo = options.classes.find((c) => c.id === firstClass?.classId);
 
   /** Trocar a fonte apaga as escolhas feitas dentro dela: confirma antes. */
@@ -344,6 +467,11 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
           disabled={busy}
           onChange={(e) => {
             if (!confirmLoss(background?.selections)) return;
+            if (e.target.value === CUSTOM_BACKGROUND_ID) {
+              const first: CustomBackground = { name: 'Antecedente próprio', abilityOptions: ['str', 'dex', 'con'], featId: options.originFeats[0]?.id ?? '', skills: ['athletics', 'perception'], toolId: options.tools[0]?.id ?? '' };
+              apply(setBackground(record.steps, CUSTOM_BACKGROUND_ID, { str: 1, dex: 1, con: 1 }, first));
+              return;
+            }
             const next = options.backgrounds.find((b) => b.id === e.target.value);
             if (next) apply(setBackground(record.steps, next.id, { [next.abilityOptions[0]]: 1, [next.abilityOptions[1]]: 1, [next.abilityOptions[2]]: 1 }));
           }}
@@ -356,8 +484,21 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
               {b.name}
             </option>
           ))}
+          <option value={CUSTOM_BACKGROUND_ID}>Antecedente próprio…</option>
         </select>
       </label>
+      {custom && (
+        <CustomBackgroundForm
+          value={custom}
+          options={options}
+          busy={busy}
+          onChange={(next) => {
+            const sameAbilities = next.abilityOptions.every((a, i) => a === custom.abilityOptions[i]);
+            const increases = sameAbilities ? background.abilityIncreases : { [next.abilityOptions[0]]: 1, [next.abilityOptions[1]]: 1, [next.abilityOptions[2]]: 1 };
+            apply(setBackground(record.steps, CUSTOM_BACKGROUND_ID, increases, next));
+          }}
+        />
+      )}
       {backgroundInfo && background && (
         <>
           <p className="hint traits">
@@ -368,7 +509,7 @@ function Origin({ record, options, apply, busy }: { record: SessionCharacter; op
             abilities={backgroundInfo.abilityOptions}
             value={background.abilityIncreases}
             onChange={(v) => {
-              apply(setBackground(record.steps, backgroundInfo.id, v));
+              apply(setBackground(record.steps, backgroundInfo.id, v, custom));
             }}
           />
         </>

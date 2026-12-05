@@ -1,10 +1,11 @@
 import { ABILITIES, type Ability, type AbilityScores, RARE_LANGUAGES, SKILLS, type Size, type Skill, STANDARD_LANGUAGES } from '../schemas/common';
-import { type BuildStep, type Character, MAX_CHARACTER_LEVEL, type Selection } from '../schemas/character';
+import { type BuildStep, type Character, CUSTOM_BACKGROUND_ID, MAX_CHARACTER_LEVEL, type Selection } from '../schemas/character';
 import type { Effect } from '../schemas/effect';
 import type { Item, Weapon } from '../schemas/item';
 import type { BeastFormLimit, ChoiceOptions, Class, Feat, Grant, LevelGrants } from '../schemas/source';
 import type { Spell } from '../schemas/spell';
 import type { Compendium } from '../srd';
+import { customBackground } from './backgrounds';
 import { beastFormLimit, beastFormProblem } from './forms';
 import { isWeaponProficient } from './proficiency';
 import type { Contribution, Issue, LevelUpOption, PendingChoice, SheetFeature, SourceLabel } from './types';
@@ -34,6 +35,8 @@ export interface ResolvedBuild {
   levelOrder: string[];
   speciesId?: string | undefined;
   backgroundId?: string | undefined;
+  /** O nome do antecedente (o próprio, nota 0131, não está no compêndio). */
+  backgroundName?: string | undefined;
   size?: Size | undefined;
   /** Valores de atributo após base, antecedente e aumentos de talentos, com a conta. */
   scores: Record<Ability, Contribution[]>;
@@ -108,6 +111,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
 
   let speciesId: string | undefined;
   let backgroundId: string | undefined;
+  let backgroundName: string | undefined;
   let size: Size | undefined;
   let characterLevel = 0;
   let firstClassId: string | undefined;
@@ -486,9 +490,20 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
         return;
       }
       case 'background': {
-        const background = find(compendium.backgrounds, step.backgroundId);
+        // O antecedente próprio (nota 0131) vem do passo; os outros, do compêndio.
+        if ((step.backgroundId === CUSTOM_BACKGROUND_ID) !== (step.custom !== undefined)) {
+          error('invalid_selection', 'O antecedente próprio precisa do id custom e do que ele concede.');
+          return;
+        }
+        let background = step.custom ? undefined : find(compendium.backgrounds, step.backgroundId);
+        if (step.custom) {
+          const custom = customBackground(step.custom, compendium);
+          for (const problem of custom.problems) error('invalid_selection', problem);
+          background = custom.background;
+        }
         if (!background) { error('unknown_reference', `Antecedente desconhecido: ${step.backgroundId}.`); return; }
         backgroundId = background.id;
+        backgroundName = background.name;
         const label: SourceLabel = { kind: 'background', id: background.id, name: background.name };
         for (const [ability, amount] of Object.entries(step.abilityIncreases) as [Ability, number][]) {
           if (!background.abilityOptions.includes(ability)) {
@@ -699,6 +714,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
     levelOrder,
     speciesId,
     backgroundId,
+    backgroundName,
     size,
     scores,
     effects,

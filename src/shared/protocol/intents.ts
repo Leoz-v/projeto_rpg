@@ -218,6 +218,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }),
     }),
   }),
+  /** Rolar uma bugiganga (nota 0131): o Host rola 1d100 na tabela Trinkets e põe o item no inventário. */
+  z.strictObject({ kind: z.literal('trinket.roll'), data: z.strictObject({ characterId: UuidSchema }) }),
   /** Pagar um serviço do compêndio (nota 0130): o Host desconta as moedas, com troco. `quantity`: dias, milhas ou vezes. */
   z.strictObject({
     kind: z.literal('inventory.pay'),

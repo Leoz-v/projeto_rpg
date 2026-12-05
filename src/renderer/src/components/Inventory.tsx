@@ -7,6 +7,7 @@ import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
 import { costLabel, itemSearchHint, servicePriceLabel, serviceUnitLabel } from './Services';
 import { SummonForm } from './Summons';
+import { TrinketButton } from './Trinkets';
 
 /**
  * Inventário na ficha. A lista e o que está ativo vêm do motor (`sheet.inventory`);
@@ -438,6 +439,11 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
         </p>
       )}
       {canEdit && <AddItem character={character} onError={setError} />}
+      {canEdit && (
+        <div className="row">
+          <TrinketButton characterId={id} onError={setError} />
+        </div>
+      )}
     </section>
   );
 }

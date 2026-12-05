@@ -23,6 +23,7 @@ import { endedForms, endForm, startForm } from './forms';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
+import { rollTrinket } from './trinkets';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -422,6 +423,8 @@ export class HostSession extends SessionContext {
       case 'condition.remove':
       case 'exhaustion.set':
         return changeConditions(this, playerId, role, intent);
+      case 'trinket.roll':
+        return rollTrinket(this, playerId, role, intent.data.characterId);
       case 'inventory.pay':
         return payService(this, playerId, role, intent.data);
       case 'inventory.currency':

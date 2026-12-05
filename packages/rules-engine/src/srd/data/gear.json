@@ -2630,6 +2630,806 @@
     "description": "Traveler's Clothes are resilient garments designed for travel in various environments."
   },
   {
+    "id": "trinket_68",
+    "name": "Trinket: A 1-inch cube, each side a different color",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 68,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 68). A 1-inch cube, each side a different color."
+  },
+  {
+    "id": "trinket_11",
+    "name": "Trinket: A 1-ounce block made from an unknown material",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 11,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 11). A 1-ounce block made from an unknown material."
+  },
+  {
+    "id": "trinket_18",
+    "name": "Trinket: A 1-pound egg with a bright-red shell",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 18,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 18). A 1-pound egg with a bright-red shell."
+  },
+  {
+    "id": "trinket_26",
+    "name": "Trinket: A bag containing forty-seven teeth, one of which is rotten",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 26,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 26). A bag containing forty-seven teeth, one of which is rotten."
+  },
+  {
+    "id": "trinket_83",
+    "name": "Trinket: A bit of folded cloth that, when unfolded, turns into a stylish cap",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 83,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 83). A bit of folded cloth that, when unfolded, turns into a stylish cap."
+  },
+  {
+    "id": "trinket_96",
+    "name": "Trinket: A black pirate flag adorned with a dragon's skull and crossbones",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 96,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 96). A black pirate flag adorned with a dragon's skull and crossbones."
+  },
+  {
+    "id": "trinket_30",
+    "name": "Trinket: A blank book whose pages refuse to hold ink, chalk, graphite, or any other marking",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 30,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 30). A blank book whose pages refuse to hold ink, chalk, graphite, or any other marking."
+  },
+  {
+    "id": "trinket_88",
+    "name": "Trinket: A book about a legendary hero's rise and fall, with the last chapter missing",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 88,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 88). A book about a legendary hero's rise and fall, with the last chapter missing."
+  },
+  {
+    "id": "trinket_23",
+    "name": "Trinket: A brass orb etched with strange runes",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 23,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 23). A brass orb etched with strange runes."
+  },
+  {
+    "id": "trinket_05",
+    "name": "Trinket: A brass ring that never tarnishes",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 5,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 05). A brass ring that never tarnishes."
+  },
+  {
+    "id": "trinket_15",
+    "name": "Trinket: A bright-green feather",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 15,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 15). A bright-green feather."
+  },
+  {
+    "id": "trinket_80",
+    "name": "Trinket: A bronze pentacle with an etching of a rat's head in its center",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 80,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 80). A bronze pentacle with an etching of a rat's head in its center."
+  },
+  {
+    "id": "trinket_61",
+    "name": "Trinket: A cameo of a hideous person",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 61,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 61). A cameo of a hideous person."
+  },
+  {
+    "id": "trinket_54",
+    "name": "Trinket: A candle that can't be lit",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 54,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 54). A candle that can't be lit."
+  },
+  {
+    "id": "trinket_64",
+    "name": "Trinket: A cone of sticky black incense that stinks",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 64,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 64). A cone of sticky black incense that stinks."
+  },
+  {
+    "id": "trinket_69",
+    "name": "Trinket: A crystal doorknob",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 69,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 69). A crystal doorknob."
+  },
+  {
+    "id": "trinket_02",
+    "name": "Trinket: A crystal that faintly glows in moonlight",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 2,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 02). A crystal that faintly glows in moonlight."
+  },
+  {
+    "id": "trinket_51",
+    "name": "Trinket: A dead scarab beetle the size of your hand",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 51,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 51). A dead scarab beetle the size of your hand."
+  },
+  {
+    "id": "trinket_46",
+    "name": "Trinket: A dead sprite inside a clear glass bottle",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 46,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 46). A dead sprite inside a clear glass bottle."
+  },
+  {
+    "id": "trinket_85",
+    "name": "Trinket: A diary with seven missing pages",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 85,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 85). A diary with seven missing pages."
+  },
+  {
+    "id": "trinket_04",
+    "name": "Trinket: A diary written in a language you don't know",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 4,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 04). A diary written in a language you don't know."
+  },
+  {
+    "id": "trinket_28",
+    "name": "Trinket: A dragon's talon strung on a leather necklace",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 28,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 28). A dragon's talon strung on a leather necklace."
+  },
+  {
+    "id": "trinket_74",
+    "name": "Trinket: A fan that, when unfolded, shows a sleepy cat",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 74,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 74). A fan that, when unfolded, shows a sleepy cat."
+  },
+  {
+    "id": "trinket_76",
+    "name": "Trinket: A four-leaf clover pressed inside a book discussing manners and etiquette",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 76,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 76). A four-leaf clover pressed inside a book discussing manners and etiquette."
+  },
+  {
+    "id": "trinket_71",
+    "name": "Trinket: A fragment of a beautiful song, written as musical notes on two pieces of parchment",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 71,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 71). A fragment of a beautiful song, written as musical notes on two pieces of parchment."
+  },
+  {
+    "id": "trinket_40",
+    "name": "Trinket: A gemstone that looks like a lump of coal when examined by anyone but you",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 40,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 40). A gemstone that looks like a lump of coal when examined by anyone but you."
+  },
+  {
+    "id": "trinket_60",
+    "name": "Trinket: A glass eye",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 60,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 60). A glass eye."
+  },
+  {
+    "id": "trinket_20",
+    "name": "Trinket: A glass jar containing a bit of flesh floating in pickling fluid",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 20,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 20). A glass jar containing a bit of flesh floating in pickling fluid."
+  },
+  {
+    "id": "trinket_98",
+    "name": "Trinket: A glass jar containing lard with a label that reads, \"Griffon Grease\"",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 98,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 98). A glass jar containing lard with a label that reads, \"Griffon Grease\"."
+  },
+  {
+    "id": "trinket_17",
+    "name": "Trinket: A glass orb filled with moving smoke",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 17,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 17). A glass orb filled with moving smoke."
+  },
+  {
+    "id": "trinket_48",
+    "name": "Trinket: A glass orb filled with water, in which swims a clockwork goldfish",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 48,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 48). A glass orb filled with water, in which swims a clockwork goldfish."
+  },
+  {
+    "id": "trinket_33",
+    "name": "Trinket: A glass vial filled with nail clippings",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 33,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 33). A glass vial filled with nail clippings."
+  },
+  {
+    "id": "trinket_21",
+    "name": "Trinket: A gnome-crafted music box that plays a song you dimly remember from your childhood",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 21,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 21). A gnome-crafted music box that plays a song you dimly remember from your childhood."
+  },
+  {
+    "id": "trinket_03",
+    "name": "Trinket: A gold coin minted in an unknown land",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 3,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 03). A gold coin minted in an unknown land."
+  },
+  {
+    "id": "trinket_67",
+    "name": "Trinket: A gold monocle frame without the lens",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 67,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 67). A gold monocle frame without the lens."
+  },
+  {
+    "id": "trinket_58",
+    "name": "Trinket: A hilt from a broken sword",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 58,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 58). A hilt from a broken sword."
+  },
+  {
+    "id": "trinket_32",
+    "name": "Trinket: A knife that belonged to a relative",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 32,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 32). A knife that belonged to a relative."
+  },
+  {
+    "id": "trinket_09",
+    "name": "Trinket: A lock of someone's hair",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 9,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 09). A lock of someone's hair."
+  },
+  {
+    "id": "trinket_44",
+    "name": "Trinket: A mechanical canary inside a lamp",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 44,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 44). A mechanical canary inside a lamp."
+  },
+  {
+    "id": "trinket_47",
+    "name": "Trinket: A metal can that has no opening but sounds as if it is filled with liquid, sand, spiders, or broken glass (your choice)",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 47,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 47). A metal can that has no opening but sounds as if it is filled with liquid, sand, spiders, or broken glass (your choice)."
+  },
+  {
+    "id": "trinket_100",
+    "name": "Trinket: A metal urn containing the ashes of a hero",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 100,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 100). A metal urn containing the ashes of a hero."
+  },
+  {
+    "id": "trinket_55",
+    "name": "Trinket: A miniature cage with no door",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 55,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 55). A miniature cage with no door."
+  },
+  {
+    "id": "trinket_45",
+    "name": "Trinket: A miniature chest carved to look like it has numerous feet on the bottom",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 45,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 45). A miniature chest carved to look like it has numerous feet on the bottom."
+  },
+  {
+    "id": "trinket_94",
+    "name": "Trinket: A mosaic tile with a multicolored, glazed surface",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 94,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 94). A mosaic tile with a multicolored, glazed surface."
+  },
+  {
+    "id": "trinket_24",
+    "name": "Trinket: A multicolored stone disk",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 24,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 24). A multicolored stone disk."
+  },
+  {
+    "id": "trinket_01",
+    "name": "Trinket: A mummified goblin hand",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 1,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 01). A mummified goblin hand."
+  },
+  {
+    "id": "trinket_91",
+    "name": "Trinket: A needle that never bends",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 91,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 91). A needle that never bends."
+  },
+  {
+    "id": "trinket_65",
+    "name": "Trinket: A nightcap that gives you pleasant dreams when you wear it",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 65,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 65). A nightcap that gives you pleasant dreams when you wear it."
+  },
+  {
+    "id": "trinket_70",
+    "name": "Trinket: A packet filled with pink dust",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 70,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 70). A packet filled with pink dust."
+  },
+  {
+    "id": "trinket_07",
+    "name": "Trinket: A pair of knucklebone dice, each with a skull symbol on the side that would normally show six pips",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 7,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 07). A pair of knucklebone dice, each with a skull symbol on the side that would normally show six pips."
+  },
+  {
+    "id": "trinket_29",
+    "name": "Trinket: A pair of old socks",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 29,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 29). A pair of old socks."
+  },
+  {
+    "id": "trinket_95",
+    "name": "Trinket: A petrified mouse",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 95,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 95). A petrified mouse."
+  },
+  {
+    "id": "trinket_19",
+    "name": "Trinket: A pipe that blows bubbles",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 19,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 19). A pipe that blows bubbles."
+  },
+  {
+    "id": "trinket_81",
+    "name": "Trinket: A purple handkerchief embroidered with the name of an archmage",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 81,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 81). A purple handkerchief embroidered with the name of an archmage."
+  },
+  {
+    "id": "trinket_59",
+    "name": "Trinket: A rabbit's foot",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 59,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 59). A rabbit's foot."
+  },
+  {
+    "id": "trinket_42",
+    "name": "Trinket: A rank insignia from a lost legionnaire",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 42,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 42). A rank insignia from a lost legionnaire."
+  },
+  {
+    "id": "trinket_84",
+    "name": "Trinket: A receipt of deposit at a bank in a far-off city",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 84,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 84). A receipt of deposit at a bank in a far-off city."
+  },
+  {
+    "id": "trinket_34",
+    "name": "Trinket: A rectangular metal device with two tiny metal cups on one end that throws sparks when wet",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 34,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 34). A rectangular metal device with two tiny metal cups on one end that throws sparks when wet."
+  },
+  {
+    "id": "trinket_41",
+    "name": "Trinket: A scrap of cloth from an old banner",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 41,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 41). A scrap of cloth from an old banner."
+  },
+  {
+    "id": "trinket_75",
+    "name": "Trinket: A set of bone pipes",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 75,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 75). A set of bone pipes."
+  },
+  {
+    "id": "trinket_27",
+    "name": "Trinket: A shard of obsidian that always feels warm to the touch",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 27,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 27). A shard of obsidian that always feels warm to the touch."
+  },
+  {
+    "id": "trinket_77",
+    "name": "Trinket: A sheet of parchment upon which is drawn a mechanical contraption",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 77,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 77). A sheet of parchment upon which is drawn a mechanical contraption."
+  },
+  {
+    "id": "trinket_31",
+    "name": "Trinket: A silver badge that is a five-pointed star",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 31,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 31). A silver badge that is a five-pointed star."
+  },
+  {
+    "id": "trinket_43",
+    "name": "Trinket: A silver bell without a clapper",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 43,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 43). A silver bell without a clapper."
+  },
+  {
+    "id": "trinket_25",
+    "name": "Trinket: A silver icon of a raven",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 25,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 25). A silver icon of a raven."
+  },
+  {
+    "id": "trinket_62",
+    "name": "Trinket: A silver skull the size of a coin",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 62,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 62). A silver skull the size of a coin."
+  },
+  {
+    "id": "trinket_49",
+    "name": "Trinket: A silver spoon with an M engraved on the handle",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 49,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 49). A silver spoon with an M engraved on the handle."
+  },
+  {
+    "id": "trinket_72",
+    "name": "Trinket: A silver teardrop earring containing a real teardrop",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 72,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 72). A silver teardrop earring containing a real teardrop."
+  },
+  {
+    "id": "trinket_66",
+    "name": "Trinket: A single caltrop made from bone",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 66,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 66). A single caltrop made from bone."
+  },
+  {
+    "id": "trinket_38",
+    "name": "Trinket: A sketch of a goblin",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 38,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 38). A sketch of a goblin."
+  },
+  {
+    "id": "trinket_53",
+    "name": "Trinket: A small box filled with different-sized buttons",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 53,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 53). A small box filled with different-sized buttons."
+  },
+  {
+    "id": "trinket_12",
+    "name": "Trinket: A small cloth doll skewered with needles",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 12,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 12). A small cloth doll skewered with needles."
+  },
+  {
+    "id": "trinket_08",
+    "name": "Trinket: A small idol depicting a nightmarish creature that gives you unsettling dreams when you sleep near it",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 8,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 08). A small idol depicting a nightmarish creature that gives you unsettling dreams when you sleep near it."
+  },
+  {
+    "id": "trinket_97",
+    "name": "Trinket: A tiny mechanical crab or spider that moves about when it's not being observed",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 97,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 97). A tiny mechanical crab or spider that moves about when it's not being observed."
+  },
+  {
+    "id": "trinket_13",
+    "name": "Trinket: A tooth from an unknown beast",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 13,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 13). A tooth from an unknown beast."
+  },
+  {
+    "id": "trinket_36",
+    "name": "Trinket: A vest with one hundred tiny pockets",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 36,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 36). A vest with one hundred tiny pockets."
+  },
+  {
+    "id": "trinket_89",
+    "name": "Trinket: A vial of dragon blood",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 89,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 89). A vial of dragon blood."
+  },
+  {
+    "id": "trinket_37",
+    "name": "Trinket: A weightless stone",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 37,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 37). A weightless stone."
+  },
+  {
+    "id": "trinket_50",
+    "name": "Trinket: A whistle made from gold-colored wood",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 50,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 50). A whistle made from gold-colored wood."
+  },
+  {
+    "id": "trinket_35",
+    "name": "Trinket: A white, sequined glove sized for a human",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 35,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 35). A white, sequined glove sized for a human."
+  },
+  {
+    "id": "trinket_99",
+    "name": "Trinket: A wooden box with a ceramic bottom that holds a living worm with a head on each end of its body",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 99,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 99). A wooden box with a ceramic bottom that holds a living worm with a head on each end of its body."
+  },
+  {
+    "id": "trinket_22",
+    "name": "Trinket: A wooden statuette of a smug halfling",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 22,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 22). A wooden statuette of a smug halfling."
+  },
+  {
+    "id": "trinket_63",
+    "name": "Trinket: An alabaster mask",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 63,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 63). An alabaster mask."
+  },
+  {
+    "id": "trinket_90",
+    "name": "Trinket: An ancient arrow of elven design",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 90,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 90). An ancient arrow of elven design."
+  },
+  {
+    "id": "trinket_73",
+    "name": "Trinket: An eggshell painted with scenes of misery in disturbing detail",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 73,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 73). An eggshell painted with scenes of misery in disturbing detail."
+  },
+  {
+    "id": "trinket_39",
+    "name": "Trinket: An empty glass vial that smells of perfume",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 39,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 39). An empty glass vial that smells of perfume."
+  },
+  {
+    "id": "trinket_86",
+    "name": "Trinket: An empty silver snuffbox bearing the inscription \"dreams\" on its lid",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 86,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 86). An empty silver snuffbox bearing the inscription \"dreams\" on its lid."
+  },
+  {
+    "id": "trinket_93",
+    "name": "Trinket: An empty wine bottle bearing a pretty label that says, \"The Wizard of Wines Winery, Red Dragon Crush, 331422-W\"",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 93,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 93). An empty wine bottle bearing a pretty label that says, \"The Wizard of Wines Winery, Red Dragon Crush, 331422-W\"."
+  },
+  {
+    "id": "trinket_14",
+    "name": "Trinket: An enormous scale, perhaps from a dragon",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 14,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 14). An enormous scale, perhaps from a dragon."
+  },
+  {
+    "id": "trinket_57",
+    "name": "Trinket: An indecipherable treasure map",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 57,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 57). An indecipherable treasure map."
+  },
+  {
+    "id": "trinket_79",
+    "name": "Trinket: An invitation to a party where a murder happened",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 79,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 79). An invitation to a party where a murder happened."
+  },
+  {
+    "id": "trinket_87",
+    "name": "Trinket: An iron holy symbol devoted to an unknown god",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 87,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 87). An iron holy symbol devoted to an unknown god."
+  },
+  {
+    "id": "trinket_06",
+    "name": "Trinket: An old chess piece made from glass",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 6,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 06). An old chess piece made from glass."
+  },
+  {
+    "id": "trinket_16",
+    "name": "Trinket: An old divination card bearing your likeness",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 16,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 16). An old divination card bearing your likeness."
+  },
+  {
+    "id": "trinket_56",
+    "name": "Trinket: An old key",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 56,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 56). An old key."
+  },
+  {
+    "id": "trinket_92",
+    "name": "Trinket: An ornate brooch of dwarven design",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 92,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 92). An ornate brooch of dwarven design."
+  },
+  {
+    "id": "trinket_78",
+    "name": "Trinket: An ornate scabbard that fits no blade you have found",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 78,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 78). An ornate scabbard that fits no blade you have found."
+  },
+  {
+    "id": "trinket_82",
+    "name": "Trinket: Half a floor plan for a temple, a castle, or another structure",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 82,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 82). Half a floor plan for a temple, a castle, or another structure."
+  },
+  {
+    "id": "trinket_10",
+    "name": "Trinket: The deed for a parcel of land in a realm unknown to you",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 10,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 10). The deed for a parcel of land in a realm unknown to you."
+  },
+  {
+    "id": "trinket_52",
+    "name": "Trinket: Two toy soldiers, one missing a head",
+    "kind": "gear",
+    "weight": 0,
+    "trinket": 52,
+    "description": "A Tiny trinket, a simple item lightly touched by mystery (Trinkets table, 52). Two toy soldiers, one missing a head."
+  },
+  {
     "id": "truth_serum",
     "name": "Truth Serum",
     "kind": "gear",

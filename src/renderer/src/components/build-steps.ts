@@ -11,6 +11,7 @@ import type { SessionCharacter } from '../../../shared/protocol';
 type Steps = SessionCharacter['steps'];
 type BackgroundStep = Extract<BuildStep, { kind: 'background' }>;
 export type AbilityIncreases = BackgroundStep['abilityIncreases'];
+export type CustomBackground = NonNullable<BackgroundStep['custom']>;
 
 const indexOfKind = (steps: Steps, kind: BuildStep['kind']): number => steps.findIndex((s) => s.kind === kind);
 
@@ -23,11 +24,12 @@ export function setSpecies(steps: Steps, speciesId: string, size: Size | undefin
   return [step, ...steps];
 }
 
-export function setBackground(steps: Steps, backgroundId: string, abilityIncreases: AbilityIncreases): Steps {
+/** `custom`: o antecedente próprio (nota 0131), com o id `custom`. */
+export function setBackground(steps: Steps, backgroundId: string, abilityIncreases: AbilityIncreases, custom?: CustomBackground): Steps {
   const i = indexOfKind(steps, 'background');
   const current = i >= 0 ? steps[i] : undefined;
   const selections = current?.kind === 'background' && current.backgroundId === backgroundId ? current.selections : [];
-  const step: BuildStep = { kind: 'background', backgroundId, abilityIncreases, selections };
+  const step: BuildStep = { kind: 'background', backgroundId, abilityIncreases, ...(custom ? { custom } : {}), selections };
   if (i >= 0) return steps.map((s, j) => (j === i ? step : s));
   // Depois da espécie, antes das classes.
   const at = indexOfKind(steps, 'species') + 1;
