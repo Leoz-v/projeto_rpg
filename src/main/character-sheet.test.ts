@@ -27,6 +27,7 @@ const draft = (overrides: Partial<SessionCharacter> = {}): SessionCharacter => (
   heroicInspiration: false,
   form: null,
   portrait: null,
+  crafting: [],
   ...overrides,
 });
 

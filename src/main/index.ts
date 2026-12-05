@@ -2,10 +2,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { type Compendium, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
+import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
+import { CraftChoiceSchema } from 'rules-engine/schemas';
 import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
@@ -228,6 +229,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.traps, () => getCompendium().traps);
   handle(IpcChannel.hazards, () => getCompendium().hazards);
   handle(IpcChannel.afflictions, () => getCompendium().afflictions);
+  handle(IpcChannel.craftPlan, (payload) => {
+    const compendium = getCompendium();
+    const item = (id: string) => compendium.items.find((i) => i.id === id);
+    const plan = craftPlan(parse(CraftChoiceSchema, payload), { item, spell: (id) => compendium.spells.find((s) => s.id === id) });
+    return 'problem' in plan ? plan : { ...plan, toolNames: plan.requirements.tools.map((id) => item(id)?.name ?? id) };
+  });
   handle(IpcChannel.vessels, () => getCompendium().items.flatMap((i) => (i.kind === 'gear' && i.vehicle ? [{ id: i.id, name: i.name, mph: i.vehicle.speedMph }] : [])));
   handle(IpcChannel.monsterActions, (payload) => monsterActions(getCompendium(), parse(z.string().max(100), payload)));
   handle(IpcChannel.characterHpMaxima, () => {

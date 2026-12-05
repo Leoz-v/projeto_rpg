@@ -1,0 +1,948 @@
+{
+  "nonmagical": [
+    {
+      "itemId": "acid",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "alchemists_fire",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "antitoxin",
+      "tools": [
+        "brewers_supplies",
+        "herbalism_kit"
+      ]
+    },
+    {
+      "itemId": "arcane_focus_crystal",
+      "tools": [
+        "jewelers_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "arcane_focus_orb",
+      "tools": [
+        "jewelers_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "arcane_focus_rod",
+      "tools": [
+        "jewelers_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "arcane_focus_staff",
+      "tools": [
+        "jewelers_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "arcane_focus_wand",
+      "tools": [
+        "jewelers_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "arrows",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "backpack",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "ball_bearings",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "barrel",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "basic_poison",
+      "tools": [
+        "poisoners_kit"
+      ]
+    },
+    {
+      "itemId": "basket",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "battleaxe",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "bedroll",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "bell",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "blanket",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "block_and_tackle",
+      "tools": [
+        "masons_tools"
+      ]
+    },
+    {
+      "itemId": "blowgun",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "bolts",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "breastplate",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "bucket",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "bullseye_lantern",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "caltrops",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "candle",
+      "tools": [
+        "herbalism_kit"
+      ]
+    },
+    {
+      "itemId": "chain",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "chain_mail",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "chain_shirt",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "chest",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "climbers_kit",
+      "tools": [
+        "cobblers_tools"
+      ]
+    },
+    {
+      "itemId": "club",
+      "tools": [
+        "carpenters_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "component_pouch",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "costume",
+      "tools": [
+        "disguise_kit"
+      ]
+    },
+    {
+      "itemId": "crossbow_bolt_case",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "crowbar",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "dagger",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "dart",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "druidic_focus_sprig_of_mistletoe",
+      "tools": [
+        "painters_supplies",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "druidic_focus_wooden_staff",
+      "tools": [
+        "painters_supplies",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "druidic_focus_yew_wand",
+      "tools": [
+        "painters_supplies",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "fine_clothes",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "firearm_bullets",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "flail",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "flask",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "glaive",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "glass_bottle",
+      "tools": [
+        "glassblowers_tools"
+      ]
+    },
+    {
+      "itemId": "grappling_hook",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "greataxe",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "greatclub",
+      "tools": [
+        "carpenters_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "greatsword",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "halberd",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "half_plate_armor",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "hand_crossbow",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "handaxe",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "healers_kit",
+      "tools": [
+        "herbalism_kit"
+      ]
+    },
+    {
+      "itemId": "heavy_crossbow",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "hide_armor",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "holy_symbol_amulet",
+      "tools": [
+        "jewelers_tools",
+        "painters_supplies"
+      ]
+    },
+    {
+      "itemId": "holy_symbol_emblem",
+      "tools": [
+        "jewelers_tools",
+        "painters_supplies"
+      ]
+    },
+    {
+      "itemId": "holy_symbol_reliquary",
+      "tools": [
+        "jewelers_tools",
+        "painters_supplies"
+      ]
+    },
+    {
+      "itemId": "hooded_lantern",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "hunting_trap",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "ink",
+      "tools": [
+        "calligraphers_supplies"
+      ]
+    },
+    {
+      "itemId": "ink_pen",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "iron_pot",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "iron_spikes",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "javelin",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "jug",
+      "tools": [
+        "potters_tools"
+      ]
+    },
+    {
+      "itemId": "ladder",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "lamp",
+      "tools": [
+        "potters_tools"
+      ]
+    },
+    {
+      "itemId": "lance",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "leather_armor",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "light_crossbow",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "light_hammer",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "lock",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "longbow",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "longsword",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "mace",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "magnifying_glass",
+      "tools": [
+        "glassblowers_tools"
+      ]
+    },
+    {
+      "itemId": "manacles",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "map",
+      "tools": [
+        "cartographers_tools"
+      ]
+    },
+    {
+      "itemId": "map_or_scroll_case",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "maul",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "mirror",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "morningstar",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "musket",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "needles",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "net",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "oil",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "padded_armor",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "paper",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "parchment",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "perfume",
+      "tools": [
+        "alchemists_supplies"
+      ]
+    },
+    {
+      "itemId": "pike",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "pistol",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "plate_armor",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "pole",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "portable_ram",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "pouch",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "quarterstaff",
+      "tools": [
+        "carpenters_tools",
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "quiver",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "rapier",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "rations",
+      "tools": [
+        "cooks_utensils"
+      ]
+    },
+    {
+      "itemId": "ring_mail",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "robe",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "rope",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "sack",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "scale_mail",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "scimitar",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "shortbow",
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    {
+      "itemId": "shortsword",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "shovel",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "sickle",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "signal_whistle",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "sling",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "sling_bullets",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "spear",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "splint_armor",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "spyglass",
+      "tools": [
+        "glassblowers_tools"
+      ]
+    },
+    {
+      "itemId": "string",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "studded_leather_armor",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "tent",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "tinderbox",
+      "tools": [
+        "tinkers_tools"
+      ]
+    },
+    {
+      "itemId": "torch",
+      "tools": [
+        "carpenters_tools"
+      ]
+    },
+    {
+      "itemId": "travelers_clothes",
+      "tools": [
+        "weavers_tools"
+      ]
+    },
+    {
+      "itemId": "trident",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "vial",
+      "tools": [
+        "glassblowers_tools"
+      ]
+    },
+    {
+      "itemId": "war_pick",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "warhammer",
+      "tools": [
+        "smiths_tools"
+      ]
+    },
+    {
+      "itemId": "waterskin",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    },
+    {
+      "itemId": "whip",
+      "tools": [
+        "leatherworkers_tools"
+      ]
+    }
+  ],
+  "potionOfHealing": {
+    "toolId": "herbalism_kit",
+    "days": 1,
+    "costGp": 25
+  },
+  "scrollCosts": [
+    {
+      "level": 0,
+      "days": 1,
+      "costGp": 15
+    },
+    {
+      "level": 1,
+      "days": 1,
+      "costGp": 25
+    },
+    {
+      "level": 2,
+      "days": 3,
+      "costGp": 100
+    },
+    {
+      "level": 3,
+      "days": 5,
+      "costGp": 150
+    },
+    {
+      "level": 4,
+      "days": 10,
+      "costGp": 1000
+    },
+    {
+      "level": 5,
+      "days": 25,
+      "costGp": 1500
+    },
+    {
+      "level": 6,
+      "days": 40,
+      "costGp": 10000
+    },
+    {
+      "level": 7,
+      "days": 50,
+      "costGp": 12500
+    },
+    {
+      "level": 8,
+      "days": 60,
+      "costGp": 15000
+    },
+    {
+      "level": 9,
+      "days": 120,
+      "costGp": 50000
+    }
+  ],
+  "magicItemCosts": [
+    {
+      "rarity": "common",
+      "days": 5,
+      "costGp": 50
+    },
+    {
+      "rarity": "uncommon",
+      "days": 10,
+      "costGp": 200
+    },
+    {
+      "rarity": "rare",
+      "days": 50,
+      "costGp": 2000
+    },
+    {
+      "rarity": "very_rare",
+      "days": 125,
+      "costGp": 20000
+    },
+    {
+      "rarity": "legendary",
+      "days": 250,
+      "costGp": 100000
+    }
+  ],
+  "magicItemTools": {
+    "armor": {
+      "tools": [],
+      "base": true
+    },
+    "potion": {
+      "tools": [
+        "alchemists_supplies",
+        "herbalism_kit"
+      ]
+    },
+    "ring": {
+      "tools": [
+        "jewelers_tools"
+      ]
+    },
+    "rod": {
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    "scroll": {
+      "tools": [
+        "calligraphers_supplies"
+      ]
+    },
+    "staff": {
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    "wand": {
+      "tools": [
+        "woodcarvers_tools"
+      ]
+    },
+    "weapon": {
+      "tools": [],
+      "base": true
+    },
+    "wondrous": {
+      "tools": [
+        "tinkers_tools"
+      ],
+      "base": true
+    }
+  },
+  "description": {
+    "nonmagical": "To craft a nonmagical item, you need tools, raw materials, and time, each of which is detailed below. If you meet the requirements, you make the item, and you can use it or sell it at its normal price. Tools The \"Tools\" section of \"Equipment\" lists which tools are required to make certain items. The GM assigns required tools for items not listed there. You must use the required tool to make an item and have proficiency with that tool. Anyone who helps you must also have proficiency with it. Raw Materials To make an item, you need raw materials worth half its purchase cost (round down). For example, you need 750 GP of raw materials to make Plate Armor, which sells for 1,500 GP. The GM determines whether appropriate raw materials are available. Time To determine how many days (working 8 hours a day) it takes to make an item, divide its purchase cost in GP by 10 (round a fraction up to a day). For example, you need 5 days to make a Heavy Crossbow, which sells for 50 GP. If an item requires multiple days, the days needn't be consecutive. Characters can combine their efforts to shorten the crafting time. Divide the time needed to create an item by the number of characters working on it. Normally, only one other character can assist you, but the GM might allow more assistants.",
+    "potions": "A character who has proficiency with the Herbalism Kit can create a Potion of Healing. Doing so requires using that kit and 25 GP of raw material over the course of 1 day (8 hours of work).",
+    "scrolls": "A spellcaster can transfer a spell to a scroll and create a Spell Scroll, using the rules below. Time and Cost Scribing a scroll takes an amount of time and money based on the level of the spell, as shown in the Spell Scroll Costs table. For each day of inscription, you must work for 8 hours. If a scroll requires multiple days, those days needn't be consecutive. Prerequisites for the Scribe To scribe a scroll, you must have proficiency in the Arcana skill or with Calligrapher's Supplies and have the spell prepared on each day of the inscription. You must also have at hand any Material components required by the spell; if the spell consumes its Material components, they are consumed only when you complete the scroll. The scroll's spell uses your spell save DC and spell attack bonus. Cantrips If the scribed spell is a cantrip, the version on the scroll works as if the caster were your level.",
+    "magic": "\"Equipment\" contains rules on brewing Potions of Healing and scribing Spell Scrolls. To create other magic items, follow the rules below. In these rules, \"you\" refers to the character crafting the magic item. Arcana Proficiency To craft a magic item, you and any assistants must have proficiency in the Arcana skill. Tools The Magic Item Tools table lists which tool is required to make a magic item of each category. You must use the required tool to make an item and have proficiency with that tool. Any assistants must also have proficiency with it. For more information on the tools, see \"Equipment.\" Spells If a magic item allows its user to cast any spells from it, you must have all those spells prepared every day you spend crafting the item. Time and Cost Crafting a magic item takes an amount of time and money based on the item's rarity as shown in the Magic Item Crafting Time and Cost table. Work per Day. For each day of crafting, you must work for 8 hours. If an item requires multiple days, those days needn't be consecutive. Assistants. Characters can combine their efforts to shorten the crafting time. Divide the time needed to create an item by the number of characters working on it. Normally, only one other character can assist you, but the GM might allow more assistants. Raw Materials. The cost in the table represents the raw materials needed to make a magic item. The GM determines whether appropriate raw materials are available. In a city, there is a 75 percent chance that the materials are available, and in any other settlement, that chance is 25 percent. If materials aren't available, you must wait at least 7 days before checking on the availability again. If a magic item incorporates an item that has a purchase cost (such as a weapon or a suit of armor), you must also pay that entire cost or craft that item using the rules in \"Equipment.\" For example, to make +1 Armor (Plate Armor), you must pay 3,500 GP or pay 2,000 GP and craft the armor. *The time and cost are halved for a consumable item other than a Spell Scroll, whose crafting time and cost are given in \"Equipment.\""
+  }
+}

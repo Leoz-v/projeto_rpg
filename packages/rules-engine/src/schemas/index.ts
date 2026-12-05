@@ -18,3 +18,4 @@ export * from './encounter';
 export * from './hazard';
 export * from './affliction';
 export * from './travel';
+export * from './crafting';

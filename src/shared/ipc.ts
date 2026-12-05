@@ -1,6 +1,6 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
-import type { Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, DamageType, Hazard, Size, Trap } from 'rules-engine/schemas';
+import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
+import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Size, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
 import type { z } from 'zod';
@@ -35,6 +35,7 @@ export const IpcChannel = {
   hazards: 'compendium:hazards',
   afflictions: 'compendium:afflictions',
   vessels: 'compendium:vessels',
+  craftPlan: 'compendium:craft-plan',
   sendIntent: 'table:intent',
   chatHistory: 'table:chat-history',
   tableEvent: 'table:event',
@@ -266,6 +267,8 @@ export interface VttApi {
   afflictions(): Promise<IpcResult<Affliction[]>>;
   /** Os navios do equipamento, com a velocidade, para a viagem (nota 0134). */
   vessels(): Promise<IpcResult<{ id: string; name: string; mph: number }[]>>;
+  /** O plano de fabricação de uma escolha (nota 0135): o tempo, o custo e os requisitos, ou o motivo de não dar. */
+  craftPlan(choice: CraftChoice): Promise<IpcResult<(CraftPlan & { toolNames: string[] }) | { problem: string }>>;
   /** PV máximos da ficha de cada personagem da mesa atual (os sem atributos ficam de fora). */
   characterHpMaxima(): Promise<IpcResult<Record<string, number>>>;
   /** Perfis de visão derivados para cada token visível na mesa atual (ficha, monstro e condições). */

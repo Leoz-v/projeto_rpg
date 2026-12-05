@@ -22,6 +22,8 @@ export const InventoryEntrySchema = z.strictObject({
   attuned: z.boolean().default(false),
   /** A magia de um pergaminho (nota 0076). */
   spellId: IdSchema.optional(),
+  /** Pergaminho escrito por um personagem (nota 0135): a CD e o bônus de ataque dele, no lugar dos da tabela. */
+  scribed: z.strictObject({ saveDc: z.int().min(1).max(40), attackBonus: z.int().min(-5).max(30) }).optional(),
   /** Cargas gastas desta cópia (nota 0075); ausente, nenhuma. */
   chargesSpent: z.int().nonnegative().max(1000).optional(),
   /** A arma vinculada ao pacto (Pact of the Blade; nota 0104): só uma por inventário. */
