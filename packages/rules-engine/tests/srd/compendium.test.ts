@@ -303,8 +303,9 @@ describe('SRD compendium', () => {
       expect(perCategory).toEqual({ artisan: 17, gaming_set: 4, musical_instrument: 10, other: 6 });
       // 75 das 82 linhas da tabela (sem as 4 genéricas, que viram munições e formas de foco, e sem Potion of Healing e os dois
       // Spell Scrolls, que são itens mágicos), 5 munições e 11 formas de foco.
-      // Mais os 14 venenos de exemplo (pp. 197-198; nota 0127).
-      expect(gear).toHaveLength(105);
+      // Mais os 14 venenos de exemplo (pp. 197-198; nota 0127) e as 73 linhas de montarias, arreios, bardas,
+      // navios, estilos de vida, comida e hospedagem, contratados e conjuração paga (pp. 100-102; nota 0130).
+      expect(gear).toHaveLength(178);
       expect(gear.filter((g) => /^(Contact|Ingested|Inhaled|Injury) Poison\./.test(g.description ?? ''))).toHaveLength(14);
       expect(gear.filter((g) => g.focus !== undefined)).toHaveLength(11);
       expect(gear.filter((g) => g.contents.length > 0).map((g) => g.id)).toEqual([

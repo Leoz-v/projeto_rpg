@@ -63,6 +63,8 @@ export const MIN_INITIATIVE = -20;
 export const MAX_INITIATIVE = 60;
 /** Moedas de cada tipo. */
 export const MAX_COINS = 1_000_000_000;
+/** Dias, milhas ou vezes num pagamento de serviço (nota 0130). */
+export const MAX_SERVICE_UNITS = 1000;
 /** Limites da fórmula de `dice.roll`. */
 export const MAX_FORMULA_LENGTH = 100;
 export const MAX_FORMULA_DICE = 100;

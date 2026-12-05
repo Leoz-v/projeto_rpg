@@ -29,6 +29,24 @@
     "description": "When you take the Attack action, you can replace one of your attacks with throwing a vial of Acid. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d6 Acid damage."
   },
   {
+    "id": "airship",
+    "name": "Airship",
+    "kind": "gear",
+    "cost": {
+      "amount": 40000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 8,
+      "crew": 10,
+      "passengers": 20,
+      "cargoTons": 1,
+      "ac": 13,
+      "hp": 300
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
+  },
+  {
     "id": "alchemists_fire",
     "name": "Alchemist's Fire",
     "kind": "gear",
@@ -56,6 +74,17 @@
       ]
     },
     "description": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see \"Rules Glossary\")."
+  },
+  {
+    "id": "ale_mug",
+    "name": "Ale (mug)",
+    "kind": "gear",
+    "cost": {
+      "amount": 4,
+      "coin": "cp"
+    },
+    "consumable": true,
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
     "id": "antitoxin",
@@ -216,6 +245,138 @@
     "description": "As a Utilize action, you can spill Ball Bearings from their pouch. They spread to cover a level, 10-footsquare area within 10 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition. It takes 10 minutes to recover the Ball Bearings."
   },
   {
+    "id": "barding_breastplate",
+    "name": "Barding (Breastplate)",
+    "kind": "gear",
+    "weight": 40,
+    "cost": {
+      "amount": 1600,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Breastplate."
+  },
+  {
+    "id": "barding_chain_mail",
+    "name": "Barding (Chain Mail)",
+    "kind": "gear",
+    "weight": 110,
+    "cost": {
+      "amount": 300,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Chain Mail."
+  },
+  {
+    "id": "barding_chain_shirt",
+    "name": "Barding (Chain Shirt)",
+    "kind": "gear",
+    "weight": 40,
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Chain Shirt."
+  },
+  {
+    "id": "barding_half_plate_armor",
+    "name": "Barding (Half Plate Armor)",
+    "kind": "gear",
+    "weight": 80,
+    "cost": {
+      "amount": 3000,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Half Plate Armor."
+  },
+  {
+    "id": "barding_hide_armor",
+    "name": "Barding (Hide Armor)",
+    "kind": "gear",
+    "weight": 24,
+    "cost": {
+      "amount": 40,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Hide Armor."
+  },
+  {
+    "id": "barding_leather_armor",
+    "name": "Barding (Leather Armor)",
+    "kind": "gear",
+    "weight": 20,
+    "cost": {
+      "amount": 40,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Leather Armor."
+  },
+  {
+    "id": "barding_padded_armor",
+    "name": "Barding (Padded Armor)",
+    "kind": "gear",
+    "weight": 16,
+    "cost": {
+      "amount": 20,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Padded Armor."
+  },
+  {
+    "id": "barding_plate_armor",
+    "name": "Barding (Plate Armor)",
+    "kind": "gear",
+    "weight": 130,
+    "cost": {
+      "amount": 6000,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Plate Armor."
+  },
+  {
+    "id": "barding_ring_mail",
+    "name": "Barding (Ring Mail)",
+    "kind": "gear",
+    "weight": 80,
+    "cost": {
+      "amount": 120,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Ring Mail."
+  },
+  {
+    "id": "barding_scale_mail",
+    "name": "Barding (Scale Mail)",
+    "kind": "gear",
+    "weight": 90,
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Scale Mail."
+  },
+  {
+    "id": "barding_splint_armor",
+    "name": "Barding (Splint Armor)",
+    "kind": "gear",
+    "weight": 120,
+    "cost": {
+      "amount": 800,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Splint Armor."
+  },
+  {
+    "id": "barding_studded_leather_armor",
+    "name": "Barding (Studded Leather Armor)",
+    "kind": "gear",
+    "weight": 26,
+    "cost": {
+      "amount": 180,
+      "coin": "gp"
+    },
+    "description": "Barding is armor designed for a mount. Any type of armor on the Armor table in \"Equipment\" can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\nThe mount's AC with this barding is that of Studded Leather Armor."
+  },
+  {
     "id": "barrel",
     "name": "Barrel",
     "kind": "gear",
@@ -345,6 +506,17 @@
     "description": "A Book contains fiction or nonfiction. If you consult an accurate nonfiction Book about its topic, you gain a +5 bonus to Intelligence (Arcana, History, Nature, or Religion) checks you make about that topic."
   },
   {
+    "id": "bread_loaf",
+    "name": "Bread (loaf)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "cp"
+    },
+    "consumable": true,
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
     "id": "bucket",
     "name": "Bucket",
     "kind": "gear",
@@ -469,6 +641,20 @@
     "description": "As a Utilize action, you can spread Caltrops from their bag to cover a 5-foot-square area within 5 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 15 Dexterity saving throw or take 1 Piercing damage and have its Speed reduced to 0 until the start of its next turn. It takes 10 minutes to recover the Caltrops."
   },
   {
+    "id": "camel",
+    "name": "Camel",
+    "kind": "gear",
+    "cost": {
+      "amount": 50,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "camel",
+      "carryingCapacity": 450
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
     "id": "candle",
     "name": "Candle",
     "kind": "gear",
@@ -481,6 +667,28 @@
     "description": "For 1 hour, a lit Candle sheds Bright Light in a 5-foot radius and Dim Light for an additional 5 feet."
   },
   {
+    "id": "carriage",
+    "name": "Carriage",
+    "kind": "gear",
+    "weight": 600,
+    "cost": {
+      "amount": 100,
+      "coin": "gp"
+    },
+    "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "cart",
+    "name": "Cart",
+    "kind": "gear",
+    "weight": 200,
+    "cost": {
+      "amount": 15,
+      "coin": "gp"
+    },
+    "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
     "id": "chain",
     "name": "Chain",
     "kind": "gear",
@@ -490,6 +698,28 @@
       "coin": "gp"
     },
     "description": "As a Utilize action, you can wrap a Chain around an unwilling creature within 5 feet of yourself that has the Grappled, Incapacitated, or Restrained condition if you succeed on a DC 13 Strength (Athletics) check. If the creature's legs are bound, the creature has the Restrained condition until it escapes. Escaping the Chain requires the creature to make a successful DC 18 Dexterity (Acrobatics) check as an action. Bursting the Chain requires a successful DC 20 Strength (Athletics) check as an action."
+  },
+  {
+    "id": "chariot",
+    "name": "Chariot",
+    "kind": "gear",
+    "weight": 100,
+    "cost": {
+      "amount": 250,
+      "coin": "gp"
+    },
+    "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "cheese_wedge",
+    "name": "Cheese (wedge)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "sp"
+    },
+    "consumable": true,
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
     "id": "chest",
@@ -641,6 +871,20 @@
     "description": "A Diplomat's Pack contains the following items: Chest, Fine Clothes, Ink, 5 Ink Pens, Lamp, 2 Map or Scroll Cases, 4 flasks of Oil, 5 sheets of Paper, 5 sheets of Parchment, Perfume, and Tinderbox."
   },
   {
+    "id": "draft_horse",
+    "name": "Draft Horse",
+    "kind": "gear",
+    "cost": {
+      "amount": 50,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "draft_horse",
+      "carryingCapacity": 540
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
     "id": "druidic_focus_sprig_of_mistletoe",
     "name": "Druidic Focus (Sprig of mistletoe)",
     "kind": "gear",
@@ -724,6 +968,20 @@
       }
     ],
     "description": "A Dungeoneer's Pack contains the following items: Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
+  },
+  {
+    "id": "elephant",
+    "name": "Elephant",
+    "kind": "gear",
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "elephant",
+      "carryingCapacity": 1320
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
   },
   {
     "id": "entertainers_pack",
@@ -811,6 +1069,17 @@
     "description": "Inhaled Poison. A creature subjected to Essence of Ether must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 8 hours. The creature also has the Unconscious condition while Poisoned in this way. The creature wakes up if it takes damage or if another creature takes an action to shake it awake."
   },
   {
+    "id": "exotic_saddle",
+    "name": "Exotic Saddle",
+    "kind": "gear",
+    "weight": 40,
+    "cost": {
+      "amount": 60,
+      "coin": "gp"
+    },
+    "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. A Military Saddle gives Advantage on any ability check you make to remain mounted. An Exotic Saddle is required for riding an aquatic or a flying mount."
+  },
+  {
     "id": "explorers_pack",
     "name": "Explorer's Pack",
     "kind": "gear",
@@ -856,6 +1125,18 @@
     "description": "An Explorer's Pack contains the following items: Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
   },
   {
+    "id": "feed",
+    "name": "Feed",
+    "kind": "gear",
+    "weight": 10,
+    "cost": {
+      "amount": 5,
+      "coin": "cp"
+    },
+    "consumable": true,
+    "description": "Feed for one mount for one day."
+  },
+  {
     "id": "fine_clothes",
     "name": "Fine Clothes",
     "kind": "gear",
@@ -891,6 +1172,25 @@
     "description": "A Flask holds up to 1 pint."
   },
   {
+    "id": "galley",
+    "name": "Galley",
+    "kind": "gear",
+    "cost": {
+      "amount": 30000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 4,
+      "crew": 80,
+      "passengers": 0,
+      "cargoTons": 150,
+      "ac": 15,
+      "hp": 500,
+      "damageThreshold": 20
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
+  },
+  {
     "id": "glass_bottle",
     "name": "Glass Bottle",
     "kind": "gear",
@@ -922,6 +1222,32 @@
       "coin": "gp"
     },
     "description": "A Healer's Kit has ten uses. As a Utilize action, you can expend one of its uses to stabilize an Unconscious creature that has 0 Hit Points without needing to make a Wisdom (Medicine) check."
+  },
+  {
+    "id": "hireling_skilled",
+    "name": "Hireling (Skilled)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "Skilled hirelings include anyone hired to perform a service that involves a proficiency (including weapon, tool, or skill): a mercenary, an artisan, a scribe, or the like. The pay shown on the Hirelings table is a minimum; some expert hirelings require more pay. Untrained hirelings are hired for work that requires no particular proficiencies; they include laborers and porters."
+  },
+  {
+    "id": "hireling_untrained",
+    "name": "Hireling (Untrained)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "Skilled hirelings include anyone hired to perform a service that involves a proficiency (including weapon, tool, or skill): a mercenary, an artisan, a scribe, or the like. The pay shown on the Hirelings table is a minimum; some expert hirelings require more pay. Untrained hirelings are hired for work that requires no particular proficiencies; they include laborers and porters."
   },
   {
     "id": "holy_symbol_amulet",
@@ -1038,6 +1364,84 @@
     "description": "Using Ink, an Ink Pen is used to write or draw."
   },
   {
+    "id": "inn_stay_aristocratic",
+    "name": "Inn Stay (Aristocratic)",
+    "kind": "gear",
+    "cost": {
+      "amount": 4,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "inn_stay_comfortable",
+    "name": "Inn Stay (Comfortable)",
+    "kind": "gear",
+    "cost": {
+      "amount": 8,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "inn_stay_modest",
+    "name": "Inn Stay (Modest)",
+    "kind": "gear",
+    "cost": {
+      "amount": 5,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "inn_stay_poor",
+    "name": "Inn Stay (Poor)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "inn_stay_squalid",
+    "name": "Inn Stay (Squalid)",
+    "kind": "gear",
+    "cost": {
+      "amount": 7,
+      "coin": "cp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "inn_stay_wealthy",
+    "name": "Inn Stay (Wealthy)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
     "id": "iron_pot",
     "name": "Iron Pot",
     "kind": "gear",
@@ -1072,6 +1476,25 @@
     "description": "A Jug holds up to 1 gallon."
   },
   {
+    "id": "keelboat",
+    "name": "Keelboat",
+    "kind": "gear",
+    "cost": {
+      "amount": 3000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 1,
+      "crew": 1,
+      "passengers": 6,
+      "cargoTons": 0.5,
+      "ac": 15,
+      "hp": 100,
+      "damageThreshold": 10
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
+  },
+  {
     "id": "ladder",
     "name": "Ladder",
     "kind": "gear",
@@ -1094,6 +1517,97 @@
     "description": "A Lamp burns Oil as fuel to cast Bright Light in a 15foot radius and Dim Light for an additional 30 feet."
   },
   {
+    "id": "lifestyle_aristocratic",
+    "name": "Lifestyle (Aristocratic)",
+    "kind": "gear",
+    "cost": {
+      "amount": 10,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You pay for the best and might have a staff that supports your lifestyle. Others notice your wealth and might encourage you to share it, either legally or otherwise.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_comfortable",
+    "name": "Lifestyle (Comfortable)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You spend modestly for your necessities and enjoy a few luxuries.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_modest",
+    "name": "Lifestyle (Modest)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You support yourself at an average level.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_poor",
+    "name": "Lifestyle (Poor)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You spend frugally for your necessities.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_squalid",
+    "name": "Lifestyle (Squalid)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You spend the bare minimum for your necessities. You might be exposed to unhealthy conditions and opportunistic criminals.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_wealthy",
+    "name": "Lifestyle (Wealthy)",
+    "kind": "gear",
+    "cost": {
+      "amount": 4,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You're accustomed to the finer things in life and might have servants.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
+    "id": "lifestyle_wretched",
+    "name": "Lifestyle (Wretched)",
+    "kind": "gear",
+    "cost": {
+      "amount": 0,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "You survive via chance and charity. You're often exposed to natural dangers as a result of sleeping outside.\nLifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities. At the start of each week or month (GM's choice), choose a lifestyle below--Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic--and pay the price to sustain that lifestyle. Lifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character."
+  },
+  {
     "id": "lock",
     "name": "Lock",
     "kind": "gear",
@@ -1103,6 +1617,25 @@
       "coin": "gp"
     },
     "description": "A Lock comes with a key. Without the key, a creature can use Thieves' Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check."
+  },
+  {
+    "id": "longship",
+    "name": "Longship",
+    "kind": "gear",
+    "cost": {
+      "amount": 10000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 3,
+      "crew": 40,
+      "passengers": 150,
+      "cargoTons": 10,
+      "ac": 15,
+      "hp": 300,
+      "damageThreshold": 15
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
   },
   {
     "id": "magnifying_glass",
@@ -1181,6 +1714,99 @@
     "description": "A Map or Scroll Case holds up to 10 sheets of paper or 5 sheets of parchment."
   },
   {
+    "id": "mastiff",
+    "name": "Mastiff",
+    "kind": "gear",
+    "cost": {
+      "amount": 25,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "mastiff",
+      "carryingCapacity": 195
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "meal_aristocratic",
+    "name": "Meal (Aristocratic)",
+    "kind": "gear",
+    "cost": {
+      "amount": 6,
+      "coin": "sp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "meal_comfortable",
+    "name": "Meal (Comfortable)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "sp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "meal_modest",
+    "name": "Meal (Modest)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "sp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "meal_poor",
+    "name": "Meal (Poor)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "cp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "meal_squalid",
+    "name": "Meal (Squalid)",
+    "kind": "gear",
+    "cost": {
+      "amount": 1,
+      "coin": "cp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "meal_wealthy",
+    "name": "Meal (Wealthy)",
+    "kind": "gear",
+    "cost": {
+      "amount": 3,
+      "coin": "sp"
+    },
+    "service": {},
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "messenger",
+    "name": "Messenger",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "cp"
+    },
+    "service": {
+      "per": "mile"
+    },
+    "description": "Skilled hirelings include anyone hired to perform a service that involves a proficiency (including weapon, tool, or skill): a mercenary, an artisan, a scribe, or the like. The pay shown on the Hirelings table is a minimum; some expert hirelings require more pay. Untrained hirelings are hired for work that requires no particular proficiencies; they include laborers and porters."
+  },
+  {
     "id": "midnight_tears",
     "name": "Midnight Tears",
     "kind": "gear",
@@ -1193,6 +1819,17 @@
     "description": "Ingested Poison. A creature that ingests Midnight Tears suffers no effect until the stroke of midnight. Any effect that ends the Poisoned condition neutralizes this poison. If the poison hasn't been neutralized before midnight, the creature makes a DC 17 Constitution saving throw, taking 31 (9d6) Poison damage on a failed save or half as much damage on a successful one."
   },
   {
+    "id": "military_saddle",
+    "name": "Military Saddle",
+    "kind": "gear",
+    "weight": 30,
+    "cost": {
+      "amount": 20,
+      "coin": "gp"
+    },
+    "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. A Military Saddle gives Advantage on any ability check you make to remain mounted. An Exotic Saddle is required for riding an aquatic or a flying mount."
+  },
+  {
     "id": "mirror",
     "name": "Mirror",
     "kind": "gear",
@@ -1202,6 +1839,20 @@
       "coin": "gp"
     },
     "description": "A handheld steel Mirror is useful for personal cosmetics but also for peeking around corners and reflecting light as a signal."
+  },
+  {
+    "id": "mule",
+    "name": "Mule",
+    "kind": "gear",
+    "cost": {
+      "amount": 8,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "mule",
+      "carryingCapacity": 420
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
   },
   {
     "id": "needles",
@@ -1344,6 +1995,20 @@
     "description": "A Pole is 10 feet long. You can use it to touch something up to 10 feet away. If you must make a Strength (Athletics) check as part of a High or Long Jump, you can use the Pole to vault, giving yourself Advantage on the check."
   },
   {
+    "id": "pony",
+    "name": "Pony",
+    "kind": "gear",
+    "cost": {
+      "amount": 30,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "pony",
+      "carryingCapacity": 225
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
     "id": "portable_ram",
     "name": "Portable Ram",
     "kind": "gear",
@@ -1477,6 +2142,31 @@
     "description": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. See \"Malnutrition\" in \"Rules Glossary\" for the risks of not eating."
   },
   {
+    "id": "riding_horse",
+    "name": "Riding Horse",
+    "kind": "gear",
+    "cost": {
+      "amount": 75,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "riding_horse",
+      "carryingCapacity": 480
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "riding_saddle",
+    "name": "Riding Saddle",
+    "kind": "gear",
+    "weight": 25,
+    "cost": {
+      "amount": 10,
+      "coin": "gp"
+    },
+    "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. A Military Saddle gives Advantage on any ability check you make to remain mounted. An Exotic Saddle is required for riding an aquatic or a flying mount."
+  },
+  {
     "id": "robe",
     "name": "Robe",
     "kind": "gear",
@@ -1499,6 +2189,25 @@
     "description": "As a Utilize action, you can tie a knot with Rope if you succeed on a DC 10 Dexterity (Sleight of Hand) check. The Rope can be burst with a successful DC 20 Strength (Athletics) check.\nYou can bind an unwilling creature with the Rope only if the creature has the Grappled, Incapacitated, or Restrained condition. If the creature's legs are bound, the creature has the Restrained condition until it escapes. Escaping the Rope requires the creature to make a successful DC 15 Dexterity (Acrobatics) check as an action."
   },
   {
+    "id": "rowboat",
+    "name": "Rowboat",
+    "kind": "gear",
+    "weight": 100,
+    "cost": {
+      "amount": 50,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 1.5,
+      "crew": 1,
+      "passengers": 3,
+      "cargoTons": 0,
+      "ac": 11,
+      "hp": 50
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
+  },
+  {
     "id": "sack",
     "name": "Sack",
     "kind": "gear",
@@ -1508,6 +2217,25 @@
       "coin": "cp"
     },
     "description": "A Sack holds up to 30 pounds within 1 cubic foot."
+  },
+  {
+    "id": "sailing_ship",
+    "name": "Sailing Ship",
+    "kind": "gear",
+    "cost": {
+      "amount": 10000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 2,
+      "crew": 20,
+      "passengers": 20,
+      "cargoTons": 100,
+      "ac": 15,
+      "hp": 300,
+      "damageThreshold": 15
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
   },
   {
     "id": "scholars_pack",
@@ -1602,6 +2330,32 @@
     "description": "Injury Poison. A creature subjected to Serpent Venom must succeed on a DC 11 Constitution saving throw, taking 10 (3d6) Poison damage on a failed save or half as much damage on a successful one."
   },
   {
+    "id": "ship_passage_hammock",
+    "name": "Ship Passage (Hammock)",
+    "kind": "gear",
+    "cost": {
+      "amount": 5,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day."
+  },
+  {
+    "id": "ship_passage_private_cabin",
+    "name": "Ship Passage (Private Cabin)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "gp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "The table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day."
+  },
+  {
     "id": "shovel",
     "name": "Shovel",
     "kind": "gear",
@@ -1624,6 +2378,17 @@
     "description": "When blown as a Utilize action, a Signal Whistle produces a sound that can be heard up to 600 feet away."
   },
   {
+    "id": "sled",
+    "name": "Sled",
+    "kind": "gear",
+    "weight": 300,
+    "cost": {
+      "amount": 20,
+      "coin": "gp"
+    },
+    "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
     "id": "sling_bullets",
     "name": "Sling Bullets",
     "kind": "gear",
@@ -1635,6 +2400,83 @@
     "perPurchase": 20,
     "consumable": true,
     "description": "Ammunition, sold in bundles of 20. Typically stored in a Pouch."
+  },
+  {
+    "id": "spellcasting_service_cantrip",
+    "name": "Spellcasting Service (Cantrip)",
+    "kind": "gear",
+    "cost": {
+      "amount": 30,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: Village, town, or city."
+  },
+  {
+    "id": "spellcasting_service_level_1",
+    "name": "Spellcasting Service (Level 1)",
+    "kind": "gear",
+    "cost": {
+      "amount": 50,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: Village, town, or city."
+  },
+  {
+    "id": "spellcasting_service_level_2",
+    "name": "Spellcasting Service (Level 2)",
+    "kind": "gear",
+    "cost": {
+      "amount": 200,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: Village, town, or city."
+  },
+  {
+    "id": "spellcasting_service_level_3",
+    "name": "Spellcasting Service (Level 3)",
+    "kind": "gear",
+    "cost": {
+      "amount": 300,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: Town or city only."
+  },
+  {
+    "id": "spellcasting_service_level_4_5",
+    "name": "Spellcasting Service (Level 4-5)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2000,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: Town or city only."
+  },
+  {
+    "id": "spellcasting_service_level_6_8",
+    "name": "Spellcasting Service (Level 6-8)",
+    "kind": "gear",
+    "cost": {
+      "amount": 20000,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: City only."
+  },
+  {
+    "id": "spellcasting_service_level_9",
+    "name": "Spellcasting Service (Level 9)",
+    "kind": "gear",
+    "cost": {
+      "amount": 100000,
+      "coin": "gp"
+    },
+    "service": {},
+    "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\nAvailability: City only."
   },
   {
     "id": "spiders_sting",
@@ -1692,6 +2534,19 @@
       "coin": "gp"
     },
     "description": "Objects viewed through a Spyglass are magnified to twice their size."
+  },
+  {
+    "id": "stabling",
+    "name": "Stabling",
+    "kind": "gear",
+    "cost": {
+      "amount": 5,
+      "coin": "sp"
+    },
+    "service": {
+      "per": "day"
+    },
+    "description": "Stabling for one mount for one day."
   },
   {
     "id": "string",
@@ -1811,6 +2666,50 @@
     "description": "A Vial holds up to 4 ounces."
   },
   {
+    "id": "wagon",
+    "name": "Wagon",
+    "kind": "gear",
+    "weight": 400,
+    "cost": {
+      "amount": 35,
+      "coin": "gp"
+    },
+    "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "warhorse",
+    "name": "Warhorse",
+    "kind": "gear",
+    "cost": {
+      "amount": 400,
+      "coin": "gp"
+    },
+    "mount": {
+      "monsterId": "warhorse",
+      "carryingCapacity": 540
+    },
+    "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal's carrying capacity. See \"Monsters\" for the animals' stat blocks.\nAn animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together."
+  },
+  {
+    "id": "warship",
+    "name": "Warship",
+    "kind": "gear",
+    "cost": {
+      "amount": 25000,
+      "coin": "gp"
+    },
+    "vehicle": {
+      "speedMph": 2.5,
+      "crew": 60,
+      "passengers": 60,
+      "cargoTons": 200,
+      "ac": 15,
+      "hp": 500,
+      "damageThreshold": 20
+    },
+    "description": "A ship sailing against a strong wind moves at half speed. In a dead calm (no wind), waterborne ships can't move under sail and must be rowed. Keelboats and Rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A Rowboat can be carried and weighs 100 pounds.\nA ship larger than a Keelboat or Rowboat needs a crew of skilled hirelings (see \"Hirelings\" later in \"Equipment\") to function. The minimum number of skilled hirelings needed to crew a ship depends on the type of ship, as shown in the table.\nThe table lists the number of Small and Medium passengers the ship can accommodate using hammocks. A ship outfitted with private accommodations can carry one-fifth as many passengers. A passenger usually pays 5 SP per day for a hammock, but prices can vary from ship to ship. A small private cabin usually costs 2 GP per day.\nIf a vehicle has a damage threshold (see \"Rules Glossary\"), it's noted in the table.\nRepairs to a damaged ship can be made while the vessel is berthed. Repairing 1 Hit Point of damage requires 1 day and costs 20 GP for materials and labor. If the repairs are made in a location where supplies and skilled labor are abundant, such as a city shipyard, the repair time and cost are halved."
+  },
+  {
     "id": "waterskin",
     "name": "Waterskin",
     "kind": "gear",
@@ -1820,6 +2719,28 @@
       "coin": "sp"
     },
     "description": "A Waterskin holds up to 4 pints. If you don't drink sufficient water, you risk dehydration (see \"Rules Glossary\")."
+  },
+  {
+    "id": "wine_common",
+    "name": "Wine (Common)",
+    "kind": "gear",
+    "cost": {
+      "amount": 2,
+      "coin": "sp"
+    },
+    "consumable": true,
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
+  },
+  {
+    "id": "wine_fine",
+    "name": "Wine (Fine)",
+    "kind": "gear",
+    "cost": {
+      "amount": 10,
+      "coin": "gp"
+    },
+    "consumable": true,
+    "description": "The Food, Drink, and Lodging table gives prices for food and a single night's lodging. Prices for daily lodging and meals are included in your lifestyle's expenses."
   },
   {
     "id": "wyvern_poison",

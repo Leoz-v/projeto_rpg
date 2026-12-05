@@ -22,6 +22,7 @@ import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
 import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 import { FormChangedBody } from './Forms';
+import { ServicePaidBody } from './Services';
 import { TrapTriggeredBody } from './Traps';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
@@ -145,6 +146,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       return <SummonEndedBody entry={entry} header={header} />;
     case 'trap_triggered':
       return <TrapTriggeredBody entry={entry} header={header} />;
+    case 'service_paid':
+      return <ServicePaidBody entry={entry} header={header} />;
     case 'attack_roll':
       // O mestre recebe todas as propostas; o jogador, as das rolagens que ele vê (notas 0088 e 0090).
       return (

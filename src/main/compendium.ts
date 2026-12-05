@@ -33,7 +33,21 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.item.name.localeCompare(b.item.name, 'en'))
     .slice(0, limit)
     .map(({ item }): ItemSummary => {
-      if (item.kind !== 'magic_item') return { id: item.id, name: item.name, kind: item.kind, attunement: item.activation === 'attuned', variants: [], bases: [] };
+      if (item.kind !== 'magic_item') {
+        const gear = item.kind === 'gear' ? item : undefined;
+        const mount = gear?.mount;
+        return {
+          id: item.id,
+          name: item.name,
+          kind: item.kind,
+          attunement: item.activation === 'attuned',
+          variants: [],
+          bases: [],
+          ...(item.cost ? { cost: item.cost } : {}),
+          ...(gear?.service ? { service: gear.service.per !== undefined ? { per: gear.service.per } : {} } : {}),
+          ...(mount ? { mount: { ...mount, monsterName: compendium.creatures.find((c) => c.id === mount.monsterId)?.name ?? mount.monsterId } } : {}),
+        };
+      }
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {

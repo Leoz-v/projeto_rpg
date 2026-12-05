@@ -1,10 +1,11 @@
 import { type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
-import type { SessionCharacter, SessionState } from '../../../shared/protocol';
+import { MAX_SERVICE_UNITS, type SessionCharacter, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
+import { costLabel, itemSearchHint, servicePriceLabel, serviceUnitLabel } from './Services';
 import { SummonForm } from './Summons';
 
 /**
@@ -113,6 +114,17 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   const add = (e: SyntheticEvent): void => {
     e.preventDefault();
     if (!item) return;
+    // Serviço (nota 0130): paga em vez de guardar.
+    if (item.service) {
+      void sendIntent({ kind: 'inventory.pay', data: { characterId: character.id, itemId: item.id, quantity: Math.min(MAX_SERVICE_UNITS, quantity) } }).then((refused) => {
+        onError(refused);
+        if (!refused) {
+          setItem(null);
+          setQuery('');
+        }
+      });
+      return;
+    }
     void sendIntent({
       kind: 'inventory.add',
       data: {
@@ -176,7 +188,7 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
                 {r.name}
               </button>{' '}
               <span className="hint">
-                {KIND[r.kind]}
+                {itemSearchHint(r, KIND[r.kind])}
                 {r.attunement ? ', sintonização' : ''}
               </span>
             </li>
@@ -237,19 +249,26 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
             </label>
           )}
           <label className="quantity">
-            Qtd.
+            {item.service ? serviceUnitLabel(item.service.per) : 'Qtd.'}
             <input
               type="number"
               min={1}
-              max={9999}
+              max={item.service ? MAX_SERVICE_UNITS : 9999}
               value={quantity}
               onChange={(e) => {
-                setQuantity(Math.min(9999, Math.max(1, Math.floor(Number(e.target.value) || 1))));
+                setQuantity(Math.min(item.service ? MAX_SERVICE_UNITS : 9999, Math.max(1, Math.floor(Number(e.target.value) || 1))));
               }}
             />
           </label>
-          <button type="submit">Adicionar</button>
+          {item.service && item.cost && <span className="hint">Total: {costLabel({ amount: item.cost.amount * quantity, coin: item.cost.coin })}</span>}
+          <button type="submit">{item.service ? 'Pagar' : 'Adicionar'}</button>
         </div>
+      )}
+      {item?.service && item.cost && <p className="hint">{servicePriceLabel(item.cost, item.service.per)}. As moedas saem da bolsa, com troco; o serviço não vai para o inventário.</p>}
+      {item?.mount && (
+        <p className="hint">
+          Montaria: o bloco é {item.mount.monsterName} no compêndio de monstros (o mestre cria o token pelo painel). Carga {item.mount.carryingCapacity.toLocaleString('pt-BR')} lb; puxando um veículo, até cinco vezes isso.
+        </p>
       )}
       {item?.attunementBy && <p className="hint">Sintonização {item.attunementBy}.</p>}
     </form>

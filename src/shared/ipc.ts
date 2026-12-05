@@ -88,6 +88,12 @@ export interface ItemSummary {
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];
+  /** O preço do compêndio, quando há. */
+  cost?: { amount: number; coin: 'cp' | 'sp' | 'ep' | 'gp' | 'pp' };
+  /** Serviço (nota 0130): paga-se por dia, por milha ou por vez, sem ir para o inventário. */
+  service?: { per?: 'day' | 'mile' };
+  /** Montaria (nota 0130): o bloco do monstro e a capacidade de carga, em libras. */
+  mount?: { monsterId: string; monsterName: string; carryingCapacity: number };
 }
 
 /** Ação de um monstro do compêndio que o mestre usa com o token: ataque ou salvaguarda. */
