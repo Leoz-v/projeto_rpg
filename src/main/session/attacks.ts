@@ -1,4 +1,4 @@
-import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc } from 'rules-engine';
+import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -23,6 +23,7 @@ import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
 import { laughterOnDamage } from './afflictions';
 import { travelDeclared } from './travel';
+import { swims } from './hazards';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -439,6 +440,8 @@ export function makeAttack(
 
   /** O ataque, para os traços do alvo e do monstro que ataca (nota 0093). */
   let incoming: IncomingAttack | undefined;
+  /** A arma do ataque, para debaixo d'água (nota 0136): corpo a corpo ou à distância, o tipo do dano e o alcance normal. */
+  let weaponUnderwater: { kind: 'melee' | 'ranged'; damageType?: DamageType | undefined; normalRange?: number | undefined } | undefined;
   /** Os ataques do turno do personagem (nota 0104). */
   let counted: ReturnType<typeof countAttack> = { notes: [], reminders: [] };
 
@@ -460,6 +463,7 @@ export function makeAttack(
     if (!resume && cleaveOf === undefined) counted = countAttack(ctx, character, use, attacksPerAction(sheet.attackAction, attack));
     d20 = roll;
     incoming = { kind: attack.kind, range: attack.kind };
+    weaponUnderwater = { kind: attack.kind, damageType: pactType ?? attack.damage.type, normalRange: attack.range?.normal };
     attackerToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === target.mapId);
     attackerName = character.name;
     label = attack.name;
@@ -527,6 +531,10 @@ export function makeAttack(
     const roll = { kind: 'attack', ...(action.attackKind !== 'melee_or_ranged' ? { attackKind: action.attackKind } : {}) } as const;
     d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, token.spellEffects, monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
     attackerToken = token;
+    // Corpo a corpo ou à distância: a de arremesso, pela distância até o alvo (além do alcance, à distância).
+    const distance = ctx.distanceBetween(token, target);
+    const kind = action.attackKind === 'melee_or_ranged' ? (distance !== undefined && distance > (action.reach ?? 5) ? 'ranged' : 'melee') : action.attackKind;
+    weaponUnderwater = { kind, damageType: action.damage[0]?.type, normalRange: action.range };
     attackerName = token.name;
     label = action.name;
     rollDamage = (critical) => ({ groups: rollActionDamage(action.damage, critical, ctx.deps.rng), bonus: 0 });
@@ -539,6 +547,12 @@ export function makeAttack(
       ? { ...targetDefenses, defenses: { ...targetDefenses.defenses, resistances: targetDefenses.defenses.resistances.filter((r) => !ignoreResistance.includes(r.damageType)) } }
       : targetDefenses;
   const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
+  // Debaixo d'água (nota 0136): a arma de quem está submerso.
+  if (attackerToken?.underwater) {
+    const wet = underwaterAttack({ ...weaponUnderwater, swims: swims(ctx, attackerToken), distanceFeet: ctx.distanceBetween(attackerToken, target) });
+    if (wet.disadvantage !== undefined) around.disadvantage.push(wet.disadvantage);
+    if (wet.miss !== undefined) around.miss.push(wet.miss);
+  }
   const used = around.used;
   // Dano extra de quem conjurou contra este alvo (Hex, Hunter's Mark; nota 0063).
   const extra = targetDamageOf(ctx, 'characterId' in data.attacker ? { characterId: data.attacker.characterId } : { tokenId: data.attacker.tokenId }, attackerToken, target);

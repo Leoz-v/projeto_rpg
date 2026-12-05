@@ -67,6 +67,8 @@ export function selfTarget(ctx: SessionContext, character: SessionCharacter): { 
       summon: null,
       form: null,
       shift: null,
+      mounted: null,
+      underwater: false,
     },
   };
 }

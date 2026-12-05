@@ -179,3 +179,4 @@ export { clampExhaustionCauses, fallDice, hazardDc, lockedExhaustion, MAX_FALL_D
 export { afflictionRestRules, catchesAffliction, fightAffliction, halvedHitDieHealing, laughterOver, symptomatic } from './afflictions';
 export { exertionPerHour, extendedTravelDcs, MAX_TRAVEL_HOURS, maxTravelPace, PACE_NAME, TERRAIN_NAME, TRAVEL, TRAVEL_CHECK, TRAVEL_DAY_HOURS, type TravelCheck, travelMiles, travelPaceCheck, travelPaceOf, travelSetupProblem, travelTerrain } from './travel';
 export { CRAFT_ARCANA_NAME, type CraftLookup, type CraftPlan, CRAFTING, craftPlan, craftProblems, craftProgress, MATERIALS_CHANCE, scribedScroll } from './crafting';
+export { MOUNT_FALL_DC, mountMovementCost, mountProblem, type UnderwaterAttack, underwaterAttack, UNDERWATER_RESISTANCE } from './mounted-underwater';

@@ -1,4 +1,4 @@
-import { applyDamage, applyDamageReaction, availableUses, type DamageReactionResult, damageNotes, damageReactionProblem, type Defenses, effectiveConditions, rollActionDamage, type SheetDamageReaction } from 'rules-engine';
+import { applyDamage, applyDamageReaction, UNDERWATER_RESISTANCE, availableUses, type DamageReactionResult, damageNotes, damageReactionProblem, type Defenses, effectiveConditions, rollActionDamage, type SheetDamageReaction } from 'rules-engine';
 import { type Combat, type IntentData, type PatchOp, type Role, type TimedEffect, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, proposalOf, targetOf } from './attacks';
 import { worthProposing } from './monster-damage';
@@ -174,7 +174,12 @@ export function regainReaction(ctx: SessionContext, combat: Combat, tokenId: str
 /** As defesas com a Resistência temporária do combate (Superior Hunter's Defense), que não soma com a que já existe. */
 export function withTimedResistance(ctx: SessionContext, token: Token, base: Defenses): Defenses {
   // E as áreas que protegem o token (Nature's Sanctuary; nota 0114).
-  const defenses = withAreaWards(ctx, token, base);
+  const warded = withAreaWards(ctx, token, base);
+  // Debaixo d'água, tudo resiste a fogo (nota 0136).
+  const defenses =
+    token.underwater && !warded.resistances.some((r) => r.damageType === UNDERWATER_RESISTANCE)
+      ? { ...warded, resistances: [...warded.resistances, { damageType: UNDERWATER_RESISTANCE, sources: [{ kind: 'rule' as const, id: 'underwater', name: "Debaixo d'água" }] }] }
+      : warded;
   const timed = (ctx.current.combat?.effects ?? []).filter((e) => e.kind === 'resistance' && e.targetTokenId === token.id);
   const added = timed.flatMap((e) => (e.damageType !== undefined && !defenses.resistances.some((r) => r.damageType === e.damageType) ? [e.damageType] : []));
   if (added.length === 0) return defenses;

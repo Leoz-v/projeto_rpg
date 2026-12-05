@@ -14,6 +14,7 @@ import { sendIntent } from '../store/table';
 import { ConditionsControl } from './Conditions';
 import { TokenConcentration } from './Concentration';
 import { DismissSummon } from './Summons';
+import { MountControls } from './Mounts';
 import { TokenEffects } from './TokenEffects';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 
@@ -279,6 +280,8 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
         <TokenConcentration tokenId={token.id} current={token.concentration} canEdit={canControl} />
         <TokenEffects token={token} canEdit={canControl} />
       </div>
+
+      <MountControls token={token} state={state} canControl={canControl} isGm={isGm} onError={setError} />
 
       {token.summon && (canControl || summonerOwner) && (
         <div className="token-hud-section">

@@ -31,6 +31,8 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     summon: null,
     form: null,
     shift: null,
+    mounted: null,
+    underwater: false,
     ...overrides,
   };
 }
