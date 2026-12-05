@@ -1,6 +1,7 @@
 import { addAction } from './turn-attacks';
-import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, currentHitPoints, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
+import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, currentHitPoints, halvedHitDieHealing, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, HitDieSchema, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, sameCaster, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
+import { restRules } from './afflictions';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
 import { applyItemFailure, selfTarget } from './items';
@@ -398,12 +399,15 @@ function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: str
   if (!pool || !die.success) throw violation(`${use.name}: ${character.name} não tem Dados de Vida disponíveis`);
   const roll = sheet.hitDieHealing.maximum ? die.data : ctx.deps.rng.roll(die.data);
   const conModifier = sheet.abilities.con.modifier;
-  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier, sheet.hitDieHealing.double) });
+  // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
+  const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
+  const weak = restRules(character).halfHitDice;
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: weak ? halvedHitDieHealing(full) : full });
   const key = String(pool.die) as keyof SessionCharacter['hitDiceSpent'];
   return {
     ops: [
       { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },
-      ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: die.data, roll, conModifier, healed: healed.result.hpChange }),
+      ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: die.data, roll, conModifier, healed: healed.result.hpChange, ...(weak ? { halved: true as const } : {}) }),
       ...healed.ops,
     ],
     notes: [`Gastou um d${die.data} de Vida`],

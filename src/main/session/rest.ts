@@ -1,6 +1,7 @@
-import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
+import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
+import { afflictionsAfterLongRest, restRules } from './afflictions';
 import { expireInspirations } from './inspiration';
 import { changeCharacterHp } from './vitality';
 
@@ -70,12 +71,21 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
   // A hora do dado de inspiração passou (nota 0079).
   const expired = expireInspirations(ctx);
   notes.push(...expired.notes);
-  return [
+  const finished: PatchOp[] = [
     { op: 'replace', path: '/rest', value: null },
     ...ops,
     ...expired.ops,
     ctx.appendChat({ kind: 'rest', ...ctx.entryBase(playerId), event: 'finished', rest: rest.kind, characters: characters.map((c) => ({ characterId: c.id, name: c.name })), notes: notes.slice(0, 50) }),
   ];
+  if (rest.kind !== 'long') return finished;
+  // As salvaguardas para combater os contágios e a possessão, depois do descanso (nota 0133).
+  return ctx.inSequence(finished, [
+    () =>
+      characters.flatMap((c) => {
+        const after = ctx.current.characters[c.id];
+        return after ? afflictionsAfterLongRest(ctx, playerId, after) : [];
+      }),
+  ]);
 }
 
 /** Quantos espaços de magia estão gastos, de todos os tipos. */
@@ -108,7 +118,10 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
   const ops: PatchOp[] = [];
   const recovered: string[] = [];
   const sheet = ctx.deps.characterSheet(character);
-  if (sheet && character.hp.damage > 0 && !character.deathSaves.dead) {
+  // Restlessness (Sewer Plague; nota 0133): com Exaustão, o descanso longo não devolve PV nem tira Exaustão.
+  const restless = restRules(character).noLongRestRecovery;
+  if (restless) recovered.push('Contágio (Restlessness): sem PV nem Exaustão');
+  if (sheet && character.hp.damage > 0 && !character.deathSaves.dead && !restless) {
     const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: character.hp.damage });
     ops.push(...healed.ops);
     recovered.push(`PV cheios (+${healed.result.hpChange})`);
@@ -119,14 +132,14 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
     recovered.push(`${spent} Dado(s) de Vida`);
   }
   const { exhaustion, exhaustionFrom } = character.conditions;
-  if (exhaustion > 0) {
+  if (exhaustion > 0 && !restless) {
     // A Exaustão presa a uma causa que não acabou (desidratação, desnutrição, sufocamento; nota 0132) fica.
     const level = exhaustionAfterLongRest(exhaustion, lockedExhaustion(exhaustionFrom));
     if (level !== exhaustion) {
       ops.push({ op: 'replace', path: toPointer('characters', character.id, 'conditions', 'exhaustion'), value: level });
       recovered.push(`Exaustão ${exhaustion} → ${level}`);
     } else {
-      recovered.push(`Exaustão ${exhaustion}: presa à ${Object.keys(exhaustionFrom ?? {}).map((c) => ({ dehydration: 'desidratação', malnutrition: 'desnutrição', suffocation: 'sufocamento' })[c] ?? c).join(' e à ')}`);
+      recovered.push(`Exaustão ${exhaustion}: presa à ${Object.keys(exhaustionFrom ?? {}).map((c) => ({ dehydration: 'desidratação', malnutrition: 'desnutrição', suffocation: 'sufocamento', contagion: 'doença' })[c] ?? c).join(' e à ')}`);
     }
   }
   return { ops, recovered };
@@ -156,11 +169,14 @@ export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, d
   // O dado no máximo (Potion of Vitality) e o dobro (Periapt of Wound Closure; nota 0116).
   const roll = sheet.hitDieHealing.maximum ? data.die : ctx.deps.rng.roll(data.die);
   const conModifier = sheet.abilities.con.modifier;
-  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: hitDieHealing(roll, conModifier, sheet.hitDieHealing.double) });
+  // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
+  const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
+  const weak = restRules(character).halfHitDice;
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: weak ? halvedHitDieHealing(full) : full });
   const key = String(data.die) as keyof SessionCharacter['hitDiceSpent'];
   return [
     { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },
-    ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: data.die, roll, conModifier, healed: healed.result.hpChange }),
+    ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: data.die, roll, conModifier, healed: healed.result.hpChange, ...(weak ? { halved: true as const } : {}) }),
     ...healed.ops,
   ];
 }

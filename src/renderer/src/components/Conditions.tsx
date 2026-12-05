@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { type ConditionState, type CreatureTarget, type Intent, MAX_EXHAUSTION_LEVEL, type TableCondition, TableConditionSchema, type TurnExpiryValue } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { AfflictionTags } from './Afflictions';
 import { CONDITION_LABEL } from './sheet-labels';
 
 /**
@@ -47,7 +48,7 @@ export function ConditionsControl({
     });
   };
   const missing = ALL.filter((c) => !state.active.some((a) => a.condition === c));
-  if (!canEdit && state.active.length === 0 && state.exhaustion === 0 && (state.ongoing ?? []).length === 0) return null;
+  if (!canEdit && state.active.length === 0 && state.exhaustion === 0 && (state.ongoing ?? []).length === 0 && (state.afflictions ?? []).length === 0) return null;
   return (
     <div className="conditions" aria-label="Condições">
       <div className="condition-tags">
@@ -110,6 +111,8 @@ export function ConditionsControl({
             </span>
           ) : null,
         )}
+        {/* Maldições e contágios (nota 0133). */}
+        <AfflictionTags target={target} list={state.afflictions ?? []} canEdit={canEdit} busy={busy} send={send} />
       </div>
       {canEdit && (
         <div className="row condition-edit">

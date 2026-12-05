@@ -33,7 +33,7 @@ import { ConditionLedger, imposeConditions } from './spell-effects';
  */
 
 const ONGOING_NAME = { burning: 'Em chamas', suffocating: 'Sufocando' } as const;
-const CAUSE_NAME: Record<ExhaustionCause, string> = { dehydration: 'desidratação', malnutrition: 'desnutrição', suffocation: 'sufocamento' };
+const CAUSE_NAME: Record<ExhaustionCause, string> = { dehydration: 'desidratação', malnutrition: 'desnutrição', suffocation: 'sufocamento', contagion: 'doença' };
 
 /** As causas sem `cause`. */
 const withoutCause = (from: ConditionState['exhaustionFrom'], cause: ExhaustionCause): ConditionState['exhaustionFrom'] =>

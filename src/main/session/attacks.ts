@@ -21,6 +21,7 @@ import { contactOnHit, damageMonster, worthProposing } from './monster-damage';
 import { recordTurnDamage, splitOffer } from './monster-summons';
 import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
+import { laughterOnDamage } from './afflictions';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -898,8 +899,10 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     }),
     ...ops,
   ];
-  if (turnDamage.length === 0) return applied;
-  return ctx.inSequence(applied, [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])]);
+  // O riso da Cackle Fever (nota 0133): o dano que não seja Psíquico pede a salvaguarda.
+  const laughing = token.characterId !== null && amount > 0 ? [() => (ctx.current.tokens[token.id] ? laughterOnDamage(ctx, playerId, ctx.token(token.id), proposal.parts.map((p) => ({ type: p.type, amount: p.amount }))) : [])] : [];
+  if (turnDamage.length === 0 && laughing.length === 0) return applied;
+  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : [])]);
 }
 
 /**
@@ -984,7 +987,7 @@ export function rollSaves(
     /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
     impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
     /** O que entra na falha, para esperar a Resistência Lendária (nota 0069). */
-    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form'>;
+    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form' | 'exhaustion' | 'affliction'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */

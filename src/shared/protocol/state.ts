@@ -59,6 +59,8 @@ const SaveFailureFields = {
   form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
   /** A Exaustão de um perigo (nota 0132), com a causa que a prende. */
   exhaustion: z.strictObject({ label: LabelSchema, cause: ExhaustionCauseSchema.optional() }).optional(),
+  /** O contágio ou a maldição (nota 0133): pega (`infect`) ou começa a rir (`laugh`, Cackle Fever). */
+  affliction: z.strictObject({ id: IdSchema, event: z.enum(['infect', 'laugh']) }).optional(),
   /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
   zeroHp: z.literal(true).optional(),
 };
@@ -737,6 +739,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     roll: z.int().min(1).max(12),
     conModifier: z.int(),
     healed: z.int().nonnegative(),
+    /** Metade da cura: a Weakness da Sewer Plague (nota 0133). */
+    halved: z.literal(true).optional(),
   }),
   /** Concentração que começou, terminou ou resistiu ao dano sem salvaguarda (nota 0045). */
   z.strictObject({
@@ -960,6 +964,19 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
       .array(z.strictObject({ targetTokenId: UuidSchema, targetName: NameSchema, total: z.int().nonnegative(), defenses: LogList, proposalId: UuidSchema.optional() }))
       .max(MAX_COMBATANTS)
       .default([]),
+    notes: LogList,
+  }),
+  /**
+   * Maldição ou contágio (nota 0133): pegou, resistiu, os efeitos começaram, a salvaguarda para combater
+   * (no descanso, ao amanhecer, na recuperação), a pomada, o demônio assumiu ou devolveu o controle, o riso, o fim.
+   */
+  z.strictObject({
+    kind: z.literal('affliction'),
+    ...entryBase,
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    afflictionName: NameSchema,
+    event: z.enum(['infected', 'resisted', 'symptoms', 'fight', 'care', 'seized', 'regained', 'laughter_ended', 'ended']),
     notes: LogList,
   }),
   /** Uma bugiganga rolada (nota 0131): o d100 e o item que entrou no inventário. */

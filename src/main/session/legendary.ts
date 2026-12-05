@@ -4,6 +4,7 @@ import { applySpellFailure } from './casting';
 import { type SessionContext, violation } from './context';
 import { formFromSave } from './forms';
 import { gainExhaustion } from './hazards';
+import { afflictionFromSave } from './afflictions';
 import { applyItemFailure } from './items';
 import { endTokenConcentration } from './monster-concentration';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
@@ -58,6 +59,8 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));
   // A Exaustão de um perigo (nota 0132).
   if (pending.exhaustion) ops.push(...gainExhaustion(ctx, playerId, new ConditionLedger(ctx), token, pending.exhaustion.cause, pending.exhaustion.label).ops);
+  // O contágio que pega ou o riso que começa (nota 0133).
+  if (pending.affliction) ops.push(...afflictionFromSave(ctx, playerId, pending.affliction, token));
   // A forma da magia (Polymorph; nota 0124).
   if (pending.form) ops.push(...formFromSave(ctx, playerId, pending.form, token, pending.entryId));
   // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.

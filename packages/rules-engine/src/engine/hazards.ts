@@ -34,7 +34,7 @@ export function clampExhaustionCauses(from: Partial<Record<ExhaustionCause, numb
   if (!from) return undefined;
   let room = Math.max(0, level);
   const out: Partial<Record<ExhaustionCause, number>> = {};
-  for (const cause of ['suffocation', 'dehydration', 'malnutrition'] as const) {
+  for (const cause of ['suffocation', 'dehydration', 'malnutrition', 'contagion'] as const) {
     const n = Math.min(from[cause] ?? 0, room);
     if (n > 0) out[cause] = n;
     room -= n;

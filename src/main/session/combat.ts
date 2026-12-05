@@ -2,6 +2,7 @@ import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d2
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
 import { hazardTurn } from './hazards';
+import { afflictionsAtTurnEnd, afflictionsAtTurnStart } from './afflictions';
 import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -183,7 +184,9 @@ export function triggers(ctx: SessionContext, playerId: string, state: SessionSt
   const token = state.tokens[tokenId];
   // Os perigos que duram turnos (em chamas, sufocando; nota 0132).
   const hazards = token && (on === 'turn_start' || on === 'turn_end') ? hazardTurn(ctx, playerId, token, on) : [];
-  return [...hazards, ...turnTriggers(ctx, playerId, state, on, tokenId)];
+  // Os contágios e a possessão (nota 0133): o que se espalha no início do turno; o riso e o demônio no fim.
+  const afflictions = token && on === 'turn_start' ? () => afflictionsAtTurnStart(ctx, playerId, token) : token && on === 'turn_end' ? () => afflictionsAtTurnEnd(ctx, playerId, token) : undefined;
+  return [...(afflictions ? ctx.inSequence(hazards, [afflictions]) : hazards), ...turnTriggers(ctx, playerId, state, on, tokenId)];
 }
 
 function turnTriggers(ctx: SessionContext, playerId: string, state: SessionState, on: TriggerMoment, tokenId: string): PatchOp[] {

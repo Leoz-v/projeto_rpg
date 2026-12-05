@@ -8,8 +8,8 @@ import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSch
  * a causa acabar.
  */
 
-/** As causas cuja Exaustão não sai no descanso longo até acabarem (beber, comer, voltar a respirar). */
-export const ExhaustionCauseSchema = z.enum(['dehydration', 'malnutrition', 'suffocation']);
+/** As causas cuja Exaustão não sai no descanso longo até acabarem (beber, comer, voltar a respirar, o fim do contágio; nota 0133). */
+export const ExhaustionCauseSchema = z.enum(['dehydration', 'malnutrition', 'suffocation', 'contagion']);
 export type ExhaustionCause = z.infer<typeof ExhaustionCauseSchema>;
 
 /** Os perigos que duram turnos, como estado no token: em chamas (1d4 de fogo no início do turno) e sufocando (Exaustão no fim do turno). */

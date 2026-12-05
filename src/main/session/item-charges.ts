@@ -1,5 +1,6 @@
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
+import { afflictionsAtDawn } from './afflictions';
 import { inventoryEntry } from './characters';
 import { type InventoryEntry, type SessionContext, violation } from './context';
 import { concentrate } from './vitality';
@@ -68,7 +69,7 @@ export function changeCharges(ctx: SessionContext, playerId: string, role: Role,
   return [setSpent(c, missing - data.amount), chargesEntry(ctx, playerId, c, { event: 'restored', amount: data.amount, available: c.charged.max - missing + data.amount })];
 }
 
-/** Amanhecer (o mestre): os itens de todos os personagens recuperam cargas, rolados pelo Host. */
+/** Amanhecer (o mestre): os itens de todos os personagens recuperam cargas, rolados pelo Host, e os contágios correm um dia (nota 0133). */
 export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
   const ops: PatchOp[] = [];
   const items: Extract<ChatEntry, { kind: 'dawn' }>['items'] = [];
@@ -83,7 +84,8 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
       items.push({ characterId: character.id, characterName: character.name, itemName: c.name, dice: charged.regain, rolled, available, max: charged.max });
     }
   }
-  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items: items.slice(0, 200) }), ...ops];
+  // Os contágios e as maldições (nota 0133): a incubação, as salvaguardas do amanhecer, a pomada e a recuperação.
+  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items: items.slice(0, 200) }), ...ops, ...afflictionsAtDawn(ctx, playerId)];
 }
 
 /** A magia conjurada por um item no chat (`spell_cast`), com as partes no círculo e a CD dadas. */

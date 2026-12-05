@@ -34,6 +34,7 @@ import { SidebarSection } from './SidebarSection';
 import { SummonForm } from './Summons';
 import { TrapPanel } from './Traps';
 import { HazardPanel } from './Hazards';
+import { AfflictionPanel } from './Afflictions';
 import { EncounterPanel } from './Encounters';
 import { ABILITY_LABEL, CONDITION_LABEL, crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
 import { nextTokenName } from './token-name';
@@ -1131,6 +1132,9 @@ export function GmPanel({
       </SidebarSection>
       <SidebarSection id="hazards" title="Perigos" ariaLabel="Perigos, ambiente e medo" className="panel" defaultOpen={false}>
         <HazardPanel state={view.state} onError={setError} />
+      </SidebarSection>
+      <SidebarSection id="afflictions" title="Maldições e contágios" ariaLabel="Maldições e contágios" className="panel" defaultOpen={false}>
+        <AfflictionPanel state={view.state} onError={setError} />
       </SidebarSection>
     </>
   );

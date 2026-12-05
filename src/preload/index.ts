@@ -28,6 +28,7 @@ const api: VttApi = {
   monsterActions: (monsterId) => ipcRenderer.invoke(IpcChannel.monsterActions, monsterId),
   traps: () => ipcRenderer.invoke(IpcChannel.traps),
   hazards: () => ipcRenderer.invoke(IpcChannel.hazards),
+  afflictions: () => ipcRenderer.invoke(IpcChannel.afflictions),
   getUpdateStatus: () => ipcRenderer.invoke(IpcChannel.getUpdateStatus),
   installUpdate: () => ipcRenderer.invoke(IpcChannel.installUpdate),
   onUpdateStatus: (listener) => {

@@ -4,6 +4,7 @@ import { ItemSchema, type Item } from '../schemas/item';
 import { SpellSchema, type Spell } from '../schemas/spell';
 import { TrapSchema, type Trap } from '../schemas/trap';
 import { HazardSchema, type Hazard } from '../schemas/hazard';
+import { AfflictionSchema, type Affliction } from '../schemas/affliction';
 import {
   BackgroundSchema,
   CharacterCreationSchema,
@@ -32,6 +33,7 @@ import subclasses from './data/subclasses.json';
 import tools from './data/tools.json';
 import traps from './data/traps.json';
 import hazards from './data/hazards.json';
+import afflictions from './data/afflictions.json';
 import weapons from './data/weapons.json';
 
 /**
@@ -61,6 +63,8 @@ export interface Compendium {
   /** Armadilhas de exemplo (pp. 199-201; nota 0128). */
   traps: Trap[];
   hazards: Hazard[];
+  /** Maldições e contágios mágicos (pp. 193-194; nota 0133). */
+  afflictions: Affliction[];
   creation: CharacterCreation;
 }
 
@@ -75,6 +79,7 @@ const CompendiumSchema = z.strictObject({
   creatures: z.array(CreatureSchema),
   traps: z.array(TrapSchema),
   hazards: z.array(HazardSchema),
+  afflictions: z.array(AfflictionSchema),
   creation: CharacterCreationSchema,
 });
 
@@ -90,6 +95,7 @@ export const SRD_RAW = {
   creatures: monsters,
   traps,
   hazards,
+  afflictions,
   creation,
 } as const;
 
