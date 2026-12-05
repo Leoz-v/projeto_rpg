@@ -61,4 +61,4 @@ Em 04/12/2026, o usuário escolheu os serviços como itens de catálogo. Para es
 - O `import_gear.py` passa a ler o `monsters.json`, para conferir as montarias. O `import_monsters.py` já lia o `gear.json`: cada um usa o que o outro gerou antes.
 - O texto de Feed e Stabling é nosso. O SRD só traz a linha da tabela.
 - A Military Saddle (Vantagem para continuar montado) e o empuxo de cinco vezes a carga ficam no texto: não há teste de montaria nem carga de veículo na mesa.
-- Com isso, o item 6 da Fase 10 (o conteúdo fora da importação) está fechado. Falta o item 7: os conversores em TypeScript.
+- Com isso, o item 6 da Fase 10 (o conteúdo fora da importação) está fechado. Antes dos conversores em TypeScript, entra o resto do SRD que nunca foi importado: Trinkets, o Gameplay Toolbox, a fabricação e os restos do backlog (escolha do usuário, 04/12/2026; roadmap, item 7).
