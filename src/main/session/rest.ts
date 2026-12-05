@@ -1,7 +1,7 @@
 import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
-import { afflictionsAfterLongRest, restRules } from './afflictions';
+import { afflictionsAfterLongRest, maxHpBackAfterLongRest, restRules } from './afflictions';
 import { expireInspirations } from './inspiration';
 import { changeCharacterHp } from './vitality';
 
@@ -39,6 +39,12 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
     return character ? [character] : [];
   });
   for (const character of characters) {
+    // A maldição que tira os benefícios do descanso (Rakshasa, Incubus, Mummy Lord; nota 0137).
+    const cursed = restRules(character).noBenefit[rest.kind];
+    if (cursed !== undefined) {
+      notes.push(`${character.name}: sem os benefícios do descanso (${cursed})`);
+      continue;
+    }
     const result = rest.kind === 'long' ? longRest(ctx, playerId, character) : { ops: [], recovered: [] };
     // Espaços de magia: o longo devolve todos; o curto, os da Magia de Pacto (nota 0051).
     const slots = spellSlotsAfterRest(character.spellSlotsSpent, rest.kind);
@@ -126,6 +132,10 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
     ops.push(...healed.ops);
     recovered.push(`PV cheios (+${healed.result.hpChange})`);
   }
+  // Os PV máximos tirados pela maldição voltam depois de ela acabar (nota 0137).
+  const maxBack = maxHpBackAfterLongRest(character);
+  ops.push(...maxBack.ops);
+  if (maxBack.note !== undefined) recovered.push(maxBack.note);
   const spent = Object.values(character.hitDiceSpent).reduce((sum, n) => sum + n, 0);
   if (spent > 0) {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: {} });

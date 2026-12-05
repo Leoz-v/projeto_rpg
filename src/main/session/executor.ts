@@ -28,7 +28,7 @@ import { advanceTravel, rollTravel, setTravel } from './travel';
 import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { dismountToken, mountAftermath, mountToken, setUnderwater } from './mounts';
 import { applyHazard, endHazard } from './hazards';
-import { applyAffliction, careForAffliction, endAffliction, possessionSeizes } from './afflictions';
+import { applyAffliction, careForAffliction, cursesOfGoneSources, endAffliction, possessionSeizes } from './afflictions';
 import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
@@ -185,7 +185,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId)]), before.tokens);
     this.current = applyPatch(this.current, ops);
     this.previous = before;
     const baseRev = this.revision;

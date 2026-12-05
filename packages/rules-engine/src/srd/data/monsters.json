@@ -82,7 +82,7 @@
               "ability": "con",
               "dc": 14
             },
-            "note": "Só debaixo d'água; na falha, amaldiçoado (pele viscosa, respira água e não recupera PV fora dela): o mestre aplica"
+            "underwaterOnly": true
           }
         ]
       },

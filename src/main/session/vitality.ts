@@ -8,6 +8,7 @@ import { liftSpellConditions } from './spell-effects';
 import { zeroHpWait } from './zero-hp';
 import { zeroHpWard } from './protector';
 import { deathBurst } from './monster-auras';
+import { curseBlocksHealing } from './afflictions';
 
 /** Pontos de vida, Salvaguardas contra a Morte (nota 0044) e Concentração (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -23,7 +24,7 @@ export function changeHp(ctx: SessionContext, playerId: string, role: Role, data
     const character = ctx.ownCharacter(playerId, role, data.target.characterId);
     const sheet = ctx.deps.characterSheet(character);
     if (!sheet) throw violation('O personagem ainda não tem ficha (defina os atributos)');
-    const ops = changeCharacterHp(ctx, playerId, character, sheet, { kind: change.kind, amount: change.amount }).ops;
+    const ops = changeCharacterHp(ctx, playerId, character, sheet, { kind: change.kind, amount: change.amount }, false, true, role === 'gm').ops;
     return change.kind === 'damage' && change.amount > 0 ? [...ops, ...damageEndsConditions(ctx, playerId, undefined, character.id, undefined, ops)] : ops;
   }
   const token = ctx.token(data.target.tokenId);
@@ -163,11 +164,20 @@ export function changeCharacterHp(
   change: HitPointChange,
   critical = false,
   log = true,
+  /** A cura do mestre pela tela passa por cima da maldição (o override manual). */
+  gmHealing = false,
 ): { ops: PatchOp[]; result: HitPointResult; after: SessionCharacter } {
   if (change.kind === 'healing' && character.deathSaves.dead) throw violation(`${character.name} está morto: o mestre o revive antes de curar`);
   const max = sheet.hpMax.total;
-  let result = applyHitPointChange(max, character.hp, change);
   const warded: PatchOp[] = [];
+  // A maldição que não deixa recuperar PV (as múmias, o Aboleth; nota 0137).
+  const curse = change.kind === 'healing' && !gmHealing && change.amount > 0 ? curseBlocksHealing(ctx, character) : undefined;
+  if (curse !== undefined) {
+    warded.push(
+      ctx.appendChat({ kind: 'affliction', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, afflictionName: curse.slice(0, 100), event: 'symptoms', notes: [`A cura não vale: ${Math.trunc(change.amount)} PV perdidos`] }),
+    );
+  }
+  let result = applyHitPointChange(max, character.hp, curse !== undefined ? { kind: 'healing', amount: 0 } : change);
   // Gift of the Protectors (nota 0112): caiu a 0 sem morrer, com a marca de quem protege, fica com 1 PV.
   if (change.kind === 'damage' && result.droppedToZero && !result.massiveDamage) {
     const ward = zeroHpWard(ctx, Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id).map((t) => t.id));

@@ -1091,6 +1091,8 @@ const AuraSchema = z
     enemiesOnly: z.literal(true).optional(),
     /** Inativa com o dono Incapacitado. */
     notWhileIncapacitated: z.literal(true).optional(),
+    /** Só com o dono debaixo d'água (Mucus Cloud; nota 0137). */
+    underwaterOnly: z.literal(true).optional(),
     ...common,
   })
   .refine((a) => a.on !== 'turn_start' || a.save !== undefined, { message: 'no início do turno de quem está dentro, a salvaguarda' })
