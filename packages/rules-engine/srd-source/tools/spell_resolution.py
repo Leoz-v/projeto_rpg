@@ -514,7 +514,15 @@ RESOLUTION = {
                            variants=[{"slot": s, "effects": [fb("attack.weapon", b), fb("damage.weapon", b)]} for s, b in ((3, 2), (6, 3))])],
                      ["You touch a nonmagical weapon", "a +1 bonus to attack rolls and damage rolls", "The bonus increases to +2 with a level 3-5 spell slot",
                       "The bonus increases to +3 with a level 6+ spell slot"], None),
-    "Shield": ([buff(fb("ac", 5), count=(1,), end="caster_turn_start")], ["Until the start of your next turn, you have a +5 bonus to AC"], None),
+    # Reação contra o ataque que acertou e contra o Magic Missile (nota 0141).
+    "Shield": ([{**buff(fb("ac", 5), count=(1,), end="caster_turn_start"), "reaction": {"recheckAttack": True, "negates": ["magic_missile"]}}],
+               ["Until the start of your next turn, you have a +5 bonus to AC, including against the triggering attack", "you take no damage from Magic Missile"], None),
+    # Defesas de magia (nota 0141): as duplicatas e o santuário, com a CD de quem conjura posta pelo Host.
+    "Mirror Image": ([buff({"type": "mirror_image", "images": 3, "hitOn": 3}, count=(1,))],
+                     ["Three illusory duplicates of yourself appear", "roll a d6 for each of your remaining duplicates. If any of the d6s rolls a 3 or higher, one of the duplicates is hit instead of you"],
+                     None),
+    "Sanctuary": ([buff({"type": "sanctuary"}, count=(1,))],
+                  ["any creature who targets the warded creature with an attack roll or a damaging spell must succeed on a Wisdom saving throw"], None),
     "Shillelagh": ([buff(weapon_die("1d8"), count=(1,), weapon={"itemIds": ["club", "quarterstaff"], "spellcastingAbility": True},
                          variants=[{"level": n, "effects": [weapon_die(d)]} for n, d in ((5, "1d10"), (11, "1d12"), (17, "2d6"))],
                          options=[("Dano normal", []), ("Energia", [{"type": "base_override", "damageType": "force"}])])],

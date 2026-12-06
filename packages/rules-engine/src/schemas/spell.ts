@@ -148,6 +148,12 @@ export const SpellBuffPartSchema = z.strictObject({
   endConditions: z.array(ConditionSchema).default([]),
   /** PV máximos a mais, rolados por alvo, que também curam (Heroes' Feast; nota 0140). */
   hpMax: DiceSchema.optional(),
+  /**
+   * Reação a uma entrada (Shield; nota 0141): conjurada contra o ataque que
+   * acertou quem conjura, os efeitos entram nele na hora e o ataque é
+   * conferido de novo; contra as magias de `negates`, o dano nele sai.
+   */
+  reaction: z.strictObject({ recheckAttack: z.literal(true), negates: z.array(IdSchema).default([]) }).optional(),
 });
 
 /**

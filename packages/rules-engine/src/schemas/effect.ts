@@ -1328,6 +1328,20 @@ const DeathWardSchema = z.strictObject({ type: z.literal('death_ward'), hp: z.in
  */
 const D20PenaltySchema = z.strictObject({ type: z.literal('d20_penalty'), value: z.int().min(1).max(10), wanes: z.literal('long_rest').optional(), ...common });
 
+/**
+ * Duplicatas ilusórias (3.78, nota 0141; Mirror Image): a cada acerto de uma
+ * rolagem de ataque, um d6 por duplicata que resta; com `hitOn` ou mais em
+ * algum, uma duplicata leva o golpe e some. Sem duplicatas, o efeito acaba.
+ */
+const MirrorImageSchema = z.strictObject({ type: z.literal('mirror_image'), images: z.int().min(1).max(10), hitOn: z.int().min(1).max(6), ...common });
+
+/**
+ * Santuário (3.79, nota 0141; Sanctuary): quem ataca a criatura, ou a mira
+ * com uma magia de dano sem área, faz a salvaguarda de SAB contra `dc` (a de
+ * quem conjurou, posta pelo Host) e, na falha, perde o ataque ou a magia.
+ */
+const SanctuarySchema = z.strictObject({ type: z.literal('sanctuary'), dc: z.int().min(1).max(40).optional(), ...common });
+
 /** A cura recupera o máximo possível (3.77, nota 0140; Beacon of Hope): os dados no máximo. */
 const MaxHealingSchema = z.strictObject({ type: z.literal('max_healing'), ...common });
 
@@ -1369,6 +1383,8 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
   DeathWardSchema,
   D20PenaltySchema,
   MaxHealingSchema,
+  MirrorImageSchema,
+  SanctuarySchema,
 ]);
 
 /**
@@ -1377,7 +1393,7 @@ const EffectUnionSchema = z.discriminatedUnion('type', [
  * expandir a união inteira em cada lugar que tem efeitos (o estado da sessão
  * passava do tamanho que ele escreve, TS7056).
  */
-export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema> | z.infer<typeof SlotRefundSchema> | z.infer<typeof FreeCastSchema> | z.infer<typeof RestRecoverySchema> | z.infer<typeof ZeroHpWardSchema> | z.infer<typeof Natural20DamageSchema> | z.infer<typeof SculptSpellsSchema> | z.infer<typeof DefenseAgainstSchema> | z.infer<typeof CritImmunitySchema> | z.infer<typeof HitDieHealingSchema> | z.infer<typeof SeveredLimbSchema> | z.infer<typeof KnownFormSchema> | z.infer<typeof SpellReflectionSchema> | z.infer<typeof DeathWardSchema> | z.infer<typeof D20PenaltySchema> | z.infer<typeof MaxHealingSchema>;
-export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema> | z.input<typeof SlotRefundSchema> | z.input<typeof FreeCastSchema> | z.input<typeof RestRecoverySchema> | z.input<typeof ZeroHpWardSchema> | z.input<typeof Natural20DamageSchema> | z.input<typeof SculptSpellsSchema> | z.input<typeof DefenseAgainstSchema> | z.input<typeof CritImmunitySchema> | z.input<typeof HitDieHealingSchema> | z.input<typeof SeveredLimbSchema> | z.input<typeof KnownFormSchema> | z.input<typeof SpellReflectionSchema> | z.input<typeof DeathWardSchema> | z.input<typeof D20PenaltySchema> | z.input<typeof MaxHealingSchema>;
+export type Effect = z.infer<typeof BaseEffectSchema> | z.infer<typeof FeatureUseSchema> | z.infer<typeof FeatureUseExtensionSchema> | z.infer<typeof SelfInspirationSchema> | z.infer<typeof RiderOptionSchema> | z.infer<typeof RiderOptionLimitSchema> | z.infer<typeof DamageReactionSchema> | z.infer<typeof ZeroHpSchema> | z.infer<typeof RollReactionSchema> | z.infer<typeof DamageAbsorptionSchema> | z.infer<typeof ZeroHpSaveSchema> | z.infer<typeof OnDamageSchema> | z.infer<typeof NoHealingSchema> | z.infer<typeof ContactDamageSchema> | z.infer<typeof TurnStartRollSchema> | z.infer<typeof AuraSchema> | z.infer<typeof SpellBoostSchema> | z.infer<typeof MetamagicSchema> | z.infer<typeof MetamagicBoostSchema> | z.infer<typeof SlotConversionSchema> | z.infer<typeof FeatureUseCostSchema> | z.infer<typeof OverchannelSchema> | z.infer<typeof SlotRefundSchema> | z.infer<typeof FreeCastSchema> | z.infer<typeof RestRecoverySchema> | z.infer<typeof ZeroHpWardSchema> | z.infer<typeof Natural20DamageSchema> | z.infer<typeof SculptSpellsSchema> | z.infer<typeof DefenseAgainstSchema> | z.infer<typeof CritImmunitySchema> | z.infer<typeof HitDieHealingSchema> | z.infer<typeof SeveredLimbSchema> | z.infer<typeof KnownFormSchema> | z.infer<typeof SpellReflectionSchema> | z.infer<typeof DeathWardSchema> | z.infer<typeof D20PenaltySchema> | z.infer<typeof MaxHealingSchema> | z.infer<typeof MirrorImageSchema> | z.infer<typeof SanctuarySchema>;
+export type EffectInput = z.input<typeof BaseEffectSchema> | z.input<typeof FeatureUseSchema> | z.input<typeof FeatureUseExtensionSchema> | z.input<typeof SelfInspirationSchema> | z.input<typeof RiderOptionSchema> | z.input<typeof RiderOptionLimitSchema> | z.input<typeof DamageReactionSchema> | z.input<typeof ZeroHpSchema> | z.input<typeof RollReactionSchema> | z.input<typeof DamageAbsorptionSchema> | z.input<typeof ZeroHpSaveSchema> | z.input<typeof OnDamageSchema> | z.input<typeof NoHealingSchema> | z.input<typeof ContactDamageSchema> | z.input<typeof TurnStartRollSchema> | z.input<typeof AuraSchema> | z.input<typeof SpellBoostSchema> | z.input<typeof MetamagicSchema> | z.input<typeof MetamagicBoostSchema> | z.input<typeof SlotConversionSchema> | z.input<typeof FeatureUseCostSchema> | z.input<typeof OverchannelSchema> | z.input<typeof SlotRefundSchema> | z.input<typeof FreeCastSchema> | z.input<typeof RestRecoverySchema> | z.input<typeof ZeroHpWardSchema> | z.input<typeof Natural20DamageSchema> | z.input<typeof SculptSpellsSchema> | z.input<typeof DefenseAgainstSchema> | z.input<typeof CritImmunitySchema> | z.input<typeof HitDieHealingSchema> | z.input<typeof SeveredLimbSchema> | z.input<typeof KnownFormSchema> | z.input<typeof SpellReflectionSchema> | z.input<typeof DeathWardSchema> | z.input<typeof D20PenaltySchema> | z.input<typeof MaxHealingSchema> | z.input<typeof MirrorImageSchema> | z.input<typeof SanctuarySchema>;
 export const EffectSchema: z.ZodType<Effect, EffectInput> = EffectUnionSchema;
 export type EffectType = Effect['type'];

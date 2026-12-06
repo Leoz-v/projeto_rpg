@@ -19,3 +19,12 @@ export const drainedHealing = (dealt: number): number => Math.floor(Math.max(0, 
 
 /** Greater Restoration: os níveis de Exaustão depois de tirar `levels` (no mínimo 0). */
 export const exhaustionAfterCure = (current: number, levels: number): number => Math.max(0, current - levels);
+
+// --- Defesas de magia (nota 0141) ------------------------------------------
+
+/** Mirror Image: com algum d6 em `hitOn` ou mais, uma duplicata leva o golpe. */
+export const mirrorImageDiverts = (rolls: readonly number[], hitOn: number): boolean => rolls.some((r) => r >= hitOn);
+
+/** Mirror Image não engana quem está Cego ou tem Blindsight ou Truesight. */
+export const mirrorImageIgnored = (attacker: { blinded: boolean; senses: readonly string[] }): boolean =>
+  attacker.blinded || attacker.senses.includes('blindsight') || attacker.senses.includes('truesight');

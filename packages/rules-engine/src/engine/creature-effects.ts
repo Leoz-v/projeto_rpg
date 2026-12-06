@@ -41,6 +41,8 @@ function supported(effect: Effect): boolean {
     case 'reminder':
     case 'death_ward': // O Host aplica no dano do token (Death Ward; nota 0139).
     case 'max_healing': // E na cura do token (Beacon of Hope; nota 0140).
+    case 'mirror_image': // E nos ataques contra ele (Mirror Image e Sanctuary; nota 0141).
+    case 'sanctuary':
       return true;
     case 'target_damage':
       // A marca no alvo vale para quem conjurou; a distância dele não é do bloco.

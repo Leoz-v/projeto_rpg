@@ -157,6 +157,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     endConditions: SpellEffectConditionsSchema,
     /** PV máximos a mais, rolados por alvo, que também curam (Heroes' Feast; nota 0140). */
     hpMax: DiceSchema.optional(),
+    /** Reação a uma entrada (Shield; nota 0141): `trigger` no `spell.cast`. */
+    reaction: z.strictObject({ recheckAttack: z.literal(true), negates: z.array(IdSchema).max(10) }).optional(),
   }),
   /** Restauração (nota 0140): uma das opções, pelo `option` do `spell.effect`. */
   z.strictObject({
@@ -933,6 +935,20 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
     tempHp: z.strictObject({ dice: z.string().min(1).max(100), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative() }).optional(),
     healed: z.int().nonnegative().optional(),
+    notes: LogList,
+  }),
+  /**
+   * Magia conjurada como reação a uma entrada (Shield; nota 0141): o ataque
+   * conferido de novo (`hit`) ou o dano da magia anulada, com as notas.
+   */
+  z.strictObject({
+    kind: z.literal('spell_reaction'),
+    ...entryBase,
+    entryOf: UuidSchema,
+    characterId: UuidSchema,
+    characterName: NameSchema,
+    spellName: NameSchema,
+    hit: z.strictObject({ before: z.boolean(), after: z.boolean() }).optional(),
     notes: LogList,
   }),
   /**

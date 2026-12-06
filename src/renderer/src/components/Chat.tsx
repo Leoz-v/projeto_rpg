@@ -21,6 +21,7 @@ import { SpellSlotBody } from './SpellSlots';
 import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
 import { SpellCounteredBody } from './Counterspell';
+import { ShieldActions, SpellReactionBody } from './ShieldReaction';
 import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 import { FormChangedBody } from './Forms';
 import { ServicePaidBody } from './Services';
@@ -184,6 +185,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         />
         <StrikeFeatureActions entry={entry} state={context.state} viewer={context.viewer} />
         <MetamagicActions entry={entry} state={context.state} casters={context.casters} />
+        {/* O Shield de um personagem atingido (nota 0141). */}
+        {context.recent.has(entry.id) && <ShieldActions entry={entry} state={context.state} viewer={context.viewer} />}
         {react('roll')}
         {react('damage')}
         </>
@@ -292,6 +295,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     case 'spell_countered':
       return <SpellCounteredBody entry={entry} header={header} />;
+    case 'spell_reaction':
+      return <SpellReactionBody entry={entry} header={header} />;
     case 'trait_damage':
       return <TraitDamageBody entry={entry} header={header} proposals={proposals} />;
     case 'spell_damage':
@@ -299,6 +304,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         <>
           <SpellDamageBody entry={entry} header={header} proposals={proposals} />
           <MetamagicActions entry={entry} state={context.state} casters={context.casters} />
+          {context.recent.has(entry.id) && <ShieldActions entry={entry} state={context.state} viewer={context.viewer} />}
           {react('damage')}
         </>
       );

@@ -126,7 +126,6 @@ SPELL_REASONS = {
 # Magias com dano, cura ou condição no texto que ficam sem resolução estruturada, com o motivo.
 SPELL_REASON_OVERRIDE = {
     "true_strike": "Um ataque de arma com o atributo de conjuração e dano extra Radiante: o jogador ataca com a arma e o mestre ajusta.",
-    "sanctuary": "Salvaguarda de quem ataca o alvo protegido, decidida na hora da escolha do alvo: o mestre conduz.",
     "eyebite": "Três efeitos à escolha e um alvo novo a cada turno: o mestre conduz.",
     "power_word_stun": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere.",
     "sleep": "Duas salvaguardas em sequência (Incapacitado até o fim do turno do alvo, depois Inconsciente): o mestre conduz.",
@@ -146,7 +145,6 @@ SPELL_PARTIAL = {
     "spell:bestow_curse#spell_damage_and_slots": ("gm", "Dano extra nas magias sem ataque, e a duração sem Concentração com espaço de 5º círculo ou mais: o mestre acompanha."),
     "spell:hex#duration": ("gm", "A Concentração dura mais em círculos maiores: a mesa controla o tempo."),
     "spell:hunters_mark#perception": ("gm", "Vantagem em Percepção e Sobrevivência para achar o alvo: declarada na rolagem."),
-    "spell:shield#triggering_attack": ("gm", "O +5 vale contra o ataque que disparou e anula Magic Missile: o mestre descarta a proposta de dano."),
     "spell:faerie_fire#invisible": ("gm", "O alvo não se beneficia de Invisível: o mestre tira a condição ou ajusta a rolagem."),
     "spell:holy_aura#blinded": ("gm", "Um Corruptor ou Morto-vivo que acerta o alvo corpo a corpo salva contra Cego: o mestre conduz."),
     "spell:protection_from_evil_and_good#conditions": ("gm", "Não pode ser possuído nem Enfeitiçado ou Amedrontado por esses tipos: o mestre confere a origem."),
@@ -154,6 +152,7 @@ SPELL_PARTIAL = {
     "spell:freedom_of_movement#restraints": ("gm", "Magias e efeitos mágicos não reduzem o Deslocamento nem impõem Paralisado ou Impedido: o mestre confere a origem."),
     "spell:greater_restoration#ability_scores": ("gm", "Desfazer a redução de um valor de atributo: o Host não guarda essas reduções (o mestre ajusta)."),
     "spell:remove_curse#cursed_item": ("gm", "Quebrar a sintonização com um item amaldiçoado, que continua amaldiçoado: o mestre tira a sintonização no inventário."),
+    "spell:sanctuary#ends": ("gm", "O fim quando a criatura protegida causa dano sem atacar nem conjurar (uma armadilha, um empurrão): o mestre tira o efeito."),
     "spell:death_ward#instant_death": ("gm", "Anular um efeito que mataria na hora sem causar dano: o mestre confere e tira o efeito da magia."),
     "spell:resurrection#long_dead": ("gm", "Reviver quem morreu há 365 dias ou mais: até o descanso longo, quem conjura não conjura e tem Desvantagem nos Testes d20 (o mestre aplica)."),
     "spell:aura_of_life#hp_max": ("gm", "Os PV máximos dos aliados na aura não diminuem: o mestre confere a origem da redução."),

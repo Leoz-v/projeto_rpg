@@ -210,8 +210,15 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive and cure spells (172 of 339)', () => {
-    expect(structured).toHaveLength(172);
+  it('covers the damage, healing, condition, buff, revive and cure spells (174 of 339)', () => {
+    expect(structured).toHaveLength(174);
+  });
+
+  it('reacts and defends (note 0141)', () => {
+    const part = (id: string) => srd.spells.find((s) => s.id === id)?.resolution[0];
+    expect(part('shield')).toMatchObject({ kind: 'buff', effectsEnd: 'caster_turn_start', reaction: { recheckAttack: true, negates: ['magic_missile'] } });
+    expect(part('mirror_image')).toMatchObject({ kind: 'buff', effects: [{ type: 'mirror_image', images: 3, hitOn: 3 }] });
+    expect(part('sanctuary')).toMatchObject({ kind: 'buff', effects: [{ type: 'sanctuary' }] });
   });
 
   it('heals and restores (note 0140)', () => {

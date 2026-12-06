@@ -1,4 +1,5 @@
 import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
+import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
 import { drainOnDamage } from './restoration';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -412,6 +413,27 @@ export function makeAttack(
   /** O ataque que esperou a inspiração (nota 0079): o d20 já rolado, com as notas da rolagem. */
   resume?: { roll: D20RollResult; notes: string[]; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
 ): PatchOp[] {
+  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume);
+  const target = ctx.token(data.targetTokenId);
+  const attacker = 'tokenId' in data.attacker ? ctx.current.tokens[data.attacker.tokenId] : characterTokenOn(ctx, data.attacker.characterId, target.mapId);
+  // Sanctuary (nota 0141): quem ataca a criatura protegida faz a salvaguarda; quem está protegido e ataca perde a proteção.
+  const sanctuary = sanctuaryCheck(ctx, playerId, attacker, target, data.visibility);
+  if (!sanctuary.passed) return sanctuary.ops;
+  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf)]);
+}
+
+/** O token do personagem no mapa, se houver. */
+const characterTokenOn = (ctx: SessionContext, characterId: string, mapId: string): Token | undefined =>
+  Object.values(ctx.current.tokens).find((t) => t.characterId === characterId && t.mapId === mapId);
+
+function rollAttack(
+  ctx: SessionContext,
+  playerId: string,
+  role: Role,
+  data: IntentData<'attack.make'>,
+  cleaveOf?: string,
+  resume?: { roll: D20RollResult; notes: string[]; hit?: boolean },
+): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
   let attackerName: string;
@@ -614,10 +636,13 @@ export function makeAttack(
       }),
     ];
   }
-  const result = resolveAttack(
+  let result = resolveAttack(
     { d20: d20.input, targetAc: defender.ac, rollDamage, defenses: defender.defenses, autoCritical: around.autoCritical.length > 0, rolled, autoMiss: around.miss.length > 0, autoHit: resume?.hit === true, noCritical: defender.critImmune },
     ctx.deps.rng,
   );
+  // Mirror Image (nota 0141): o acerto pode ir para uma duplicata.
+  const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
+  if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
   const autoCriticalNote = [...autoCriticalNotes(result, around.autoCritical), ...around.miss.map((m) => `Erra sozinho: ${m}`)];
   const sneakWarning =
     onHitRiders.applied.some((a) => a.rider.sneak) &&
@@ -708,6 +733,7 @@ export function makeAttack(
       ...(studied?.note !== undefined ? [studied.note] : []),
       ...imposed.notes.map((n) => `No acerto: ${n}`),
       ...sneakWarning,
+      ...(mirror?.notes ?? []),
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
     ].slice(0, 50),
     reminders: [...counted.reminders, ...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders].slice(0, 50),
@@ -734,7 +760,7 @@ export function makeAttack(
   // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).
   // O veneno da arma é entregue uma vez (nota 0127): o ajuste que o dá sai no acerto.
   const delivered = inspirable && result.hit ? deliveredRiders(inspirable, onHitRiders.applied.filter((a) => a.rider.consumed === true).map((a) => a.rider.id)) : [];
-  const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts, ...delivered];
+  const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts, ...delivered, ...(mirror?.ops ?? [])];
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   // A maldição do acerto do monstro (Rotting Fist, Cursed Touch, Restless Touch; nota 0137), depois do resto.
   const curse = monsterAction && result.hit ? monsterAction : undefined;
