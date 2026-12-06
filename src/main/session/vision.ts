@@ -1,4 +1,4 @@
-import type { CreatureType } from 'rules-engine/schemas';
+import type { Condition, CreatureType } from 'rules-engine/schemas';
 import {
   creatureVisionProfile,
   deriveVisionProfile,
@@ -22,6 +22,11 @@ import {
 } from '../../shared/protocol';
 import type { SessionDeps } from './context';
 import { tokenBlock } from './token-block';
+
+/** Com o Faerie Fire (nota 0142), o token não se beneficia de Invisível: os outros o veem. */
+function outlined(conditions: Condition[], adjustments: readonly { effects: readonly { type: string }[] }[]): Condition[] {
+  return adjustments.some((a) => a.effects.some((e) => e.type === 'revealed')) ? conditions.filter((c) => c !== 'invisible') : conditions;
+}
 
 /**
  * Resolução de `VisionProfile` e `TargetVisionActor` por token (porta 1-para-1 do `vision-5e`
@@ -100,7 +105,7 @@ export function resolveTokenVisionProfile(
     const character = state.characters[token.characterId];
     if (character) {
       const sheet = deps.characterSheet(character);
-      const activeConditions = character.conditions.active.map((c) => c.condition);
+      const activeConditions = outlined(character.conditions.active.map((c) => c.condition), character.adjustments);
       if (sheet) {
         const base =
           token.visionFeet !== null && !sheet.vision.blinded
@@ -137,7 +142,7 @@ export function resolveTokenVisionProfile(
     }
   }
 
-  const tokenConditions = token.conditions.active.map((c) => c.condition);
+  const tokenConditions = outlined(token.conditions.active.map((c) => c.condition), token.spellEffects ?? []);
   if (token.monsterId !== null) {
     const creature = tokenBlock(deps.creature, token);
     if (creature) {

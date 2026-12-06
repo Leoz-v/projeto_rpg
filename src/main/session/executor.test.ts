@@ -2527,7 +2527,8 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
     expect(t.session.state.tokens[t.goblin]?.spellEffects).toHaveLength(1);
     t.use(entryId, [t.morg]);
     expect(t.session.state.tokens[t.goblin]?.spellEffects).toEqual([]);
-    expect(t.character().adjustments).toMatchObject([{ effects: [{ type: 'target_damage', dice: '1d6', damageType: 'force' }] }]);
+    // Morg marcou a si mesmo: a marca e a Vantagem para achar o alvo (nota 0142) ficam no mesmo ajuste.
+    expect(t.character().adjustments).toMatchObject([{ effects: [{ type: 'target_damage', dice: '1d6', damageType: 'force' }, { type: 'advantage', target: 'skill.perception' }, { type: 'advantage', target: 'skill.survival' }] }]);
     expect(t.session.state.chat.some((e) => e.kind === 'spell_effect_ended' && e.reason === 'replaced' && e.characterName === 'Goblin 1')).toBe(true);
     // A marca do Morg só vale para ele: o ataque do goblin não rola o dado extra.
     t.session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: t.goblin, actionId: 'scimitar' }, targetTokenId: t.morg, visibility: 'public' } });

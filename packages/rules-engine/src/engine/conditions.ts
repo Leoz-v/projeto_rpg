@@ -186,6 +186,6 @@ export function creatureD20(
     parts,
     advantage,
     disadvantage,
-    reminders: [...effects.situational.map((s) => `${s.kind === 'advantage' ? 'Vantagem' : 'Desvantagem'} possível: ${s.source.name} (${s.note})`), ...(traits?.reminders ?? [])],
+    reminders: [...[...effects.situational, ...spells.situational].map((s) => `${s.kind === 'advantage' ? 'Vantagem' : 'Desvantagem'} possível: ${s.source.name} (${s.note})`), ...(traits?.reminders ?? [])],
   };
 }

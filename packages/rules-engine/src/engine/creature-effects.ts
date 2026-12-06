@@ -26,7 +26,7 @@ interface Sourced {
 
 /** O efeito vale no bloco sem mais contexto. */
 function supported(effect: Effect): boolean {
-  if (effect.when) return false;
+  if (effect.when) return situationalAttack(effect) !== undefined;
   switch (effect.type) {
     case 'flat_bonus':
       return typeof effect.value === 'number' && (effect.target === 'ac' || effect.target === 'initiative' || effect.target.startsWith('save.') || effect.target.startsWith('attack.'));
@@ -43,6 +43,10 @@ function supported(effect: Effect): boolean {
     case 'max_healing': // E na cura do token (Beacon of Hope; nota 0140).
     case 'mirror_image': // E nos ataques contra ele (Mirror Image e Sanctuary; nota 0141).
     case 'sanctuary':
+    case 'revealed': // E nas condições do token, no que o barra e nos acertos nele (nota 0142).
+    case 'condition_ward':
+    case 'hit_retaliation':
+    case 'damage_penalty':
       return true;
     case 'target_damage':
       // A marca no alvo vale para quem conjurou; a distância dele não é do bloco.
@@ -50,6 +54,19 @@ function supported(effect: Effect): boolean {
     default:
       return false;
   }
+}
+
+const ATTACK_ABILITY_NAME: Record<string, string> = { str: 'Força', dex: 'Destreza' };
+
+/**
+ * Vantagem ou Desvantagem nos ataques com um atributo (Ray of Enfeeblement:
+ * os ataques com Força; nota 0142): o bloco não diz o atributo do ataque,
+ * então vira lembrete no ataque do monstro.
+ */
+function situationalAttack(effect: Effect): { kind: 'advantage' | 'disadvantage'; ability: string } | undefined {
+  if ((effect.type !== 'advantage' && effect.type !== 'disadvantage') || !effect.when || !('attackAbility' in effect.when)) return undefined;
+  if (effect.target !== 'attack.all' && !effect.target.startsWith('attack.')) return undefined;
+  return { kind: effect.type, ability: effect.when.attackAbility };
 }
 
 /** Há efeitos que o bloco do monstro não aplica: o mestre acompanha. */
@@ -99,6 +116,8 @@ export interface CreatureRollEffects {
   advantage: SourceLabel[];
   disadvantage: SourceLabel[];
   bonusDice: { dice: string; subtract: boolean; source: SourceLabel }[];
+  /** O que depende do atributo do ataque, que o bloco não diz: lembrete. */
+  situational: { kind: 'advantage' | 'disadvantage'; source: SourceLabel; note: string }[];
 }
 
 /** Os alvos do catálogo que esta rolagem consulta (docs/effects-spec.md, seção 4). */
@@ -119,9 +138,14 @@ function rollTargets(roll: ConditionRoll): string[] {
 /** O que os efeitos fazem num Teste d20 do monstro. */
 export function creatureRollEffects(list: readonly NamedEffects[], roll: ConditionRoll): CreatureRollEffects {
   const targets = rollTargets(roll);
-  const out: CreatureRollEffects = { parts: [], advantage: [], disadvantage: [], bonusDice: [] };
+  const out: CreatureRollEffects = { parts: [], advantage: [], disadvantage: [], bonusDice: [], situational: [] };
   for (const { effect, source } of sourced(list)) {
     if (!('target' in effect) || !targets.includes(effect.target)) continue;
+    const situational = situationalAttack(effect);
+    if (situational) {
+      out.situational.push({ kind: situational.kind, source, note: `ataque com ${ATTACK_ABILITY_NAME[situational.ability] ?? situational.ability}` });
+      continue;
+    }
     if (effect.type === 'flat_bonus' && typeof effect.value === 'number') out.parts.push({ label: source.name, value: effect.value, source });
     else if (effect.type === 'advantage') out.advantage.push(source);
     else if (effect.type === 'disadvantage') out.disadvantage.push(source);

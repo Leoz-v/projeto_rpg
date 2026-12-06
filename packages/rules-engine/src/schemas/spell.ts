@@ -77,6 +77,8 @@ export const SpellSavePartSchema = z.strictObject({
   /** Conjuntos de efeitos da falha à escolha de quem conjura (Bestow Curse). */
   options: z.array(SpellOptionSchema).default([]),
   conditionsEnd: SpellConditionEndSchema.optional(),
+  /** No sucesso, Desvantagem na próxima jogada de ataque do alvo até o início do próximo turno de quem conjura (Ray of Enfeeblement; nota 0142). */
+  onSuccessNextAttack: z.literal('disadvantage').optional(),
 });
 
 /** Dano sem rolagem de ataque nem salvaguarda (Magic Missile, Divine Smite). */
@@ -154,6 +156,8 @@ export const SpellBuffPartSchema = z.strictObject({
    * conferido de novo; contra as magias de `negates`, o dano nele sai.
    */
   reaction: z.strictObject({ recheckAttack: z.literal(true), negates: z.array(IdSchema).default([]) }).optional(),
+  /** Efeitos em quem conjura, ligados à mesma magia (Hunter's Mark: Vantagem para achar o alvo; nota 0142). */
+  casterEffects: z.array(EffectSchema).default([]),
 });
 
 /**

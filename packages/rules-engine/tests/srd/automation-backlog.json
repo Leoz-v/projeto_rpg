@@ -1397,10 +1397,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:faerie_fire#invisible": {
-      "category": "gm",
-      "reason": "O alvo não se beneficia de Invisível: o mestre tira a condição ou ajusta a rolagem."
-    },
     "spell:feather_fall": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1429,9 +1425,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:freedom_of_movement#restraints": {
+    "spell:freedom_of_movement#movement": {
       "category": "gm",
-      "reason": "Magias e efeitos mágicos não reduzem o Deslocamento nem impõem Paralisado ou Impedido: o mestre confere a origem."
+      "reason": "Terreno Difícil, o Deslocamento reduzido por magia e escapar de amarras não mágicas com 5 ft de movimento: o mestre conduz."
     },
     "spell:gaseous_form": {
       "category": "gm",
@@ -1488,14 +1484,6 @@
     "spell:hex#duration": {
       "category": "gm",
       "reason": "A Concentração dura mais em círculos maiores: a mesa controla o tempo."
-    },
-    "spell:holy_aura#blinded": {
-      "category": "gm",
-      "reason": "Um Corruptor ou Morto-vivo que acerta o alvo corpo a corpo salva contra Cego: o mestre conduz."
-    },
-    "spell:hunters_mark#perception": {
-      "category": "gm",
-      "reason": "Vantagem em Percepção e Sobrevivência para achar o alvo: declarada na rolagem."
     },
     "spell:identify": {
       "category": "gm",
@@ -1661,17 +1649,17 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:protection_from_evil_and_good#conditions": {
+    "spell:protection_from_evil_and_good#possession": {
       "category": "gm",
-      "reason": "Não pode ser possuído nem Enfeitiçado ou Amedrontado por esses tipos: o mestre confere a origem."
+      "reason": "Não ser possuído, e a Vantagem na nova salvaguarda de quem já está sob o efeito de uma dessas criaturas: o mestre conduz."
     },
     "spell:purify_food_and_drink": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:ray_of_enfeeblement#damage_and_attacks": {
+    "spell:ray_of_enfeeblement#other_damage": {
       "category": "gm",
-      "reason": "Ataques com Força têm Desvantagem, -1d8 no dano, e Desvantagem no próximo ataque no sucesso: o mestre ajusta."
+      "reason": "O -1d8 no dano fora das jogadas de ataque (magias com salvaguarda, dano direto): o mestre ajusta."
     },
     "spell:reincarnate": {
       "category": "gm",

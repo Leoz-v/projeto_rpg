@@ -39,6 +39,7 @@ import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAga
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll, traitsOf } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
+import { timedEffectEntry } from './combat';
 import { concentrateToken } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
 import { changeResource, latestSpent } from './resources';
@@ -46,7 +47,8 @@ import { changeSpellSlot } from './spell-slots';
 import { counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { applyRevive } from './revival';
 import { applyCure } from './restoration';
-import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSanctuaryDc } from './spell-defenses';
+import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSpellDc } from './spell-defenses';
+import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
 
@@ -684,14 +686,23 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   }
   if (part.kind === 'buff') {
     // A CD de quem conjura no Sanctuary (nota 0141).
-    let effects = withSanctuaryDc([...part.effects, ...(option?.effects ?? [])], effect.saveDc);
+    let effects = withSpellDc([...part.effects, ...(option?.effects ?? [])], effect.saveDc);
     const name = effectName(label, option?.label, user.name);
     if (part.weapon) {
       requireWeapon(ctx, part.weapon, targets, data.weaponId);
       if (part.weapon.spellcastingAbility) effects = [...effects, { type: 'attack_ability', ability: effect.ability, scope: 'weapon' }];
     }
     const timing = conditionTiming(ctx, part.effectsEnd, link);
-    return applyBuff(ctx, playerId, { casterName: user.name, label, spellOf, name, effects, endConditions: part.endConditions, link, targets, weapon: data.weaponId, timing, hpMax: part.hpMax });
+    const applied = applyBuff(ctx, playerId, { casterName: user.name, label, spellOf, name, effects, endConditions: part.endConditions, link, targets, weapon: data.weaponId, timing, hpMax: part.hpMax });
+    // Os efeitos em quem conjura, ligados à mesma magia (Hunter's Mark; nota 0142).
+    const casterToken = targets[0] ? user.tokenOn(targets[0].mapId) : undefined;
+    if (part.casterEffects.length === 0 || !casterToken) return applied;
+    return ctx.inSequence(applied, [
+      () => {
+        const caster = ctx.current.tokens[casterToken.id] ?? casterToken;
+        return casterEffectsOps(ctx, caster, link, part.casterEffects, () => putSpellEffects(ctx, { name, effects: part.casterEffects, link, targets: [caster], playerId }).ops);
+      },
+    ]);
   }
   const damage = spellDamageWith(part.damage, data.damageType);
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
@@ -719,9 +730,12 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
       ...metamagic,
       damageRng,
     });
-    if (saves.failed.length === 0) return saves.ops;
     const failure = { part, option, conditions, user, label, spellOf };
-    return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
+    const done = saves.failed.length === 0 ? saves.ops : [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
+    // Ray of Enfeeblement (nota 0142): no sucesso, Desvantagem no próximo ataque.
+    if (part.onSuccessNextAttack !== 'disadvantage' || saves.succeeded.length === 0) return done;
+    const succeeded = saves.succeeded.map((t) => t.id);
+    return ctx.inSequence(done, [() => enfeebledOps(ctx, playerId, user, succeeded)]);
   }
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
   if (part.kind === 'damage') return directDamage(ctx, playerId, { user, spellId: effect.spellId, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
@@ -808,7 +822,26 @@ function spellFailure(
   if (conditions.length === 0) return ops;
   const timing = conditionTiming(ctx, part.conditionsEnd, user.link);
   const ledger = new ConditionLedger(ctx);
-  return [...ops, ...failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave }, label).ops)];
+  const origin = linkOrigin(ctx, user.link);
+  const results: { targetTokenId: string; targetName: string; notes: string[] }[] = [];
+  for (const target of failed) {
+    const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin }, label);
+    ops.push(...done.ops);
+    if (done.warded.length > 0) results.push({ targetTokenId: target.id, targetName: target.name, notes: done.warded });
+  }
+  // A condição barrada (Protection from Evil and Good, Freedom of Movement; nota 0142) fica no chat.
+  if (results.length > 0) ops.push(ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: user.name, label, results }));
+  return ops;
+}
+
+/** O sucesso no Ray of Enfeeblement (nota 0142): o efeito temporário em cada alvo que salvou, ou a nota sem combate. */
+function enfeebledOps(ctx: SessionContext, playerId: string, user: SpellUser, targetIds: readonly string[]): PatchOp[] {
+  const targets = targetIds.flatMap((id) => ctx.current.tokens[id] ?? []);
+  const caster = targets[0] ? user.tokenOn(targets[0].mapId) : undefined;
+  const started = enfeebledOnSuccess(ctx, caster, targets);
+  const combat = ctx.current.combat;
+  if (!combat || started.effects.length === 0) return [];
+  return [...started.effects.map((e) => ctx.appendChat(timedEffectEntry(ctx, playerId, 'started', e))), ctx.replaceCombat({ ...combat, effects: [...combat.effects, ...started.effects] })];
 }
 
 /**
@@ -888,15 +921,22 @@ function spellAttack(
     : withCircumstances(user.attackD20(effect.attackBonus, declared, { target, range: part.attackKind }), around);
   // Seeking: só o d20 muda; o resto do total (o modificador, os dados do Bless) fica.
   const again = reroll ? rollD20({ mode: reroll.of.mode, modifier: reroll.of.total - reroll.of.natural }, ctx.deps.rng) : undefined;
+  // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem conjura sob ele.
+  const penaltyNotes: string[] = [];
   let result = resolveAttack(
     {
       d20: d20.input,
       targetAc: defender.ac,
-      rollDamage: (critical, hit, natural) => {
-        const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])];
-        // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
-        return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
-      },
+      rollDamage: withDamagePenalty(
+        ctx,
+        damagePenaltyOf(ctx, attackerToken),
+        (critical, hit, natural) => {
+          const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])];
+          // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.
+          return { groups: hit && 'characterId' in user.link ? [...groups, ...natural20Groups(ctx, user.link.characterId, natural, groups)] : groups, bonus: 0 };
+        },
+        penaltyNotes,
+      ),
       defenses: defender.defenses,
       autoCritical: around.autoCritical.length > 0,
       // A magia que não afeta o alvo (Reflective Carapace; nota 0138): erra, sem a metade do dano.
@@ -914,7 +954,7 @@ function spellAttack(
   let conditionNotes: string[] = [];
   const imposed: PatchOp[] = [];
   if (result.hit && part.onHitConditions.length > 0) {
-    const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, shared.timing, label);
+    const done = imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, { ...shared.timing, origin: linkOrigin(ctx, user.link) }, label);
     imposed.push(...done.ops);
     conditionNotes = done.notes.map((n) => `No acerto: ${n}`);
   }
@@ -923,12 +963,15 @@ function spellAttack(
   let damageField: AttackEntry['damage'];
   if (result.damage && result.damage.groups.length > 0) {
     const proposalId = ctx.deps.newId();
-    damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+    damageField = { groups: result.damage.groups, bonus: result.damage.bonus, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
     proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
   }
   // O dano em quem acerta o monstro corpo a corpo (Corrosive Form; nota 0094).
   const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, part.attackKind, { entryId, visibility: 'public' }) : { ops: [], reminders: [] };
   proposals.push(...contact.ops);
+  // Holy Aura (nota 0142): quem acertou corpo a corpo salva contra Cego.
+  const retaliation = result.hit ? hitRetaliation(ctx, playerId, target, attackerToken, part.attackKind, 'public') : [];
+  const retaliationReminders = result.hit ? retaliationNotes(ctx, target, attackerToken, part.attackKind) : [];
   const entry = ctx.appendChat({
     kind: 'attack_roll',
     id: entryId,
@@ -959,15 +1002,16 @@ function spellAttack(
       ...around.miss.map((m) => `Erra sozinho: ${m}`),
       ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []),
       ...(mirror?.notes ?? []),
+      ...(result.damage ? penaltyNotes : []),
       ...conditionNotes,
     ].slice(0, 50),
-    reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders].slice(0, 50),
+    reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders, ...retaliationReminders].slice(0, 50),
     hit: result.hit,
     ...(damageField ? { damage: damageField } : {}),
     spellOf,
     ...(reroll ? { rerollOf: reroll.of.id } : {}),
   });
-  return { entry, proposals: [...proposals, ...(mirror?.ops ?? [])], imposed };
+  return { entry, proposals: [...proposals, ...(mirror?.ops ?? [])], imposed: [...imposed, ...retaliation] };
 }
 
 /** Ataques de magia, um por alvo (pode repetir: dois raios no mesmo alvo), cada um com o próprio d20 e o próprio dano. */

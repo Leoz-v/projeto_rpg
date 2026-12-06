@@ -1,5 +1,6 @@
 import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
 import { mirrorImage } from './spell-defenses';
+import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
@@ -9,6 +10,9 @@ import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeCon
 import { proposalOp } from './proposals';
 import { changeSpellSlot } from './spell-slots';
 import { worthProposing } from './monster-damage';
+
+/** A origem das condições de um item: mágica, usada por um personagem (nota 0142). */
+const ITEM_ORIGIN = { creatureType: 'humanoid', magical: true } as const;
 
 /**
  * Usar um item consumível (nota 0074). Funções do executor da sessão
@@ -262,7 +266,8 @@ export function applyItemFailure(
   fromSave: string,
 ): PatchOp[] {
   const ledger = new ConditionLedger(ctx);
-  const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}), fromSave };
+  // A condição de um item mágico, posta por um personagem (Freedom of Movement, Protection from Evil and Good; nota 0142).
+  const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}), fromSave, origin: ITEM_ORIGIN };
   return failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, item.conditions, timing, item.label).ops);
 }
 
@@ -310,11 +315,13 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     const defender = withDefenseAgainst(ctx, target, targetOf(ctx, target), part.range, part.spell !== true);
     const d20 = spellAttackD20(sheet, { ability: 'int', saveDc: 8, attack: { total: bonus, parts: [{ label: using.name, value: bonus }] } });
     const damage = part.perCharge ? part.damage.map((d) => ({ ...d, dice: multiplyDice(d.dice, using.charges) })) : part.damage;
+    // Ray of Enfeeblement (nota 0142): −1d8 no dano de quem usa.
+    const penaltyNotes: string[] = [];
     let result = resolveAttack(
       {
         d20: d20.input,
         targetAc: defender.ac,
-        rollDamage: (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }),
+        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyNotes),
         defenses: defender.defenses,
         noCritical: defender.critImmune,
       },
@@ -328,10 +335,10 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     let damageField: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
     if (result.hit && result.damage && result.damage.groups.length > 0) {
       const proposalId = ctx.deps.newId();
-      damageField = { groups: result.damage.groups, bonus: 0, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
+      damageField = { groups: result.damage.groups, bonus: result.damage.bonus, total: result.damage.applied.total, defenses: damageNotes(result.damage.applied), proposalId };
       proposals.push(proposalOp(proposalId, entryId, target, result.damage.applied));
     }
-    const imposed = result.hit && part.onHitConditions.length > 0 ? imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, {}, using.name) : { ops: [], notes: [] };
+    const imposed = result.hit && part.onHitConditions.length > 0 ? imposeConditions(ctx, playerId, ledger, target, part.onHitConditions, { origin: ITEM_ORIGIN }, using.name) : { ops: [], notes: [] };
     ops.push(
       ctx.appendChat({
         kind: 'attack_roll',
@@ -354,7 +361,7 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
         fumble: result.roll.fumble,
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
-        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
+        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...(damageField ? penaltyNotes : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
         reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
         hit: result.hit,
         ...(damageField ? { damage: damageField } : {}),

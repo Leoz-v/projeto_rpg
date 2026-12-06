@@ -144,12 +144,6 @@ SPELL_PARTIAL = {
     "spell:enlarge_reduce#size_and_damage": ("gm", "O tamanho do token e o -1d4 no dano do Reduzir: o mestre ajusta. O +1d4 só entra na ficha de personagens."),
     "spell:bestow_curse#spell_damage_and_slots": ("gm", "Dano extra nas magias sem ataque, e a duração sem Concentração com espaço de 5º círculo ou mais: o mestre acompanha."),
     "spell:hex#duration": ("gm", "A Concentração dura mais em círculos maiores: a mesa controla o tempo."),
-    "spell:hunters_mark#perception": ("gm", "Vantagem em Percepção e Sobrevivência para achar o alvo: declarada na rolagem."),
-    "spell:faerie_fire#invisible": ("gm", "O alvo não se beneficia de Invisível: o mestre tira a condição ou ajusta a rolagem."),
-    "spell:holy_aura#blinded": ("gm", "Um Corruptor ou Morto-vivo que acerta o alvo corpo a corpo salva contra Cego: o mestre conduz."),
-    "spell:protection_from_evil_and_good#conditions": ("gm", "Não pode ser possuído nem Enfeitiçado ou Amedrontado por esses tipos: o mestre confere a origem."),
-    "spell:ray_of_enfeeblement#damage_and_attacks": ("gm", "Ataques com Força têm Desvantagem, -1d8 no dano, e Desvantagem no próximo ataque no sucesso: o mestre ajusta."),
-    "spell:freedom_of_movement#restraints": ("gm", "Magias e efeitos mágicos não reduzem o Deslocamento nem impõem Paralisado ou Impedido: o mestre confere a origem."),
     "spell:greater_restoration#ability_scores": ("gm", "Desfazer a redução de um valor de atributo: o Host não guarda essas reduções (o mestre ajusta)."),
     "spell:remove_curse#cursed_item": ("gm", "Quebrar a sintonização com um item amaldiçoado, que continua amaldiçoado: o mestre tira a sintonização no inventário."),
     "spell:sanctuary#ends": ("gm", "O fim quando a criatura protegida causa dano sem atacar nem conjurar (uma armadilha, um empurrão): o mestre tira o efeito."),
@@ -157,6 +151,9 @@ SPELL_PARTIAL = {
     "spell:resurrection#long_dead": ("gm", "Reviver quem morreu há 365 dias ou mais: até o descanso longo, quem conjura não conjura e tem Desvantagem nos Testes d20 (o mestre aplica)."),
     "spell:aura_of_life#hp_max": ("gm", "Os PV máximos dos aliados na aura não diminuem: o mestre confere a origem da redução."),
     "spell:haste#lethargy": ("gm", "No fim da magia, o alvo fica Incapacitado e com Deslocamento 0 até o fim do próximo turno: o mestre aplica."),
+    "spell:ray_of_enfeeblement#other_damage": ("gm", "O -1d8 no dano fora das jogadas de ataque (magias com salvaguarda, dano direto): o mestre ajusta."),
+    "spell:protection_from_evil_and_good#possession": ("gm", "Não ser possuído, e a Vantagem na nova salvaguarda de quem já está sob o efeito de uma dessas criaturas: o mestre conduz."),
+    "spell:freedom_of_movement#movement": ("gm", "Terreno Difícil, o Deslocamento reduzido por magia e escapar de amarras não mágicas com 5 ft de movimento: o mestre conduz."),
 }
 
 
