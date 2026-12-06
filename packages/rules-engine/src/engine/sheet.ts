@@ -1216,10 +1216,12 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     allyAuras: allyAurasOf(effectsOf('ally_aura')),
     critImmunity: effectsOf('crit_immunity').length > 0,
     defenseAgainst: effectsOf('defense_against').map((e) => ({ range: e.effect.range, ac: e.effect.ac ?? 0, resistance: e.effect.resistance === true, weaponOnly: e.effect.weaponOnly === true, source: namedSource(e) })),
-    hitDieHealing: { double: effectsOf('hit_die_healing').some((e) => e.effect.double === true), maximum: effectsOf('hit_die_healing').some((e) => e.effect.maximum === true) },
+    hitDieHealing: { double: effectsOf('hit_die_healing').some((e) => e.effect.double === true), maximum: effectsOf('hit_die_healing').some((e) => e.effect.maximum === true) || effectsOf('max_healing').length > 0 },
     ...sculptOf(effectsOf('sculpt_spells').at(-1)),
     restRecovery: effectsOf('rest_recovery').map((e) => ({ rest: e.effect.rest, exhaustion: e.effect.exhaustion ?? 0, heroicInspiration: e.effect.heroicInspiration === true, source: namedSource(e) })),
     ...zeroHpWardOf(effectsOf('zero_hp_ward').at(-1)),
+    // Beacon of Hope (nota 0140): a cura recupera o máximo possível.
+    ...(effectsOf('max_healing').length > 0 ? { maxHealing: true as const } : {}),
     ...natural20DamageOf(effectsOf('natural_20_damage')),
     ...(pactEffect ? { pactWeapon: { ability: pactEffect.effect.ability, ...(pactInstance !== undefined ? { instanceId: pactInstance } : {}), source: namedSource(pactEffect) } } : {}),
     spellBoosts: effectsOf('spell_boost').map((e): SheetSpellBoost => {

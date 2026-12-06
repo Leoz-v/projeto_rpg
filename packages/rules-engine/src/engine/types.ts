@@ -402,6 +402,8 @@ export interface DerivedSheet {
   restRecovery: { rest: 'short' | 'long'; exhaustion: number; heroicInspiration: boolean; source: SourceLabel }[];
   /** Quem tem a marca deste personagem cai a 0 PV e fica com `hp` (Gift of the Protectors; nota 0112). O último vale. */
   zeroHpWard?: { name: string; mark: string; resourceId: string; hp: number; source: SourceLabel } | undefined;
+  /** Beacon of Hope (nota 0140): a cura recupera o máximo possível (os dados no máximo). */
+  maxHealing?: true | undefined;
   /** Dano extra num 20 natural que acerta: o valor do atributo (Overwhelming Strike; nota 0112). O maior vale. */
   natural20Damage?: { name: string; amount: number; source: SourceLabel } | undefined;
   /** Ao conjurar com espaço até `maxSlotLevel`, um d`die` igual ao círculo devolve o espaço (Free Casting; nota 0111). O último vale. */

@@ -110,6 +110,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     conditionsEnd: SpellConditionEndSchema.optional(),
     /** Somado à primeira rolagem de dano só (Empowered Evocation; nota 0103). */
     bonusOnce: z.int().min(1).max(30).optional(),
+    /** Quem conjura recupera metade do dano aplicado (Vampiric Touch; nota 0140). */
+    drain: z.literal('half').optional(),
   }),
   z.strictObject({
     label: LabelSchema.optional(),
@@ -133,6 +135,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     healing: z.union([DiceSchema, z.literal('full')]),
     temporary: z.literal(true).optional(),
     endConditions: SpellEffectConditionsSchema,
+    /** O total dividido entre os alvos (`amounts` no `spell.effect`; Mass Heal, nota 0140). */
+    split: z.literal(true).optional(),
   }),
   z.strictObject({
     label: LabelSchema.optional(),
@@ -151,6 +155,26 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     weapon: z.strictObject({ nonmagical: z.literal(true).optional(), itemIds: z.array(IdSchema).optional(), spellcastingAbility: z.literal(true).optional() }).optional(),
     effectsEnd: z.enum(['caster_turn_start', 'caster_turn_end']).optional(),
     endConditions: SpellEffectConditionsSchema,
+    /** PV máximos a mais, rolados por alvo, que também curam (Heroes' Feast; nota 0140). */
+    hpMax: DiceSchema.optional(),
+  }),
+  /** Restauração (nota 0140): uma das opções, pelo `option` do `spell.effect`. */
+  z.strictObject({
+    label: LabelSchema.optional(),
+    kind: z.literal('cure'),
+    count: SpellEffectCountSchema.optional(),
+    options: z
+      .array(
+        z.strictObject({
+          label: LabelSchema,
+          conditions: z.array(TableConditionSchema).min(1).max(15).optional(),
+          exhaustion: z.int().min(1).max(6).optional(),
+          curses: z.enum(['one', 'all']).optional(),
+          hpMax: z.literal(true).optional(),
+        }),
+      )
+      .min(1)
+      .max(MAX_SPELL_OPTIONS),
   }),
   /** De volta da morte (nota 0139): estabilizar quem está com 0 PV, ou reviver quem morreu. */
   z.strictObject({

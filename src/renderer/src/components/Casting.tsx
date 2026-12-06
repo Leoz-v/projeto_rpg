@@ -211,11 +211,15 @@ const typeLabel = (type: DamageType | DamageType[]): string => (typeof type === 
 function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effect']>): string {
   const targets = part.count !== undefined && !pickPerSlot(part) ? ` (até ${part.count} alvo${part.count > 1 ? 's' : ''})` : '';
   if (part.kind === 'buff') {
-    const effects = part.effects.map(describeEffect).join(' · ');
+    const effects = [...part.effects.map(describeEffect), ...(part.hpMax !== undefined ? [`+${part.hpMax} PV máximos e PV (rolados por alvo)`] : [])].join(' · ');
     const choice = part.options.length > 0 ? `à escolha: ${part.options.map((o) => o.label).join(', ')}` : '';
     const ends = part.endConditions.length > 0 ? ` · termina ${part.endConditions.map((c) => CONDITION_LABEL[c]).join(', ')}` : '';
     const end = part.effectsEnd ? ` (${END_LABEL[part.effectsEnd]})` : '';
     return `${[effects, choice].filter((t) => t !== '').join(' · ')}${end}${targets}${ends}`;
+  }
+  if (part.kind === 'cure') {
+    // Restauração (nota 0140): uma das opções.
+    return `acaba com ${part.options.length > 1 ? 'uma: ' : ''}${part.options.map((o) => o.label).join(', ')}${targets}`;
   }
   if (part.kind === 'revive') {
     // De volta da morte (nota 0139).
@@ -229,7 +233,7 @@ function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effec
   if (part.kind === 'heal') {
     const amount = part.healing === 'full' ? 'todos os PV' : part.healing;
     const ends = part.endConditions.length > 0 ? ` · termina ${part.endConditions.map((c) => CONDITION_LABEL[c]).join(', ')}` : '';
-    return `${part.temporary ? 'PV temporários' : 'cura'} ${amount}${targets}${ends}`;
+    return `${part.temporary ? 'PV temporários' : 'cura'} ${amount}${part.split ? ' divididos entre os alvos' : ''}${targets}${ends}`;
   }
   const conditions = part.kind === 'attack' ? part.onHitConditions : part.kind === 'save' ? part.onFailConditions : part.kind === 'condition' ? part.conditions : [];
   const end = 'conditionsEnd' in part && part.conditionsEnd ? ` (${END_LABEL[part.conditionsEnd]})` : '';
@@ -239,7 +243,7 @@ function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effec
   const count = pickPerSlot(part) && part.count > 1 ? `${part.count}× ` : '';
   let how: string;
   if (part.kind === 'attack') {
-    how = `${count}ataque ${part.attackKind === 'melee' ? 'corpo a corpo' : 'à distância'} ${signed(effect.attackBonus)}${part.onMiss ? ' (metade no erro)' : ''}`;
+    how = `${count}ataque ${part.attackKind === 'melee' ? 'corpo a corpo' : 'à distância'} ${signed(effect.attackBonus)}${part.onMiss ? ' (metade no erro)' : ''}${part.drain ? ' · quem conjura recupera metade do dano' : ''}`;
   } else if (part.kind === 'save') {
     const success = part.damage.length === 0 ? '' : part.onSuccess === 'half' ? ' (metade no sucesso)' : ' (nada no sucesso)';
     how = `salvaguarda de ${ABILITY_LABEL[part.ability].long} CD ${effect.saveDc}${success}${targets}`;
@@ -289,7 +293,11 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const [selected, setSelected] = useState<string[]>([]);
   const choices = 'damage' in part ? part.damage.flatMap((d) => (typeof d.type === 'string' ? [] : d.type)) : [];
   const conditionChoices = part.kind === 'save' && part.conditionChoice ? part.onFailConditions.filter((c): c is TableCondition => c !== 'exhaustion') : [];
-  const options = part.kind === 'buff' || part.kind === 'save' ? part.options : [];
+  // A restauração (nota 0140) com mais de uma opção também pede a escolha; com uma só, o Host usa ela.
+  const options: readonly { label: string }[] = part.kind === 'buff' || part.kind === 'save' ? part.options : part.kind === 'cure' && part.options.length > 1 ? part.options : [];
+  // Mass Heal (nota 0140): os PV de cada alvo escolhido.
+  const split = part.kind === 'heal' && part.split === true;
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
   const needsWeapon = part.kind === 'buff' && part.weapon !== undefined;
   const [weaponId, setWeaponId] = useState('');
   const [option, setOption] = useState('');
@@ -323,12 +331,15 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   const chosen = pickPerSlot(part) ? picks.filter((p) => p !== '') : selected;
   const limit = !pickPerSlot(part) ? part.count : undefined;
   const weaponOwner = targets.find((t) => t.id === selected[0])?.characterId ?? null;
+  const splitPool = part.kind === 'heal' && part.split === true ? Number(part.healing) : 0;
+  const splitTotal = chosen.reduce((sum, id) => sum + Number(amounts[id] ?? 0), 0);
   const ready =
     chosen.length > 0 &&
     (limit === undefined || chosen.length <= limit) &&
     (choices.length === 0 || damageType !== '') &&
     (conditionChoices.length === 0 || condition !== '') &&
     (options.length === 0 || option !== '') &&
+    (!split || (chosen.every((id) => /^\d+$/.test(amounts[id] ?? '')) && splitTotal <= splitPool)) &&
     (!needsWeapon || weaponId !== '');
   const send = (): void => {
     setBusy(true);
@@ -341,6 +352,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
         ...(damageType !== '' ? { damageType } : {}),
         ...(condition !== '' ? { condition } : {}),
         ...(option !== '' ? { option: Number(option) } : {}),
+        ...(split ? { amounts: chosen.map((id) => Number(amounts[id] ?? 0)) } : {}),
         ...(needsWeapon ? { weaponId } : {}),
         ...((part.kind === 'attack' || part.kind === 'save') && mode !== 'normal' ? { [mode]: true } : {}),
         ...(template ? { templateId: template.id } : {}),
@@ -353,7 +365,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
       setError(refused);
     });
   };
-  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver' }[part.kind];
+  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', cure: 'Restaurar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver' }[part.kind];
   return (
     <div className="spell-part-form">
       {area && (
@@ -443,6 +455,27 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
           {verb}
         </button>
       </div>
+      {split && chosen.length > 0 && (
+        <div className="row">
+          {chosen.map((id) => (
+            <label key={id}>
+              {targets.find((t) => t.id === id)?.name ?? 'Alvo'}{' '}
+              <input
+                type="number"
+                min={0}
+                max={splitPool}
+                value={amounts[id] ?? ''}
+                onChange={(e) => {
+                  setAmounts({ ...amounts, [id]: e.target.value });
+                }}
+              />
+            </label>
+          ))}
+          <span className={splitTotal > splitPool ? 'error' : 'hint'}>
+            {splitTotal}/{splitPool} PV
+          </span>
+        </div>
+      )}
       {(withCareful || withHeightened || sculptName !== undefined) && chosen.length > 0 && (
         <div className="row">
           {sculptName !== undefined && (

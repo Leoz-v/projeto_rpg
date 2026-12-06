@@ -757,3 +757,18 @@ export function endAllAfflictions(ctx: SessionContext, playerId: string, ledger:
     return affliction ? endOn(ctx, playerId, ledger, token, affliction, why) : [];
   });
 }
+
+/**
+ * Acaba com as maldições do personagem do token (nota 0140): `all` (Remove
+ * Curse) ou `one`, a primeira delas (Greater Restoration). Os contágios ficam.
+ */
+export function endCurses(ctx: SessionContext, playerId: string, ledger: ConditionLedger, token: Token, which: 'one' | 'all', why: string): { ops: PatchOp[]; ended: number; left: number } {
+  const holder = ledger.holder(token);
+  if (!holder?.character) return { ops: [], ended: 0, left: 0 };
+  const curses = (holder.state.afflictions ?? []).flatMap((a) => {
+    const affliction = findAffliction(a.id);
+    return affliction?.kind === 'curse' ? [affliction] : [];
+  });
+  const chosen = which === 'all' ? curses : curses.slice(0, 1);
+  return { ops: chosen.flatMap((affliction) => endOn(ctx, playerId, ledger, token, affliction, why)), ended: chosen.length, left: curses.length - chosen.length };
+}

@@ -234,7 +234,9 @@ RESOLUTION = {
     "Spiritual Weapon": ([atk("melee", dmg("1d8", "force", "1d8", mod=True))],
                          ["make one melee spell attack", "Force damage equal to 1d8 plus your spellcasting ability modifier"], None),
     "Starry Wisp": ([atk("ranged", dmg("1d8", "radiant"))], ["Make a ranged spell attack"], "damage"),
-    "Vampiric Touch": ([atk("melee", dmg("3d6", "necrotic", "1d6"))], ["Make a melee spell attack"], None),
+    # Quem conjura recupera metade do dano causado (nota 0140).
+    "Vampiric Touch": ([{**atk("melee", dmg("3d6", "necrotic", "1d6")), "drain": "half"}],
+                       ["Make a melee spell attack", "you regain Hit Points equal to half the amount of Necrotic damage dealt"], None),
 
     # --- Salvaguardas -------------------------------------------------------------------------------------------
     "Acid Splash": ([sv("dex", dmg("1d6", "acid"), success="none")], ["must succeed on a Dexterity saving throw or take 1d6 Acid damage"], "damage"),
@@ -409,6 +411,22 @@ RESOLUTION = {
     "True Resurrection": ([revive("revive", hp="full", within="200 anos", ends=["poisoned"], afflictions=True, count=(1,))],
                           ["dead for no longer than 200 years", "The creature is revived with all its Hit Points", "neutralizes any poison, cures all magical contagions, and lifts any curses"],
                           None),
+    # Cura e restauração (nota 0140).
+    "Mass Heal": ([{**heal("700", ends=["blinded", "deafened", "poisoned"]), "split": True}],
+                  ["You restore up to 700 Hit Points, divided as you choose among any number of creatures",
+                   "also have the Blinded, Deafened, and Poisoned conditions removed from them"], None),
+    "Lesser Restoration": ([{"kind": "cure", "count": {"base": 1}, "options": [
+        {"label": "Cego", "conditions": ["blinded"]}, {"label": "Surdo", "conditions": ["deafened"]},
+        {"label": "Paralisado", "conditions": ["paralyzed"]}, {"label": "Envenenado", "conditions": ["poisoned"]}]}],
+        ["end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned"], None),
+    "Greater Restoration": ([{"kind": "cure", "count": {"base": 1}, "options": [
+        {"label": "1 nível de Exaustão", "exhaustion": 1}, {"label": "Enfeitiçado", "conditions": ["charmed"]},
+        {"label": "Petrificado", "conditions": ["petrified"]}, {"label": "Uma maldição", "curses": "one"},
+        {"label": "Redução dos PV máximos", "hpMax": True}]}],
+        ["1 Exhaustion level", "The Charmed or Petrified condition", "A curse, including the target's Attunement to a cursed magic item",
+         "Any reduction to the target's Hit Point maximum"], None),
+    "Remove Curse": ([{"kind": "cure", "count": {"base": 1}, "options": [{"label": "Todas as maldições", "curses": "all"}]}],
+                     ["all curses affecting one creature or object end"], None),
     "Power Word Heal": ([heal("full", ends=["charmed", "frightened", "paralyzed", "poisoned", "stunned"])],
                         ["The target regains all its Hit Points", "If the creature has the Charmed, Frightened, Paralyzed, Poisoned, or Stunned condition, the condition ends"],
                         None),
@@ -471,8 +489,8 @@ RESOLUTION = {
     "Aid": ([buff(fb("hp_max", 5), upcast=[fb("hp_max", 5)], count=(3,))],
             ["Choose up to three creatures", "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration",
              "Each target's Hit Points increase by 5 for each spell slot level above 2"], None),
-    "Beacon of Hope": ([buff(adv("save.wis"), adv("death_save"))],
-                       ["each target has Advantage on Wisdom saving throws and Death Saving Throws"], None),
+    "Beacon of Hope": ([buff(adv("save.wis"), adv("death_save"), {"type": "max_healing"})],
+                       ["each target has Advantage on Wisdom saving throws and Death Saving Throws", "regains the maximum number of Hit Points possible from any healing"], None),
     "Bestow Curse": ([sv("wis", success="none", count=(1,), options=[
         *[(ABILITY_PT[a], [dis(f"check.{a}"), dis(f"save.{a}")]) for a in ABILITY_PT],
         ("Ataques contra quem conjurou", [remind("Bestow Curse: Desvantagem nos ataques contra quem conjurou.")]),
@@ -574,7 +592,7 @@ RESOLUTION = {
     # De volta da morte (nota 0139).
     "Death Ward": ([buff({"type": "death_ward", "hp": 1}, count=(1,))],
                    ["The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends"], None),
-    "Heroes' Feast": ([buff(res("poison"), immune("frightened"), immune("poisoned"), count=(12,))],
+    "Heroes' Feast": ([{**buff(res("poison"), immune("frightened"), immune("poisoned"), count=(12,)), "hpMax": "2d10"}],
                       ["Up to twelve creatures can partake of the feast",
                        "The creature has Resistance to Poison damage, and it has Immunity to the Frightened and Poisoned conditions"], None),
     "Freedom of Movement": ([buff({"type": "grant_speed", "speed": "swim", "value": "walk"}, count=(1,))],

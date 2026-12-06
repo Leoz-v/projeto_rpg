@@ -1,4 +1,5 @@
 import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
+import { drainOnDamage } from './restoration';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -924,8 +925,10 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   ];
   // O riso da Cackle Fever (nota 0133): o dano que não seja Psíquico pede a salvaguarda.
   const laughing = token.characterId !== null && amount > 0 ? [() => (ctx.current.tokens[token.id] ? laughterOnDamage(ctx, playerId, ctx.token(token.id), proposal.parts.map((p) => ({ type: p.type, amount: p.amount }))) : [])] : [];
-  if (turnDamage.length === 0 && laughing.length === 0) return applied;
-  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : [])]);
+  // Vampiric Touch (nota 0140): quem conjurou recupera metade do dano aplicado.
+  const drain = amount > 0 ? [() => drainOnDamage(ctx, playerId, proposal.entryId, amount)] : [];
+  if (turnDamage.length === 0 && laughing.length === 0 && drain.length === 0) return applied;
+  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : []), ...drain]);
 }
 
 /**

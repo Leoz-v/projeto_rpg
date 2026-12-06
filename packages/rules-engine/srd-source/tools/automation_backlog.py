@@ -127,9 +127,6 @@ SPELL_REASONS = {
 SPELL_REASON_OVERRIDE = {
     "true_strike": "Um ataque de arma com o atributo de conjuração e dano extra Radiante: o jogador ataca com a arma e o mestre ajusta.",
     "sanctuary": "Salvaguarda de quem ataca o alvo protegido, decidida na hora da escolha do alvo: o mestre conduz.",
-    "mass_heal": "700 PV divididos à escolha de quem conjura entre os alvos: o mestre aplica a cura de cada um no painel de PV.",
-    "lesser_restoration": "Quem conjura escolhe a condição que termina: o mestre (ou o dono do token) a remove.",
-    "greater_restoration": "Um entre vários efeitos (Exaustão, condição, maldição, redução de atributo ou de PV máximos): o mestre aplica.",
     "eyebite": "Três efeitos à escolha e um alvo novo a cada turno: o mestre conduz.",
     "power_word_stun": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere.",
     "sleep": "Duas salvaguardas em sequência (Incapacitado até o fim do turno do alvo, depois Inconsciente): o mestre conduz.",
@@ -154,14 +151,13 @@ SPELL_PARTIAL = {
     "spell:holy_aura#blinded": ("gm", "Um Corruptor ou Morto-vivo que acerta o alvo corpo a corpo salva contra Cego: o mestre conduz."),
     "spell:protection_from_evil_and_good#conditions": ("gm", "Não pode ser possuído nem Enfeitiçado ou Amedrontado por esses tipos: o mestre confere a origem."),
     "spell:ray_of_enfeeblement#damage_and_attacks": ("gm", "Ataques com Força têm Desvantagem, -1d8 no dano, e Desvantagem no próximo ataque no sucesso: o mestre ajusta."),
-    "spell:beacon_of_hope#max_healing": ("gm", "A cura recupera o máximo possível: o mestre ajusta o valor da cura."),
-    "spell:heroes_feast#hp_max": ("gm", "PV máximos +2d10 (rolados uma vez, por 24 horas): o mestre rola e aplica como ajuste."),
     "spell:freedom_of_movement#restraints": ("gm", "Magias e efeitos mágicos não reduzem o Deslocamento nem impõem Paralisado ou Impedido: o mestre confere a origem."),
+    "spell:greater_restoration#ability_scores": ("gm", "Desfazer a redução de um valor de atributo: o Host não guarda essas reduções (o mestre ajusta)."),
+    "spell:remove_curse#cursed_item": ("gm", "Quebrar a sintonização com um item amaldiçoado, que continua amaldiçoado: o mestre tira a sintonização no inventário."),
     "spell:death_ward#instant_death": ("gm", "Anular um efeito que mataria na hora sem causar dano: o mestre confere e tira o efeito da magia."),
     "spell:resurrection#long_dead": ("gm", "Reviver quem morreu há 365 dias ou mais: até o descanso longo, quem conjura não conjura e tem Desvantagem nos Testes d20 (o mestre aplica)."),
     "spell:aura_of_life#hp_max": ("gm", "Os PV máximos dos aliados na aura não diminuem: o mestre confere a origem da redução."),
     "spell:haste#lethargy": ("gm", "No fim da magia, o alvo fica Incapacitado e com Deslocamento 0 até o fim do próximo turno: o mestre aplica."),
-    "spell:vampiric_touch#healing": ("gm", "Quem conjura recupera metade do dano Necrotic causado: o mestre aplica a cura depois do dano."),
 }
 
 

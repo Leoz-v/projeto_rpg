@@ -1225,10 +1225,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:beacon_of_hope#max_healing": {
-      "category": "gm",
-      "reason": "A cura recupera o máximo possível: o mestre ajusta o valor da cura."
-    },
     "spell:bestow_curse#spell_damage_and_slots": {
       "category": "gm",
       "reason": "Dano extra nas magias sem ataque, e a duração sem Concentração com espaço de 5º círculo ou mais: o mestre acompanha."
@@ -1461,9 +1457,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:greater_restoration": {
+    "spell:greater_restoration#ability_scores": {
       "category": "gm",
-      "reason": "Um entre vários efeitos (Exaustão, condição, maldição, redução de atributo ou de PV máximos): o mestre aplica."
+      "reason": "Desfazer a redução de um valor de atributo: o Host não guarda essas reduções (o mestre ajusta)."
     },
     "spell:guardian_of_faith": {
       "category": "gm",
@@ -1488,10 +1484,6 @@
     "spell:haste#lethargy": {
       "category": "gm",
       "reason": "No fim da magia, o alvo fica Incapacitado e com Deslocamento 0 até o fim do próximo turno: o mestre aplica."
-    },
-    "spell:heroes_feast#hp_max": {
-      "category": "gm",
-      "reason": "PV máximos +2d10 (rolados uma vez, por 24 horas): o mestre rola e aplica como ajuste."
     },
     "spell:hex#duration": {
       "category": "gm",
@@ -1532,10 +1524,6 @@
     "spell:legend_lore": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:lesser_restoration": {
-      "category": "gm",
-      "reason": "Quem conjura escolhe a condição que termina: o mestre (ou o dono do token) a remove."
     },
     "spell:levitate": {
       "category": "gm",
@@ -1580,10 +1568,6 @@
     "spell:major_image": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:mass_heal": {
-      "category": "gm",
-      "reason": "700 PV divididos à escolha de quem conjura entre os alvos: o mestre aplica a cura de cada um no painel de PV."
     },
     "spell:maze": {
       "category": "gm",
@@ -1697,9 +1681,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:remove_curse": {
+    "spell:remove_curse#cursed_item": {
       "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
+      "reason": "Quebrar a sintonização com um item amaldiçoado, que continua amaldiçoado: o mestre tira a sintonização no inventário."
     },
     "spell:resilient_sphere": {
       "category": "gm",
@@ -1840,10 +1824,6 @@
     "spell:unseen_servant": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:vampiric_touch#healing": {
-      "category": "gm",
-      "reason": "Quem conjura recupera metade do dano Necrotic causado: o mestre aplica a cura depois do dano."
     },
     "spell:wall_of_force": {
       "category": "gm",

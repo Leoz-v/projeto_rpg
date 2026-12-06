@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDice, addFlat, cantripTier, multiplyDice, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
-import { SpellRevivePartSchema } from '../../src/schemas';
+import { SpellCureOptionSchema, SpellRevivePartSchema } from '../../src/schemas';
 import type { ResolvedSpellPart } from '../../src/engine/spells';
 
 const damageOf = (part: ResolvedSpellPart | undefined) => (part && 'damage' in part ? part.damage : []);
@@ -210,8 +210,20 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff and revive spells (168 of 339)', () => {
-    expect(structured).toHaveLength(168);
+  it('covers the damage, healing, condition, buff, revive and cure spells (172 of 339)', () => {
+    expect(structured).toHaveLength(172);
+  });
+
+  it('heals and restores (note 0140)', () => {
+    const part = (id: string) => srd.spells.find((s) => s.id === id)?.resolution[0];
+    expect(part('beacon_of_hope')).toMatchObject({ kind: 'buff', effects: [{ type: 'advantage' }, { type: 'advantage' }, { type: 'max_healing' }] });
+    expect(part('vampiric_touch')).toMatchObject({ kind: 'attack', drain: 'half' });
+    expect(part('heroes_feast')).toMatchObject({ kind: 'buff', hpMax: '2d10' });
+    expect(part('mass_heal')).toMatchObject({ kind: 'heal', healing: { dice: '700' }, split: true, endConditions: ['blinded', 'deafened', 'poisoned'] });
+    expect(part('lesser_restoration')).toMatchObject({ kind: 'cure', options: [{ conditions: ['blinded'] }, { conditions: ['deafened'] }, { conditions: ['paralyzed'] }, { conditions: ['poisoned'] }] });
+    expect(part('greater_restoration')).toMatchObject({ kind: 'cure', options: [{ exhaustion: 1 }, { conditions: ['charmed'] }, { conditions: ['petrified'] }, { curses: 'one' }, { hpMax: true }] });
+    expect(part('remove_curse')).toMatchObject({ kind: 'cure', options: [{ curses: 'all' }] });
+    expect(SpellCureOptionSchema.safeParse({ label: 'Duas', exhaustion: 1, hpMax: true }).success).toBe(false);
   });
 
   it('brings creatures back from death (note 0139)', () => {
