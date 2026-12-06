@@ -223,6 +223,8 @@ function turnTriggers(ctx: SessionContext, playerId: string, state: SessionState
     // Heroic Rally: Sangrando e com pelo menos 1 PV (com 0 PV, a criatura está morrendo).
     if (current.deathSaves.dead) continue;
     if (trigger.bloodiedOnly && (currentHitPoints(max, current.hp) < 1 || !isBloodied(max, current.hp))) continue;
+    // Aura of Life (nota 0139): só quem começa o turno com 0 PV.
+    if (trigger.atZero && currentHitPoints(max, current.hp) > 0) continue;
     const healed = changeCharacterHp(ctx, playerId, current, sheet, { kind: 'healing', amount: trigger.amount });
     if (healed.result.hpChange <= 0) continue;
     current = healed.after;
@@ -238,15 +240,18 @@ function turnTriggers(ctx: SessionContext, playerId: string, state: SessionState
 
 /**
  * Início do turno do token: primeiro a Salvaguarda contra a Morte (se o
- * personagem ligado está morrendo), depois os lembretes e a cura do turno,
- * com o estado depois da rolagem.
+ * personagem ligado está morrendo e não tem a cura de quem está com 0 PV,
+ * a Aura of Life), depois os lembretes e a cura do turno, com o estado
+ * depois da rolagem.
  */
 export function turnStart(ctx: SessionContext, playerId: string, state: SessionState, tokenId: string): PatchOp[] {
   const token = state.tokens[tokenId];
   const character = token && token.characterId !== null ? state.characters[token.characterId] : undefined;
   const sheet = character ? ctx.deps.characterSheet(character) : undefined;
   const dying = character !== undefined && sheet !== undefined && isDying(currentHitPoints(sheet.hpMax.total, character.hp), character.deathSaves);
-  const save = dying ? rollDeathSave(ctx, playerId, state, character.id) : [];
+  // Aura of Life (nota 0139): quem começa o turno com 0 PV na aura recupera 1 PV antes da salvaguarda, e não a rola.
+  const auraOfLife = sheet?.triggers.some((t) => t.kind === 'heal' && t.atZero === true) === true;
+  const save = dying && !auraOfLife ? rollDeathSave(ctx, playerId, state, character.id) : [];
   // Recargas do monstro (nota 0064).
   const recharge = rechargeMonster(ctx, playerId, state, tokenId);
   // Os usos que voltam no início do turno (Peerless Aim; nota 0105).

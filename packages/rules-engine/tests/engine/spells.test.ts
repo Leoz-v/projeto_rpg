@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDice, addFlat, cantripTier, multiplyDice, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
+import { SpellRevivePartSchema } from '../../src/schemas';
 import type { ResolvedSpellPart } from '../../src/engine/spells';
 
 const damageOf = (part: ResolvedSpellPart | undefined) => (part && 'damage' in part ? part.damage : []);
@@ -209,8 +210,21 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition and buff spells (162 of 339)', () => {
-    expect(structured).toHaveLength(162);
+  it('covers the damage, healing, condition, buff and revive spells (168 of 339)', () => {
+    expect(structured).toHaveLength(168);
+  });
+
+  it('brings creatures back from death (note 0139)', () => {
+    const part = (id: string) => srd.spells.find((s) => s.id === id)?.resolution[0];
+    expect(part('spare_the_dying')).toMatchObject({ kind: 'revive', mode: 'stabilize' });
+    expect(part('revivify')).toMatchObject({ kind: 'revive', mode: 'revive', hp: 1, diedWithin: '1 minuto' });
+    expect(part('raise_dead')).toMatchObject({ hp: 1, penalty: 4, endConditions: ['poisoned'] });
+    expect(part('resurrection')).toMatchObject({ hp: 'full', penalty: 4 });
+    expect(part('true_resurrection')).toMatchObject({ hp: 'full', endAfflictions: true });
+    expect(part('death_ward')).toMatchObject({ kind: 'buff', effects: [{ type: 'death_ward', hp: 1 }] });
+    expect(part('aura_of_life')).toMatchObject({ kind: 'buff', effects: [{ type: 'resistance' }, { type: 'turn_start_heal', value: 1, atZero: true }] });
+    expect(SpellRevivePartSchema.safeParse({ kind: 'revive', mode: 'stabilize', hp: 1 }).success).toBe(false);
+    expect(SpellRevivePartSchema.safeParse({ kind: 'revive', mode: 'revive' }).success).toBe(false);
   });
 
   it('every damaging cantrip upgrades with the character level', () => {

@@ -152,6 +152,18 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     effectsEnd: z.enum(['caster_turn_start', 'caster_turn_end']).optional(),
     endConditions: SpellEffectConditionsSchema,
   }),
+  /** De volta da morte (nota 0139): estabilizar quem está com 0 PV, ou reviver quem morreu. */
+  z.strictObject({
+    label: LabelSchema.optional(),
+    kind: z.literal('revive'),
+    count: SpellEffectCountSchema.optional(),
+    mode: z.enum(['stabilize', 'revive']),
+    hp: z.union([z.int().min(1).max(MAX_HIT_POINTS), z.literal('full')]).optional(),
+    diedWithin: LabelSchema.optional(),
+    penalty: z.int().min(1).max(10).optional(),
+    endConditions: SpellEffectConditionsSchema,
+    endAfflictions: z.literal(true).optional(),
+  }),
 ]);
 export type SpellEffectPart = z.infer<typeof SpellEffectPartSchema>;
 /** Parte de magia usada por uma entrada (`spell.effect`): o `spell_cast` e o índice da parte. */
@@ -501,7 +513,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     effectName: LabelSchema,
     /** `duration`: o turno chegou; `replaced`: quem conjurou usou a magia de novo. */
     /** `broken`: uma condição, a armadura ou a morte encerrou o estado (nota 0078). */
-    reason: z.enum(['concentration', 'removed', 'duration', 'replaced', 'broken']),
+    /** `triggered`: o efeito valeu e acabou (Death Ward; nota 0139). */
+    reason: z.enum(['concentration', 'removed', 'duration', 'replaced', 'broken', 'triggered']),
   }),
   /** Iniciativa rolada pelo Host (`combat.start`, `combat.add`): o resultado de cada token. */
   z.strictObject({

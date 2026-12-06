@@ -39,6 +39,7 @@ function supported(effect: Effect): boolean {
     case 'minimum_ac':
     case 'attacks_against':
     case 'reminder':
+    case 'death_ward': // O Host aplica no dano do token (Death Ward; nota 0139).
       return true;
     case 'target_damage':
       // A marca no alvo vale para quem conjurou; a distância dele não é do bloco.

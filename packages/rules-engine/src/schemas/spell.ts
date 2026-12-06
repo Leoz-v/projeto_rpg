@@ -144,6 +144,31 @@ export const SpellBuffPartSchema = z.strictObject({
   endConditions: z.array(ConditionSchema).default([]),
 });
 
+/**
+ * De volta da morte (nota 0139): `stabilize`, a criatura com 0 PV e viva fica
+ * Estável (Spare the Dying); `revive`, a criatura morta volta com `hp` PV
+ * (`full`: todos). `diedWithin`: o prazo da morte, nota para a mesa ("1
+ * minuto"). `penalty`: o -N nos Testes d20 que cai 1 a cada descanso longo
+ * (Raise Dead). `endConditions`: as condições que acabam (os venenos);
+ * `endAfflictions`: acaba com as maldições e os contágios (True Resurrection).
+ */
+export const SpellRevivePartSchema = z
+  .strictObject({
+    ...partLabel,
+    ...partCount,
+    kind: z.literal('revive'),
+    mode: z.enum(['stabilize', 'revive']),
+    hp: z.union([z.int().min(1), z.literal('full')]).optional(),
+    diedWithin: TextSchema.optional(),
+    penalty: z.int().min(1).max(10).optional(),
+    endConditions: z.array(ConditionSchema).default([]),
+    endAfflictions: z.literal(true).optional(),
+  })
+  .refine((p) => (p.mode === 'revive') === (p.hp !== undefined), { message: 'hp só (e sempre) no revive' })
+  .refine((p) => p.mode === 'revive' || (p.penalty === undefined && p.diedWithin === undefined && p.endAfflictions === undefined && p.endConditions.length === 0), {
+    message: 'estabilizar não tem prazo, penalidade nem condições',
+  });
+
 export const SpellPartSchema = z.discriminatedUnion('kind', [
   SpellAttackPartSchema,
   SpellSavePartSchema,
@@ -151,6 +176,7 @@ export const SpellPartSchema = z.discriminatedUnion('kind', [
   SpellHealPartSchema,
   SpellConditionPartSchema,
   SpellBuffPartSchema,
+  SpellRevivePartSchema,
 ]);
 export type SpellPart = z.infer<typeof SpellPartSchema>;
 

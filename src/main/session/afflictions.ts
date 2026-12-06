@@ -747,3 +747,13 @@ export function possessionSeizes(ctx: SessionContext, playerId: string, before: 
   }
   return ops;
 }
+
+/** Acaba com todas as maldições e os contágios do personagem do token (True Resurrection; nota 0139). */
+export function endAllAfflictions(ctx: SessionContext, playerId: string, ledger: ConditionLedger, token: Token, why: string): PatchOp[] {
+  const holder = ledger.holder(token);
+  if (!holder?.character) return [];
+  return (holder.state.afflictions ?? []).flatMap((a) => {
+    const affliction = findAffliction(a.id);
+    return affliction ? endOn(ctx, playerId, ledger, token, affliction, why) : [];
+  });
+}

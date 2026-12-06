@@ -363,6 +363,7 @@ Regra que muda o resultado de um Teste d20 (ataque, salvaguarda ou teste de atri
 
 - No início de cada turno da criatura em combate, o Host aplica a cura de `value` + o modificador de `ability` (se houver), no mínimo 0, e registra no chat (Heroic Rally: "regain Hit Points equal to 5 plus your Constitution modifier").
 - `bloodiedOnly: true`: só se a criatura estiver Sangrando (*Bloodied*: metade dos PV máximos ou menos) **e** com pelo menos 1 PV. Com 0 PV, nunca cura (a criatura está morrendo).
+- `atZero: true` (Aura of Life; nota 0139): só com 0 PV. O personagem que começa o turno morrendo recupera a cura no lugar da Salvaguarda contra a Morte.
 - A cura segue as regras de PV (`engine/hit-points.ts`): não passa do máximo e não mexe nos PV temporários. O mestre corrige pelos PV, se precisar.
 - O `when` é avaliado como no `reminder`.
 - Num traço de monstro (Regeneration; nota 0094), o Host cura o token no início do turno dele. Sem PV, nada; com 0 PV, só com `fromZero: true` (o Troll "morre só se começar o turno com 0 PV e não regenerar"). `suppressedBy`: se o monstro sofrer dano de um desses tipos, não cura no próximo turno dele (o Host marca o token até o fim desse turno, com um lembrete no início dele).
@@ -901,6 +902,14 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "spell_reflection", "spellIds": ["magic_missile"], "rangedSpellAttacks": true, "die": 6, "reflectOn": 6 }`: as magias `spellIds` e as partes de ataque de magia à distância (`rangedSpellAttacks`) não afetam o monstro; o Host rola um d`die` por alvo em cada uso e, com `reflectOn` ou mais, a magia vai para quem conjurou (Reflective Carapace do Tarrasque; nota 0138). `reflectOn` cabe no dado, e alguma magia precisa refletir. Só de monstro.
 
+### 3.75 `death_ward`
+
+`{ "type": "death_ward", "hp": 1 }`: a primeira vez que a criatura cairia a 0 PV (mesmo com dano massivo), fica com `hp` PV, e o ajuste ou o efeito de magia que o traz acaba (Death Ward; nota 0139). Vale na ficha do personagem e nos efeitos de um token de monstro. A morte instantânea sem dano fica com o mestre.
+
+### 3.76 `d20_penalty`
+
+`{ "type": "d20_penalty", "value": 4, "wanes": "long_rest" }`: -`value` em todos os Testes d20 (ataques, salvaguardas, testes de atributo e perícia, iniciativa e Salvaguardas contra a Morte), somado à Exaustão, sem mudar o deslocamento. Com `wanes`, o Host baixa 1 no fim de cada descanso longo, e o ajuste sai no 0 (voltar dos mortos: Raise Dead, Resurrection; nota 0139). Só na ficha de personagem.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -918,7 +927,7 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 
 ### Efeitos num monstro
 
-Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against` e `reminder`. O resto fica com o mestre, com nota.
+Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder` e `death_ward` (nota 0139). O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 

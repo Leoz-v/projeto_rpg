@@ -84,3 +84,33 @@ export function deathAfterHealing(state: DeathSaveState): DeathSaveState {
 export function zeroHpDc(save: { dc: number; step: number }, spent: number): number {
   return Math.min(30, save.dc + save.step * Math.max(0, spent));
 }
+
+// --- De volta da morte (nota 0139) ------------------------------------------
+
+/**
+ * O que impede a magia no alvo: estabilizar pede 0 PV sem morrer (Spare the
+ * Dying: "has 0 Hit Points and isn't dead"); reviver pede um morto. Um
+ * personagem a 0 PV já Estável continua valendo (sem mudança).
+ */
+export function reviveProblem(mode: 'stabilize' | 'revive', target: { currentHp: number; dead: boolean }): string | undefined {
+  if (mode === 'stabilize') {
+    if (target.dead) return 'está morto';
+    return target.currentHp === 0 ? undefined : 'não está com 0 PV';
+  }
+  return target.dead ? undefined : 'não está morto';
+}
+
+/** Estável: as salvaguardas zeram e ele para de rolá-las (SRD 5.2.1, "Stabilizing a Character"). */
+export function stabilized(state: DeathSaveState): DeathSaveState {
+  return { ...state, successes: 0, failures: 0, stable: true };
+}
+
+/** Os PV com que volta: os da magia, ou todos (`full`). */
+export function revivedHp(hp: number | 'full', max: number): number {
+  return hp === 'full' ? max : Math.min(hp, max);
+}
+
+/** A penalidade de voltar dos mortos depois de um descanso longo: 1 a menos (0: o ajuste sai). */
+export function wanedPenalty(value: number): number {
+  return Math.max(0, value - 1);
+}
