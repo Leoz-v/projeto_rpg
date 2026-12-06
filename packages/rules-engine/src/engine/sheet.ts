@@ -313,8 +313,12 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   for (const c of effectiveConditions(conditions.map((x) => x.condition))) currentConditions.add(c);
   if (exhaustion) currentConditions.add('exhaustion');
   exhaustion = Math.min(exhaustion, MAX_EXHAUSTION);
-  const exhaustionPart = (): Contribution[] =>
-    exhaustion ? [{ label: `Exaustão ${exhaustion}`, value: -EXHAUSTION_D20_PENALTY * exhaustion, source: RULE('exhaustion', 'Exaustão') }] : [];
+  // A penalidade de voltar dos mortos (nota 0139) entra em todo Teste d20, junto da Exaustão.
+  const d20Penalties = effectsOf('d20_penalty');
+  const exhaustionPart = (): Contribution[] => [
+    ...(exhaustion ? [{ label: `Exaustão ${exhaustion}`, value: -EXHAUSTION_D20_PENALTY * exhaustion, source: RULE('exhaustion', 'Exaustão') }] : []),
+    ...d20Penalties.map((e) => ({ label: e.detail ?? e.source.name, value: -e.effect.value, source: e.source })),
+  ];
 
   // --- Bônus e rolagens -----------------------------------------------------
 
@@ -964,6 +968,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
         on: 'turn_start',
         amount: Math.max(0, e.effect.value + (e.effect.ability ? mod(e.effect.ability) : 0)),
         bloodiedOnly: e.effect.bloodiedOnly,
+        ...(e.effect.atZero ? { atZero: e.effect.atZero } : {}),
         source: namedSource(e),
       }),
     ),

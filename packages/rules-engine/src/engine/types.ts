@@ -485,4 +485,5 @@ export interface SheetResource {
 export type SheetTrigger =
   | { kind: 'reminder'; on: TriggerMoment; text: string; source: SourceLabel }
   /** Cura no início do turno, já com o modificador (mínimo 0). */
-  | { kind: 'heal'; on: 'turn_start'; amount: number; bloodiedOnly: boolean; source: SourceLabel };
+  /** `atZero`: só com 0 PV (Aura of Life; nota 0139). */
+  | { kind: 'heal'; on: 'turn_start'; amount: number; bloodiedOnly: boolean; atZero?: true | undefined; source: SourceLabel };

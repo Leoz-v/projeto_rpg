@@ -7,6 +7,7 @@ import { tokenDamaged } from './monster-concentration';
 import { liftSpellConditions } from './spell-effects';
 import { zeroHpWait } from './zero-hp';
 import { zeroHpWard } from './protector';
+import { deathWard } from './revival';
 import { deathBurst } from './monster-auras';
 import { curseBlocksHealing } from './afflictions';
 
@@ -178,6 +179,12 @@ export function changeCharacterHp(
     );
   }
   let result = applyHitPointChange(max, character.hp, curse !== undefined ? { kind: 'healing', amount: 0 } : change);
+  // Death Ward (nota 0139): a primeira vez que cairia a 0 PV, mesmo com dano massivo, fica com 1 PV.
+  const ward = change.kind === 'damage' && result.droppedToZero ? deathWard(ctx, { characterId: character.id, name: character.name, list: character.adjustments }) : undefined;
+  if (ward) {
+    result = { ...result, state: { ...result.state, damage: max - ward.hp }, droppedToZero: false, massiveDamage: false };
+    warded.push(...ward.ops(playerId));
+  }
   // Gift of the Protectors (nota 0112): caiu a 0 sem morrer, com a marca de quem protege, fica com 1 PV.
   if (change.kind === 'damage' && result.droppedToZero && !result.massiveDamage) {
     const ward = zeroHpWard(ctx, Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id).map((t) => t.id));

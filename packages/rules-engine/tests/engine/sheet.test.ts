@@ -145,6 +145,17 @@ describe('exhaustion', () => {
     expect(derive({ adjustments: [one, many] }).exhaustion).toBe(6);
   });
 
+  it('the penalty of coming back from death hits every D20 Test, not the speed (note 0139)', () => {
+    const back = { id: 'r', name: 'Raise Dead: de volta dos mortos', effects: [{ type: 'd20_penalty', value: 4, wanes: 'long_rest' }] };
+    const sheet = derive({ adjustments: [back] });
+    const base = derive({});
+    expect(sheet.saves.str.total).toBe(base.saves.str.total - 4);
+    expect(sheet.skills.athletics.total).toBe(base.skills.athletics.total - 4);
+    expect(sheet.initiative.total).toBe(base.initiative.total - 4);
+    expect(sheet.speed.walk.total).toBe(base.speed.walk.total);
+    expect(sheet.exhaustion).toBe(0);
+  });
+
   it('takes the conditions and the exhaustion level set at the table', () => {
     const sheet = derive({ conditions: { active: [{ condition: 'poisoned' }, { condition: 'prone' }], exhaustion: 2 } });
     expect(sheet.conditions.map((c) => [c.condition, c.source.name])).toEqual([

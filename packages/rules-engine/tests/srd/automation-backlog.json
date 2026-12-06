@@ -1213,9 +1213,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:aura_of_life#zero_hp": {
+    "spell:aura_of_life#hp_max": {
       "category": "gm",
-      "reason": "Aliado com 0 PV no início do turno na aura recupera 1 PV, e os PV máximos não diminuem: o mestre aplica."
+      "reason": "Os PV máximos dos aliados na aura não diminuem: o mestre confere a origem da redução."
     },
     "spell:awaken": {
       "category": "gm",
@@ -1321,9 +1321,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:death_ward": {
+    "spell:death_ward#instant_death": {
       "category": "gm",
-      "reason": "Gatilho único ao cair a 0 PV ou diante de morte instantânea: o mestre aplica (fica 1 PV)."
+      "reason": "Anular um efeito que mataria na hora sem causar dano: o mestre confere e tira o efeito da magia."
     },
     "spell:demiplane": {
       "category": "gm",
@@ -1689,10 +1689,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:raise_dead": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:ray_of_enfeeblement#damage_and_attacks": {
       "category": "gm",
       "reason": "Ataques com Força têm Desvantagem, -1d8 no dano, e Desvantagem no próximo ataque no sucesso: o mestre ajusta."
@@ -1709,15 +1705,11 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:resurrection": {
+    "spell:resurrection#long_dead": {
       "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
+      "reason": "Reviver quem morreu há 365 dias ou mais: até o descanso longo, quem conjura não conjura e tem Desvantagem nos Testes d20 (o mestre aplica)."
     },
     "spell:reverse_gravity": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:revivify": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
@@ -1777,10 +1769,6 @@
       "category": "gm",
       "reason": "Área com salvaguarda a cada turno, que derruba e quebra a Concentração: o mestre conduz."
     },
-    "spell:spare_the_dying": {
-      "category": "gm",
-      "reason": "Estabiliza uma criatura com 0 PV: o mestre marca Estável nas Salvaguardas contra a Morte."
-    },
     "spell:speak_with_animals": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1838,10 +1826,6 @@
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
     "spell:tree_stride": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:true_resurrection": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },

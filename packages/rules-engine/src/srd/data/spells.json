@@ -738,6 +738,12 @@
           {
             "type": "resistance",
             "damageType": "necrotic"
+          },
+          {
+            "type": "turn_start_heal",
+            "value": 1,
+            "bloodiedOnly": false,
+            "atZero": true
           }
         ]
       }
@@ -2612,7 +2618,21 @@
       "cleric",
       "paladin"
     ],
-    "description": "You touch a creature and grant it a measure of protection from death. The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends.\nIf the spell is still in effect when the target is subjected to an effect that would kill it instantly without dealing damage, that effect is negated against the target, and the spell ends."
+    "description": "You touch a creature and grant it a measure of protection from death. The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends.\nIf the spell is still in effect when the target is subjected to an effect that would kill it instantly without dealing damage, that effect is negated against the target, and the spell ends.",
+    "resolution": [
+      {
+        "kind": "buff",
+        "count": {
+          "base": 1
+        },
+        "effects": [
+          {
+            "type": "death_ward",
+            "hp": 1
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "delayed_blast_fireball",
@@ -8336,7 +8356,22 @@
       "cleric",
       "paladin"
     ],
-    "description": "With a touch, you revive a dead creature if it has been dead no longer than 10 days and it wasn't Undead when it died.\nThe creature returns to life with 1 Hit Point. This spell also neutralizes any poisons that affected the creature at the time of death.\nThis spell closes all mortal wounds, but it doesn't restore missing body parts. If the creature is lacking body parts or organs integral for its survival-- its head, for instance--the spell automatically fails.\nComing back from the dead is an ordeal. The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1 until it becomes 0."
+    "description": "With a touch, you revive a dead creature if it has been dead no longer than 10 days and it wasn't Undead when it died.\nThe creature returns to life with 1 Hit Point. This spell also neutralizes any poisons that affected the creature at the time of death.\nThis spell closes all mortal wounds, but it doesn't restore missing body parts. If the creature is lacking body parts or organs integral for its survival-- its head, for instance--the spell automatically fails.\nComing back from the dead is an ordeal. The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1 until it becomes 0.",
+    "resolution": [
+      {
+        "kind": "revive",
+        "count": {
+          "base": 1
+        },
+        "mode": "revive",
+        "hp": 1,
+        "diedWithin": "10 dias",
+        "penalty": 4,
+        "endConditions": [
+          "poisoned"
+        ]
+      }
+    ]
   },
   {
     "id": "ray_of_enfeeblement",
@@ -8700,7 +8735,22 @@
       "bard",
       "cleric"
     ],
-    "description": "With a touch, you revive a dead creature that has been dead for no more than a century, didn't die of old age, and wasn't Undead when it died.\nThe creature returns to life with all its Hit Points. This spell also neutralizes any poisons that affected the creature at the time of death. This spell closes all mortal wounds and restores any missing body parts.\nComing back from the dead is an ordeal. The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1 until it becomes 0.\nCasting this spell to revive a creature that has been dead for 365 days or longer taxes you. Until you finish a Long Rest, you can't cast spells again, and you have Disadvantage on D20 Tests."
+    "description": "With a touch, you revive a dead creature that has been dead for no more than a century, didn't die of old age, and wasn't Undead when it died.\nThe creature returns to life with all its Hit Points. This spell also neutralizes any poisons that affected the creature at the time of death. This spell closes all mortal wounds and restores any missing body parts.\nComing back from the dead is an ordeal. The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1 until it becomes 0.\nCasting this spell to revive a creature that has been dead for 365 days or longer taxes you. Until you finish a Long Rest, you can't cast spells again, and you have Disadvantage on D20 Tests.",
+    "resolution": [
+      {
+        "kind": "revive",
+        "count": {
+          "base": 1
+        },
+        "mode": "revive",
+        "hp": "full",
+        "diedWithin": "um século",
+        "penalty": 4,
+        "endConditions": [
+          "poisoned"
+        ]
+      }
+    ]
   },
   {
     "id": "reverse_gravity",
@@ -8747,7 +8797,18 @@
       "paladin",
       "ranger"
     ],
-    "description": "You touch a creature that has died within the last minute. That creature revives with 1 Hit Point. This spell can't revive a creature that has died of old age, nor does it restore any missing body parts."
+    "description": "You touch a creature that has died within the last minute. That creature revives with 1 Hit Point. This spell can't revive a creature that has died of old age, nor does it restore any missing body parts.",
+    "resolution": [
+      {
+        "kind": "revive",
+        "count": {
+          "base": 1
+        },
+        "mode": "revive",
+        "hp": 1,
+        "diedWithin": "1 minuto"
+      }
+    ]
   },
   {
     "id": "rope_trick",
@@ -9518,7 +9579,16 @@
       "cleric",
       "druid"
     ],
-    "description": "Choose a creature within range that has 0 Hit Points and isn't dead. The creature becomes Stable.\nCantrip Upgrade. The range doubles when you reach levels 5 (30 feet), 11 (60 feet), and 17 (120 feet)."
+    "description": "Choose a creature within range that has 0 Hit Points and isn't dead. The creature becomes Stable.\nCantrip Upgrade. The range doubles when you reach levels 5 (30 feet), 11 (60 feet), and 17 (120 feet).",
+    "resolution": [
+      {
+        "kind": "revive",
+        "count": {
+          "base": 1
+        },
+        "mode": "stabilize"
+      }
+    ]
   },
   {
     "id": "speak_with_animals",
@@ -10596,7 +10666,22 @@
       "cleric",
       "druid"
     ],
-    "description": "You touch a creature that has been dead for no longer than 200 years and that died for any reason except old age. The creature is revived with all its Hit Points.\nThis spell closes all wounds, neutralizes any poison, cures all magical contagions, and lifts any curses affecting the creature when it died. The spell replaces damaged or missing organs and limbs. If the creature was Undead, it is restored to its non-Undead form.\nThe spell can provide a new body if the original no longer exists, in which case you must speak the creature's name. The creature then appears in an unoccupied space you choose within 10 feet of you."
+    "description": "You touch a creature that has been dead for no longer than 200 years and that died for any reason except old age. The creature is revived with all its Hit Points.\nThis spell closes all wounds, neutralizes any poison, cures all magical contagions, and lifts any curses affecting the creature when it died. The spell replaces damaged or missing organs and limbs. If the creature was Undead, it is restored to its non-Undead form.\nThe spell can provide a new body if the original no longer exists, in which case you must speak the creature's name. The creature then appears in an unoccupied space you choose within 10 feet of you.",
+    "resolution": [
+      {
+        "kind": "revive",
+        "count": {
+          "base": 1
+        },
+        "mode": "revive",
+        "hp": "full",
+        "diedWithin": "200 anos",
+        "endConditions": [
+          "poisoned"
+        ],
+        "endAfflictions": true
+      }
+    ]
   },
   {
     "id": "true_seeing",

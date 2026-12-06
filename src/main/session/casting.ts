@@ -43,6 +43,7 @@ import { spendMonsterUse } from './monsters';
 import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
 import { counterSave, counterTarget, requireNotCountered } from './counterspell';
+import { applyRevive } from './revival';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
 
@@ -548,6 +549,12 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   }
   if (part.kind === 'heal') {
     return applyHealing(ctx, playerId, { casterName: user.name, label, spellOf, healing: part.healing, temporary: part.temporary === true, endConditions: part.endConditions, targets });
+  }
+  if (part.kind === 'revive') {
+    // De volta da morte (nota 0139): alvos distintos, até `count`.
+    if (new Set(data.targetTokenIds).size !== targets.length) throw violation('Alvo repetido');
+    if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s)`);
+    return applyRevive(ctx, playerId, { casterName: user.name, label, spellName: entry.spellName, spellOf, part, targets });
   }
   if (part.kind === 'condition') {
     return applyConditionPart(ctx, playerId, { casterName: user.name, label, spellOf, conditions: part.conditions, timing: conditionTiming(ctx, part.conditionsEnd, link), targets });

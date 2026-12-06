@@ -1,4 +1,4 @@
-import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest } from 'rules-engine';
+import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest, wanedPenalty } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { afflictionsAfterLongRest, maxHpBackAfterLongRest, restRules } from './afflictions';
@@ -136,6 +136,10 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
   const maxBack = maxHpBackAfterLongRest(character);
   ops.push(...maxBack.ops);
   if (maxBack.note !== undefined) recovered.push(maxBack.note);
+  // A penalidade de voltar dos mortos cai 1 (nota 0139), sobre os ajustes que o descanso já mudou.
+  const waned = wanePenalties(character, ops);
+  ops.push(...waned.ops);
+  recovered.push(...waned.notes);
   const spent = Object.values(character.hitDiceSpent).reduce((sum, n) => sum + n, 0);
   if (spent > 0) {
     ops.push({ op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: {} });
@@ -153,6 +157,25 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
     }
   }
   return { ops, recovered };
+}
+
+/** Cada `d20_penalty` com `wanes` cai 1 no descanso longo; no 0, o ajuste sai (Raise Dead; nota 0139). */
+function wanePenalties(character: SessionCharacter, before: readonly PatchOp[]): { ops: PatchOp[]; notes: string[] } {
+  const path = toPointer('characters', character.id, 'adjustments');
+  const last = before.findLast((op) => op.path === path && op.op === 'replace');
+  const list = last && 'value' in last ? (last.value as SessionCharacter['adjustments']) : character.adjustments;
+  const notes: string[] = [];
+  const waning = (a: SessionCharacter['adjustments'][number]) => a.effects.find((e) => e.type === 'd20_penalty' && e.wanes === 'long_rest');
+  if (!list.some((a) => waning(a) !== undefined)) return { ops: [], notes };
+  const next = list.flatMap((a) => {
+    const penalty = waning(a);
+    if (penalty?.type !== 'd20_penalty') return [a];
+    const value = wanedPenalty(penalty.value);
+    notes.push(value > 0 ? `${a.name}: -${value} nos Testes d20` : `${a.name}: acabou`);
+    if (value === 0) return a.effects.length > 1 ? [{ ...a, effects: a.effects.filter((e) => e !== penalty) }] : [];
+    return [{ ...a, effects: a.effects.map((e) => (e === penalty ? { ...penalty, value } : e)) }];
+  });
+  return { ops: [{ op: 'replace', path, value: next }], notes };
 }
 
 /** Interrompe o descanso de todos, sem benefícios. */

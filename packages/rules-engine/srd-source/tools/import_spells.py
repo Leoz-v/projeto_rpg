@@ -91,8 +91,19 @@ def check_resolution(spell, parts, quotes, upgrade):
     for part in parts:
         conditions = part.get("onHitConditions", []) + part.get("onFailConditions", []) + part.get("conditions", []) + part.get("endConditions", [])
         for c in conditions:
-            if c.capitalize() not in flat:
+            # "neutralizes any poison(s)" (Raise Dead; nota 0139) acaba com o Envenenado.
+            if c.capitalize() not in flat and not (c == "poisoned" and "neutralizes any poison" in flat):
                 found.append(f"{who}: condição {c} fora do texto")
+        if part["kind"] == "revive":
+            hp = part.get("hp")
+            if part["mode"] == "stabilize" and "becomes Stable" not in flat:
+                found.append(f"{who}: estabilizar fora do texto")
+            if hp == "full" and "all its Hit Points" not in flat:
+                found.append(f"{who}: todos os PV fora do texto")
+            if isinstance(hp, int) and f"{hp} Hit Point" not in flat:
+                found.append(f"{who}: {hp} PV fora do texto")
+            if "penalty" in part and f"-{part['penalty']} penalty to D20 Tests" not in flat:
+                found.append(f"{who}: penalidade fora do texto")
         if "conditionsEnd" in part and not any(t in flat for t in END_TEXT[part["conditionsEnd"]]):
             found.append(f"{who}: duração {part['conditionsEnd']} das condições fora do texto")
         if part["kind"] == "heal":

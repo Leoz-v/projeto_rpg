@@ -101,6 +101,24 @@ def buff(*effects, upcast=(), options=(), ends=(), count=None, label=None, varia
     return p
 
 
+def revive(mode, hp=None, within=None, penalty=None, ends=(), afflictions=False, count=None, label=None):
+    """De volta da morte (nota 0139): `stabilize` (0 PV, Estável) ou `revive` (o morto volta com `hp`, "full": todos).
+    `within`: o prazo da morte, nota para a mesa; `penalty`: o -N nos Testes d20 que cai a cada descanso longo."""
+    p = _base("revive", (), label, count)
+    p["mode"] = mode
+    if hp is not None:
+        p["hp"] = hp
+    if within:
+        p["diedWithin"] = within
+    if penalty:
+        p["penalty"] = penalty
+    if ends:
+        p["endConditions"] = list(ends)
+    if afflictions:
+        p["endAfflictions"] = True
+    return p
+
+
 def mark(dice, damage_type, within=None):
     """Dano extra de quem conjurou contra o alvo (nota 0063); `within`: alvos até essa distância."""
     return {"type": "target_damage", "dice": dice, "damageType": damage_type, **({"within": within} if within else {})}
@@ -378,6 +396,19 @@ RESOLUTION = {
     "Prayer of Healing": ([heal("2d8", "1d8", count=(5,))], ["Up to five creatures of your choice", "also regain 2d8 Hit Points"], None),
     "Heal": ([heal("70", "10", ends=["blinded", "deafened", "poisoned"])],
              ["restoring 70 Hit Points", "This spell also ends the Blinded, Deafened, and Poisoned conditions on the target"], None),
+    # De volta da morte (nota 0139): estabilizar e reviver.
+    "Spare the Dying": ([revive("stabilize", count=(1,))], ["Choose a creature within range that has 0 Hit Points and isn't dead. The creature becomes Stable"], None),
+    "Revivify": ([revive("revive", hp=1, within="1 minuto", count=(1,))], ["You touch a creature that has died within the last minute. That creature revives with 1 Hit Point"], None),
+    "Raise Dead": ([revive("revive", hp=1, within="10 dias", penalty=4, ends=["poisoned"], count=(1,))],
+                   ["you revive a dead creature if it has been dead no longer than 10 days", "The creature returns to life with 1 Hit Point",
+                    "This spell also neutralizes any poisons", "The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1"],
+                   None),
+    "Resurrection": ([revive("revive", hp="full", within="um século", penalty=4, ends=["poisoned"], count=(1,))],
+                     ["dead for no more than a century", "The creature returns to life with all its Hit Points", "This spell also neutralizes any poisons",
+                      "The target takes a -4 penalty to D20 Tests. Every time the target finishes a Long Rest, the penalty is reduced by 1"], None),
+    "True Resurrection": ([revive("revive", hp="full", within="200 anos", ends=["poisoned"], afflictions=True, count=(1,))],
+                          ["dead for no longer than 200 years", "The creature is revived with all its Hit Points", "neutralizes any poison, cures all magical contagions, and lifts any curses"],
+                          None),
     "Power Word Heal": ([heal("full", ends=["charmed", "frightened", "paralyzed", "poisoned", "stunned"])],
                         ["The target regains all its Hit Points", "If the creature has the Charmed, Frightened, Paralyzed, Poisoned, or Stunned condition, the condition ends"],
                         None),
@@ -536,7 +567,13 @@ RESOLUTION = {
                            remind("Warding Bond: cada dano que sofrer, quem conjurou sofre também (a até 60 ft)."), count=(1,))],
                      ["it gains a +1 bonus to AC and saving throws, and it has Resistance to all damage", "each time it takes damage, you take the same amount of damage"],
                      None),
-    "Aura of Life": ([buff(res("necrotic"))], ["you and your allies have Resistance to Necrotic damage"], None),
+    # O 1 PV de quem começa o turno com 0 PV na aura (nota 0139); os PV máximos que não diminuem ficam com o mestre.
+    "Aura of Life": ([buff(res("necrotic"), {"type": "turn_start_heal", "value": 1, "bloodiedOnly": False, "atZero": True})],
+                     ["you and your allies have Resistance to Necrotic damage", "If an ally with 0 Hit Points starts its turn in the aura, that ally regains 1 Hit Point"],
+                     None),
+    # De volta da morte (nota 0139).
+    "Death Ward": ([buff({"type": "death_ward", "hp": 1}, count=(1,))],
+                   ["The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends"], None),
     "Heroes' Feast": ([buff(res("poison"), immune("frightened"), immune("poisoned"), count=(12,))],
                       ["Up to twelve creatures can partake of the feast",
                        "The creature has Resistance to Poison damage, and it has Immunity to the Frightened and Poisoned conditions"], None),

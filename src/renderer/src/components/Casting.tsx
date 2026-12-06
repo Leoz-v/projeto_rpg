@@ -217,6 +217,15 @@ function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effec
     const end = part.effectsEnd ? ` (${END_LABEL[part.effectsEnd]})` : '';
     return `${[effects, choice].filter((t) => t !== '').join(' · ')}${end}${targets}${ends}`;
   }
+  if (part.kind === 'revive') {
+    // De volta da morte (nota 0139).
+    if (part.mode === 'stabilize') return `estabiliza quem está com 0 PV${targets}`;
+    const hp = part.hp === 'full' ? 'todos os PV' : `${part.hp ?? 1} PV`;
+    const within = part.diedWithin !== undefined ? ` · morto há no máximo ${part.diedWithin}` : '';
+    const penalty = part.penalty !== undefined ? ` · -${part.penalty} nos Testes d20 (cai a cada descanso longo)` : '';
+    const ends = part.endConditions.length > 0 ? ` · termina ${part.endConditions.map((c) => CONDITION_LABEL[c]).join(', ')}` : '';
+    return `revive com ${hp}${within}${penalty}${ends}${part.endAfflictions ? ' · acaba com maldições e contágios' : ''}${targets}`;
+  }
   if (part.kind === 'heal') {
     const amount = part.healing === 'full' ? 'todos os PV' : part.healing;
     const ends = part.endConditions.length > 0 ? ` · termina ${part.endConditions.map((c) => CONDITION_LABEL[c]).join(', ')}` : '';
@@ -344,7 +353,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
       setError(refused);
     });
   };
-  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar' }[part.kind];
+  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver' }[part.kind];
   return (
     <div className="spell-part-form">
       {area && (
@@ -546,7 +555,7 @@ export function SpellEffectEndedBody({ entry, header }: { entry: Extract<ChatEnt
       {header}
       <p>
         {entry.characterName}: fim de {entry.effectName}
-        <span className="hint"> ({{ concentration: 'a Concentração acabou', removed: 'encerrado', duration: 'fim da duração', replaced: 'a magia foi usada em outro alvo', broken: 'condição, armadura ou morte' }[entry.reason]})</span>
+        <span className="hint"> ({{ concentration: 'a Concentração acabou', removed: 'encerrado', duration: 'fim da duração', replaced: 'a magia foi usada em outro alvo', broken: 'condição, armadura ou morte', triggered: 'valeu e acabou' }[entry.reason]})</span>
       </p>
     </li>
   );

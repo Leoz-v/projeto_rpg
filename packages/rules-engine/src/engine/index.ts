@@ -16,7 +16,7 @@ export { featureEnded, isMonkWeapon, isPoolUse, poolConditions, type ResolvedFea
 export { baseItemOptions, inventoryEntryProblems } from './items';
 export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbilityScores, usesRolledValues } from './ability-scores';
 export { applyHitPointChange, clampHitPoints, currentHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
-export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, zeroHpDc } from './death';
+export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, revivedHp, reviveProblem, stabilized, wanedPenalty, zeroHpDc } from './death';
 export { concentrationDc } from './concentration';
 export { addDice, addFlat, applySpellBoosts, cantripTier, maxDice, multiplyDice, type ResolvedSpellDamage, type ResolvedSpellPart, resolveSpellParts, type SpellBoostCast, type SpellCastOptions, spellDamageWith, spellMatches } from './spells';
 export { availableHitDice, exhaustionAfterLongRest, type HitDiceSpent, hitDieHealing, MIN_HP_TO_REST } from './rest';

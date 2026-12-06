@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deathAfterDamage, deathAfterHealing, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave } from '../../src/engine/death';
+import { deathAfterDamage, deathAfterHealing, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, revivedHp, reviveProblem, stabilized, wanedPenalty } from '../../src/engine/death';
 import { applyHitPointChange } from '../../src/engine/hit-points';
 
 /** Salvaguardas contra a Morte (SRD 5.2.1 p. 17–18). */
@@ -66,5 +66,22 @@ describe('damage and 0 hit points', () => {
   it('damage above 0 HP, or on the dead, changes nothing', () => {
     expect(deathAfterDamage(state(), damage(20, 0, 5), false)).toEqual({ state: state(), event: 'none' });
     expect(deathAfterDamage(state({ dead: true }), damage(20, 20, 5), true)).toEqual({ state: state({ dead: true }), event: 'none' });
+  });
+});
+
+describe('back from death (note 0139)', () => {
+  it('stabilizes a dying creature and revives only the dead', () => {
+    expect(reviveProblem('stabilize', { currentHp: 0, dead: false })).toBeUndefined();
+    expect(reviveProblem('stabilize', { currentHp: 3, dead: false })).toBe('não está com 0 PV');
+    expect(reviveProblem('stabilize', { currentHp: 0, dead: true })).toBe('está morto');
+    expect(reviveProblem('revive', { currentHp: 0, dead: true })).toBeUndefined();
+    expect(reviveProblem('revive', { currentHp: 0, dead: false })).toBe('não está morto');
+    expect(stabilized({ successes: 1, failures: 2, stable: false, dead: false })).toEqual({ successes: 0, failures: 0, stable: true, dead: false });
+  });
+
+  it('returns with the spell HP (all of them with full) and the penalty wanes to 0', () => {
+    expect(revivedHp(1, 40)).toBe(1);
+    expect(revivedHp('full', 40)).toBe(40);
+    expect([4, 3, 2, 1, 0].map(wanedPenalty)).toEqual([3, 2, 1, 0, 0]);
   });
 });

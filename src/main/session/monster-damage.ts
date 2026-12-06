@@ -33,6 +33,7 @@ import { tokenDamaged } from './monster-concentration';
 import { tokenBloodied, traitsOf } from './monster-traits';
 import { deathBurst } from './monster-auras';
 import { zeroHpWard } from './protector';
+import { deathWard } from './revival';
 import { proposalOp } from './proposals';
 
 /**
@@ -117,6 +118,12 @@ export function damageMonster(
   }
   // Gift of the Protectors (nota 0112): caiu a 0 com a marca de quem protege, fica com 1 PV.
   const warded: PatchOp[] = [];
+  // Death Ward (nota 0139) antes: a proteção do próprio token.
+  const ward = result.droppedToZero && currentHitPoints(max, hp) === 0 ? deathWard(ctx, { tokenId: token.id, name: token.name, list: token.spellEffects }) : undefined;
+  if (ward) {
+    hp = { ...hp, damage: max - ward.hp };
+    warded.push(...ward.ops(playerId));
+  }
   if (result.droppedToZero && currentHitPoints(max, hp) === 0) {
     const ward = zeroHpWard(ctx, [token.id]);
     if (ward) {
