@@ -94,6 +94,21 @@ def check_resolution(spell, parts, quotes, upgrade):
             # "neutralizes any poison(s)" (Raise Dead; nota 0139) acaba com o Envenenado.
             if c.capitalize() not in flat and not (c == "poisoned" and "neutralizes any poison" in flat):
                 found.append(f"{who}: condição {c} fora do texto")
+        if part["kind"] == "cure":
+            for o in part["options"]:
+                for c in o.get("conditions", []):
+                    if c.capitalize() not in flat:
+                        found.append(f"{who}: condição {c} da restauração fora do texto")
+                if "exhaustion" in o and "Exhaustion level" not in flat:
+                    found.append(f"{who}: Exaustão fora do texto")
+                if "curses" in o and "curse" not in flat:
+                    found.append(f"{who}: maldição fora do texto")
+                if o.get("hpMax") and "Hit Point maximum" not in flat:
+                    found.append(f"{who}: PV máximos fora do texto")
+        if part.get("drain") and "half the amount" not in flat:
+            found.append(f"{who}: cura de metade do dano fora do texto")
+        if part.get("hpMax") and f"increases by {part['hpMax']}" not in flat:
+            found.append(f"{who}: PV máximos {part['hpMax']} fora do texto")
         if part["kind"] == "revive":
             hp = part.get("hp")
             if part["mode"] == "stabilize" and "becomes Stable" not in flat:
@@ -121,7 +136,7 @@ def check_resolution(spell, parts, quotes, upgrade):
             if ("Temporary Hit Points" in flat) != bool(part.get("temporary")):
                 found.append(f"{who}: PV temporários divergem do texto")
         if part["kind"] == "buff" or part.get("onFailEffects") or part.get("options"):
-            effects = part.get("onFailEffects", []) + part.get("effects", []) + [e for o in part.get("options", []) for e in o["effects"]] + part.get("upcast", [])
+            effects = part.get("onFailEffects", []) + part.get("effects", []) + [e for o in part.get("options", []) for e in o.get("effects", [])] + part.get("upcast", [])
             for e in effects:
                 if e["type"] in ("resistance", "damage_reduction") and e["damageType"].capitalize() not in flat and "Resistance to all damage" not in flat:
                     found.append(f"{who}: tipo {e['damageType']} fora do texto")

@@ -56,6 +56,8 @@ export const SpellAttackPartSchema = z.strictObject({
   onMiss: z.literal('half').optional(),
   onHitConditions: z.array(ConditionSchema).default([]),
   conditionsEnd: SpellConditionEndSchema.optional(),
+  /** Quem conjura recupera metade do dano que o alvo sofreu (Vampiric Touch; nota 0140). */
+  drain: z.literal('half').optional(),
 });
 
 /** Um conjunto de efeitos à escolha; `upcast`: efeitos somados por círculo acima. */
@@ -103,6 +105,8 @@ export const SpellHealPartSchema = z.strictObject({
   healing: z.union([SpellAmountSchema, z.literal('full')]),
   temporary: z.literal(true).optional(),
   endConditions: z.array(ConditionSchema).default([]),
+  /** A cura é um total dividido entre os alvos, à escolha de quem conjura (Mass Heal; nota 0140). */
+  split: z.literal(true).optional(),
 });
 
 /** Condição imposta sem salvaguarda (Invisibility). */
@@ -142,6 +146,31 @@ export const SpellBuffPartSchema = z.strictObject({
   /** Até quando duram os efeitos, se não até a magia acabar (Shield). */
   effectsEnd: z.enum(['caster_turn_start', 'caster_turn_end']).optional(),
   endConditions: z.array(ConditionSchema).default([]),
+  /** PV máximos a mais, rolados por alvo, que também curam (Heroes' Feast; nota 0140). */
+  hpMax: DiceSchema.optional(),
+});
+
+/**
+ * O que uma restauração pode acabar (nota 0140): as condições, níveis de
+ * Exaustão, uma maldição (`one`) ou todas (`all`), ou a redução dos PV
+ * máximos. Quem conjura escolhe uma das opções da parte.
+ */
+export const SpellCureOptionSchema = z
+  .strictObject({
+    label: TextSchema,
+    conditions: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).optional(),
+    exhaustion: z.int().min(1).max(6).optional(),
+    curses: z.enum(['one', 'all']).optional(),
+    hpMax: z.literal(true).optional(),
+  })
+  .refine((o) => [o.conditions, o.exhaustion, o.curses, o.hpMax].filter((x) => x !== undefined).length === 1, { message: 'uma coisa por opção' });
+
+/** Restauração (Lesser e Greater Restoration, Remove Curse; nota 0140): uma das opções, à escolha de quem conjura. */
+export const SpellCurePartSchema = z.strictObject({
+  ...partLabel,
+  ...partCount,
+  kind: z.literal('cure'),
+  options: z.array(SpellCureOptionSchema).min(1),
 });
 
 /**
@@ -177,6 +206,7 @@ export const SpellPartSchema = z.discriminatedUnion('kind', [
   SpellConditionPartSchema,
   SpellBuffPartSchema,
   SpellRevivePartSchema,
+  SpellCurePartSchema,
 ]);
 export type SpellPart = z.infer<typeof SpellPartSchema>;
 

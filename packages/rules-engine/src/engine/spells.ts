@@ -112,6 +112,7 @@ export type ResolvedSpellPart =
   | (Omit<PartOf<'heal'>, 'healing' | 'count'> & { /** Expressão de dados, ou `full` (todos os PV). */ healing: string; count?: number | undefined })
   | (Omit<PartOf<'condition'>, 'count'> & { count?: number | undefined })
   | (Omit<PartOf<'revive'>, 'count'> & { count?: number | undefined })
+  | (Omit<PartOf<'cure'>, 'count'> & { count?: number | undefined })
   | (Omit<PartOf<'buff'>, 'count' | 'upcast' | 'variants' | 'options'> & { options: ResolvedSpellOption[]; count?: number | undefined });
 
 export function resolveSpellParts(spell: Spell, options: SpellCastOptions): ResolvedSpellPart[] {
@@ -148,6 +149,7 @@ export function resolveSpellParts(spell: Spell, options: SpellCastOptions): Reso
         const { count, ...rest } = part;
         return { ...rest, ...(count ? { count: total(count) } : {}) };
       }
+      case 'cure':
       case 'revive': {
         const { count, ...rest } = part;
         return { ...rest, ...(count ? { count: total(count) } : {}) };

@@ -910,6 +910,10 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "d20_penalty", "value": 4, "wanes": "long_rest" }`: -`value` em todos os Testes d20 (ataques, salvaguardas, testes de atributo e perícia, iniciativa e Salvaguardas contra a Morte), somado à Exaustão, sem mudar o deslocamento. Com `wanes`, o Host baixa 1 no fim de cada descanso longo, e o ajuste sai no 0 (voltar dos mortos: Raise Dead, Resurrection; nota 0139). Só na ficha de personagem.
 
+### 3.77 `max_healing`
+
+`{ "type": "max_healing" }`: a cura recupera o máximo possível: os dados da cura de magia, de característica e de item, e os Dados de Vida, saem no máximo (Beacon of Hope; nota 0140). Não vale nos PV temporários. Vale na ficha do personagem e nos efeitos de um token de monstro.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -927,7 +931,7 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 
 ### Efeitos num monstro
 
-Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder` e `death_ward` (nota 0139). O resto fica com o mestre, com nota.
+Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139) e `max_healing` (nota 0140). O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 

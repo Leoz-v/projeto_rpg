@@ -440,6 +440,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       sculpt: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
       /** Salvaguarda com o Heightened Spell: o alvo com Desvantagem. */
       heightened: UuidSchema.optional(),
+      /** Cura dividida (Mass Heal; nota 0140): os PV de cada alvo, na ordem de `targetTokenIds`. */
+      amounts: z.array(z.int().min(0).max(MAX_HIT_POINTS)).min(1).max(MAX_SAVE_TARGETS).optional(),
     }),
   }),
   /**

@@ -1,4 +1,4 @@
-import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, sizeAtMost, rollDice, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
@@ -214,16 +214,29 @@ export function applyHealing(
     minimum?: number;
     endConditions: readonly Condition[];
     targets: Token[];
+    /** A cura dividida, alvo a alvo (Mass Heal; nota 0140): o total é o teto. */
+    amounts?: readonly number[] | undefined;
   },
 ): PatchOp[] {
   const { label, targets } = options;
   const full = options.healing === 'full';
   const roll = full ? undefined : rollDice(options.healing, ctx.deps.rng);
   const rolled = roll ? Math.max(options.minimum ?? 0, roll.total, 0) : 0;
+  if (options.amounts) {
+    const problem = splitHealingProblem(rolled, options.amounts, targets.length);
+    if (problem !== undefined) throw violation(problem);
+  }
+  // Beacon of Hope (nota 0140): os dados no máximo para quem tem `max_healing`.
+  const maxed = full ? 0 : Math.max(options.minimum ?? 0, Number(maxDice(options.healing)));
+  const amountFor = (index: number, maxHealing: boolean, all: number): { amount: number; note?: string } => {
+    if (options.amounts) return { amount: options.amounts[index] ?? 0 };
+    if (full) return { amount: all };
+    return maxHealing && !options.temporary && maxed > rolled ? { amount: maxed, note: 'Cura máxima' } : { amount: rolled };
+  };
   const ledger = new ConditionLedger(ctx);
   const ops: PatchOp[] = [];
   const results: Extract<ChatEntry, { kind: 'spell_applied' }>['results'] = [];
-  for (const target of targets) {
+  for (const [index, target] of targets.entries()) {
     const notes: string[] = [];
     if (target.characterId !== null) {
       const character = ctx.current.characters[target.characterId];
@@ -231,7 +244,8 @@ export function applyHealing(
       if (!character || !sheet) notes.push('O personagem ainda não tem ficha');
       else if (character.deathSaves.dead) notes.push('Morto: o mestre o revive antes de curar');
       else {
-        const amount = full ? sheet.hpMax.total : rolled;
+        const { amount, note } = amountFor(index, sheet.maxHealing === true, sheet.hpMax.total);
+        if (note !== undefined) notes.push(note);
         const changed = changeCharacterHp(ctx, playerId, character, sheet, { kind: options.temporary ? 'temp' : 'healing', amount });
         ops.push(...changed.ops);
         ledger.set(toPointer('characters', character.id, 'conditions'), changed.after.conditions);
@@ -250,7 +264,8 @@ export function applyHealing(
       // Swarm (nota 0094): não recupera PV nem ganha PV temporários.
       notes.push(`${healingBlocked(ctx, target) ?? ''}: não recupera PV`);
     } else {
-      const amount = full ? target.hp.max : rolled;
+      const { amount, note } = amountFor(index, target.spellEffects.some((a) => a.effects.some((e) => e.type === 'max_healing')), target.hp.max);
+      if (note !== undefined) notes.push(note);
       const result = applyHitPointChange(target.hp.max, target.hp, { kind: options.temporary ? 'temp' : 'healing', amount });
       ops.push({ op: 'replace', path: toPointer('tokens', target.id, 'hp'), value: { max: target.hp.max, ...result.state } });
       if (!options.temporary && currentHitPoints(target.hp.max, result.state) > 0 && target.dead) {
@@ -385,10 +400,12 @@ export function applyBuff(
     targets: Token[];
     weapon?: string | undefined;
     timing: { until?: TurnExpiry; note?: string };
+    /** PV máximos a mais, rolados por alvo (Heroes' Feast; nota 0140). */
+    hpMax?: string | undefined;
   },
 ): PatchOp[] {
   const ledger = new ConditionLedger(ctx);
-  const { ops, notes: putNotes } = putSpellEffects(ctx, { ...options, until: options.timing.until, playerId });
+  const { ops, notes: putNotes } = options.hpMax === undefined ? putSpellEffects(ctx, { ...options, until: options.timing.until, playerId }) : rolledHpMax(ctx, playerId, { ...options, hpMax: options.hpMax });
   const results = options.targets.map((target) => {
     const notes = [...(putNotes.get(target.id) ?? []), ...(options.timing.note !== undefined ? [options.timing.note] : [])];
     if (options.endConditions.length > 0) {
@@ -399,6 +416,31 @@ export function applyBuff(
     return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) };
   });
   return [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf: options.spellOf, casterName: options.casterName, label: options.label, results }), ...ops];
+}
+
+/**
+ * Heroes' Feast (nota 0140): os PV máximos a mais, rolados para cada alvo e
+ * somados como `flat_bonus` em `hp_max` no efeito dele. Ganhar o mesmo tanto
+ * de PV deixa o dano igual. Num monstro, fica com o mestre.
+ */
+function rolledHpMax(
+  ctx: SessionContext,
+  playerId: string,
+  options: { name: string; effects: readonly Effect[]; link: SpellLink; targets: Token[]; weapon?: string | undefined; timing: { until?: TurnExpiry }; hpMax: string },
+): { ops: PatchOp[]; notes: Map<string, string[]> } {
+  const ops: PatchOp[] = [];
+  const notes = new Map<string, string[]>();
+  for (const target of options.targets) {
+    const roll = rollDice(options.hpMax, ctx.deps.rng);
+    const bonus = Math.max(0, roll.total);
+    const character = target.characterId !== null;
+    const effects: Effect[] = character ? [...options.effects, { type: 'flat_bonus', target: 'hp_max', value: bonus }] : [...options.effects];
+    const put = putSpellEffects(ctx, { ...options, effects, targets: [target], until: options.timing.until, playerId });
+    ops.push(...put.ops);
+    const own = put.notes.get(target.id) ?? [];
+    notes.set(target.id, [...own, character ? `+${bonus} PV máximos e PV (${options.hpMax})` : `+${bonus} PV máximos (${options.hpMax}): o mestre ajusta no monstro`]);
+  }
+  return { ops, notes };
 }
 
 /** Encerra um efeito de magia num token: o mestre, ou quem controla o token (salvaguarda repetida do Slow). */

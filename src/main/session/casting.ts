@@ -44,6 +44,7 @@ import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
 import { counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { applyRevive } from './revival';
+import { applyCure } from './restoration';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
 
@@ -531,7 +532,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   }
   if (data.condition !== undefined && !(part.kind === 'save' && part.conditionChoice)) throw violation('Esta parte não deixa a condição à escolha');
   const options = part.kind === 'buff' || part.kind === 'save' ? part.options : [];
-  if (data.option !== undefined && options.length === 0) throw violation('Esta parte não tem opções');
+  if (data.option !== undefined && options.length === 0 && part.kind !== 'cure') throw violation('Esta parte não tem opções');
   const option = data.option !== undefined ? options[data.option] : undefined;
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
   if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon)) throw violation('Esta parte não age numa arma');
@@ -548,7 +549,15 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
     if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s) neste círculo`);
   }
   if (part.kind === 'heal') {
-    return applyHealing(ctx, playerId, { casterName: user.name, label, spellOf, healing: part.healing, temporary: part.temporary === true, endConditions: part.endConditions, targets });
+    if (data.amounts !== undefined && !part.split) throw violation('Esta cura não se divide');
+    if (part.split && data.amounts === undefined) throw violation('Diga quantos PV vão para cada alvo');
+    return applyHealing(ctx, playerId, { casterName: user.name, label, spellOf, healing: part.healing, temporary: part.temporary === true, endConditions: part.endConditions, targets, amounts: data.amounts });
+  }
+  if (part.kind === 'cure') {
+    // Restauração (nota 0140): alvos distintos, até `count`, e a opção escolhida.
+    if (new Set(data.targetTokenIds).size !== targets.length) throw violation('Alvo repetido');
+    if (part.count !== undefined && targets.length > part.count) throw violation(`${label}: até ${part.count} alvo(s)`);
+    return applyCure(ctx, playerId, { casterName: user.name, label, spellName: entry.spellName, spellOf, part, option: data.option, targets });
   }
   if (part.kind === 'revive') {
     // De volta da morte (nota 0139): alvos distintos, até `count`.
@@ -567,7 +576,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
       if (part.weapon.spellcastingAbility) effects = [...effects, { type: 'attack_ability', ability: effect.ability, scope: 'weapon' }];
     }
     const timing = conditionTiming(ctx, part.effectsEnd, link);
-    return applyBuff(ctx, playerId, { casterName: user.name, label, spellOf, name, effects, endConditions: part.endConditions, link, targets, weapon: data.weaponId, timing });
+    return applyBuff(ctx, playerId, { casterName: user.name, label, spellOf, name, effects, endConditions: part.endConditions, link, targets, weapon: data.weaponId, timing, hpMax: part.hpMax });
   }
   const damage = spellDamageWith(part.damage, data.damageType);
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');

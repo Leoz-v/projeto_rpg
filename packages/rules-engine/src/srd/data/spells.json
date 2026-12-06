@@ -902,6 +902,9 @@
           {
             "type": "advantage",
             "target": "death_save"
+          },
+          {
+            "type": "max_healing"
           }
         ]
       }
@@ -5182,7 +5185,41 @@
       "paladin",
       "ranger"
     ],
-    "description": "You touch a creature and magically remove one of the following effects from it:\n• 1 Exhaustion level • The Charmed or Petrified condition • A curse, including the target's Attunement to a cursed magic item • Any reduction to one of the target's ability scores • Any reduction to the target's Hit Point maximum"
+    "description": "You touch a creature and magically remove one of the following effects from it:\n• 1 Exhaustion level • The Charmed or Petrified condition • A curse, including the target's Attunement to a cursed magic item • Any reduction to one of the target's ability scores • Any reduction to the target's Hit Point maximum",
+    "resolution": [
+      {
+        "kind": "cure",
+        "count": {
+          "base": 1
+        },
+        "options": [
+          {
+            "label": "1 nível de Exaustão",
+            "exhaustion": 1
+          },
+          {
+            "label": "Enfeitiçado",
+            "conditions": [
+              "charmed"
+            ]
+          },
+          {
+            "label": "Petrificado",
+            "conditions": [
+              "petrified"
+            ]
+          },
+          {
+            "label": "Uma maldição",
+            "curses": "one"
+          },
+          {
+            "label": "Redução dos PV máximos",
+            "hpMax": true
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "guardian_of_faith",
@@ -5761,7 +5798,8 @@
             "type": "immunity",
             "condition": "poisoned"
           }
-        ]
+        ],
+        "hpMax": "2d10"
       }
     ]
   },
@@ -6536,7 +6574,41 @@
       "paladin",
       "ranger"
     ],
-    "description": "You touch a creature and end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned."
+    "description": "You touch a creature and end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned.",
+    "resolution": [
+      {
+        "kind": "cure",
+        "count": {
+          "base": 1
+        },
+        "options": [
+          {
+            "label": "Cego",
+            "conditions": [
+              "blinded"
+            ]
+          },
+          {
+            "label": "Surdo",
+            "conditions": [
+              "deafened"
+            ]
+          },
+          {
+            "label": "Paralisado",
+            "conditions": [
+              "paralyzed"
+            ]
+          },
+          {
+            "label": "Envenenado",
+            "conditions": [
+              "poisoned"
+            ]
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "levitate",
@@ -7046,7 +7118,21 @@
     "classes": [
       "cleric"
     ],
-    "description": "A flood of healing energy flows from you into creatures around you. You restore up to 700 Hit Points, divided as you choose among any number of creatures that you can see within range. Creatures healed by this spell also have the Blinded, Deafened, and Poisoned conditions removed from them."
+    "description": "A flood of healing energy flows from you into creatures around you. You restore up to 700 Hit Points, divided as you choose among any number of creatures that you can see within range. Creatures healed by this spell also have the Blinded, Deafened, and Poisoned conditions removed from them.",
+    "resolution": [
+      {
+        "kind": "heal",
+        "healing": {
+          "dice": "700"
+        },
+        "endConditions": [
+          "blinded",
+          "deafened",
+          "poisoned"
+        ],
+        "split": true
+      }
+    ]
   },
   {
     "id": "mass_healing_word",
@@ -8547,7 +8633,21 @@
       "warlock",
       "wizard"
     ],
-    "description": "At your touch, all curses affecting one creature or object end. If the object is a cursed magic item, its curse remains, but the spell breaks its owner's Attunement to the object so it can be removed or discarded."
+    "description": "At your touch, all curses affecting one creature or object end. If the object is a cursed magic item, its curse remains, but the spell breaks its owner's Attunement to the object so it can be removed or discarded.",
+    "resolution": [
+      {
+        "kind": "cure",
+        "count": {
+          "base": 1
+        },
+        "options": [
+          {
+            "label": "Todas as maldições",
+            "curses": "all"
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "resilient_sphere",
@@ -10819,7 +10919,8 @@
             "perSlot": "1d6"
           }
         ],
-        "attackKind": "melee"
+        "attackKind": "melee",
+        "drain": "half"
       }
     ]
   },
