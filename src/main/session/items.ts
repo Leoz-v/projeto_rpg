@@ -1,4 +1,5 @@
 import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAttack, spellAttackD20, isConsumed, type Item, itemSaveApplies, itemSaveDc, type ItemUse, itemUse, itemUseDamages, type ItemUsePart, rollActionDamage, type TurnExpiry, usedItemName } from 'rules-engine';
+import { mirrorImage } from './spell-defenses';
 import { spendUseCharges } from './item-charges';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
@@ -309,7 +310,7 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
     const defender = withDefenseAgainst(ctx, target, targetOf(ctx, target), part.range, part.spell !== true);
     const d20 = spellAttackD20(sheet, { ability: 'int', saveDc: 8, attack: { total: bonus, parts: [{ label: using.name, value: bonus }] } });
     const damage = part.perCharge ? part.damage.map((d) => ({ ...d, dice: multiplyDice(d.dice, using.charges) })) : part.damage;
-    const result = resolveAttack(
+    let result = resolveAttack(
       {
         d20: d20.input,
         targetAc: defender.ac,
@@ -319,6 +320,9 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
       },
       ctx.deps.rng,
     );
+    // Mirror Image (nota 0141): o acerto pode ir para uma duplicata.
+    const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
+    if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
     const entryId = ctx.deps.newId();
     const proposals: PatchOp[] = [];
     let damageField: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
@@ -350,13 +354,14 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
         fumble: result.roll.fumble,
         advantage: d20.advantage,
         disadvantage: d20.disadvantage,
-        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
+        notes: [...(part.perCharge ? [`${using.charges} carga(s)`] : []), ...(mirror?.notes ?? []), ...imposed.notes.map((n) => `No acerto: ${n}`)].slice(0, 50),
         reminders: [...d20.reminders, ...defender.reminders].slice(0, 50),
         hit: result.hit,
         ...(damageField ? { damage: damageField } : {}),
       }),
       ...proposals,
       ...imposed.ops,
+      ...(mirror?.ops ?? []),
     );
   }
   return ops;

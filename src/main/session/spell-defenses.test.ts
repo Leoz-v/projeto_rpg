@@ -1,0 +1,187 @@
+import { randomUUID } from 'node:crypto';
+import { type Creature, loadSrdCompendium } from 'rules-engine';
+import { CharacterSchema } from 'rules-engine/schemas';
+import { describe, expect, it } from 'vitest';
+import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
+import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { characterSheet } from '../character-sheet';
+import { HostSession, type IntentOutcome } from './executor';
+
+/**
+ * Reações e defesas de magia (nota 0141): a Ana controla a Elara e a Bia o
+ * Mago, os dois com a ficha do mago de referência (Shield, Mirror Image,
+ * Magic Missile). O "Guardião" do mestre é o Priest do SRD com Sanctuary;
+ * o Goblin ataca.
+ */
+
+const compendium = loadSrdCompendium();
+const GM = { playerId: randomUUID(), displayName: 'Mestre' };
+const ANA = { playerId: randomUUID(), displayName: 'Ana' };
+const BIA = { playerId: randomUUID(), displayName: 'Bia' };
+
+const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
+const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
+
+type Fixture = { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
+type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
+type Attack = Extract<ChatEntry, { kind: 'attack_roll' }>;
+
+const priest = compendium.creatures.find((c) => c.id === 'priest') as Creature;
+const guardian: Creature = {
+  ...priest,
+  id: 'guardian',
+  name: 'Guardião',
+  actions: priest.actions.map((a) => (a.kind === 'spellcasting' ? { ...a, spells: [...a.spells, { spellId: 'sanctuary', uses: 'at_will' as const }] } : a)),
+};
+const creature = (id: string) => (id === 'guardian' ? guardian : compendium.creatures.find((c) => c.id === id));
+
+const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
+
+function table() {
+  const queue: number[] = [];
+  const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
+    rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
+    now: () => 1763769600000,
+    newId: randomUUID,
+    monsterExists: (id) => creature(id) !== undefined,
+    assetExists: () => false,
+    pruneSteps: (s) => s,
+    itemProblems: () => [],
+    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    monsterHpMax: (id) => creature(id)?.hp.average,
+    creature,
+    item: (id) => compendium.items.find((x) => x.id === id),
+    spell: (id) => compendium.spells.find((s) => s.id === id),
+  });
+  session.connect(ANA);
+  session.connect(BIA);
+  session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 20, height: 20 } });
+  const mapId = Object.keys(session.state.maps)[0] ?? '';
+  const create = (who: typeof ANA, name: string, x: number) => {
+    session.handle(who.playerId, { kind: 'character.create', data: { name } });
+    const id = Object.values(session.state.characters).find((c) => c.name === name)?.id ?? '';
+    const fixture = wizard as Fixture;
+    session.handle(who.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
+    session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, 5), size: 'medium', characterId: id, ownerIds: [who.playerId] } });
+    return id;
+  };
+  const elara = create(ANA, 'Elara', 5);
+  const mage = create(BIA, 'Mago', 8);
+  const place = (name: string, monsterId: string, x: number) => session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, 5), size: 'medium', monsterId } });
+  place('Goblin', 'goblin_warrior', 6);
+  place('Guardião', 'guardian', 4);
+  const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
+  const character = (id: string): SessionCharacter => session.state.characters[id] as SessionCharacter;
+  const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
+  const ac = (id: string) => characterSheet(character(id), compendium).sheet?.ac.total ?? 0;
+  const goblinAttack = (target = token('Elara')): Attack | undefined => {
+    session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: token('Goblin'), actionId: 'scimitar' }, targetTokenId: target, visibility: 'public' } });
+    return last('attack_roll');
+  };
+  const cast = (as: typeof ANA, characterId: string, spellId: string, using: CastData['using'], extra: Partial<CastData> = {}) => session.handle(as.playerId, { kind: 'spell.cast', data: { characterId, spellId, using, ...extra } });
+  const effect = (as: typeof ANA, targets: string[]) => session.handle(as.playerId, { kind: 'spell.effect', data: { entryId: last('spell_cast')?.id ?? '', part: 0, targetTokenIds: targets } });
+  const valid = () => SessionStateSchema.safeParse(session.state).success;
+  return { session, queue, elara, mage, token, character, last, ac, goblinAttack, cast, effect, valid };
+}
+
+describe('HostSession: Shield as a reaction (note 0141)', () => {
+  it('+5 AC against the triggering attack: the hit becomes a miss and the proposal goes away', () => {
+    const t = table();
+    // Goblin: +4 no ataque; o d20 que acerta a CA, mas não a CA + 5.
+    t.queue.push(t.ac(t.elara) - 4);
+    const hit = t.goblinAttack();
+    expect(hit?.hit).toBe(true);
+    expect(Object.values(t.session.state.proposals)).toHaveLength(1);
+    expect(applied(t.cast(ANA, t.elara, 'shield', { slot: { level: 1 } }, { trigger: { entryId: hit?.id ?? '' } }))).toBe(true);
+    expect(t.last('spell_reaction')).toMatchObject({ entryOf: hit?.id, characterName: 'Elara', spellName: 'Shield', hit: { before: true, after: false } });
+    expect(Object.values(t.session.state.proposals)).toEqual([]);
+    expect(t.character(t.elara).adjustments.map((a) => a.name)).toEqual(['Shield (Elara)']);
+    expect(t.character(t.elara).spellSlotsSpent.byLevel['1']).toBe(1);
+    // A mesma rolagem não muda duas vezes; um ataque em outra criatura não serve.
+    expect(reason(t.cast(ANA, t.elara, 'shield', { slot: { level: 1 } }, { trigger: { entryId: hit?.id ?? '' } }))).toBe('Esta rolagem já foi mudada');
+    t.queue.push(20);
+    const other = t.goblinAttack(t.token('Mago'));
+    expect(reason(t.cast(ANA, t.elara, 'shield', { slot: { level: 1 } }, { trigger: { entryId: other?.id ?? '' } }))).toBe('Shield: só quando Elara é atingido');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('negates the Magic Missile damage on the caster', () => {
+    const t = table();
+    t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } });
+    t.effect(BIA, [t.token('Elara'), t.token('Elara'), t.token('Goblin')]);
+    const darts = t.last('spell_damage');
+    expect(Object.values(t.session.state.proposals)).toHaveLength(3);
+    expect(applied(t.cast(ANA, t.elara, 'shield', { slot: { level: 1 } }, { trigger: { entryId: darts?.id ?? '' } }))).toBe(true);
+    expect(Object.values(t.session.state.proposals).map((p) => p.targetName)).toEqual(['Goblin']);
+    expect(t.last('spell_reaction')?.notes).toEqual(['Magic Missile: sem dano em Elara']);
+  });
+});
+
+describe('HostSession: Mirror Image (note 0141)', () => {
+  it('a duplicate takes the hit on a 3+ and vanishes; a blinded attacker is not fooled', () => {
+    const t = table();
+    t.cast(ANA, t.elara, 'mirror_image', { slot: { level: 2 } });
+    expect(applied(t.effect(ANA, [t.token('Elara')]))).toBe(true);
+    // Acerto (d20 15, +4), o dado do dano e os três d6 em 1: acerta Elara.
+    t.queue.push(15, 1, 1, 1, 1);
+    expect(t.goblinAttack()).toMatchObject({ hit: true, notes: expect.arrayContaining(['Mirror Image: d6 = 1, 1, 1, acerta o alvo']) as unknown });
+    // Acerto; um d6 em 3: uma duplicata leva o golpe.
+    t.queue.push(15, 1, 1, 3, 1);
+    const diverted = t.goblinAttack();
+    expect(diverted).toMatchObject({ hit: false, notes: expect.arrayContaining(['Mirror Image: d6 = 1, 3, 1, uma duplicata leva o golpe (restam 2)']) as unknown });
+    expect(diverted?.damage).toBeUndefined();
+    expect(t.character(t.elara).adjustments[0]?.effects).toEqual([{ type: 'mirror_image', images: 2, hitOn: 3 }]);
+    // Cego, o goblin não é enganado.
+    t.session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId: t.token('Goblin') }, condition: 'blinded' } });
+    // Cego: Desvantagem, dois d20.
+    t.queue.push(15, 15, 1);
+    expect(t.goblinAttack()).toMatchObject({ hit: true, notes: expect.arrayContaining(['Mirror Image (Elara): Goblin não é enganado (Cego, Blindsight ou Truesight)']) as unknown });
+    expect(t.valid()).toBe(true);
+  });
+
+  it('the last duplicate ends the spell', () => {
+    const t = table();
+    t.cast(ANA, t.elara, 'mirror_image', { slot: { level: 2 } });
+    t.effect(ANA, [t.token('Elara')]);
+    t.queue.push(15, 1, 6, 1, 1, 15, 1, 6, 1, 15, 1, 6);
+    t.goblinAttack();
+    t.goblinAttack();
+    t.goblinAttack();
+    expect(t.character(t.elara).adjustments).toEqual([]);
+    expect(t.last('spell_effect_ended')).toMatchObject({ effectName: 'Mirror Image (Elara)', reason: 'triggered' });
+  });
+});
+
+describe('HostSession: Sanctuary (note 0141)', () => {
+  const ward = (t: ReturnType<typeof table>) => {
+    t.session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId: t.token('Guardião'), spellId: 'sanctuary' } });
+    t.effect(GM, [t.token('Elara')]);
+  };
+
+  it("the attacker saves against the caster's DC; on a failure the attack is lost", () => {
+    const t = table();
+    ward(t);
+    const dc = (t.character(t.elara).adjustments[0]?.effects[0] as { dc?: number } | undefined)?.dc;
+    expect(dc).toBeGreaterThan(8);
+    t.queue.push(1);
+    t.goblinAttack();
+    expect(t.last('save_roll')).toMatchObject({ label: 'Sanctuary: atacar Elara', ability: 'wis', dc });
+    expect(t.last('attack_roll')).toBeUndefined();
+    // No sucesso, o ataque segue.
+    t.queue.push(20, 10);
+    expect(t.goblinAttack()).toMatchObject({ targetName: 'Elara' });
+    expect(t.valid()).toBe(true);
+  });
+
+  it('a damaging spell without an area loses the warded target; the warded creature that casts loses the ward', () => {
+    const t = table();
+    ward(t);
+    t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } });
+    t.queue.push(1);
+    t.effect(BIA, [t.token('Elara'), t.token('Goblin')]);
+    expect(t.last('spell_damage')?.results.map((r) => r.targetName)).toEqual(['Goblin']);
+    t.cast(ANA, t.elara, 'magic_missile', { slot: { level: 1 } });
+    expect(t.character(t.elara).adjustments).toEqual([]);
+    expect(t.last('spell_effect_ended')).toMatchObject({ effectName: 'Sanctuary (Guardião)', reason: 'removed' });
+  });
+});

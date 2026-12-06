@@ -234,6 +234,16 @@ export function describeEffect(effect: Effect): string {
       return `Deslocamento de ${effect.speed === 'swim' ? 'natação' : effect.speed === 'fly' ? 'voo' : effect.speed === 'climb' ? 'escalada' : 'escavação'} ${effect.value === 'walk' ? 'igual ao a pé' : `${effect.value} ft`}${when}`;
     case 'reminder':
       return `Lembrete: ${effect.note}`;
+    case 'death_ward':
+      return `A primeira queda a 0 PV deixa com ${effect.hp} PV${when}`;
+    case 'd20_penalty':
+      return `-${effect.value} em todos os Testes d20${effect.wanes ? ' (cai 1 a cada descanso longo)' : ''}${when}`;
+    case 'max_healing':
+      return `Cura máxima${when}`;
+    case 'mirror_image':
+      return `${effect.images} duplicata${effect.images > 1 ? 's' : ''} ilusória${effect.images > 1 ? 's' : ''} (d6 ${effect.hitOn}+ desvia o acerto)${when}`;
+    case 'sanctuary':
+      return `Santuário${effect.dc !== undefined ? ` (SAB CD ${effect.dc} para atacar)` : ''}${when}`;
     default:
       return `${humanizeId(effect.type)}: ${JSON.stringify(effect)}`;
   }

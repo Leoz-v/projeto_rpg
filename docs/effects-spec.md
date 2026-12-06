@@ -914,6 +914,14 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "max_healing" }`: a cura recupera o máximo possível: os dados da cura de magia, de característica e de item, e os Dados de Vida, saem no máximo (Beacon of Hope; nota 0140). Não vale nos PV temporários. Vale na ficha do personagem e nos efeitos de um token de monstro.
 
+### 3.78 `mirror_image`
+
+`{ "type": "mirror_image", "images": 3, "hitOn": 3 }`: duplicatas ilusórias (Mirror Image; nota 0141). Em cada acerto de uma rolagem de ataque, o Host rola um d6 por duplicata; com `hitOn` ou mais em algum, uma duplicata leva o golpe e some (o ataque vira erro). Sem duplicatas, o efeito acaba. Quem ataca Cego, ou com Blindsight ou Truesight, não é enganado. Vale na ficha do personagem e nos efeitos de um token.
+
+### 3.79 `sanctuary`
+
+`{ "type": "sanctuary", "dc": 15 }`: santuário (Sanctuary; nota 0141). Quem ataca a criatura, ou a mira com uma magia de dano sem área, faz a salvaguarda de SAB contra `dc` e, na falha, perde o ataque ou o alvo. Nos dados, sem `dc`: o Host põe a CD de quem conjura ao aplicar. Acaba quando a criatura protegida ataca ou conjura. Vale na ficha do personagem e nos efeitos de um token.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -931,7 +939,7 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 
 ### Efeitos num monstro
 
-Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139) e `max_healing` (nota 0140). O resto fica com o mestre, com nota.
+Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139), `max_healing` (nota 0140), `mirror_image` e `sanctuary` (nota 0141). O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 

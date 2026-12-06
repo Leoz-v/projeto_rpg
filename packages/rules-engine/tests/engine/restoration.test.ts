@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drainedHealing, exhaustionAfterCure, splitHealingProblem } from '../../src/engine/restoration';
+import { drainedHealing, exhaustionAfterCure, mirrorImageDiverts, mirrorImageIgnored, splitHealingProblem } from '../../src/engine/restoration';
 
 describe('healing and restoration (note 0140)', () => {
   it('Mass Heal: one amount per target, up to the total', () => {
@@ -15,5 +15,15 @@ describe('healing and restoration (note 0140)', () => {
     expect([0, 1, 7, 10].map(drainedHealing)).toEqual([0, 0, 3, 5]);
     expect(exhaustionAfterCure(2, 1)).toBe(1);
     expect(exhaustionAfterCure(0, 1)).toBe(0);
+  });
+});
+
+describe('spell defenses (note 0141)', () => {
+  it('Mirror Image: any d6 at 3 or more diverts the hit; blinded, blindsight or truesight ignore it', () => {
+    expect(mirrorImageDiverts([1, 2, 2], 3)).toBe(false);
+    expect(mirrorImageDiverts([1, 3], 3)).toBe(true);
+    expect(mirrorImageIgnored({ blinded: true, senses: [] })).toBe(true);
+    expect(mirrorImageIgnored({ blinded: false, senses: ['darkvision'] })).toBe(false);
+    expect(mirrorImageIgnored({ blinded: false, senses: ['truesight'] })).toBe(true);
   });
 });

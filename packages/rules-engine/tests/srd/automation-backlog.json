@@ -1593,10 +1593,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:mirror_image": {
-      "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
     "spell:mislead": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1701,9 +1697,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:sanctuary": {
+    "spell:sanctuary#ends": {
       "category": "gm",
-      "reason": "Salvaguarda de quem ataca o alvo protegido, decidida na hora da escolha do alvo: o mestre conduz."
+      "reason": "O fim quando a criatura protegida causa dano sem atacar nem conjurar (uma armadilha, um empurrão): o mestre tira o efeito."
     },
     "spell:scrying": {
       "category": "gm",
@@ -1728,10 +1724,6 @@
     "spell:sequester": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:shield#triggering_attack": {
-      "category": "gm",
-      "reason": "O +5 vale contra o ataque que disparou e anula Magic Missile: o mestre descarta a proposta de dano."
     },
     "spell:silence": {
       "category": "gm",

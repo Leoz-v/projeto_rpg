@@ -30,7 +30,9 @@ export function alreadyChanged(ctx: SessionContext, entryId: string, part: 'roll
   return ctx.current.chat.some(
     (e) =>
       (e.kind === 'roll_reaction' && e.entryOf === entryId && e.part === part && e.target?.tokenId === targetTokenId) ||
-      (e.kind === 'monster_reaction' && part === 'roll' && e.entryOf === entryId && (targetTokenId === undefined || e.target?.tokenId === targetTokenId)),
+      (e.kind === 'monster_reaction' && part === 'roll' && e.entryOf === entryId && (targetTokenId === undefined || e.target?.tokenId === targetTokenId)) ||
+      // O Shield de um personagem (nota 0141).
+      (e.kind === 'spell_reaction' && part === 'roll' && e.entryOf === entryId),
   );
 }
 type SaveEntry = Extract<ChatEntry, { kind: 'save_roll' }>;

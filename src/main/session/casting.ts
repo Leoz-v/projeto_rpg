@@ -31,6 +31,7 @@ import {
   summonView,
   transmuteParts,
 } from 'rules-engine';
+import { alreadyChanged, recheckAttack } from './roll-reactions';
 import type { Shape, Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
@@ -45,6 +46,7 @@ import { changeSpellSlot } from './spell-slots';
 import { counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { applyRevive } from './revival';
 import { applyCure } from './restoration';
+import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSanctuaryDc } from './spell-defenses';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
 
@@ -72,8 +74,11 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
   const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
+  // Reação a uma entrada (Shield; nota 0141): confere antes de gastar o espaço.
+  if (data.trigger && data.counter) throw violation('Uma reação por conjuração');
+  const trigger = data.trigger ? spellTrigger(ctx, character, spell, data.trigger.entryId) : undefined;
 
-  const notes: string[] = [...(counter?.notes ?? [])];
+  const notes: string[] = [...(counter?.notes ?? []), ...(trigger?.notes ?? [])];
   let ops: PatchOp[] = [];
   /** Círculo em que a magia foi conjurada (o do espaço; sem espaço, o da magia). */
   let castLevel = castable.level;
@@ -180,8 +185,94 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+  // O Sanctuary de quem conjura acaba (nota 0141).
+  const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
+  castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
-  return counter ? ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]) : castOps;
+  if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
+  if (!trigger) return castOps;
+  // O efeito entra em quem conjura na hora; depois, o ataque é conferido de novo (ou o dano da magia sai).
+  const link = { characterId: character.id, spellId: spell.id };
+  const part = parts[trigger.part];
+  if (part?.kind !== 'buff') throw violation(`${spell.name} não reage assim`);
+  return ctx.inSequence(
+    [...castOps, ...trigger.reaction],
+    [
+      () =>
+        applyBuff(ctx, playerId, {
+          casterName: character.name,
+          label: spell.name.slice(0, 100),
+          spellOf: { entryId: base.id, part: trigger.part },
+          name: effectName(spell.name, undefined, character.name),
+          effects: part.effects,
+          endConditions: part.endConditions,
+          link,
+          targets: [trigger.token],
+          timing: conditionTiming(ctx, part.effectsEnd, link),
+        }),
+      () => trigger.resolve(playerId),
+    ],
+  );
+}
+
+/**
+ * Uma magia de reação contra uma entrada (Shield; nota 0141): a parte `buff`
+ * com `reaction`, o token de quem conjura e a Reação livre. O ataque precisa
+ * ter acertado quem conjura e não ter sido mudado; a magia de `negates`
+ * precisa ter uma proposta de dano nele. `resolve` confere o ataque com a CA
+ * nova (depois do efeito) ou tira o dano, e registra `spell_reaction`.
+ */
+function spellTrigger(
+  ctx: SessionContext,
+  character: SessionCharacter,
+  spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>,
+  entryId: string,
+): { part: number; token: Token; notes: string[]; reaction: PatchOp[]; resolve: (playerId: string) => PatchOp[] } {
+  const index = spell.resolution.findIndex((p) => p.kind === 'buff' && p.reaction !== undefined);
+  const part = spell.resolution[index];
+  if (part?.kind !== 'buff' || !part.reaction) throw violation(`${spell.name} não é uma reação a uma rolagem`);
+  const { reaction } = part;
+  const token = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
+  if (!token) throw violation(`${character.name} precisa estar no mapa`);
+  const source = ctx.current.chat.find((e) => e.id === entryId);
+  const combat = ctx.current.combat;
+  const fighting = combat?.combatants.some((c) => c.tokenId === token.id) ? combat : undefined;
+  if (fighting?.usedReactions?.some((r) => r.characterId === character.id)) throw violation(`${character.name} já usou a Reação: ela volta no início do próximo turno`);
+  const reactionOps = fighting ? [ctx.replaceCombat({ ...fighting, usedReactions: [...(fighting.usedReactions ?? []), { characterId: character.id, round: fighting.round }] })] : [];
+  const notes = fighting ? [] : ['Fora do combate: confiram se a Reação já foi usada nesta rodada'];
+  const log = (playerId: string, extra: { hit?: { before: boolean; after: boolean } }, lines: string[]): PatchOp =>
+    ctx.appendChat({ kind: 'spell_reaction', ...ctx.entryBase(playerId), entryOf: entryId, characterId: character.id, characterName: character.name, spellName: spell.name.slice(0, 100), ...extra, notes: lines.map((n) => n.slice(0, 200)).slice(0, 50) });
+  if (source?.kind === 'attack_roll') {
+    if (source.targetTokenId !== token.id) throw violation(`${spell.name}: só quando ${character.name} é atingido`);
+    if (!source.hit) throw violation('Só depois de um acerto');
+    if (alreadyChanged(ctx, source.id, 'roll', undefined) || ctx.current.chat.some((e) => e.kind === 'spell_reaction' && e.entryOf === source.id)) throw violation('Esta rolagem já foi mudada');
+    return {
+      part: index,
+      token,
+      notes: [`Contra o ataque de ${source.attackerName}`.slice(0, 200), ...notes],
+      reaction: reactionOps,
+      resolve: (playerId) => {
+        const ac = targetOf(ctx, ctx.token(token.id)).ac;
+        const recheck = recheckAttack(ctx, source, source.total, ac);
+        return [log(playerId, { hit: { before: true, after: recheck.hits } }, [`CA ${ac}`, ...recheck.notes]), ...recheck.ops];
+      },
+    };
+  }
+  if (source?.kind === 'spell_damage') {
+    const cast = ctx.current.chat.find((e) => e.id === source.spellOf.entryId);
+    const negated = cast?.kind === 'spell_cast' && cast.effect !== undefined && reaction.negates.includes(cast.effect.spellId);
+    if (!negated) throw violation(`${spell.name} não anula esse dano`);
+    const pending = source.results.flatMap((r) => (r.targetTokenId === token.id && r.proposalId !== undefined && ctx.current.proposals[r.proposalId] ? [r.proposalId] : []));
+    if (pending.length === 0) throw violation(`Sem dano pendente de ${source.label} em ${character.name}`);
+    return {
+      part: index,
+      token,
+      notes: [`Contra ${source.label}`.slice(0, 200), ...notes],
+      reaction: reactionOps,
+      resolve: (playerId) => [log(playerId, {}, [`${source.label}: sem dano em ${character.name}`]), ...pending.map((id): PatchOp => ({ op: 'remove', path: toPointer('proposals', id) }))],
+    };
+  }
+  throw violation(`${spell.name}: escolha o ataque que acertou ${character.name}`);
 }
 
 /**
@@ -374,6 +465,8 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
   const [first] = casts;
   if (!first) throw violation('Escolha a magia');
   const useOps = first.known.action ? spendMonsterUse(ctx, token, first.known.action.id) : first.known.use ? spendMonsterUse(ctx, token, first.known.use.id) : [];
+  // O Sanctuary do monstro que conjura acaba (nota 0141).
+  useOps.push(...sanctuaryBroken(ctx, playerId, token));
   // Cada magia parte do estado da anterior (a Concentração da segunda substitui a da primeira).
   return ctx.inSequence(
     useOps,
@@ -517,6 +610,27 @@ function requireWeapon(ctx: SessionContext, rule: NonNullable<Extract<SpellEffec
  */
 export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>): PatchOp[] {
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
+  const part = entry?.kind === 'spell_cast' ? entry.effect?.parts[data.part] : undefined;
+  // Sanctuary (nota 0141): uma magia de dano sem área contra a criatura protegida pede a salvaguarda de quem conjura; na falha, o alvo sai.
+  const damaging = part !== undefined && (part.kind === 'attack' || part.kind === 'damage' || (part.kind === 'save' && part.damage.length > 0));
+  if (entry?.kind !== 'spell_cast' || !entry.effect || entry.effect.area || !damaging) return applySpellPart(ctx, playerId, role, data);
+  const saves: PatchOp[] = [];
+  const lost = new Set<string>();
+  for (const id of new Set(data.targetTokenIds)) {
+    const target = ctx.current.tokens[id];
+    if (!target) continue;
+    const caster = entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : Object.values(ctx.current.tokens).find((t) => t.characterId === entry.characterId && t.mapId === target.mapId);
+    const check = sanctuaryCheck(ctx, playerId, caster, target, 'public');
+    saves.push(...check.ops);
+    if (!check.passed) lost.add(id);
+  }
+  if (saves.length === 0) return applySpellPart(ctx, playerId, role, data);
+  const kept = data.targetTokenIds.filter((id) => !lost.has(id));
+  return kept.length > 0 ? ctx.inSequence(saves, [() => applySpellPart(ctx, playerId, role, { ...data, targetTokenIds: kept })]) : saves;
+}
+
+function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>): PatchOp[] {
+  const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   if (entry?.kind !== 'spell_cast' || !entry.effect) throw violation('Magia não encontrada no chat (ou sem efeito estruturado)');
   const { effect } = entry;
   const part = effect.parts[data.part];
@@ -569,7 +683,8 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
     return applyConditionPart(ctx, playerId, { casterName: user.name, label, spellOf, conditions: part.conditions, timing: conditionTiming(ctx, part.conditionsEnd, link), targets });
   }
   if (part.kind === 'buff') {
-    let effects = [...part.effects, ...(option?.effects ?? [])];
+    // A CD de quem conjura no Sanctuary (nota 0141).
+    let effects = withSanctuaryDc([...part.effects, ...(option?.effects ?? [])], effect.saveDc);
     const name = effectName(label, option?.label, user.name);
     if (part.weapon) {
       requireWeapon(ctx, part.weapon, targets, data.weaponId);
@@ -773,7 +888,7 @@ function spellAttack(
     : withCircumstances(user.attackD20(effect.attackBonus, declared, { target, range: part.attackKind }), around);
   // Seeking: só o d20 muda; o resto do total (o modificador, os dados do Bless) fica.
   const again = reroll ? rollD20({ mode: reroll.of.mode, modifier: reroll.of.total - reroll.of.natural }, ctx.deps.rng) : undefined;
-  const result = resolveAttack(
+  let result = resolveAttack(
     {
       d20: d20.input,
       targetAc: defender.ac,
@@ -792,6 +907,9 @@ function spellAttack(
     },
     ctx.deps.rng,
   );
+  // Mirror Image (nota 0141): o acerto pode ir para uma duplicata (sem a metade do erro).
+  const mirror = result.hit ? mirrorImage(ctx, playerId, attackerToken, target) : undefined;
+  if (mirror?.diverted) result = { roll: result.roll, hit: false, critical: false };
   // No acerto, as condições entram direto (nota 0058).
   let conditionNotes: string[] = [];
   const imposed: PatchOp[] = [];
@@ -840,6 +958,7 @@ function spellAttack(
       ...autoCriticalNotes(result, around.autoCritical),
       ...around.miss.map((m) => `Erra sozinho: ${m}`),
       ...(!result.hit && result.damage ? ['Errou: metade do dano'] : []),
+      ...(mirror?.notes ?? []),
       ...conditionNotes,
     ].slice(0, 50),
     reminders: [...d20.reminders, ...defender.reminders, ...contact.reminders].slice(0, 50),
@@ -848,7 +967,7 @@ function spellAttack(
     spellOf,
     ...(reroll ? { rerollOf: reroll.of.id } : {}),
   });
-  return { entry, proposals, imposed };
+  return { entry, proposals: [...proposals, ...(mirror?.ops ?? [])], imposed };
 }
 
 /** Ataques de magia, um por alvo (pode repetir: dois raios no mesmo alvo), cada um com o próprio d20 e o próprio dano. */

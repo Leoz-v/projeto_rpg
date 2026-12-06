@@ -391,6 +391,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       overchannel: z.literal(true).optional(),
       /** Counterspell (nota 0138): a Reação contra a magia conjurada na entrada `entryId` (o `spell_cast`). */
       counter: z.strictObject({ entryId: UuidSchema }).optional(),
+      /** Reação a uma entrada (Shield; nota 0141): o `attack_roll` que acertou quem conjura, ou o `spell_damage` da magia que ela anula. */
+      trigger: z.strictObject({ entryId: UuidSchema }).optional(),
     }),
   }),
   /**
