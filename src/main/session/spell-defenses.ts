@@ -95,5 +95,5 @@ export function sanctuaryBroken(ctx: SessionContext, playerId: string, token: To
   return sanctuary ? endEffect(ctx, playerId, sanctuary.holder, sanctuary.adjustment, 'removed') : [];
 }
 
-/** O Sanctuary na magia: a CD de quem conjura entra no efeito ao aplicar. */
-export const withSanctuaryDc = <T extends { type: string }>(effects: readonly T[], dc: number): T[] => effects.map((e) => (e.type === 'sanctuary' ? { ...e, dc } : e));
+/** A CD de quem conjura entra no efeito ao aplicar: o Sanctuary e a Holy Aura (notas 0141 e 0142). */
+export const withSpellDc = <T extends { type: string }>(effects: readonly T[], dc: number): T[] => effects.map((e) => (e.type === 'sanctuary' || e.type === 'hit_retaliation' ? { ...e, dc } : e));

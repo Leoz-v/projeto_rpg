@@ -76,6 +76,7 @@ const TIMED_DESCRIPTION: Record<TimedEffect['kind'], string> = {
   staggering: 'Desvantagem na próxima salvaguarda.',
   sundering: 'Próximo ataque contra este alvo recebe bônus de dano.',
   defended: 'Ataques subsequentes da fonte têm penalidade até o fim do turno.',
+  enfeebled: 'Desvantagem na próxima jogada de ataque.',
 };
 
 /**

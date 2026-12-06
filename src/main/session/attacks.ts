@@ -1,5 +1,6 @@
 import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
+import { damagePenaltyOf, hitRetaliation, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { drainOnDamage } from './restoration';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -200,8 +201,9 @@ export function attackCircumstances(
     // `spent`: já gastos por um ataque anterior da mesma ação (os raios do Scorching Ray).
     for (const effect of combat.effects.filter((e) => !spent.has(e.id))) {
       const source = ctx.current.tokens[effect.sourceTokenId]?.name ?? 'Token removido';
-      if (effect.kind === 'sap' && effect.targetTokenId === attackerToken.id) {
-        result.disadvantage.push(`Sap (${source})`);
+      if ((effect.kind === 'sap' || effect.kind === 'enfeebled') && effect.targetTokenId === attackerToken.id) {
+        // Sap, e o sucesso no Ray of Enfeeblement (nota 0142): Desvantagem no próximo ataque.
+        result.disadvantage.push(`${effect.kind === 'sap' ? 'Sap' : 'Ray of Enfeeblement'} (${source})`);
         result.used.add(effect.id);
       } else if (effect.kind === 'vex' && effect.sourceTokenId === attackerToken.id && effect.targetTokenId === target.id) {
         result.advantage.push('Vex');
@@ -594,6 +596,9 @@ function rollAttack(
     const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)];
     return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
+  // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou.
+  const penaltyNotes: string[] = [];
+  rollDamage = withDamagePenalty(ctx, damagePenaltyOf(ctx, attackerToken), rollDamage, penaltyNotes);
   around.reminders.push(...extra.reminders);
   const against = advantageAgainst?.(target);
   if (against) {
@@ -688,6 +693,9 @@ function rollAttack(
   const imposed = onHit && result.hit ? imposeFromAction(ctx, playerId, onHit.imposes, onHit.actor, target, `${label} (${attackerName})`) : { ops: [], notes: [] };
   const entryId = ctx.deps.newId();
   // Os traços do alvo atingido: o dano em quem acerta (Corrosive Form; nota 0094).
+  // Holy Aura (nota 0142): o alcance do ataque, também o do monstro corpo a corpo ou à distância.
+  const range = incoming?.range ?? weaponUnderwater.kind;
+  const retaliationReminders = result.hit ? retaliationNotes(ctx, target, attackerToken, range) : [];
   const contact = result.hit ? contactOnHit(ctx, playerId, target, attackerToken, incoming?.range, { entryId, visibility: data.visibility }) : { ops: [], reminders: [] };
   const ops: PatchOp[] = [];
   let damage: Extract<ChatEntry, { kind: 'attack_roll' }>['damage'];
@@ -734,9 +742,10 @@ function rollAttack(
       ...imposed.notes.map((n) => `No acerto: ${n}`),
       ...sneakWarning,
       ...(mirror?.notes ?? []),
+      ...(result.damage ? penaltyNotes : []),
       ...(savage ? [`${savage.name}: dados da arma rolados duas vezes (${String(savage.kept)} e ${String(savage.discarded)}), fica o ${String(savage.kept)}`] : []),
     ].slice(0, 50),
-    reminders: [...counted.reminders, ...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders].slice(0, 50),
+    reminders: [...counted.reminders, ...d20.reminders, ...defender.reminders, ...onHitRiders.reminders, ...contact.reminders, ...retaliationReminders].slice(0, 50),
     hit: result.hit,
     ...(damage ? { damage } : {}),
     ...(weapon ? { weapon: weapon.ref } : {}),
@@ -764,9 +773,13 @@ function rollAttack(
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   // A maldição do acerto do monstro (Rotting Fist, Cursed Touch, Restless Touch; nota 0137), depois do resto.
   const curse = monsterAction && result.hit ? monsterAction : undefined;
-  if (curse) return ctx.inSequence(done, [() => curseFromMonster(ctx, playerId, curse.token, curse.id, ctx.current.tokens[target.id] ?? target, `${curse.name} (${curse.token.name})`)]);
+  // Holy Aura (nota 0142): quem acertou corpo a corpo salva contra Cego, depois do resto.
+  const retaliate = result.hit
+    ? [() => hitRetaliation(ctx, playerId, ctx.current.tokens[target.id] ?? target, attackerToken ? ctx.current.tokens[attackerToken.id] : undefined, range, data.visibility)]
+    : [];
+  if (curse) return ctx.inSequence(done, [() => curseFromMonster(ctx, playerId, curse.token, curse.id, ctx.current.tokens[target.id] ?? target, `${curse.name} (${curse.token.name})`), ...retaliate]);
   const characterId = inspirable?.character.id;
-  if (characterId === undefined) return done;
+  if (characterId === undefined) return retaliate.length > 0 ? ctx.inSequence(done, retaliate) : done;
   const options = onHitRiders.applied.flatMap((a) => [
     ...a.options.map((option) => () => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, option)),
     // A salvaguarda no acerto do dano extra (Staff of Withering, Sword of Wounding; nota 0117).
@@ -774,7 +787,7 @@ function rollAttack(
       ? [() => useRiderOption(ctx, playerId, { characterId, riderName: a.rider.name, targetTokenId: target.id, entryId }, { id: `${a.rider.id}_hit`, name: 'acerto', dice: 0, available: true, parts: a.rider.onHit ?? [], source: a.rider.source })]
       : []),
   ]);
-  return options.length > 0 ? ctx.inSequence(done, options) : done;
+  return options.length > 0 || retaliate.length > 0 ? ctx.inSequence(done, [...options, ...retaliate]) : done;
 }
 
 /**

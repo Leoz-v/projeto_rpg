@@ -1,4 +1,4 @@
-import { applyHitPointChange, CONDITION_NAME, type Condition, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
@@ -8,6 +8,7 @@ import { untilNextTurn } from './conditions';
 import { removeSpellLights } from './lights';
 import { tokenConcentrationBreaks } from './monster-concentration';
 import { changeCharacterHp, concentrationBreaks } from './vitality';
+import { linkOrigin, originOf, wardedNote } from './spell-modifiers';
 
 /**
  * Cura e condições das magias estruturadas (nota 0058). O Host aplica direto:
@@ -93,18 +94,38 @@ export function imposeConditions(
   ledger: ConditionLedger,
   target: Token,
   conditions: readonly Condition[],
-  timing: { spell?: SpellLink; until?: TurnExpiry; note?: string; with?: TableCondition; endsOnDamage?: { entryId: string }; fromSave?: string | undefined; by?: string; swallowed?: true },
+  timing: {
+    spell?: SpellLink;
+    until?: TurnExpiry;
+    note?: string;
+    with?: TableCondition;
+    endsOnDamage?: { entryId: string };
+    fromSave?: string | undefined;
+    by?: string;
+    swallowed?: true;
+    /** De onde vem a condição (nota 0142); sem ela, a da magia ligada ou de quem impõe (`by`). */
+    origin?: ConditionOrigin;
+  },
   source: string,
-): { ops: PatchOp[]; notes: string[] } {
+): { ops: PatchOp[]; notes: string[]; warded: string[] } {
   const holder = ledger.holder(target);
-  if (!holder) return { ops: [], notes: ['Personagem do token não encontrado'] };
+  if (!holder) return { ops: [], notes: ['Personagem do token não encontrado'], warded: [] };
   const notes: string[] = [];
+  const warded: string[] = [];
   const added: TableCondition[] = [];
   let state = holder.state;
+  const origin = timing.origin ?? (timing.spell ? linkOrigin(ctx, timing.spell) : timing.by !== undefined ? originOf(ctx, ctx.current.tokens[timing.by], false) : undefined);
   for (const condition of conditions) {
     if (condition === 'exhaustion') continue;
     if (holder.immune.has(condition)) {
       notes.push(`Imune a ${CONDITION_NAME[condition]}`);
+      continue;
+    }
+    // Protection from Evil and Good, Freedom of Movement (nota 0142).
+    const ward = wardedNote(ctx, target, condition, origin);
+    if (ward !== undefined) {
+      notes.push(ward);
+      warded.push(ward);
       continue;
     }
     if (state.active.some((c) => c.condition === condition)) {
@@ -115,7 +136,7 @@ export function imposeConditions(
     added.push(condition);
     notes.push(CONDITION_NAME[condition]);
   }
-  if (added.length === 0) return { ops: [], notes };
+  if (added.length === 0) return { ops: [], notes, warded };
   if (timing.note) notes.push(timing.note);
   ledger.set(holder.path, state);
   const ops: PatchOp[] = [
@@ -126,7 +147,7 @@ export function imposeConditions(
   ];
   if (holder.character) ops.push(...concentrationBreaks(ctx, playerId, holder.character, state, holder.character.deathSaves));
   else ops.push(...tokenConcentrationBreaks(ctx, playerId, target, state));
-  return { ops, notes };
+  return { ops, notes, warded };
 }
 
 /** Até quando dura a condição de uma ação de monstro: os turnos dele ou do alvo, com os dois no combate. */

@@ -1,4 +1,4 @@
-import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses } from 'rules-engine';
+import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
@@ -190,10 +190,17 @@ export class SessionContext {
     return token.characterId !== null && this.current.characters[token.characterId]?.ownerId === playerId;
   }
 
-  /** Condições que valem para o token (as do personagem, num token de personagem), com as implícitas. */
+  /**
+   * Condições que valem para o token (as do personagem, num token de
+   * personagem), com as implícitas. Com o Faerie Fire, sem o benefício de
+   * Invisível (nota 0142).
+   */
   conditionsOf(token: Token): { conditions: Set<Condition>; exhaustion: number } {
-    const state = token.characterId !== null ? (this.current.characters[token.characterId]?.conditions ?? NO_CONDITIONS) : token.conditions;
-    return { conditions: effectiveConditions(state.active.map((c) => c.condition)), exhaustion: state.exhaustion };
+    const character = token.characterId !== null ? this.current.characters[token.characterId] : undefined;
+    const state = token.characterId !== null ? (character?.conditions ?? NO_CONDITIONS) : token.conditions;
+    const conditions = effectiveConditions(state.active.map((c) => c.condition));
+    const adjustments = character ? character.adjustments : token.spellEffects;
+    return { conditions: conditions.has('invisible') ? withoutRevealed(conditions, adjustments.flatMap((a) => a.effects)) : conditions, exhaustion: state.exhaustion };
   }
 
   /** O bloco do token de monstro, com a forma ativa por cima (nota 0124). */

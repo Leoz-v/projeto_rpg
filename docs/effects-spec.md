@@ -922,6 +922,22 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "sanctuary", "dc": 15 }`: santuário (Sanctuary; nota 0141). Quem ataca a criatura, ou a mira com uma magia de dano sem área, faz a salvaguarda de SAB contra `dc` e, na falha, perde o ataque ou o alvo. Nos dados, sem `dc`: o Host põe a CD de quem conjura ao aplicar. Acaba quando a criatura protegida ataca ou conjura. Vale na ficha do personagem e nos efeitos de um token.
 
+### 3.80 `revealed`
+
+`{ "type": "revealed" }`: a criatura não se beneficia de Invisível (Faerie Fire; nota 0142). A condição continua na lista, mas não vale nas rolagens dela, nas contra ela nem na visão do mapa. Vale na ficha do personagem e nos efeitos de um token.
+
+### 3.81 `condition_ward`
+
+`{ "type": "condition_ward", "conditions": ["charmed", "frightened"], "from": ["fiend", "undead"] }` ou `{ "type": "condition_ward", "conditions": ["paralyzed", "restrained"], "magical": true }`: a criatura não ganha as condições vindas de criaturas dos tipos de `from` (Protection from Evil and Good) ou de magias e efeitos mágicos (`magical`; Freedom of Movement). Pelo menos um dos dois. O Host sabe a origem nas magias (o tipo de quem conjurou, mágica), nos itens (mágica) e nas ações de monstro (o tipo do bloco); sem ela (o `condition.add` do mestre), não barra. Só como efeito de magia (nota 0142).
+
+### 3.82 `hit_retaliation`
+
+`{ "type": "hit_retaliation", "from": ["fiend", "undead"], "ability": "con", "dc": 17, "conditions": ["blinded"] }`: quem acerta a criatura com um ataque corpo a corpo, se for de um tipo de `from` (sem `from`, qualquer um), faz a salvaguarda contra `dc` e, na falha, fica com as condições até o fim do próximo turno dele (Holy Aura; nota 0142). Nos dados, sem `dc`: o Host põe a CD de quem conjura ao aplicar. Sem saber o alcance do ataque ou o tipo de quem atacou, vira lembrete. Só como efeito de magia.
+
+### 3.83 `damage_penalty`
+
+`{ "type": "damage_penalty", "dice": "1d8" }`: a criatura tira os dados do dano dos seus ataques (Ray of Enfeeblement: "subtracts 1d8 from all its damage rolls"; nota 0142). O Host rola a cada ataque que causa dano, com nota; o primeiro grupo de dano não fica abaixo de 0. O dano fora das jogadas de ataque fica com o mestre. Só como efeito de magia.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -939,7 +955,7 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 
 ### Efeitos num monstro
 
-Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139), `max_healing` (nota 0140), `mirror_image` e `sanctuary` (nota 0141). O resto fica com o mestre, com nota.
+Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139), `max_healing` (nota 0140), `mirror_image` e `sanctuary` (nota 0141), `revealed`, `condition_ward`, `hit_retaliation` e `damage_penalty` (nota 0142). Com `when`, só `advantage` e `disadvantage` em `attack.*` com `{ "attackAbility": … }`: o bloco não diz o atributo do ataque, então viram lembrete no ataque do monstro (Ray of Enfeeblement). O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 

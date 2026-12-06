@@ -312,6 +312,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   // Com as implícitas (Inconsciente também é Incapacitado e Caído); os efeitos nas rolagens vêm de `ownRollConditions`.
   for (const c of effectiveConditions(conditions.map((x) => x.condition))) currentConditions.add(c);
   if (exhaustion) currentConditions.add('exhaustion');
+  // Faerie Fire (nota 0142): sem o benefício de Invisível nas rolagens.
+  if (effectsOf('revealed').length > 0) currentConditions.delete('invisible');
   exhaustion = Math.min(exhaustion, MAX_EXHAUSTION);
   // A penalidade de voltar dos mortos (nota 0139) entra em todo Teste d20, junto da Exaustão.
   const d20Penalties = effectsOf('d20_penalty');

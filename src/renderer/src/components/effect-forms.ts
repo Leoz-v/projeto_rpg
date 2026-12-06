@@ -244,6 +244,14 @@ export function describeEffect(effect: Effect): string {
       return `${effect.images} duplicata${effect.images > 1 ? 's' : ''} ilusória${effect.images > 1 ? 's' : ''} (d6 ${effect.hitOn}+ desvia o acerto)${when}`;
     case 'sanctuary':
       return `Santuário${effect.dc !== undefined ? ` (SAB CD ${effect.dc} para atacar)` : ''}${when}`;
+    case 'revealed':
+      return `Sem o benefício de ${CONDITION_LABEL.invisible}${when}`;
+    case 'condition_ward':
+      return `Não fica ${effect.conditions.map((c) => CONDITION_LABEL[c]).join(' nem ')}${effect.magical ? ' por magia' : ''}${effect.from ? ' por certos tipos de criatura' : ''}${when}`;
+    case 'hit_retaliation':
+      return `Quem acerta corpo a corpo${effect.from ? ' (certos tipos)' : ''} salva (${ABILITY_LABEL[effect.ability].short}${effect.dc !== undefined ? ` CD ${effect.dc}` : ''}) ou fica ${effect.conditions.map((c) => CONDITION_LABEL[c]).join(', ')}${when}`;
+    case 'damage_penalty':
+      return `−${effect.dice} no dano dos ataques${when}`;
     default:
       return `${humanizeId(effect.type)}: ${JSON.stringify(effect)}`;
   }

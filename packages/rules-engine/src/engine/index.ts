@@ -182,3 +182,4 @@ export { exertionPerHour, extendedTravelDcs, MAX_TRAVEL_HOURS, maxTravelPace, PA
 export { CRAFT_ARCANA_NAME, type CraftLookup, type CraftPlan, CRAFTING, craftPlan, craftProblems, craftProgress, MATERIALS_CHANCE, scribedScroll } from './crafting';
 export { MOUNT_FALL_DC, mountMovementCost, mountProblem, type UnderwaterAttack, underwaterAttack, UNDERWATER_RESISTANCE } from './mounted-underwater';
 export { drainedHealing, exhaustionAfterCure, mirrorImageDiverts, mirrorImageIgnored, splitHealingProblem } from './restoration';
+export { type ConditionOrigin, conditionWard, retaliationApplies, withoutRevealed } from './spell-modifiers';

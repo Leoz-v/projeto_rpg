@@ -112,7 +112,7 @@ export function signed(value: number): string {
   return value < 0 ? `−${-value}` : `+${value}`;
 }
 
-/** Efeitos temporários do combate, como aparecem acima do token e no chat (notas 0042, 0083 e 0105). */
+/** Efeitos temporários do combate, como aparecem acima do token e no chat (notas 0042, 0083, 0105 e 0142). */
 export const TIMED_LABEL = {
   sap: 'Sap',
   vex: 'Vex',
@@ -124,6 +124,7 @@ export const TIMED_LABEL = {
   staggering: 'Staggering Blow',
   sundering: 'Sundering Blow',
   defended: 'Multiattack Defense',
+  enfeebled: 'Ray of Enfeeblement',
 } as const;
 
 /** As maestrias das armas, pelo nome do SRD. */

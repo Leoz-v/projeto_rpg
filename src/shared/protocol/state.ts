@@ -24,8 +24,8 @@ export const DetectionFilterKindSchema = z.enum([
   'glow_orange',
 ]);
 
-/** Os efeitos temporários do combate (notas 0042, 0083, 0088 e 0105). */
-export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended']);
+/** Os efeitos temporários do combate (notas 0042, 0083, 0088, 0105 e 0142). */
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled']);
 export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
 
 /** `SessionState` (docs/network-protocol.md, seção 5). */
@@ -125,6 +125,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     onFailEffects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS).default([]),
     options: z.array(z.strictObject({ label: LabelSchema, effects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS) })).max(MAX_SPELL_OPTIONS).default([]),
     conditionsEnd: SpellConditionEndSchema.optional(),
+    /** No sucesso, Desvantagem no próximo ataque do alvo (Ray of Enfeeblement; nota 0142). */
+    onSuccessNextAttack: z.literal('disadvantage').optional(),
   }),
   z.strictObject({ label: LabelSchema.optional(), kind: z.literal('damage'), damage: SpellEffectDamageSchema, count: SpellEffectCountSchema, bonusOnce: z.int().min(1).max(30).optional() }),
   z.strictObject({
@@ -159,6 +161,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     hpMax: DiceSchema.optional(),
     /** Reação a uma entrada (Shield; nota 0141): `trigger` no `spell.cast`. */
     reaction: z.strictObject({ recheckAttack: z.literal(true), negates: z.array(IdSchema).max(10) }).optional(),
+    /** Efeitos em quem conjura, ligados à mesma magia (Hunter's Mark; nota 0142). */
+    casterEffects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS).default([]),
   }),
   /** Restauração (nota 0140): uma das opções, pelo `option` do `spell.effect`. */
   z.strictObject({
@@ -1603,7 +1607,8 @@ export const TimedEffectSchema = z
      * (Vantagem no próximo ataque de quem usou, que é a fonte e o alvo; Steady Aim), `hamstring` (−15 ft),
      * `staggering` (Desvantagem na próxima salvaguarda do alvo) e `sundering` (+5 no próximo ataque de outra
      * criatura contra o alvo), do Brutal Strike. Nota 0106: `defended`, o alvo (quem acertou) tem Desvantagem nos
-     * ataques contra a fonte até o fim do turno (Multiattack Defense).
+     * ataques contra a fonte até o fim do turno (Multiattack Defense). Nota 0142: `enfeebled`, o sucesso no
+     * Ray of Enfeeblement, Desvantagem no próximo ataque do alvo até o início do próximo turno da fonte.
      */
     kind: TimedEffectKindSchema,
     sourceTokenId: UuidSchema,

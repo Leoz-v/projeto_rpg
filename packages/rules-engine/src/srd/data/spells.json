@@ -3700,6 +3700,9 @@
             "type": "attacks_against",
             "mode": "advantage",
             "note": "se o atacante puder ver o alvo"
+          },
+          {
+            "type": "revealed"
           }
         ]
       }
@@ -4680,6 +4683,14 @@
             "type": "grant_speed",
             "speed": "swim",
             "value": "walk"
+          },
+          {
+            "type": "condition_ward",
+            "conditions": [
+              "paralyzed",
+              "restrained"
+            ],
+            "magical": true
           }
         ]
       }
@@ -6074,6 +6085,17 @@
           {
             "type": "attacks_against",
             "mode": "disadvantage"
+          },
+          {
+            "type": "hit_retaliation",
+            "from": [
+              "fiend",
+              "undead"
+            ],
+            "ability": "con",
+            "conditions": [
+              "blinded"
+            ]
           }
         ]
       }
@@ -6111,6 +6133,18 @@
             "type": "target_damage",
             "dice": "1d6",
             "damageType": "force"
+          }
+        ],
+        "casterEffects": [
+          {
+            "type": "advantage",
+            "target": "skill.perception",
+            "note": "para achar o alvo do Hunter's Mark"
+          },
+          {
+            "type": "advantage",
+            "target": "skill.survival",
+            "note": "para achar o alvo do Hunter's Mark"
           }
         ]
       }
@@ -8368,6 +8402,21 @@
               "fiend",
               "undead"
             ]
+          },
+          {
+            "type": "condition_ward",
+            "conditions": [
+              "charmed",
+              "frightened"
+            ],
+            "from": [
+              "aberration",
+              "celestial",
+              "elemental",
+              "fey",
+              "fiend",
+              "undead"
+            ]
           }
         ]
       }
@@ -8510,11 +8559,23 @@
             "target": "check.str"
           },
           {
+            "type": "disadvantage",
+            "target": "attack.all",
+            "when": {
+              "attackAbility": "str"
+            }
+          },
+          {
+            "type": "damage_penalty",
+            "dice": "1d8"
+          },
+          {
             "type": "reminder",
             "on": "turn_end",
             "note": "Ray of Enfeeblement: repete a salvaguarda de Constituição; no sucesso, o efeito acaba."
           }
-        ]
+        ],
+        "onSuccessNextAttack": "disadvantage"
       }
     ]
   },
