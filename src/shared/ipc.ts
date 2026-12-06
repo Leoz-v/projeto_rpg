@@ -114,8 +114,10 @@ export interface MonsterBlockView {
     structured: boolean;
     note?: string;
     use?: { id: string; perDay: number };
-    /** A ação que conjura (nota 0096), com o limite dela. */
-    action?: { id: string; name: string; limit?: ActionLimit };
+    /** A ação que conjura (nota 0096), com o limite dela; `count`: quantas magias de uma vez (Hellfire Spellcasting; nota 0138). */
+    action?: { id: string; name: string; limit?: ActionLimit; count?: number };
+    /** Na ação de várias magias, esta troca uma das outras, uma vez (nota 0138). */
+    replaces?: true;
   }[];
 }
 

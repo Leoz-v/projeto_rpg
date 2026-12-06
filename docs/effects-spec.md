@@ -897,6 +897,10 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "known_form", "monsterId": "wolf" }`: uma forma de Fera conhecida para o Wild Shape (nota 0121). Vem da escolha `beast_form`, que lista as Feras do compêndio dentro do limite do nível atual na escala da fonte (`limits`: o Nível de Desafio máximo e se pode ter voo; o druida: ND 1/4 sem voo no 2, ND 1/2 no 4 e ND 1 com voo no 8), conferida no fim pelo nível final. A ficha lista as formas em `knownForms`.
 
+### 3.74 `spell_reflection`
+
+`{ "type": "spell_reflection", "spellIds": ["magic_missile"], "rangedSpellAttacks": true, "die": 6, "reflectOn": 6 }`: as magias `spellIds` e as partes de ataque de magia à distância (`rangedSpellAttacks`) não afetam o monstro; o Host rola um d`die` por alvo em cada uso e, com `reflectOn` ou mais, a magia vai para quem conjurou (Reflective Carapace do Tarrasque; nota 0138). `reflectOn` cabe no dado, e alguma magia precisa refletir. Só de monstro.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -918,7 +922,7 @@ Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O 
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 
-Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll`, `aura` (nota 0100), `severed_limb` (nota 0120) e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
+Os traços que reagem ao dano e ao turno (nota 0094) são só de monstro: `damage_absorption`, `zero_hp_save`, `on_damage`, `no_healing`, `contact_damage`, `turn_start_roll`, `aura` (nota 0100), `severed_limb` (nota 0120), `spell_reflection` (nota 0138) e o `turn_start_heal` com `fromZero` e `suppressedBy`. Numa ficha de personagem, a ficha não os usa.
 
 ## 4. Ordem de cálculo da ficha
 

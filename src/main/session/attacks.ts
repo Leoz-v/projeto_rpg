@@ -1010,7 +1010,7 @@ export function rollSaves(
     /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
     impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
     /** O que entra na falha, para esperar a Resistência Lendária (nota 0069). */
-    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form' | 'exhaustion' | 'affliction'>;
+    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form' | 'exhaustion' | 'affliction' | 'counter'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */

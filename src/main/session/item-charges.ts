@@ -101,6 +101,7 @@ export function itemSpellEntry(
     kind: 'spell_cast',
     ...ctx.entryBase(playerId),
     characterId: character.id,
+    spellId: spell.id,
     characterName: character.name,
     spellName: spell.name.slice(0, 100),
     level: spell.level,

@@ -64,11 +64,74 @@ function Feature({ token, feature, onError }: { token: Token; feature: Creature[
   );
 }
 
+type BlockSpell = MonsterBlockView['spells'][number];
+
+/**
+ * A ação que conjura mais de uma magia (Hellfire Spellcasting; nota 0138):
+ * uma escolha por magia, com a principal já marcada, e no máximo uma das
+ * que trocam. Um uso só; o Host confere de novo.
+ */
+function MultiCast({ token, spells, onError }: { token: Token; spells: BlockSpell[]; onError: (m: string | null) => void }) {
+  const [first] = spells;
+  const main = spells.find((s) => s.replaces === undefined) ?? first;
+  const count = first?.action?.count ?? 1;
+  const [picked, setPicked] = useState<string[]>(() => Array.from({ length: count }, () => main?.spellId ?? ''));
+  const [busy, setBusy] = useState(false);
+  if (!first?.action || !main) return null;
+  const { action } = first;
+  const swaps = picked.filter((id) => spells.find((s) => s.spellId === id)?.replaces === true).length;
+  const limited = action.limit ? { id: action.id, limit: action.limit } : undefined;
+  const spent = limited !== undefined && availableMonsterUses(limited, token.uses) === 0;
+  const [spellId, ...extraSpellIds] = picked;
+  const send = (): void => {
+    if (spellId === undefined) return;
+    setBusy(true);
+    void sendIntent({ kind: 'monster.cast', data: { tokenId: token.id, spellId, actionId: action.id, ...(extraSpellIds.length > 0 ? { extraSpellIds } : {}) } }).then((refused) => {
+      setBusy(false);
+      onError(refused);
+    });
+  };
+  return (
+    <li>
+      <strong>{action.name}</strong> <span className="hint">{count} magias de uma vez; só uma pode ser trocada</span>{' '}
+      {limited ? <Uses token={token} feature={limited} onError={onError} /> : null}
+      <div className="proposal">
+        {picked.map((id, index) => (
+          <label key={index}>
+            {index + 1}ª magia{' '}
+            <select
+              value={id}
+              onChange={(e) => {
+                setPicked(picked.map((p, i) => (i === index ? e.target.value : p)));
+              }}
+            >
+              {spells.map((s) => (
+                <option key={s.spellId} value={s.spellId}>
+                  {s.name} ({s.level}º){s.replaces ? ' (troca)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <button type="button" className="secondary small" disabled={busy || spent || swaps > 1} onClick={send}>
+          Conjurar
+        </button>
+        {swaps > 1 && <p className="error">Só uma das magias pode ser trocada</p>}
+      </div>
+    </li>
+  );
+}
+
 /** Magias do bloco (nota 0067): conjurar publica no chat, onde se escolhem os alvos. */
 function MonsterSpells({ token, spells, onError }: { token: Token; spells: MonsterBlockView['spells']; onError: (m: string | null) => void }) {
+  // As ações de várias magias (nota 0138) ficam num item só, com a escolha.
+  const multi = [...new Set(spells.flatMap((s) => (s.action?.count !== undefined ? [s.action.id] : [])))];
   return (
     <ul>
-      {spells.map((s) => {
+      {multi.map((id) => (
+        <MultiCast key={id} token={token} spells={spells.filter((s) => s.action?.id === id)} onError={onError} />
+      ))}
+      {spells.filter((s) => s.action?.count === undefined).map((s) => {
         // Pela ação que conjura (nota 0096), os usos são os dela.
         const limited = s.action ? (s.action.limit ? { id: s.action.id, limit: s.action.limit } : undefined) : s.use ? { id: s.use.id, limit: { per: 'day', count: s.use.perDay } } : undefined;
         return (

@@ -3,6 +3,7 @@ import { type ChatEntry, type Combat, type IntentData, type PatchOp, type Role, 
 import { inventoryEntry } from './characters';
 import { joinCombat, ordered } from './combat';
 import { type SessionContext, notAllowed, violation } from './context';
+import { requireNotCountered } from './counterspell';
 import { spendUseCharges } from './item-charges';
 import { createToken, removeToken } from './map-tokens';
 import { spendMonsterUse } from './monsters';
@@ -238,6 +239,7 @@ function numbered(name: string, ids: readonly string[], index: number): string {
 function fromCast(ctx: SessionContext, playerId: string, role: Role, entryId: string): Source {
   const entry = ctx.current.chat.find((e) => e.id === entryId);
   if (entry?.kind !== 'spell_cast' || !entry.summon) throw violation('Magia que invoca não encontrada no chat');
+  requireNotCountered(ctx, entry.id);
   if (entry.characterId === undefined) throw violation('Só personagens invocam por magia, por enquanto');
   const character = ctx.ownCharacter(playerId, role, entry.characterId);
   if (ctx.current.chat.some((e) => e.kind === 'summoned' && e.entryOf === entry.id)) throw violation('As criaturas desta magia já foram invocadas');

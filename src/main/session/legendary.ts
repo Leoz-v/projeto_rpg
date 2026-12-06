@@ -1,6 +1,7 @@
 import type { IntentData, PatchOp, PendingSave, Token } from '../../shared/protocol';
 import { toPointer } from '../../shared/protocol';
 import { applySpellFailure } from './casting';
+import { applyCounter } from './counterspell';
 import { type SessionContext, violation } from './context';
 import { formFromSave } from './forms';
 import { gainExhaustion } from './hazards';
@@ -63,6 +64,8 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   if (pending.affliction) ops.push(...afflictionFromSave(ctx, playerId, pending.affliction, token));
   // A forma da magia (Polymorph; nota 0124).
   if (pending.form) ops.push(...formFromSave(ctx, playerId, pending.form, token, pending.entryId));
+  // O Counterspell (nota 0138): a magia se dissipa.
+  if (pending.counter) ops.push(...applyCounter(ctx, playerId, pending.counter, pending.entryId));
   // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.
   if (pending.zeroHp) ops.push(...zeroHpFlipped(ctx, token, false).ops);
   // A magia pode ter trocado enquanto a falha esperava.

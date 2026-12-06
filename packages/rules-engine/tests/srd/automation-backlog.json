@@ -749,10 +749,6 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "monster_action:hellfire_spellcasting": {
-      "category": "monsters",
-      "reason": "Conjura duas magias de uma vez com uma só recarga (a conjuração por ação, nota 0096, conjura uma)."
-    },
     "monster_action:ignited_illumination": {
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
@@ -812,10 +808,6 @@
     "monster_action:pounce": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
-    },
-    "monster_action:protective_magic#counterspell": {
-      "category": "monsters",
-      "reason": "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa."
     },
     "monster_action:prowl": {
       "category": "gm",
@@ -1060,10 +1052,6 @@
     "monster_trait:reactive_heads": {
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
-    },
-    "monster_trait:reflective_carapace#magic_missile": {
-      "category": "monsters",
-      "reason": "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou)."
     },
     "monster_trait:running_leap": {
       "category": "gm",

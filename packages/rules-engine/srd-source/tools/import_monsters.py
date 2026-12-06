@@ -303,14 +303,14 @@ def parse_spellcasting(who, entry, body):
 
 
 # Ações que conjuram uma magia do compêndio (nota 0096), com a ressalva em pt-BR. O Hellfire Spellcasting
-# (duas magias de uma vez) fica pendente.
+# conjura duas de uma vez, uma delas trocável (nota 0138).
 CAST_ACTIONS = {
     "Beguile": None, "Charm": None, "Divine Aid": None, "Dread Command": None, "Etherealness": None,
     "Frightening Gaze": None, "Frightful Presence": None, "Invisibility": "Só em si mesmo",
     "Illusory Appearance": "Dura 24 horas", "Magic of the Spider Queen": None, "Misty Step": None,
     "Phantasms": "Acaba se começar ou terminar o turno na Luz Plena", "Read Thoughts": None, "Sleep": None,
     "Slow": None, "Spiritual Weapon": None, "Unicorn's Blessing": "Em outra criatura, pelo toque do chifre",
-    "Ice Wall": None, "Fog Cloud": None,
+    "Ice Wall": None, "Fog Cloud": None, "Hellfire Spellcasting": None,
 }
 CHARM_NOTES = {"charm_person": "Dura 24 horas; o dano da Mordida do vampiro não encerra a magia, e o alvo não sabe que foi Enfeitiçado"}
 cast_actions_seen = set()
@@ -323,17 +323,29 @@ def parse_casts(who, body):
     if not m:
         problems.append(f"{who}: magia da ação não reconhecida")
         return None
-    spells = []
-    for raw in split_list(m.group(1).replace(", or ", ", ").replace(" or ", ", "), conj=False):
+    def spell_of(raw, **extra):
         nm = re.match(r"(?:the )?(.+?)(?: \(level (\d) version\))?$", raw.strip())
         sid = SPELLS.get(nm.group(1).strip().lower())
         if not sid:
             problems.append(f"{who}: magia desconhecida '{nm.group(1)}'")
-            continue
-        spells.append({"spellId": sid, **({"level": int(nm.group(2))} if nm.group(2) else {})})
+            return None
+        return {"spellId": sid, **({"level": int(nm.group(2))} if nm.group(2) else {}), **extra}
+
+    named = m.group(1)
+    # "casts Fireball (level 5 version) twice [...] It can replace one Fireball with Hold Monster (level 7 version) or Wall of Fire."
+    twice = named.endswith(" twice")
+    if twice:
+        named = named[: -len(" twice")]
+    spells = [x for x in (spell_of(raw) for raw in split_list(named.replace(", or ", ", ").replace(" or ", ", "), conj=False)) if x]
+    if twice:
+        swap = re.search(r"It can replace one (.+?) with (.+?)\.(?: |$)", flat)
+        if not swap or len(spells) != 1 or SPELLS.get(swap.group(1).strip().lower()) != spells[0]["spellId"]:
+            problems.append(f"{who}: troca de magia não reconhecida")
+            return None
+        spells += [x for x in (spell_of(raw, replaces=True) for raw in split_list(swap.group(2).replace(" or ", ", "), conj=False)) if x]
     if not spells:
         return None
-    casts = {"spells": spells}
+    casts = {"spells": spells, **({"count": 2} if twice else {})}
     ab = re.search(r"using (\w+) as the spellcasting ability", flat)
     if ab:
         if ab.group(1) not in ABILITY_NAMES:
@@ -846,9 +858,8 @@ TRAIT_EFFECTS = {
                        r"^While Bloodied, the [\w -]+ has Advantage on attack rolls\.$")],
     "Blurred Form": ([{"type": "attacks_against", "mode": "disadvantage", "when": {"not": {"hasCondition": "incapacitated"}}}],
                      r"^Attack rolls against the [\w -]+ are made with Disadvantage unless the [\w -]+ has the Incapacitated condition\.$"),
-    # Os ataques de magia à distância não o afetam; o 6 que devolve a magia fica com o mestre, e o Magic Missile é parcial.
-    "Reflective Carapace": ([{"type": "attacks_against", "mode": "miss", "when": {"all": [{"attackKind": "spell"}, {"attackRange": "ranged"}]},
-                              "note": "role 1d6: no 6, a magia volta para quem conjurou"}],
+    # O Magic Missile e os ataques de magia à distância não o afetam; o Host rola o 1d6 e, no 6, a magia volta (nota 0138).
+    "Reflective Carapace": ([{"type": "spell_reflection", "spellIds": ["magic_missile"], "rangedSpellAttacks": True, "die": 6, "reflectOn": 6}],
                             r"^If the [\w -]+ is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6\. On a 1-5, the [\w -]+ is unaffected\. On a 6, "),
     # Reações ao dano e ao turno (nota 0094): o Host aplica ao resolver a proposta e no início do turno.
     "Acid Absorption": ([{"type": "damage_absorption", "damageType": "acid"}],
@@ -928,8 +939,8 @@ REACTIONS = {
                    r"^Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian\. Response: The wearer gains a \+5 bonus to AC, including against the triggering attack"),
     "Whirlwind of Sand": (lambda m: {"trigger": "hit", "acBonus": 2, "note": "Teleporta até 60 ft; quem ela escolher a até 5 ft do destino fica Cego até o fim do próximo turno dela (o mestre aplica)"},
                           r"^Trigger: The [\w -]+ is hit by an attack roll\. Response: The [\w -]+ adds 2 to its AC against the attack, possibly causing the attack to miss, and the [\w -]+ teleports up to 60 feet"),
-    # Shield: +5 na CA até o início do próximo turno; o Counterspell fica com o mestre (parcial).
-    "Protective Magic": (lambda m: {"trigger": "hit", "acBonus": 5, "untilNextTurn": True, "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"},
+    # Shield: +5 na CA até o início do próximo turno; o Counterspell, contra uma magia conjurada (nota 0138).
+    "Protective Magic": (lambda m: {"trigger": "hit", "acBonus": 5, "untilNextTurn": True, "counterspell": True, "note": "Shield (também contra Magic Missile)"},
                          r"^The [\w -]+ casts Counterspell or Shield in response to the spell's trigger"),
     "Reflexive Antennae": (lambda m: {"trigger": "hit", "then": {"actionId": "antennae"}},
                            r"^Trigger: An attack roll hits the [\w -]+\. Response: The [\w -]+ uses Antennae\.$"),

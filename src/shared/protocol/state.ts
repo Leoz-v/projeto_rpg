@@ -64,6 +64,8 @@ const SaveFailureFields = {
   affliction: z.strictObject({ id: IdSchema, event: z.enum(['infect', 'laugh']) }).optional(),
   /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
   zeroHp: z.literal(true).optional(),
+  /** O Counterspell (nota 0138): na falha, a magia `entryId` (o `spell_cast`) se dissipa; `by`, quem anulou. */
+  counter: z.strictObject({ entryId: UuidSchema, by: NameSchema }).optional(),
 };
 export const SaveFailureSchema = z.strictObject(SaveFailureFields);
 export type SaveFailure = z.infer<typeof SaveFailureSchema>;
@@ -555,6 +557,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Quem conjurou: o personagem, ou o token de um monstro (nota 0067). */
     characterId: UuidSchema.optional(),
     tokenId: UuidSchema.optional(),
+    /** A magia do compêndio (nota 0138): o Counterspell confere os componentes. */
+    spellId: IdSchema.optional(),
     /** Nome de quem conjurou. */
     characterName: NameSchema,
     spellName: NameSchema,
@@ -754,7 +758,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     spellName: NameSchema,
     event: z.enum(['started', 'ended', 'kept']),
     /** Por que terminou (só em `ended`). */
-    reason: z.enum(['replaced', 'ended', 'failed_save', 'incapacitated', 'dead']).optional(),
+    /** `countered`: a magia foi anulada pelo Counterspell (nota 0138). */
+    reason: z.enum(['replaced', 'ended', 'failed_save', 'incapacitated', 'dead', 'countered']).optional(),
     notes: LogList,
   }),
   /** Salvaguarda de Constituição para manter a Concentração, rolada pelo Host ao sofrer dano. */
@@ -891,6 +896,22 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     target: z.strictObject({ tokenId: UuidSchema, name: NameSchema }).optional(),
     tempHp: z.strictObject({ dice: z.string().min(1).max(100), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative() }).optional(),
     healed: z.int().nonnegative().optional(),
+    notes: LogList,
+  }),
+  /**
+   * Magia anulada pelo Counterspell (nota 0138): o `spell_cast` `entryOf` se
+   * dissipou sem efeito na falha da salvaguarda `saveEntryId`. As partes da
+   * magia não podem mais ser usadas; o espaço que voltou e a Concentração que
+   * acabou vão nas notas.
+   */
+  z.strictObject({
+    kind: z.literal('spell_countered'),
+    ...entryBase,
+    entryOf: UuidSchema,
+    saveEntryId: UuidSchema,
+    casterName: NameSchema,
+    spellName: NameSchema,
+    by: NameSchema,
     notes: LogList,
   }),
   z.strictObject({

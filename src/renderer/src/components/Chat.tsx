@@ -20,6 +20,7 @@ import { HitDieBody, RestBody } from './Rest';
 import { SpellSlotBody } from './SpellSlots';
 import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
+import { SpellCounteredBody } from './Counterspell';
 import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 import { FormChangedBody } from './Forms';
 import { ServicePaidBody } from './Services';
@@ -282,7 +283,15 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     }
     case 'spell_cast':
-      return <SpellCastBody entry={entry} header={header} state={context.state} viewer={context.viewer} />;
+      return (
+        <>
+          <SpellCastBody entry={entry} header={header} state={context.state} viewer={context.viewer} />
+          {/* O Counterspell da Protective Magic (nota 0138). */}
+          {context.recent.has(entry.id) && <MonsterReactionActions entry={entry} state={context.state} viewer={context.viewer} monsters={context.monsters} />}
+        </>
+      );
+    case 'spell_countered':
+      return <SpellCounteredBody entry={entry} header={header} />;
     case 'trait_damage':
       return <TraitDamageBody entry={entry} header={header} proposals={proposals} />;
     case 'spell_damage':

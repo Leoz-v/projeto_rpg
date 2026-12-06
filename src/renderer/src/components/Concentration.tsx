@@ -14,6 +14,7 @@ const REASON_LABEL = {
   failed_save: 'falhou na salvaguarda',
   incapacitated: 'Incapacitado',
   dead: 'morto',
+  countered: 'anulada pelo Counterspell',
 } as const;
 const MODE_LABEL = { advantage: 'Vantagem', disadvantage: 'Desvantagem' } as const;
 

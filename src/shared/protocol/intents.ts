@@ -250,7 +250,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({ pendingId: UuidSchema, inspiration: z.strictObject({ selfId: IdSchema.optional() }).optional() }),
   }),
   /** Conjura uma magia do bloco (nota 0067); `actionId`: pela ação que a conjura (Frightful Presence; nota 0096). */
-  z.strictObject({ kind: z.literal('monster.cast'), data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional() }) }),
+  /** `extraSpellIds`: as outras magias da mesma ação, na ação que conjura mais de uma (Hellfire Spellcasting; nota 0138). */
+  z.strictObject({
+    kind: z.literal('monster.cast'),
+    data: z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, actionId: IdSchema.optional(), extraSpellIds: z.array(IdSchema).min(1).max(2).optional() }),
+  }),
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
@@ -385,6 +389,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         .optional(),
       /** Overchannel (nota 0110): o dano máximo no turno em que conjura. */
       overchannel: z.literal(true).optional(),
+      /** Counterspell (nota 0138): a Reação contra a magia conjurada na entrada `entryId` (o `spell_cast`). */
+      counter: z.strictObject({ entryId: UuidSchema }).optional(),
     }),
   }),
   /**

@@ -5,7 +5,9 @@ import {
   availableSpellSlots,
   availableUses,
   checkMetamagic,
+  checkActionCasts,
   checkOverchannel,
+  COUNTERSPELL_ID,
   creatureD20,
   type DamageType,
   damageNotes,
@@ -24,6 +26,8 @@ import {
   type SpellBoostCast,
   spellDamageWith,
   spellMatches,
+  spellReflected,
+  spellReflectionOf,
   summonView,
   transmuteParts,
 } from 'rules-engine';
@@ -32,12 +36,13 @@ import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
-import { monsterTraitRoll } from './monster-traits';
+import { monsterTraitRoll, traitsOf } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
 import { concentrateToken } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
 import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
+import { counterSave, counterTarget, requireNotCountered } from './counterspell';
 import { concentrate } from './vitality';
 import { proposalOp } from './proposals';
 
@@ -63,8 +68,10 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // Quem conjura: o atributo pedido, ou o de maior CD (uma magia pode vir de duas classes).
   const caster = data.ability !== undefined ? castable.casters.find((c) => c.ability === data.ability) : castable.casters[0];
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
+  // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
+  const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
 
-  const notes: string[] = [];
+  const notes: string[] = [...(counter?.notes ?? [])];
   let ops: PatchOp[] = [];
   /** Círculo em que a magia foi conjurada (o do espaço; sem espaço, o da magia). */
   let castLevel = castable.level;
@@ -134,11 +141,12 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // Conjurar uma magia que não seja truque interrompe o descanso (SRD 5.2.1, "Short Rest").
   if (castable.level > 0) ops.push(...ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale'));
 
-  return [
+  const castOps = [
     ctx.appendChat({
       kind: 'spell_cast',
       ...base,
       characterId: character.id,
+      spellId: spell.id,
       characterName: character.name,
       spellName: spell.name.slice(0, 100),
       level: castable.level,
@@ -170,6 +178,26 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+  // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
+  return counter ? ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]) : castOps;
+}
+
+/**
+ * O Counterspell de um personagem (nota 0138): só a magia Counterspell, com a
+ * Reação livre no combate, contra uma magia que ainda não teve efeito.
+ */
+function characterCounter(ctx: SessionContext, character: SessionCharacter, spellId: string, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
+  if (spellId !== COUNTERSPELL_ID) throw violation('Só o Counterspell anula uma magia');
+  const combat = ctx.current.combat;
+  const tokens = Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id);
+  const token = tokens.find((t) => t.mapId === ctx.current.activeMapId) ?? tokens[0];
+  const fighting = combat && token && combat.combatants.some((c) => c.tokenId === token.id) ? combat : undefined;
+  if (fighting?.usedReactions?.some((r) => r.characterId === character.id)) throw violation(`${character.name} já usou a Reação: ela volta no início do próximo turno`);
+  const target = counterTarget(ctx, entryId, { token, characterId: character.id });
+  const notes = [`Contra ${target.entry.spellName} (${target.entry.characterName})`.slice(0, 200), ...target.notes];
+  if (!fighting) notes.push('Fora do combate: confiram se a Reação já foi usada nesta rodada');
+  const reaction = fighting ? [ctx.replaceCombat({ ...fighting, usedReactions: [...(fighting.usedReactions ?? []), { characterId: character.id, round: fighting.round }] })] : [];
+  return { target, notes, reaction };
 }
 
 /**
@@ -318,25 +346,59 @@ function castOverchannel(
   return { ops, notes, field };
 }
 
-/** Conjura uma magia do bloco de um monstro (nota 0067): gasta o uso por dia e publica a magia, com a CD e o bônus do bloco. */
+/**
+ * Conjura uma magia do bloco de um monstro (nota 0067): gasta o uso por dia e
+ * publica a magia, com a CD e o bônus do bloco. Na ação que conjura mais de
+ * uma (Hellfire Spellcasting; nota 0138), `extraSpellIds` traz as outras:
+ * um uso só, e uma entrada `spell_cast` por magia, cada uma com as partes dela.
+ */
 export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'monster.cast'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const block = ctx.creatureOf(token);
   // Sem `actionId`, a do Spellcasting vem antes; com ele, a da ação (nota 0096), que gasta o uso dela.
-  const known = block && monsterSpells(block.creature).find((s) => s.spellId === data.spellId && s.action?.id === data.actionId);
-  const spell = ctx.deps.spell(data.spellId);
-  if (!known || !spell) throw violation(`${token.name} não conjura essa magia${data.actionId !== undefined ? ' por essa ação' : ''}`);
-  const useOps = known.action ? spendMonsterUse(ctx, token, known.action.id) : known.use ? spendMonsterUse(ctx, token, known.use.id) : [];
+  const options = block ? monsterSpells(block.creature).filter((s) => s.action?.id === data.actionId) : [];
+  const ids = [data.spellId, ...(data.extraSpellIds ?? [])];
+  if (data.extraSpellIds !== undefined) {
+    const checked = data.actionId !== undefined ? checkActionCasts(options, ids) : { ok: false as const, error: 'Só uma ação conjura mais de uma magia' };
+    if (!checked.ok) throw violation(checked.error);
+  }
+  const casts = ids.map((id) => {
+    const known = options.find((s) => s.spellId === id);
+    const spell = ctx.deps.spell(id);
+    if (!block || !known || !spell) throw violation(`${token.name} não conjura essa magia${data.actionId !== undefined ? ' por essa ação' : ''}`);
+    return { known, spell, cr: block.creature.cr };
+  });
+  const [first] = casts;
+  if (!first) throw violation('Escolha a magia');
+  const useOps = first.known.action ? spendMonsterUse(ctx, token, first.known.action.id) : first.known.use ? spendMonsterUse(ctx, token, first.known.use.id) : [];
+  // Cada magia parte do estado da anterior (a Concentração da segunda substitui a da primeira).
+  return ctx.inSequence(
+    useOps,
+    casts.map((cast, index) => () => monsterCast(ctx, playerId, token, cast, casts.length > 1 ? `${index + 1}ª de ${casts.length}` : undefined)),
+  );
+}
+
+/** Uma magia do monstro no chat, com a Concentração dela. */
+function monsterCast(
+  ctx: SessionContext,
+  playerId: string,
+  token: Token,
+  cast: { known: ReturnType<typeof monsterSpells>[number]; spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>; cr: number },
+  order: string | undefined,
+): PatchOp[] {
+  const { known, spell } = cast;
+  const current = ctx.token(token.id);
   const level = known.level ?? spell.level;
   const concentration = spell.concentration && !known.noConcentration;
-  const concentrationOps = concentration ? concentrateToken(ctx, playerId, token, spell) : [];
+  const concentrationOps = concentration ? concentrateToken(ctx, playerId, current, spell) : [];
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: 1, modifier: known.modifier });
   return [
     ctx.appendChat({
       kind: 'spell_cast',
       ...ctx.entryBase(playerId),
       tokenId: token.id,
+      spellId: spell.id,
       characterName: token.name,
       spellName: spell.name.slice(0, 100),
       level: spell.level,
@@ -348,12 +410,12 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
       description: spell.description.slice(0, 6000),
       // Os usos que restam são só do mestre: ficam no bloco.
       notes: [
-        ...(known.action ? [`Por ${known.action.name}`.slice(0, 200)] : []),
+        ...(known.action ? [`Por ${known.action.name}${order !== undefined ? ` (${order})` : ''}`.slice(0, 200)] : []),
         ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : []),
         ...(known.note !== undefined ? [known.note.slice(0, 200)] : []),
       ],
       // A forma da magia (Shapechange; nota 0124): o ND máximo é o do monstro.
-      ...(spell.shape ? { shape: castShape(spell.shape, spell.id, block.creature.cr, known.saveDc) } : {}),
+      ...(spell.shape ? { shape: castShape(spell.shape, spell.id, cast.cr, known.saveDc) } : {}),
       ...(parts.length > 0
         ? {
             effect: {
@@ -367,7 +429,6 @@ export function castMonsterSpell(ctx: SessionContext, playerId: string, role: Ro
           }
         : {}),
     }),
-    ...useOps,
     ...concentrationOps,
   ];
 }
@@ -459,6 +520,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
   const part = effect.parts[data.part];
   if (!part) throw violation('Parte da magia não encontrada');
   const user = spellUser(ctx, playerId, role, entry, effect);
+  requireNotCountered(ctx, entry.id);
   if (entry.duration === 'Instantaneous' && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
     throw violation('Esta parte da magia já foi usada');
   }
@@ -531,7 +593,7 @@ export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role
     return [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
   }
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
-  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
+  if (part.kind === 'damage') return directDamage(ctx, playerId, { user, spellId: effect.spellId, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
   return spellAttacks(ctx, playerId, { user, effect, part, label, spellOf, damage, targets, declared, link, damageRng, notes: over.note !== undefined ? [over.note] : [] });
 }
 
@@ -677,7 +739,7 @@ function spellAttack(
   playerId: string,
   shared: SpellAttackShared,
   target: Token,
-  options: { first: boolean; spent: Set<string>; reroll?: { of: AttackEntry; notes: string[] } },
+  options: { first: boolean; spent: Set<string>; reroll?: { of: AttackEntry; notes: string[] }; unaffected?: string[]; notes?: string[] },
 ): { entry: PatchOp; proposals: PatchOp[]; imposed: PatchOp[] } {
   const { user, effect, part, label, spellOf, damage, declared, ledger } = shared;
   const { reroll } = options;
@@ -706,8 +768,9 @@ function spellAttack(
       },
       defenses: defender.defenses,
       autoCritical: around.autoCritical.length > 0,
-      onMiss: part.onMiss,
-      autoMiss: around.miss.length > 0,
+      // A magia que não afeta o alvo (Reflective Carapace; nota 0138): erra, sem a metade do dano.
+      onMiss: options.unaffected ? undefined : part.onMiss,
+      autoMiss: around.miss.length > 0 || options.unaffected !== undefined,
       rolled: again,
       noCritical: defender.critImmune,
     },
@@ -755,6 +818,8 @@ function spellAttack(
     disadvantage: d20.disadvantage,
     notes: [
       ...(reroll?.notes ?? []),
+      ...(options.notes ?? []),
+      ...(options.unaffected ?? []),
       ...shared.notes,
       ...autoCriticalNotes(result, around.autoCritical),
       ...around.miss.map((m) => `Erra sozinho: ${m}`),
@@ -778,11 +843,21 @@ function spellAttacks(ctx: SessionContext, playerId: string, options: Omit<Spell
   const ops: PatchOp[] = [];
   const proposals: PatchOp[] = [];
   const imposed: PatchOp[] = [];
+  const reflect = reflections(ctx, options.effect.spellId, part.attackKind);
   for (const [index, target] of targets.entries()) {
-    const done = spellAttack(ctx, playerId, shared, target, { first: index === 0, spent });
+    // Reflective Carapace (nota 0138): sem efeito no alvo; no 6, o ataque vai contra quem conjurou.
+    const reflected = reflect(target);
+    const done = spellAttack(ctx, playerId, shared, target, { first: index === 0, spent, ...(reflected ? { unaffected: [reflected.note] } : {}) });
     ops.push(done.entry);
     proposals.push(...done.proposals);
     imposed.push(...done.imposed);
+    if (!reflected?.back) continue;
+    const caster = options.user.tokenOn(target.mapId);
+    if (!caster) continue;
+    const back = spellAttack(ctx, playerId, shared, caster, { first: false, spent, notes: [`Refletida por ${target.name}`.slice(0, 200)] });
+    ops.push(back.entry);
+    proposals.push(...back.proposals);
+    imposed.push(...back.imposed);
   }
   const combat = ctx.current.combat;
   const combatOps: PatchOp[] = combat && spent.size > 0 ? [ctx.replaceCombat({ ...combat, effects: combat.effects.filter((e) => !spent.has(e.id)) })] : [];
@@ -807,6 +882,8 @@ export function seekSpellAttack(ctx: SessionContext, playerId: string, role: Rol
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
   const target = ctx.current.tokens[of.targetTokenId];
   if (!target) throw violation('O alvo não está mais no mapa');
+  const reflection = spellReflectionOf(traitsOf(ctx, target), { spellId: effect.spellId, attackRange: part.attackKind });
+  if (reflection) throw violation(`${reflection.name}: a magia não afeta ${target.name}`);
   // O bônus de uma rolagem só (Empowered Evocation) é do primeiro ataque da parte.
   const first = ctx.current.chat.find((e) => e.kind === 'attack_roll' && e.rerollOf === undefined && e.spellOf?.entryId === cast.id && e.spellOf.part === spellOf.part);
   const over = overchannelNow(ctx, cast);
@@ -849,14 +926,14 @@ export function overchannelNow(ctx: SessionContext, cast: CastEntry): { max: boo
 function directDamage(
   ctx: SessionContext,
   playerId: string,
-  options: { user: SpellUser; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[]; bonusOnce: number | undefined; damageRng: Rng },
+  options: { user: SpellUser; spellId: string; label: string; spellOf: SpellOf; damage: SpellDamage; targets: Token[]; bonusOnce: number | undefined; damageRng: Rng },
 ): PatchOp[] {
   const { user, label, spellOf, damage, targets } = options;
   const base = ctx.entryBase(playerId);
   const proposals: PatchOp[] = [];
-  const results = targets.map((target, index) => {
+  const reflect = reflections(ctx, options.spellId, undefined);
+  const hit = (target: Token, groups: ReturnType<typeof rollActionDamage>, notes: string[]): Extract<ChatEntry, { kind: 'spell_damage' }>['results'][number] => {
     const defender = targetOf(ctx, target);
-    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, options.damageRng);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const proposalId = worthProposing(ctx, target, applied) ? ctx.deps.newId() : undefined;
     if (proposalId) {
@@ -867,9 +944,38 @@ function directDamage(
       targetName: target.name,
       groups,
       total: applied.total,
-      defenses: [...damageNotes(applied), ...defender.reminders].slice(0, 50),
+      defenses: [...notes, ...damageNotes(applied), ...defender.reminders].slice(0, 50),
       ...(proposalId ? { proposalId } : {}),
     };
+  };
+  const results = targets.flatMap((target, index) => {
+    // Reflective Carapace (nota 0138): o projétil não afeta o alvo; no 6, vai em quem conjurou.
+    const reflected = reflect(target);
+    const groups = rollActionDamage(index === 0 ? withBonusOnce(damage, options.bonusOnce) : damage, false, options.damageRng);
+    if (!reflected) return [hit(target, groups, [])];
+    const missed = { targetTokenId: target.id, targetName: target.name, groups, total: 0, defenses: [reflected.note] };
+    const caster = reflected.back ? options.user.tokenOn(target.mapId) : undefined;
+    return caster ? [missed, hit(caster, groups, [`Refletido por ${target.name}`.slice(0, 200)])] : [missed];
   });
   return [ctx.appendChat({ kind: 'spell_damage', ...base, spellOf, casterName: user.name, label, visibility: 'public', results }), ...proposals];
+}
+
+/**
+ * Reflective Carapace (nota 0138): por alvo, o traço que reflete a magia e o
+ * dado rolado uma vez por uso (os raios e os projéteis no mesmo alvo dividem
+ * a rolagem). `back`: no `reflectOn`, a magia vai para quem conjurou.
+ */
+function reflections(ctx: SessionContext, spellId: string, attackRange: 'melee' | 'ranged' | undefined): (target: Token) => { note: string; back: boolean } | undefined {
+  const rolled = new Map<string, { note: string; back: boolean } | undefined>();
+  return (target) => {
+    if (rolled.has(target.id)) return rolled.get(target.id);
+    const reflection = spellReflectionOf(traitsOf(ctx, target), { spellId, attackRange });
+    const roll = reflection ? ctx.deps.rng.roll(reflection.die) : undefined;
+    const result =
+      reflection && roll !== undefined
+        ? { back: spellReflected(reflection, roll), note: `${reflection.name}: d${reflection.die} = ${roll}, ${spellReflected(reflection, roll) ? 'a magia volta para quem conjurou' : 'sem efeito'}`.slice(0, 200) }
+        : undefined;
+    rolled.set(target.id, result);
+    return result;
+  };
 }

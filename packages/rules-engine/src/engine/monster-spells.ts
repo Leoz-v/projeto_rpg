@@ -21,8 +21,10 @@ export interface MonsterSpell {
   noConcentration: boolean;
   /** Usos por dia; ausente, à vontade. */
   use?: { id: string; perDay: number } | undefined;
-  /** A ação que conjura (nota 0096): o uso é o dela (recarga, lendária, por dia). */
-  action?: { id: string; name: string; limit?: NonNullable<Creature['actions'][number]['limit']> | undefined } | undefined;
+  /** A ação que conjura (nota 0096): o uso é o dela (recarga, lendária, por dia); `count`: quantas magias de uma vez (nota 0138). */
+  action?: { id: string; name: string; limit?: NonNullable<Creature['actions'][number]['limit']> | undefined; count?: number | undefined } | undefined;
+  /** Na ação de várias magias, esta pode trocar uma das outras, uma vez (nota 0138). */
+  replaces?: true | undefined;
 }
 
 /** CD = 8 + bônus de ataque de magia (os dois somam proficiência e atributo). */
@@ -61,7 +63,8 @@ export function monsterSpells(creature: Creature): MonsterSpell[] {
       level: s.level,
       note: casts.note,
       noConcentration: false,
-      action: { id: action.id, name: action.name, limit: action.limit },
+      action: { id: action.id, name: action.name, limit: action.limit, ...(casts.count !== undefined ? { count: casts.count } : {}) },
+      ...(s.replaces ? { replaces: s.replaces } : {}),
     }));
   });
   return [...fromCasting, ...fromActions];
@@ -72,4 +75,13 @@ function numbers(creature: Creature, ability: Ability, dc: number | undefined, t
   const modifier = abilityModifier(creature.abilities[ability]);
   const attackBonus = toHit ?? (dc !== undefined ? dc - DC_BASE : modifier);
   return { ability, modifier, attackBonus, saveDc: dc ?? DC_BASE + attackBonus };
+}
+
+/**
+ * Os números do Spellcasting do bloco, para as reações que conjuram "usando o
+ * mesmo atributo do Spellcasting" (Counterspell da Protective Magic; nota 0138).
+ */
+export function spellcastingOf(creature: Creature): { ability: Ability; modifier: number; attackBonus: number; saveDc: number } | undefined {
+  const casting = creature.actions.find((a) => a.kind === 'spellcasting');
+  return casting?.kind === 'spellcasting' ? numbers(creature, casting.ability, casting.dc, casting.toHit) : undefined;
 }
