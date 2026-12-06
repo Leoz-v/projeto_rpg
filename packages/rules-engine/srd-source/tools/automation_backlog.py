@@ -232,8 +232,6 @@ PARTIAL = {
     "item:bead_of_force#sphere": ("gm", "A esfera que prende ou empurra depende de quem está na área: o mestre conduz.", None),
     "item:boots_of_striding_and_springing#jump": ("gm", "Salto de 30 ft gastando 10 ft de movimento, uma vez por turno: o movimento não é controlado pelo Host.",
                                                   None),
-    "monster_trait:reflective_carapace#magic_missile": ("phase_4", "Magic Missile: não afeta o Tarrasque (no 6, volta para quem conjurou).", None),
-    "monster_action:protective_magic#counterspell": ("monsters", "Counterspell em resposta a uma magia: a conjuração interrompida ainda não existe na mesa.", None),
     "monster_action:whirlwind_of_sand#teleport": ("gm", "O teleporte e quem fica Cego perto do destino: o mestre move e aplica.", None),
     # Sopros e olhares em duas falhas (nota 0101): a primeira entra; a segunda e a repetição ficam com o mestre.
     "monster_action:paralyzing_breath#second_failure": ("gm", "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica.", None),

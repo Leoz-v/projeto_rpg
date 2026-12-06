@@ -81,7 +81,8 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
         structured: spell.resolution.length > 0,
         ...(s.note !== undefined ? { note: s.note } : {}),
         ...(s.use ? { use: s.use } : {}),
-        ...(s.action ? { action: { id: s.action.id, name: s.action.name, ...(s.action.limit ? { limit: s.action.limit } : {}) } } : {}),
+        ...(s.action ? { action: { id: s.action.id, name: s.action.name, ...(s.action.limit ? { limit: s.action.limit } : {}), ...(s.action.count !== undefined ? { count: s.action.count } : {}) } } : {}),
+        ...(s.replaces ? { replaces: s.replaces } : {}),
       },
     ];
   });

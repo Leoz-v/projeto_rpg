@@ -3,6 +3,7 @@ import type { Creature } from 'rules-engine/schemas';
 import { type ChatEntry, type CreatureForm, type CreatureTarget, type IntentData, type PatchOp, type Role, type SessionCharacter, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
+import { requireNotCountered } from './counterspell';
 import { changeResource } from './resources';
 
 /**
@@ -51,6 +52,7 @@ export function startForm(ctx: SessionContext, playerId: string, role: Role, dat
   const entryId = data.source.entryId;
   const entry = ctx.current.chat.find((e): e is CastEntry => e.id === entryId && e.kind === 'spell_cast');
   if (!entry?.shape) throw violation('Magia de forma não encontrada no chat');
+  requireNotCountered(ctx, entry.id);
   const { shape } = entry;
   const caster = casterOf(ctx, entry, shape);
   if (role !== 'gm' && !caster.controlledBy(playerId)) throw notAllowed('Só quem conjurou escolhe a forma');

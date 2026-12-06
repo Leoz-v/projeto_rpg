@@ -16,12 +16,6 @@ Categorias:
 
 GROUPS = [
     # --- Monstros ---------------------------------------------------------------------------------
-    ("monsters", "Magic Missile contra o Tarrasque: o dano direto não o afeta (no 6 do 1d6, volta para quem conjurou).", [
-        "monster_trait:reflective_carapace#magic_missile",
-    ]),
-    ("monsters", "Conjura duas magias de uma vez com uma só recarga (a conjuração por ação, nota 0096, conjura uma).", [
-        "monster_action:hellfire_spellcasting",
-    ]),
     # --- Áreas ------------------------------------------------------------------------------------
     # A frente de áreas fechou (notas 0098 a 0102): o que sobra é cena, que o mestre marca com a Área livre do mapa.
     ("gm", "Efeito de cena (escuridão, fumaça, luz, terreno, teleporte): o mestre marca com a Área livre do mapa e aplica (nota 0102).", [

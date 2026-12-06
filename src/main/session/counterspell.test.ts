@@ -1,0 +1,219 @@
+import { randomUUID } from 'node:crypto';
+import { loadSrdCompendium } from 'rules-engine';
+import { CharacterSchema } from 'rules-engine/schemas';
+import { describe, expect, it } from 'vitest';
+import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
+import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { characterSheet } from '../character-sheet';
+import { HostSession, type IntentOutcome } from './executor';
+
+/**
+ * Counterspell, Hellfire Spellcasting e Reflective Carapace (nota 0138). A
+ * Ana controla a Elara, o mago de referência (com Counterspell, Fireball e
+ * Magic Missile); os monstros são do mestre. Uma célula = 5 ft.
+ */
+
+const compendium = loadSrdCompendium();
+const GM = { playerId: randomUUID(), displayName: 'Mestre' };
+const ANA = { playerId: randomUUID(), displayName: 'Ana' };
+
+const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
+const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
+
+type Fixture = { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
+type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
+
+const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
+
+function table() {
+  const queue: number[] = [];
+  const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
+    // Sem nada na fila, o dado rola 1 (a salvaguarda falha).
+    rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
+    now: () => 1763769600000,
+    newId: randomUUID,
+    monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
+    assetExists: () => false,
+    pruneSteps: (s) => s,
+    itemProblems: () => [],
+    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
+    creature: (id) => compendium.creatures.find((c) => c.id === id),
+    item: (id) => compendium.items.find((x) => x.id === id),
+    spell: (id) => compendium.spells.find((s) => s.id === id),
+  });
+  session.connect(ANA);
+  session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
+  const mapId = Object.keys(session.state.maps)[0] ?? '';
+  session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } });
+  const id = Object.keys(session.state.characters)[0] ?? '';
+  const fixture = wizard as Fixture;
+  session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
+  session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Elara', position: cell(5, 5), size: 'medium', characterId: id, ownerIds: [ANA.playerId] } });
+  const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
+  const place = (name: string, monsterId: string, x: number, y: number) => {
+    session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, y), size: 'medium', monsterId } });
+    return token(name);
+  };
+  const character = (): SessionCharacter => session.state.characters[id] as SessionCharacter;
+  const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
+  const cast = (spellId: string, extra: Partial<CastData> = {}) => session.handle(ANA.playerId, { kind: 'spell.cast', data: { characterId: id, spellId, using: { slot: { level: 3 } }, ...extra } });
+  const monsterCast = (tokenId: string, spellId: string, extra: Partial<Extract<Intent, { kind: 'monster.cast' }>['data']> = {}) => {
+    const outcome = session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId, spellId, ...extra } });
+    return { outcome, entryId: last('spell_cast')?.id ?? '' };
+  };
+  const effect = (entryId: string, targets: string[], as = GM.playerId) => session.handle(as, { kind: 'spell.effect', data: { entryId, part: 0, targetTokenIds: targets } });
+  const react = (tokenId: string, entryId: string) => session.handle(GM.playerId, { kind: 'monster.react', data: { tokenId, actionId: 'protective_magic', entryId } });
+  const spent3 = () => character().spellSlotsSpent.byLevel['3'] ?? 0;
+  const valid = () => SessionStateSchema.safeParse(session.state).success;
+  return { session, queue, id, token, place, character, last, cast, monsterCast, effect, react, spent3, valid };
+}
+
+describe('HostSession: Counterspell by a character (note 0138)', () => {
+  it("the wizard counters the mage's Fireball: the CON save fails and the spell has no effect", () => {
+    const t = table();
+    const mage = t.place('Mago', 'mage', 15, 5);
+    const goblin = t.place('Goblin', 'goblin_warrior', 6, 5);
+    const fireball = t.monsterCast(mage, 'fireball').entryId;
+    expect(applied(t.cast('counterspell', { counter: { entryId: fireball } }))).toBe(true);
+    // O Counterspell gasta o espaço e anota contra o quê.
+    expect(t.spent3()).toBe(1);
+    expect(t.last('spell_cast')).toMatchObject({ spellName: 'Counterspell', notes: expect.arrayContaining(['Contra Fireball (Mago)']) as unknown });
+    expect(t.last('save_roll')).toMatchObject({ label: 'Counterspell: Fireball', ability: 'con', failure: { counter: { entryId: fireball, by: 'Elara' } } });
+    expect(t.last('spell_countered')).toMatchObject({ entryOf: fireball, casterName: 'Mago', spellName: 'Fireball', by: 'Elara' });
+    expect(reason(t.effect(fireball, [goblin]))).toBe('A magia foi anulada pelo Counterspell');
+    // Os usos do monstro não são espaços: o uso do Fireball fica gasto.
+    expect(t.session.state.tokens[mage]?.uses.spent).toMatchObject({ spell_fireball: 1 });
+    expect(t.valid()).toBe(true);
+  });
+
+  it('on a successful save the spell goes on; the Counterspell slot stays spent', () => {
+    const t = table();
+    const mage = t.place('Mago', 'mage', 15, 5);
+    const goblin = t.place('Goblin', 'goblin_warrior', 6, 5);
+    const fireball = t.monsterCast(mage, 'fireball').entryId;
+    t.queue.push(20);
+    expect(applied(t.cast('counterspell', { counter: { entryId: fireball } }))).toBe(true);
+    expect(t.last('spell_countered')).toBeUndefined();
+    expect(t.spent3()).toBe(1);
+    expect(applied(t.effect(fireball, [goblin]))).toBe(true);
+  });
+
+  it('refuses out of range, own spells, spells that already had an effect, and a second Reaction in combat', () => {
+    const t = table();
+    const far = t.place('Longe', 'mage', 25, 5);
+    const goblin = t.place('Goblin', 'goblin_warrior', 6, 5);
+    // 20 células = 100 ft.
+    const fromFar = t.monsterCast(far, 'fireball').entryId;
+    expect(reason(t.cast('counterspell', { counter: { entryId: fromFar } }))).toBe('Longe está a mais de 60 ft');
+    expect(t.spent3()).toBe(0);
+    t.cast('fireball');
+    const own = t.last('spell_cast')?.id ?? '';
+    expect(reason(t.cast('counterspell', { counter: { entryId: own } }))).toBe('Não dá para anular a própria magia');
+    expect(reason(t.cast('fireball', { counter: { entryId: own } }))).toBe('Só o Counterspell anula uma magia');
+
+    const near = t.place('Perto', 'mage', 10, 5);
+    const used = t.monsterCast(near, 'fireball').entryId;
+    t.effect(used, [goblin]);
+    expect(reason(t.cast('counterspell', { counter: { entryId: used } }))).toBe('Fireball já teve efeito: tarde para o Counterspell');
+
+    t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Elara'), near] } });
+    const first = t.monsterCast(near, 'fireball').entryId;
+    t.queue.push(20);
+    expect(applied(t.cast('counterspell', { counter: { entryId: first }, using: { slot: { level: 4 } } }))).toBe(true);
+    const second = t.monsterCast(near, 'cone_of_cold').entryId;
+    expect(reason(t.cast('counterspell', { counter: { entryId: second }, using: { slot: { level: 4 } } }))).toBe('Elara já usou a Reação: ela volta no início do próximo turno');
+    expect(t.valid()).toBe(true);
+  });
+});
+
+describe('HostSession: Counterspell by a monster (Protective Magic, note 0138)', () => {
+  it("the mage counters Elara's Fireball with the block's DC: the slot is not spent", () => {
+    const t = table();
+    const mage = t.place('Mago', 'mage', 15, 5);
+    expect(applied(t.cast('fireball'))).toBe(true);
+    const fireball = t.last('spell_cast')?.id ?? '';
+    expect(t.spent3()).toBe(1);
+    expect(applied(t.react(mage, fireball))).toBe(true);
+    expect(t.last('monster_reaction')).toMatchObject({ actionName: 'Protective Magic', notes: ['Counterspell contra Fireball (Elara)', 'Fora do combate: confiram se a Reação já foi usada nesta rodada'] });
+    expect(t.last('save_roll')).toMatchObject({ dc: 14, ability: 'con' });
+    expect(t.last('spell_countered')).toMatchObject({ entryOf: fireball, by: 'Mago', notes: ['O espaço de 3º círculo não é gasto'] });
+    expect(t.spent3()).toBe(0);
+    // A Protective Magic do mago é 3/dia.
+    expect(t.session.state.tokens[mage]?.uses.spent).toMatchObject({ protective_magic: 1 });
+    expect(t.valid()).toBe(true);
+  });
+
+  it('a countered spell with Concentration ends it', () => {
+    const t = table();
+    const mage = t.place('Mago', 'mage', 15, 5);
+    t.cast('haste');
+    const haste = t.last('spell_cast')?.id ?? '';
+    expect(t.character().concentration?.spellId).toBe('haste');
+    t.react(mage, haste);
+    expect(t.character().concentration).toBeNull();
+    expect(t.last('concentration')).toMatchObject({ event: 'ended', reason: 'countered' });
+  });
+
+  it("with Legendary Resistance the failure waits for the GM; the spell can't be used meanwhile", () => {
+    const t = table();
+    const lich = t.place('Lich', 'lich', 15, 5);
+    const archmage = t.place('Arquimago', 'archmage', 12, 5);
+    const goblin = t.place('Goblin', 'goblin_warrior', 6, 5);
+    const fireball = t.monsterCast(lich, 'fireball').entryId;
+    expect(applied(t.react(archmage, fireball))).toBe(true);
+    const pending = Object.values(t.session.state.pendingSaves)[0];
+    expect(pending).toMatchObject({ counter: { entryId: fireball, by: 'Arquimago' } });
+    expect(reason(t.effect(fireball, [goblin]))).toBe('Aguardando a salvaguarda do Counterspell');
+    t.session.handle(GM.playerId, { kind: 'save.resolve', data: { pendingId: pending?.id ?? '', useResistance: false } });
+    expect(t.last('spell_countered')).toMatchObject({ entryOf: fireball, by: 'Arquimago' });
+    expect(reason(t.react(archmage, fireball))).toBe('A magia foi anulada pelo Counterspell');
+  });
+});
+
+describe('HostSession: Hellfire Spellcasting (note 0138)', () => {
+  it('casts two spells with one recharge, at most one of them swapped', () => {
+    const t = table();
+    const fiend = t.place('Pit Fiend', 'pit_fiend', 15, 5);
+    const action = { actionId: 'hellfire_spellcasting' };
+    expect(reason(t.monsterCast(fiend, 'hold_monster', { ...action, extraSpellIds: ['wall_of_fire'] }).outcome)).toBe('Só uma das magias pode ser trocada');
+    expect(reason(t.monsterCast(fiend, 'fireball', { ...action, extraSpellIds: ['fireball', 'fireball'] }).outcome)).toBe('Esta ação conjura até 2 magias');
+    expect(reason(t.monsterCast(fiend, 'fireball', { extraSpellIds: ['fireball'] }).outcome)).toBe('Só uma ação conjura mais de uma magia');
+    expect(applied(t.monsterCast(fiend, 'fireball', { ...action, extraSpellIds: ['hold_monster'] }).outcome)).toBe(true);
+    const casts = t.session.state.chat.filter((e) => e.kind === 'spell_cast');
+    expect(casts).toMatchObject([
+      { spellName: 'Fireball', effect: { saveDc: 21 }, notes: ['Por Hellfire Spellcasting (1ª de 2)', 'Conjurada em círculo maior (5º)'] },
+      { spellName: 'Hold Monster', effect: { saveDc: 21 }, notes: ['Por Hellfire Spellcasting (2ª de 2)', 'Conjurada em círculo maior (7º)'] },
+    ]);
+    expect(t.session.state.tokens[fiend]?.concentration?.spellId).toBe('hold_monster');
+    // A recarga foi gasta uma vez só.
+    expect(reason(t.monsterCast(fiend, 'fireball', action).outcome)).toBeDefined();
+    expect(t.valid()).toBe(true);
+  });
+});
+
+describe('HostSession: Reflective Carapace on Magic Missile (note 0138)', () => {
+  it('the darts do nothing to the tarrasque; on a 6 they hit the caster', () => {
+    const t = table();
+    const tarrasque = t.place('Tarrasque', 'tarrasque', 15, 5);
+    t.cast('magic_missile', { using: { slot: { level: 1 } } });
+    const first = t.last('spell_cast')?.id ?? '';
+    // O d6 do traço (3), e os três projéteis (1d4+1 cada).
+    t.queue.push(3);
+    expect(applied(t.effect(first, [tarrasque, tarrasque, tarrasque], ANA.playerId))).toBe(true);
+    const missed = t.last('spell_damage');
+    expect(missed?.results.map((r) => [r.targetName, r.total])).toEqual([['Tarrasque', 0], ['Tarrasque', 0], ['Tarrasque', 0]]);
+    expect(missed?.results[0]?.defenses).toEqual(['Reflective Carapace: d6 = 3, sem efeito']);
+    expect(Object.values(t.session.state.proposals)).toEqual([]);
+
+    t.cast('magic_missile', { using: { slot: { level: 1 } } });
+    const second = t.last('spell_cast')?.id ?? '';
+    t.queue.push(6);
+    t.effect(second, [tarrasque], ANA.playerId);
+    const back = t.last('spell_damage');
+    expect(back?.results.map((r) => r.targetName)).toEqual(['Tarrasque', 'Elara']);
+    expect(back?.results[1]).toMatchObject({ defenses: ['Refletido por Tarrasque'], total: 2 });
+    expect(Object.values(t.session.state.proposals)).toHaveLength(1);
+    expect(t.valid()).toBe(true);
+  });
+});

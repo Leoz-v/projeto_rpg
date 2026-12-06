@@ -20078,7 +20078,8 @@
           "trigger": "hit",
           "acBonus": 5,
           "untilNextTurn": true,
-          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+          "counterspell": true,
+          "note": "Shield (também contra Magic Missile)"
         }
       },
       {
@@ -20315,7 +20316,8 @@
           "trigger": "hit",
           "acBonus": 5,
           "untilNextTurn": true,
-          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+          "counterspell": true,
+          "note": "Shield (também contra Magic Missile)"
         }
       }
     ]
@@ -20558,7 +20560,8 @@
           "trigger": "hit",
           "acBonus": 5,
           "untilNextTurn": true,
-          "note": "Shield (também contra Magic Missile); Counterspell contra uma magia fica com o mestre"
+          "counterspell": true,
+          "note": "Shield (também contra Magic Missile)"
         }
       }
     ]
@@ -24494,7 +24497,27 @@
         },
         "activation": "action",
         "description": "The pit fiend casts Fireball (level 5 version) twice, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 21). It can replace one Fireball with Hold Monster (level 7 version) or Wall of Fire.",
-        "kind": "text"
+        "kind": "text",
+        "casts": {
+          "spells": [
+            {
+              "spellId": "fireball",
+              "level": 5
+            },
+            {
+              "spellId": "hold_monster",
+              "level": 7,
+              "replaces": true
+            },
+            {
+              "spellId": "wall_of_fire",
+              "replaces": true
+            }
+          ],
+          "count": 2,
+          "ability": "cha",
+          "dc": 21
+        }
       }
     ]
   },
@@ -31719,19 +31742,13 @@
         "description": "If the tarrasque is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6. On a 1-5, the tarrasque is unaffected. On a 6, the tarrasque is unaffected and reflects the spell, turning the caster into the target.",
         "effects": [
           {
-            "type": "attacks_against",
-            "mode": "miss",
-            "when": {
-              "all": [
-                {
-                  "attackKind": "spell"
-                },
-                {
-                  "attackRange": "ranged"
-                }
-              ]
-            },
-            "note": "role 1d6: no 6, a magia volta para quem conjurou"
+            "type": "spell_reflection",
+            "spellIds": [
+              "magic_missile"
+            ],
+            "rangedSpellAttacks": true,
+            "die": 6,
+            "reflectOn": 6
           }
         ]
       },

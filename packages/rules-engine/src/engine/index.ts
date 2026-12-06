@@ -119,7 +119,8 @@ export {
 export { type TargetDamage, targetDamage } from './target-damage';
 export { availableMonsterUses, LEGENDARY_ACTIONS_ID, LEGENDARY_RESISTANCE_ID, type LimitedFeature, monsterUsesAtTurnStart, monsterSpellUseId, monsterUseMax, type MonsterUseLimit, pendingRecharges, RECHARGE_DIE, withMonsterUse } from './monster-uses';
 export { multiattackFits, type MultiattackSlot, multiattackSlots } from './multiattack';
-export { type MonsterSpell, monsterSpells } from './monster-spells';
+export { type MonsterSpell, monsterSpells, spellcastingOf } from './monster-spells';
+export { checkActionCasts, COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot, spellReflected, spellReflectionOf, type SpellReflectionTrait } from './counterspell';
 export { CONDITION_NAME, DAMAGE_NAME } from './names';
 export {
   ambientLightLevel,

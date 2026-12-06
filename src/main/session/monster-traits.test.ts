@@ -110,7 +110,7 @@ describe('HostSession: monster traits in the rolls (note 0093)', () => {
     expect((t.session.state.chat.findLast((e) => e.kind === 'save_roll') as Save).results[0]).toMatchObject({ mode: 'advantage', advantage: ['Magic Resistance'] });
   });
 
-  it('Greater Magic Resistance and Reflective Carapace: spell attacks miss, even on a 20', () => {
+  it('Greater Magic Resistance: spell attacks miss, even on a 20; Reflective Carapace sends the ray back on a 6', () => {
     const t = table([20]);
     const rakshasa = t.place('Rakshasa', 'rakshasa', 15, 15);
     const tarrasque = t.place('Tarrasque', 'tarrasque', 5, 5);
@@ -122,10 +122,12 @@ describe('HostSession: monster traits in the rolls (note 0093)', () => {
       return t.session.state.chat.findLast((e) => e.kind === 'attack_roll') as Attack;
     };
     expect(ray(rakshasa)).toMatchObject({ natural: 20, hit: false, notes: ['Erra sozinho: Greater Magic Resistance'] });
-    const reflected = ray(tarrasque);
-    expect(reflected).toMatchObject({ hit: false, notes: ['Erra sozinho: Reflective Carapace'] });
-    expect(reflected.reminders).toContain('Reflective Carapace: role 1d6: no 6, a magia volta para quem conjurou');
     expect(Object.values(t.session.state.proposals)).toEqual([]);
+    // Reflective Carapace (nota 0138): sem efeito no Tarrasque; no 6 do d6, o raio volta para o dragão.
+    const back = ray(tarrasque);
+    const atTarrasque = t.session.state.chat.findLast((e): e is Attack => e.kind === 'attack_roll' && e.targetTokenId === tarrasque);
+    expect(atTarrasque).toMatchObject({ hit: false, notes: ['Reflective Carapace: d6 = 6, a magia volta para quem conjurou'] });
+    expect(back).toMatchObject({ targetTokenId: t.id('Dragão'), hit: true, notes: ['Refletida por Tarrasque'] });
     // Um ataque com arma acerta normalmente.
     t.place('Goblin', 'goblin_warrior', 16, 15);
     expect(t.attack('Goblin', 'scimitar', rakshasa).hit).toBe(true);

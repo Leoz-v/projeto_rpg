@@ -155,6 +155,8 @@ export const MonsterReactionSchema = z
     untilNextTurn: z.literal(true).optional(),
     rollBonus: z.int().min(1).max(10).optional(),
     then: z.strictObject({ actionId: IdSchema, onlyOnMiss: z.literal(true).optional() }).optional(),
+    /** Também conjura Counterspell contra uma magia conjurada (Protective Magic; nota 0138), com a CD do Spellcasting do bloco. */
+    counterspell: z.literal(true).optional(),
     note: z.string().min(1).max(200).optional(),
   })
   .refine((r) => (r.trigger === 'roll') === (r.rollBonus !== undefined), { message: 'rollBonus só (e sempre) no gatilho roll' })
@@ -171,12 +173,18 @@ export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
  * ability as Spellcasting"). O uso é o da própria ação (recarga, lendária,
  * por dia).
  */
-export const ActionCastsSchema = z.strictObject({
-  spells: z.array(z.strictObject({ spellId: IdSchema, level: z.int().min(1).max(9).optional() })).min(1),
-  ability: AbilitySchema.optional(),
-  dc: z.int().min(1).optional(),
-  note: z.string().min(1).max(200).optional(),
-});
+export const ActionCastsSchema = z
+  .strictObject({
+    /** `replaces`: a magia que pode tomar o lugar de uma das outras, uma vez por uso (Hold Monster no Hellfire Spellcasting; nota 0138). */
+    spells: z.array(z.strictObject({ spellId: IdSchema, level: z.int().min(1).max(9).optional(), replaces: z.literal(true).optional() })).min(1),
+    ability: AbilitySchema.optional(),
+    dc: z.int().min(1).optional(),
+    /** Quantas magias a ação conjura de uma vez (Hellfire Spellcasting: duas; nota 0138). Sem ele, uma. */
+    count: z.int().min(2).max(3).optional(),
+    note: z.string().min(1).max(200).optional(),
+  })
+  .refine((c) => c.count !== undefined || c.spells.every((s) => s.replaces === undefined), { message: 'replaces só com count' })
+  .refine((c) => c.spells.some((s) => s.replaces === undefined), { message: 'uma das magias é a principal' });
 export type ActionCasts = z.infer<typeof ActionCastsSchema>;
 
 /**

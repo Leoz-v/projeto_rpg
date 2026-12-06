@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { MonsterReaction } from 'rules-engine/schemas';
 import type { ChatEntry, Role, SessionState, Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { counterOpen } from './Counterspell';
 
 /**
  * Reações dos monstros (nota 0095): Parry, Shield, Protection, Riposte,
@@ -74,6 +75,8 @@ function fits(option: MonsterReactionOption, token: Token, entry: ChatEntry, sta
     const roller = rollerOf(entry, state, targetTokenId);
     return roller !== undefined && roller.mapId === token.mapId;
   }
+  // Counterspell (nota 0138): na magia de outra criatura que ainda não teve efeito.
+  if (entry.kind === 'spell_cast') return reaction.counterspell === true && targetTokenId === undefined && entry.tokenId !== token.id && counterOpen(state, entry);
   if (entry.kind !== 'attack_roll' || !entry.hit || targetTokenId !== undefined) return false;
   if (reaction.trigger === 'ally_hit') {
     const target = state.tokens[entry.targetTokenId];
@@ -119,11 +122,11 @@ export function MonsterReactionActions({
       setError(refused);
     });
   };
-  const effect = (r: MonsterReaction): string => (r.acBonus !== undefined ? `+${r.acBonus} CA` : r.rollBonus !== undefined ? `+${r.rollBonus}` : 'reagir');
+  const effect = (r: MonsterReaction): string => (entry.kind === 'spell_cast' ? 'Counterspell' : r.acBonus !== undefined ? `+${r.acBonus} CA` : r.rollBonus !== undefined ? `+${r.rollBonus}` : 'reagir');
   return (
     <div className="proposal">
       {options.map(({ token, option }) => (
-        <button key={`${token.id}-${option.actionId}`} type="button" className="secondary small" title={option.reaction.note} disabled={busy} onClick={() => { send(token.id, option.actionId); }}>
+        <button key={`${token.id}-${option.actionId}`} type="button" className="secondary small" title={entry.kind === 'spell_cast' ? undefined : option.reaction.note} disabled={busy} onClick={() => { send(token.id, option.actionId); }}>
           {option.name} ({token.name}): {effect(option.reaction)}
         </button>
       ))}

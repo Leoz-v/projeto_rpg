@@ -1,10 +1,11 @@
-import type { Action, MonsterReaction } from 'rules-engine';
+import { type Action, type MonsterReaction, spellcastingOf } from 'rules-engine';
 import { type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionAdjustment, type Token, toPointer, type Visibility } from '../../shared/protocol';
 import { forceSave, makeAttack, targetOf } from './attacks';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, notAllowed, violation } from './context';
 import { spendMonsterUse } from './monsters';
 import { alreadyChanged, changeSave, recheckAttack } from './roll-reactions';
+import { counterSave, counterTarget } from './counterspell';
 
 /**
  * Reações dos monstros (nota 0095), usadas depois, pelo botão na entrada do
@@ -41,9 +42,14 @@ export function monsterReact(ctx: SessionContext, playerId: string, role: Role, 
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   if (!entry) throw violation('A rolagem não está mais no chat');
   const { reaction } = action;
-  const reacted = reaction.trigger === 'roll' ? onRoll(ctx, playerId, token, action.name, reaction, entry, data.targetTokenId) : onAttack(ctx, playerId, role, token, action.name, reaction, entry);
+  const reacted =
+    entry.kind === 'spell_cast'
+      ? onCast(ctx, playerId, token, action.name, reaction, entry)
+      : reaction.trigger === 'roll'
+        ? onRoll(ctx, playerId, token, action.name, reaction, entry, data.targetTokenId)
+        : onAttack(ctx, playerId, role, token, action.name, reaction, entry);
   const useOps = spendMonsterUse(ctx, token, action.id);
-  const notes = [...reacted.notes, ...(reaction.note !== undefined ? [reaction.note] : []), ...(fighting ? [] : ['Fora do combate: confiram se a Reação já foi usada nesta rodada'])];
+  const notes = [...reacted.notes, ...(reaction.note !== undefined && entry.kind !== 'spell_cast' ? [reaction.note] : []), ...(fighting ? [] : ['Fora do combate: confiram se a Reação já foi usada nesta rodada'])];
   const ops: PatchOp[] = [
     ctx.appendChat({
       kind: 'monster_reaction',
@@ -62,6 +68,23 @@ export function monsterReact(ctx: SessionContext, playerId: string, role: Role, 
   ];
   if (fighting) ops.push(ctx.replaceCombat({ ...fighting, usedReactions: [...(fighting.usedReactions ?? []), { tokenId: token.id, round: fighting.round }] }));
   return reacted.then ? ctx.inSequence(ops, [reacted.then]) : ops;
+}
+
+/**
+ * O Counterspell da Protective Magic (nota 0138) contra uma magia conjurada,
+ * com a CD do Spellcasting do bloco: a salvaguarda vem depois da reação.
+ */
+function onCast(ctx: SessionContext, playerId: string, token: Token, name: string, reaction: MonsterReaction, entry: Extract<ChatEntry, { kind: 'spell_cast' }>): Reacted {
+  if (!reaction.counterspell) throw violation(`${name} não anula magias`);
+  const creature = ctx.blockOf(token);
+  const casting = creature ? spellcastingOf(creature) : undefined;
+  if (!casting) throw violation(`${token.name} não tem Spellcasting para a CD do Counterspell`);
+  const target = counterTarget(ctx, entry.id, { token });
+  return {
+    notes: [`Counterspell contra ${entry.spellName} (${entry.characterName})`.slice(0, 200), ...target.notes],
+    ops: [],
+    then: () => counterSave(ctx, playerId, target, token.name, casting.saveDc),
+  };
 }
 
 /** CA a mais contra um ataque que acertou o monstro (ou quem ele protege), e a ação seguinte contra quem atacou. */
