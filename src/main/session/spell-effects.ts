@@ -184,7 +184,9 @@ export function imposeFromAction(
       continue;
     }
     const before = ledger.holder(target)?.state.active ?? [];
-    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, { ...imposedUntil(ctx, imposed.end, actor, target), fromSave, by: actor.id }, source);
+    // O sopro de latão (nota 0145): as condições acabam se o alvo sofrer dano.
+    const fragile = imposed.stage?.endsOnDamage && fromSave !== undefined ? { endsOnDamage: { entryId: fromSave } } : {};
+    const done = imposeConditions(ctx, playerId, ledger, target, imposed.conditions, { ...imposedUntil(ctx, imposed.end, actor, target), fromSave, by: actor.id, ...fragile }, source);
     ops.push(...done.ops);
     notes.push(...done.notes);
     const [anchor] = imposed.conditions;
@@ -199,8 +201,9 @@ export function imposeFromAction(
     if (imposed.escapeDc !== undefined) notes.push(`Escapar: CD ${imposed.escapeDc}`);
     if (imposed.repeatSave && save && fromSave !== undefined) {
       // O Host rola a repetida no fim de cada turno do alvo (nota 0144).
-      ops.push(...addRepeat(ctx, ledger, target, { name: source, ability: save.ability, dc: save.dc, at: 'turn_end', save: fromSave }));
-      notes.push('Repete a salvaguarda no fim de cada turno');
+      const stage = imposed.stage ? { stage: { ...imposed.stage, successes: 0, failures: 0 } } : {};
+      ops.push(...addRepeat(ctx, ledger, target, { name: source, ability: save.ability, dc: save.dc, at: 'turn_end', save: fromSave, ...stage }));
+      notes.push(imposed.stage ? 'Repete a salvaguarda no fim do próximo turno' : 'Repete a salvaguarda no fim de cada turno');
     } else if (imposed.repeatSave) notes.push('Repete a salvaguarda no fim de cada turno');
   }
   return { ops, notes };

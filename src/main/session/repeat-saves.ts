@@ -2,14 +2,16 @@ import { type Condition, withoutDependents } from 'rules-engine';
 import { type ConditionState, type IntentData, MAX_REPEAT_SAVES, type PatchOp, type RepeatSave, type Role, sameSpellLink, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
-import type { ConditionLedger } from './spell-effects';
+import { ConditionLedger, imposeConditions } from './spell-effects';
 
 /**
  * Salvaguardas repetidas (nota 0144): a magia ou a ação de monstro que o
  * alvo falhou guarda nas condições dele a salvaguarda que ele repete. O Host
  * rola no fim (ou no início) de cada turno dele no combate, ao sofrer dano, ou
- * pelo botão; no sucesso, o que veio dela acaba nele. Funções do executor da
- * sessão (`HostSession`), sobre o `SessionContext`.
+ * pelo botão; no sucesso, o que veio dela acaba nele. Com etapas (nota 0145),
+ * os sucessos e as falhas se contam: o efeito acaba nos `need` sucessos, e nas
+ * `need` falhas as condições viram as da etapa final (Petrificado). Funções do
+ * executor da sessão (`HostSession`), sobre o `SessionContext`.
  */
 
 /** Onde ficam as condições da criatura do token, e os efeitos de magia nela. */
@@ -82,22 +84,114 @@ export function endRepeat(ctx: SessionContext, playerId: string, tokenId: string
   return ops;
 }
 
-/** Rola a salvaguarda repetida; no sucesso, ela acaba. Com Resistência Lendária ou inspiração, o sucesso espera a decisão. */
+/** A salvaguarda repetida do token, com o caminho das condições dele. */
+function repeatOf(ctx: SessionContext, tokenId: string, repeatId: string): { token: Token; holder: NonNullable<ReturnType<typeof holderIn>>; repeat: RepeatSave } | undefined {
+  const token = ctx.current.tokens[tokenId];
+  const holder = token ? holderIn(ctx.current, token) : undefined;
+  const repeat = holder?.conditions.repeats?.find((r) => r.id === repeatId);
+  return token && holder && repeat ? { token, holder, repeat } : undefined;
+}
+
+/** Troca a salvaguarda repetida pela `next` (a contagem das etapas). */
+function replaceRepeat(found: NonNullable<ReturnType<typeof repeatOf>>, next: RepeatSave): PatchOp[] {
+  const { holder, repeat } = found;
+  const repeats = (holder.conditions.repeats ?? []).map((r) => (r.id === repeat.id ? next : r));
+  return [{ op: 'replace', path: holder.path, value: { ...holder.conditions, repeats } }];
+}
+
+/** A contagem das etapas para o chat: "1 sucesso, 2 falhas de 3". */
+function tally(stage: NonNullable<RepeatSave['stage']>): string {
+  const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+  return `${plural(stage.successes, 'sucesso', 'sucessos')}, ${plural(stage.failures, 'falha', 'falhas')} de ${stage.need}`;
+}
+
+/** Um sucesso na repetida: com etapas, conta até `need`; senão (ou no último), o efeito acaba. */
+export function repeatSucceeded(ctx: SessionContext, playerId: string, tokenId: string, repeatId: string): PatchOp[] {
+  const found = repeatOf(ctx, tokenId, repeatId);
+  if (!found) return [];
+  const { stage } = found.repeat;
+  if (stage && stage.successes + 1 < stage.need) return replaceRepeat(found, { ...found.repeat, stage: { ...stage, successes: stage.successes + 1 } });
+  return endRepeat(ctx, playerId, tokenId, repeatId);
+}
+
+/**
+ * Uma falha na repetida com etapas (nota 0145): conta até `need`; na última,
+ * as condições que vieram dela viram as da etapa final, com o mesmo vínculo
+ * (a magia, a falha original), e a repetida acaba ou segue sem etapas.
+ */
+export function repeatFailed(ctx: SessionContext, playerId: string, tokenId: string, repeatId: string): PatchOp[] {
+  const found = repeatOf(ctx, tokenId, repeatId);
+  const stage = found?.repeat.stage;
+  if (!found || !stage) return [];
+  const { token, holder, repeat } = found;
+  if (stage.failures + 1 < stage.need) return replaceRepeat(found, { ...repeat, stage: { ...stage, failures: stage.failures + 1 } });
+  // `then: 'repeat'` (o Paralisado do sopro de prata): segue como a repetida simples, sem etapas.
+  const plain: RepeatSave = { ...repeat, stage: undefined };
+  const repeats = (holder.conditions.repeats ?? []).flatMap((r) => (r.id !== repeat.id ? [r] : stage.then === 'repeat' ? [plain] : []));
+  const { becomes } = stage;
+  // Sem etapa final (Contagion), as condições ficam e a repetida acaba.
+  if (!becomes) return [{ op: 'replace', path: holder.path, value: { ...holder.conditions, repeats } }];
+  const removed = holder.conditions.active.filter((c) => fromRepeat(repeat, c));
+  const ops: PatchOp[] = [{ op: 'replace', path: holder.path, value: { ...holder.conditions, active: withoutDependents(holder.conditions.active.filter((c) => !fromRepeat(repeat, c))), repeats } }];
+  const logTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
+  const name = token.characterId !== null ? (ctx.current.characters[token.characterId]?.name ?? token.name) : token.name;
+  for (const { condition } of removed) {
+    if (becomes.includes(condition)) continue;
+    ops.push(ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition }, notes: [`${repeat.name}: falhou de novo`.slice(0, 200)] }));
+  }
+  const [anchor] = removed;
+  return ctx.inSequence(ops, [
+    () => {
+      const now = ctx.current.tokens[token.id];
+      if (!now) return [];
+      const timing = {
+        ...(anchor?.spell ? { spell: anchor.spell } : {}),
+        ...(anchor?.by !== undefined ? { by: anchor.by } : {}),
+        ...(stage.endsOnDamage ? { endsOnDamage: { entryId: repeat.save } } : {}),
+        fromSave: repeat.save,
+      };
+      return imposeConditions(ctx, playerId, new ConditionLedger(ctx), now, becomes, timing, repeat.name).ops;
+    },
+  ]);
+}
+
+/** A falha da repetida que virou sucesso depois (uma reação): desconta a falha e vale o sucesso. */
+export function undoRepeatFailure(ctx: SessionContext, playerId: string, tokenId: string, repeatId: string): { ops: PatchOp[]; notes: string[] } {
+  const found = repeatOf(ctx, tokenId, repeatId);
+  // A última falha já levou à etapa final (ou a repetida acabou de outro jeito): fica com o mestre.
+  if (!found) return { ops: [], notes: ['A salvaguarda repetida já saiu do alvo: o mestre confere as condições'] };
+  const { stage } = found.repeat;
+  const before = stage && stage.failures > 0 ? replaceRepeat(found, { ...found.repeat, stage: { ...stage, failures: stage.failures - 1 } }) : [];
+  return { ops: ctx.inSequence(before, [() => repeatSucceeded(ctx, playerId, tokenId, repeatId)]), notes: [] };
+}
+
+/** O sucesso da repetida que virou falha depois: só com etapas e o efeito ainda nela (desconta o sucesso e vale a falha). */
+export function flipRepeatToFailure(ctx: SessionContext, playerId: string, tokenId: string, repeatId: string): { ops: PatchOp[]; notes: string[] } {
+  const found = repeatOf(ctx, tokenId, repeatId);
+  const stage = found?.repeat.stage;
+  if (!found || !stage || stage.successes === 0) return { ops: [], notes: ['O efeito que a salvaguarda repetida encerrou fica com o mestre'] };
+  const before = replaceRepeat(found, { ...found.repeat, stage: { ...stage, successes: stage.successes - 1 } });
+  return { ops: ctx.inSequence(before, [() => repeatFailed(ctx, playerId, tokenId, repeatId)]), notes: [] };
+}
+
+/** Rola a salvaguarda repetida; no sucesso, ela acaba (ou conta, com etapas). Com Resistência Lendária ou inspiração, a falha espera a decisão. */
 function rollRepeat(ctx: SessionContext, playerId: string, token: Token, repeat: RepeatSave, why: string, advantage: boolean): PatchOp[] {
   const holder = holderIn(ctx.current, token);
   const condition: Condition | undefined = holder?.conditions.active.find((c) => fromRepeat(repeat, c))?.condition;
   const against = repeat.magical || condition ? { ...(repeat.magical ? { source: 'spell' as const } : {}), ...(condition ? { condition } : {}) } : undefined;
+  const counted = repeat.stage && repeat.stage.need > 1 ? ` (${tally(repeat.stage)})` : '';
   const saves = rollSaves(ctx, playerId, {
     actorName: repeat.name,
-    effect: { name: `${repeat.name}: ${why}`.slice(0, 100), ability: repeat.ability, dc: repeat.dc, damage: repeat.damage ?? [], onSuccess: 'none', conditions: [] },
+    effect: { name: `${repeat.name}: ${why}${counted}`.slice(0, 100), ability: repeat.ability, dc: repeat.dc, damage: repeat.damage ?? [], onSuccess: 'none', conditions: [] },
     targets: [token],
     against,
     visibility: 'public',
     ...(advantage ? { declared: { advantage: true } } : {}),
     pending: { repeat: { id: repeat.id } },
   });
-  if (saves.succeeded.length === 0) return saves.ops;
-  return ctx.inSequence(saves.ops, [() => endRepeat(ctx, playerId, token.id, repeat.id)]);
+  if (saves.succeeded.length > 0) return ctx.inSequence(saves.ops, [() => repeatSucceeded(ctx, playerId, token.id, repeat.id)]);
+  if (saves.failed.length > 0 && repeat.stage) return ctx.inSequence(saves.ops, [() => repeatFailed(ctx, playerId, token.id, repeat.id)]);
+  return saves.ops;
 }
 
 /** As salvaguardas que a criatura do token repete neste momento do turno dela. */

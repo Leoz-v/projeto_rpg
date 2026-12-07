@@ -48,8 +48,9 @@ def atk(attack_kind, *damage, label=None, count=None, on_hit=(), on_miss=None, e
     return p
 
 
-def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=(), repeat=None):
-    """Salvaguarda; `choice`: quem conjura escolhe uma das condições da falha; `repeat`: a salvaguarda repetida (nota 0144)."""
+def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=(), repeat=None, immune=None):
+    """Salvaguarda; `choice`: quem conjura escolhe uma das condições da falha; `repeat`: a salvaguarda repetida (nota 0144);
+    `immune`: quem é imune a essa condição passa sozinho (Sleep; nota 0145)."""
     p = _base("save", damage, label, count)
     p["ability"] = ability
     p["onSuccess"] = success
@@ -65,12 +66,16 @@ def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end
         p["conditionsEnd"] = end
     if repeat:
         p["repeat"] = repeat
+    if immune:
+        p["autoSuccessIfImmune"] = immune
     return p
 
 
 # A salvaguarda repetida (nota 0144): no fim de cada turno do alvo; ao sofrer dano.
 END_OF_TURN = {"at": "turn_end"}
 ON_DAMAGE = {"onDamage": "normal"}
+# As etapas (nota 0145): três sucessos acabam, três falhas levam à etapa final (Flesh to Stone, o raio Indigo).
+THREE_OF_A_KIND = {"need": 3, "becomes": ["petrified"]}
 
 
 def heal(dice, per=None, mod=False, temp=False, ends=(), count=None, label=None):
@@ -270,8 +275,11 @@ RESOLUTION = {
                           None),
     "Conjure Woodland Beings": ([sv("wis", dmg("5d8", "force", "1d8"))],
                                 ["The creature takes 5d8 Force damage on a failed save or half as much damage on a successful one"], None),
-    "Contagion": ([sv("con", dmg("11d8", "necrotic"), success="none", on_fail=["poisoned"])],
-                  ["must succeed on a Constitution saving throw or take 11d8 Necrotic damage and have the Poisoned condition"], None),
+    "Contagion": ([sv("con", dmg("11d8", "necrotic"), success="none", on_fail=["poisoned"], count=(1,),
+                      options=[(ABILITY_PT[a], [dis(f"save.{a}")]) for a in ABILITY_PT], repeat={"at": "turn_end", "stage": {"need": 3}})],
+                  ["must succeed on a Constitution saving throw or take 11d8 Necrotic damage and have the Poisoned condition",
+                   "While Poisoned, the target has Disadvantage on saving throws made with the chosen ability",
+                   "until it gets three successes or failures", "If the target fails three of the saves, the spell lasts for 7 days on it"], None),
     "Control Water": ([sv("str", dmg("2d8", "bludgeoning"), label="Whirlpool")],
                       ["On a failed save, the creature takes 2d8 Bludgeoning damage. On a successful save, the creature takes half as much damage"], None),
     "Delayed Blast Fireball": ([sv("dex", dmg("12d6", "fire", "1d6"))],
@@ -318,11 +326,13 @@ RESOLUTION = {
                            "the target makes a Wisdom saving throw at the end of each of its turns. On a failed save, it takes the Psychic damage again"], None),
     "Prismatic Spray": ([sv("dex", dmg("12d6", "fire"), label="Red"), sv("dex", dmg("12d6", "acid"), label="Orange"),
                          sv("dex", dmg("12d6", "lightning"), label="Yellow"), sv("dex", dmg("12d6", "poison"), label="Green"),
-                         sv("dex", dmg("12d6", "cold"), label="Blue"), sv("dex", label="Indigo", success="none", on_fail=["restrained"]),
-                         sv("dex", label="Violet", success="none", on_fail=["blinded"])],
+                         sv("dex", dmg("12d6", "cold"), label="Blue"), sv("dex", label="Indigo", success="none", on_fail=["restrained"],
+                                                                 repeat={"at": "turn_end", "ability": "con", "stage": THREE_OF_A_KIND}),
+                         sv("dex", label="Violet", success="none", on_fail=["blinded"], end="caster_turn_start")],
                         ["Red. Failed Save: 12d6 Fire damage", "Orange. Failed Save: 12d6 Acid damage", "Yellow. Failed Save: 12d6 Lightning damage",
                          "Green. Failed Save: 12d6 Poison damage", "Blue. Failed Save: 12d6 Cold damage", "Indigo. Failed Save: The target has the Restrained condition",
-                         "Violet. Failed Save: The target has the Blinded condition"], None),
+                         "makes a Constitution saving throw at the end of each of its turns. If it successfully saves three times, the condition ends",
+                         "Violet. Failed Save: The target has the Blinded condition", "makes a Wisdom saving throw at the start of your next turn"], None),
     "Sacred Flame": ([sv("dex", dmg("1d8", "radiant"), success="none")], ["must succeed on a Dexterity saving throw or take 1d8 Radiant damage"], "damage"),
     "Shatter": ([sv("con", dmg("3d8", "thunder", "1d8"))], ["taking 3d8 Thunder damage on a failed save or half as much damage on a successful one"], None),
     "Spirit Guardians": ([sv("wis", dmg("3d8", ["radiant", "necrotic"], "1d8"))],
@@ -474,8 +484,9 @@ RESOLUTION = {
                  ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends"], None),
     "Fear": ([sv("wis", success="none", on_fail=["frightened"], end="spell")],
              ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration"], None),
-    "Flesh to Stone": ([sv("con", success="none", on_fail=["restrained"], end="spell")],
-                       ["On a failed save, it has the Restrained condition for the duration"], None),
+    "Flesh to Stone": ([sv("con", success="none", on_fail=["restrained"], end="spell", repeat={"at": "turn_end", "stage": THREE_OF_A_KIND})],
+                       ["On a failed save, it has the Restrained condition for the duration", "If it successfully saves against this spell three times, the spell ends",
+                        "If it fails its saves three times, it is turned to stone and has the Petrified condition for the duration"], None),
     "Grease": ([sv("dex", success="none", on_fail=["prone"])], ["must succeed on a Dexterity saving throw or have the Prone condition"], None),
     "Hideous Laughter": ([sv("wis", success="none", on_fail=["prone", "incapacitated"], count=(1, 1), end="spell", repeat={"at": "turn_end", "onDamage": "advantage"})],
                          ["On a failed save, it has the Prone and Incapacitated conditions for the duration",
@@ -584,6 +595,12 @@ RESOLUTION = {
         fb("ac", -2), fb("save.dex", -2),
         remind("Slow: Deslocamento pela metade, sem Reações, ação ou Ação Bônus (não as duas) e um só ataque; magia somática tem 25% de chance de falhar.")], repeat=END_OF_TURN)],
         ["up to six creatures", "a -2 penalty to AC and Dexterity saving throws", "it can't take Reactions", "An affected target repeats the save at the end of each of its turns"], None),
+    # As etapas (nota 0145): Incapacitado, a repetida no fim do próximo turno e Inconsciente na segunda falha; acaba com dano.
+    "Sleep": ([sv("wis", success="none", on_fail=["incapacitated"], end="spell", immune="exhaustion",
+                  repeat={"at": "turn_end", "stage": {"need": 1, "becomes": ["unconscious"], "endsOnDamage": True}})],
+              ["must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save",
+               "If the target fails the second save, the target has the Unconscious condition for the duration", "The spell ends on a target if it takes damage",
+               "that have Immunity to the Exhaustion condition automatically succeed on saves against this spell"], None),
     "Bless": ([buff(d20b("1d4", "attack.all"), d20b("1d4", "save.all"), count=(3, 1))],
               ["You bless up to three creatures", "the target adds 1d4 to the attack roll or save",
                "You can target one additional creature for each spell slot level above 1"], None),

@@ -12,7 +12,7 @@ import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { spendMonsterUse } from './monsters';
 import { ConditionLedger, imposeFromAction } from './spell-effects';
 import { proposalOp } from './proposals';
-import { endRepeat } from './repeat-saves';
+import { repeatFailed, repeatSucceeded } from './repeat-saves';
 
 /** Resistência Lendária (nota 0069): a falha espera o mestre. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -46,8 +46,9 @@ export function settleSave(ctx: SessionContext, playerId: string, pending: Omit<
     if (worthProposing(ctx, token, { total: amount, parts })) ops.push(proposalOp(pending.damage.proposalId, pending.entryId, token, { total: amount, parts }));
   }
   if (!saved) ops.push(...failure(ctx, playerId, pending, token));
-  // A salvaguarda repetida que salvou (nota 0144): o que veio dela acaba.
-  if (saved && pending.repeat) return ctx.inSequence(ops, [() => endRepeat(ctx, playerId, token.id, pending.repeat?.id ?? '')]);
+  // A salvaguarda repetida (nota 0144): no sucesso, o que veio dela acaba; com etapas (nota 0145), conta.
+  const repeatId = pending.repeat?.id;
+  if (repeatId !== undefined) return ctx.inSequence(ops, [() => (saved ? repeatSucceeded : repeatFailed)(ctx, playerId, token.id, repeatId)]);
   return ops;
 }
 

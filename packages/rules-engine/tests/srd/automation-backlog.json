@@ -793,18 +793,6 @@
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
     },
-    "monster_action:paralyzing_breath#second_failure": {
-      "category": "gm",
-      "reason": "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica."
-    },
-    "monster_action:petrifying_breath#second_failure": {
-      "category": "gm",
-      "reason": "A segunda falha (Petrificado) e a repetição da salvaguarda: o mestre aplica."
-    },
-    "monster_action:petrifying_gaze#second_failure": {
-      "category": "gm",
-      "reason": "A segunda falha (Petrificado), a repetição e o reflexo no Cone: o mestre aplica."
-    },
     "monster_action:pounce": {
       "category": "structural",
       "reason": "Encadeia outra ação ou magia pelo campo `multiattack` (notas 0066 e 0069); o movimento que vier junto fica com a mesa."
@@ -1720,10 +1708,6 @@
     "spell:simulacrum": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:sleep": {
-      "category": "gm",
-      "reason": "Duas salvaguardas em sequência (Incapacitado até o fim do turno do alvo, depois Inconsciente): o mestre conduz."
     },
     "spell:sleet_storm": {
       "category": "gm",

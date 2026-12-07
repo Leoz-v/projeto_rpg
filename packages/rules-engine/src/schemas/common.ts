@@ -77,6 +77,23 @@ export const CONDITIONS = [
 export const ConditionSchema = z.enum(CONDITIONS);
 export type Condition = z.infer<typeof ConditionSchema>;
 
+/**
+ * As etapas de uma salvaguarda repetida (nota 0145): `need` sucessos acabam
+ * o efeito, `need` falhas o levam à etapa final (com 1, a segunda falha do
+ * Basilisk; com 3, a contagem do Flesh to Stone). Na etapa final, as
+ * condições que vieram da salvaguarda viram `becomes` (Petrificado), e
+ * `then` diz se o alvo segue repetindo (`repeat`, o Paralisado do sopro do
+ * dragão de prata) ou não (`end`, o padrão). `endsOnDamage`: as condições
+ * acabam se o alvo sofrer dano (Sleep).
+ */
+export const RepeatStageSchema = z.strictObject({
+  need: z.int().min(1).max(3),
+  becomes: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).max(3).optional(),
+  then: z.enum(['end', 'repeat']).optional(),
+  endsOnDamage: z.literal(true).optional(),
+});
+export type RepeatStage = z.infer<typeof RepeatStageSchema>;
+
 export const ArmorCategorySchema = z.enum(['light', 'medium', 'heavy']);
 export type ArmorCategory = z.infer<typeof ArmorCategorySchema>;
 

@@ -252,6 +252,26 @@ def imposes_in(text):
     return out
 
 
+def staged(action, text):
+    """A segunda falha (nota 0145): a condição da primeira repete a salvaguarda no fim do próximo turno do alvo
+    (em vez de acabar sozinha), e a segunda falha a troca pela condição final (Petrificado, Inconsciente,
+    Paralisado). O Paralisado do sopro de prata segue repetindo; o Inconsciente do sopro de latão acaba com dano."""
+    second = re.search(r" Second Failure: The target has the (\w+) condition([^.]*)\.(.*)$", text)
+    imposes = action.get("imposes") or []
+    if not second or len(imposes) != 1 or second.group(1).lower() not in CONDITIONS:
+        return
+    stage = {"need": 1, "becomes": [second.group(1).lower()]}
+    if "repeats the save at the end of each of its turns" in second.group(2):
+        stage["then"] = "repeat"
+    if "ends for the target if it takes damage" in second.group(3):
+        stage["endsOnDamage"] = True
+    first = imposes[0]
+    first.pop("end", None)
+    first["repeatSave"] = True
+    first["stage"] = stage
+    action["onFailConditions"] = list(first["conditions"])
+
+
 def check_damage(who, parsed):
     for dmg, avg in parsed:
         if dice_average(dmg["dice"]) != avg:
@@ -597,9 +617,9 @@ def parse_action(who, entry, body):
         imposes = imposes_in(fail)
         if imposes:
             action["imposes"] = imposes
+        staged(action, fail)
         return action
-    # Duas falhas (nota 0101): a primeira impõe a condição (o Incapacitado do Paralyzing Breath até o fim do próximo turno);
-    # a segunda (Paralisado, Petrificado) e a repetição ficam com o mestre, pela descrição (as etapas: 23g3b).
+    # Duas falhas (nota 0101): a primeira impõe a condição (o Incapacitado do Paralyzing Breath); a segunda, pelas etapas (nota 0145).
     m = re.search(r"(?<!or )\b(\w+) Saving Throw: DC (\d+), ([^.]*?)\. (?:If [^.]*\. )?First Failure: The target has the (\w+) condition( until the end of its next turn)?",
                   body.replace("\n", " "))
     if m and m.group(1) in ABILITY_NAMES and m.group(4).lower() in CONDITIONS:
@@ -610,6 +630,7 @@ def parse_action(who, entry, body):
         area = parse_area(m.group(3))
         if area:
             action["area"] = area
+        staged(action, body.replace("\n", " "))
         return action
     if body.startswith("The ") and "casts one of the following spells" in first:
         sc = parse_spellcasting(who, entry, body)

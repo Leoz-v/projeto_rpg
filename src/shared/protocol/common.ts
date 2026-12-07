@@ -1,4 +1,4 @@
-import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, DiceSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
+import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, DiceSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, RepeatStageSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_MAP_CELLS, MAX_REPEAT_SAVES } from './constants';
 
@@ -81,6 +81,8 @@ export const RepeatSaveSchema = z.strictObject({
   magical: z.literal(true).optional(),
   spell: z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema })]).optional(),
   save: UuidSchema,
+  /** As etapas (nota 0145), com os sucessos e as falhas já contados nas repetidas. */
+  stage: RepeatStageSchema.extend({ successes: z.int().min(0).max(2), failures: z.int().min(0).max(2) }).optional(),
 });
 export type RepeatSave = z.infer<typeof RepeatSaveSchema>;
 

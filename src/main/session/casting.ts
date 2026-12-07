@@ -1,4 +1,5 @@
 import {
+  CONDITION_NAME,
   addFlat,
   applyDamage,
   applySpellBoosts,
@@ -720,6 +721,14 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
       conditions = [data.condition];
     }
     const [condition] = conditions;
+    // Sleep (nota 0145): quem é imune à condição (a Exaustão) passa sozinho, como no Careful Spell.
+    const immuneTo = part.autoSuccessIfImmune;
+    let careful = metamagic.careful;
+    if (immuneTo !== undefined) {
+      const ledger = new ConditionLedger(ctx);
+      const immune = targets.filter((t) => ledger.holder(t)?.immune.has(immuneTo) === true);
+      if (immune.length > 0) careful = new Map([...(careful ?? []), ...immune.map((t): [string, string] => [t.id, `Imune a ${CONDITION_NAME[immuneTo]}`])]);
+    }
     const saves = rollSaves(ctx, playerId, {
       actorName: user.name,
       effect: { name: label, ability: part.ability, dc: effect.saveDc, damage, onSuccess: part.onSuccess, conditions },
@@ -731,6 +740,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
       declared,
       pending: { spell: { ...spellOf, ...(data.option !== undefined ? { option: data.option } : {}), ...(data.condition !== undefined ? { condition: data.condition } : {}) } },
       ...metamagic,
+      ...(careful ? { careful } : {}),
       damageRng,
     });
     const failure = { part, option, conditions, user, label, spellOf, dc: effect.saveDc };
@@ -901,6 +911,8 @@ function spellFailure(
             ...(repeat.onDamage !== undefined ? { onDamage: repeat.onDamage } : {}),
             ...(repeat.damage ? { damage: repeat.damage.flatMap((d) => (typeof d.type === 'string' ? [{ dice: d.dice, type: d.type }] : [])) } : {}),
             ...(repeat.whileCondition !== undefined ? { whileCondition: repeat.whileCondition } : {}),
+            ...(repeat.ability !== undefined ? { ability: repeat.ability } : {}),
+            ...(repeat.stage ? { stage: { ...repeat.stage, successes: 0, failures: 0 } } : {}),
             magical: true,
             spell: user.link,
             save: fromSave,
@@ -919,7 +931,8 @@ function spellFailure(
   const origin = linkOrigin(ctx, user.link);
   const results: { targetTokenId: string; targetName: string; notes: string[] }[] = [];
   for (const target of failed) {
-    const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin }, label);
+    // Sleep (nota 0145): as condições acabam se o alvo sofrer dano.
+    const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin, ...(repeat?.stage?.endsOnDamage ? { endsOnDamage: { entryId: fromSave } } : {}) }, label);
     ops.push(...done.ops);
     if (done.warded.length > 0) results.push({ targetTokenId: target.id, targetName: target.name, notes: done.warded });
   }

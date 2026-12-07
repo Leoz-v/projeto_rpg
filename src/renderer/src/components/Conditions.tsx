@@ -31,6 +31,14 @@ function repeatWhen(r: RepeatSave): string {
   return [at, damage].filter((t) => t !== undefined).join(', ');
 }
 
+/** As etapas (nota 0145): "2ª falha: Petrificado" ou "1 sucesso, 2 falhas de 3 → Petrificado". */
+function stageLabel(stage: NonNullable<RepeatSave['stage']>): string {
+  const final = stage.becomes ? stage.becomes.map((c) => CONDITION_LABEL[c]).join(', ') : undefined;
+  if (stage.need === 1) return final ? `na falha: ${final}` : 'na falha, fica';
+  const count = `${stage.successes}/${stage.need} sucessos, ${stage.failures}/${stage.need} falhas`;
+  return final ? `${count} → ${final}` : count;
+}
+
 export function ConditionsControl({
   target,
   state,
@@ -126,7 +134,8 @@ export function ConditionsControl({
             {r.name}
             <span className="hint">
               {' '}
-              ({ABILITY_LABEL[r.ability].short} CD {r.dc}, {repeatWhen(r)})
+              ({ABILITY_LABEL[r.ability].short} CD {r.dc}, {repeatWhen(r)}
+              {r.stage ? `; ${stageLabel(r.stage)}` : ''})
             </span>
             {canEdit && (
               <>

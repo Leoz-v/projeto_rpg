@@ -127,7 +127,6 @@ SPELL_REASONS = {
 SPELL_REASON_OVERRIDE = {
     "eyebite": "Três efeitos à escolha e um alvo novo a cada turno: o mestre conduz.",
     "power_word_stun": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere.",
-    "sleep": "Duas salvaguardas em sequência (Incapacitado até o fim do turno do alvo, depois Inconsciente): o mestre conduz.",
     "sleet_storm": "Área com salvaguarda a cada turno, que derruba e quebra a Concentração: o mestre conduz.",
     "stinking_cloud": "Salvaguarda no início de cada turno na nuvem, Envenenado só até o fim daquele turno: o mestre conduz.",
     "divine_word": "Efeito pelos PV atuais de cada alvo e banimento por tipo de criatura: o mestre aplica.",
@@ -224,9 +223,6 @@ PARTIAL = {
                                                   None),
     "monster_action:whirlwind_of_sand#teleport": ("gm", "O teleporte e quem fica Cego perto do destino: o mestre move e aplica.", None),
     # Sopros e olhares em duas falhas (nota 0101): a primeira entra; a segunda e a repetição ficam com o mestre.
-    "monster_action:paralyzing_breath#second_failure": ("gm", "A segunda falha (Paralisado) e a repetição da salvaguarda: o mestre aplica.", None),
-    "monster_action:petrifying_breath#second_failure": ("gm", "A segunda falha (Petrificado) e a repetição da salvaguarda: o mestre aplica.", None),
-    "monster_action:petrifying_gaze#second_failure": ("gm", "A segunda falha (Petrificado), a repetição e o reflexo no Cone: o mestre aplica.", None),
 }
 # Recursos contados pelo efeito `resource` (nota 0052): o uso em si (ação, rolagem, escolha) segue pendente.
 RESOURCE_USES = [

@@ -3,7 +3,7 @@ import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, s
 import { saveOf, targetOf } from './attacks';
 import { type SessionContext, violation } from './context';
 import { undoFormFromSave } from './forms';
-import { endRepeat } from './repeat-saves';
+import { flipRepeatToFailure, undoRepeatFailure } from './repeat-saves';
 import { addPendingSave, settleSave } from './legendary';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { hasLegendaryResistance } from './monsters';
@@ -310,10 +310,25 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   if (entry.failure?.exhaustion) notes.push('A Exaustão da falha fica com o mestre');
   // O contágio que pegou (nota 0133) fica com o mestre (o botão de acabar).
   if (entry.failure?.affliction) notes.push(entry.failure.affliction.event === 'infect' ? 'O contágio da falha fica com o mestre' : 'O riso da falha fica com o mestre');
-  // A salvaguarda repetida que agora salva (nota 0144): o que veio dela acaba.
+  // A salvaguarda repetida que agora salva (nota 0144): o que veio dela acaba; com etapas, a falha sai da conta (nota 0145).
   const repeatId = entry.failure?.repeat?.id;
-  if (repeatId !== undefined) return { ops: ctx.inSequence(ops, [() => endRepeat(ctx, playerId, token.id, repeatId)]), notes };
+  if (repeatId !== undefined) {
+    let undone: string[] = [];
+    const after = ctx.inSequence(ops, [
+      () => {
+        const done = undoRepeatFailure(ctx, playerId, token.id, repeatId);
+        undone = done.notes;
+        return done.ops;
+      },
+    ]);
+    return { ops: after, notes: [...notes, ...undone] };
+  }
   return { ops, notes };
+}
+
+/** A falha sem a salvaguarda repetida (o sucesso dela não se desfaz pela espera). */
+function withoutRepeat(failure: SaveEntry['failure']): NonNullable<SaveEntry['failure']> {
+  return { ...failure, repeat: undefined };
 }
 
 /** O sucesso que vira falha: as consequências da falha, como na Resistência Lendária (que espera o mestre, se o alvo tiver). */
@@ -330,16 +345,28 @@ function applyFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, t
         targetName: token.name,
         label: entry.label,
         ...(damage ? { damage: pendingDamage(damage.proposalId, damage.failed, damage.saved) } : {}),
-        ...entry.failure,
+        ...withoutRepeat(entry.failure),
       }),
     );
-    return { ops, notes: ['Aguardando o mestre (Resistência Lendária)'] };
+    // A salvaguarda repetida que salvou (nota 0145) não volta pela Resistência Lendária: fica com o mestre.
+    return { ops, notes: ['Aguardando o mestre (Resistência Lendária)', ...(entry.failure?.repeat ? ['O efeito que a salvaguarda repetida encerrou fica com o mestre'] : [])] };
   }
   const damage = swapDamage(ctx, entry, token, false);
   // O Undead Fortitude (nota 0094) cai aqui, com a nota; o resto da falha, como a aceita.
-  const { zeroHp, ...failure } = entry.failure ?? {};
-  const ops = [...damage.ops, ...settleSave(ctx, playerId, { entryId: entry.id, targetTokenId: token.id, targetName: token.name, label: entry.label, ...failure }, false)];
+  // A salvaguarda repetida que salvou (nota 0145): só com etapas o sucesso sai da conta.
+  const { zeroHp, repeat, ...failure } = entry.failure ?? {};
+  const settled = [...damage.ops, ...settleSave(ctx, playerId, { entryId: entry.id, targetTokenId: token.id, targetName: token.name, label: entry.label, ...failure }, false)];
   const notes = [...damage.notes];
+  let ops = settled;
+  if (repeat) {
+    ops = ctx.inSequence(settled, [
+      () => {
+        const flipped = flipRepeatToFailure(ctx, playerId, token.id, repeat.id);
+        notes.push(...flipped.notes);
+        return flipped.ops;
+      },
+    ]);
+  }
   if (zeroHp) {
     const dropped = zeroHpFlipped(ctx, token, false);
     ops.push(...dropped.ops);

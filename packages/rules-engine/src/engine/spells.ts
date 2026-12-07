@@ -1,5 +1,5 @@
 import type { Effect, SpellBoostFilter } from '../schemas/effect';
-import type { DamageType } from '../schemas/common';
+import type { DamageType, RepeatStage } from '../schemas/common';
 import type { Spell, SpellPart } from '../schemas/spell';
 import type { SheetSpellBoost } from './types';
 
@@ -123,6 +123,8 @@ export interface ResolvedSpellRepeat {
   onDamage?: 'normal' | 'advantage' | undefined;
   damage?: ResolvedSpellDamage[] | undefined;
   whileCondition?: Exclude<PartOf<'save'>['onFailConditions'][number], 'exhaustion'> | undefined;
+  ability?: PartOf<'save'>['ability'] | undefined;
+  stage?: RepeatStage | undefined;
 }
 
 export function resolveSpellParts(spell: Spell, options: SpellCastOptions): ResolvedSpellPart[] {
