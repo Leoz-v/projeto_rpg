@@ -33,6 +33,7 @@ export function makeToken(overrides: Partial<Token> = {}): Token {
     shift: null,
     mounted: null,
     underwater: false,
+    resized: null,
     ...overrides,
   };
 }

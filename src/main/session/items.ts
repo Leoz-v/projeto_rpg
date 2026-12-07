@@ -74,6 +74,7 @@ export function selfTarget(ctx: SessionContext, character: SessionCharacter): { 
       shift: null,
       mounted: null,
       underwater: false,
+      resized: null,
     },
   };
 }
@@ -321,7 +322,7 @@ function itemAttack(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
       {
         d20: d20.input,
         targetAc: defender.ac,
-        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyNotes),
+        rollDamage: withDamagePenalty(ctx, damage.length > 0 ? damagePenaltyOf(ctx, attackerToken, { weapon: false }) : [], (critical) => ({ groups: damage.length > 0 ? rollActionDamage(damage, critical, ctx.deps.rng) : [], bonus: 0 }), penaltyNotes),
         defenses: defender.defenses,
         noCritical: defender.critImmune,
       },

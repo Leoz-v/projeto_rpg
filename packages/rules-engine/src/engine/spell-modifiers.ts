@@ -45,3 +45,13 @@ export function retaliationApplies(
   if (attack.range === undefined || (effect.from && attack.attackerType === undefined)) return 'unknown';
   return 'yes';
 }
+
+/**
+ * Quanto a penalidade tira do dano (notas 0142 e 0143): os dados rolados, sem
+ * deixar o total abaixo de `minimum` (Reduce: "can't reduce the damage below
+ * 1"). Sem `minimum`, tudo; o dano abaixo de 0 fica em 0 na aplicação.
+ */
+export function damagePenaltyAmount(total: number, rolled: number, minimum: number | undefined): number {
+  if (minimum === undefined) return rolled;
+  return Math.max(0, Math.min(rolled, total - minimum));
+}

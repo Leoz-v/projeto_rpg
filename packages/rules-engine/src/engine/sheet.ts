@@ -758,14 +758,18 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const finesse = weapon.properties.includes('finesse');
     const allowed: Ability[] = weapon.attackKind === 'ranged' ? ['dex'] : finesse ? ['str', 'dex'] : ['str'];
     const ctxForAbility: RollContext = { attack: { kind: weapon.attackKind, properties: weapon.properties, category: weapon.category, weaponId: weapon.id } };
+    /** O atributo que substitui o normal (True Strike; nota 0143). */
+    let replacing: Ability | undefined;
     for (const { effect, refKey } of effectsOf('attack_ability', ctxForAbility)) {
-      if (effect.scope !== 'weapon' || refKey === `item:${instanceId}`) allowed.push(effect.ability);
+      if (effect.scope === 'weapon' && refKey !== `item:${instanceId}`) continue;
+      if (effect.replaces) replacing ??= effect.ability;
+      else allowed.push(effect.ability);
     }
     // A arma do pacto: o atributo do pacto, proficiência e os tipos de dano à escolha (Pact of the Blade; nota 0104).
     const pact = !unarmed && instanceId === pactInstance && weapon.attackKind === 'melee' ? pactEffect?.effect : undefined;
     if (pact) allowed.push(pact.ability);
     // O maior modificador entre os permitidos; empate fica com o primeiro (o atributo normal da arma).
-    const ability = allowed.reduce((best, a) => (mod(a) > mod(best) ? a : best));
+    const ability = replacing ?? allowed.reduce((best, a) => (mod(a) > mod(best) ? a : best));
     // Toda criatura é proficiente com o Ataque Desarmado (SRD 5.2.1, "Unarmed Strike").
     const proficient = unarmed || pact !== undefined || weaponProficient(weapon, instanceId);
     const attackCtx: RollContext = {

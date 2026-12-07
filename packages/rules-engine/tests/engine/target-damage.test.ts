@@ -56,4 +56,21 @@ describe('spell on a weapon', () => {
     expect(after.find((a) => a.instanceId === 'staff')).toMatchObject({ ability: 'int', damage: { dice: '1d10', type: 'force' }, versatileDice: '1d10' });
     expect(after.find((a) => a.instanceId === 'dagger')).toMatchObject({ ability: 'dex', damage: { dice: '1d4', type: 'piercing' } });
   });
+
+  it('True Strike uses the spellcasting ability even when it is lower (note 0143)', () => {
+    const after = sheetWith([
+      {
+        id: 'ts',
+        name: 'True Strike',
+        weapon: 'dagger',
+        effects: [
+          { type: 'attack_ability', ability: 'str', scope: 'weapon', replaces: true },
+          { type: 'base_override', damageType: 'radiant' },
+          { type: 'extra_damage', dice: '1d6', damageType: 'radiant', scope: 'weapon' },
+        ],
+      },
+    ]);
+    expect(after.find((a) => a.instanceId === 'dagger')).toMatchObject({ ability: 'str', damage: { type: 'radiant' }, extraDamage: [{ dice: '1d6', type: 'radiant' }] });
+    expect(after.find((a) => a.instanceId === 'staff')).toMatchObject({ ability: 'str', extraDamage: [] });
+  });
 });

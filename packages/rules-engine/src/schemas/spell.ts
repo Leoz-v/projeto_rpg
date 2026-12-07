@@ -208,6 +208,20 @@ export const SpellRevivePartSchema = z
     message: 'estabilizar não tem prazo, penalidade nem condições',
   });
 
+/**
+ * Um ataque com a arma usada ao conjurar (True Strike; nota 0143): com o
+ * atributo de conjuração no lugar de FOR ou DES, o dano no tipo da arma ou
+ * em `damageType`, à escolha, e o dano extra de `damageType` a partir de um
+ * nível de personagem (vale o último que se aplica).
+ */
+export const SpellWeaponAttackPartSchema = z.strictObject({
+  ...partLabel,
+  ...partCount,
+  kind: z.literal('weapon_attack'),
+  damageType: DamageTypeSchema,
+  extra: z.array(z.strictObject({ level: z.int().min(1).max(20), dice: DiceSchema })).default([]),
+});
+
 export const SpellPartSchema = z.discriminatedUnion('kind', [
   SpellAttackPartSchema,
   SpellSavePartSchema,
@@ -217,6 +231,7 @@ export const SpellPartSchema = z.discriminatedUnion('kind', [
   SpellBuffPartSchema,
   SpellRevivePartSchema,
   SpellCurePartSchema,
+  SpellWeaponAttackPartSchema,
 ]);
 export type SpellPart = z.infer<typeof SpellPartSchema>;
 

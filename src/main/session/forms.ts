@@ -3,6 +3,7 @@ import type { Creature } from 'rules-engine/schemas';
 import { type ChatEntry, type CreatureForm, type CreatureTarget, type IntentData, type PatchOp, type Role, type SessionCharacter, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
+import { baseSizeOps, naturalSize } from './size-change';
 import { requireNotCountered } from './counterspell';
 import { changeResource } from './resources';
 
@@ -216,9 +217,9 @@ function putForm(ctx: SessionContext, playerId: string, subject: Subject, form: 
     const { token } = subject;
     const hp = token.hp;
     if (hp && Math.max(hp.temp, tempHp) !== hp.temp) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...hp, temp: Math.max(hp.temp, tempHp) } });
-    const own = { ...form, size: previous?.size ?? token.size };
-    ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'form'), value: own });
-    if (token.size !== size) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'size'), value: size });
+    // O tamanho de antes sem o Enlarge/Reduce, que entra por cima da forma (nota 0143).
+    const own = { ...form, size: previous?.size ?? naturalSize(token) };
+    ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'form'), value: own }, ...baseSizeOps(token, size));
   }
   ops.push(
     ctx.appendChat({
@@ -287,7 +288,7 @@ function leaveForm(ctx: SessionContext, playerId: string, subject: Subject, reas
     // O Shape-Shift do outro bloco não vale no de volta.
     if (form.swap && token.shift) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'shift'), value: null });
     if (vanished && token.hp) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'hp'), value: { ...token.hp, temp: 0 } });
-    if (form.size !== undefined && form.size !== token.size) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'size'), value: form.size });
+    if (form.size !== undefined) ops.push(...baseSizeOps(token, form.size));
   }
   ops.push(
     ctx.appendChat({
@@ -308,8 +309,8 @@ function leaveForm(ctx: SessionContext, playerId: string, subject: Subject, reas
 /** Os tokens do personagem mudam de tamanho com a forma. */
 function resizeTokens(ctx: SessionContext, character: SessionCharacter, size: Creature['size'][number]): PatchOp[] {
   return Object.values(ctx.current.tokens)
-    .filter((t) => t.characterId === character.id && t.size !== size)
-    .map((t) => ({ op: 'replace' as const, path: toPointer('tokens', t.id, 'size'), value: size }));
+    .filter((t) => t.characterId === character.id)
+    .flatMap((t) => baseSizeOps(t, size));
 }
 
 /**

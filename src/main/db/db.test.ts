@@ -373,11 +373,11 @@ describe('CampaignDb', () => {
     const legacy = openDatabase(path);
     const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
     legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
-    // Antes das notas 0124 (form), 0125 (shift), 0128 (traps nos mapas), 0134 (a viagem), 0135 (a fabricação) e 0136 (a montaria e debaixo d'água).
-    legacy.exec(`ALTER TABLE tokens DROP COLUMN mounted; ALTER TABLE tokens DROP COLUMN underwater; ALTER TABLE characters DROP COLUMN crafting; ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 6};`);
+    // Antes das notas 0124 (form), 0125 (shift), 0128 (traps nos mapas), 0134 (a viagem), 0135 (a fabricação), 0136 (a montaria e debaixo d'água) e 0143 (o tamanho mudado).
+    legacy.exec(`ALTER TABLE tokens DROP COLUMN resized; ALTER TABLE tokens DROP COLUMN mounted; ALTER TABLE tokens DROP COLUMN underwater; ALTER TABLE characters DROP COLUMN crafting; ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 7};`);
     legacy.close();
     const migrated = CampaignDb.open(path);
-    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 6);
+    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 7);
     const loaded = migrated.load();
     expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
     expect(loaded.tokens[TOKEN]?.form).toBeNull();
@@ -385,7 +385,7 @@ describe('CampaignDb', () => {
     expect(loaded.maps[MAP]?.traps).toEqual([]);
     expect(loaded.travel).toBeNull();
     expect(loaded.characters[HERO]?.crafting).toEqual([]);
-    expect(loaded.tokens[TOKEN]).toMatchObject({ mounted: null, underwater: false });
+    expect(loaded.tokens[TOKEN]).toMatchObject({ mounted: null, underwater: false, resized: null });
     // A viagem em andamento vai e volta do banco (nota 0134).
     const travel = { terrainId: 'forest', mode: { kind: 'pace' as const, pace: 'normal' as const }, road: true, flying: false, slower: false, gear: false, highAltitude: false, characterIds: [HERO], hours: 9, exertion: 9, gallopHours: 1 };
     migrated.save({ ...loaded, travel });

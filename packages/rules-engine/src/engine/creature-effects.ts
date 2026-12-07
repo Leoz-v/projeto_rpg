@@ -47,7 +47,11 @@ function supported(effect: Effect): boolean {
     case 'condition_ward':
     case 'hit_retaliation':
     case 'damage_penalty':
+    case 'size_change': // E no tamanho do token (Enlarge/Reduce; nota 0143).
       return true;
+    case 'extra_damage':
+      // Nas ações de ataque do bloco, que não separa arma de ataque natural (Enlarge; nota 0143).
+      return effect.scope === undefined;
     case 'target_damage':
       // A marca no alvo vale para quem conjurou; a distância dele não é do bloco.
       return effect.within === undefined;

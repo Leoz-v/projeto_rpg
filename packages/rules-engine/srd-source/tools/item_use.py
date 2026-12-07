@@ -108,9 +108,10 @@ MAGIC_USE = {
        for vid, label, value in [("hill", "(hill)", 21), ("frost_or_stone", "(frost or stone)", 23), ("fire", "(fire)", 25),
                                  ("cloud", "(cloud)", 27), ("storm", "(storm)", 29)]},
     # Os efeitos da magia Enlarge/Reduce.
-    "potion_of_growth": (use(buff(adv("check.str"), adv("save.str"), {"type": "extra_damage", "dice": "1d4"}), duration="10 minutos"),
+    "potion_of_growth": (use(buff(adv("check.str"), adv("save.str"), {"type": "extra_damage", "dice": "1d4"}, {"type": "size_change", "steps": 1}), duration="10 minutos"),
                          ['you gain the "enlarge" effect of the Enlarge/Reduce spell for 10 minutes']),
-    "potion_of_diminution": (use(buff({"type": "disadvantage", "target": "check.str"}, {"type": "disadvantage", "target": "save.str"}),
+    "potion_of_diminution": (use(buff({"type": "disadvantage", "target": "check.str"}, {"type": "disadvantage", "target": "save.str"},
+                                      {"type": "damage_penalty", "dice": "1d4", "weapon": True, "minimum": 1}, {"type": "size_change", "steps": -1}),
                                  duration="1d4 horas"),
                              ['you gain the "reduce" effect of the Enlarge/Reduce spell for 1d4 hours']),
     # Os efeitos da magia Haste.

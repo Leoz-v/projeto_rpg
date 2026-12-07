@@ -217,6 +217,11 @@ function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effec
     const end = part.effectsEnd ? ` (${END_LABEL[part.effectsEnd]})` : '';
     return `${[effects, choice].filter((t) => t !== '').join(' · ')}${end}${targets}${ends}`;
   }
+  if (part.kind === 'weapon_attack') {
+    // True Strike (nota 0143): o ataque com a arma, com o atributo de conjuração.
+    const extra = part.extra !== undefined ? ` · +${part.extra} ${DAMAGE_LABEL[part.damageType].toLowerCase()}` : '';
+    return `um ataque com a arma usada na magia, com ${ABILITY_LABEL[effect.ability].long} · dano da arma ou ${DAMAGE_LABEL[part.damageType].toLowerCase()}${extra}`;
+  }
   if (part.kind === 'cure') {
     // Restauração (nota 0140): uma das opções.
     return `acaba com ${part.options.length > 1 ? 'uma: ' : ''}${part.options.map((o) => o.label).join(', ')}${targets}`;
@@ -298,7 +303,9 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   // Mass Heal (nota 0140): os PV de cada alvo escolhido.
   const split = part.kind === 'heal' && part.split === true;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const needsWeapon = part.kind === 'buff' && part.weapon !== undefined;
+  // True Strike (nota 0143): a arma de quem conjurou, e o tipo é o dela ou o da magia.
+  const weaponAttack = part.kind === 'weapon_attack' ? part : undefined;
+  const needsWeapon = (part.kind === 'buff' && part.weapon !== undefined) || weaponAttack !== undefined;
   const [weaponId, setWeaponId] = useState('');
   const [option, setOption] = useState('');
   const [damageType, setDamageType] = useState<DamageType | ''>('');
@@ -329,8 +336,8 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
   }
   const casterToken = state ? (entry.tokenId ?? Object.values(state.tokens).find((t) => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId)?.id) : undefined;
   const chosen = pickPerSlot(part) ? picks.filter((p) => p !== '') : selected;
-  const limit = !pickPerSlot(part) ? part.count : undefined;
-  const weaponOwner = targets.find((t) => t.id === selected[0])?.characterId ?? null;
+  const limit = weaponAttack ? 1 : !pickPerSlot(part) ? part.count : undefined;
+  const weaponOwner = weaponAttack ? (entry.characterId ?? null) : (targets.find((t) => t.id === selected[0])?.characterId ?? null);
   const splitPool = part.kind === 'heal' && part.split === true ? Number(part.healing) : 0;
   const splitTotal = chosen.reduce((sum, id) => sum + Number(amounts[id] ?? 0), 0);
   const ready =
@@ -354,7 +361,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
         ...(option !== '' ? { option: Number(option) } : {}),
         ...(split ? { amounts: chosen.map((id) => Number(amounts[id] ?? 0)) } : {}),
         ...(needsWeapon ? { weaponId } : {}),
-        ...((part.kind === 'attack' || part.kind === 'save') && mode !== 'normal' ? { [mode]: true } : {}),
+        ...((part.kind === 'attack' || part.kind === 'save' || part.kind === 'weapon_attack') && mode !== 'normal' ? { [mode]: true } : {}),
         ...(template ? { templateId: template.id } : {}),
         ...(withCareful && careful.some((id) => chosen.includes(id)) ? { careful: careful.filter((id) => chosen.includes(id)) } : {}),
         ...(withHeightened && heightened !== '' && chosen.includes(heightened) ? { heightened } : {}),
@@ -365,7 +372,7 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
       setError(refused);
     });
   };
-  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', cure: 'Restaurar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver' }[part.kind];
+  const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', cure: 'Restaurar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver', weapon_attack: 'Atacar' }[part.kind];
   return (
     <div className="spell-part-form">
       {area && (
@@ -430,6 +437,12 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
           </select>
         )}
         {needsWeapon && <WeaponPicker key={weaponOwner ?? ''} characterId={weaponOwner} value={weaponId} onChange={setWeaponId} />}
+        {weaponAttack && (
+          <select aria-label="Tipo de dano" value={damageType} onChange={(e) => { setDamageType(e.target.value === weaponAttack.damageType ? weaponAttack.damageType : ''); }}>
+            <option value="">dano da arma</option>
+            <option value={weaponAttack.damageType}>{DAMAGE_LABEL[weaponAttack.damageType]}</option>
+          </select>
+        )}
         {conditionChoices.length > 0 && (
           <select aria-label="Condição" value={condition} onChange={(e) => { setCondition(conditionChoices.find((c) => c === e.target.value) ?? ''); }}>
             <option value="">condição…</option>
@@ -440,15 +453,15 @@ function SpellPartForm({ entry, part, index, targets }: { entry: CastEntry; part
             ))}
           </select>
         )}
-        {(part.kind === 'attack' || part.kind === 'save') && (
+        {(part.kind === 'attack' || part.kind === 'save' || part.kind === 'weapon_attack') && (
           <select
-            aria-label={part.kind === 'attack' ? 'Vantagem ou Desvantagem no ataque' : 'Vantagem ou Desvantagem dos alvos'}
+            aria-label={part.kind !== 'save' ? 'Vantagem ou Desvantagem no ataque' : 'Vantagem ou Desvantagem dos alvos'}
             value={mode}
             onChange={(e) => { setMode(e.target.value === 'advantage' ? 'advantage' : e.target.value === 'disadvantage' ? 'disadvantage' : 'normal'); }}
           >
             <option value="normal">normal</option>
-            <option value="advantage">{part.kind === 'attack' ? 'com Vantagem' : 'alvos com Vantagem'}</option>
-            <option value="disadvantage">{part.kind === 'attack' ? 'com Desvantagem' : 'alvos com Desvantagem'}</option>
+            <option value="advantage">{part.kind !== 'save' ? 'com Vantagem' : 'alvos com Vantagem'}</option>
+            <option value="disadvantage">{part.kind !== 'save' ? 'com Desvantagem' : 'alvos com Desvantagem'}</option>
           </select>
         )}
         <button type="button" className="secondary small" disabled={busy || !ready} onClick={send}>
