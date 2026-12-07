@@ -12,6 +12,7 @@ import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { spendMonsterUse } from './monsters';
 import { ConditionLedger, imposeFromAction } from './spell-effects';
 import { proposalOp } from './proposals';
+import { endRepeat } from './repeat-saves';
 
 /** Resistência Lendária (nota 0069): a falha espera o mestre. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -45,6 +46,8 @@ export function settleSave(ctx: SessionContext, playerId: string, pending: Omit<
     if (worthProposing(ctx, token, { total: amount, parts })) ops.push(proposalOp(pending.damage.proposalId, pending.entryId, token, { total: amount, parts }));
   }
   if (!saved) ops.push(...failure(ctx, playerId, pending, token));
+  // A salvaguarda repetida que salvou (nota 0144): o que veio dela acaba.
+  if (saved && pending.repeat) return ctx.inSequence(ops, [() => endRepeat(ctx, playerId, token.id, pending.repeat?.id ?? '')]);
   return ops;
 }
 
@@ -54,7 +57,7 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
     const actor = ctx.current.tokens[pending.impose.actorTokenId];
     const { actionId } = pending.impose;
     const action = actor ? ctx.blockOf(actor)?.actions.find((a) => a.id === actionId) : undefined;
-    if (actor && action?.kind === 'save') ops.push(...imposeFromAction(ctx, playerId, action.imposes, actor, token, `${action.name} (${actor.name})`, pending.entryId).ops);
+    if (actor && action?.kind === 'save') ops.push(...imposeFromAction(ctx, playerId, action.imposes, actor, token, `${action.name} (${actor.name})`, pending.entryId, { ability: action.ability, dc: action.dc }).ops);
   }
   if (pending.spell) ops.push(...applySpellFailure(ctx, playerId, pending.spell, [token], pending.entryId));
   if (pending.item) ops.push(...applyItemFailure(ctx, playerId, pending.item, [token], pending.entryId));

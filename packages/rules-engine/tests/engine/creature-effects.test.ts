@@ -41,13 +41,13 @@ describe('spell effects on a creature', () => {
     expect(creatureD20({ label: 'Iniciativa', modifier: 2 }, NONE, { kind: 'initiative' }, {}, bane).input.bonusDice).toBeUndefined();
   });
 
-  it('Slow: -2 to AC and to Dexterity saves only, with reminders', () => {
+  it('Slow: -2 to AC and to Dexterity saves only, with a reminder (the repeated save is the Host; note 0144)', () => {
     const slow = [named('Slow (Morg)', ...saveEffects('slow'))];
     expect(creatureAc(15, slow)).toBe(13);
     expect(creatureD20({ label: 'Salvaguarda', modifier: 2 }, NONE, { kind: 'save', ability: 'dex' }, {}, slow).input.modifier).toBe(0);
     expect(creatureD20({ label: 'Salvaguarda', modifier: 2 }, NONE, { kind: 'save', ability: 'con' }, {}, slow).input.modifier).toBe(2);
     expect(creatureReminders(slow, 'turn_start')).toHaveLength(1);
-    expect(creatureReminders(slow, 'turn_end')).toHaveLength(1);
+    expect(creatureReminders(slow, 'turn_end')).toHaveLength(0);
   });
 
   it('minimum AC is applied after the bonuses and never lowers the AC', () => {

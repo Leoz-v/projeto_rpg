@@ -232,6 +232,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('monster.use'), data: z.strictObject({ tokenId: UuidSchema, featureId: IdSchema, change: z.enum(['spend', 'restore']) }) }),
   z.strictObject({ kind: z.literal('save.resolve'), data: z.strictObject({ pendingId: UuidSchema, useResistance: z.boolean() }) }),
+  /** Repete agora uma salvaguarda da criatura (nota 0144): fora do combate, ou a que se repete com uma ação (o dono ou o mestre). */
+  z.strictObject({ kind: z.literal('save.repeat'), data: z.strictObject({ target: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]), repeatId: UuidSchema }) }),
   /**
    * Soma o dado de inspiração a uma rolagem da ficha (`d20_roll`, nota 0079):
    * o guardado ou, com `selfId`, o uso próprio (Peerless Skill).

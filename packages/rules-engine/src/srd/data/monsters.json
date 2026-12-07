@@ -1980,8 +1980,7 @@
           {
             "conditions": [
               "restrained"
-            ],
-            "repeatSave": true
+            ]
           }
         ],
         "area": {
@@ -15033,8 +15032,7 @@
           {
             "conditions": [
               "restrained"
-            ],
-            "repeatSave": true
+            ]
           }
         ],
         "area": {
@@ -21118,8 +21116,7 @@
           {
             "conditions": [
               "restrained"
-            ],
-            "repeatSave": true
+            ]
           }
         ],
         "area": {
@@ -25511,7 +25508,8 @@
           {
             "conditions": [
               "frightened"
-            ]
+            ],
+            "repeatSave": true
           }
         ]
       },
@@ -28256,8 +28254,7 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end",
-            "repeatSave": true
+            "end": "target_turn_end"
           }
         ],
         "area": {
@@ -28413,8 +28410,7 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end",
-            "repeatSave": true
+            "end": "target_turn_end"
           }
         ],
         "area": {
@@ -28592,8 +28588,7 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end",
-            "repeatSave": true
+            "end": "target_turn_end"
           }
         ],
         "area": {
@@ -28887,8 +28882,7 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end",
-            "repeatSave": true
+            "end": "target_turn_end"
           }
         ],
         "area": {

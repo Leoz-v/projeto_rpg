@@ -40,6 +40,7 @@ import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, wi
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll, traitsOf } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
+import { addRepeat } from './repeat-saves';
 import { timedEffectEntry } from './combat';
 import { concentrateToken } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
@@ -732,7 +733,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
       ...metamagic,
       damageRng,
     });
-    const failure = { part, option, conditions, user, label, spellOf };
+    const failure = { part, option, conditions, user, label, spellOf, dc: effect.saveDc };
     const done = saves.failed.length === 0 ? saves.ops : [...saves.ops, ...spellFailure(ctx, playerId, failure, saves.failed, saves.entryId)];
     // Ray of Enfeeblement (nota 0142): no sucesso, Desvantagem no próximo ataque.
     if (part.onSuccessNextAttack !== 'disadvantage' || saves.succeeded.length === 0) return done;
@@ -878,6 +879,8 @@ function spellFailure(
     user: SpellUser;
     label: string;
     spellOf: SpellOf;
+    /** A CD de quem conjurou, para a salvaguarda repetida (nota 0144). */
+    dc: number;
   },
   failed: Token[],
   /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
@@ -885,13 +888,32 @@ function spellFailure(
 ): PatchOp[] {
   const { part, option, conditions, user, label, spellOf } = failure;
   const ops: PatchOp[] = [];
+  // A salvaguarda que o alvo repete (nota 0144), sobre as condições que a falha pôs.
+  const { repeat } = part;
+  const repeating = (ledger: ConditionLedger): PatchOp[] =>
+    repeat
+      ? failed.flatMap((target) =>
+          addRepeat(ctx, ledger, target, {
+            name: `${label} (${user.name})`,
+            ability: part.ability,
+            dc: failure.dc,
+            ...(repeat.at !== undefined ? { at: repeat.at } : {}),
+            ...(repeat.onDamage !== undefined ? { onDamage: repeat.onDamage } : {}),
+            ...(repeat.damage ? { damage: repeat.damage.flatMap((d) => (typeof d.type === 'string' ? [{ dice: d.dice, type: d.type }] : [])) } : {}),
+            ...(repeat.whileCondition !== undefined ? { whileCondition: repeat.whileCondition } : {}),
+            magical: true,
+            spell: user.link,
+            save: fromSave,
+          }),
+        )
+      : [];
   const effects = [...part.onFailEffects, ...(option?.effects ?? [])];
   if (effects.length > 0) {
     const put = putSpellEffects(ctx, { name: effectName(label, option?.label, user.name), effects, link: user.link, targets: failed, playerId });
     const results = failed.map((t) => ({ targetTokenId: t.id, targetName: t.name, notes: put.notes.get(t.id) ?? [] }));
     ops.push(ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: user.name, label, results }), ...put.ops);
   }
-  if (conditions.length === 0) return ops;
+  if (conditions.length === 0) return repeat ? ctx.inSequence(ops, [() => repeating(new ConditionLedger(ctx))]) : ops;
   const timing = conditionTiming(ctx, part.conditionsEnd, user.link);
   const ledger = new ConditionLedger(ctx);
   const origin = linkOrigin(ctx, user.link);
@@ -903,6 +925,7 @@ function spellFailure(
   }
   // A condição barrada (Protection from Evil and Good, Freedom of Movement; nota 0142) fica no chat.
   if (results.length > 0) ops.push(ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: user.name, label, results }));
+  ops.push(...repeating(ledger));
   return ops;
 }
 
@@ -938,6 +961,7 @@ export function applySpellFailure(ctx: SessionContext, playerId: string, spell: 
       user,
       label: partLabel(entry, part),
       spellOf: { entryId: entry.id, part: spell.part },
+      dc: entry.effect.saveDc,
     },
     failed,
     fromSave,

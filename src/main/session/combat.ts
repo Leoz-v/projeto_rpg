@@ -6,6 +6,7 @@ import { afflictionsAtTurnEnd, afflictionsAtTurnStart } from './afflictions';
 import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
+import { repeatSavesAt } from './repeat-saves';
 import { regainReaction } from './damage-reactions';
 import { monsterTraitRoll } from './monster-traits';
 import { rechargeMonster } from './monsters';
@@ -163,11 +164,20 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
   // Lembretes e cura com o estado depois das durações encerradas (nota 0043).
   const after = expired.ops.length > 0 ? applyPatch(ctx.current, expired.ops) : ctx.current;
   const endOps = ended !== undefined ? triggers(ctx, playerId, after, 'turn_end', ended) : [];
+  // As salvaguardas repetidas do fim do turno (nota 0144), com o estado depois do resto do fim do turno.
+  const done = [...expired.ops, ...endOps];
+  const repeatEnd = ended !== undefined ? ctx.inSequence(done, [() => repeatSavesAt(ctx, playerId, ended, 'turn_end')]).slice(done.length) : [];
+  const beforeStart = repeatEnd.length > 0 ? applyPatch(after, [...endOps, ...repeatEnd]) : endOps.length > 0 ? applyPatch(after, endOps) : after;
+  const startOps = started !== undefined ? turnStart(ctx, playerId, beforeStart, started) : [];
+  const begun = [...done, ...repeatEnd, ...startOps];
+  const repeatStart = started !== undefined ? ctx.inSequence(begun, [() => repeatSavesAt(ctx, playerId, started, 'turn_start')]).slice(begun.length) : [];
   return [
     ...(position.newRound ? [ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'round', round: position.round })] : []),
     ...expired.ops,
     ...endOps,
-    ...(started !== undefined ? turnStart(ctx, playerId, endOps.length > 0 ? applyPatch(after, endOps) : after, started) : []),
+    ...repeatEnd,
+    ...startOps,
+    ...repeatStart,
     // O dano por tipo do turno zera (Loathsome Limbs; nota 0120).
     ctx.replaceCombat({ ...withoutTurnDamage(combat), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];

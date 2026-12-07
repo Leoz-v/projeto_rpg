@@ -21,6 +21,7 @@ import { dismissSummon, endedSummons, placeSummons } from './summons';
 import { regrowLimbs, severLimbs, splitMonster } from './monster-summons';
 import { endedForms, endForm, startForm } from './forms';
 import { resizedTokens } from './size-change';
+import { orphanRepeats, repeatSaveNow } from './repeat-saves';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
@@ -186,7 +187,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this)]), before.tokens);
     this.current = applyPatch(this.current, ops);
     this.previous = before;
     const baseRev = this.revision;
@@ -258,6 +259,8 @@ export class HostSession extends SessionContext {
       case 'save.resolve':
         this.requireGm(role);
         return resolvePendingSave(this, playerId, intent.data);
+      case 'save.repeat':
+        return repeatSaveNow(this, playerId, role, intent.data);
       case 'inspiration.use':
         return useInspiration(this, playerId, role, intent.data);
       case 'inspiration.discard':

@@ -108,7 +108,7 @@ export type ResolvedSpellPart =
   /** `bonusOnce`: somado à primeira rolagem de dano só (Empowered Evocation num ataque de vários raios; nota 0103). */
   | (Omit<PartOf<'attack'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
   | (Omit<PartOf<'damage'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
-  | (Omit<PartOf<'save'>, 'damage' | 'count' | 'options'> & { options: ResolvedSpellOption[]; damage: ResolvedSpellDamage[]; count?: number | undefined })
+  | (Omit<PartOf<'save'>, 'damage' | 'count' | 'options' | 'repeat'> & { options: ResolvedSpellOption[]; damage: ResolvedSpellDamage[]; count?: number | undefined; repeat?: ResolvedSpellRepeat | undefined })
   | (Omit<PartOf<'heal'>, 'healing' | 'count'> & { /** Expressão de dados, ou `full` (todos os PV). */ healing: string; count?: number | undefined })
   | (Omit<PartOf<'condition'>, 'count'> & { count?: number | undefined })
   | (Omit<PartOf<'revive'>, 'count'> & { count?: number | undefined })
@@ -116,6 +116,14 @@ export type ResolvedSpellPart =
   | (Omit<PartOf<'buff'>, 'count' | 'upcast' | 'variants' | 'options'> & { options: ResolvedSpellOption[]; count?: number | undefined })
   /** O True Strike (nota 0143): `extra`, o dano extra do tipo `damageType` no nível de quem conjura. */
   | (Omit<PartOf<'weapon_attack'>, 'extra' | 'count'> & { extra?: string | undefined; count?: number | undefined });
+
+/** A salvaguarda repetida com o dano já calculado (nota 0144). */
+export interface ResolvedSpellRepeat {
+  at?: 'turn_end' | 'turn_start' | 'action' | undefined;
+  onDamage?: 'normal' | 'advantage' | undefined;
+  damage?: ResolvedSpellDamage[] | undefined;
+  whileCondition?: Exclude<PartOf<'save'>['onFailConditions'][number], 'exhaustion'> | undefined;
+}
 
 export function resolveSpellParts(spell: Spell, options: SpellCastOptions): ResolvedSpellPart[] {
   const above = spell.level === 0 ? 0 : Math.max(0, (options.slotLevel ?? spell.level) - spell.level);
@@ -140,8 +148,14 @@ export function resolveSpellParts(spell: Spell, options: SpellCastOptions): Reso
         return { ...rest, damage: damage.map((d) => ({ dice: amount(d), type: d.type })), count: total(count) };
       }
       case 'save': {
-        const { damage, count, options: choices, ...rest } = part;
-        return { ...rest, options: resolvedOptions(choices), damage: damage.map((d) => ({ dice: amount(d), type: d.type })), ...(count ? { count: total(count) } : {}) };
+        const { damage, count, options: choices, repeat, ...rest } = part;
+        const resolved = damage.map((d) => ({ dice: amount(d), type: d.type }));
+        let again: ResolvedSpellRepeat | undefined;
+        if (repeat) {
+          const { damage: hurt, ...when } = repeat;
+          again = { ...when, ...(hurt !== undefined ? { damage: hurt === 'same' ? resolved : hurt.map((d) => ({ dice: amount(d), type: d.type })) } : {}) };
+        }
+        return { ...rest, options: resolvedOptions(choices), damage: resolved, ...(count ? { count: total(count) } : {}), ...(again ? { repeat: again } : {}) };
       }
       case 'heal': {
         const { healing, count, ...rest } = part;

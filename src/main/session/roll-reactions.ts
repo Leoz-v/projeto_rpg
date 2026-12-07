@@ -3,6 +3,7 @@ import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, s
 import { saveOf, targetOf } from './attacks';
 import { type SessionContext, violation } from './context';
 import { undoFormFromSave } from './forms';
+import { endRepeat } from './repeat-saves';
 import { addPendingSave, settleSave } from './legendary';
 import { worthProposing, zeroHpFlipped } from './monster-damage';
 import { hasLegendaryResistance } from './monsters';
@@ -309,6 +310,9 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   if (entry.failure?.exhaustion) notes.push('A Exaustão da falha fica com o mestre');
   // O contágio que pegou (nota 0133) fica com o mestre (o botão de acabar).
   if (entry.failure?.affliction) notes.push(entry.failure.affliction.event === 'infect' ? 'O contágio da falha fica com o mestre' : 'O riso da falha fica com o mestre');
+  // A salvaguarda repetida que agora salva (nota 0144): o que veio dela acaba.
+  const repeatId = entry.failure?.repeat?.id;
+  if (repeatId !== undefined) return { ops: ctx.inSequence(ops, [() => endRepeat(ctx, playerId, token.id, repeatId)]), notes };
   return { ops, notes };
 }
 

@@ -63,6 +63,23 @@ export const SpellAttackPartSchema = z.strictObject({
 /** Um conjunto de efeitos à escolha; `upcast`: efeitos somados por círculo acima. */
 export const SpellOptionSchema = z.strictObject({ label: TextSchema, effects: z.array(EffectSchema).default([]), upcast: z.array(EffectSchema).default([]) });
 
+/**
+ * A salvaguarda que o alvo que falhou repete (nota 0144): no fim ou no
+ * início de cada turno dele, por uma ação dele (`action`, só pelo botão) ou
+ * ao sofrer dano (`onDamage`, com Vantagem em `advantage`). No sucesso, a
+ * magia acaba nele. `damage`: o dano de cada falha (`same`, o da parte;
+ * Phantasmal Killer). `whileCondition`: só enquanto o alvo tem a condição
+ * (Weird: Amedrontado).
+ */
+export const SpellRepeatSchema = z
+  .strictObject({
+    at: z.enum(['turn_end', 'turn_start', 'action']).optional(),
+    onDamage: z.enum(['normal', 'advantage']).optional(),
+    damage: z.union([z.literal('same'), z.array(SpellDamageSchema).min(1)]).optional(),
+    whileCondition: ConditionSchema.exclude(['exhaustion']).optional(),
+  })
+  .refine((r) => r.at !== undefined || r.onDamage !== undefined, { message: 'repeat: at ou onDamage' });
+
 /** Salvaguarda contra a CD de magia de quem conjura. */
 export const SpellSavePartSchema = z.strictObject({
   ...spellPartBase,
@@ -79,6 +96,8 @@ export const SpellSavePartSchema = z.strictObject({
   conditionsEnd: SpellConditionEndSchema.optional(),
   /** No sucesso, Desvantagem na próxima jogada de ataque do alvo até o início do próximo turno de quem conjura (Ray of Enfeeblement; nota 0142). */
   onSuccessNextAttack: z.literal('disadvantage').optional(),
+  /** O alvo que falhou repete a salvaguarda (nota 0144). */
+  repeat: SpellRepeatSchema.optional(),
 });
 
 /** Dano sem rolagem de ataque nem salvaguarda (Magic Missile, Divine Smite). */
