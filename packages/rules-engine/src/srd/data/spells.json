@@ -2254,11 +2254,76 @@
             "type": "necrotic"
           }
         ],
+        "count": {
+          "base": 1
+        },
         "ability": "con",
         "onSuccess": "none",
         "onFailConditions": [
           "poisoned"
-        ]
+        ],
+        "options": [
+          {
+            "label": "Força",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.str"
+              }
+            ]
+          },
+          {
+            "label": "Destreza",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.dex"
+              }
+            ]
+          },
+          {
+            "label": "Constituição",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.con"
+              }
+            ]
+          },
+          {
+            "label": "Inteligência",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.int"
+              }
+            ]
+          },
+          {
+            "label": "Sabedoria",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.wis"
+              }
+            ]
+          },
+          {
+            "label": "Carisma",
+            "effects": [
+              {
+                "type": "disadvantage",
+                "target": "save.cha"
+              }
+            ]
+          }
+        ],
+        "repeat": {
+          "at": "turn_end",
+          "stage": {
+            "need": 3
+          }
+        }
       }
     ]
   },
@@ -4494,7 +4559,16 @@
         "onFailConditions": [
           "restrained"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end",
+          "stage": {
+            "need": 3,
+            "becomes": [
+              "petrified"
+            ]
+          }
+        }
       }
     ]
   },
@@ -8238,7 +8312,17 @@
         "onSuccess": "none",
         "onFailConditions": [
           "restrained"
-        ]
+        ],
+        "repeat": {
+          "at": "turn_end",
+          "ability": "con",
+          "stage": {
+            "need": 3,
+            "becomes": [
+              "petrified"
+            ]
+          }
+        }
       },
       {
         "kind": "save",
@@ -8247,7 +8331,8 @@
         "onSuccess": "none",
         "onFailConditions": [
           "blinded"
-        ]
+        ],
+        "conditionsEnd": "caster_turn_start"
       }
     ],
     "area": {
@@ -9703,6 +9788,28 @@
       "wizard"
     ],
     "description": "Each creature of your choice in a 5-foot-radius Sphere centered on a point within range must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save. If the target fails the second save, the target has the Unconscious condition for the duration. The spell ends on a target if it takes damage or someone within 5 feet of it takes an action to shake it out of the spell's effect.\nCreatures that don't sleep, such as elves, or that have Immunity to the Exhaustion condition automatically succeed on saves against this spell.",
+    "resolution": [
+      {
+        "kind": "save",
+        "ability": "wis",
+        "onSuccess": "none",
+        "onFailConditions": [
+          "incapacitated"
+        ],
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end",
+          "stage": {
+            "need": 1,
+            "becomes": [
+              "unconscious"
+            ],
+            "endsOnDamage": true
+          }
+        },
+        "autoSuccessIfImmune": "exhaustion"
+      }
+    ],
     "area": {
       "shape": "sphere",
       "radius": 5

@@ -21,8 +21,10 @@ describe('conditions imposed by monster actions (note 0065)', () => {
     expect(imposes('wyvern', 'sting')).toEqual([{ conditions: ['poisoned'], end: 'actor_turn_start' }]);
     expect(imposes('cloud_giant', 'thundercloud')).toEqual([{ conditions: ['incapacitated'], end: 'target_turn_end' }]);
     expect(imposes('storm_giant', 'thunderbolt')).toEqual([{ conditions: ['blinded', 'deafened'], end: 'actor_turn_start' }]);
-    // A segunda falha fica com o mestre.
-    expect(imposes('young_brass_dragon', 'sleep_breath')).toEqual([{ conditions: ['incapacitated'], end: 'target_turn_end' }]);
+    // A segunda falha (nota 0145): a repetida no fim do próximo turno do alvo troca a condição.
+    expect(imposes('young_brass_dragon', 'sleep_breath')).toEqual([{ conditions: ['incapacitated'], repeatSave: true, stage: { need: 1, becomes: ['unconscious'], endsOnDamage: true } }]);
+    expect(imposes('basilisk', 'petrifying_gaze')).toEqual([{ conditions: ['restrained'], repeatSave: true, stage: { need: 1, becomes: ['petrified'] } }]);
+    expect(imposes('adult_silver_dragon', 'paralyzing_breath')).toEqual([{ conditions: ['incapacitated'], repeatSave: true, stage: { need: 1, becomes: ['paralyzed'], then: 'repeat' } }]);
   });
 
   it('conditions that last while another does', () => {

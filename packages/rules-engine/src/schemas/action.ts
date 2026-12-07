@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSchema, FeetSchema, IdSchema, RestSchema, SizeSchema, SpeedSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageSchema, DamageTypeSchema, DiceSchema, FeetSchema, IdSchema, RepeatStageSchema, RestSchema, SizeSchema, SpeedSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema, OnDamageEffectSchema } from './effect';
 import { SummonSchema } from './summon';
@@ -48,8 +48,10 @@ export const ImposedConditionsSchema = z.strictObject({
   escapeDc: z.int().min(1).optional(),
   end: z.enum(['actor_turn_start', 'actor_turn_end', 'target_turn_start', 'target_turn_end']).optional(),
   while: z.array(ConditionSchema.exclude(['exhaustion'])).min(1).optional(),
-  /** O alvo repete a salvaguarda no fim de cada turno dele (lembrete). */
+  /** O alvo repete a salvaguarda no fim de cada turno dele (o Host rola; nota 0144). */
   repeatSave: z.literal(true).optional(),
+  /** As etapas da repetida (nota 0145): a segunda falha do Basilisk e dos sopros. */
+  stage: RepeatStageSchema.optional(),
 });
 export type ImposedConditions = z.infer<typeof ImposedConditionsSchema>;
 

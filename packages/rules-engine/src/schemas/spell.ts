@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, SpellSchoolSchema, TextSchema } from './common';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, DiceSchema, IdSchema, RepeatStageSchema, SpellSchoolSchema, TextSchema } from './common';
 import { AreaSchema } from './area';
 import { EffectSchema } from './effect';
 import { ShapeSchema } from './form';
@@ -77,6 +77,10 @@ export const SpellRepeatSchema = z
     onDamage: z.enum(['normal', 'advantage']).optional(),
     damage: z.union([z.literal('same'), z.array(SpellDamageSchema).min(1)]).optional(),
     whileCondition: ConditionSchema.exclude(['exhaustion']).optional(),
+    /** Outro atributo que o da salvaguarda da parte (o raio Indigo do Prismatic Spray repete com Constituição). */
+    ability: AbilitySchema.optional(),
+    /** As etapas (nota 0145): Flesh to Stone, Contagion, Sleep. */
+    stage: RepeatStageSchema.optional(),
   })
   .refine((r) => r.at !== undefined || r.onDamage !== undefined, { message: 'repeat: at ou onDamage' });
 
@@ -98,6 +102,8 @@ export const SpellSavePartSchema = z.strictObject({
   onSuccessNextAttack: z.literal('disadvantage').optional(),
   /** O alvo que falhou repete a salvaguarda (nota 0144). */
   repeat: SpellRepeatSchema.optional(),
+  /** Quem é imune a esta condição passa sozinho (Sleep: a Exaustão; nota 0145). */
+  autoSuccessIfImmune: ConditionSchema.optional(),
 });
 
 /** Dano sem rolagem de ataque nem salvaguarda (Magic Missile, Divine Smite). */

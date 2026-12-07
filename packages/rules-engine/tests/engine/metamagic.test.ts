@@ -56,8 +56,8 @@ describe('checking the options', () => {
     // Empowered e Seeking: depois da rolagem.
     expect(errorOf('fire_bolt', ['seeking'])).toBe('seeking spell: usa-se depois da rolagem, não ao conjurar');
     // Uma magia só de texto: a mesa aplica.
-    const sleep = checkMetamagic(spell('sleep'), { options: ['heightened'] }, ctx());
-    expect(sleep.ok && sleep.notes.some((n) => n.includes('a mesa aplica'))).toBe(true);
+    const wall = checkMetamagic(spell('prismatic_wall'), { options: ['heightened'] }, ctx());
+    expect(wall.ok && wall.notes.some((n) => n.includes('a mesa aplica'))).toBe(true);
   });
 
   it('one option per spell, two with Innate Sorcery and Sorcery Incarnate; the points must be there', () => {

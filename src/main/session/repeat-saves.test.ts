@@ -22,7 +22,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 type Fixture = { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
 
 const priest = compendium.creatures.find((c) => c.id === 'priest') as Creature;
-const EXTRA = ['hold_person', 'hideous_laughter', 'dominate_person', 'phantasmal_killer', 'irresistible_dance'];
+const EXTRA = ['hold_person', 'hideous_laughter', 'dominate_person', 'phantasmal_killer', 'irresistible_dance', 'flesh_to_stone', 'sleep', 'contagion'];
 const cleric: Creature = {
   ...priest,
   id: 'cleric',
@@ -61,14 +61,17 @@ function table() {
   place('Goblin', 'goblin_warrior', 6);
   place('Sacerdote', 'cleric', 4);
   place('Doppelganger', 'doppelganger', 5, 6);
+  place('Basilisco', 'basilisk', 9, 9);
+  place('Dragão', 'young_silver_dragon', 12, 12);
+  place('Zumbi', 'zombie', 7, 5);
   const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
   const character = (): SessionCharacter => session.state.characters[elara] as SessionCharacter;
   const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
   /** O Sacerdote conjura e usa a parte 0 nos alvos; a falha com 1 no d20. */
-  const cast = (spellId: string, target: string) => {
+  const cast = (spellId: string, target: string, option?: number) => {
     session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId: token('Sacerdote'), spellId } });
     queue.push(1);
-    return session.handle(GM.playerId, { kind: 'spell.effect', data: { entryId: last('spell_cast')?.id ?? '', part: 0, targetTokenIds: [token(target)] } });
+    return session.handle(GM.playerId, { kind: 'spell.effect', data: { entryId: last('spell_cast')?.id ?? '', part: 0, targetTokenIds: [token(target)], ...(option !== undefined ? { option } : {}) } });
   };
   /** Combate só com o token: cada `combat.next` é o fim do turno dele. */
   const fight = (name: string) => {
@@ -169,5 +172,113 @@ describe('HostSession: repeated saves on damage and by the button (note 0144)', 
     t.queue.push(20);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'save.repeat', data: { target: { characterId: t.elara }, repeatId: repeat?.id ?? '' } }))).toBe(true);
     expect(t.elaraConditions()).toEqual([]);
+  });
+});
+
+describe('HostSession: saves in stages (note 0145)', () => {
+  const goblinConditions = (t: ReturnType<typeof table>) => t.monster('Goblin')?.conditions.active.map((c) => c.condition) ?? [];
+
+  it('Flesh to Stone: three failures turn the Restrained into Petrified, for the duration', () => {
+    const t = table();
+    t.cast('flesh_to_stone', 'Goblin');
+    expect(goblinConditions(t)).toEqual(['restrained']);
+    expect(t.monster('Goblin')?.conditions.repeats).toMatchObject([{ ability: 'con', stage: { need: 3, successes: 0, failures: 0, becomes: ['petrified'] } }]);
+    t.fight('Goblin');
+    t.next(1);
+    t.next(20);
+    expect(t.last('save_roll')?.label).toContain('1 falha');
+    expect(t.monster('Goblin')?.conditions.repeats).toMatchObject([{ stage: { successes: 1, failures: 1 } }]);
+    t.next(1);
+    expect(goblinConditions(t)).toEqual(['restrained']);
+    t.next(1);
+    expect(goblinConditions(t)).toEqual(['petrified']);
+    expect(t.monster('Goblin')?.conditions.repeats).toEqual([]);
+    expect(t.valid()).toBe(true);
+    // Petrificado pela magia: cai com a Concentração.
+    t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
+    expect(goblinConditions(t)).toEqual([]);
+  });
+
+  it('Flesh to Stone: three successes end the spell on the target', () => {
+    const t = table();
+    t.cast('flesh_to_stone', 'Goblin');
+    t.fight('Goblin');
+    t.next(20);
+    t.next(20);
+    expect(goblinConditions(t)).toEqual(['restrained']);
+    t.next(20);
+    expect(goblinConditions(t)).toEqual([]);
+    expect(t.monster('Goblin')?.conditions.repeats).toEqual([]);
+  });
+
+  it('Sleep: the second failure is Unconscious, which ends on damage; immune to Exhaustion passes', () => {
+    const t = table();
+    t.cast('sleep', 'Goblin');
+    expect(goblinConditions(t)).toEqual(['incapacitated']);
+    t.fight('Goblin');
+    t.next(1);
+    expect(goblinConditions(t)).toEqual(['unconscious']);
+    t.queue.push(19, 19, 3);
+    t.session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: t.token('Sacerdote'), actionId: 'mace' }, targetTokenId: t.token('Goblin'), visibility: 'public' } });
+    const proposal = Object.values(t.session.state.proposals).find((p) => p.targetTokenId === t.token('Goblin'));
+    t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal?.id ?? '' } });
+    expect(goblinConditions(t)).toEqual([]);
+    // O Zumbi é imune à Exaustão: passa sozinho.
+    t.cast('sleep', 'Zumbi');
+    expect(t.last('save_roll')?.results[0]).toMatchObject({ success: true });
+    expect(t.last('save_roll')?.results[0]?.notes[0]).toContain('Exaustão');
+    expect(t.monster('Zumbi')?.conditions.active).toEqual([]);
+  });
+
+  it('Contagion: the chosen ability and three successes; three failures keep the Poisoned', () => {
+    const t = table();
+    expect(applied(t.cast('contagion', 'Goblin', 4))).toBe(true);
+    expect(goblinConditions(t)).toEqual(['poisoned']);
+    expect(t.monster('Goblin')?.spellEffects[0]?.effects).toEqual([{ type: 'disadvantage', target: 'save.wis' }]);
+    t.fight('Goblin');
+    t.next(20);
+    t.next(20);
+    t.next(20);
+    expect(goblinConditions(t)).toEqual([]);
+    expect(t.monster('Goblin')?.spellEffects).toEqual([]);
+    const u = table();
+    u.cast('contagion', 'Goblin', 0);
+    u.fight('Goblin');
+    u.next(1);
+    u.next(1);
+    u.next(1);
+    expect(u.monster('Goblin')?.conditions.active.map((c) => c.condition)).toEqual(['poisoned']);
+    expect(u.monster('Goblin')?.conditions.repeats).toEqual([]);
+  });
+
+  it('the Basilisk gaze: the second failure is Petrified; a success ends the Restrained', () => {
+    const t = table();
+    const gaze = () => {
+      t.queue.push(1);
+      t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: t.token('Basilisco'), actionId: 'petrifying_gaze' }, targetTokenIds: [t.token('Elara')], visibility: 'public' } });
+    };
+    gaze();
+    expect(t.elaraConditions()).toEqual(['restrained']);
+    t.fight('Elara');
+    t.next(1);
+    expect(t.elaraConditions()).toEqual(['petrified']);
+    expect(t.character().conditions.repeats).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('the silver dragon breath: Paralyzed on the second failure, then the plain repeated save', () => {
+    const t = table();
+    t.queue.push(1);
+    t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: t.token('Dragão'), actionId: 'paralyzing_breath' }, targetTokenIds: [t.token('Goblin')], visibility: 'public' } });
+    expect(goblinConditions(t)).toEqual(['incapacitated']);
+    t.fight('Goblin');
+    t.next(1);
+    expect(goblinConditions(t)).toEqual(['paralyzed']);
+    expect(t.monster('Goblin')?.conditions.repeats).toHaveLength(1);
+    expect(t.monster('Goblin')?.conditions.repeats?.[0]?.stage).toBeUndefined();
+    t.next(1);
+    expect(goblinConditions(t)).toEqual(['paralyzed']);
+    t.next(20);
+    expect(goblinConditions(t)).toEqual([]);
   });
 });

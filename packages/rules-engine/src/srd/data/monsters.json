@@ -1980,7 +1980,14 @@
           {
             "conditions": [
               "restrained"
-            ]
+            ],
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "petrified"
+              ]
+            }
           }
         ],
         "area": {
@@ -4526,8 +4533,7 @@
         "damage": [],
         "onSuccess": "none",
         "onFailConditions": [
-          "incapacitated",
-          "unconscious"
+          "incapacitated"
         ],
         "area": {
           "shape": "cone",
@@ -4538,7 +4544,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "unconscious"
+              ],
+              "endsOnDamage": true
+            }
           }
         ]
       }
@@ -4685,8 +4698,7 @@
         "damage": [],
         "onSuccess": "none",
         "onFailConditions": [
-          "incapacitated",
-          "unconscious"
+          "incapacitated"
         ],
         "area": {
           "shape": "cone",
@@ -4697,7 +4709,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "unconscious"
+              ],
+              "endsOnDamage": true
+            }
           }
         ]
       }
@@ -4867,8 +4886,7 @@
         "damage": [],
         "onSuccess": "none",
         "onFailConditions": [
-          "incapacitated",
-          "unconscious"
+          "incapacitated"
         ],
         "area": {
           "shape": "cone",
@@ -4879,7 +4897,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "unconscious"
+              ],
+              "endsOnDamage": true
+            }
           }
         ]
       },
@@ -5158,8 +5183,7 @@
         "damage": [],
         "onSuccess": "none",
         "onFailConditions": [
-          "incapacitated",
-          "unconscious"
+          "incapacitated"
         ],
         "area": {
           "shape": "cone",
@@ -5170,7 +5194,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "unconscious"
+              ],
+              "endsOnDamage": true
+            }
           }
         ]
       },
@@ -15032,7 +15063,14 @@
           {
             "conditions": [
               "restrained"
-            ]
+            ],
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "petrified"
+              ]
+            }
           }
         ],
         "area": {
@@ -21116,7 +21154,14 @@
           {
             "conditions": [
               "restrained"
-            ]
+            ],
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "petrified"
+              ]
+            }
           }
         ],
         "area": {
@@ -28254,7 +28299,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "paralyzed"
+              ],
+              "then": "repeat"
+            }
           }
         ],
         "area": {
@@ -28410,7 +28462,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "paralyzed"
+              ],
+              "then": "repeat"
+            }
           }
         ],
         "area": {
@@ -28588,7 +28647,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "paralyzed"
+              ],
+              "then": "repeat"
+            }
           }
         ],
         "area": {
@@ -28882,7 +28948,14 @@
             "conditions": [
               "incapacitated"
             ],
-            "end": "target_turn_end"
+            "repeatSave": true,
+            "stage": {
+              "need": 1,
+              "becomes": [
+                "paralyzed"
+              ],
+              "then": "repeat"
+            }
           }
         ],
         "area": {

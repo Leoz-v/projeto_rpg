@@ -147,11 +147,12 @@ describe('HostSession: monster auras (note 0100)', () => {
     expect(attack(far)?.mode).toBe('normal');
   });
 
-  it('Paralyzing Breath: a save in a Cone; the first failure is Incapacitated until the end of the target next turn', () => {
+  it('Paralyzing Breath: a save in a Cone; the first failure is Incapacitated until the save repeated at the end of the target next turn (note 0145)', () => {
     const t = table(1);
     const dragon = t.place('Dragão', 'young_silver_dragon', 5, 10, 'large');
     t.fight(dragon, t.hero);
     t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: dragon, actionId: 'paralyzing_breath' }, targetTokenIds: [t.hero], visibility: 'public' } });
-    expect(t.active(t.hero)).toMatchObject([{ condition: 'incapacitated', until: { at: 'turn_end', tokenId: t.hero } }]);
+    expect(t.active(t.hero)).toMatchObject([{ condition: 'incapacitated' }]);
+    expect(t.active(t.hero)[0]?.until).toBeUndefined();
   });
 });
