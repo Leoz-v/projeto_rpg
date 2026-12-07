@@ -125,7 +125,6 @@ SPELL_REASONS = {
 }
 # Magias com dano, cura ou condição no texto que ficam sem resolução estruturada, com o motivo.
 SPELL_REASON_OVERRIDE = {
-    "true_strike": "Um ataque de arma com o atributo de conjuração e dano extra Radiante: o jogador ataca com a arma e o mestre ajusta.",
     "eyebite": "Três efeitos à escolha e um alvo novo a cada turno: o mestre conduz.",
     "power_word_stun": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere.",
     "sleep": "Duas salvaguardas em sequência (Incapacitado até o fim do turno do alvo, depois Inconsciente): o mestre conduz.",
@@ -141,7 +140,6 @@ SPELL_REASON_OVERRIDE = {
 }
 # Partes pendentes de magias que já têm resolução estruturada.
 SPELL_PARTIAL = {
-    "spell:enlarge_reduce#size_and_damage": ("gm", "O tamanho do token e o -1d4 no dano do Reduzir: o mestre ajusta. O +1d4 só entra na ficha de personagens."),
     "spell:bestow_curse#spell_damage_and_slots": ("gm", "Dano extra nas magias sem ataque, e a duração sem Concentração com espaço de 5º círculo ou mais: o mestre acompanha."),
     "spell:hex#duration": ("gm", "A Concentração dura mais em círculos maiores: a mesa controla o tempo."),
     "spell:greater_restoration#ability_scores": ("gm", "Desfazer a redução de um valor de atributo: o Host não guarda essas reduções (o mestre ajusta)."),

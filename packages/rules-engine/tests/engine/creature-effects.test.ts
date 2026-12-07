@@ -67,7 +67,9 @@ describe('spell effects on a creature', () => {
   });
 
   it('conditional and unknown effects are left to the GM', () => {
-    expect(hasUnsupportedCreatureEffect([{ type: 'extra_damage', dice: '1d4' }])).toBe(true);
+    expect(hasUnsupportedCreatureEffect([{ type: 'extra_damage', dice: '2d6', scope: 'weapon' }])).toBe(true);
+    // Enlarge/Reduce (nota 0143): o dano extra nas ações de ataque e o tamanho do token.
+    expect(hasUnsupportedCreatureEffect([{ type: 'extra_damage', dice: '1d4' }, { type: 'size_change', steps: 1 }])).toBe(false);
     const conditional: Effect = { type: 'advantage', target: 'save.all', when: { against: { condition: 'poisoned' } } };
     expect(hasUnsupportedCreatureEffect([conditional])).toBe(true);
     expect(creatureD20({ label: 'Salvaguarda', modifier: 0 }, NONE, { kind: 'save', ability: 'con' }, {}, [named('P', conditional)]).input.mode).toBe('normal');

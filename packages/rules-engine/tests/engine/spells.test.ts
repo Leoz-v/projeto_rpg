@@ -197,6 +197,30 @@ describe('resolveSpellParts', () => {
   });
 });
 
+describe('True Strike (note 0143)', () => {
+  it('attacks with the weapon, Radiant as the other type and the extra Radiant by character level', () => {
+    const at = (characterLevel: number) => resolveSpellParts(spell('true_strike'), { characterLevel, modifier: 3 });
+    expect(at(1)).toEqual([{ kind: 'weapon_attack', damageType: 'radiant' }]);
+    expect(at(5)).toEqual([{ kind: 'weapon_attack', damageType: 'radiant', extra: '1d6' }]);
+    expect(at(11)[0]).toMatchObject({ extra: '2d6' });
+    expect(at(17)[0]).toMatchObject({ extra: '3d6' });
+  });
+});
+
+describe('Enlarge/Reduce (note 0143)', () => {
+  it('changes the size and the weapon damage', () => {
+    const [willing] = resolveSpellParts(spell('enlarge_reduce'), { characterLevel: 3, modifier: 3 });
+    if (willing?.kind !== 'buff') throw new Error('buff');
+    expect(willing.options[0]?.effects).toEqual(expect.arrayContaining([{ type: 'size_change', steps: 1 }, { type: 'extra_damage', dice: '1d4' }]));
+    expect(willing.options[1]?.effects).toEqual(
+      expect.arrayContaining([
+        { type: 'size_change', steps: -1 },
+        { type: 'damage_penalty', dice: '1d4', weapon: true, minimum: 1 },
+      ]),
+    );
+  });
+});
+
 describe('spellDamageWith', () => {
   it('keeps fixed types and requires a choice from the list', () => {
     const orb = damageOf(resolveSpellParts(spell('chromatic_orb'), { characterLevel: 1, modifier: 3 })[0]);
@@ -210,8 +234,8 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive and cure spells (174 of 339)', () => {
-    expect(structured).toHaveLength(174);
+  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (175 of 339)', () => {
+    expect(structured).toHaveLength(175);
   });
 
   it('reacts and defends (note 0141)', () => {

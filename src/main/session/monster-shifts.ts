@@ -2,6 +2,7 @@ import { shapeShiftOf } from 'rules-engine';
 import type { ShapeShift } from 'rules-engine/schemas';
 import { type IntentData, type PatchOp, type Role, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
+import { baseSizeOps, naturalSize } from './size-change';
 import { tokenBlock } from './token-block';
 
 /**
@@ -40,11 +41,11 @@ export function shiftMonster(ctx: SessionContext, playerId: string, role: Role, 
 
 /** Guarda a forma (ou volta à verdadeira), muda o tamanho do token e publica a entrada. */
 function applyShift(ctx: SessionContext, playerId: string, token: Token, shift: ShapeShift, form: ShiftForm | undefined, notes: string[]): PatchOp[] {
-  const trueSize = token.shift?.size ?? token.size;
+  // Sem o Enlarge/Reduce, que entra por cima da forma (nota 0143).
+  const trueSize = token.shift?.size ?? naturalSize(token);
   const size = form?.size ?? trueSize;
   const leaving = token.shift ? shift.forms.find((f) => f.id === token.shift?.formId) : undefined;
-  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'shift'), value: form ? { formId: form.id, size: trueSize } : null }];
-  if (size !== token.size) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'size'), value: size });
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'shift'), value: form ? { formId: form.id, size: trueSize } : null }, ...baseSizeOps(token, size)];
   ops.push(
     ctx.appendChat({
       kind: 'form_changed',

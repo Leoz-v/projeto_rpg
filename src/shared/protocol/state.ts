@@ -194,6 +194,8 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     endConditions: SpellEffectConditionsSchema,
     endAfflictions: z.literal(true).optional(),
   }),
+  /** Ataque com a arma de quem conjura (True Strike; nota 0143): `weaponId` e o tipo escolhido no `spell.effect`. */
+  z.strictObject({ label: LabelSchema.optional(), kind: z.literal('weapon_attack'), count: SpellEffectCountSchema.optional(), damageType: DamageTypeSchema, extra: DiceSchema.optional() }),
 ]);
 export type SpellEffectPart = z.infer<typeof SpellEffectPartSchema>;
 /** Parte de magia usada por uma entrada (`spell.effect`): o `spell_cast` e o índice da parte. */
@@ -1260,6 +1262,8 @@ export const SessionAdjustmentSchema = z.strictObject({
   feature: z.strictObject({ id: IdSchema, endsOn: z.array(z.enum(['incapacitated', 'unconscious', 'heavy_armor'])).max(3), noSpells: z.literal(true).optional() }).optional(),
   /** Termina no início ou no fim de um turno (Shield). */
   until: TurnExpirySchema.optional(),
+  /** Vale só no próximo ataque com a arma `weapon`, acerte ou erre (True Strike; nota 0143). */
+  oneAttack: z.literal(true).optional(),
 });
 export type SessionAdjustment = z.infer<typeof SessionAdjustmentSchema>;
 
@@ -1397,6 +1401,8 @@ export const TokenSchema = z.strictObject({
   mounted: z.strictObject({ tokenId: UuidSchema, controlled: z.boolean() }).nullable().default(null),
   /** Debaixo d'água (nota 0136): os ataques com arma e a Resistência a fogo. */
   underwater: z.boolean().default(false),
+  /** O tamanho mudado por efeito (Enlarge/Reduce; nota 0143): o de antes e o posto, ou `null`. */
+  resized: z.strictObject({ from: SizeSchema, to: SizeSchema }).nullable().default(null),
 });
 export type Token = z.infer<typeof TokenSchema>;
 
@@ -1541,6 +1547,8 @@ export const PendingAttackSchema = z.strictObject({
   use: AttackUseSchema.optional(),
   damageType: DamageTypeSchema.optional(),
   mastery: WeaponMasterySchema.optional(),
+  /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte do `spell_cast`. */
+  spellOf: SpellOfSchema.optional(),
   /** O d20 rolado e o que as regras do d20 fizeram; o modo, para rolar de novo (nota 0087). */
   roll: z.strictObject({
     mode: z.enum(['normal', 'advantage', 'disadvantage']),

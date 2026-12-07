@@ -221,7 +221,7 @@ export function describeEffect(effect: Effect): string {
     case 'target_damage':
       return `+${effect.dice} ${DAMAGE_LABEL[effect.damageType].toLowerCase()} nos ataques de quem conjurou${effect.within !== undefined ? ` (alvos a até ${effect.within} ft)` : ''}${when}`;
     case 'attack_ability':
-      return `Ataca com ${ABILITY_LABEL[effect.ability].long}${when}`;
+      return `Ataca com ${ABILITY_LABEL[effect.ability].long}${effect.replaces ? ' no lugar do atributo da arma' : ''}${when}`;
     case 'base_override':
       return `Arma alterada${effect.damageDice ? `: dano ${effect.damageDice}` : ''}${effect.damageType ? ` ${DAMAGE_LABEL[effect.damageType].toLowerCase()}` : ''}${when}`;
     case 'minimum_ac':
@@ -251,7 +251,9 @@ export function describeEffect(effect: Effect): string {
     case 'hit_retaliation':
       return `Quem acerta corpo a corpo${effect.from ? ' (certos tipos)' : ''} salva (${ABILITY_LABEL[effect.ability].short}${effect.dc !== undefined ? ` CD ${effect.dc}` : ''}) ou fica ${effect.conditions.map((c) => CONDITION_LABEL[c]).join(', ')}${when}`;
     case 'damage_penalty':
-      return `−${effect.dice} no dano dos ataques${when}`;
+      return `−${effect.dice} no dano dos ataques${effect.weapon ? ' com arma e desarmados' : ''}${effect.minimum !== undefined ? ` (mínimo ${effect.minimum})` : ''}${when}`;
+    case 'size_change':
+      return `Tamanho ${effect.steps > 0 ? 'uma categoria maior' : 'uma categoria menor'}${when}`;
     default:
       return `${humanizeId(effect.type)}: ${JSON.stringify(effect)}`;
   }

@@ -1,6 +1,6 @@
 import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
-import { damagePenaltyOf, hitRetaliation, retaliationNotes, withDamagePenalty } from './spell-modifiers';
+import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { drainOnDamage } from './restoration';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
@@ -414,14 +414,16 @@ export function makeAttack(
   cleaveOf?: string,
   /** O ataque que esperou a inspiração (nota 0079): o d20 já rolado, com as notas da rolagem. */
   resume?: { roll: D20RollResult; notes: string[]; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
+  /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte da magia, na entrada. */
+  spellOf?: { entryId: string; part: number },
 ): PatchOp[] {
-  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume);
+  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf);
   const target = ctx.token(data.targetTokenId);
   const attacker = 'tokenId' in data.attacker ? ctx.current.tokens[data.attacker.tokenId] : characterTokenOn(ctx, data.attacker.characterId, target.mapId);
   // Sanctuary (nota 0141): quem ataca a criatura protegida faz a salvaguarda; quem está protegido e ataca perde a proteção.
   const sanctuary = sanctuaryCheck(ctx, playerId, attacker, target, data.visibility);
   if (!sanctuary.passed) return sanctuary.ops;
-  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf)]);
+  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf, undefined, spellOf)]);
 }
 
 /** O token do personagem no mapa, se houver. */
@@ -435,6 +437,7 @@ function rollAttack(
   data: IntentData<'attack.make'>,
   cleaveOf?: string,
   resume?: { roll: D20RollResult; notes: string[]; hit?: boolean },
+  spellOf?: { entryId: string; part: number },
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
@@ -471,6 +474,8 @@ function rollAttack(
   let weaponUnderwater: { kind: 'melee' | 'ranged'; damageType?: DamageType | undefined; normalRange?: number | undefined } | undefined;
   /** Os ataques do turno do personagem (nota 0104). */
   let counted: ReturnType<typeof countAttack> = { notes: [], reminders: [] };
+  /** Lembretes do dano extra que o Host não aplica no monstro (nota 0143). */
+  const extraNotes: string[] = [];
 
   if ('characterId' in data.attacker) {
     const { character, sheet } = ctx.sheetOf(playerId, role, data.attacker.characterId);
@@ -565,7 +570,10 @@ function rollAttack(
     weaponUnderwater = { kind, damageType: action.damage[0]?.type, normalRange: action.range };
     attackerName = token.name;
     label = action.name;
-    rollDamage = (critical) => ({ groups: rollActionDamage(action.damage, critical, ctx.deps.rng), bonus: 0 });
+    // O dano extra dos efeitos de magia nas ações de ataque (Enlarge; nota 0143).
+    const bonusDamage = monsterExtraDamage(ctx, token, action.damage[0]?.type);
+    extraNotes.push(...bonusDamage.reminders);
+    rollDamage = (critical) => ({ groups: [...rollActionDamage(action.damage, critical, ctx.deps.rng), ...rollTargetDamage(ctx, bonusDamage.damage, critical)], bonus: 0 });
   }
   // A defesa contra o alcance do ataque, que é com arma (ou a ação do monstro; nota 0116).
   const targetDefenses = withDefenseAgainst(ctx, target, targetOf(ctx, target), incoming?.range, true);
@@ -596,10 +604,10 @@ function rollAttack(
     const groups = [...rolled.groups, ...rollTargetDamage(ctx, [...extra.damage, ...riderDamage], critical)];
     return { ...rolled, groups: hit && 'characterId' in data.attacker ? [...groups, ...natural20Groups(ctx, data.attacker.characterId, natural, groups)] : groups };
   };
-  // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou.
+  // Ray of Enfeeblement (nota 0142): −1d8 no dano dos ataques de quem falhou; Reduce (nota 0143): −1d4, mínimo 1.
   const penaltyNotes: string[] = [];
-  rollDamage = withDamagePenalty(ctx, damagePenaltyOf(ctx, attackerToken), rollDamage, penaltyNotes);
-  around.reminders.push(...extra.reminders);
+  rollDamage = withDamagePenalty(ctx, damagePenaltyOf(ctx, attackerToken, { weapon: true }), rollDamage, penaltyNotes);
+  around.reminders.push(...extra.reminders, ...extraNotes);
   const against = advantageAgainst?.(target);
   if (against) {
     around.advantage.push(...against.advantage);
@@ -637,6 +645,7 @@ function rollAttack(
         ...(data.use !== undefined ? { use: data.use } : {}),
         ...(data.damageType !== undefined ? { damageType: data.damageType } : {}),
         ...(data.mastery !== undefined ? { mastery: data.mastery } : {}),
+        ...(spellOf ? { spellOf } : {}),
         roll: { mode: d20.input.mode, dice: rolled.dice, natural: rolled.natural, die: rolled.die, total: rolled.total, notes: d20StepNotes(rolled.steps).slice(0, 50) },
       }),
     ];
@@ -753,6 +762,7 @@ function rollAttack(
       ? { mastery: { property: mastery.property, ...(mastery.action ? { action: mastery.action } : {}), notes: mastery.notes } }
       : {}),
     ...(cleaveOf !== undefined ? { masteryOf: cleaveOf } : {}),
+    ...(spellOf ? { spellOf } : {}),
   };
   const usedNow = riders
     ? [...onHitRiders.applied.flatMap((a) => (a.rider.oncePerTurn && riders.mark ? [riders.mark(a.rider.id)] : [])), ...(savage?.oncePerTurn && riders.mark ? [riders.mark(DAMAGE_TWICE)] : [])]
@@ -768,7 +778,8 @@ function rollAttack(
   const riderCosts = onHitRiders.applied.flatMap((a) => riders?.costs.get(a.rider.id) ?? []);
   // As opções do dano extra agem no alvo depois do dano (Cunning Strike; nota 0085).
   // O veneno da arma é entregue uma vez (nota 0127): o ajuste que o dá sai no acerto.
-  const delivered = inspirable && result.hit ? deliveredRiders(inspirable, onHitRiders.applied.filter((a) => a.rider.consumed === true).map((a) => a.rider.id)) : [];
+  // O ajuste de um ataque sai com ele, acerte ou erre (True Strike; nota 0143).
+  const delivered = inspirable ? spentAdjustments(inspirable, result.hit ? onHitRiders.applied.filter((a) => a.rider.consumed === true).map((a) => a.rider.id) : []) : [];
   const done = [ctx.appendChat(entry), ...ops, ...contact.ops, ...combatOps, ...imposed.ops, ...useOps, ...riderCosts, ...delivered, ...(mirror?.ops ?? [])];
   // As opções do dano extra agem no alvo depois do dano, uma depois da outra (Cunning Strike; nota 0085).
   // A maldição do acerto do monstro (Rotting Fist, Cursed Touch, Restless Touch; nota 0137), depois do resto.
@@ -1190,11 +1201,12 @@ export function rollSaves(
   return { ops: [ctx.appendChat(entry), ...ops, ...combatOps], failed, succeeded, entryId, consumed };
 }
 
-/** Tira da arma os ajustes cujos danos extras foram entregues (o veneno; nota 0127). */
-function deliveredRiders(holder: { character: SessionCharacter; instanceId: string }, riderIds: readonly string[]): PatchOp[] {
-  if (riderIds.length === 0) return [];
+/** Tira da arma os ajustes gastos: os danos extras entregues (o veneno; nota 0127) e os de um ataque (True Strike; nota 0143). */
+function spentAdjustments(holder: { character: SessionCharacter; instanceId: string }, riderIds: readonly string[]): PatchOp[] {
   const { character, instanceId } = holder;
-  const kept = character.adjustments.filter((a) => !(a.weapon === instanceId && a.effects.some((e) => e.type === 'attack_rider' && e.consumed === true && riderIds.includes(e.id))));
+  const kept = character.adjustments.filter(
+    (a) => !(a.weapon === instanceId && (a.oneAttack === true || a.effects.some((e) => e.type === 'attack_rider' && e.consumed === true && riderIds.includes(e.id)))),
+  );
   return kept.length === character.adjustments.length ? [] : [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments'), value: kept }];
 }
 

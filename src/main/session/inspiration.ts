@@ -256,6 +256,7 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
     },
     pending.cleaveOf,
     { roll, notes, ...(forcedHit ? { hit: true } : {}) },
+    pending.spellOf,
   );
   return [...attack, ...ops];
 }

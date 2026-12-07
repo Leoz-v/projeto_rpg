@@ -113,7 +113,9 @@ export type ResolvedSpellPart =
   | (Omit<PartOf<'condition'>, 'count'> & { count?: number | undefined })
   | (Omit<PartOf<'revive'>, 'count'> & { count?: number | undefined })
   | (Omit<PartOf<'cure'>, 'count'> & { count?: number | undefined })
-  | (Omit<PartOf<'buff'>, 'count' | 'upcast' | 'variants' | 'options'> & { options: ResolvedSpellOption[]; count?: number | undefined });
+  | (Omit<PartOf<'buff'>, 'count' | 'upcast' | 'variants' | 'options'> & { options: ResolvedSpellOption[]; count?: number | undefined })
+  /** O True Strike (nota 0143): `extra`, o dano extra do tipo `damageType` no nível de quem conjura. */
+  | (Omit<PartOf<'weapon_attack'>, 'extra' | 'count'> & { extra?: string | undefined; count?: number | undefined });
 
 export function resolveSpellParts(spell: Spell, options: SpellCastOptions): ResolvedSpellPart[] {
   const above = spell.level === 0 ? 0 : Math.max(0, (options.slotLevel ?? spell.level) - spell.level);
@@ -153,6 +155,11 @@ export function resolveSpellParts(spell: Spell, options: SpellCastOptions): Reso
       case 'revive': {
         const { count, ...rest } = part;
         return { ...rest, ...(count ? { count: total(count) } : {}) };
+      }
+      case 'weapon_attack': {
+        const { extra, count, ...rest } = part;
+        const dice = extra.findLast((e) => options.characterLevel >= e.level)?.dice;
+        return { ...rest, ...(dice !== undefined ? { extra: dice } : {}), ...(count ? { count: total(count) } : {}) };
       }
       case 'buff': {
         // Aid: +5 PV, e +5 por círculo acima (os `flat_bonus` do mesmo alvo se somam).

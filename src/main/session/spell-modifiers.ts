@@ -1,4 +1,4 @@
-import { type Condition, type ConditionOrigin, conditionWard, CONDITION_NAME, type Effect, retaliationApplies, rollDice } from 'rules-engine';
+import { type Condition, type ConditionOrigin, conditionWard, CONDITION_NAME, type DamageType, damagePenaltyAmount, type Effect, retaliationApplies, rollDice, type TargetDamage } from 'rules-engine';
 import { type PatchOp, sameSpellLink, type SpellLink, type TimedEffect, type Token, toPointer, type Visibility } from '../../shared/protocol';
 import { creatureTypeOf, rollSaves } from './attacks';
 import { untilNextTurn } from './conditions';
@@ -97,32 +97,67 @@ export function hitRetaliation(
   return ops;
 }
 
-/** O −1d8 do Ray of Enfeeblement no dano dos ataques de quem está sob ele: os dados e o nome. */
-export function damagePenaltyOf(ctx: SessionContext, attacker: Token | undefined): { dice: string; name: string }[] {
+/**
+ * O dano extra dos efeitos de magia nas ações de ataque do monstro (Enlarge;
+ * nota 0143): o bloco não separa arma de ataque natural, então vale em todas.
+ * Sem tipo (o da arma) vale o do primeiro dano da ação; com `when`, vira
+ * lembrete.
+ */
+export function monsterExtraDamage(ctx: SessionContext, token: Token, actionType: DamageType | undefined): { damage: TargetDamage[]; reminders: string[] } {
+  const damage: TargetDamage[] = [];
+  const reminders: string[] = [];
+  for (const { name, effect } of spellEffectsOf(ctx, token)) {
+    if (effect.type !== 'extra_damage' || effect.scope !== undefined) continue;
+    const type = effect.damageType ?? actionType;
+    if (effect.when || type === undefined) reminders.push(`${name}: +${effect.dice} no dano em certos ataques (confiram)`.slice(0, 200));
+    else damage.push({ dice: effect.dice, type, source: name.slice(0, 100) });
+  }
+  return { damage, reminders };
+}
+
+/** Uma penalidade no dano: os dados, o nome e o mínimo do dano (Reduce). */
+export interface DamagePenalty {
+  dice: string;
+  name: string;
+  minimum?: number | undefined;
+}
+
+/**
+ * As penalidades no dano dos ataques de quem está sob elas: o −1d8 do Ray of
+ * Enfeeblement (nota 0142) e, nos ataques com arma, desarmados e de monstro
+ * (`weapon`), o −1d4 do Reduce (nota 0143).
+ */
+export function damagePenaltyOf(ctx: SessionContext, attacker: Token | undefined, attack: { weapon: boolean }): DamagePenalty[] {
   if (!attacker) return [];
-  return spellEffectsOf(ctx, attacker).flatMap(({ name, effect }) => (effect.type === 'damage_penalty' ? [{ dice: effect.dice, name }] : []));
+  return spellEffectsOf(ctx, attacker).flatMap(({ name, effect }) =>
+    effect.type === 'damage_penalty' && (effect.weapon !== true || attack.weapon) ? [{ dice: effect.dice, name, ...(effect.minimum !== undefined ? { minimum: effect.minimum } : {}) }] : [],
+  );
 }
 
 /**
  * Tira a penalidade do dano rolado: entra no bônus (o do primeiro grupo, com
- * mínimo 0) e deixa a nota com os dados.
+ * mínimo 0, ou o `minimum` da penalidade no total) e deixa a nota com os dados.
  */
-export function withDamagePenalty<R extends { bonus: number }>(
+export function withDamagePenalty<R extends { bonus: number; groups: readonly { total: number }[] }>(
   ctx: SessionContext,
-  penalties: readonly { dice: string; name: string }[],
+  penalties: readonly DamagePenalty[],
   roll: (critical: boolean, hit: boolean, natural: number) => R,
   notes: string[],
 ): (critical: boolean, hit: boolean, natural: number) => R {
   if (penalties.length === 0) return roll;
   return (critical, hit, natural) => {
     const rolled = roll(critical, hit, natural);
-    let total = 0;
+    let total = rolled.groups.reduce((sum, g) => sum + g.total, rolled.bonus);
+    let taken = 0;
     for (const p of penalties) {
       const value = rollDice(p.dice, ctx.deps.rng).total;
-      total += value;
-      notes.push(`${p.name}: −${String(value)} no dano (${p.dice})`.slice(0, 200));
+      const amount = damagePenaltyAmount(total, value, p.minimum);
+      total -= amount;
+      taken += amount;
+      const rolledNote = amount < value ? `${p.dice}: ${String(value)}, o dano não fica abaixo de ${String(p.minimum)}` : p.dice;
+      notes.push(`${p.name}: −${String(amount)} no dano (${rolledNote})`.slice(0, 200));
     }
-    return { ...rolled, bonus: rolled.bonus - total };
+    return { ...rolled, bonus: rolled.bonus - taken };
   };
 }
 

@@ -1373,10 +1373,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:enlarge_reduce#size_and_damage": {
-      "category": "gm",
-      "reason": "O tamanho do token e o -1d4 no dano do Reduzir: o mestre ajusta. O +1d4 só entra na ficha de personagens."
-    },
     "spell:enthrall": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1796,10 +1792,6 @@
     "spell:true_seeing": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:true_strike": {
-      "category": "gm",
-      "reason": "Um ataque de arma com o atributo de conjuração e dano extra Radiante: o jogador ataca com a arma e o mestre ajusta."
     },
     "spell:unseen_servant": {
       "category": "gm",

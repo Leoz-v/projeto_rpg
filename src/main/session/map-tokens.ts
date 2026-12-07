@@ -268,6 +268,7 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     shift: null,
     mounted: null,
     underwater: false,
+    resized: null,
   };
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('tokens', token.id), value: token }];
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;

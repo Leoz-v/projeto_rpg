@@ -250,6 +250,7 @@ O valor do atributo passa a ser pelo menos `value` (ex.: Manoplas de Força do O
 ```
 
 - Permite usar outro atributo no ataque e no dano das armas que satisfazem o `when` (ex.: Martial Arts do Monge). `scope: "weapon"`: só na arma que carrega o efeito (Shillelagh). O motor usa o maior entre o atributo normal da arma e os permitidos.
+- `replaces: true` (nota 0143): o atributo substitui o normal, mesmo menor (True Strike: "uses your spellcasting ability ... instead of using Strength or Dexterity").
 
 ### 3.14 `damage_reduction`
 
@@ -938,6 +939,12 @@ Aura de um personagem para os aliados (nota 0114): uma Emanação de `radius` ft
 
 `{ "type": "damage_penalty", "dice": "1d8" }`: a criatura tira os dados do dano dos seus ataques (Ray of Enfeeblement: "subtracts 1d8 from all its damage rolls"; nota 0142). O Host rola a cada ataque que causa dano, com nota; o primeiro grupo de dano não fica abaixo de 0. O dano fora das jogadas de ataque fica com o mestre. Só como efeito de magia.
 
+`{ "type": "damage_penalty", "dice": "1d4", "weapon": true, "minimum": 1 }` (nota 0143; Reduce, Potion of Diminution): `weapon`, só nos ataques com arma, desarmados e de monstro (o bloco não separa arma de ataque natural); `minimum`, o total do dano não fica abaixo dele ("can't reduce the damage below 1").
+
+### 3.84 `size_change`
+
+`{ "type": "size_change", "steps": 1 }` (nota 0143; Enlarge/Reduce, Potion of Growth, Potion of Diminution): o tamanho da criatura muda `steps` categorias (1 ou −1). O Host muda o token no mapa, preso entre Tiny e Gargantuan, e o devolve quando o efeito sai; os efeitos somados ficam presos em uma categoria (Enlarge e Reduce se anulam). As formas põem o tamanho de base e o efeito entra por cima. A ficha não muda de tamanho: o espaço é do token.
+
 ### A forma ativa (nota 0121)
 
 Com uma forma ativa (Wild Shape, Shapechange), a ficha usa o bloco da criatura por cima do cálculo:
@@ -955,7 +962,7 @@ Um ajuste com `weapon` (o `instanceId` do inventário) vale como se os efeitos f
 
 ### Efeitos num monstro
 
-Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139), `max_healing` (nota 0140), `mirror_image` e `sanctuary` (nota 0141), `revealed`, `condition_ward`, `hit_retaliation` e `damage_penalty` (nota 0142). Com `when`, só `advantage` e `disadvantage` em `attack.*` com `{ "attackAbility": … }`: o bloco não diz o atributo do ataque, então viram lembrete no ataque do monstro (Ray of Enfeeblement). O resto fica com o mestre, com nota.
+Um token de monstro guarda os efeitos de magia em `spellEffects` (nota 0062). O bloco publicado fica intacto. Valem por cima dele, sem `when`: `flat_bonus` inteiro em `ac`, `initiative`, `save.*` e `attack.*`; `advantage`, `disadvantage` e `d20_bonus`; `resistance`, `vulnerability` e `immunity`; `minimum_ac`, `attacks_against`, `reminder`, `death_ward` (nota 0139), `max_healing` (nota 0140), `mirror_image` e `sanctuary` (nota 0141), `revealed`, `condition_ward`, `hit_retaliation` e `damage_penalty` (nota 0142), `size_change` e o `extra_damage` sem `scope`, que entra em toda ação de ataque do bloco (nota 0143). Com `when`, só `advantage` e `disadvantage` em `attack.*` com `{ "attackAbility": … }`: o bloco não diz o atributo do ataque, então viram lembrete no ataque do monstro (Ray of Enfeeblement). O resto fica com o mestre, com nota.
 
 Os efeitos dos **traços do bloco** (nota 0093) valem nas rolagens do Host com `when`: `advantage`, `disadvantage` e `d20_rule` nos ataques, salvaguardas e iniciativa do monstro (Magic Resistance, Pack Tactics, Bloodied Frenzy), e `attacks_against` nos ataques contra ele (Blurred Form). O `when` é avaliado com o estado do monstro, a rolagem e, no ataque, o alvo e o mapa; o que o Host não sabe, ou tem `note`, vira lembrete (Sunlight Sensitivity). O `minimum_total` pelo valor de um atributo fica com o mestre.
 

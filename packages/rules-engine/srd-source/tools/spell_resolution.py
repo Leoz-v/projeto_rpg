@@ -186,8 +186,10 @@ def auto(*damage, label=None, count=None):
     return _base("damage", damage, label, count)
 
 
-ENLARGE = [("Aumentar", [adv("check.str"), adv("save.str"), {"type": "extra_damage", "dice": "1d4"}]),
-           ("Reduzir", [dis("check.str"), dis("save.str")])]
+# O tamanho do token, o +1d4 e o -1d4 (mínimo 1) nos ataques com arma e desarmados (nota 0143).
+ENLARGE_EFFECTS = [adv("check.str"), adv("save.str"), {"type": "extra_damage", "dice": "1d4"}, {"type": "size_change", "steps": 1}]
+REDUCE_EFFECTS = [dis("check.str"), dis("save.str"), {"type": "damage_penalty", "dice": "1d4", "weapon": True, "minimum": 1}, {"type": "size_change", "steps": -1}]
+ENLARGE = [("Aumentar", ENLARGE_EFFECTS), ("Reduzir", REDUCE_EFFECTS)]
 
 # Nome da magia -> (partes, citações de apoio, melhoria do truque: "damage" multiplica os dados, "count" os ataques).
 RESOLUTION = {
@@ -504,7 +506,13 @@ RESOLUTION = {
                                   "The damage increases by 1d8 for each spell slot level above 4", "15-foot Emanation"], None),
     "Enlarge/Reduce": ([buff(count=(1,), label="Alvo voluntário", options=ENLARGE), sv("con", success="none", count=(1,), label="Alvo involuntário", options=ENLARGE)],
                        ["it can make a Constitution saving throw", "The target also has Advantage on Strength checks and Strength saving throws",
-                        "deal an extra 1d4 damage on a hit", "The target also has Disadvantage on Strength checks and Strength saving throws"], None),
+                        "deal an extra 1d4 damage on a hit", "The target also has Disadvantage on Strength checks and Strength saving throws",
+                        "The target's size increases by one category", "The target's size decreases by one category",
+                        "deal 1d4 less damage on a hit (this can't reduce the damage below 1)"], None),
+    # Um ataque com a arma, com o atributo de conjuração e o Radiante (nota 0143).
+    "True Strike": ([{"kind": "weapon_attack", "damageType": "radiant", "extra": [{"level": n, "dice": d} for n, d in ((5, "1d6"), (11, "2d6"), (17, "3d6"))]}],
+                    ["you make one attack with the weapon used in the spell's casting", "The attack uses your spellcasting ability for the attack and damage rolls instead of using Strength or Dexterity",
+                     "it can be Radiant damage or the weapon's normal damage type", "extra Radiant damage when you reach levels 5 (1d6), 11 (2d6), and 17 (3d6)"], None),
     "Hex": ([buff(mark("1d6", "necrotic"), count=(1,), options=[(ABILITY_PT[a], [dis(f"check.{a}")]) for a in ABILITY_PT])],
             ["you deal an extra 1d6 Necrotic damage to the target whenever you hit it with an attack roll",
              "The target has Disadvantage on ability checks made with the chosen ability"], None),

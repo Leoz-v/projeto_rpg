@@ -9,6 +9,7 @@ import {
   checkOverchannel,
   COUNTERSPELL_ID,
   creatureD20,
+  DAMAGE_NAME,
   type DamageType,
   damageNotes,
   MAX_RNG,
@@ -32,10 +33,10 @@ import {
   transmuteParts,
 } from 'rules-engine';
 import { alreadyChanged, recheckAttack } from './roll-reactions';
-import type { Shape, Summon } from 'rules-engine/schemas';
+import type { Ability, Shape, Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
-import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
-import { attackCircumstances, autoCriticalNotes, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
+import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
+import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll, traitsOf } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
@@ -643,7 +644,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
     throw violation('Esta parte da magia já foi usada');
   }
   if (entry.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${entry.spellName}`);
-  if (part.kind !== 'attack' && part.kind !== 'save' && (data.advantage !== undefined || data.disadvantage !== undefined)) {
+  if (part.kind !== 'attack' && part.kind !== 'save' && part.kind !== 'weapon_attack' && (data.advantage !== undefined || data.disadvantage !== undefined)) {
     throw violation('Vantagem e Desvantagem só valem nos ataques e nas salvaguardas');
   }
   if (data.condition !== undefined && !(part.kind === 'save' && part.conditionChoice)) throw violation('Esta parte não deixa a condição à escolha');
@@ -651,8 +652,9 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (data.option !== undefined && options.length === 0 && part.kind !== 'cure') throw violation('Esta parte não tem opções');
   const option = data.option !== undefined ? options[data.option] : undefined;
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
-  if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon)) throw violation('Esta parte não age numa arma');
+  if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon) && part.kind !== 'weapon_attack') throw violation('Esta parte não age numa arma');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
+  if (part.kind === 'weapon_attack') return weaponAttack(ctx, playerId, role, { entry, part, data, targets, ability: effect.ability, label: partLabel(entry, part), link: user.link });
   const metamagic = metamagicTargets(ctx, entry, part, data, targets);
   const spellOf: SpellOf = { entryId: entry.id, part: data.part };
   const label = partLabel(entry, part);
@@ -740,6 +742,76 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (targets.length > part.count) throw violation(`${label}: ${part.count} ${part.kind === 'attack' ? 'ataque(s)' : 'projétil(eis)'} neste círculo`);
   if (part.kind === 'damage') return directDamage(ctx, playerId, { user, spellId: effect.spellId, label, spellOf, damage, targets, bonusOnce: part.bonusOnce, damageRng });
   return spellAttacks(ctx, playerId, { user, effect, part, label, spellOf, damage, targets, declared, link, damageRng, notes: over.note !== undefined ? [over.note] : [] });
+}
+
+/**
+ * O ataque com a arma de uma magia (True Strike; nota 0143): um ajuste de um
+ * ataque na arma escolhida (o atributo de conjuração no lugar do normal, o
+ * tipo escolhido e o dano extra do nível), e o Host faz o ataque, que não
+ * conta na ação Attack. O ajuste sai com o ataque, acerte ou erre; se o
+ * ataque não acontece (Sanctuary), sai também.
+ */
+function weaponAttack(
+  ctx: SessionContext,
+  playerId: string,
+  role: Role,
+  use: {
+    entry: CastEntry;
+    part: Extract<SpellEffectPart, { kind: 'weapon_attack' }>;
+    data: IntentData<'spell.effect'>;
+    targets: Token[];
+    ability: Ability;
+    label: string;
+    link: SpellLink;
+  },
+): PatchOp[] {
+  const { entry, part, data, targets, label, link } = use;
+  if (!('characterId' in link)) throw violation(`${label}: só um personagem ataca com a arma da ficha`);
+  const [target] = targets;
+  if (!target || targets.length !== 1) throw violation(`${label}: um alvo`);
+  const instanceId = data.weaponId;
+  if (instanceId === undefined) throw violation('Escolha a arma usada na magia');
+  if (data.damageType !== undefined && data.damageType !== part.damageType) throw violation(`${label}: o dano é o da arma ou ${DAMAGE_NAME[part.damageType]}`);
+  const spellOf = { entryId: entry.id, part: data.part };
+  if (Object.values(ctx.current.pendingAttacks).some((p) => p.spellOf?.entryId === entry.id && p.spellOf.part === data.part)) throw violation('Esta parte da magia já foi usada');
+  const character = ctx.current.characters[link.characterId];
+  if (!character) throw violation('Personagem não encontrado');
+  const attack = ctx.deps.characterSheet(character)?.attacks.find((a) => a.instanceId === instanceId);
+  if (!attack || !character.inventory.items.some((i) => i.instanceId === instanceId)) throw violation('Escolha uma arma equipada de quem conjurou');
+  const adjustment: SessionAdjustment = {
+    id: ctx.deps.newId(),
+    name: label,
+    weapon: instanceId,
+    oneAttack: true,
+    effects: [
+      { type: 'attack_ability', ability: use.ability, scope: 'weapon', replaces: true },
+      ...(data.damageType !== undefined ? [{ type: 'base_override' as const, damageType: data.damageType }] : []),
+      ...(part.extra !== undefined ? [{ type: 'extra_damage' as const, dice: part.extra, damageType: part.damageType, scope: 'weapon' as const }] : []),
+    ],
+  };
+  const others = character.adjustments.filter((a) => !(a.oneAttack === true && a.weapon === instanceId));
+  const put: PatchOp = { op: 'replace', path: toPointer('characters', character.id, 'adjustments'), value: [...others, adjustment] };
+  const intent: IntentData<'attack.make'> = {
+    attacker: { characterId: character.id, instanceId },
+    targetTokenId: target.id,
+    visibility: 'public',
+    use: 'other',
+    ...(data.advantage !== undefined ? { advantage: data.advantage } : {}),
+    ...(data.disadvantage !== undefined ? { disadvantage: data.disadvantage } : {}),
+  };
+  return ctx.inSequence(
+    [put],
+    [
+      () => makeAttack(ctx, playerId, role, intent, undefined, undefined, spellOf),
+      () => {
+        // Sem o ataque (Sanctuary), o ajuste sai; com ele esperando a inspiração, fica.
+        const now = ctx.current.characters[character.id];
+        if (!now || Object.values(ctx.current.pendingAttacks).some((p) => p.spellOf?.entryId === entry.id)) return [];
+        const kept = now.adjustments.filter((a) => a.id !== adjustment.id);
+        return kept.length === now.adjustments.length ? [] : [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments'), value: kept }];
+      },
+    ],
+  );
 }
 
 /**
@@ -929,7 +1001,7 @@ function spellAttack(
       targetAc: defender.ac,
       rollDamage: withDamagePenalty(
         ctx,
-        damagePenaltyOf(ctx, attackerToken),
+        damagePenaltyOf(ctx, attackerToken, { weapon: false }),
         (critical, hit, natural) => {
           const groups = [...rollActionDamage(rolled, critical, shared.damageRng), ...(hit ? rollTargetDamage(ctx, extra.damage, critical) : [])];
           // Overwhelming Strike (nota 0112): o 20 natural de um personagem que acerta.

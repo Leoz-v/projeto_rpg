@@ -68,3 +68,30 @@ const SIZE_ORDER: readonly Size[] = ['tiny', 'small', 'medium', 'large', 'huge',
 
 /** O alvo é do tamanho `max` ou menor. */
 export const sizeAtMost = (size: Size, max: Size): boolean => SIZE_ORDER.indexOf(size) <= SIZE_ORDER.indexOf(max);
+
+/** O tamanho `steps` categorias acima (ou abaixo), preso entre Tiny e Gargantuan (Enlarge/Reduce; nota 0143). */
+export function shiftSize(size: Size, steps: number): Size {
+  const index = Math.min(SIZE_ORDER.length - 1, Math.max(0, SIZE_ORDER.indexOf(size) + steps));
+  return SIZE_ORDER[index] ?? size;
+}
+
+/** O tamanho do token mudado por efeito: o de antes (`from`) e o posto (`to`). */
+export interface Resized {
+  from: Size;
+  to: Size;
+}
+
+/**
+ * O tamanho do token com os efeitos de tamanho (nota 0143): `steps` somados,
+ * presos em uma categoria (Enlarge e Reduce se anulam). Se o tamanho atual
+ * não é o que o efeito pôs, outro mudou o token (o mestre): vale o dele e o
+ * controle sai. Sem mudança, devolve o mesmo.
+ */
+export function resizedToken(token: { size: Size; resized: Resized | null }, steps: number): { size: Size; resized: Resized | null } {
+  const step = Math.max(-1, Math.min(1, steps));
+  const tracked = token.resized && token.resized.to === token.size ? token.resized : null;
+  const base = tracked ? tracked.from : token.size;
+  if (step === 0) return { size: base, resized: null };
+  const to = shiftSize(base, step);
+  return to === base ? { size: base, resized: null } : { size: to, resized: { from: base, to } };
+}
