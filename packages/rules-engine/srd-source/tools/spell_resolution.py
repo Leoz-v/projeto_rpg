@@ -48,8 +48,8 @@ def atk(attack_kind, *damage, label=None, count=None, on_hit=(), on_miss=None, e
     return p
 
 
-def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=()):
-    """Salvaguarda; `choice`: quem conjura escolhe uma das condições da falha."""
+def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=(), repeat=None):
+    """Salvaguarda; `choice`: quem conjura escolhe uma das condições da falha; `repeat`: a salvaguarda repetida (nota 0144)."""
     p = _base("save", damage, label, count)
     p["ability"] = ability
     p["onSuccess"] = success
@@ -63,7 +63,14 @@ def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end
         p["options"] = [{"label": lab, "effects": list(eff)} for lab, eff in options]
     if end:
         p["conditionsEnd"] = end
+    if repeat:
+        p["repeat"] = repeat
     return p
+
+
+# A salvaguarda repetida (nota 0144): no fim de cada turno do alvo; ao sofrer dano.
+END_OF_TURN = {"at": "turn_end"}
+ON_DAMAGE = {"onDamage": "normal"}
 
 
 def heal(dice, per=None, mod=False, temp=False, ends=(), count=None, label=None):
@@ -304,9 +311,10 @@ RESOLUTION = {
                      ["A creature takes 20d6 Fire damage and 20d6 Bludgeoning damage on a failed save or half as much damage on a successful one"], None),
     "Mind Spike": ([sv("wis", dmg("3d8", "psychic", "1d8"))], ["taking 3d8 Psychic damage on a failed save or half as much damage on a successful one"], None),
     "Moonbeam": ([sv("con", dmg("2d10", "radiant", "1d10"))], ["On a successful save, a creature takes half as much damage only"], None),
-    "Phantasmal Killer": ([sv("wis", dmg("4d10", "psychic", "1d10")),
-                           sv("wis", dmg("4d10", "psychic", "1d10"), label="Fim do turno do alvo", success="none")],
+    # A repetida no fim do turno com o dano de novo (nota 0144); a Desvantagem enquanto durar.
+    "Phantasmal Killer": ([sv("wis", dmg("4d10", "psychic", "1d10"), effects=[*(dis(f"check.{a}") for a in ABILITY_PT), dis("attack.all")], repeat={"at": "turn_end", "damage": "same"})],
                           ["On a successful save, the target takes half as much damage, and the spell ends",
+                           "has Disadvantage on ability checks and attack rolls for the duration", "On a successful save, the spell ends",
                            "the target makes a Wisdom saving throw at the end of each of its turns. On a failed save, it takes the Psychic damage again"], None),
     "Prismatic Spray": ([sv("dex", dmg("12d6", "fire"), label="Red"), sv("dex", dmg("12d6", "acid"), label="Orange"),
                          sv("dex", dmg("12d6", "lightning"), label="Yellow"), sv("dex", dmg("12d6", "poison"), label="Green"),
@@ -329,8 +337,9 @@ RESOLUTION = {
                             "takes 2d6 Bludgeoning damage", "takes 1d6 Cold damage"], None),
     "Sunbeam": ([sv("con", dmg("6d8", "radiant"), on_fail=["blinded"], end="caster_turn_start")],
                 ["takes 6d8 Radiant damage and has the Blinded condition", "On a successful save, it takes half as much damage only"], None),
-    "Sunburst": ([sv("con", dmg("12d6", "radiant"), on_fail=["blinded"])],
-                 ["takes 12d6 Radiant damage and has the Blinded condition", "On a successful save, it takes half as much damage only"], None),
+    "Sunburst": ([sv("con", dmg("12d6", "radiant"), on_fail=["blinded"], repeat={"at": "turn_end", "whileCondition": "blinded"})],
+                 ["takes 12d6 Radiant damage and has the Blinded condition", "On a successful save, it takes half as much damage only",
+                  "A creature Blinded by this spell makes another Constitution saving throw at the end of each of its turns, ending the effect on itself on a success"], None),
     "Symbol": ([sv("con", dmg("10d10", "necrotic"), label="Death"),
                 sv("wis", label="Fear", success="none", on_fail=["frightened"]),
                 sv("con", label="Pain", success="none", on_fail=["incapacitated"]),
@@ -358,9 +367,11 @@ RESOLUTION = {
                         "taking 7d8 Slashing damage on a failed save or half as much damage on a successful one", "Both types of damage increase by 1d8"], None),
     "Web": ([sv("dex", label="Teia", success="none", on_fail=["restrained"], end="spell"), auto(dmg("2d4", "fire"), label="Teia em chamas")],
             ["must succeed on a Dexterity saving throw or have the Restrained condition", "dealing 2d4 Fire damage"], None),
-    "Weird": ([sv("wis", dmg("10d10", "psychic"), on_fail=["frightened"], end="spell"), sv("wis", dmg("5d10", "psychic"), label="Fim do turno do alvo", success="none")],
+    "Weird": ([sv("wis", dmg("10d10", "psychic"), on_fail=["frightened"], end="spell",
+                  repeat={"at": "turn_end", "damage": [{"dice": "5d10", "type": "psychic"}], "whileCondition": "frightened"})],
               ["a target takes 10d10 Psychic damage and has the Frightened condition", "On a successful save, a target takes half as much damage only",
-               "On a failed save, it takes 5d10 Psychic damage"], None),
+               "A Frightened target makes a Wisdom saving throw at the end of each of its turns", "On a failed save, it takes 5d10 Psychic damage",
+               "On a successful save, the spell ends on that target"], None),
     "Wind Wall": ([sv("str", dmg("4d8", "bludgeoning"))], ["taking 4d8 Bludgeoning damage on a failed save or half as much damage on a successful one"], None),
     "Phantasmal Force": ([sv("int", success="none"), auto(dmg("2d8", "psychic"), label="Dano do fantasma")],
                          ["The target makes an Intelligence saving throw", "such a phantasm can deal 2d8 Psychic damage to the target"], None),
@@ -439,8 +450,8 @@ RESOLUTION = {
     "Animal Friendship": ([sv("wis", success="none", on_fail=["charmed"], count=(1, 1), end="spell")],
                           ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration",
                            "You can target one additional Beast for each spell slot level above 1"], None),
-    "Blindness/Deafness": ([sv("con", success="none", on_fail=["blinded", "deafened"], choice=True, count=(1, 1), end="spell")],
-                           ["it has the Blinded or Deafened condition (your choice) for the duration",
+    "Blindness/Deafness": ([sv("con", success="none", on_fail=["blinded", "deafened"], choice=True, count=(1, 1), end="spell", repeat=END_OF_TURN)],
+                           ["it has the Blinded or Deafened condition (your choice) for the duration", "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success",
                             "You can target one additional creature for each spell slot level above 2"], None),
     "Charm Monster": ([sv("wis", success="none", on_fail=["charmed"], count=(1, 1), end="spell")],
                       ["On a failed save, the target has the Charmed condition until the spell ends",
@@ -450,12 +461,15 @@ RESOLUTION = {
                       "You can target one additional creature for each spell slot level above 1"], None),
     "Color Spray": ([sv("con", success="none", on_fail=["blinded"], end="caster_turn_end")],
                     ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn"], None),
-    "Dominate Beast": ([sv("wis", success="none", on_fail=["charmed"], end="spell")],
-                       ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration"], None),
-    "Dominate Monster": ([sv("wis", success="none", on_fail=["charmed"], end="spell")],
-                         ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration"], None),
-    "Dominate Person": ([sv("wis", success="none", on_fail=["charmed"], end="spell")],
-                        ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration"], None),
+    "Dominate Beast": ([sv("wis", success="none", on_fail=["charmed"], end="spell", repeat=ON_DAMAGE)],
+                       ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration",
+                        "Whenever the target takes damage, it repeats the save, ending the spell on itself on a success"], None),
+    "Dominate Monster": ([sv("wis", success="none", on_fail=["charmed"], end="spell", repeat=ON_DAMAGE)],
+                         ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration",
+                          "Whenever the target takes damage, it repeats the save, ending the spell on itself on a success"], None),
+    "Dominate Person": ([sv("wis", success="none", on_fail=["charmed"], end="spell", repeat=ON_DAMAGE)],
+                        ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration",
+                         "Whenever the target takes damage, it repeats the save, ending the spell on itself on a success"], None),
     "Entangle": ([sv("str", success="none", on_fail=["restrained"], end="spell")],
                  ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends"], None),
     "Fear": ([sv("wis", success="none", on_fail=["frightened"], end="spell")],
@@ -463,20 +477,23 @@ RESOLUTION = {
     "Flesh to Stone": ([sv("con", success="none", on_fail=["restrained"], end="spell")],
                        ["On a failed save, it has the Restrained condition for the duration"], None),
     "Grease": ([sv("dex", success="none", on_fail=["prone"])], ["must succeed on a Dexterity saving throw or have the Prone condition"], None),
-    "Hideous Laughter": ([sv("wis", success="none", on_fail=["prone", "incapacitated"], count=(1, 1), end="spell")],
+    "Hideous Laughter": ([sv("wis", success="none", on_fail=["prone", "incapacitated"], count=(1, 1), end="spell", repeat={"at": "turn_end", "onDamage": "advantage"})],
                          ["On a failed save, it has the Prone and Incapacitated conditions for the duration",
+                          "At the end of each of its turns and each time it takes damage, it makes another Wisdom saving throw",
+                          "The target has Advantage on the save if the save is triggered by damage",
                           "You can target one additional creature for each spell slot level above 1"], None),
-    "Hold Monster": ([sv("wis", success="none", on_fail=["paralyzed"], count=(1, 1), end="spell")],
-                     ["must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration",
+    "Hold Monster": ([sv("wis", success="none", on_fail=["paralyzed"], count=(1, 1), end="spell", repeat=END_OF_TURN)],
+                     ["must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration", "At the end of each of its turns, the target repeats the save",
                       "You can target one additional creature for each spell slot level above 5"], None),
-    "Hold Person": ([sv("wis", success="none", on_fail=["paralyzed"], count=(1, 1), end="spell")],
-                    ["must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration",
+    "Hold Person": ([sv("wis", success="none", on_fail=["paralyzed"], count=(1, 1), end="spell", repeat=END_OF_TURN)],
+                    ["must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration", "At the end of each of its turns, the target repeats the save",
                      "You can target one additional Humanoid for each spell slot level above 2"], None),
     "Hypnotic Pattern": ([sv("wis", success="none", on_fail=["charmed", "incapacitated"], end="spell")],
                          ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration",
                           "While Charmed, the creature has the Incapacitated condition"], None),
-    "Irresistible Dance": ([sv("wis", success="none", on_fail=["charmed"], end="spell")],
-                           ["On a failed save, the target has the Charmed condition for the duration"], None),
+    "Irresistible Dance": ([sv("wis", success="none", on_fail=["charmed"], end="spell", repeat={"at": "action"})],
+                           ["On a failed save, the target has the Charmed condition for the duration",
+                            "the target can take an action to collect itself and repeat the save, ending the spell on itself on a success"], None),
     "Suggestion": ([sv("wis", success="none", on_fail=["charmed"], end="spell")],
                    ["must succeed on a Wisdom saving throw or have the Charmed condition for the duration"], None),
     "Mass Suggestion": ([sv("wis", success="none", on_fail=["charmed"], count=(12,), end="spell")],
@@ -559,15 +576,13 @@ RESOLUTION = {
                                        "can't be possessed by or gain the Charmed or Frightened conditions from them"], None),
     "Ray of Enfeeblement": ([{**sv("con", success="none", count=(1,), effects=[
         dis("save.str"), dis("check.str"), {"type": "disadvantage", "target": "attack.all", "when": {"attackAbility": "str"}},
-        {"type": "damage_penalty", "dice": "1d8"},
-        remind("Ray of Enfeeblement: repete a salvaguarda de Constituição; no sucesso, o efeito acaba.", "turn_end")]), "onSuccessNextAttack": "disadvantage"}],
+        {"type": "damage_penalty", "dice": "1d8"}], repeat=END_OF_TURN), "onSuccessNextAttack": "disadvantage"}],
         ["the target has Disadvantage on Strength-based D20 Tests for the duration", "it also subtracts 1d8 from all its damage rolls",
          "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn",
          "The target repeats the save at the end of each of its turns"], None),
     "Slow": ([sv("wis", success="none", count=(6,), effects=[
         fb("ac", -2), fb("save.dex", -2),
-        remind("Slow: Deslocamento pela metade, sem Reações, ação ou Ação Bônus (não as duas) e um só ataque; magia somática tem 25% de chance de falhar."),
-        remind("Slow: repete a salvaguarda de Sabedoria; no sucesso, o efeito acaba.", "turn_end")])],
+        remind("Slow: Deslocamento pela metade, sem Reações, ação ou Ação Bônus (não as duas) e um só ataque; magia somática tem 25% de chance de falhar.")], repeat=END_OF_TURN)],
         ["up to six creatures", "a -2 penalty to AC and Dexterity saving throws", "it can't take Reactions", "An affected target repeats the save at the end of each of its turns"], None),
     "Bless": ([buff(d20b("1d4", "attack.all"), d20b("1d4", "save.all"), count=(3, 1))],
               ["You bless up to three creatures", "the target adds 1d4 to the attack roll or save",

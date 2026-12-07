@@ -245,7 +245,8 @@ def imposes_in(text):
             if "until the grapple ends" in m.group(4):
                 entry["while"] = entry.get("while", []) + [c.lower() for c in m.groups()[:2] if c]
         out.append(entry)
-    if "repeats the save at the end of each of its turns" in text:
+    # A salvaguarda repetida no fim de cada turno, que o Host rola (nota 0144).
+    if "repeats the save at the end of each of its turns" in text or "At the end of each of its turns, the target repeats the save" in text:
         for entry in out:
             entry["repeatSave"] = True
     return out
@@ -598,14 +599,14 @@ def parse_action(who, entry, body):
             action["imposes"] = imposes
         return action
     # Duas falhas (nota 0101): a primeira impõe a condição (o Incapacitado do Paralyzing Breath até o fim do próximo turno);
-    # a segunda (Paralisado, Petrificado) fica com o mestre, pela descrição.
+    # a segunda (Paralisado, Petrificado) e a repetição ficam com o mestre, pela descrição (as etapas: 23g3b).
     m = re.search(r"(?<!or )\b(\w+) Saving Throw: DC (\d+), ([^.]*?)\. (?:If [^.]*\. )?First Failure: The target has the (\w+) condition( until the end of its next turn)?",
                   body.replace("\n", " "))
     if m and m.group(1) in ABILITY_NAMES and m.group(4).lower() in CONDITIONS:
         condition = m.group(4).lower()
         action = {**entry, "kind": "save", "ability": ABILITY_NAMES[m.group(1)], "dc": int(m.group(2)), "damage": [], "onSuccess": "none",
                   "onFailConditions": [condition],
-                  "imposes": [{"conditions": [condition], **({"end": "target_turn_end"} if m.group(5) else {}), "repeatSave": True}]}
+                  "imposes": [{"conditions": [condition], **({"end": "target_turn_end"} if m.group(5) else {})}]}
         area = parse_area(m.group(3))
         if area:
             action["area"] = area

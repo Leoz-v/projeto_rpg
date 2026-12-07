@@ -1264,7 +1264,10 @@
           "deafened"
         ],
         "conditionChoice": true,
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end"
+        }
       }
     ]
   },
@@ -3068,7 +3071,10 @@
         "onFailConditions": [
           "charmed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "onDamage": "normal"
+        }
       }
     ]
   },
@@ -3100,7 +3106,10 @@
         "onFailConditions": [
           "charmed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "onDamage": "normal"
+        }
       }
     ]
   },
@@ -3131,7 +3140,10 @@
         "onFailConditions": [
           "charmed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "onDamage": "normal"
+        }
       }
     ]
   },
@@ -6004,7 +6016,11 @@
           "prone",
           "incapacitated"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end",
+          "onDamage": "advantage"
+        }
       }
     ]
   },
@@ -6041,7 +6057,10 @@
         "onFailConditions": [
           "paralyzed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end"
+        }
       }
     ]
   },
@@ -6080,7 +6099,10 @@
         "onFailConditions": [
           "paralyzed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end"
+        }
       }
     ]
   },
@@ -6518,7 +6540,10 @@
         "onFailConditions": [
           "charmed"
         ],
-        "conditionsEnd": "spell"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "action"
+        }
       }
     ]
   },
@@ -7789,20 +7814,41 @@
           }
         ],
         "ability": "wis",
-        "onSuccess": "half"
-      },
-      {
-        "kind": "save",
-        "label": "Fim do turno do alvo",
-        "damage": [
+        "onSuccess": "half",
+        "onFailEffects": [
           {
-            "dice": "4d10",
-            "type": "psychic",
-            "perSlot": "1d10"
+            "type": "disadvantage",
+            "target": "check.str"
+          },
+          {
+            "type": "disadvantage",
+            "target": "check.dex"
+          },
+          {
+            "type": "disadvantage",
+            "target": "check.con"
+          },
+          {
+            "type": "disadvantage",
+            "target": "check.int"
+          },
+          {
+            "type": "disadvantage",
+            "target": "check.wis"
+          },
+          {
+            "type": "disadvantage",
+            "target": "check.cha"
+          },
+          {
+            "type": "disadvantage",
+            "target": "attack.all"
           }
         ],
-        "ability": "wis",
-        "onSuccess": "none"
+        "repeat": {
+          "at": "turn_end",
+          "damage": "same"
+        }
       }
     ]
   },
@@ -8596,13 +8642,11 @@
           {
             "type": "damage_penalty",
             "dice": "1d8"
-          },
-          {
-            "type": "reminder",
-            "on": "turn_end",
-            "note": "Ray of Enfeeblement: repete a salvaguarda de Constituição; no sucesso, o efeito acaba."
           }
         ],
+        "repeat": {
+          "at": "turn_end"
+        },
         "onSuccessNextAttack": "disadvantage"
       }
     ]
@@ -9733,13 +9777,11 @@
             "type": "reminder",
             "on": "turn_start",
             "note": "Slow: Deslocamento pela metade, sem Reações, ação ou Ação Bônus (não as duas) e um só ataque; magia somática tem 25% de chance de falhar."
-          },
-          {
-            "type": "reminder",
-            "on": "turn_end",
-            "note": "Slow: repete a salvaguarda de Sabedoria; no sucesso, o efeito acaba."
           }
-        ]
+        ],
+        "repeat": {
+          "at": "turn_end"
+        }
       }
     ],
     "area": {
@@ -10514,7 +10556,11 @@
         "onSuccess": "half",
         "onFailConditions": [
           "blinded"
-        ]
+        ],
+        "repeat": {
+          "at": "turn_end",
+          "whileCondition": "blinded"
+        }
       }
     ],
     "area": {
@@ -11531,19 +11577,17 @@
         "onFailConditions": [
           "frightened"
         ],
-        "conditionsEnd": "spell"
-      },
-      {
-        "kind": "save",
-        "label": "Fim do turno do alvo",
-        "damage": [
-          {
-            "dice": "5d10",
-            "type": "psychic"
-          }
-        ],
-        "ability": "wis",
-        "onSuccess": "none"
+        "conditionsEnd": "spell",
+        "repeat": {
+          "at": "turn_end",
+          "damage": [
+            {
+              "dice": "5d10",
+              "type": "psychic"
+            }
+          ],
+          "whileCondition": "frightened"
+        }
       }
     ],
     "area": {

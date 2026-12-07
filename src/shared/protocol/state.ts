@@ -58,6 +58,8 @@ const SaveFailureFields = {
   item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
   /** A forma da magia `entryId` (Polymorph; nota 0124). */
   form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
+  /** A salvaguarda repetida `id` (nota 0144): no sucesso, o que veio dela acaba. */
+  repeat: z.strictObject({ id: UuidSchema }).optional(),
   /** A Exaustão de um perigo (nota 0132), com a causa que a prende. */
   exhaustion: z.strictObject({ label: LabelSchema, cause: ExhaustionCauseSchema.optional() }).optional(),
   /** O contágio ou a maldição (nota 0133): pega (`infect`) ou começa a rir (`laugh`, Cackle Fever). */
@@ -127,6 +129,15 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
     conditionsEnd: SpellConditionEndSchema.optional(),
     /** No sucesso, Desvantagem no próximo ataque do alvo (Ray of Enfeeblement; nota 0142). */
     onSuccessNextAttack: z.literal('disadvantage').optional(),
+    /** O alvo que falhou repete a salvaguarda (nota 0144), com o dano já calculado. */
+    repeat: z
+      .strictObject({
+        at: z.enum(['turn_end', 'turn_start', 'action']).optional(),
+        onDamage: z.enum(['normal', 'advantage']).optional(),
+        damage: SpellEffectDamageSchema.optional(),
+        whileCondition: TableConditionSchema.optional(),
+      })
+      .optional(),
   }),
   z.strictObject({ label: LabelSchema.optional(), kind: z.literal('damage'), damage: SpellEffectDamageSchema, count: SpellEffectCountSchema, bonusOnce: z.int().min(1).max(30).optional() }),
   z.strictObject({
@@ -546,7 +557,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** `duration`: o turno chegou; `replaced`: quem conjurou usou a magia de novo. */
     /** `broken`: uma condição, a armadura ou a morte encerrou o estado (nota 0078). */
     /** `triggered`: o efeito valeu e acabou (Death Ward; nota 0139). */
-    reason: z.enum(['concentration', 'removed', 'duration', 'replaced', 'broken', 'triggered']),
+    /** `saved`: salvou na salvaguarda repetida (nota 0144). */
+    reason: z.enum(['concentration', 'removed', 'duration', 'replaced', 'broken', 'triggered', 'saved']),
   }),
   /** Iniciativa rolada pelo Host (`combat.start`, `combat.add`): o resultado de cada token. */
   z.strictObject({

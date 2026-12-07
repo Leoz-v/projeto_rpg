@@ -25,6 +25,7 @@ import { recordTurnDamage, splitOffer } from './monster-summons';
 import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
 import { curseFromMonster, laughterOnDamage } from './afflictions';
+import { repeatSavesOnDamage } from './repeat-saves';
 import { travelDeclared } from './travel';
 import { swims } from './hazards';
 
@@ -977,8 +978,10 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   const laughing = token.characterId !== null && amount > 0 ? [() => (ctx.current.tokens[token.id] ? laughterOnDamage(ctx, playerId, ctx.token(token.id), proposal.parts.map((p) => ({ type: p.type, amount: p.amount }))) : [])] : [];
   // Vampiric Touch (nota 0140): quem conjurou recupera metade do dano aplicado.
   const drain = amount > 0 ? [() => drainOnDamage(ctx, playerId, proposal.entryId, amount)] : [];
-  if (turnDamage.length === 0 && laughing.length === 0 && drain.length === 0) return applied;
-  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : []), ...drain]);
+  // As salvaguardas que se repetem com o dano (Hideous Laughter, Dominate Person; nota 0144).
+  const repeating = amount > 0 ? [() => repeatSavesOnDamage(ctx, playerId, token.id)] : [];
+  if (turnDamage.length === 0 && laughing.length === 0 && drain.length === 0 && repeating.length === 0) return applied;
+  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : []), ...drain, ...repeating]);
 }
 
 /**
@@ -1025,7 +1028,7 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     visibility: data.visibility,
     // Na falha, as condições do bloco entram direto (nota 0065).
     ...(imposing && 'tokenId' in data.source ? { pending: { impose: { actorTokenId: data.source.tokenId, actionId: data.source.actionId } } } : {}),
-    ...(imposing ? { impose: (target: Token, entryId: string) => imposeFromAction(ctx, playerId, imposing.imposes, imposing.actor, target, `${effect.name} (${actorName})`, entryId) } : {}),
+    ...(imposing ? { impose: (target: Token, entryId: string) => imposeFromAction(ctx, playerId, imposing.imposes, imposing.actor, target, `${effect.name} (${actorName})`, entryId, { ability: effect.ability, dc: effect.dc }) } : {}),
     ...(engulfing
       ? { impose: (target: Token, entryId: string) => swallowOne(ctx, playerId, new ConditionLedger(ctx), engulfing.actor, effect.name, engulfing.swallow, target, entryId) }
       : {}),
@@ -1063,7 +1066,7 @@ export function rollSaves(
     /** Condições que entram direto na falha (marcadas com a entrada `entryId`); as notas vão no resultado do alvo. */
     impose?: (target: Token, entryId: string) => { ops: PatchOp[]; notes: string[] };
     /** O que entra na falha, para esperar a Resistência Lendária (nota 0069). */
-    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form' | 'exhaustion' | 'affliction' | 'counter'>;
+    pending?: Pick<PendingSave, 'impose' | 'spell' | 'item' | 'form' | 'exhaustion' | 'affliction' | 'counter' | 'repeat'>;
     /** Alvos que não sofrem o dano (Hurl Through Hell: Infernais; nota 0083). */
     skipDamage?: (target: Token) => boolean;
     /** Metamagic (nota 0109): os alvos que passam sozinhos, sem dano (Careful Spell), e o com Desvantagem (Heightened Spell). */

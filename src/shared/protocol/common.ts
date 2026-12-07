@@ -1,6 +1,6 @@
-import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
+import { AbilitySchema, AfflictionStateSchema, ConditionSchema, DamageTypeSchema, DiceSchema, ExhaustionCauseSchema, IdSchema, OngoingHazardSchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_MAP_CELLS } from './constants';
+import { MAX_AFFLICTION_GUARDS, MAX_AFFLICTIONS, MAX_CELL_PX, MAX_MAP_CELLS, MAX_REPEAT_SAVES } from './constants';
 
 /** Ids de mensagens, jogadores, campanhas e de tudo o que o Host gera. */
 export const UuidSchema = z.uuid();
@@ -60,6 +60,30 @@ export function sameCaster(a: SpellLink, b: SpellLink): boolean {
   return 'tokenId' in b && a.tokenId === b.tokenId;
 }
 
+/**
+ * Uma salvaguarda que a criatura repete (nota 0144): a de uma magia (`spell`,
+ * quem conjurou e a magia) ou de uma ação de monstro, com a falha `save` (a
+ * entrada `save_roll`) que pôs as condições. No sucesso, o que veio dela
+ * acaba na criatura. `at`: no fim ou no início de cada turno dela, ou só
+ * pelo botão (`action`); `onDamage`: ao sofrer dano. `damage`: o dano de
+ * cada falha. `whileCondition`: só enquanto ela tem a condição.
+ */
+export const RepeatSaveSchema = z.strictObject({
+  id: UuidSchema,
+  name: z.string().min(1).max(100),
+  ability: AbilitySchema,
+  dc: z.int().min(1).max(40),
+  at: z.enum(['turn_end', 'turn_start', 'action']).optional(),
+  onDamage: z.enum(['normal', 'advantage']).optional(),
+  damage: z.array(z.strictObject({ dice: DiceSchema, type: DamageTypeSchema })).min(1).max(4).optional(),
+  whileCondition: ConditionSchema.exclude(['exhaustion']).optional(),
+  /** Contra magia: as Vantagens contra magias valem. */
+  magical: z.literal(true).optional(),
+  spell: z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema })]).optional(),
+  save: UuidSchema,
+});
+export type RepeatSave = z.infer<typeof RepeatSaveSchema>;
+
 export const ConditionStateSchema = z.strictObject({
   active: z
     .array(z.strictObject({ condition: TableConditionSchema, until: TurnExpirySchema.optional(), spell: ConditionSpellSchema.optional(), /** Sai junto com esta (Impedido enquanto Agarrado; nota 0065). */ with: TableConditionSchema.optional(), /** Acaba se o alvo sofrer dano, menos o do uso `entryId` (Turn Undead; nota 0082). */ endsOnDamage: z.strictObject({ entryId: UuidSchema }).optional(), /** Posta pela falha na salvaguarda `save_roll` desta entrada, para desfazer se ela virar sucesso (nota 0091). */ fromSave: UuidSchema.optional(), /** Quem impôs, por uma ação de monstro (quem agarra; nota 0094). */ by: UuidSchema.optional(), /** Engolido por `by` (nota 0097): o dano da digestão no turno dele. */ swallowed: z.literal(true).optional() }))
@@ -74,6 +98,8 @@ export const ConditionStateSchema = z.strictObject({
   afflictions: z.array(AfflictionStateSchema).max(MAX_AFFLICTIONS).refine((l) => new Set(l.map((a) => a.id)).size === l.length, { message: 'contágio repetido' }).optional(),
   /** De onde não pega até o próximo amanhecer (`from`: o token do infectado) ou nunca mais (sem `from`: venceu o contágio). */
   afflictionGuard: z.array(z.strictObject({ id: IdSchema, from: UuidSchema.optional() })).max(MAX_AFFLICTION_GUARDS).optional(),
+  /** As salvaguardas que a criatura repete (nota 0144). */
+  repeats: z.array(RepeatSaveSchema).max(MAX_REPEAT_SAVES).optional(),
 });
 export type ConditionState = z.infer<typeof ConditionStateSchema>;
 

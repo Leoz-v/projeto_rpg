@@ -1,4 +1,4 @@
-import { applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { type Ability, applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
@@ -9,6 +9,7 @@ import { removeSpellLights } from './lights';
 import { tokenConcentrationBreaks } from './monster-concentration';
 import { changeCharacterHp, concentrationBreaks } from './vitality';
 import { linkOrigin, originOf, wardedNote } from './spell-modifiers';
+import { addRepeat } from './repeat-saves';
 
 /**
  * Cura e condições das magias estruturadas (nota 0058). O Host aplica direto:
@@ -171,6 +172,8 @@ export function imposeFromAction(
   source: string,
   /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
   fromSave?: string,
+  /** O atributo e a CD da salvaguarda, para a repetida (nota 0144). */
+  save?: { ability: Ability; dc: number },
 ): { ops: PatchOp[]; notes: string[] } {
   const ledger = new ConditionLedger(ctx);
   const ops: PatchOp[] = [];
@@ -194,7 +197,11 @@ export function imposeFromAction(
       notes.push(...tied.notes);
     }
     if (imposed.escapeDc !== undefined) notes.push(`Escapar: CD ${imposed.escapeDc}`);
-    if (imposed.repeatSave) notes.push('Repete a salvaguarda no fim de cada turno');
+    if (imposed.repeatSave && save && fromSave !== undefined) {
+      // O Host rola a repetida no fim de cada turno do alvo (nota 0144).
+      ops.push(...addRepeat(ctx, ledger, target, { name: source, ability: save.ability, dc: save.dc, at: 'turn_end', save: fromSave }));
+      notes.push('Repete a salvaguarda no fim de cada turno');
+    } else if (imposed.repeatSave) notes.push('Repete a salvaguarda no fim de cada turno');
   }
   return { ops, notes };
 }

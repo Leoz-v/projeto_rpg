@@ -146,7 +146,7 @@ describe('resolveSpellParts', () => {
 
   it('condition saves: no damage, the targets per slot and how long the condition lasts', () => {
     expect(resolveSpellParts(spell('hold_person'), { slotLevel: 4, characterLevel: 7, modifier: 4 })).toEqual([
-      { kind: 'save', ability: 'wis', onSuccess: 'none', onFailConditions: ['paralyzed'], onFailEffects: [], options: [], conditionsEnd: 'spell', damage: [], count: 3 },
+      { kind: 'save', ability: 'wis', onSuccess: 'none', onFailConditions: ['paralyzed'], onFailEffects: [], options: [], conditionsEnd: 'spell', damage: [], count: 3, repeat: { at: 'turn_end' } },
     ]);
     expect(resolveSpellParts(spell('blindness_deafness'), { characterLevel: 3, modifier: 3 })[0]).toMatchObject({ conditionChoice: true, onFailConditions: ['blinded', 'deafened'] });
     expect(resolveSpellParts(spell('color_spray'), { characterLevel: 1, modifier: 3 })[0]).toMatchObject({ conditionsEnd: 'caster_turn_end' });
@@ -194,6 +194,17 @@ describe('resolveSpellParts', () => {
 
   it('a text-only spell has no parts', () => {
     expect(resolveSpellParts(spell('light'), { characterLevel: 1, modifier: 3 })).toEqual([]);
+  });
+});
+
+describe('repeated saves (note 0144)', () => {
+  it('Phantasmal Killer deals the same damage again; Weird its own; Hideous Laughter also on damage, with Advantage', () => {
+    const killer = resolveSpellParts(spell('phantasmal_killer'), { slotLevel: 5, characterLevel: 9, modifier: 4 });
+    expect(killer).toHaveLength(1);
+    expect(killer[0]).toMatchObject({ repeat: { at: 'turn_end', damage: [{ dice: '5d10', type: 'psychic' }] } });
+    expect(resolveSpellParts(spell('weird'), { characterLevel: 17, modifier: 5 })[0]).toMatchObject({ repeat: { damage: [{ dice: '5d10', type: 'psychic' }], whileCondition: 'frightened' } });
+    expect(resolveSpellParts(spell('hideous_laughter'), { characterLevel: 1, modifier: 3 })[0]).toMatchObject({ repeat: { at: 'turn_end', onDamage: 'advantage' } });
+    expect(resolveSpellParts(spell('dominate_person'), { characterLevel: 9, modifier: 3 })[0]).toMatchObject({ repeat: { onDamage: 'normal' } });
   });
 });
 

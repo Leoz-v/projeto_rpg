@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { type ConditionState, type CreatureTarget, type Intent, MAX_EXHAUSTION_LEVEL, type TableCondition, TableConditionSchema, type TurnExpiryValue } from '../../../shared/protocol';
+import { type ConditionState, type CreatureTarget, type Intent, MAX_EXHAUSTION_LEVEL, type RepeatSave, type TableCondition, TableConditionSchema, type TurnExpiryValue } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { AfflictionTags } from './Afflictions';
-import { CONDITION_LABEL } from './sheet-labels';
+import { ABILITY_LABEL, CONDITION_LABEL } from './sheet-labels';
 
 /**
  * Condições de um personagem ou token: as ativas, com a Exaustão e o nível.
@@ -22,6 +22,13 @@ export interface DurationOption {
 export function untilLabel(until: TurnExpiryValue, names: ReadonlyMap<string, string>): string {
   const who = names.get(until.tokenId) ?? 'combatente';
   return `até o ${until.at === 'turn_start' ? 'início' : 'fim'} do turno de ${who} (rodada ${until.round})`;
+}
+
+/** Quando a salvaguarda se repete (nota 0144): "fim do turno, ao sofrer dano (com Vantagem)". */
+function repeatWhen(r: RepeatSave): string {
+  const at = r.at === 'turn_end' ? 'fim do turno' : r.at === 'turn_start' ? 'início do turno' : r.at === 'action' ? 'com uma ação' : undefined;
+  const damage = r.onDamage === 'advantage' ? 'ao sofrer dano (com Vantagem)' : r.onDamage === 'normal' ? 'ao sofrer dano' : undefined;
+  return [at, damage].filter((t) => t !== undefined).join(', ');
 }
 
 export function ConditionsControl({
@@ -48,7 +55,7 @@ export function ConditionsControl({
     });
   };
   const missing = ALL.filter((c) => !state.active.some((a) => a.condition === c));
-  if (!canEdit && state.active.length === 0 && state.exhaustion === 0 && (state.ongoing ?? []).length === 0 && (state.afflictions ?? []).length === 0) return null;
+  if (!canEdit && state.active.length === 0 && state.exhaustion === 0 && (state.ongoing ?? []).length === 0 && (state.afflictions ?? []).length === 0 && (state.repeats ?? []).length === 0) return null;
   return (
     <div className="conditions" aria-label="Condições">
       <div className="condition-tags">
@@ -113,6 +120,24 @@ export function ConditionsControl({
         )}
         {/* Maldições e contágios (nota 0133). */}
         <AfflictionTags target={target} list={state.afflictions ?? []} canEdit={canEdit} busy={busy} send={send} />
+        {/* As salvaguardas repetidas (nota 0144): o Host rola no combate; o botão rola agora. */}
+        {(state.repeats ?? []).map((r) => (
+          <span key={r.id} className="tag condition-tag">
+            {r.name}
+            <span className="hint">
+              {' '}
+              ({ABILITY_LABEL[r.ability].short} CD {r.dc}, {repeatWhen(r)})
+            </span>
+            {canEdit && (
+              <>
+                {' '}
+                <button type="button" className="link" disabled={busy} onClick={() => { send({ kind: 'save.repeat', data: { target, repeatId: r.id } }); }}>
+                  repetir salvaguarda
+                </button>
+              </>
+            )}
+          </span>
+        ))}
       </div>
       {canEdit && (
         <div className="row condition-edit">
