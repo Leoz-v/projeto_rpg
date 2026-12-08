@@ -153,12 +153,14 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
         - ✅ 23g3b (`stage` na salvaguarda repetida, `ability` no `repeat`, `autoSuccessIfImmune`, `PROTOCOL_VERSION = 102`; ver `docs/decisions/0145-salvaguardas-em-etapas.md`): Flesh to Stone, Contagion (com o atributo à escolha), Sleep, o raio Indigo do Prismatic Spray, os olhares do Basilisk e da Medusa, o sopro da Gorgon e os sopros dos dragões de latão e de prata; escolhas do usuário: a condição final fica até o mestre tirar, quem é imune à Exaustão passa na Sleep, e o atributo do Contagion na conjuração.
         - ✅ 23g3c (`zone` e `breaksConcentration` na parte `save`, `target_turn_end`, `zoneSaves` no combate, `PROTOCOL_VERSION = 103`; ver `docs/decisions/0146-areas-de-magia-por-turno.md`): Stinking Cloud e Sleet Storm; o Host rola de quem começa o turno no gabarito da magia e, na Sleet Storm, de quem entra nele; escolhas do usuário: sozinho no início do turno, só as duas magias, e a entrada pelo movimento do token. Fecha o 23g3.
         - ✅ 23g4 (as partes `permanent` e `table` do uso de item, a fenda que destrói, `afterDamage` no `attack_rider`, `suppressible` no `attacks_against`, `PROTOCOL_VERSION = 104`; ver `docs/decisions/0147-itens-revistos.md`): Manuals e Tomes, Ring of Free Action, Cloak of Displacement, Talisman of Pure Good e of Ultimate Evil, Mace of Disruption e Wand of Wonder; escolhas do usuário: os seis grupos, num PR. Fecha o 23g e o item 7 da Fase 10.
-        - Próximo: o item 8 da Fase 10, os conversores em TypeScript.
+        - O item 7 está fechado.
       - Trinkets (p. 26): a tabela de bugigangas da criação, com rolagem.
       - Gameplay Toolbox (pp. 192–196): maldições e contágios mágicos (com a salvaguarda e o efeito automatizados), efeitos do ambiente, medo e estresse mental, ritmo de viagem.
       - Fabricação (pp. 103 e 206): itens comuns, Potions of Healing, Spell Scrolls e itens mágicos, com custo, tempo e ferramenta.
       - Restos do backlog: as 3 entradas de monstro (✅ 23f3), uma revisão das deixadas com o mestre (`gm`) e o combate montado e subaquático (pp. 15–16).
-   8. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter".
+   8. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter". Escolhas do usuário (07/12/2026; nota 0148): o TS faz a leitura genérica em `rules-engine/convert` e o Python fica com a extração do PDF e a curadoria, com um teste de paridade contra o compêndio; seis conversores, um PR cada; o que é genérico entra, e os padrões da curadoria viram sugestão revisada.
+      - ✅ 24a monstros (`convertMonster`, o fixture `tests/srd/monster-blocks.json` e o teste de paridade nos 330 blocos; ver `docs/decisions/0148-conversores-em-typescript.md`).
+      - 24b magias, 24c itens, 24d talentos, 24e antecedentes, 24f espécies.
 
 ## Trilhas paralelas
 

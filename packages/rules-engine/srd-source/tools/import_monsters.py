@@ -5,7 +5,9 @@ Requisitos: Python 3.10+ e `pdftotext` (poppler) no PATH.
 Uso (a partir da raiz do repositório):
     python packages/rules-engine/srd-source/tools/import_monsters.py [pdf] [saida.json]
 
-Sem argumentos, lê `srd-source/SRD_CC_v5.2.1.pdf` e grava `src/srd/data/monsters.json`.
+Sem argumentos, lê `srd-source/SRD_CC_v5.2.1.pdf` e grava `src/srd/data/monsters.json`, e o texto de
+cada bloco em `tests/srd/monster-blocks.json`: o conversor em TypeScript (`rules-engine/convert`, nota 0148)
+tem de chegar ao mesmo JSON. Uma regra nova de leitura entra aqui e lá, no mesmo PR.
 
 Conferências independentes (cada bloco traz números redundantes):
 - XP e bônus de proficiência publicados contra a tabela de ND;
@@ -974,6 +976,8 @@ reactions_curated = set()
 lines = clean(text(FIRST_PAGE, LAST_PAGE))
 starts = [i for i, l in enumerate(lines) if HEADER.match(l)]
 creatures, dropped = [], []
+# O texto de cada bloco, como o PDF o dá (nota 0148): o conversor em TypeScript (`rules-engine/convert`) tem de chegar ao mesmo JSON.
+blocks = []
 for n, h in enumerate(starts):
     name = lines[h - 1]
     who = name
@@ -989,6 +993,7 @@ for n, h in enumerate(starts):
     c["alignment"] = m.group(6)
     end = starts[n + 1] - 1 if n + 1 < len(starts) else len(lines)
     body = lines[h + 1:end]
+    blocks.append({"id": c["id"], "text": "\n".join([name, lines[h], *body])})
     first_section = next((k for k, l in enumerate(body) if l in SECTIONS), len(body))
     head = " ".join(body[:first_section])
     cr_m = re.search(r"CR (\d+(?:/\d)?) \((?:XP )?([\d,]+)(?: XP)?(?:, or ([\d,]+) in lair)?; PB \+(\d)\)", head)
@@ -1180,6 +1185,10 @@ if dups:
 
 with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(creatures, fh, indent=2, ensure_ascii=False)
+    fh.write("\n")
+BLOCKS = HERE.parent.parent / "tests" / "srd" / "monster-blocks.json"
+with open(BLOCKS, "w", encoding="utf-8", newline="\n") as fh:
+    json.dump(blocks, fh, indent=1, ensure_ascii=False)
     fh.write("\n")
 kinds = {}
 for c in creatures:
