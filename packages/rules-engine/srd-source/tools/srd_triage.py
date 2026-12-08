@@ -73,7 +73,7 @@ GROUPS = [
         "item:oil_of_etherealness", "item:philter_of_love", "item:plate_armor_of_etherealness", "item:potion_of_longevity",
         "item:potion_of_water_breathing", "item:ring_of_elemental_command#focus", "item:ring_of_regeneration",
         "item:ring_of_spell_storing", "item:ring_of_x_ray_vision", "item:rod_of_security", "item:rope_of_climbing",
-        "item:wand_of_enemy_detection", "item:wand_of_secrets", "item:wand_of_wonder",
+        "item:wand_of_enemy_detection", "item:wand_of_secrets",
     ]),
     # --- Já resolvido -----------------------------------------------------------------------------
     ("structural", "Já resolvido por outro mecanismo: a Resistência Lendária oferecida ao mestre (nota 0069) e o Multiattack (nota 0066; a Hydra ataca conforme as cabeças e fica como texto).", [
@@ -97,9 +97,6 @@ GROUPS = [
     ]),
     ("gm", "Narrativo: a espada voa e ataca com o seu bônus; os ataques dela ficam com a mesa (nota 0117).", [
         "item:dancing_sword",
-    ]),
-    ("gm", "Destruir com 25 PV ou menos depois do dano fica com o mestre ao aplicar o dano (nota 0117).", [
-        "item:mace_of_disruption#destroy",
     ]),
 ]
 

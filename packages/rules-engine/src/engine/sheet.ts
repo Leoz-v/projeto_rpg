@@ -1271,6 +1271,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       mode: e.effect.mode,
       ...(e.effect.from ? { from: e.effect.from } : {}),
       ...(e.effect.note !== undefined ? { note: e.effect.note } : {}),
+      ...(e.effect.suppressible ? { suppressible: true as const } : {}),
       source: namedSource(e),
     })),
     evasion: [...new Set(effectsOf('evasion').map((e) => e.effect.ability))],

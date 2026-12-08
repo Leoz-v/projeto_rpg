@@ -12,6 +12,10 @@ import { EffectSchema } from './effect';
 /** CD fixa do item, ou 8 + modificador + bônus de proficiência de quem usa (Acid, Holy Water). */
 export const ItemDcSchema = z.union([z.int().min(1).max(40), z.strictObject({ ability: AbilitySchema })]);
 
+/** Uma linha de tabela rolada (Wand of Wonder; nota 0147), com a sub-rolagem da linha (o d10 das magias). */
+const TableRowSchema = z.strictObject({ min: z.int().min(1).max(100), max: z.int().min(1).max(100), text: z.string().min(1).max(600) });
+export const ItemTableRowSchema = TableRowSchema.extend({ sub: z.strictObject({ dice: DiceSchema, rows: z.array(TableRowSchema).min(2).max(20) }).optional() });
+
 export const ItemUsePartSchema = z.discriminatedUnion('kind', [
   /** Cura, ou PV temporários, rolados pelo Host e aplicados direto. */
   z.strictObject({ kind: z.literal('heal'), dice: DiceSchema, temporary: z.literal(true).optional() }),
@@ -57,6 +61,14 @@ export const ItemUsePartSchema = z.discriminatedUnion('kind', [
       maxSize: SizeSchema.optional(),
     })
     .refine((p) => (p.bonus === undefined) !== (p.bonusFrom === undefined), { message: 'bonus ou bonusFrom' }),
+  /**
+   * Efeitos para sempre na ficha de quem usa (Manuals e Tomes; nota 0147):
+   * um ajuste permanente no personagem, e o item perde a magia (sai do
+   * inventário). Só com quem usa como alvo.
+   */
+  z.strictObject({ kind: z.literal('permanent'), effects: z.array(EffectSchema).min(1) }),
+  /** Rola na tabela e mostra a linha no chat (Wand of Wonder; nota 0147); o que ela faz fica com a mesa. */
+  z.strictObject({ kind: z.literal('table'), dice: DiceSchema, rows: z.array(ItemTableRowSchema).min(2).max(40) }),
   /** Recupera o maior espaço de magia gasto até `maxLevel` (Pearl of Power; nota 0116). */
   z.strictObject({ kind: z.literal('recover_slot'), maxLevel: z.int().min(1).max(9) }),
   /** Dano sem salvaguarda: proposta para o mestre. */
@@ -73,9 +85,16 @@ export const ItemUsePartSchema = z.discriminatedUnion('kind', [
     onlyTypes: z.array(CreatureTypeSchema).min(1).optional(),
     /** Estes tipos passam sem rolar (Dust of Sneezing and Choking). */
     exceptTypes: z.array(CreatureTypeSchema).min(1).optional(),
+    /** Estes tipos rolam com Desvantagem (a fenda dos talismãs; nota 0147). */
+    disadvantageTypes: z.array(CreatureTypeSchema).min(1).optional(),
+    /** Na falha, o alvo é destruído (cai a 0 PV, morto). */
+    onFailDestroyed: z.literal(true).optional(),
+    /** O dano só de quem passa (a fenda: 4d6 Psíquico), proposto ao mestre. */
+    successDamage: z.array(DamageSchema).min(1).optional(),
   }),
 ]);
 export type ItemUsePart = z.infer<typeof ItemUsePartSchema>;
+export type ItemTableRow = z.infer<typeof ItemTableRowSchema>;
 
 export const ItemUseSchema = z.strictObject({
   /** Quantos alvos: um (poção, frasco arremessado) ou quantos a mesa marcar (área). */

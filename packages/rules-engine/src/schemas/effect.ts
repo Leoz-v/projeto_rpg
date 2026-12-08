@@ -316,6 +316,19 @@ const AttackRiderSchema = z.strictObject({
     .optional(),
   /** Entregue uma vez (o veneno na arma; nota 0127): o ajuste que dá o efeito sai no acerto em que ele entra. */
   consumed: z.literal(true).optional(),
+  /**
+   * Depois do dano aplicado (Mace of Disruption; nota 0147): o alvo com
+   * `maxHp` PV ou menos rola a salvaguarda; na falha, é destruído; no
+   * sucesso, as `onSuccess` até o fim do próximo turno de quem atacou.
+   */
+  afterDamage: z
+    .strictObject({
+      maxHp: z.int().min(1).max(1000),
+      ability: Ability,
+      dc: z.int().min(1).max(40),
+      onSuccess: z.array(ConditionSchema.exclude(['exhaustion'])).default([]),
+    })
+    .optional(),
   /** O que gasta no acerto: um uso do recurso, o espaço de Pacto (`perSlotLevel` por círculo) ou cargas da arma. */
   cost: z
     .union([
@@ -382,6 +395,8 @@ const AttacksAgainstSchema = z.strictObject({
   mode: z.enum(['advantage', 'disadvantage', 'no_advantage', 'miss']),
   /** Só de atacantes destes tipos (Protection from Evil and Good). */
   from: z.array(CreatureTypeSchema).min(1).optional(),
+  /** Para depois de sofrer dano, até o início do próximo turno, e com Deslocamento 0 (Cloak of Displacement; nota 0147). */
+  suppressible: z.literal(true).optional(),
   ...common,
 });
 

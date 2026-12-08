@@ -2,7 +2,8 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
 import { type SessionContext, violation } from './context';
@@ -102,6 +103,10 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (targets.length === 0) throw violation('Escolha pelo menos um alvo');
   if (use.targets === 'one' && targets.length > 1) throw violation(`${item.name}: um alvo só`);
   if (self && !self.onMap && itemUseDamages(use)) throw violation('Este item causa dano: ponha um token do personagem no mapa');
+  // O efeito para sempre (Manuals e Tomes; nota 0147): só em quem usa.
+  const permanent = use.parts.some((p) => p.kind === 'permanent');
+  if (permanent && (!self || targets.length !== 1)) throw violation(`${item.name}: só em quem usa`);
+  if (permanent && character.adjustments.length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
 
   const options = use.parts.flatMap((p) => (p.kind === 'buff' ? p.options : []));
   if (options.length === 0 && data.option !== undefined) throw violation('Este item não tem opções');
@@ -119,7 +124,11 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
   else if (data.weaponId !== undefined) throw violation(`${item.name} não age numa arma`);
-  const consumed = isConsumed(item);
+  // O item que dá o efeito para sempre perde a magia: sai do inventário (nota 0147).
+  const consumed = isConsumed(item) || permanent;
+  // A tabela do item (Wand of Wonder; nota 0147): a linha vai na entrada do uso.
+  const tablePart = use.parts.find((p) => p.kind === 'table');
+  const table = tablePart?.kind === 'table' ? rollItemTable(ctx, tablePart.dice, tablePart.rows) : undefined;
   const left = consumed ? entry.quantity - 1 : entry.quantity;
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
   const used: ChatEntry = {
@@ -131,6 +140,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     left,
     ...(use.duration !== undefined ? { duration: use.duration } : {}),
     description: (item.description ?? name).slice(0, 6000),
+    ...(table ? { table } : {}),
   };
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
@@ -162,6 +172,13 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
         ...(part.weapon && using.weaponId !== undefined ? { weapon: using.weaponId } : {}),
       });
     }
+    case 'permanent': {
+      // Um ajuste permanente no personagem, com o nome do item (nota 0147).
+      const adjustment = { id: ctx.deps.newId(), name: using.name.slice(0, 100), effects: part.effects };
+      return [{ op: 'add', path: `${toPointer('characters', using.character.id, 'adjustments')}/-`, value: adjustment }];
+    }
+    case 'table':
+      return [];
     case 'recover_slot':
       return recoverSlot(ctx, using, part.maxLevel);
     case 'attack':
@@ -243,17 +260,30 @@ function forcedSave(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
   const ops: PatchOp[] = skipped.length > 0 ? [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: character.name, label, results: skipped })] : [];
   if (rolling.length === 0) return ops;
   const [condition] = part.onFailConditions;
-  const saves = rollSaves(ctx, playerId, {
-    actorName: character.name,
-    effect: { name: label, ability: part.ability, dc, damage: part.damage, onSuccess: part.onSuccess, conditions: part.onFailConditions },
-    against: condition ? { condition } : undefined,
-    targets: rolling,
-    visibility: 'public',
-    spellOf,
-    ...(part.onFailConditions.length > 0 ? { pending: { item: { label, conditions: part.onFailConditions } } } : {}),
-  });
-  ops.push(...saves.ops);
-  if (saves.failed.length > 0) ops.push(...applyItemFailure(ctx, playerId, { label, conditions: part.onFailConditions }, saves.failed, saves.entryId));
+  const destroy = part.onFailDestroyed === true;
+  const failure = { label, conditions: part.onFailConditions, ...(destroy ? { destroy: true as const } : {}) };
+  // A fenda dos talismãs (nota 0147): estes tipos rolam com Desvantagem, à parte.
+  const typeOf = (t: Token) => (t.characterId !== null ? 'humanoid' : ctx.creatureOf(t)?.creature.type);
+  const disadvantaged = part.disadvantageTypes ? rolling.filter((t) => { const type = typeOf(t); return type !== undefined && part.disadvantageTypes?.includes(type) === true; }) : [];
+  const groups = [rolling.filter((t) => !disadvantaged.includes(t)), disadvantaged].filter((g) => g.length > 0);
+  const succeeded: Token[] = [];
+  for (const group of groups) {
+    const saves = rollSaves(ctx, playerId, {
+      actorName: character.name,
+      effect: { name: label, ability: part.ability, dc, damage: part.damage, onSuccess: part.onSuccess, conditions: part.onFailConditions },
+      against: condition ? { condition } : undefined,
+      targets: group,
+      visibility: 'public',
+      spellOf,
+      ...(group === disadvantaged ? { declared: { disadvantage: true } } : {}),
+      ...(part.onFailConditions.length > 0 || destroy ? { pending: { item: failure } } : {}),
+    });
+    ops.push(...saves.ops);
+    succeeded.push(...saves.succeeded);
+    if (saves.failed.length > 0) ops.push(...applyItemFailure(ctx, playerId, failure, saves.failed, saves.entryId));
+  }
+  // O dano só de quem passa (a fenda: 4d6 Psíquico), como proposta.
+  if (part.successDamage && succeeded.length > 0) ops.push(...directDamage(ctx, { ...using, targets: succeeded }, { kind: 'damage', damage: part.successDamage }, spellOf));
   return ops;
 }
 
@@ -261,7 +291,7 @@ function forcedSave(ctx: SessionContext, using: Using, part: Extract<ItemUsePart
 export function applyItemFailure(
   ctx: SessionContext,
   playerId: string,
-  item: { label: string; conditions: Extract<ItemUsePart, { kind: 'save' }>['onFailConditions']; endsOnDamage?: string | undefined; until?: TurnExpiry | undefined },
+  item: { label: string; conditions: Extract<ItemUsePart, { kind: 'save' }>['onFailConditions']; endsOnDamage?: string | undefined; until?: TurnExpiry | undefined; destroy?: true | undefined },
   failed: Token[],
   /** A salvaguarda (`save_roll`) cuja falha impõe, para desfazer (nota 0091). */
   fromSave: string,
@@ -269,6 +299,8 @@ export function applyItemFailure(
   const ledger = new ConditionLedger(ctx);
   // A condição de um item mágico, posta por um personagem (Freedom of Movement, Protection from Evil and Good; nota 0142).
   const timing = { ...(item.endsOnDamage !== undefined ? { endsOnDamage: { entryId: item.endsOnDamage } } : {}), ...(item.until ? { until: item.until } : {}), fromSave, origin: ITEM_ORIGIN };
+  // A falha que destrói (a fenda dos talismãs, a Mace of Disruption; nota 0147).
+  if (item.destroy) return failed.flatMap((target) => destroyCreature(ctx, playerId, target, item.label));
   return failed.flatMap((target) => imposeConditions(ctx, playerId, ledger, target, item.conditions, timing, item.label).ops);
 }
 

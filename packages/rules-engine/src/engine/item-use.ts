@@ -25,7 +25,7 @@ export function itemUseOptions(use: ItemUse): string[] {
 }
 
 /** Alguma parte causa dano (precisa de um token para a proposta). */
-export const itemUseDamages = (use: ItemUse): boolean => use.parts.some((p) => (p.kind === 'damage' || p.kind === 'save') && p.damage.length > 0);
+export const itemUseDamages = (use: ItemUse): boolean => use.parts.some((p) => (p.kind === 'damage' && p.damage.length > 0) || (p.kind === 'save' && (p.damage.length > 0 || p.successDamage !== undefined)));
 
 /** CD da salvaguarda (SRD 5.2.1, Acid e Holy Water: 8 + modificador + bônus de proficiência). */
 export function itemSaveDc(dc: Extract<ItemUsePart, { kind: 'save' }>['dc'], user: { proficiencyBonus: number; modifier: (ability: Ability) => number }): number {

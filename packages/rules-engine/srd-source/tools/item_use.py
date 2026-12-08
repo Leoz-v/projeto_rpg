@@ -65,6 +65,51 @@ def resist(t):
     return {"type": "resistance", "damageType": t}
 
 
+def permanent(*effects):
+    """Para sempre na ficha de quem usa (Manuals e Tomes; nota 0147)."""
+    return {"kind": "permanent", "effects": list(effects)}
+
+
+def fissure(bane):
+    """A fenda dos talismãs (nota 0147): DES CD 20, Desvantagem para `bane`; a falha destrói, o sucesso sofre 4d6 Psíquico."""
+    return {"kind": "save", "ability": "dex", "dc": 20, "disadvantageTypes": list(bane), "onFailDestroyed": True,
+            "successDamage": [dmg("4d6", "psychic")]}
+
+
+# A tabela da Wand of Wonder (nota 0147): o Host rola o d100 (e o dado da linha) e mostra o texto; a mesa aplica.
+def _row(lo, hi, text, sub=None):
+    return {"min": lo, "max": hi, "text": text, **({"sub": sub} if sub else {})}
+
+
+def _sub(dice, *rows):
+    return {"dice": dice, "rows": [{"min": lo, "max": hi, "text": text} for lo, hi, text in rows]}
+
+
+WONDER = [
+    _row(1, 20, "You cast a spell originating from the chosen point.",
+         _sub("1d10", (1, 2, "Darkness"), (3, 4, "Faerie Fire"), (5, 6, "Fireball"), (7, 8, "Slow"), (9, 10, "Stinking Cloud"))),
+    _row(21, 25, "Nothing happens at the chosen point of origin. Instead, you have the Stunned condition until the start of your next turn, believing something awesome just happened."),
+    _row(26, 30, "You cast Gust of Wind. The Line created by the spell extends from you to the chosen point of origin."),
+    _row(31, 35, "Nothing happens at the chosen point of origin. Instead, you take 1d6 Psychic damage."),
+    _row(36, 40, "Heavy rain falls for 1 minute in a 120-foot-high, 60-foot-radius Cylinder centered on the chosen point of origin. During that time, the area of effect is Lightly Obscured."),
+    _row(41, 45, "A cloud of 600 oversized butterflies fills a 60-foot-high, 30-foot-radius Cylinder centered on the chosen point of origin. The butterflies remain for 10 minutes, during which time the area of effect is Heavily Obscured."),
+    _row(46, 50, "You cast Lightning Bolt. The Line created by the spell extends from you to the chosen point of origin."),
+    _row(51, 55, "The creature closest to the chosen point of origin is enlarged as if you had cast Enlarge/Reduce on it. If the target isn't you and can't be affected by that spell, you become the target instead."),
+    _row(56, 60, "A magically formed creature appears in an unoccupied space as close to the chosen point of origin as possible. The creature isn't under your control, acts as it normally would, and disappears after 1 hour or when it drops to 0 Hit Points.",
+         _sub("1d4", (1, 1, "Rhinoceros"), (2, 2, "Elephant"), (3, 4, "Rat"))),
+    _row(61, 64, "Grass covers a 60-foot-radius circle of ground, with the center of that circle as close to the chosen point of origin as possible. Grass that's already there grows to ten times its normal size and remains overgrown for 1 minute."),
+    _row(65, 68, "An object of the GM's choice disappears into the Ethereal Plane. The object must be neither worn nor carried, within 120 feet of the chosen point of origin, and no larger than 10 feet in any dimension. If there are no such objects in range, nothing happens."),
+    _row(69, 72, "Nothing happens at the chosen point of origin. Instead, you shrink as if you had cast Enlarge/Reduce on yourself and remain in that state for 1 minute."),
+    _row(73, 77, "Leaves grow from the creature nearest to the chosen point of origin. Unless they are picked off, the leaves turn brown and fall off after 24 hours."),
+    _row(78, 82, "Nothing happens at the chosen point of origin. Instead, a burst of colorful, shimmering light extends from you in a 30-foot Emanation. Each creature in the area must succeed on a DC 15 Constitution saving throw or have the Blinded condition for 1 minute. A creature repeats the save at the end of each of its turns, ending the effect on itself on a success."),
+    _row(83, 87, "Nothing happens at the chosen point of origin. Instead, you cast Invisibility on yourself."),
+    _row(88, 92, "Nothing happens at the chosen point of origin. Instead, a stream of 1d4 × 10 gems, each worth 1 GP, shoots from the wand's tip in a Line 30 feet long and 5 feet wide toward the chosen point of origin. Each gem deals 1 Bludgeoning damage, and the total damage of the gems is divided equally among all creatures in the Line."),
+    _row(93, 97, "You cast Polymorph, targeting the creature closest to the chosen point of origin.",
+         _sub("1d4", (1, 1, "Black Bear"), (2, 2, "Giant Wasp"), (3, 4, "Frog"))),
+    _row(98, 100, "The creature closest to the chosen point of origin makes a DC 15 Constitution saving throw. On a failed save, the creature has the Restrained condition and begins to turn to stone. While Restrained in this way, the creature repeats the save at the end of its next turn. On a successful save, the effect ends. On a failed save, the creature has the Petrified condition instead of the Restrained condition."),
+]
+
+
 def bonus(target):
     return {"type": "d20_bonus", "dice": "1d4", "target": target}
 
@@ -88,6 +133,21 @@ GEAR_USE = {
 
 # Itens mágicos: id ou (id, variante) -> (uso, citações).
 MAGIC_USE = {
+    # Manuals e Tomes (nota 0147): +2 para sempre, até 30; o item perde a magia.
+    **{iid: (use(permanent({"type": "ability_increase", "ability": ab, "value": 2, "max": 30})), [f"your {name} increases by 2, to a maximum of 30"])
+       for iid, ab, name in [("manual_of_bodily_health", "con", "Constitution"), ("manual_of_gainful_exercise", "str", "Strength"),
+                             ("manual_of_quickness_of_action", "dex", "Dexterity"), ("tome_of_clear_thought", "int", "Intelligence"),
+                             ("tome_of_leadership_and_influence", "cha", "Charisma"), ("tome_of_understanding", "wis", "Wisdom")]},
+    # A fenda dos talismãs (nota 0147): uma carga, um alvo.
+    "talisman_of_pure_good": (use(fissure(["fiend", "undead"]), charges=1),
+                              ["target makes a DC 20 Dexterity saving throw. If the target is a Fiend or an Undead, it has Disadvantage on the save",
+                               "On a failed save, the target falls into the fissure and is destroyed", "takes 4d6 Psychic damage"]),
+    "talisman_of_ultimate_evil": (use(fissure(["celestial"]), charges=1),
+                                  ["target makes a DC 20 Dexterity saving throw. If the target is a Celestial, it has Disadvantage on the save",
+                                   "On a failed save, the target falls into the fissure and is destroyed", "takes 4d6 Psychic damage"]),
+    # A Wand of Wonder (nota 0147): uma carga, a tabela.
+    "wand_of_wonder": (use({"kind": "table", "dice": "1d100", "rows": WONDER}, charges=1),
+                       ["determined by rolling on the Wand of Wonder Effects table"]),
     ("potion_of_healing", "healing"): (use(heal("2d4+2")), ["Potion of Healing 2d4 + 2 Common"]),
     ("potion_of_healing", "greater"): (use(heal("4d4+4")), ["(greater) 4d4 + 4 Uncommon"]),
     ("potion_of_healing", "superior"): (use(heal("8d4+8")), ["(superior) 8d4 + 8 Rare"]),

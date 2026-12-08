@@ -18,7 +18,16 @@ import { ConditionLedger, imposeConditions } from './spell-effects';
 export function spellEffectsOf(ctx: SessionContext, token: Token): { name: string; effect: Effect }[] {
   const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
   const list = character ? character.adjustments : token.spellEffects;
-  return list.flatMap((a) => a.effects.map((effect) => ({ name: a.name, effect })));
+  const own = list.flatMap((a) => a.effects.map((effect) => ({ name: a.name, effect })));
+  if (!character) return own;
+  // Os itens ativos do personagem (Ring of Free Action; nota 0147): carregados, vestidos ou sintonizados, pela ativação do item.
+  const items = character.inventory.items.flatMap((entry) => {
+    const item = ctx.deps.item(entry.itemId);
+    if (!item) return [];
+    const active = item.activation === 'carried' || (item.activation === 'equipped' && entry.equipped) || (item.activation === 'attuned' && entry.attuned);
+    return active ? item.effects.map((effect) => ({ name: item.name, effect })) : [];
+  });
+  return [...own, ...items];
 }
 
 /** De onde vem a condição: o tipo de quem a impõe e se é mágica (magia ou item). */

@@ -84,18 +84,17 @@ ITEM = {
     "automate": {},
     "gm": [
         "amulet_of_proof_against_detection_and_location", "bag_of_holding", "handy_haversack", "efficient_quiver", "portable_hole",
-        "well_of_many_worlds", "pipes_of_the_sewers", "ring_of_mind_shielding", "manual_of_bodily_health", "manual_of_gainful_exercise",
-        "manual_of_quickness_of_action", "tome_of_clear_thought", "tome_of_leadership_and_influence", "tome_of_understanding",
-        "manual_of_golems", "helm_of_brilliance", "helm_of_telepathy", "ring_of_free_action", "ring_of_feather_falling",
-        "cloak_of_displacement", "lantern_of_revealing", "sending_stones", "sovereign_glue", "universal_solvent", "decanter_of_endless_water",
-        "immovable_rod", "folding_boat", "instant_fortress", "apparatus_of_the_crab", "sphere_of_annihilation", "talisman_of_pure_good",
-        "talisman_of_ultimate_evil", "mirror_of_life_trapping", "mysterious_deck", "deck_of_illusions", "robe_of_useful_items",
+        "well_of_many_worlds", "pipes_of_the_sewers", "ring_of_mind_shielding",
+        "manual_of_golems", "helm_of_brilliance", "helm_of_telepathy", "ring_of_feather_falling",
+        "lantern_of_revealing", "sending_stones", "sovereign_glue", "universal_solvent", "decanter_of_endless_water",
+        "immovable_rod", "folding_boat", "instant_fortress", "apparatus_of_the_crab", "sphere_of_annihilation",
+        "mirror_of_life_trapping", "mysterious_deck", "deck_of_illusions", "robe_of_useful_items",
         "bag_of_beans", "bag_of_devouring", "marvelous_pigments", "ring_of_three_wishes",
     ],
 }
 ITEM_REASONS = {
     "phase_4": "Ativado (ação, carga, consumo, conjuração) ou condicional ao alvo/ataque: resolução assistida (Fase 4).",
-    "gm": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre).",
+    "gm": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre.",
 }
 
 # --- Monstros ------------------------------------------------------------------------------------------------
@@ -210,7 +209,11 @@ for it in load("magic-items.json"):
 # Entradas parciais (`<chave>#<aspecto>`): a fonte já tem efeitos, mas parte da mecânica segue pendente.
 # Valor: (categoria, motivo, mecânica só para `automate`).
 PARTIAL = {
-    "item:mace_of_disruption#destroy": ("phase_4", "Salvaguarda de SAB ou é destruído, com 25 PV ou menos (resolução com salvaguarda).", None),
+    # O que fica com o mestre nos itens revistos (nota 0147).
+    "item:ring_of_free_action#movement": ("gm", "O Terreno Difícil e o Deslocamento que a magia não reduz: o Host não controla o movimento.", None),
+    "item:talisman_of_pure_good#touch": ("gm", "O dano em quem toca ou carrega o talismã (Fiend ou Undead): o mestre aplica.", None),
+    "item:talisman_of_ultimate_evil#touch": ("gm", "O dano em quem toca ou carrega o talismã (quem não é Fiend nem Undead): o mestre aplica.", None),
+    "item:wand_of_wonder#effects": ("gm", "O efeito da linha rolada (a magia, a área, a criatura): o Host rola e mostra; o mestre aplica.", None),
     "item:dragon_orb#control": ("gm", "Controlar o orbe, o chamado dos dragões e o Suggestion dele: o mestre conduz.", None),
     "item:ring_of_elemental_command#focus": ("phase_4", "Elemental Bane, Compulsion e as propriedades do plano ligado: dependem do plano e do alvo.", None),
     "item:ring_of_shooting_stars#spheres": ("phase_4", "Lightning Spheres e Shooting Stars: salvaguardas com cargas variáveis.", None),

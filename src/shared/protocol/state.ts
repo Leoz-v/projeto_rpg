@@ -25,7 +25,7 @@ export const DetectionFilterKindSchema = z.enum([
 ]);
 
 /** Os efeitos temporários do combate (notas 0042, 0083, 0088, 0105 e 0142). */
-export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled']);
+export const TimedEffectKindSchema = z.enum(['sap', 'vex', 'slow', 'stunning', 'resistance', 'studied', 'steady', 'hamstring', 'staggering', 'sundering', 'defended', 'enfeebled', 'suppressed']);
 export type TimedEffectKind = z.infer<typeof TimedEffectKindSchema>;
 
 /** `SessionState` (docs/network-protocol.md, seção 5). */
@@ -55,7 +55,11 @@ const SaveFailureFields = {
   /** Efeitos e condições da magia. */
   spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
   /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
-  item: z.strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).min(1).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional() }).optional(),
+  /** `destroy`: a falha destrói o alvo (a fenda dos talismãs, a Mace of Disruption; nota 0147). */
+  item: z
+    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
+    .refine((i) => i.conditions.length > 0 || i.destroy === true, { message: 'condições ou destroy' })
+    .optional(),
   /** A forma da magia `entryId` (Polymorph; nota 0124). */
   form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
   /** A salvaguarda repetida `id` (nota 0144): no sucesso, o que veio dela acaba. */
@@ -693,6 +697,10 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     left: z.int().nonnegative(),
     duration: LabelSchema.optional(),
     description: z.string().min(1).max(6000),
+    /** A linha rolada na tabela do item (Wand of Wonder; nota 0147), e a da sub-rolagem. */
+    table: z
+      .strictObject({ roll: z.int().min(1).max(100), text: z.string().min(1).max(600), sub: z.strictObject({ roll: z.int().min(1).max(100), text: z.string().min(1).max(600) }).optional() })
+      .optional(),
   }),
   /** Característica usada (nota 0078). O que ela faz vai nas entradas seguintes (`spellOf` aponta para esta). */
   z.strictObject({
@@ -870,7 +878,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     ...entryBase,
     characterId: UuidSchema,
     characterName: NameSchema,
-    cause: z.enum(['damage', 'healing', 'gm', 'exhaustion']),
+    cause: z.enum(['damage', 'healing', 'gm', 'exhaustion', 'destroyed']),
     deathSaves: DeathSavesSchema,
     notes: LogList,
   }),

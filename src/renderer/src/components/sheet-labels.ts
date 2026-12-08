@@ -125,6 +125,7 @@ export const TIMED_LABEL = {
   sundering: 'Sundering Blow',
   defended: 'Multiattack Defense',
   enfeebled: 'Ray of Enfeeblement',
+  suppressed: 'Cloak of Displacement (parado)',
 } as const;
 
 /** As maestrias das armas, pelo nome do SRD. */

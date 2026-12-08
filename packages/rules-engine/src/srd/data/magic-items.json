@@ -1252,6 +1252,13 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
+    "effects": [
+      {
+        "type": "attacks_against",
+        "mode": "disadvantage",
+        "suppressible": true
+      }
+    ],
     "description": "While you wear this cloak, it magically projects an illusion that makes you appear to be standing in a place near your actual location, causing any creature to have Disadvantage on attack rolls against you. If you take damage, the property ceases to function until the start of your next turn. This property is suppressed while your Speed is 0."
   },
   {
@@ -3341,7 +3348,14 @@
           "fiend",
           "undead"
         ],
-        "note": "Com 25 PV ou menos depois do dano: salvaguarda de Sabedoria CD 15 ou é destruído; no sucesso, Amedrontado."
+        "afterDamage": {
+          "maxHp": 25,
+          "ability": "wis",
+          "dc": 15,
+          "onSuccess": [
+            "frightened"
+          ]
+        }
       }
     ],
     "description": "When you hit a Fiend or an Undead with this magic weapon, that creature takes an extra 2d6 Radiant damage. If the target has 25 Hit Points or fewer after taking this damage, it must succeed on a DC 15 Wisdom saving throw or be destroyed. On a successful save, the creature has the Frightened condition until the end of your next turn.\nLight. While you hold this weapon, it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."
@@ -3466,6 +3480,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "con",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book contains health and nutrition tips, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Constitution increases by 2, to a maximum of 30.\nThe manual then loses its magic but regains it in a century."
   },
   {
@@ -3474,6 +3503,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "str",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book describes fitness exercises, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Strength increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century."
   },
   {
@@ -3490,6 +3534,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "dex",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book contains coordination and balance exercises, and its words are charged with magic.\nIf you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Dexterity increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century."
   },
   {
@@ -4956,6 +5015,16 @@
     "rarity": "rare",
     "attunement": {},
     "activation": "attuned",
+    "effects": [
+      {
+        "type": "condition_ward",
+        "conditions": [
+          "paralyzed",
+          "restrained"
+        ],
+        "magical": true
+      }
+    ],
     "description": "While you wear this ring, Difficult Terrain doesn't cost you extra movement. In addition, magic can neither reduce any of your Speeds nor cause you to have the Paralyzed or Restrained condition."
   },
   {
@@ -6886,6 +6955,34 @@
       "max": 7,
       "lastCharge": "destroyed"
     },
+    "use": {
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "dex",
+          "dc": 20,
+          "disadvantageTypes": [
+            "fiend",
+            "undead"
+          ],
+          "onFailDestroyed": true,
+          "successDamage": [
+            {
+              "dice": "4d6",
+              "type": "psychic"
+            }
+          ]
+        }
+      ],
+      "charges": 1
+    },
+    "effects": [
+      {
+        "type": "flat_bonus",
+        "target": "attack.spell",
+        "value": 2
+      }
+    ],
     "description": "This talisman is a mighty symbol of goodness. A Fiend or an Undead that touches the talisman takes 8d6 Radiant damage and takes the damage again each time it ends its turn holding or carrying the talisman.\nHoly Symbol. You can use the talisman as a Holy Symbol. You gain a +2 bonus to spell attack rolls while you wear or hold it.\nPure Rebuke. The talisman has 7 charges. While wearing or holding the talisman, you can take a Magic action to expend 1 charge and target one creature you can see on the ground within 120 feet of yourself. A flaming fissure opens under the target, and the target makes a DC 20 Dexterity saving throw. If the target is a Fiend or an Undead, it has Disadvantage on the save. On a failed save, the target falls into the fissure and is destroyed, leaving no remains. On a successful save, the target isn't cast into the fissure but takes 4d6 Psychic damage from the ordeal. In either case, the fissure then closes, leaving no trace of its existence. When you expend the last charge, the talisman disperses into motes of golden light and is destroyed."
   },
   {
@@ -6917,6 +7014,33 @@
       "max": 6,
       "lastCharge": "destroyed"
     },
+    "use": {
+      "parts": [
+        {
+          "kind": "save",
+          "ability": "dex",
+          "dc": 20,
+          "disadvantageTypes": [
+            "celestial"
+          ],
+          "onFailDestroyed": true,
+          "successDamage": [
+            {
+              "dice": "4d6",
+              "type": "psychic"
+            }
+          ]
+        }
+      ],
+      "charges": 1
+    },
+    "effects": [
+      {
+        "type": "flat_bonus",
+        "target": "attack.spell",
+        "value": 2
+      }
+    ],
     "description": "This item symbolizes unrepentant evil. A creature that isn't a Fiend or an Undead that touches the talisman takes 8d6 Necrotic damage and takes the damage again each time it ends its turn holding or carrying the talisman.\nHoly Symbol. You can use the talisman as a Holy Symbol. You gain a +2 bonus to spell attack rolls while you wear or hold it.\nUltimate End. The talisman has 6 charges. While wearing or holding the talisman, you can take a Magic action to expend 1 charge and target one creature you can see on the ground within 120 feet of yourself. A flaming fissure opens under the target, and the target makes a DC 20 Dexterity saving throw. If the target is a Celestial, it has Disadvantage on the save. On a failed save, the target falls into the fissure and is destroyed, leaving no remains. On a successful save, the target isn't cast into the fissure but takes 4d6 Psychic damage from the ordeal. In either case, the fissure then closes, leaving no trace of its existence. When you expend the last charge, the talisman dissolves into foul-smelling slime and is destroyed."
   },
   {
@@ -6948,6 +7072,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "int",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book contains memory and logic exercises, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Intelligence increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century."
   },
   {
@@ -6956,6 +7095,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "cha",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book contains guidelines for influencing and charming others, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Charisma increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century."
   },
   {
@@ -6964,6 +7118,21 @@
     "kind": "magic_item",
     "category": "wondrous",
     "rarity": "very_rare",
+    "use": {
+      "parts": [
+        {
+          "kind": "permanent",
+          "effects": [
+            {
+              "type": "ability_increase",
+              "ability": "wis",
+              "value": 2,
+              "max": 30
+            }
+          ]
+        }
+      ]
+    },
     "description": "This book contains intuition and insight exercises, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Wisdom increases by 2, to a maximum of 30.\nThe manual then loses its magic, but regains it in a century."
   },
   {
@@ -7403,6 +7572,177 @@
       "regain": "1d6 + 1 daily at dawn",
       "regainDice": "1d6+1",
       "lastCharge": "destroyed_on_1"
+    },
+    "use": {
+      "parts": [
+        {
+          "kind": "table",
+          "dice": "1d100",
+          "rows": [
+            {
+              "min": 1,
+              "max": 20,
+              "text": "You cast a spell originating from the chosen point.",
+              "sub": {
+                "dice": "1d10",
+                "rows": [
+                  {
+                    "min": 1,
+                    "max": 2,
+                    "text": "Darkness"
+                  },
+                  {
+                    "min": 3,
+                    "max": 4,
+                    "text": "Faerie Fire"
+                  },
+                  {
+                    "min": 5,
+                    "max": 6,
+                    "text": "Fireball"
+                  },
+                  {
+                    "min": 7,
+                    "max": 8,
+                    "text": "Slow"
+                  },
+                  {
+                    "min": 9,
+                    "max": 10,
+                    "text": "Stinking Cloud"
+                  }
+                ]
+              }
+            },
+            {
+              "min": 21,
+              "max": 25,
+              "text": "Nothing happens at the chosen point of origin. Instead, you have the Stunned condition until the start of your next turn, believing something awesome just happened."
+            },
+            {
+              "min": 26,
+              "max": 30,
+              "text": "You cast Gust of Wind. The Line created by the spell extends from you to the chosen point of origin."
+            },
+            {
+              "min": 31,
+              "max": 35,
+              "text": "Nothing happens at the chosen point of origin. Instead, you take 1d6 Psychic damage."
+            },
+            {
+              "min": 36,
+              "max": 40,
+              "text": "Heavy rain falls for 1 minute in a 120-foot-high, 60-foot-radius Cylinder centered on the chosen point of origin. During that time, the area of effect is Lightly Obscured."
+            },
+            {
+              "min": 41,
+              "max": 45,
+              "text": "A cloud of 600 oversized butterflies fills a 60-foot-high, 30-foot-radius Cylinder centered on the chosen point of origin. The butterflies remain for 10 minutes, during which time the area of effect is Heavily Obscured."
+            },
+            {
+              "min": 46,
+              "max": 50,
+              "text": "You cast Lightning Bolt. The Line created by the spell extends from you to the chosen point of origin."
+            },
+            {
+              "min": 51,
+              "max": 55,
+              "text": "The creature closest to the chosen point of origin is enlarged as if you had cast Enlarge/Reduce on it. If the target isn't you and can't be affected by that spell, you become the target instead."
+            },
+            {
+              "min": 56,
+              "max": 60,
+              "text": "A magically formed creature appears in an unoccupied space as close to the chosen point of origin as possible. The creature isn't under your control, acts as it normally would, and disappears after 1 hour or when it drops to 0 Hit Points.",
+              "sub": {
+                "dice": "1d4",
+                "rows": [
+                  {
+                    "min": 1,
+                    "max": 1,
+                    "text": "Rhinoceros"
+                  },
+                  {
+                    "min": 2,
+                    "max": 2,
+                    "text": "Elephant"
+                  },
+                  {
+                    "min": 3,
+                    "max": 4,
+                    "text": "Rat"
+                  }
+                ]
+              }
+            },
+            {
+              "min": 61,
+              "max": 64,
+              "text": "Grass covers a 60-foot-radius circle of ground, with the center of that circle as close to the chosen point of origin as possible. Grass that's already there grows to ten times its normal size and remains overgrown for 1 minute."
+            },
+            {
+              "min": 65,
+              "max": 68,
+              "text": "An object of the GM's choice disappears into the Ethereal Plane. The object must be neither worn nor carried, within 120 feet of the chosen point of origin, and no larger than 10 feet in any dimension. If there are no such objects in range, nothing happens."
+            },
+            {
+              "min": 69,
+              "max": 72,
+              "text": "Nothing happens at the chosen point of origin. Instead, you shrink as if you had cast Enlarge/Reduce on yourself and remain in that state for 1 minute."
+            },
+            {
+              "min": 73,
+              "max": 77,
+              "text": "Leaves grow from the creature nearest to the chosen point of origin. Unless they are picked off, the leaves turn brown and fall off after 24 hours."
+            },
+            {
+              "min": 78,
+              "max": 82,
+              "text": "Nothing happens at the chosen point of origin. Instead, a burst of colorful, shimmering light extends from you in a 30-foot Emanation. Each creature in the area must succeed on a DC 15 Constitution saving throw or have the Blinded condition for 1 minute. A creature repeats the save at the end of each of its turns, ending the effect on itself on a success."
+            },
+            {
+              "min": 83,
+              "max": 87,
+              "text": "Nothing happens at the chosen point of origin. Instead, you cast Invisibility on yourself."
+            },
+            {
+              "min": 88,
+              "max": 92,
+              "text": "Nothing happens at the chosen point of origin. Instead, a stream of 1d4 × 10 gems, each worth 1 GP, shoots from the wand's tip in a Line 30 feet long and 5 feet wide toward the chosen point of origin. Each gem deals 1 Bludgeoning damage, and the total damage of the gems is divided equally among all creatures in the Line."
+            },
+            {
+              "min": 93,
+              "max": 97,
+              "text": "You cast Polymorph, targeting the creature closest to the chosen point of origin.",
+              "sub": {
+                "dice": "1d4",
+                "rows": [
+                  {
+                    "min": 1,
+                    "max": 1,
+                    "text": "Black Bear"
+                  },
+                  {
+                    "min": 2,
+                    "max": 2,
+                    "text": "Giant Wasp"
+                  },
+                  {
+                    "min": 3,
+                    "max": 4,
+                    "text": "Frog"
+                  }
+                ]
+              }
+            },
+            {
+              "min": 98,
+              "max": 100,
+              "text": "The creature closest to the chosen point of origin makes a DC 15 Constitution saving throw. On a failed save, the creature has the Restrained condition and begins to turn to stone. While Restrained in this way, the creature repeats the save at the end of its next turn. On a successful save, the effect ends. On a failed save, the creature has the Petrified condition instead of the Restrained condition."
+            }
+          ]
+        }
+      ],
+      "charges": 1
     },
     "description": "This wand has 7 charges. While holding it, you can take a Magic action to expend 1 charge while choosing a point within 120 feet of yourself. That location becomes the point of origin of a spell or other magical effect determined by rolling on the Wand of Wonder Effects table. Spells cast from the wand have a save DC of 15. If a spell's maximum range is normally less than 120 feet, it becomes 120 feet when cast from the wand. If an effect has multiple possible subjects, the GM determines randomly which among them are affected.\nRegaining Charges. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand's last charge, roll 1d20. On a 1, the wand crumbles into dust and is destroyed.\nWand of Wonder Effects 1d100 Effect 01-20 You cast a spell originating from the chosen point. Roll 1d10 to determine the spell: on a 1-2, Darkness; on a 3-4, Faerie Fire; on a 5-6, Fireball; on a 7-8, Slow; on a 9-10, Stinking Cloud. 21-25 Nothing happens at the chosen point of origin.\nInstead, you have the Stunned condition until the start of your next turn, believing something awesome just happened. 26-30 You cast Gust of Wind. The Line created by the spell extends from you to the chosen point of origin. 31-35 Nothing happens at the chosen point of origin.\nInstead, you take 1d6 Psychic damage. 36-40 Heavy rain falls for 1 minute in a 120-foothigh, 60-foot-radius Cylinder centered on the chosen point of origin. During that time, the area of effect is Lightly Obscured. 41-45 A cloud of 600 oversized butterflies fills a 60-foot-high, 30-foot-radius Cylinder centered on the chosen point of origin. The butterflies remain for 10 minutes, during which time the area of effect is Heavily Obscured. 46-50 You cast Lightning Bolt. The Line created by the spell extends from you to the chosen point of origin. 51-55 The creature closest to the chosen point of origin is enlarged as if you had cast Enlarge/ Reduce on it. If the target isn't you and can't be affected by that spell, you become the target instead. 56-60 A magically formed creature appears in an unoccupied space as close to the chosen point of origin as possible. The creature isn't under your control, acts as it normally would, and disappears after 1 hour or when it drops to 0 Hit Points. Roll 1d4 to determine which creature appears. On a 1, a Rhinoceros appears; on a 2, an Elephant appears; and on a 3-4, a Rat appears. 61-64 Grass covers a 60-foot-radius circle of ground, with the center of that circle as close to the chosen point of origin as possible. Grass that's already there grows to ten times its normal size and remains overgrown for 1 minute. 1d100 Effect 65-68 An object of the GM's choice disappears into the Ethereal Plane. The object must be neither worn nor carried, within 120 feet of the chosen point of origin, and no larger than 10 feet in any dimension. If there are no such objects in range, nothing happens. 69-72 Nothing happens at the chosen point of origin.\nInstead, you shrink as if you had cast Enlarge/ Reduce on yourself and remain in that state for 1 minute. 73-77 Leaves grow from the creature nearest to the chosen point of origin. Unless they are picked off, the leaves turn brown and fall off after 24 hours. 78-82 Nothing happens at the chosen point of origin.\nInstead, a burst of colorful, shimmering light extends from you in a 30-foot Emanation.\nEach creature in the area must succeed on a DC 15 Constitution saving throw or have the Blinded condition for 1 minute. A creature repeats the save at the end of each of its turns, ending the effect on itself on a success. 83-87 Nothing happens at the chosen point of origin.\nInstead, you cast Invisibility on yourself. 88-92 Nothing happens at the chosen point of origin. Instead, a stream of 1d4 × 10 gems, each worth 1 GP, shoots from the wand's tip in a Line 30 feet long and 5 feet wide toward the chosen point of origin. Each gem deals 1 Bludgeoning damage, and the total damage of the gems is divided equally among all creatures in the Line. 93-97 You cast Polymorph, targeting the creature closest to the chosen point of origin. Roll 1d4 to determine the target's new form. On a 1, the new form is a Black Bear; on a 2, the new form is a Giant Wasp; on a 3-4, the new form is a Frog. 98-00 The creature closest to the chosen point of origin makes a DC 15 Constitution saving throw. On a failed save, the creature has the Restrained condition and begins to turn to stone. While Restrained in this way, the creature repeats the save at the end of its next turn. On a successful save, the effect ends.\nOn a failed save, the creature has the Petrified condition instead of the Restrained condition.\nThe petrification lasts until the creature is freed by the Greater Restoration spell or similar magic."
   },

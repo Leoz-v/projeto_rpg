@@ -188,6 +188,18 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
         <span className="hint"> (restam {entry.left})</span>
       </p>
       {entry.duration !== undefined && <p className="hint">Duração: {entry.duration}</p>}
+      {/* A linha rolada na tabela do item (Wand of Wonder; nota 0147): o mestre aplica. */}
+      {entry.table && (
+        <p>
+          <span className="roll-label">Tabela: {entry.table.roll}</span> {entry.table.text}
+          {entry.table.sub && (
+            <>
+              {' '}
+              <span className="roll-label">({entry.table.sub.roll})</span> {entry.table.sub.text}
+            </>
+          )}
+        </p>
+      )}
       <details>
         <summary>Texto do item</summary>
         <p className="monster-text">{entry.description}</p>

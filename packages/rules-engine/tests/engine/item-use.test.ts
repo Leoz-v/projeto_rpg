@@ -58,12 +58,15 @@ describe('item use (note 0074)', () => {
 
   it('every usable item of the SRD is consumable, has an area (note 0102), spends charges or is used at will (note 0116), and no item shares its id with a spell (the id links the effect)', () => {
     const usable = compendium.items.filter((i) => itemUse(i, undefined) ?? (i.kind === 'magic_item' && i.variants.some((v) => itemUse(i, v.id))));
-    // Mais o Basic Poison e 13 dos 14 venenos de exemplo (Midnight Tears fica com o mestre; nota 0127).
-    expect(usable).toHaveLength(49);
+    // Mais o Basic Poison e 13 dos 14 venenos de exemplo (Midnight Tears fica com o mestre; nota 0127),
+    // e os Manuals e Tomes, os talismãs e a Wand of Wonder (nota 0147).
+    expect(usable).toHaveLength(58);
     const atWill = ['ring_of_invisibility', 'rope_of_entanglement'];
     for (const i of usable) {
       const use = itemUse(i, undefined);
-      expect(isConsumed(i) || use?.area !== undefined || use?.charges !== undefined || atWill.includes(i.id), i.id).toBe(true);
+      // O efeito para sempre também gasta o item (Manuals e Tomes; nota 0147).
+      const permanent = use?.parts.some((p) => p.kind === 'permanent') === true;
+      expect(isConsumed(i) || permanent || use?.area !== undefined || use?.charges !== undefined || atWill.includes(i.id), i.id).toBe(true);
     }
     const spells = new Set(compendium.spells.map((s) => s.id));
     expect(usable.filter((i) => spells.has(i.id))).toEqual([]);

@@ -327,7 +327,7 @@
     },
     "item:amulet_of_proof_against_detection_and_location": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:amulet_of_the_planes": {
       "category": "gm",
@@ -339,19 +339,19 @@
     },
     "item:apparatus_of_the_crab": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:bag_of_beans": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:bag_of_devouring": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:bag_of_holding": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:bead_of_force#sphere": {
       "category": "gm",
@@ -381,21 +381,17 @@
       "category": "gm",
       "reason": "Movimento, posição ou deslocamento: o Host não controla o movimento dos tokens (o mestre e a mesa conduzem)."
     },
-    "item:cloak_of_displacement": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
     "item:dancing_sword": {
       "category": "gm",
       "reason": "Narrativo: a espada voa e ataca com o seu bônus; os ataques dela ficam com a mesa (nota 0117)."
     },
     "item:decanter_of_endless_water": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:deck_of_illusions": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:dimensional_shackles": {
       "category": "gm",
@@ -411,7 +407,7 @@
     },
     "item:efficient_quiver": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:eversmoking_bottle": {
       "category": "gm",
@@ -423,7 +419,7 @@
     },
     "item:folding_boat": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:gem_of_brightness": {
       "category": "gm",
@@ -435,7 +431,7 @@
     },
     "item:handy_haversack": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:hat_of_many_spells": {
       "category": "gm",
@@ -443,11 +439,11 @@
     },
     "item:helm_of_brilliance": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:helm_of_telepathy": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:horseshoes_of_a_zephyr": {
       "category": "gm",
@@ -459,11 +455,11 @@
     },
     "item:immovable_rod": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:instant_fortress": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:iron_flask": {
       "category": "gm",
@@ -471,39 +467,23 @@
     },
     "item:lantern_of_revealing": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:mace_of_disruption#destroy": {
-      "category": "gm",
-      "reason": "Destruir com 25 PV ou menos depois do dano fica com o mestre ao aplicar o dano (nota 0117)."
-    },
-    "item:manual_of_bodily_health": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:manual_of_gainful_exercise": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:manual_of_golems": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:manual_of_quickness_of_action": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:marvelous_pigments": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:mirror_of_life_trapping": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:mysterious_deck": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:oil_of_etherealness": {
       "category": "gm",
@@ -519,7 +499,7 @@
     },
     "item:pipes_of_the_sewers": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:plate_armor_of_etherealness": {
       "category": "gm",
@@ -527,7 +507,7 @@
     },
     "item:portable_hole": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:potion_of_longevity": {
       "category": "gm",
@@ -543,15 +523,15 @@
     },
     "item:ring_of_feather_falling": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
-    "item:ring_of_free_action": {
+    "item:ring_of_free_action#movement": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "O Terreno Difícil e o Deslocamento que a magia não reduz: o Host não controla o movimento."
     },
     "item:ring_of_mind_shielding": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:ring_of_regeneration": {
       "category": "gm",
@@ -567,7 +547,7 @@
     },
     "item:ring_of_three_wishes": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:ring_of_x_ray_vision": {
       "category": "gm",
@@ -579,7 +559,7 @@
     },
     "item:robe_of_useful_items": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:rod_of_absorption": {
       "category": "gm",
@@ -595,15 +575,15 @@
     },
     "item:sending_stones": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:sovereign_glue": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:sphere_of_annihilation": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:staff_of_charming#enchantment": {
       "category": "gm",
@@ -613,29 +593,17 @@
       "category": "gm",
       "reason": "A nuvem de insetos muda a visibilidade da área: o mestre conduz."
     },
-    "item:talisman_of_pure_good": {
+    "item:talisman_of_pure_good#touch": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "O dano em quem toca ou carrega o talismã (Fiend ou Undead): o mestre aplica."
     },
-    "item:talisman_of_ultimate_evil": {
+    "item:talisman_of_ultimate_evil#touch": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:tome_of_clear_thought": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:tome_of_leadership_and_influence": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
-    },
-    "item:tome_of_understanding": {
-      "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "O dano em quem toca ou carrega o talismã (quem não é Fiend nem Undead): o mestre aplica."
     },
     "item:universal_solvent": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:wand_of_enemy_detection": {
       "category": "gm",
@@ -645,13 +613,13 @@
       "category": "gm",
       "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
     },
-    "item:wand_of_wonder": {
+    "item:wand_of_wonder#effects": {
       "category": "gm",
-      "reason": "Narrativo, exploração ou escolha livre do mestre: sem regra que o Host possa resolver sem distorcer."
+      "reason": "O efeito da linha rolada (a magia, a área, a criatura): o Host rola e mostra; o mestre aplica."
     },
     "item:well_of_many_worlds": {
       "category": "gm",
-      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente (Manuals/Tomes viram ajuste do mestre)."
+      "reason": "Utilidade, armazenamento, narrativa ou efeito permanente que fica com o mestre."
     },
     "item:winged_boots": {
       "category": "gm",

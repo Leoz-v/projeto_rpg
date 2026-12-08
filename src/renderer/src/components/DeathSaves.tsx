@@ -10,7 +10,7 @@ import { signed } from './sheet-labels';
 
 const MODE_LABEL = { advantage: 'Vantagem', disadvantage: 'Desvantagem' } as const;
 const OUTCOME_LABEL = { success: 'sucesso', failure: 'falha', two_failures: 'duas falhas', revived: 'recupera 1 PV' } as const;
-const CAUSE_LABEL = { damage: 'Dano', healing: 'Cura', gm: 'Mestre', exhaustion: 'Exaustão' } as const;
+const CAUSE_LABEL = { damage: 'Dano', healing: 'Cura', gm: 'Mestre', exhaustion: 'Exaustão', destroyed: 'Destruído' } as const;
 
 /** "Morto", "Estável" ou a contagem (✔✔○ ✘○○). */
 export function DeathSavesTally({ state }: { state: DeathSaves }) {
