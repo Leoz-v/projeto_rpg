@@ -160,7 +160,8 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
       - Restos do backlog: as 3 entradas de monstro (✅ 23f3), uma revisão das deixadas com o mestre (`gm`) e o combate montado e subaquático (pp. 15–16).
    8. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter". Escolhas do usuário (07/12/2026; nota 0148): o TS faz a leitura genérica em `rules-engine/convert` e o Python fica com a extração do PDF e a curadoria, com um teste de paridade contra o compêndio; seis conversores, um PR cada; o que é genérico entra, e os padrões da curadoria viram sugestão revisada.
       - ✅ 24a monstros (`convertMonster`, o fixture `tests/srd/monster-blocks.json` e o teste de paridade nos 330 blocos; ver `docs/decisions/0148-conversores-em-typescript.md`).
-      - 24b magias, 24c itens, 24d talentos, 24e antecedentes, 24f espécies.
+      - ✅ 24b magias (`convertSpell`, com a resolução sugerida; o fixture `tests/srd/spell-blocks.json` e o teste de paridade nas 339 magias).
+      - 24c itens, 24d talentos, 24e antecedentes, 24f espécies.
 
 ## Trilhas paralelas
 

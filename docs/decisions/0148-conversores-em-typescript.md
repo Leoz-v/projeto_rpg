@@ -53,6 +53,27 @@ Escolhas do usuário (07/12/2026):
   - nenhum problema;
   - exatamente os seis erros conhecidos do SRD.
 
+### 24b, as magias
+
+- **`convertSpell(texto)`:** o texto de uma magia no formato do SRD 5.2.1, com o nome na primeira linha e o círculo, a escola e as classes na segunda ("Level 3 Evocation (Sorcerer, Wizard)" ou "Evocation Cantrip (Wizard)"). Devolve:
+  - `data`, os dados lidos, para o formulário: os campos, os componentes, a Concentração, o ritual, as classes, a descrição e a área;
+  - `spell`, os dados validados pelo `SpellSchema`;
+  - `suggested`, os campos de `data` que são sugestão (`resolution` e `cantripUpgrade`), para o editor pedir a confirmação;
+  - `problems`, o que o texto não deixou ler.
+- **A resolução sugerida:** a primeira parte que o texto deixa ler, nas frases de sempre do SRD:
+  - o ataque de magia ("Make a ranged spell attack"), com o dano, as condições no acerto e os projéteis ("for each ray");
+  - a salvaguarda, com o dano, a metade no sucesso, as condições (e a escolha entre elas), até quando duram e a salvaguarda repetida;
+  - a cura e os PV temporários, com o modificador de conjuração e os alvos ("Up to six creatures");
+  - o dano a mais de um golpe ("takes an extra 2d8 Radiant damage");
+  - o acréscimo por círculo, os alvos a mais por círculo e a melhoria do truque.
+- **Fica com o mestre:** as outras partes de uma magia com mais de uma, os bônus (`buff`), as restaurações, os retornos da morte e os efeitos do catálogo na falha.
+- **No Python não há o par da sugestão:** no SRD, a resolução é toda curada à mão (`spell_resolution.py`). O teste confere a sugestão contra a curada, nas 178 magias que a têm:
+  - pelo menos 86 iguais e 109 iguais ou contidas na curada;
+  - só duas que a contradizem, conhecidas (Conjure Elemental e Holy Aura).
+- **O fixture:** `tests/srd/spell-blocks.json`, com o texto de cada uma das 339 magias. O teste exige o mesmo JSON de `spells.json`, sem nenhum problema, menos a curadoria por magia:
+  - a resolução, as invocações e as formas;
+  - as áreas que o importador tira (`NO_AREA`: o tamanho de um objeto ou de uma ilusão) ou multiplica (`AREA_COUNT`). No texto colado, a área vem como lida, e o usuário tira.
+
 ## Alternativas descartadas
 
 - **Tudo para TypeScript, sem Python:** uma linguagem só, mas um porte de cerca de 5.800 linhas, extração do PDF incluída, sem ganho para o editor.

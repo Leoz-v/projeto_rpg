@@ -6,4 +6,5 @@
  */
 export { type ConvertLookups, convertMonster, type ConvertMonsterOptions, type MonsterConversion } from './monster';
 export { parseArea } from './areas';
+export { convertSpell, type SpellConversion } from './spell';
 export { cleanLines, normalizeText } from './text';
