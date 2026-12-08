@@ -275,6 +275,13 @@ EFFECTS = {
     "Cloak of Arachnida": ([{"type": "resistance", "damageType": "poison"}, {"type": "grant_speed", "speed": "climb", "value": "walk"}],
                            "You have a Climb Speed equal to your Speed"),
     "Cloak of Elvenkind": ([{"type": "advantage", "target": "skill.stealth"}], "you have Advantage on Dexterity (Stealth) checks"),
+    # A revisão dos itens com o mestre (nota 0147).
+    "Cloak of Displacement": ([{"type": "attacks_against", "mode": "disadvantage", "suppressible": True}],
+                              "causing any creature to have Disadvantage on attack rolls against you"),
+    "Ring of Free Action": ([{"type": "condition_ward", "conditions": ["paralyzed", "restrained"], "magical": True}],
+                            "magic can neither reduce any of your Speeds nor cause you to have the Paralyzed or Restrained condition"),
+    "Talisman of Pure Good": (spell_bonus(2), "You gain a +2 bonus to spell attack rolls while you wear or hold it"),
+    "Talisman of Ultimate Evil": (spell_bonus(2), "You gain a +2 bonus to spell attack rolls while you wear or hold it"),
     "Cloak of Protection": ([{"type": "flat_bonus", "target": "ac", "value": 1}, {"type": "flat_bonus", "target": "save.all", "value": 1}],
                             "+1 bonus to Armor Class and saving throws"),
     "Cloak of the Bat": ([{"type": "advantage", "target": "skill.stealth"}], "you have Advantage on Dexterity (Stealth) checks"),

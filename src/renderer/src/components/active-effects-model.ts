@@ -77,6 +77,7 @@ const TIMED_DESCRIPTION: Record<TimedEffect['kind'], string> = {
   sundering: 'Próximo ataque contra este alvo recebe bônus de dano.',
   defended: 'Ataques subsequentes da fonte têm penalidade até o fim do turno.',
   enfeebled: 'Desvantagem na próxima jogada de ataque.',
+  suppressed: 'A ilusão para até o início do próximo turno: os ataques contra a criatura não têm Desvantagem.',
 };
 
 /**

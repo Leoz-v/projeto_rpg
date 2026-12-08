@@ -304,6 +304,8 @@ export interface AttacksAgainst {
   mode: 'advantage' | 'disadvantage' | 'no_advantage' | 'miss';
   from?: readonly CreatureType[] | undefined;
   note?: string | undefined;
+  /** Para depois do dano e com Deslocamento 0 (Cloak of Displacement; nota 0147). */
+  suppressible?: true | undefined;
   source: SourceLabel;
 }
 

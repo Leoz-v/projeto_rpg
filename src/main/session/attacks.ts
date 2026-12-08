@@ -26,6 +26,7 @@ import { checkSwallow, swallowOne } from './monster-actions';
 import { countAttack } from './turn-attacks';
 import { curseFromMonster, laughterOnDamage } from './afflictions';
 import { repeatSavesOnDamage } from './repeat-saves';
+import { afterDamageRiders, displacementSuppressed, suppressOnDamage } from './item-wonders';
 import { travelDeclared } from './travel';
 import { swims } from './hazards';
 
@@ -158,9 +159,11 @@ export interface AttackCircumstances {
 /** `attacks_against` que pesam no token: da ficha do personagem ligado, ou dos efeitos de magia e dos traços do monstro (nota 0093). */
 function attacksAgainst(ctx: SessionContext, token: Token, attack: IncomingAttack | undefined): { list: AttacksAgainst[]; reminders: string[] } {
   const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
-  if (character) return { list: ctx.deps.characterSheet(character)?.attacksAgainst ?? [], reminders: [] };
+  // O Cloak of Displacement parado (nota 0147): depois do dano, até o início do próximo turno, ou com Deslocamento 0.
+  const active = (list: readonly AttacksAgainst[]): AttacksAgainst[] => (list.some((a) => a.suppressible) && displacementSuppressed(ctx, token) ? list.filter((a) => !a.suppressible) : [...list]);
+  if (character) return { list: active(ctx.deps.characterSheet(character)?.attacksAgainst ?? []), reminders: [] };
   const traits = monsterTraitAttacksAgainst(ctx, token, attack);
-  return { list: [...creatureAttacksAgainst(token.spellEffects), ...traits.list], reminders: traits.reminders };
+  return { list: active([...creatureAttacksAgainst(token.spellEffects), ...traits.list]), reminders: traits.reminders };
 }
 
 /** Tipo de criatura do token: o do bloco, ou Humanoide (as espécies do SRD); `undefined` fora do mapa ou sem bloco. */
@@ -980,8 +983,10 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
   const drain = amount > 0 ? [() => drainOnDamage(ctx, playerId, proposal.entryId, amount)] : [];
   // As salvaguardas que se repetem com o dano (Hideous Laughter, Dominate Person; nota 0144).
   const repeating = amount > 0 ? [() => repeatSavesOnDamage(ctx, playerId, token.id)] : [];
-  if (turnDamage.length === 0 && laughing.length === 0 && drain.length === 0 && repeating.length === 0) return applied;
-  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : []), ...drain, ...repeating]);
+  // O Cloak of Displacement para; a Mace of Disruption pede a salvaguarda (nota 0147).
+  const items = amount > 0 ? [() => suppressOnDamage(ctx, token.id), () => afterDamageRiders(ctx, playerId, proposal.entryId, token.id)] : [];
+  if (turnDamage.length === 0 && laughing.length === 0 && drain.length === 0 && repeating.length === 0 && items.length === 0) return applied;
+  return ctx.inSequence(applied, [...laughing, ...(turnDamage.length > 0 ? [() => (ctx.current.tokens[token.id] ? recordTurnDamage(ctx, ctx.token(token.id), turnDamage) : [])] : []), ...drain, ...repeating, ...items]);
 }
 
 /**

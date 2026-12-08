@@ -426,6 +426,7 @@ Vantagem ou Desvantagem de quem ataca a criatura (nota 0062), ou nenhuma Vantage
 { "type": "attacks_against", "mode": "no_advantage", "when": { "not": { "hasCondition": "incapacitated" } } }
 ```
 
+- `suppressible: true` (Cloak of Displacement; nota 0147): o efeito para depois de a criatura sofrer dano (`damage.apply`), até o início do próximo turno dela no combate (efeito temporário `suppressed`), e enquanto ela está Agarrada, Impedida, Paralisada, Petrificada, Atordoada ou Inconsciente (Deslocamento 0).
 - `mode`: `advantage` (Faerie Fire), `disadvantage` (Blur), `no_advantage` (Elusive): o ataque perde toda Vantagem, inclusive a declarada e a da ficha de quem ataca; as anuladas vão para o lembrete. A Desvantagem continua. Ou `miss` (Greater Magic Resistance; nota 0093): o ataque erra sozinho, mesmo com 20 natural, com a nota "Erra sozinho" no chat.
 - Num traço de monstro, `when` vale com o estado do monstro alvo (condições, Sangrando) e o ataque que chega (`attackKind`, `attackRange`): `{ "attackKind": "spell" }` só nos ataques de magia.
 - `from`: só vale para atacantes destes tipos de criatura. O tipo vem do bloco do monstro; um personagem é Humanoide. Sem o tipo (atacante fora do mapa ou sem bloco), vira lembrete.
@@ -474,6 +475,7 @@ Dano extra do ataque com arma que depende do alvo, do d20 ou da escolha de quem 
 - `scope: "weapon"`: como no `extra_damage`. Os dados dobram no Acerto Crítico; um número fixo, não. `note` vira lembrete no ataque.
 - `pactWeapon`: só nos ataques com a arma do pacto (Lifedrinker; nota 0104).
 - Nota 0117: `marked` só entra contra o alvo que quem ataca marcou com essa marca (a parte `mark` de um uso; Oathbow). `onHitSave` (`ability`, `dc`, `conditions`, `failNote`): no acerto em que o dano extra entra, o alvo rola a salvaguarda, como uma parte `save` de característica (Staff of Withering, Sword of Wounding).
+- Nota 0147: `afterDamage` (`maxHp`, `ability`, `dc`, `onSuccess`): depois do dano do ataque com a arma aplicado (`damage.apply`), o monstro alvo dos `onlyTypes` com `maxHp` PV ou menos rola a salvaguarda; na falha, é destruído; no sucesso, as condições de `onSuccess` até o fim do próximo turno de quem atacou (Mace of Disruption).
 - Nota 0127 (venenos): `onHitSave.damage` (`dice` e `type`) é o dano da salvaguarda, com `onSuccess` (`half` ou `none`, padrão `none`). `consumed: true`: o efeito é entregue uma vez; o Host tira da arma o ajuste que o dá no acerto em que ele entra. Com `dice: "0"`, não há dano extra, só a salvaguarda (Wyvern Poison).
 
 ### 3.30 `feature_use`

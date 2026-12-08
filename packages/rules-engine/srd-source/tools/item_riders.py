@@ -20,8 +20,9 @@ RIDERS = {
                      "the Giant takes an extra 2d6 damage of the weapon's type and must succeed on a DC 15 Strength saving throw or have the Prone condition"),
     "holy_avenger": ([r("holy_avenger", "Holy Avenger", "2d10", damageType="radiant", onlyTypes=["fiend", "undead"])],
                      "When you hit a Fiend or an Undead with it, that creature takes an extra 2d10 Radiant damage"),
+    # A salvaguarda depois do dano (nota 0147): o Host rola quando o dano é aplicado.
     "mace_of_disruption": ([r("mace_of_disruption", "Mace of Disruption", "2d6", damageType="radiant", onlyTypes=["fiend", "undead"],
-                              note="Com 25 PV ou menos depois do dano: salvaguarda de Sabedoria CD 15 ou é destruído; no sucesso, Amedrontado.")],
+                              afterDamage={"maxHp": 25, "ability": "wis", "dc": 15, "onSuccess": ["frightened"]})],
                            "When you hit a Fiend or an Undead with this magic weapon, that creature takes an extra 2d6 Radiant damage"),
     "sun_blade": ([r("sun_blade", "Sun Blade", "1d8", damageType="radiant", onlyTypes=["undead"])],
                   "When you hit an Undead with it, that target takes an extra 1d8 Radiant damage"),
