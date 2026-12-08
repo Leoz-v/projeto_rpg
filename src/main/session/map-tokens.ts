@@ -30,6 +30,7 @@ import { endTokenConcentration } from './monster-concentration';
 import { mountedMoveProblem, mountPartnerMove } from './mounts';
 import { concentrationBreaks, deathStateEntry } from './vitality';
 import { trapsOnMove } from './traps';
+import { zoneSavesOnEnter } from './spell-zones';
 
 /** Mapas, tokens e rolagens livres do chat. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -114,15 +115,21 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const targetOwners = charOwner !== undefined && !token.ownerIds.includes(charOwner) ? [...token.ownerIds, charOwner] : token.ownerIds;
   ops.push(...recordExploredOps(ctx, map, nextTokens, targetOwners.length > 0 ? targetOwners : [token.id]));
+  // As áreas de magia em que o token (e a montaria junto) entrou, no combate (Sleet Storm; nota 0146), também quando o mestre arrasta.
+  const zones = ctx.current.combat ? [() => zoneSavesOnEnter(ctx, playerId, token), ...(along ? [() => zoneSavesOnEnter(ctx, playerId, along.partner)] : [])] : [];
   // As armadilhas escondidas em que o token entrou disparam (nota 0128); o mestre arrastando reposiciona sem disparar.
-  if (!enforceCollision || map.traps.length === 0) return ops;
-  return ctx.inSequence(ops, [
-    () => {
-      const moved = ctx.current.tokens[token.id];
-      const now = ctx.current.maps[map.id];
-      return moved && now ? trapsOnMove(ctx, playerId, now, moved, token.position) : [];
-    },
-  ]);
+  const traps =
+    enforceCollision && map.traps.length > 0
+      ? [
+          () => {
+            const moved = ctx.current.tokens[token.id];
+            const now = ctx.current.maps[map.id];
+            return moved && now ? trapsOnMove(ctx, playerId, now, moved, token.position) : [];
+          },
+        ]
+      : [];
+  if (traps.length === 0 && zones.length === 0) return ops;
+  return ctx.inSequence(ops, [...traps, ...zones]);
 }
 
 export function updateToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.update'>): PatchOp[] {

@@ -127,8 +127,6 @@ SPELL_REASONS = {
 SPELL_REASON_OVERRIDE = {
     "eyebite": "Três efeitos à escolha e um alvo novo a cada turno: o mestre conduz.",
     "power_word_stun": "Sem salvaguarda: depende dos PV atuais do alvo (150 ou menos), que o mestre confere.",
-    "sleet_storm": "Área com salvaguarda a cada turno, que derruba e quebra a Concentração: o mestre conduz.",
-    "stinking_cloud": "Salvaguarda no início de cada turno na nuvem, Envenenado só até o fim daquele turno: o mestre conduz.",
     "divine_word": "Efeito pelos PV atuais de cada alvo e banimento por tipo de criatura: o mestre aplica.",
     "telekinesis": "Move criaturas ou objetos a cada turno, com Impedido até o fim do próximo turno: o mestre conduz.",
     "antipathy_sympathy": "Salvaguarda quando uma criatura do tipo escolhido se aproxima, por dias: o mestre conduz.",

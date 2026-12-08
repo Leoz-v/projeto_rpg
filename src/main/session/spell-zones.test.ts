@@ -1,0 +1,119 @@
+import { randomUUID } from 'node:crypto';
+import { type Creature, loadSrdCompendium } from 'rules-engine';
+import { describe, expect, it } from 'vitest';
+import { type ChatEntry, SessionStateSchema } from '../../shared/protocol';
+import { characterSheet } from '../character-sheet';
+import { HostSession } from './executor';
+
+/**
+ * As áreas de magia por turno (nota 0146): o "Sacerdote" do mestre é o Priest
+ * do SRD com Stinking Cloud e Sleet Storm; o Goblin é do SRD.
+ */
+
+const compendium = loadSrdCompendium();
+const GM = { playerId: randomUUID(), displayName: 'Mestre' };
+
+const priest = compendium.creatures.find((c) => c.id === 'priest') as Creature;
+const cleric: Creature = {
+  ...priest,
+  id: 'cleric',
+  name: 'Sacerdote',
+  actions: priest.actions.map((a) => (a.kind === 'spellcasting' ? { ...a, spells: [...a.spells, ...['stinking_cloud', 'sleet_storm'].map((spellId) => ({ spellId, uses: 'at_will' as const }))] } : a)),
+};
+const creature = (id: string) => (id === 'cleric' ? cleric : compendium.creatures.find((c) => c.id === id));
+
+const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
+
+function table() {
+  const queue: number[] = [];
+  const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
+    rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
+    now: () => 1763769600000,
+    newId: randomUUID,
+    monsterExists: (id) => creature(id) !== undefined,
+    assetExists: () => false,
+    pruneSteps: (s) => s,
+    itemProblems: () => [],
+    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    monsterHpMax: (id) => creature(id)?.hp.average,
+    creature,
+    item: (id) => compendium.items.find((x) => x.id === id),
+    spell: (id) => compendium.spells.find((s) => s.id === id),
+  });
+  session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
+  const mapId = Object.keys(session.state.maps)[0] ?? '';
+  const place = (name: string, monsterId: string, x: number, y: number) => session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, y), size: 'medium', monsterId } });
+  place('Goblin', 'goblin_warrior', 10, 10);
+  place('Sacerdote', 'cleric', 30, 30);
+  const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
+  const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
+  const saves = () => session.state.chat.filter((e) => e.kind === 'save_roll').length;
+  /** O Sacerdote conjura e põe o gabarito centrado no ponto (em quadrados). */
+  const zone = (spellId: string, at: { x: number; y: number }) => {
+    session.handle(GM.playerId, { kind: 'monster.cast', data: { tokenId: token('Sacerdote'), spellId } });
+    return session.handle(GM.playerId, { kind: 'template.place', data: { mapId, at, source: { entryId: last('spell_cast')?.id ?? '', part: 0 } } });
+  };
+  const fight = (...names: string[]) => {
+    queue.push(...names.map(() => 10));
+    session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: names.map(token) } });
+  };
+  const next = (...rolls: number[]) => {
+    queue.push(...rolls);
+    return session.handle(GM.playerId, { kind: 'combat.next', data: {} });
+  };
+  const move = (name: string, x: number, y: number, ...rolls: number[]) => {
+    queue.push(...rolls);
+    return session.handle(GM.playerId, { kind: 'token.move', data: { tokenId: token(name), to: cell(x, y) } });
+  };
+  const conditionsOf = (name: string) => session.state.tokens[token(name)]?.conditions.active ?? [];
+  const valid = () => SessionStateSchema.safeParse(session.state).success;
+  return { session, queue, token, last, saves, zone, fight, next, move, conditionsOf, valid };
+}
+
+describe('HostSession: spell areas that last, every turn (note 0146)', () => {
+  it('Stinking Cloud: the save of who starts the turn in it; Poisoned until the end of that turn', () => {
+    const t = table();
+    t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
+    t.fight('Goblin');
+    t.next(1);
+    expect(t.last('save_roll')).toMatchObject({ ability: 'con', results: [{ success: false }] });
+    expect(t.last('save_roll')?.label).toContain('começou o turno');
+    expect(t.conditionsOf('Goblin')).toMatchObject([{ condition: 'poisoned', until: { at: 'turn_end', tokenId: t.token('Goblin'), round: 2 } }]);
+    expect(t.valid()).toBe(true);
+    // O fim do turno tira o Envenenado; o turno novo rola de novo.
+    t.next(20);
+    expect(t.last('save_roll')?.results[0]?.success).toBe(true);
+    expect(t.conditionsOf('Goblin')).toEqual([]);
+  });
+
+  it('nothing when the Concentration ends or out of the area', () => {
+    const t = table();
+    t.zone('stinking_cloud', { x: 20.5, y: 20.5 });
+    t.fight('Goblin');
+    const before = t.saves();
+    t.next(1);
+    expect(t.saves()).toBe(before);
+    t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
+    t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
+    t.next(1);
+    expect(t.saves()).toBe(before);
+  });
+
+  it('Sleet Storm: entering it rolls once per turn; the failure is Prone and breaks the Concentration', () => {
+    const t = table();
+    t.zone('sleet_storm', { x: 20, y: 20 });
+    t.fight('Goblin', 'Sacerdote');
+    t.move('Goblin', 20, 20, 20);
+    expect(t.last('save_roll')).toMatchObject({ ability: 'dex', results: [{ success: true }] });
+    expect(t.last('save_roll')?.label).toContain('entrou');
+    const before = t.saves();
+    t.move('Goblin', 10, 10);
+    t.move('Goblin', 20, 20);
+    expect(t.saves()).toBe(before);
+    // O Sacerdote entra na própria Sleet Storm e falha: Caído, e a magia acaba.
+    t.move('Sacerdote', 21, 20, 1);
+    expect(t.conditionsOf('Sacerdote').map((c) => c.condition)).toEqual(['prone']);
+    expect(t.session.state.tokens[t.token('Sacerdote')]?.concentration).toBeNull();
+    expect(t.valid()).toBe(true);
+  });
+});

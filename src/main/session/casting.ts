@@ -43,7 +43,7 @@ import { monsterTraitRoll, traitsOf } from './monster-traits';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, conditionTiming, imposeConditions, putSpellEffects } from './spell-effects';
 import { addRepeat } from './repeat-saves';
 import { timedEffectEntry } from './combat';
-import { concentrateToken } from './monster-concentration';
+import { concentrateToken, endTokenConcentration } from './monster-concentration';
 import { spendMonsterUse } from './monsters';
 import { changeResource, latestSpent } from './resources';
 import { changeSpellSlot } from './spell-slots';
@@ -52,7 +52,7 @@ import { applyRevive } from './revival';
 import { applyCure } from './restoration';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSpellDc } from './spell-defenses';
 import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty } from './spell-modifiers';
-import { concentrate } from './vitality';
+import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
@@ -879,7 +879,25 @@ function metamagicTargets(
 }
 
 /** O que a falha numa parte de magia faz em quem falhou: efeitos (nota 0062) e condições (nota 0058). */
-function spellFailure(
+/** A falha numa salvaguarda de magia: a de sempre e, com `breaksConcentration`, a Concentração de quem falhou acaba depois (Sleet Storm; nota 0146). */
+function spellFailure(ctx: SessionContext, playerId: string, failure: SpellFailure, failed: Token[], fromSave: string): PatchOp[] {
+  const ops = spellFailureEffects(ctx, playerId, failure, failed, fromSave);
+  if (!failure.part.breaksConcentration) return ops;
+  return ctx.inSequence(
+    ops,
+    failed.map((target) => () => {
+      const token = ctx.current.tokens[target.id];
+      if (!token) return [];
+      const character = token.characterId !== null ? ctx.current.characters[token.characterId] : undefined;
+      if (character) return endConcentration(ctx, playerId, character, 'failed_save');
+      return token.concentration ? endTokenConcentration(ctx, playerId, token, 'failed_save') : [];
+    }),
+  );
+}
+
+type SpellFailure = Parameters<typeof spellFailureEffects>[2];
+
+function spellFailureEffects(
   ctx: SessionContext,
   playerId: string,
   failure: {
@@ -926,11 +944,11 @@ function spellFailure(
     ops.push(ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf, casterName: user.name, label, results }), ...put.ops);
   }
   if (conditions.length === 0) return repeat ? ctx.inSequence(ops, [() => repeating(new ConditionLedger(ctx))]) : ops;
-  const timing = conditionTiming(ctx, part.conditionsEnd, user.link);
   const ledger = new ConditionLedger(ctx);
   const origin = linkOrigin(ctx, user.link);
   const results: { targetTokenId: string; targetName: string; notes: string[] }[] = [];
   for (const target of failed) {
+    const timing = conditionTiming(ctx, part.conditionsEnd, user.link, target);
     // Sleep (nota 0145): as condições acabam se o alvo sofrer dano.
     const done = imposeConditions(ctx, playerId, ledger, target, conditions, { ...timing, fromSave, origin, ...(repeat?.stage?.endsOnDamage ? { endsOnDamage: { entryId: fromSave } } : {}) }, label);
     ops.push(...done.ops);

@@ -7,6 +7,7 @@ import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
 import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { repeatSavesAt } from './repeat-saves';
+import { zoneSavesAtStart } from './spell-zones';
 import { regainReaction } from './damage-reactions';
 import { monsterTraitRoll } from './monster-traits';
 import { rechargeMonster } from './monsters';
@@ -171,7 +172,7 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
   const startOps = started !== undefined ? turnStart(ctx, playerId, beforeStart, started) : [];
   const begun = [...done, ...repeatEnd, ...startOps];
   const repeatStart = started !== undefined ? ctx.inSequence(begun, [() => repeatSavesAt(ctx, playerId, started, 'turn_start')]).slice(begun.length) : [];
-  return [
+  const advanced = [
     ...(position.newRound ? [ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'round', round: position.round })] : []),
     ...expired.ops,
     ...endOps,
@@ -181,6 +182,8 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
     // O dano por tipo do turno zera (Loathsome Limbs; nota 0120).
     ctx.replaceCombat({ ...withoutTurnDamage(combat), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];
+  // As áreas de magia em que o token começa o turno (Stinking Cloud; nota 0146), já no turno novo.
+  return started !== undefined ? ctx.inSequence(advanced, [() => zoneSavesAtStart(ctx, playerId, started)]) : advanced;
 }
 
 /**

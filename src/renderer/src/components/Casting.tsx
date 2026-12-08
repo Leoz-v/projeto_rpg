@@ -200,7 +200,7 @@ type CastEntry = Extract<ChatEntry, { kind: 'spell_cast' }>;
 type SpellDamageEntry = Extract<ChatEntry, { kind: 'spell_damage' }>;
 type SpellAppliedEntry = Extract<ChatEntry, { kind: 'spell_applied' }>;
 
-const END_LABEL = { spell: 'até a magia acabar', caster_turn_start: 'até o início do próximo turno de quem conjurou', caster_turn_end: 'até o fim do próximo turno de quem conjurou' } as const;
+const END_LABEL = { spell: 'até a magia acabar', caster_turn_start: 'até o início do próximo turno de quem conjurou', caster_turn_end: 'até o fim do próximo turno de quem conjurou', target_turn_end: 'até o fim do turno do alvo' } as const;
 
 /** Ataque e dano direto: um alvo por ataque ou projétil (pode repetir). Os demais: alvos distintos, até `count`. */
 const pickPerSlot = (part: SpellEffectPart): part is Extract<SpellEffectPart, { kind: 'attack' | 'damage' }> => part.kind === 'attack' || part.kind === 'damage';
@@ -258,7 +258,10 @@ function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effec
   const extra = conditions.length > 0 ? ` · ${part.kind === 'attack' ? 'no acerto' : 'na falha'}: ${conditionText}${end}` : '';
   const failEffects = part.kind === 'save' && part.onFailEffects.length > 0 ? ` · na falha: ${part.onFailEffects.map(describeEffect).join(' · ')}` : '';
   const failOptions = part.kind === 'save' && part.options.length > 0 ? ` · na falha, à escolha: ${part.options.map((o) => o.label).join(', ')}` : '';
-  return `${how}${damage ? ` · ${damage}` : ''}${extra}${failEffects}${failOptions}`;
+  // A área que fica no mapa (nota 0146): o Host rola no turno de quem está nela.
+  const zone = part.kind === 'save' && part.zone ? ` · ${part.zone.enter ? 'quem entra no gabarito ou começa o turno nele' : 'quem começa o turno no gabarito'} salva sozinho` : '';
+  const breaks = part.kind === 'save' && part.breaksConcentration ? ' · na falha, perde a Concentração' : '';
+  return `${how}${damage ? ` · ${damage}` : ''}${extra}${breaks}${failEffects}${failOptions}${zone}`;
 }
 
 /** Armas empunhadas do personagem alvo, pela ficha dele. */

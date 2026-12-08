@@ -1,4 +1,4 @@
-import { type Ability, applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
+import { type Ability, applyHitPointChange, CONDITION_NAME, type Condition, type ConditionOrigin, currentHitPoints, type Effect, hasUnsupportedCreatureEffect, type ImposedConditions, maxDice, nextTurnRound, sizeAtMost, rollDice, splitHealingProblem, type TurnExpiry, withoutDependents } from 'rules-engine';
 import { healingBlocked } from './monster-damage';
 import { lifeBond } from './summons';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, type PatchOp, type Role, sameSpellLink, type SpellLink, type SessionCharacter, type TableCondition, type Token, toPointer } from '../../shared/protocol';
@@ -73,12 +73,19 @@ export class ConditionLedger {
 /** Até quando a condição dura: até a magia acabar (ligada a ela) ou até o próximo turno de quem conjurou (com combate). */
 export function conditionTiming(
   ctx: SessionContext,
-  end: 'spell' | 'caster_turn_start' | 'caster_turn_end' | undefined,
+  end: 'spell' | 'caster_turn_start' | 'caster_turn_end' | 'target_turn_end' | undefined,
   link: SpellLink,
+  target?: Token,
 ): { spell?: SpellLink; until?: TurnExpiry; note?: string } {
   if (end === 'spell') return { spell: link };
   if (end === undefined) return {};
   const combat = ctx.current.combat;
+  if (end === 'target_turn_end') {
+    // Até o fim do turno do alvo: o atual, se é a vez dele (Stinking Cloud; nota 0146).
+    const index = combat && target ? combat.combatants.findIndex((c) => c.tokenId === target.id) : -1;
+    if (!combat || index < 0) return { note: 'Sem combate com o alvo: a duração por turno fica com o mestre' };
+    return { until: { at: 'turn_end', tokenId: combat.combatants[index]?.tokenId ?? '', round: index === combat.turn ? combat.round : nextTurnRound(combat, index) } };
+  }
   const casterToken = combat?.combatants.map((c) => ctx.current.tokens[c.tokenId]).find((t) => (t === undefined ? false : 'tokenId' in link ? t.id === link.tokenId : t.characterId === link.characterId));
   if (!casterToken) return { note: 'Sem combate com quem conjurou: a duração por turno fica com o mestre' };
   return { until: untilNextTurn(ctx, end === 'caster_turn_start' ? 'turn_start' : 'turn_end', casterToken.id) };
