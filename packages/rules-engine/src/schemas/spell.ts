@@ -44,7 +44,8 @@ const spellPartBase = { ...partLabel, damage: z.array(SpellDamageSchema).default
  * Sem o campo, ficam até alguém tirar (Caído, "for 1 minute" com
  * salvaguardas repetidas).
  */
-export const SpellConditionEndSchema = z.enum(['spell', 'caster_turn_start', 'caster_turn_end']);
+/** `target_turn_end`: até o fim do turno do alvo, o atual se é a vez dele (Stinking Cloud; nota 0146). */
+export const SpellConditionEndSchema = z.enum(['spell', 'caster_turn_start', 'caster_turn_end', 'target_turn_end']);
 export type SpellConditionEnd = z.infer<typeof SpellConditionEndSchema>;
 
 /** Ataque de magia corpo a corpo ou à distância contra a CA do alvo. */
@@ -104,6 +105,14 @@ export const SpellSavePartSchema = z.strictObject({
   repeat: SpellRepeatSchema.optional(),
   /** Quem é imune a esta condição passa sozinho (Sleep: a Exaustão; nota 0145). */
   autoSuccessIfImmune: ConditionSchema.optional(),
+  /**
+   * A área que fica no mapa (nota 0146): o Host rola a salvaguarda de quem
+   * começa o turno no gabarito da magia e, com `enter`, de quem entra nele;
+   * uma vez por turno da criatura (Stinking Cloud, Sleet Storm).
+   */
+  zone: z.strictObject({ enter: z.literal(true).optional() }).optional(),
+  /** Na falha, o alvo perde a Concentração (Sleet Storm). */
+  breaksConcentration: z.literal(true).optional(),
 });
 
 /** Dano sem rolagem de ataque nem salvaguarda (Magic Missile, Divine Smite). */

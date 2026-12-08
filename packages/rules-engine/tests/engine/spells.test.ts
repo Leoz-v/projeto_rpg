@@ -245,8 +245,8 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (176 of 339)', () => {
-    expect(structured).toHaveLength(176);
+  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (178 of 339)', () => {
+    expect(structured).toHaveLength(178);
   });
 
   it('reacts and defends (note 0141)', () => {

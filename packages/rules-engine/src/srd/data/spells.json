@@ -9835,6 +9835,20 @@
       "wizard"
     ],
     "description": "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose within range. The area is Heavily Obscured, and exposed flames in the area are doused.\nGround in the Cylinder is Difficult Terrain. When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a\nDexterity saving throw or have the Prone condition and lose Concentration.",
+    "resolution": [
+      {
+        "kind": "save",
+        "ability": "dex",
+        "onSuccess": "none",
+        "onFailConditions": [
+          "prone"
+        ],
+        "zone": {
+          "enter": true
+        },
+        "breaksConcentration": true
+      }
+    ],
     "area": {
       "shape": "cylinder",
       "radius": 20,
@@ -10206,6 +10220,18 @@
       "wizard"
     ],
     "description": "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range. The cloud is Heavily Obscured. The cloud lingers in the air for the duration or until a strong wind (such as the one created by Gust of Wind) disperses it.\nEach creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn. While Poisoned in this way, the creature can't take an action or a Bonus Action.",
+    "resolution": [
+      {
+        "kind": "save",
+        "ability": "con",
+        "onSuccess": "none",
+        "onFailConditions": [
+          "poisoned"
+        ],
+        "conditionsEnd": "target_turn_end",
+        "zone": {}
+      }
+    ],
     "area": {
       "shape": "sphere",
       "radius": 20

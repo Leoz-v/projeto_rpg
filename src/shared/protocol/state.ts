@@ -143,6 +143,9 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
       .optional(),
     /** Quem é imune a esta condição passa sozinho (Sleep; nota 0145). */
     autoSuccessIfImmune: ConditionSchema.optional(),
+    /** A área que fica no mapa (nota 0146). */
+    zone: z.strictObject({ enter: z.literal(true).optional() }).optional(),
+    breaksConcentration: z.literal(true).optional(),
   }),
   z.strictObject({ label: LabelSchema.optional(), kind: z.literal('damage'), damage: SpellEffectDamageSchema, count: SpellEffectCountSchema, bonusOnce: z.int().min(1).max(30).optional() }),
   z.strictObject({
@@ -1666,6 +1669,8 @@ export const CombatSchema = z
       .optional(),
     /** O dano por tipo que os monstros com membros decepáveis sofreram no turno em andamento (Loathsome Limbs; nota 0120). */
     turnDamage: z.array(z.strictObject({ tokenId: UuidSchema, damageType: DamageTypeSchema, amount: z.int().min(1) })).max(200).optional(),
+    /** As salvaguardas das áreas de magia já feitas no turno (nota 0146): uma por gabarito, criatura e turno. */
+    zoneSaves: z.array(z.strictObject({ templateId: UuidSchema, tokenId: UuidSchema, round: z.int().min(1), turnTokenId: UuidSchema })).max(200).optional(),
     /** Quem já usou a Reação: um personagem (nota 0088) ou um monstro (`tokenId`, nota 0095); volta no início do próprio turno. */
     usedReactions: z
       .array(

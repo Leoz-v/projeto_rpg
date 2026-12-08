@@ -1709,10 +1709,6 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:sleet_storm": {
-      "category": "gm",
-      "reason": "Área com salvaguarda a cada turno, que derruba e quebra a Concentração: o mestre conduz."
-    },
     "spell:speak_with_animals": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
@@ -1728,10 +1724,6 @@
     "spell:spider_climb": {
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
-    },
-    "spell:stinking_cloud": {
-      "category": "gm",
-      "reason": "Salvaguarda no início de cada turno na nuvem, Envenenado só até o fim daquele turno: o mestre conduz."
     },
     "spell:stone_shape": {
       "category": "gm",

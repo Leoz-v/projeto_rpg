@@ -48,9 +48,10 @@ def atk(attack_kind, *damage, label=None, count=None, on_hit=(), on_miss=None, e
     return p
 
 
-def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=(), repeat=None, immune=None):
+def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end=None, choice=False, effects=(), options=(), repeat=None, immune=None, zone=None, breaks=False):
     """Salvaguarda; `choice`: quem conjura escolhe uma das condições da falha; `repeat`: a salvaguarda repetida (nota 0144);
-    `immune`: quem é imune a essa condição passa sozinho (Sleep; nota 0145)."""
+    `immune`: quem é imune a essa condição passa sozinho (Sleep; nota 0145); `zone`: a área que fica no mapa e
+    `breaks`: a falha quebra a Concentração (nota 0146)."""
     p = _base("save", damage, label, count)
     p["ability"] = ability
     p["onSuccess"] = success
@@ -68,6 +69,10 @@ def sv(ability, *damage, label=None, success="half", on_fail=(), count=None, end
         p["repeat"] = repeat
     if immune:
         p["autoSuccessIfImmune"] = immune
+    if zone is not None:
+        p["zone"] = zone
+    if breaks:
+        p["breaksConcentration"] = True
     return p
 
 
@@ -601,6 +606,11 @@ RESOLUTION = {
               ["must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save",
                "If the target fails the second save, the target has the Unconscious condition for the duration", "The spell ends on a target if it takes damage",
                "that have Immunity to the Exhaustion condition automatically succeed on saves against this spell"], None),
+    # As áreas por turno (nota 0146): o Host rola de quem começa o turno no gabarito (e de quem entra, na Sleet Storm).
+    "Stinking Cloud": ([sv("con", success="none", on_fail=["poisoned"], end="target_turn_end", zone={})],
+                       ["Each creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn"], None),
+    "Sleet Storm": ([sv("dex", success="none", on_fail=["prone"], zone={"enter": True}, breaks=True)],
+                    ["When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Prone condition and lose Concentration"], None),
     "Bless": ([buff(d20b("1d4", "attack.all"), d20b("1d4", "save.all"), count=(3, 1))],
               ["You bless up to three creatures", "the target adds 1d4 to the attack roll or save",
                "You can target one additional creature for each spell slot level above 1"], None),

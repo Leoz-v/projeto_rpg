@@ -87,7 +87,7 @@ def check_resolution(spell, parts, quotes, upgrade):
         if q not in flat:
             found.append(f"{who}: citação não encontrada: '{q}'")
     END_TEXT = {"spell": ("until the spell ends", "for the duration"), "caster_turn_start": ("until the start of your next turn", "saving throw at the start of your next turn"),
-                "caster_turn_end": ("until the end of your next turn",)}
+                "caster_turn_end": ("until the end of your next turn",), "target_turn_end": ("until the end of the current turn",)}
     for part in parts:
         conditions = part.get("onHitConditions", []) + part.get("onFailConditions", []) + part.get("conditions", []) + part.get("endConditions", [])
         for c in conditions:
