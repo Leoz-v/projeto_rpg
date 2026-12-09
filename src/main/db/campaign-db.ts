@@ -131,17 +131,17 @@ const MIGRATIONS = [
   `ALTER TABLE tokens ADD COLUMN resized TEXT NOT NULL DEFAULT 'null';`,
   // Ajustes de fontes embutidas no mapa (nota 0150).
   `ALTER TABLE maps ADD COLUMN prop_light_settings TEXT;`,
-  // Biografia e personalidade privadas, em JSON (nota 0156).
+  // Biografia e personalidade privadas, em JSON (nota 0158).
   `ALTER TABLE characters ADD COLUMN biography TEXT NOT NULL DEFAULT '{}';`,
-  // Diário do personagem (nota 0157).
+  // Diário do personagem (nota 0159).
   `ALTER TABLE characters ADD COLUMN journal TEXT NOT NULL DEFAULT '[]';`,
-  // Grupos e estoque compartilhado (nota 0159).
+  // Grupos e estoque compartilhado (nota 0161).
   `ALTER TABLE campaign ADD COLUMN groups_json TEXT NOT NULL DEFAULT '{}';`,
-  // Veículos cadastrados e carga (nota 0160).
+  // Veículos cadastrados e carga (nota 0162).
   `ALTER TABLE campaign ADD COLUMN vehicles_json TEXT NOT NULL DEFAULT '{}';`,
-  // Facções e renome (nota 0161).
+  // Facções e renome (nota 0163).
   `ALTER TABLE campaign ADD COLUMN factions_json TEXT NOT NULL DEFAULT '{}';`,
-  // Bastiões e histórico de turnos (nota 0162).
+  // Bastiões e histórico de turnos (nota 0164).
   `ALTER TABLE campaign ADD COLUMN bastions_json TEXT NOT NULL DEFAULT '{}';`,
   `ALTER TABLE campaign ADD COLUMN bastion_catalog_json TEXT NOT NULL DEFAULT '{}';`,
   `ALTER TABLE tokens ADD COLUMN npc_journal TEXT NOT NULL DEFAULT '{"text":"","revision":0}';`,

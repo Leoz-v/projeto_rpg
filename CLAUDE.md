@@ -82,6 +82,29 @@ A decisão [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md) substitui a 0
 - **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. A ponte deve preservar a identidade da instância em todas as leituras, edições e atualizações; o id do compêndio não substitui o id da instância.
 - **Atualização:** a dependência raiz aponta para `github:MOTHblank/tidy-5e-sheets#main`. Após integrar a mudança no fork, executar `pnpm update:tidy` no VTT, revisar a revisão resolvida no `pnpm-lock.yaml` e versionar o lockfile. Validar typecheck, lint, testes e E2E das fichas/mesa quando a integração mudar. Não assumir que todas as fichas exportadas pelo pacote já estejam habilitadas no VTT.
 
+### Escopo adicional da integração
+
+As fichas integradas incluem inspeção e operações sobre itens por instância, fichas limitadas, grupos, veículos, facções, bastiões e encontros. O Host mantém a autoridade sobre permissões, revisões, transferências, carga, biografia, diários, preferências sincronizadas e estoque de saque. As decisões específicas definem os limites e as funcionalidades ainda arbitradas pelo mestre:
+
+- [0153 integracao tidy escopo](docs/decisions/0153-integracao-tidy-escopo.md)
+- [0154 testes de atributo nativos](docs/decisions/0154-testes-de-atributo-nativos.md)
+- [0155 inspecao itens tidy](docs/decisions/0155-inspecao-itens-tidy.md)
+- [0156 fichas limitadas encontro](docs/decisions/0156-fichas-limitadas-encontro.md)
+- [0157 carga inventario](docs/decisions/0157-carga-inventario.md)
+- [0158 biografia personagem](docs/decisions/0158-biografia-personagem.md)
+- [0159 diario personagem](docs/decisions/0159-diario-personagem.md)
+- [0160 recipientes inventario](docs/decisions/0160-recipientes-inventario.md)
+- [0161 grupos](docs/decisions/0161-grupos.md)
+- [0162 veiculos](docs/decisions/0162-veiculos.md)
+- [0163 faccoes](docs/decisions/0163-faccoes.md)
+- [0164 bastioes](docs/decisions/0164-bastioes.md)
+- [0165 catalogo bastioes](docs/decisions/0165-catalogo-bastioes.md)
+- [0166 diario npc](docs/decisions/0166-diario-npc.md)
+- [0167 faccoes privadas](docs/decisions/0167-faccoes-privadas.md)
+- [0168 preferencias sincronizadas](docs/decisions/0168-preferencias-sincronizadas.md)
+- [0169 carga opcional](docs/decisions/0169-carga-opcional.md)
+- [0170 encontros salvos](docs/decisions/0170-encontros-salvos.md)
+
 ## Estrutura do Repositório
 
 ```text

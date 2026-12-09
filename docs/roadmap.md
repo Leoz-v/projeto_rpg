@@ -211,3 +211,41 @@ Feitas por outros contribuidores ao lado das fases.
 **Nos intervalos:** os extras de conforto do mestre.
 
 *Extras futuros:* tela de compêndio (navegar e buscar monstros, magias, itens e o glossário de regras do SRD num lugar só), exportar e abrir campanha de arquivo, criação de token a partir de imagem com recorte/moldura automáticos, spawn de vários inimigos de uma vez (a numeração Goblin 1, Goblin 2… já existe, um por vez) (colar texto de ficha de monstro entrou no editor de conteúdo).
+
+## Registros posteriores — integração Tidy
+
+Registro posterior ao encerramento do roadmap original, sem reabrir uma fila de tarefas. A integração de personagem e NPC preserva o escopo de preferências por campanha/jogador e os resultados de Intent (nota 0153).
+
+- **Testes de atributo sem perícia:** o protocolo `roll.d20` aceita `kind: 'ability'`, usa `DerivedSheet.checks` e registra o resultado no chat; a ficha nativa oferece o botão. O pacote Tidy precisa enviar esse alvo em vez de uma fórmula de dado (nota 0154).
+
+- **Ficha de item do inventário:** inspeção por instância, com metadados do compêndio enviados junto à ficha derivada; ações e edição de conteúdo continuam nas telas nativas (nota 0155). A abertura pelo nome na lista principal depende do próximo build do Tidy; o painel nativo já oferece essa abertura.
+
+- **Fichas limitadas e encontro:** integração com visão filtrada, tokens do mapa e ordem autoritativa; painel de combate compartilhado, sem inventário de saque (nota 0156).
+
+- **Carga do inventário:** peso por unidade/pilha, moedas, capacidade por FOR/tamanho e estado de sobrecarga ou dados incompletos (nota 0157); sem penalidades automáticas de movimento.
+
+- **Biografia e personalidade:** campos sincronizados e persistidos no banco da campanha, privados ao dono/mestre, com edição atômica e comparação do texto anterior (nota 0158).
+
+- **Diário de personagem:** criação, edição e exclusão persistidas no Host; entradas privadas ao dono/mestre ou compartilhadas para leitura pela mesa (nota 0159). Diário de NPC continua local.
+
+- **Recipientes:** ativar uma cópia física, organizar itens/moedas e hierarquia, inspecionar via ficha Tidy e calcular carga real (nota 0160). Volume ainda exige verificação manual; não há transferência entre personagens.
+
+- **Grupos:** cadastro, membros, estoque coletivo e transferências com revisão; descanso pelo fluxo nativo (nota 0161).
+
+- **Veículos:** cadastro por modelo do compêndio, tripulação, passageiros, carga e PV, vinculados opcionalmente à viagem (nota 0162).
+
+- **Facções:** cadastro, membros, patentes, renome e relações entre facções; edição exclusiva do mestre (nota 0163).
+
+- **Bastiões:** registro, instalações e obras pagas, pessoal, ordens, turnos de sete dias e histórico (nota 0164). Catálogo de instalações, pré-requisitos, benefícios específicos e eventos automáticos permanecem pendentes.
+
+- **Catálogo de bastiões:** modelos configuráveis, nível, limite de especiais, ordem permitida e resultados automáticos simples. Efeitos específicos oficiais e eventos permanecem arbitrados (nota 0165).
+
+- Diário sincronizado por token NPC e controles de ficha alinhados à propriedade do token (nota 0166).
+
+- Facções com visibilidade pública, membros ou mestre e lista de membros restrita (nota 0167).
+
+- Perfil visual Tidy salvo por jogador e campanha, com sincronização explícita entre dispositivos (nota 0168).
+
+- Penalidade opcional de deslocamento por carga, por personagem (nota 0169).
+
+- Encontros salvos por mapa, seleção de tokens existentes e estoque de saque com transferências (nota 0170).
