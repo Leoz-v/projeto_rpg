@@ -1762,6 +1762,20 @@ export const AreaTemplateSchema = z.strictObject({
 });
 export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;
 
+export const MAX_PARTY_GROUPS = 20;
+export const GroupMemberIdsSchema = z.array(UuidSchema).max(MAX_COMBATANTS)
+  .refine((ids) => new Set(ids).size === ids.length, 'membro repetido');
+export const GroupDetailsSchema = z.strictObject({
+  name: NameSchema, description: z.string().max(4000), memberIds: GroupMemberIdsSchema,
+});
+export const PartyGroupSchema = GroupDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(),
+  inventory: InventorySchema.refine((inventory) =>
+    (inventory.containers?.length ?? 0) === 0 && inventory.items.length <= 500 &&
+    inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact), 'estoque coletivo inválido'),
+});
+export type PartyGroup = z.infer<typeof PartyGroupSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1770,6 +1784,8 @@ export const SessionStateSchema = z.strictObject({
   activeMapId: UuidSchema.nullable(),
   tokens: z.record(UuidSchema, TokenSchema),
   characters: z.record(UuidSchema, SessionCharacterSchema),
+  /** Estoque e membros públicos da mesa; somente o mestre altera. */
+  groups: z.record(UuidSchema, PartyGroupSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

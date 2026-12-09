@@ -112,7 +112,11 @@ export function removeCharacter(ctx: SessionContext, playerId: string, role: Rol
   const unlink = Object.values(ctx.current.tokens)
     .filter((t) => t.characterId === characterId)
     .map((t): PatchOp => ({ op: 'replace', path: toPointer('tokens', t.id, 'characterId'), value: null }));
-  return [...unlink, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
+  const groups: PatchOp[] = Object.values(ctx.current.groups ?? {}).filter((g) => g.memberIds.includes(characterId)).map((g) => ({
+    op: 'replace', path: toPointer('groups', g.id),
+    value: { ...g, revision: g.revision + 1, memberIds: g.memberIds.filter((id) => id !== characterId) },
+  }));
+  return [...unlink, ...groups, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {

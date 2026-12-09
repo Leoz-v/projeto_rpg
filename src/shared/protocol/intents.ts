@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { BiographyEditsSchema, JournalDraftSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -484,6 +484,19 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
   z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
+  z.strictObject({ kind: z.literal('group.create'), data: GroupDetailsSchema }),
+  z.strictObject({ kind: z.literal('group.update'), data: GroupDetailsSchema.extend({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('group.remove'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('group.transfer'), data: z.strictObject({
+    groupId: UuidSchema, characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']),
+    expectedRevision: z.int().positive(), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.coins'), data: z.strictObject({
+    groupId: UuidSchema, characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']),
+    expectedRevision: z.int().positive(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']),
+    quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.rest'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['short', 'long']) }) }),
   z.strictObject({ kind: z.literal('rest.start'), data: z.strictObject({ kind: z.enum(['short', 'long']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine((ids) => new Set(ids).size === ids.length, { message: 'personagem repetido' }) }) }),
   z.strictObject({ kind: z.literal('rest.finish'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),

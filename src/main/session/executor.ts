@@ -6,6 +6,7 @@ import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromS
 import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, updateBiography, updateCharacter, updateItem } from './characters';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
+import { mutateGroup } from './groups';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -85,6 +86,7 @@ export class HostSession extends SessionContext {
       activeMapId: restored?.activeMapId ?? null,
       tokens: restored?.tokens ?? {},
       characters: restored?.characters ?? {},
+      groups: restored?.groups ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -354,6 +356,13 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'group.create':
+      case 'group.update':
+      case 'group.remove':
+      case 'group.transfer':
+      case 'group.coins':
+      case 'group.rest':
+        return mutateGroup(this, playerId, role, intent);
       case 'rest.start':
         this.requireGm(role);
         return startRest(this, playerId, intent.data);
