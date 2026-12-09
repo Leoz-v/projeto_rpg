@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES } from '../../shared/protocol';
 import { type ChunkPayload, ChunkAssembler, toChunks } from './chunks';
 import { assetHashOf, assetResponse } from './protocol';
-import { create3dAssetController, create3dAssetHandler, scan3dAssets } from './catalog-3d';
+import { create3dAssetController, create3dAssetHandler, MAX_3D_ASSET_BYTES, scan3dAssets } from './catalog-3d';
 import { AssetError, AssetStore, sha256Hex, sniffMime } from './store';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -145,16 +145,16 @@ describe('vtt-3d protocol', () => {
     dirs.push(dir);
     const handler = create3dAssetHandler(dir);
 
-    const catalogRes = handler(new Request('vtt-3d://catalog.json'));
+    const catalogRes = await handler(new Request('vtt-3d://catalog.json'));
     expect(catalogRes.status).toBe(200);
     expect(catalogRes.headers.get('Content-Type')).toContain('application/json');
     const body = (await catalogRes.json()) as { count: number; assets: unknown[] };
     expect(body.count).toBe(0);
     expect(body.assets).toEqual([]);
 
-    expect(handler(new Request('vtt-3d://models/%2e%2e%2f%2e%2e%2fsecret.glb')).status).toBe(403);
-    expect(handler(new Request('vtt-3d://models/missing.glb')).status).toBe(404);
-    expect(handler(new Request('vtt-3d://catalog.json', { method: 'POST' })).status).toBe(405);
+    expect((await handler(new Request('vtt-3d://models/%2e%2e%2f%2e%2e%2fsecret.glb'))).status).toBe(403);
+    expect((await handler(new Request('vtt-3d://models/missing.glb'))).status).toBe(404);
+    expect((await handler(new Request('vtt-3d://catalog.json', { method: 'POST' }))).status).toBe(405);
   });
 
   it('serves assets from user-added folders, invalidates cache, and blocks traversal', async () => {
@@ -169,14 +169,14 @@ describe('vtt-3d protocol', () => {
     const controller = create3dAssetController(bundledDir, () => extraDirs);
 
     // Nonexistent extra folder is skipped gracefully.
-    const emptyBody = (await controller.handler(new Request('vtt-3d://catalog.json')).json()) as { count: number };
+    const emptyBody = (await (await controller.handler(new Request('vtt-3d://catalog.json'))).json()) as { count: number };
     expect(emptyBody.count).toBe(0);
 
     // Add custom folder and invalidate cache.
     extraDirs = [customDir];
     controller.invalidate();
 
-    const catalogRes = controller.handler(new Request('vtt-3d://catalog.json'));
+    const catalogRes = await controller.handler(new Request('vtt-3d://catalog.json'));
     expect(catalogRes.status).toBe(200);
     const body = (await catalogRes.json()) as { count: number; assets: { name: string; glbUrl: string; pack: string }[] };
     expect(body.count).toBe(1);
@@ -187,18 +187,18 @@ describe('vtt-3d protocol', () => {
     expect(entry.glbUrl).toMatch(/^vtt-3d:\/\/custom\/[a-f0-9]{12}\/my%20chair\.glb$/);
 
     // Serves the GLB file from the custom folder.
-    const glbRes = controller.handler(new Request(entry.glbUrl));
+    const glbRes = await controller.handler(new Request(entry.glbUrl));
     expect(glbRes.status).toBe(200);
     expect(glbRes.headers.get('Content-Type')).toBe('model/gltf-binary');
     expect(Buffer.from(await glbRes.arrayBuffer())).toEqual(glbBytes);
 
     // Blocks path traversal on custom folder.
     const folderId = entry.glbUrl.split('/')[3];
-    expect(controller.handler(new Request(`vtt-3d://custom/${folderId}/%2e%2e%2fsecret.glb`)).status).toBe(403);
-    expect(controller.handler(new Request('vtt-3d://custom/unknownid/my%20chair.glb')).status).toBe(404);
+    expect((await controller.handler(new Request(`vtt-3d://custom/${folderId}/%2e%2e%2fsecret.glb`))).status).toBe(403);
+    expect((await controller.handler(new Request('vtt-3d://custom/unknownid/my%20chair.glb'))).status).toBe(404);
   });
 
-  it('scans OBJ and FBX (ASCII & binary) alongside GLB and serves companion MTL/textures with proper MIME types', () => {
+  it('scans OBJ and FBX (ASCII & binary) alongside GLB and serves companion MTL/textures with proper MIME types', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-formats-'));
     dirs.push(dir);
     const packDir = join(dir, 'custom_pack');
@@ -330,15 +330,77 @@ Objects:  {
 
     // Verify vtt-3d:// handler serves OBJ, MTL, FBX, and PNG with expected Content-Types
     const handler = create3dAssetHandler(dir);
-    expect(handler(new Request('vtt-3d://models/custom_pack/stone_pillar.obj')).headers.get('Content-Type')).toContain(
-      'text/plain'
-    );
-    expect(handler(new Request('vtt-3d://models/custom_pack/stone_pillar.mtl')).headers.get('Content-Type')).toContain(
-      'text/plain'
-    );
-    expect(handler(new Request('vtt-3d://models/custom_pack/stone.png')).headers.get('Content-Type')).toBe('image/png');
-    expect(handler(new Request('vtt-3d://models/custom_pack/crystal_orb.fbx')).headers.get('Content-Type')).toBe(
-      'application/octet-stream'
-    );
+    for (const [name, mime] of [
+      ['stone_pillar.obj', 'text/plain'],
+      ['stone_pillar.mtl', 'text/plain'],
+      ['stone.png', 'image/png'],
+      ['crystal_orb.fbx', 'application/octet-stream'],
+    ] as const) {
+      const response = await handler(new Request(`vtt-3d://models/custom_pack/${name}`));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Type')).toContain(mime);
+      await response.arrayBuffer();
+    }
+  });
+
+  it('streams large files in chunks with the original bytes and headers, and supports cancellation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-stream-'));
+    dirs.push(dir);
+    const bytes = randomBytes(256 * 1024 + 13);
+    writeFileSync(join(dir, 'model.glb'), bytes);
+    const handler = create3dAssetHandler(dir);
+    const url = 'vtt-3d://models/model.glb';
+
+    const response = await handler(new Request(url));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('model/gltf-binary');
+    expect(response.headers.get('Content-Length')).toBe(String(bytes.length));
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    if (!response.body) throw new Error('expected a stream');
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      chunks.push(chunk.value);
+    }
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(Buffer.concat(chunks)).toEqual(bytes);
+
+    const canceled = await handler(new Request(url));
+    await canceled.body?.cancel();
+    const next = await handler(new Request(url));
+    expect(Buffer.from(await next.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('rejects oversized files, directories and invalid paths, and serves empty files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-limits-'));
+    dirs.push(dir);
+    const large = join(dir, 'large.glb');
+    writeFileSync(large, '');
+    truncateSync(large, MAX_3D_ASSET_BYTES + 1);
+    writeFileSync(join(dir, 'empty.obj'), '');
+    mkdirSync(join(dir, 'folder.glb'));
+    const handler = create3dAssetHandler(dir);
+
+    expect((await handler(new Request('vtt-3d://models/large.glb'))).status).toBe(413);
+    expect((await handler(new Request('vtt-3d://models/folder.glb'))).status).toBe(404);
+    expect((await handler(new Request('vtt-3d://models/%ZZ.glb'))).status).toBe(400);
+    expect((await handler(new Request('vtt-3d://models/%00.glb'))).status).toBe(400);
+    const empty = await handler(new Request('vtt-3d://models/empty.obj'));
+    expect(empty.status).toBe(200);
+    expect(empty.headers.get('Content-Length')).toBe('0');
+    expect((await empty.arrayBuffer()).byteLength).toBe(0);
+  });
+
+  it('rejects symlinked directories that escape the asset root', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-root-'));
+    const outside = mkdtempSync(join(tmpdir(), 'vtt-3d-outside-'));
+    dirs.push(dir, outside);
+    writeFileSync(join(outside, 'secret.glb'), 'not an asset');
+    symlinkSync(outside, join(dir, 'linked'), 'junction');
+    const handler = create3dAssetHandler(dir);
+    expect((await handler(new Request('vtt-3d://models/linked/secret.glb'))).status).toBe(403);
   });
 });

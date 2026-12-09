@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
-import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
+import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { inflateSync } from 'node:zlib';
 
 /**
@@ -10,6 +12,8 @@ import { inflateSync } from 'node:zlib';
  */
 
 export const VTT_3D_SCHEME = 'vtt-3d';
+// Limite por arquivo servido (modelos e texturas), independente do cache de assets da mesa.
+export const MAX_3D_ASSET_BYTES = 512 * 1024 * 1024;
 
 export type Model3dFormat = 'glb' | 'fbx' | 'obj';
 type AssetCategory = 'architecture' | 'nature' | 'prop' | 'creature' | 'fx';
@@ -782,26 +786,73 @@ const CATALOG_HEADERS = {
 };
 
 export interface Catalog3dController {
-  handler: (request: Request) => Response;
+  handler: (request: Request) => Promise<Response>;
   getEntry: (key: string) => Catalog3dEntry | undefined;
   invalidate: () => void;
 }
 
-function serveFileFromRoot(rootResolved: string, relPath: string): Response {
+function isWithinRoot(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+function decodeAssetPath(path: string): string | undefined {
+  try {
+    const decoded = decodeURIComponent(path);
+    return decoded.includes('\0') ? undefined : decoded;
+  } catch {
+    return undefined;
+  }
+}
+
+async function serveFileFromRoot(rootResolved: string, relPath: string): Promise<Response> {
   const target = resolve(rootResolved, relPath);
-  if (!target.startsWith(`${rootResolved}${sep}`)) {
+  if (!isWithinRoot(rootResolved, target)) {
     return new Response('Forbidden', { status: 403 });
   }
-  if (!existsSync(target) || !statSync(target).isFile()) {
-    return new Response('Not found', { status: 404 });
+
+  let file: FileHandle | undefined;
+  try {
+    // Verifica também o caminho real para não servir arquivos fora da pasta por symlinks.
+    const realRoot = await realpath(rootResolved);
+    const realTarget = await realpath(target);
+    if (!isWithinRoot(realRoot, realTarget)) return new Response('Forbidden', { status: 403 });
+    if (!(await stat(realTarget)).isFile()) return new Response('Not found', { status: 404 });
+
+    file = await open(realTarget, 'r');
+    const info = await file.stat();
+    if (!info.isFile()) return new Response('Not found', { status: 404 });
+    if (info.size > MAX_3D_ASSET_BYTES) {
+      return new Response('File too large', { status: 413, headers: CORS_HEADERS });
+    }
+
+    const ext = extname(target).toLowerCase();
+    const contentType = CONTENT_TYPES_BY_EXT[ext] ?? 'application/octet-stream';
+    const headers = { 'Content-Type': contentType, 'Content-Length': String(info.size), ...CORS_HEADERS };
+    if (info.size === 0) return new Response(null, { status: 200, headers });
+
+    // O stream assume o descritor, fecha no fim/erro/cancelamento e respeita a pressão do consumidor.
+    // Limita a leitura ao tamanho verificado, mesmo que o arquivo cresça durante a transferência.
+    const stream = file.createReadStream({ autoClose: true, end: info.size - 1, highWaterMark: 64 * 1024 });
+    file = undefined;
+    try {
+      const body = Readable.toWeb(stream, { strategy: { highWaterMark: 1 } });
+      return new Response(body, { status: 200, headers });
+    } catch (error) {
+      stream.destroy();
+      throw error;
+    }
+  } catch (error) {
+    const errorCode = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+    if (errorCode === 'ENOENT' || errorCode === 'ENOTDIR') return new Response('Not found', { status: 404 });
+    if (errorCode === 'EACCES' || errorCode === 'EPERM' || errorCode === 'ELOOP') {
+      return new Response('Forbidden', { status: 403 });
+    }
+    return new Response('Unable to read file', { status: 500 });
+  } finally {
+    // Nos retornos antecipados, o descritor ainda pertence a esta função.
+    await file?.close().catch(() => undefined);
   }
-  const ext = extname(target).toLowerCase();
-  const contentType = CONTENT_TYPES_BY_EXT[ext] ?? 'application/octet-stream';
-  const bytes = readFileSync(target);
-  return new Response(new Uint8Array(bytes), {
-    status: 200,
-    headers: { 'Content-Type': contentType, ...CORS_HEADERS },
-  });
 }
 
 /**
@@ -857,7 +908,7 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     return { json: cachedCatalogJson, byKey: cachedByKey };
   };
 
-  const handler = (request: Request): Response => {
+  const handler = async (request: Request): Promise<Response> => {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     let parsed: URL;
     try {
@@ -876,7 +927,8 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     }
 
     if (parsed.hostname === 'models') {
-      const rel = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+      const rel = decodeAssetPath(parsed.pathname.replace(/^\/+/, ''));
+      if (rel === undefined) return new Response('Bad request', { status: 400 });
       return serveFileFromRoot(rootResolved, rel);
     }
 
@@ -885,7 +937,8 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
       const slashIdx = trimmed.indexOf('/');
       if (slashIdx <= 0) return new Response('Not found', { status: 404 });
       const folderId = trimmed.slice(0, slashIdx);
-      const rel = decodeURIComponent(trimmed.slice(slashIdx + 1));
+      const rel = decodeAssetPath(trimmed.slice(slashIdx + 1));
+      if (rel === undefined) return new Response('Bad request', { status: 400 });
       const extraDir = resolveExtraDirs().get(folderId);
       if (!extraDir) return new Response('Not found', { status: 404 });
       return serveFileFromRoot(extraDir, rel);
@@ -904,6 +957,6 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
   };
 }
 
-export function create3dAssetHandler(rootDir: string, getExtraDirs?: () => readonly string[]): (request: Request) => Response {
+export function create3dAssetHandler(rootDir: string, getExtraDirs?: () => readonly string[]): (request: Request) => Promise<Response> {
   return create3dAssetController(rootDir, getExtraDirs).handler;
 }
