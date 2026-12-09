@@ -1,4 +1,4 @@
-import { shiftedCreature, shiftedVariant } from 'rules-engine';
+import { conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -19,4 +19,18 @@ export function tokenBlock(creature: (id: string) => Creature | undefined, token
   if (!shape) return shiftedVariant(own, shift);
   if (form.swap) return shiftedVariant(shape, shift);
   return shiftedCreature(own, shape, { mental: form.keepMental, type: form.takesType !== true });
+}
+
+/** Uma única derivação para a resolução de combate e a apresentação do token. */
+export function tokenCombatDefenses(creature: Creature, token: Token, conditions: ReadonlySet<Condition>, item: (id: string) => Item | undefined) {
+  const { defenses, reminders } = creatureDefenses(creature);
+  const accessories = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
+    ? npcInventoryDefenses(token.npcInventory.inventory, token.npcInventory.defensiveItemIds ?? [], item) : [];
+  const effects = [...token.spellEffects, ...accessories];
+  return {
+    creature,
+    ac: creatureAc(creature.ac, effects),
+    defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
+    reminders: [...reminders, ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name)],
+  };
 }

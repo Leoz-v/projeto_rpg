@@ -25,6 +25,7 @@ const api: VttApi = {
   inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),
   characterHpMaxima: () => ipcRenderer.invoke(IpcChannel.characterHpMaxima),
   monsterBlock: (monsterId) => ipcRenderer.invoke(IpcChannel.monsterBlock, monsterId),
+  npcDefenses: (tokenId) => ipcRenderer.invoke(IpcChannel.npcDefenses, tokenId),
   tokenVisionProfiles: () => ipcRenderer.invoke(IpcChannel.tokenVisionProfiles),
   monsterActions: (monsterId) => ipcRenderer.invoke(IpcChannel.monsterActions, monsterId),
   traps: () => ipcRenderer.invoke(IpcChannel.traps),

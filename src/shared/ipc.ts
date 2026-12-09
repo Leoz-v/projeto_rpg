@@ -32,6 +32,7 @@ export const IpcChannel = {
   tokenVisionProfiles: 'table:token-vision-profiles',
   monsterActions: 'compendium:monster-actions',
   monsterBlock: 'compendium:monster-block',
+  npcDefenses: 'table:npc-defenses',
   traps: 'compendium:traps',
   hazards: 'compendium:hazards',
   afflictions: 'compendium:afflictions',
@@ -107,6 +108,16 @@ export interface ItemSummary {
 
 /** Ação de um monstro do compêndio que o mestre usa com o token: ataque ou salvaguarda. */
 /** Bloco de um monstro com os modificadores e salvaguardas calculados pelo motor. */
+export interface NpcDefenseView {
+  baseAc: number;
+  ac: number;
+  resistances: string[];
+  vulnerabilities: string[];
+  immunities: string[];
+  conditionImmunities: string[];
+  reminders: string[];
+}
+
 export interface MonsterBlockView {
   creature: Creature;
   abilities: Record<Ability, { modifier: number; save: number }>;
@@ -299,6 +310,8 @@ export interface VttApi {
   monsterActions(monsterId: string): Promise<IpcResult<MonsterAction[]>>;
   /** Bloco de estatísticas inteiro de um monstro; `null` se não existe. */
   monsterBlock(monsterId: string): Promise<IpcResult<MonsterBlockView | null>>;
+  /** Defesas do NPC controlado no snapshot visível da mesa. */
+  npcDefenses(tokenId: string): Promise<IpcResult<NpcDefenseView | null>>;
   /** As armadilhas de exemplo do compêndio (nota 0128), para o painel do mestre. */
   traps(): Promise<IpcResult<Trap[]>>;
   /** Os perigos, o ambiente e o medo do compêndio (nota 0132), para o painel do mestre. */

@@ -1,6 +1,6 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { monsterActions, monsterBlock, searchItems, searchMonsters } from './compendium';
+import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
 
 describe('searchMonsters (SRD compendium)', () => {
   const { creatures } = loadSrdCompendium();
@@ -88,4 +88,22 @@ it('publishes exact-id NPC capabilities without changing normal searches', () =>
   expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities).toEqual([{ healing: false, defense: true }]);
   expect(searchItems(compendium, 'id:rope')[0]?.npcCapabilities).toBeUndefined();
   expect(searchItems(compendium, 'id:unknown')).toEqual([]);
+});
+
+
+it('derives effective NPC defenses without mutating the published statblock', () => {
+  const compendium = loadSrdCompendium();
+  const token: import('../shared/protocol').Token = {
+    id: '00000000-0000-4000-8000-000000000001', mapId: '00000000-0000-4000-8000-000000000002', name: 'Goblin', position: { x: 0, y: 0 }, size: 'small', monsterId: 'goblin_warrior', image: null, ownerIds: [], characterId: null,
+    hp: { max: 10, damage: 0, temp: 0 }, conditions: { active: [], exhaustion: 0 }, spellEffects: [], concentration: null, uses: { spent: {}, lair: false },
+    visionFeet: null, visionMode: null, visionStatuses: [], rotation: 0, elevation: 0, hidden: false, dead: false, summon: null, form: null, shift: null, mounted: null, underwater: false, resized: null,
+    npcInventory: { revision: 1, inventory: { items: [{ instanceId: 'ring', itemId: 'ring_of_protection', quantity: 1, equipped: true, attuned: true }], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } }, defensiveItemIds: ['ring'] },
+  };
+  const original = monsterBlock(compendium, 'goblin_warrior')?.creature.ac;
+  expect(original).toBeDefined();
+  const effective = npcDefenseView(compendium, token);
+  expect(effective).toMatchObject({ baseAc: original, ac: (original ?? 0) + 1 });
+  expect(effective?.reminders).toContain('Acessório defensivo adicional: Ring of Protection');
+  expect(monsterBlock(compendium, 'goblin_warrior')?.creature.ac).toBe(original);
+  expect(npcDefenseView(compendium, { ...token, npcInventory: { revision: 2, inventory: { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } } } })?.ac).toBe(original);
 });

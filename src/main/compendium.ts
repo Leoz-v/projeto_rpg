@@ -1,5 +1,7 @@
-import { npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
-import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
+import { CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
+import type { Token } from '../shared/protocol';
+import { tokenBlock, tokenCombatDefenses } from './session/token-block';
 
 /**
  * Consultas ao compêndio para a tela. O compêndio fica no processo main (o
@@ -136,4 +138,22 @@ export function monsterActions({ creatures, spells }: Pick<Compendium, 'creature
     }
     return [];
   });
+}
+
+/** Calculado somente sobre o token já visível no snapshot local; não revela o inventário de terceiros. */
+export function npcDefenseView(compendium: Compendium, token: Token): NpcDefenseView | null {
+  if (token.characterId !== null) return null;
+  const creature = tokenBlock(id => resolveCreature(compendium.creatures, compendium.spells, id), token);
+  if (!creature) return null;
+  const conditions = withoutRevealed(effectiveConditions(token.conditions.active.map(c => c.condition)), token.spellEffects.flatMap(a => a.effects));
+  const result = tokenCombatDefenses(creature, token, conditions, id => compendium.items.find(item => item.id === id));
+  const { defenses } = result;
+  return {
+    baseAc: creature.ac, ac: result.ac,
+    resistances: defenses.resistances.map(r => DAMAGE_NAME[r.damageType]),
+    vulnerabilities: defenses.vulnerabilities.map(r => DAMAGE_NAME[r.damageType]),
+    immunities: defenses.damageImmunities.map(r => DAMAGE_NAME[r.damageType]),
+    conditionImmunities: defenses.conditionImmunities.map(c => CONDITION_NAME[c.condition]),
+    reminders: result.reminders,
+  };
 }

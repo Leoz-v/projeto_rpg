@@ -38,6 +38,7 @@ import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
+import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
 // o estado pendente e consultamos o papel atual da mesa, não o da última ficha aberta.
@@ -327,9 +328,12 @@ export function TidyNpcSheetHost({
   floating?: boolean;
   onClose: () => void;
 }) {
+  const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
+  const defenses = useNpcDefenseView(token, control && token.characterId === null);
   return (
     <TidyNpcSheet
       key={token.id}
+      {...defenses}
       token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
       isGm={view.info.role === 'gm'}
