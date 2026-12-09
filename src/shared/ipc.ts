@@ -1,6 +1,6 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Size, Trap } from 'rules-engine/schemas';
+import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
 import type { z } from 'zod';
@@ -179,11 +179,19 @@ export interface ImportedAsset {
  * atributos não foram definidos. `names`: nome no compêndio dos ids que a
  * ficha cita (espécie, classes, magias, ferramentas).
  */
+/** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
+export interface InventoryItemDetail {
+  definition: Item;
+  base?: Item;
+  variantId?: string;
+}
+
 export interface CharacterSheetView {
   sheet: DerivedSheet | null;
   names: Record<string, string>;
   /** Texto de apoio dos candidatos de talento, magia e subclasse nas escolhas pendentes, por id. */
   details: Record<string, string>;
+  inventoryDetails?: Record<string, InventoryItemDetail>;
 }
 
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */

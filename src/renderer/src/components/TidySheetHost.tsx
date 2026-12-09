@@ -10,6 +10,8 @@ import {
   type SessionToken as TidySessionToken,
   type TableView as TidyTableView,
   type TidyHostSlots,
+  type TidyCharacterContext,
+  type InventoryLine as TidyInventoryLine,
 } from 'tidy5e-sheet';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
 import type { Intent, SessionCharacter, Token } from '../../../shared/protocol';
@@ -23,6 +25,7 @@ import { DeathSavesPanel } from './DeathSaves';
 import { FeatureUses } from './FeatureUses';
 import { HeldInspiration } from './Inspiration';
 import { Inventory } from './Inventory';
+import { TidyInventoryItemSheet } from './TidyInventoryItemSheet';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
 import { ResourcesControl } from './Resources';
@@ -178,9 +181,13 @@ export function TidyCharacterSheetHost({
             sheet={sheet}
             state={view.state}
             canEdit={ctx.canEdit}
+            renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line as unknown as TidyInventoryLine} onClose={onClose} />}
           />
         );
       },
+
+      inventoryItemSheet: ({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) =>
+        <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />,
 
       itemChargesControl: ({ ctx, line }) => {
         const character = ctx.character as unknown as SessionCharacter;

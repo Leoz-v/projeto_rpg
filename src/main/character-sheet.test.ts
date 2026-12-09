@@ -62,6 +62,20 @@ describe('characterSheet', () => {
 });
 
 describe('characterSheet inventory', () => {
+  it('publishes compendium metadata for each inventory instance without sharing identity', () => {
+    const result = characterSheet(draft({ inventory: {
+      currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+      items: [
+        { instanceId: 'first', itemId: 'chain_mail', quantity: 1, equipped: true, attuned: false },
+        { instanceId: 'second', itemId: 'chain_mail', quantity: 2, equipped: false, attuned: false },
+        { instanceId: 'missing', itemId: 'unknown_item', quantity: 1, equipped: false, attuned: false },
+      ],
+    } }), compendium);
+    expect(result.inventoryDetails?.first?.definition).toMatchObject({ id: 'chain_mail', kind: 'armor' });
+    expect(result.inventoryDetails?.second?.definition.id).toBe('chain_mail');
+    expect(result.inventoryDetails?.missing).toBeUndefined();
+  });
+
   it('uses the character inventory', () => {
     const { sheet } = characterSheet(
       draft({ inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [{ instanceId: 'mail', itemId: 'chain_mail', quantity: 1, equipped: true, attuned: false }] } }),

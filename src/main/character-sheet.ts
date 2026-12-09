@@ -1,5 +1,5 @@
 import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
-import type { CharacterSheetView, CreationOptions } from '../shared/ipc';
+import type { CharacterSheetView, CreationOptions, InventoryItemDetail } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 
 /**
@@ -115,7 +115,25 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       if (text) details[id] = text;
     }
   }
-  return { sheet, names, details };
+  // A ficha já validou/resolveu as entradas; só publica metadados das cópias presentes nela.
+  const inventoryDetails: Record<string, InventoryItemDetail> = {};
+  const definitions = new Map(compendium.items.map((item) => [item.id, item]));
+  const entries = new Map(record.inventory.items.map((entry) => [entry.instanceId, entry]));
+  for (const line of sheet.inventory) {
+    const entry = entries.get(line.instanceId);
+    const definition = entry && definitions.get(entry.itemId);
+    if (!entry || !definition || line.kind === undefined) continue;
+    const baseId = definition.kind === 'magic_item' && definition.base
+      ? entry.baseItemId ?? (definition.base.ids.length === 1 ? definition.base.ids[0] : undefined)
+      : undefined;
+    const base = baseId === undefined ? undefined : definitions.get(baseId);
+    inventoryDetails[line.instanceId] = {
+      definition,
+      ...(base === undefined ? {} : { base }),
+      ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
+    };
+  }
+  return { sheet, names, details, ...(Object.keys(inventoryDetails).length ? { inventoryDetails } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

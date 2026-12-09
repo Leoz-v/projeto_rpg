@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
 import { MAX_SERVICE_UNITS, type SessionCharacter, type SessionState } from '../../../shared/protocol';
@@ -277,7 +277,15 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit }: { character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean }) {
+export function Inventory({ character, sheet, state, canEdit, renderItemSheet }: {
+  character: SessionCharacter;
+  sheet: DerivedSheet;
+  state: SessionState;
+  canEdit: boolean;
+  renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
+}) {
+  const [inspectingId, setInspectingId] = useState<string | null>(null);
+  const inspectedItem = sheet.inventory.find((line) => line.instanceId === inspectingId);
   const [usingId, setUsingId] = useState<string | null>(null);
   const [summoningId, setSummoningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -305,7 +313,9 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
           {sheet.inventory.map((line) => (
             <li key={line.instanceId} className={line.active ? 'active' : ''}>
               <span className="item-name">
-                {line.name}
+                {renderItemSheet ? (
+                  <button type="button" className="link" title="Abrir ficha do item" onClick={() => { setInspectingId(line.instanceId); }}>{line.name}</button>
+                ) : line.name}
                 {line.scroll?.spell != null && `: ${line.scroll.spell}`}
                 {line.scroll?.problem !== undefined && <span className="tag">{line.scroll.problem}</span>}
                 {line.scroll?.checkDc !== undefined && <span className="hint"> teste CD {line.scroll.checkDc}</span>}
@@ -446,6 +456,7 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
         </div>
       )}
       <CraftingSection character={character} sheet={sheet} state={state} canEdit={canEdit} onError={setError} />
+      {inspectedItem && renderItemSheet?.(inspectedItem, () => { setInspectingId(null); })}
     </section>
   );
 }
