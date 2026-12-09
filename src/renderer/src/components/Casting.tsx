@@ -51,9 +51,10 @@ function waysToCast(sheet: DerivedSheet, character: SessionCharacter, spellId: s
   return ways;
 }
 
-export function CastSpellForm({ character, sheet, names }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string> }) {
+export function CastSpellForm({ character, sheet, names, initialSpellId }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string }) {
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
-  const [spellId, setSpellId] = useState('');
+  const [selectedSpellId, setSpellId] = useState(() => initialSpellId ?? '');
+  const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
   const [wayKey, setWayKey] = useState('');
   const [ability, setAbility] = useState<Ability | ''>('');
   const [metamagic, setMetamagic] = useState<MetamagicOption[]>([]);

@@ -52,6 +52,15 @@ describe('characterSheet', () => {
     expect(names).toMatchObject({ dwarf: 'Dwarf', fighter: 'Fighter' });
   });
 
+  it('publishes descriptions of known spells after the choice is resolved', () => {
+    const { sheet, details } = characterSheet(draft({ steps: [{
+      kind: 'class_level', classId: 'wizard',
+      selections: [{ source: { kind: 'class', id: 'wizard' }, choiceId: 'cantrips', picks: ['fire_bolt', 'light', 'mage_hand'] }],
+    }] }), compendium);
+    expect(sheet?.spellcasting.classes[0]?.cantrips).toContain('fire_bolt');
+    expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
+  });
+
   it('names and describes the candidates of pending choices', () => {
     const { sheet, names, details } = characterSheet(draft({ steps: [{ kind: 'class_level', classId: 'wizard', selections: [] }] }), compendium);
     const cantrips = sheet?.pending.find((p) => p.choiceId === 'cantrips');
