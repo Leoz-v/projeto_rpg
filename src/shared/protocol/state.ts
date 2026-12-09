@@ -1847,7 +1847,7 @@ export const BastionTemplateDetailsSchema = z.strictObject({
   ? rule.order === null && rule.reward.kind === 'manual' && rule.orderCostGp === 0
   : rule.minimumLevel >= 5 && rule.hirelings > 0 && rule.order !== null &&
     (rule.reward.kind !== 'defenders' || rule.order === 'Recruit'), 'definição de instalação inválida');
-export const BastionTemplateSchema = BastionTemplateDetailsSchema.extend({ id: UuidSchema, revision: z.int().positive() });
+export const BastionTemplateSchema = BastionTemplateDetailsSchema.safeExtend({ id: UuidSchema, revision: z.int().positive() });
 export type BastionTemplate = z.infer<typeof BastionTemplateSchema>;
 
 export const BastionFacilitySchema = BastionFacilityDetailsSchema.extend({

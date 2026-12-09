@@ -91,7 +91,15 @@ export function mutateBastion(ctx: SessionContext, playerId: string, role: Role,
     const manual = active.filter((facility) => !facility.template || facility.template.reward.kind === 'manual');
     if (outcomes.size !== manual.length || manual.some((facility) => !outcomes.has(facility.id))) throw violation('Informe exatamente um resultado por ordem manual');
     const inventory = structuredClone(owner.inventory);
-    let inventoryChanged = false;
+    // Todos os custos são pagos antes dos benefícios: a ordem de cadastro não
+    // determina se uma recompensa de uma instalação financia a ordem de outra.
+    const totalCost = active.reduce((sum, facility) => sum + (facility.template?.orderCostGp ?? 0), 0);
+    let inventoryChanged = totalCost > 0;
+    if (totalCost > 0) {
+      const after = payCoins(inventory.currency, totalCost * 100);
+      if (!after || Object.values(after).some((n) => n > MAX_COINS)) throw violation('Saldo insuficiente para executar as ordens');
+      inventory.currency = after;
+    }
     const defenders = new Map<string, number>();
     const results: RegisteredBastion['history'][number]['results'] = [];
     for (const facility of active) {
@@ -99,12 +107,6 @@ export function mutateBastion(ctx: SessionContext, playerId: string, role: Role,
       if (order === null) continue;
       const rule = facility.template;
       if (facility.hirelings === 0 || (rule && (facility.hirelings < rule.hirelings || rule.order !== order))) throw violation('Instalação sem pessoal ou ordem incompatível');
-      if (rule && rule.orderCostGp > 0) {
-        const after = payCoins(inventory.currency, rule.orderCostGp * 100);
-        if (!after || Object.values(after).some((n) => n > MAX_COINS)) throw violation('Saldo insuficiente para executar as ordens');
-        inventory.currency = after;
-        inventoryChanged = true;
-      }
       let outcome = outcomes.get(facility.id) ?? '';
       const reward = rule?.reward;
       if (reward?.kind === 'gold') {
