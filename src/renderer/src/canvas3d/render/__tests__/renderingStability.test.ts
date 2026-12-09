@@ -1,9 +1,12 @@
-import { Container3D } from '@pixi/3d';
+import { Container3D, FlatMaterial, Material3D, Mesh3D } from '@pixi/3d';
+import { Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { VOID_OVERLAY_ID } from '../../terrain/materials';
 import { TerrainGrid } from '../../terrain/terrainGrid';
 import { LiquidRenderer } from '../liquidRenderer';
 import { TerrainRenderer } from '../terrainRenderer';
+import { createTokenArtworkMaterial } from '../tokenRenderer3d';
+import { applyVisionMaskToMaterial, visionLighting3dBit } from '../visionShader3d';
 
 describe('TerrainGrid overlay dirty tracking', () => {
   it('does not mark heightsDirty or cutoutsDirty for non-void paint and shade edits', () => {
@@ -130,5 +133,60 @@ describe('LiquidRenderer dynamic overlays and material disposal', () => {
 
     liquids.destroy();
     expect(overlayRoot.children).toHaveLength(0);
+  });
+});
+
+describe('World-space vision on liquids and token artwork', () => {
+  it('binds the correct layer mask to new and existing liquids in both shading modes', () => {
+    const grid = new TerrainGrid(8, 8);
+    const surfaceRoot = new Container3D();
+    const interiorRoot = new Container3D();
+    const liquids = new LiquidRenderer(surfaceRoot, interiorRoot, new Container3D(), grid, grid);
+    const surface = {
+      id: 'water',
+      layer: 'surface',
+      preset: 'clear_water',
+      x: 1,
+      z: 1,
+      width: 2,
+      length: 2,
+      levelFeet: 0,
+      opacity: 0.5,
+    } as const;
+    liquids.addSurface(surface);
+    liquids.setVisionMask('surface', Texture.WHITE, 12, 12, true, false);
+    liquids.setVisionMask('interior', Texture.EMPTY, 12, 12, true, false);
+    liquids.addSurface({ ...surface, id: 'interior_water', layer: 'interior' });
+
+    const surfaceMesh = surfaceRoot.children[0];
+    const interiorMesh = interiorRoot.children[0];
+    if (!(surfaceMesh instanceof Mesh3D) || !(interiorMesh instanceof Mesh3D)) {
+      throw new Error('Expected liquid meshes');
+    }
+    for (const mode of ['pbr_shadows', 'worldlab_flat'] as const) {
+      liquids.setShadingMode(mode);
+      expect(surfaceMesh.material.extraBits).toContain(visionLighting3dBit);
+      expect(surfaceMesh.material.textures).toHaveProperty('visionMask', Texture.WHITE);
+      expect(interiorMesh.material.textures).toHaveProperty('visionMask', Texture.EMPTY);
+      expect(surfaceMesh.material.data).toHaveProperty('uVisionBounds', new Float32Array([12, 12, 1, 0]));
+      const material = surfaceMesh.material;
+      if (!(material instanceof FlatMaterial) && !(material instanceof Material3D)) {
+        throw new Error('Expected liquid material');
+      }
+      expect(material.alpha).toBeCloseTo(0.5);
+    }
+    liquids.updateSurface('water', { layer: 'interior' });
+    expect(surfaceMesh.material.textures).toHaveProperty('visionMask', Texture.EMPTY);
+    liquids.destroy();
+  });
+
+  it('keeps token artwork transparent and binds the shared vision shader', () => {
+    const material = createTokenArtworkMaterial(Texture.WHITE);
+    applyVisionMaskToMaterial(material, Texture.EMPTY, 12, 9, true, false);
+    expect(material.extraBits).toContain(visionLighting3dBit);
+    expect(material.alphaMode).toBe('blend');
+    expect(material.textures).toHaveProperty('visionMask', Texture.EMPTY);
+    expect(material.data).toHaveProperty('uVisionBounds', new Float32Array([12, 9, 1, 0]));
+    material.destroy();
   });
 });

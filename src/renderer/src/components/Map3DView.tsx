@@ -353,6 +353,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           if (imageMat) {
             applyVisionMaskToMaterial(imageMat, fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
           }
+          tokens3d.setVisionMask(fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
           const lightsSig = runtimeLightsSignature(nextMap, tokens);
           if (lightsSig !== lastFlatLightsSig) {
             lastFlatLightsSig = lightsSig;
@@ -582,6 +583,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         interiorRenderer.setVisionMask(fog3d.interiorVisionTexture, worldW, worldL, true, isGmOverview);
         assets.setVisionMask('surface', fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
         assets.setVisionMask('interior', fog3d.interiorVisionTexture, worldW, worldL, true, isGmOverview);
+        liquids.setVisionMask('surface', fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
+        liquids.setVisionMask('interior', fog3d.interiorVisionTexture, worldW, worldL, true, isGmOverview);
+        tokens3d.setVisionMask(fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
 
         const lightsSig = runtimeLightsSignature(nextMap, tokens);
         if (propsReady && lightsSig !== lastLightsSig) {

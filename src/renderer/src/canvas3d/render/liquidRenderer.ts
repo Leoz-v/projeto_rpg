@@ -22,6 +22,7 @@ import {
   Mesh3D,
   type ShaderBit,
 } from '@pixi/3d';
+import { Texture } from 'pixi.js';
 import type { MapLayerId } from '../map/mapDocument';
 import {
   FEET_PER_HEIGHT_UNIT,
@@ -41,6 +42,7 @@ import {
 } from '../terrain/liquidSurface';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { TerrainShadingMode } from './terrainRenderer';
+import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 
 /**
  * Encodes visual shader style into `aColor1.r` (`vLiquidMeta.r`):
@@ -656,6 +658,7 @@ export class LiquidRenderer {
   private interiorGrid: TerrainGrid | null = null;
 
   private readonly records = new Map<string, LiquidMeshRecord>();
+  private readonly visionMaskByLayer: Partial<Record<MapLayerId, [Texture, number, number, boolean, boolean]>> = {};
   private readonly lineMaterial: FlatMaterial;
   private readonly previewFillMaterial: FlatMaterial;
 
@@ -762,7 +765,7 @@ export class LiquidRenderer {
       alphaMode: 'blend',
       alpha: opacity,
       doubleSided: true,
-      extraBits: [worldlabLiquidBit, worldlabLiquidEmissiveBit],
+      extraBits: [worldlabLiquidBit, worldlabLiquidEmissiveBit, visionLighting3dBit],
     });
     const flatMaterial = new FlatMaterial({
       baseColor: this.unlitMoodTint,
@@ -770,7 +773,7 @@ export class LiquidRenderer {
       alphaMode: 'blend',
       alpha: opacity,
       doubleSided: true,
-      extraBits: [worldlabLiquidBit],
+      extraBits: [worldlabLiquidBit, visionLighting3dBit],
     });
 
     const geometry = this.buildLiquidQuadGeometry(normalized);
@@ -792,6 +795,7 @@ export class LiquidRenderer {
       flatMaterial,
     };
     this.records.set(normalized.id, rec);
+    this.applyRecordVisionMask(rec);
     this.applyRecordAlpha(rec);
     return normalized;
   }
@@ -821,6 +825,7 @@ export class LiquidRenderer {
       const newParent = next.layer === 'interior' ? this.interiorRoot : this.surfaceRoot;
       oldParent.removeChild(rec.mesh);
       newParent.addChild(rec.mesh);
+      this.applyRecordVisionMask(rec);
     }
 
     const oldGeo = rec.mesh.geometry;
@@ -870,6 +875,32 @@ export class LiquidRenderer {
       ...(s.opacity !== undefined ? { opacity: s.opacity } : {}),
       ...(s.colorHex !== undefined ? { colorHex: s.colorHex } : {}),
     }));
+  }
+
+  setVisionMask(
+    layer: MapLayerId,
+    texture: Texture,
+    worldWidthMeters: number,
+    worldLengthMeters: number,
+    enabled: boolean,
+    isGmOverview: boolean,
+  ): void {
+    this.visionMaskByLayer[layer] = [texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview];
+    for (const rec of this.records.values()) {
+      if (rec.surface.layer === layer) this.applyRecordVisionMask(rec);
+    }
+  }
+
+  private applyRecordVisionMask(rec: LiquidMeshRecord): void {
+    const mask = this.visionMaskByLayer[rec.surface.layer];
+    if (mask) {
+      applyVisionMaskToMaterial(rec.pbrMaterial, ...mask);
+      applyVisionMaskToMaterial(rec.flatMaterial, ...mask);
+    } else {
+      // No viewer mask in the map editor (or after moving to an unconfigured layer).
+      applyVisionMaskToMaterial(rec.pbrMaterial, Texture.WHITE, 1, 1, false, false);
+      applyVisionMaskToMaterial(rec.flatMaterial, Texture.WHITE, 1, 1, false, false);
+    }
   }
 
   setShadingMode(mode: TerrainShadingMode): void {

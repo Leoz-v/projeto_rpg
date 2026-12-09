@@ -16,6 +16,7 @@ import {
   sampleGroundSurfaceY,
 } from './groundSurface3d';
 import type { CameraViewMode, SceneManager } from './sceneManager';
+import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
 import { cameraTargetToWorld2d, pickToken3d, stepTokenByCameraDirection, tokenTo3dFootprint, world3dToTokenCorner } from './tokenGeometry3d';
 
 /**
@@ -256,6 +257,16 @@ function drawScreenHealthBar(bar: Graphics, health: Health | null): void {
   }
 }
 
+/** Token artwork is world geometry; interaction rings and the HUD remain ungraded. */
+export function createTokenArtworkMaterial(texture: Texture): FlatMaterial {
+  return new FlatMaterial({
+    baseColorTexture: texture,
+    alphaMode: 'blend',
+    doubleSided: true,
+    extraBits: [visionLighting3dBit],
+  });
+}
+
 export class TokenRenderer3d {
   private readonly tokensRoot: Container3D;
   private readonly hudContainer: Container;
@@ -269,6 +280,7 @@ export class TokenRenderer3d {
   private readonly targetRingTex: Texture;
   private readonly targetRingMat: FlatMaterial;
   private readonly entries = new Map<string, Token3dEntry>();
+  private visionMask: [Texture, number, number, boolean, boolean] | null = null;
   private scatterOffsets = new Map<string, Point>();
   private readonly imageCache = new Map<string, Promise<HTMLImageElement | null>>();
   private readonly eventAbort = new AbortController();
@@ -486,6 +498,25 @@ export class TokenRenderer3d {
     return pickLightHudMarker(markers, clientX - rect.left, clientY - rect.top);
   }
 
+  setVisionMask(
+    texture: Texture,
+    worldWidthMeters: number,
+    worldLengthMeters: number,
+    enabled: boolean,
+    isGmOverview: boolean,
+  ): void {
+    this.visionMask = [texture, worldWidthMeters, worldLengthMeters, enabled, isGmOverview];
+    for (const entry of this.entries.values()) this.applyEntryVisionMask(entry);
+  }
+
+  private applyEntryVisionMask(entry: Token3dEntry): void {
+    const mask: readonly [Texture, number, number, boolean, boolean] =
+      this.visionMask ?? [Texture.WHITE, 1, 1, false, false];
+    for (const material of [entry.topDownMat, entry.baseMat, entry.billboardMat]) {
+      applyVisionMaskToMaterial(material, ...mask);
+    }
+  }
+
   private selectedMovableTokens(): Token[] {
     const out: Token[] = [];
     for (const id of this.sceneState.selectedIds) {
@@ -621,11 +652,7 @@ export class TokenRenderer3d {
 
     const facingGroup = new Container3D({ label: `token_facing_${token.id}` });
 
-    const topDownMat = new FlatMaterial({
-      baseColorTexture: medallionTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const topDownMat = createTokenArtworkMaterial(medallionTex);
     const topDownMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: topDownMat,
@@ -635,11 +662,7 @@ export class TokenRenderer3d {
     });
     topDownMesh.rotation.set(-Math.PI / 2, 0, 0);
 
-    const baseMat = new FlatMaterial({
-      baseColorTexture: baseTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const baseMat = createTokenArtworkMaterial(baseTex);
     const baseMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: baseMat,
@@ -651,11 +674,7 @@ export class TokenRenderer3d {
 
     facingGroup.addChild(baseMesh, topDownMesh);
 
-    const billboardMat = new FlatMaterial({
-      baseColorTexture: medallionTex,
-      alphaMode: 'blend',
-      doubleSided: true,
-    });
+    const billboardMat = createTokenArtworkMaterial(medallionTex);
     const billboardMesh = new Mesh3D({
       geometry: this.planeGeo,
       material: billboardMat,
@@ -771,6 +790,8 @@ export class TokenRenderer3d {
       groundY: 0,
       sideMeters: TILE_SIZE_METERS,
     };
+
+    this.applyEntryVisionMask(entry);
 
     if (token.image !== null) {
       const sha = token.image;
