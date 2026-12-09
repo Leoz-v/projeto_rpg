@@ -227,6 +227,7 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
     const bakedWalls = extractBakedWalls(ctx, readScene3dJson(ctx, data.scene3d));
     ops.push({ op: 'replace', path: toPointer('maps', map.id, 'walls'), value: [...manualWalls, ...bakedWalls] });
     ops.push({ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: {} });
+    if (map.propLightSettings !== undefined) ops.push({ op: 'remove', path: toPointer('maps', map.id, 'propLightSettings') });
   } else if (nextWidth !== map.width || nextHeight !== map.height) {
     const kept = map.walls.filter((w) => w.x1 <= nextWidth && w.x2 <= nextWidth && w.y1 <= nextHeight && w.y2 <= nextHeight);
     if (kept.length !== map.walls.length) {

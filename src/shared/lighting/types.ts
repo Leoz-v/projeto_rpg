@@ -84,3 +84,14 @@ export type PropLightOverride = z.infer<typeof PropLightOverrideSchema>;
 export const PropLightIdSchema = z.string().min(1).max(120);
 export const PropLightOverridesSchema = z.record(PropLightIdSchema, PropLightOverrideSchema);
 export type PropLightOverrides = z.infer<typeof PropLightOverridesSchema>;
+
+/** Ajustes de sessão sobre uma fonte embutida, independentes do estado ligada/desligada. */
+export const PropLightSettingsSchema = z.strictObject({
+  color: HexColorSchema.optional(),
+  brightFeet: LightRadiusFeetSchema.optional(),
+  dimFeet: LightRadiusFeetSchema.optional(),
+  flicker: z.boolean().optional(),
+});
+export type PropLightSettings = z.infer<typeof PropLightSettingsSchema>;
+export const MapPropLightSettingsSchema = z.record(PropLightIdSchema, PropLightSettingsSchema);
+export type MapPropLightSettings = z.infer<typeof MapPropLightSettingsSchema>;

@@ -19,12 +19,12 @@ import {
   WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { LightColorSwatches } from './LightColorSwatches';
 import {
   AMBIENT_OVERRIDE_LABELS,
   buildCustomLightInput,
   buildLightInputFromPreset,
   ENVIRONMENT_LABELS,
-  LIGHT_COLOR_SWATCHES,
   TIME_OF_DAY_LABELS,
 } from './lighting-hud-helpers';
 
@@ -321,32 +321,7 @@ export function LightingHudControls({
             + Adicionar
           </button>
         </div>
-        <div className="fog-popover-row" style={{ gap: '4px', flexWrap: 'wrap' }}>
-          {LIGHT_COLOR_SWATCHES.map((sw) => (
-            <button
-              key={sw.hex}
-              type="button"
-              title={`${sw.label} (${sw.hex})`}
-              className={customColor.toLowerCase() === sw.hex ? 'active' : ''}
-              onClick={() => {
-                setCustomColor(sw.hex);
-              }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px', fontSize: '11px' }}
-            >
-              <span
-                style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  background: sw.hex,
-                  display: 'inline-block',
-                  border: '1px solid rgba(255,255,255,0.35)',
-                }}
-              />
-              {sw.label}
-            </button>
-          ))}
-        </div>
+        <LightColorSwatches color={customColor} onChange={setCustomColor} />
       </div>
 
       <div className="fog-popover-row lighting-preset-row">
@@ -467,9 +442,15 @@ export function LightingHudControls({
           <ul className="lighting-list">
             {visiblePropLights.map((p) => {
               const st = map.propLightOverrides[p.id] ?? 'on';
+              const color = map.propLightSettings?.[p.id]?.color ?? p.color;
               return (
                 <li key={p.id} className="lighting-item">
                   <span>
+                    {isGm && (
+                      <input type="color" aria-label={`Cor de ${p.name}`} title="Editar cor da luz" value={color}
+                        onChange={(e) => void sendIntent({ kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: p.id, settings: { color: e.target.value } } }).then(onError)}
+                        style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
+                    )}
                     {p.name} <small className="hint">({Math.round(p.x)}, {Math.round(p.y)})</small>
                   </span>
                   <span className="lighting-item-actions">

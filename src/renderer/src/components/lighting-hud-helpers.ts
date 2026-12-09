@@ -225,3 +225,22 @@ export function formatVisionSummary(profile: VisionProfile): string[] {
   }
   return lines;
 }
+
+export interface LightHudTarget {
+  kind: 'runtime' | 'prop';
+  id: string;
+  mapId: string;
+}
+
+export function pickLightHudMarker(markers: readonly { target: LightHudTarget; x: number; y: number }[], x: number, y: number): LightHudTarget | null {
+  let best: LightHudTarget | null = null;
+  let distance = 14;
+  for (const marker of markers) {
+    const next = Math.hypot(x - marker.x, y - marker.y);
+    if (next <= distance) {
+      best = marker.target;
+      distance = next;
+    }
+  }
+  return best;
+}

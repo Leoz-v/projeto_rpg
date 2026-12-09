@@ -1,12 +1,13 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
+import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
-import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
+import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import {
   checkTokenMovement3d,
@@ -52,6 +53,7 @@ export interface TokenRenderer3dEvents {
   onOpenSheet: (tokenId: string) => void;
   onOpenHud: (tokenId: string, screenPos: Point) => void;
   onCloseHud: () => void;
+  onOpenLightHud?: (target: LightHudTarget, screenPos: Point) => void;
   onToggleTarget: (tokenId: string) => void;
   onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
 }
@@ -257,6 +259,8 @@ function drawScreenHealthBar(bar: Graphics, health: Health | null): void {
 export class TokenRenderer3d {
   private readonly tokensRoot: Container3D;
   private readonly hudContainer: Container;
+  private readonly lightMarkers = new Container();
+  private lightEntries: { target: LightHudTarget; badge: Container; x: number; z: number; elevation: number; tokenId: string | null }[] = [];
   private readonly planeGeo: PlaneGeometry;
   private readonly selectRingTex: Texture;
   private readonly selectRingMat: FlatMaterial;
@@ -290,7 +294,7 @@ export class TokenRenderer3d {
     shiftOnDown: boolean;
     items: { id: string; originWorldX: number; originWorldZ: number; offsetX: number; offsetZ: number }[];
   } | null = null;
-  private downClient: { x: number; y: number; button: number; tokenId: string | null } | null = null;
+  private downClient: { x: number; y: number; button: number; tokenId: string | null; light?: LightHudTarget | null } | null = null;
   private lastLeftClick: { time: number; tokenId: string } | null = null;
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
@@ -309,6 +313,8 @@ export class TokenRenderer3d {
     this.hudContainer = new Container();
     this.hudContainer.eventMode = 'none';
     this.sceneMgr.hudLayer.addChild(this.hudContainer);
+    this.lightMarkers.eventMode = 'none';
+    this.hudContainer.addChild(this.lightMarkers);
 
     this.planeGeo = new PlaneGeometry({ width: 1, height: 1, flipV: true });
     this.selectRingTex = createRingTexture('#ffd166', undefined, 16);
@@ -417,8 +423,67 @@ export class TokenRenderer3d {
       }
     }
 
+    this.syncLightMarkers();
     this.applyViewMode(this.sceneMgr.viewMode);
     this.syncKeyboardPanMode();
+  }
+
+  private syncLightMarkers(): void {
+    this.lightMarkers.removeChildren().forEach((child) => { child.destroy({ children: true }); });
+    this.lightEntries = [];
+    const { map, viewer, bakedPropLights } = this.sceneState;
+    if (!map || viewer.role !== 'gm') return;
+    const add = (target: LightHudTarget, x: number, z: number, elevation: number, active: boolean, glyph: string, color: string, tokenId: string | null = null): void => {
+      const badge = new Container();
+      badge.eventMode = 'none';
+      const accent = /^#[0-9a-fA-F]{6}$/.test(color) ? parseInt(color.slice(1), 16) : 0xffa94d;
+      const bg = new Graphics().circle(0, 0, 12).fill({ color: 0x1e1b2e, alpha: 0.92 })
+        .stroke({ width: 2, color: active ? accent : 0x64748b });
+      const label = new Text({ text: glyph, style: { fontSize: 13, fill: 0xf8fafc } });
+      label.anchor.set(0.5);
+      label.alpha = active ? 1 : 0.55;
+      badge.addChild(bg, label);
+      badge.visible = false;
+      this.lightMarkers.addChild(badge);
+      this.lightEntries.push({ target, badge, x, z, elevation, tokenId });
+    };
+    for (const light of map.lights) {
+      if (light.layer !== 'surface') continue;
+      const target: LightHudTarget = { kind: 'runtime', id: light.id, mapId: map.id };
+      const glyph = light.kind === 'darkness' ? '🌑' : '💡';
+      const color = light.kind === 'darkness' ? '#a855f7' : light.color;
+      if (light.attach.kind === 'point') {
+        add(target, light.attach.x, light.attach.y, light.elevationFeet, light.enabled, glyph, color);
+      } else if (this.entries.has(light.attach.tokenId)) {
+        add(target, 0, 0, light.elevationFeet, light.enabled, glyph, color, light.attach.tokenId);
+      }
+    }
+    for (const prop of bakedPropLights ?? []) {
+      if (prop.layer !== 'surface') continue;
+      const state = map.propLightOverrides[prop.id];
+      add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x, prop.y, prop.elevationFeet,
+        state === undefined, state === 'removed' ? '×' : '🔥', map.propLightSettings?.[prop.id]?.color ?? prop.color);
+    }
+  }
+
+  private projectLightMarkers(): void {
+    for (const entry of this.lightEntries) {
+      const holder = entry.tokenId === null ? undefined : this.entries.get(entry.tokenId);
+      const x = holder ? holder.worldX : entry.x * TILE_SIZE_METERS;
+      const z = holder ? holder.worldZ : entry.z * TILE_SIZE_METERS;
+      const ground = this.grid.sampleHeightAtTileCoord(x / TILE_SIZE_METERS, z / TILE_SIZE_METERS) * METERS_PER_HEIGHT_UNIT;
+      const screen = this.sceneMgr.view.worldToScreen({ x, y: ground + entry.elevation * METERS_PER_FOOT, z });
+      entry.badge.visible = Boolean(screen);
+      if (screen) entry.badge.position.set(screen.x + (holder ? 20 : 0), screen.y - (holder ? 20 : 0));
+    }
+  }
+
+  private pickLightMarker(clientX: number, clientY: number): LightHudTarget | null {
+    if (!this.interactionEnabled || this.sceneState.viewer.role !== 'gm' || this.sceneState.fogTool !== 'none') return null;
+    const rect = this.sceneMgr.app.canvas.getBoundingClientRect();
+    const markers = this.lightEntries.filter((entry) => entry.badge.visible)
+      .map((entry) => ({ target: entry.target, x: entry.badge.x, y: entry.badge.y }));
+    return pickLightHudMarker(markers, clientX - rect.left, clientY - rect.top);
   }
 
   private selectedMovableTokens(): Token[] {
@@ -459,6 +524,7 @@ export class TokenRenderer3d {
   /** Atualiza visibilidade por modo de câmera e projeta rótulos/barras de PV na HUD 2D. */
   tick(): void {
     if (this.destroyed) return;
+    this.projectLightMarkers();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {
       this.lastViewMode = mode;
@@ -819,7 +885,8 @@ export class TokenRenderer3d {
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
           const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
-          this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null };
+          const light = this.pickLightMarker(e.clientX, e.clientY);
+          this.downClient = { x: e.clientX, y: e.clientY, button: 2, tokenId: hit?.id ?? null, light };
           return;
         }
 
@@ -947,7 +1014,11 @@ export class TokenRenderer3d {
       if (e.button === 2) {
         this.downClient = null;
         if (down?.button === 2 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < DRAG_THRESHOLD_PX) {
-          if (down.tokenId !== null) {
+          if (down.light && this.sceneState.viewer.role === 'gm' && this.sceneState.map?.id === down.light.mapId) {
+            this.lastRightClick = null;
+            const rect = canvas.getBoundingClientRect();
+            this.events.onOpenLightHud?.(down.light, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+          } else if (down.tokenId !== null) {
             const now = performance.now();
             if (this.lastRightClick && this.lastRightClick.tokenId === down.tokenId && now - this.lastRightClick.time <= DOUBLE_CLICK_MS) {
               this.lastRightClick = null;

@@ -374,10 +374,10 @@ describe('CampaignDb', () => {
     const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
     legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
     // Antes das notas 0124 (form), 0125 (shift), 0128 (traps nos mapas), 0134 (a viagem), 0135 (a fabricação), 0136 (a montaria e debaixo d'água) e 0143 (o tamanho mudado).
-    legacy.exec(`ALTER TABLE tokens DROP COLUMN resized; ALTER TABLE tokens DROP COLUMN mounted; ALTER TABLE tokens DROP COLUMN underwater; ALTER TABLE characters DROP COLUMN crafting; ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 7};`);
+    legacy.exec(`ALTER TABLE maps DROP COLUMN prop_light_settings; ALTER TABLE tokens DROP COLUMN resized; ALTER TABLE tokens DROP COLUMN mounted; ALTER TABLE tokens DROP COLUMN underwater; ALTER TABLE characters DROP COLUMN crafting; ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 8};`);
     legacy.close();
     const migrated = CampaignDb.open(path);
-    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 7);
+    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 8);
     const loaded = migrated.load();
     expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
     expect(loaded.tokens[TOKEN]?.form).toBeNull();
@@ -471,6 +471,7 @@ describe('CampaignDb', () => {
           lighting: { environment: 'interior', timeOfDay: 'night', ambientOverride: null },
           lights: [customLight],
           propLightOverrides: { 'prop:0:greyvein.standing_torch': 'off' },
+          propLightSettings: { 'prop:0:greyvein.standing_torch': { color: '#123456', brightFeet: 35, dimFeet: 15, flicker: false } },
         },
       },
     };
@@ -479,6 +480,7 @@ describe('CampaignDb', () => {
     expect(reloaded.maps[MAP]?.lighting).toEqual({ environment: 'interior', timeOfDay: 'night', ambientOverride: null });
     expect(reloaded.maps[MAP]?.lights).toEqual([customLight]);
     expect(reloaded.maps[MAP]?.propLightOverrides).toEqual({ 'prop:0:greyvein.standing_torch': 'off' });
+    expect(reloaded.maps[MAP]?.propLightSettings).toEqual(nextState.maps[MAP]?.propLightSettings);
     migrated.close();
   });
 });

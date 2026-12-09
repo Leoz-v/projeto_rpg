@@ -151,7 +151,7 @@ function hasOccludedLineOfSight(
 
 /** Resolve todas as fontes de luz ativas (dinâmicas + props 3D não apagados/removidos) em coordenadas de células. */
 export function resolveActiveLightSources(
-  map: Pick<LightingVisionMapLike, 'id' | 'lights' | 'propLightOverrides'>,
+  map: Pick<LightingVisionMapLike, 'id' | 'lights' | 'propLightOverrides' | 'propLightSettings'>,
   tokens: readonly LightingVisionTokenLike[],
   bakedPropLights?: readonly ExtractedPropLight[],
 ): ResolvedLightSource[] {
@@ -200,19 +200,20 @@ export function resolveActiveLightSources(
     for (const prop of bakedPropLights) {
       const override = map.propLightOverrides[prop.id];
       if (override === 'off' || override === 'removed') continue;
+      const settings = map.propLightSettings?.[prop.id];
       out.push({
         id: prop.id,
         kind: 'light',
         x: prop.x,
         y: prop.y,
-        brightFeet: prop.brightFeet,
-        dimFeet: prop.dimFeet,
+        brightFeet: settings?.brightFeet ?? prop.brightFeet,
+        dimFeet: settings?.dimFeet ?? prop.dimFeet,
         darknessFeet: 0,
         spellLevel: null,
         angleDeg: 360,
         directionDeg: 0,
-        color: prop.color,
-        flicker: prop.flicker,
+        color: settings?.color ?? prop.color,
+        flicker: settings?.flicker ?? prop.flicker,
         layer: prop.layer,
         elevationFeet: prop.elevationFeet,
         source: 'prop',

@@ -1,7 +1,7 @@
 import type { Size } from 'rules-engine/schemas';
 import type { LightLevel, PerceptionKind, VisionStatus } from 'rules-engine/vision';
 import type { MapLayer, TerrainHeightfield, WallSegment } from '../collision';
-import type { ExtractedPropLight, MapLightSource, MapLightingConfig, PropLightOverrides } from '../lighting';
+import type { ExtractedPropLight, MapLightSource, MapLightingConfig, MapPropLightSettings, PropLightOverrides } from '../lighting';
 import type { Point } from '../protocol/common';
 import type { MapFog } from '../protocol/fog';
 
@@ -104,6 +104,7 @@ export interface LightingVisionMapLike {
   readonly lighting: MapLightingConfig;
   readonly lights: readonly MapLightSource[];
   readonly propLightOverrides: PropLightOverrides;
+  readonly propLightSettings?: MapPropLightSettings | undefined;
 }
 
 export interface LightingVisionTokenLike {

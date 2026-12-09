@@ -9,6 +9,7 @@ import { characterSheet } from '../character-sheet';
 import {
   applyPatch,
   extractPropLightsFrom3dMapDocument,
+  resolveActiveLightSources,
   type Intent,
   type SessionState,
   SessionStateSchema,
@@ -223,5 +224,22 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
       session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'on' } }).result.status,
     ).toBe('applied');
     expect(session.state.maps[mapId]?.propLightOverrides[firstTorch.id]).toBeUndefined();
+
+    const edit: Intent = { kind: 'map_prop_light.update', data: { mapId, propLightId: firstTorch.id, settings: { color: '#123456', brightFeet: 35, flicker: false } } };
+    expect(session.handle(ANA.playerId, edit).result.status).toBe('rejected');
+    expect(session.handle(GM.playerId, { ...edit, data: { ...edit.data, propLightId: 'missing' } }).result.status).toBe('rejected');
+    const before = session.viewFor(ANA.playerId);
+    const changed = session.handle(GM.playerId, edit);
+    expect(changed.result.status).toBe('applied');
+    if (!changed.change) throw new Error('Expected change');
+    expect(applyPatch(before, session.patchFor(changed.change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+    const map = session.state.maps[mapId];
+    if (!map) throw new Error('Expected map');
+    expect(map.scene3d).toBe(SEWER_SHA);
+    expect(map.propLightSettings?.[firstTorch.id]).toEqual({ color: '#123456', brightFeet: 35, dimFeet: firstTorch.dimFeet, flicker: false });
+    expect(resolveActiveLightSources(map, [], extracted).find((l) => l.id === firstTorch.id)).toMatchObject({ color: '#123456', brightFeet: 35, flicker: false });
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'off' } }).result.status).toBe('applied');
+    expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'on' } }).result.status).toBe('applied');
+    expect(session.state.maps[mapId]?.propLightSettings?.[firstTorch.id]?.color).toBe('#123456');
   });
 });

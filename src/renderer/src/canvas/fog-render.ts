@@ -560,6 +560,7 @@ export function fogSignature(
     wallSig,
     lightSig,
     overrideSig,
+    JSON.stringify(map.propLightSettings ?? {}),
     bakedSig,
   ];
 

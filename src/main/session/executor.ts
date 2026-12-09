@@ -37,7 +37,7 @@ import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
 import { readScroll } from './scrolls';
 import { changeHp, concentrate, concentrationBreaks, deathStateEntry, endConcentration, inCombat, rollDeathSave } from './vitality';
-import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight } from './lights';
+import { addLight, configureLighting, removeLight, setMapPropLight, toggleLight, updateLight, updateMapPropLight } from './lights';
 import { addWalls, removeWalls, replaceWalls, toggleDoor, updateWall } from './walls';
 import { reactToDamage } from './damage-reactions';
 import { resolveZeroHp } from './zero-hp';
@@ -542,6 +542,8 @@ export class HostSession extends SessionContext {
         return splitMonster(this, playerId, role, intent.data);
       case 'summon.dismiss':
         return dismissSummon(this, playerId, role, intent.data);
+      case 'map_prop_light.update':
+        return updateMapPropLight(this, role, intent.data);
       case 'map_prop_light.set':
         return setMapPropLight(this, playerId, role, intent.data);
     }

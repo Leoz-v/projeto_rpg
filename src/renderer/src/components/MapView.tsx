@@ -16,6 +16,8 @@ import type { Area } from 'rules-engine/schemas';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
+import { LightHud } from './LightHud';
+import type { LightHudTarget } from './lighting-hud-helpers';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
@@ -155,6 +157,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
+  const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [renderResult, setRenderResult] = useState<
     { key: string; bg: RenderedMapBackground } | { key: string; error: string } | null
@@ -194,10 +197,16 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
         latest.current.onOpenSheet(tokenId);
       },
       onOpenHud: (tokenId, screenPos) => {
+        setLightHud(null);
         setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
+      },
+      onOpenLightHud: (target, screenPos) => {
+        setHudState(null);
+        setLightHud((prev) => prev?.target.mapId === target.mapId && prev.target.kind === target.kind && prev.target.id === target.id ? null : { target, pos: screenPos });
       },
       onCloseHud: () => {
         setHudState(null);
+        setLightHud(null);
       },
       onToggleTarget: (tokenId) => {
         latest.current.onToggleTarget(tokenId);
@@ -672,6 +681,10 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               onPreviewTokenVision={setPreviewTokenVision}
               onError={setError}
             />
+          )}
+          {isGm && lightHud !== null && lightHud.target.mapId === map.id && (
+            <LightHud key={lightHud.target.kind + lightHud.target.id} map={map} target={lightHud.target}
+              bakedPropLights={bakedPropLights} position={lightHud.pos} onClose={() => { setLightHud(null); }} />
           )}
           {hudState !== null && hudToken !== null && (
             <TokenHud
