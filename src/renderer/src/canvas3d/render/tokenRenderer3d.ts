@@ -473,7 +473,7 @@ export class TokenRenderer3d {
       const z = holder ? holder.worldZ : entry.z * TILE_SIZE_METERS;
       const ground = this.grid.sampleHeightAtTileCoord(x / TILE_SIZE_METERS, z / TILE_SIZE_METERS) * METERS_PER_HEIGHT_UNIT;
       const screen = this.sceneMgr.view.worldToScreen({ x, y: ground + entry.elevation * METERS_PER_FOOT, z });
-      entry.badge.visible = screen !== null && screen !== undefined;
+      entry.badge.visible = Boolean(screen);
       if (screen) entry.badge.position.set(screen.x + (holder ? 20 : 0), screen.y - (holder ? 20 : 0));
     }
   }
