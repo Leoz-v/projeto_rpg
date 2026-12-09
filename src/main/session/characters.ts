@@ -116,7 +116,11 @@ export function removeCharacter(ctx: SessionContext, playerId: string, role: Rol
     op: 'replace', path: toPointer('groups', g.id),
     value: { ...g, revision: g.revision + 1, memberIds: g.memberIds.filter((id) => id !== characterId) },
   }));
-  return [...unlink, ...groups, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
+  const vehicles: PatchOp[] = Object.values(ctx.current.vehicles ?? {}).filter((v) => v.occupants.some((o) => o.characterId === characterId)).map((v) => ({
+    op: 'replace', path: toPointer('vehicles', v.id),
+    value: { ...v, revision: v.revision + 1, occupants: v.occupants.filter((o) => o.characterId !== characterId) },
+  }));
+  return [...unlink, ...groups, ...vehicles, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {

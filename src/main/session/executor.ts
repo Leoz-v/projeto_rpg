@@ -7,6 +7,7 @@ import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, r
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateGroup } from './groups';
+import { mutateVehicle } from './vehicles';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -87,6 +88,7 @@ export class HostSession extends SessionContext {
       tokens: restored?.tokens ?? {},
       characters: restored?.characters ?? {},
       groups: restored?.groups ?? {},
+      vehicles: restored?.vehicles ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -356,6 +358,13 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'vehicle.create':
+      case 'vehicle.update':
+      case 'vehicle.remove':
+      case 'vehicle.hp':
+      case 'vehicle.transfer':
+      case 'vehicle.coins':
+        return mutateVehicle(this, role, intent);
       case 'group.create':
       case 'group.update':
       case 'group.remove':

@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -484,6 +484,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
   z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
+  z.strictObject({ kind: z.literal('vehicle.create'), data: z.strictObject({ itemId: IdSchema, name: z.string().trim().min(1).max(100) }) }),
+  z.strictObject({ kind: z.literal('vehicle.update'), data: VehicleDetailsSchema.extend({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('vehicle.remove'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('vehicle.hp'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['damage', 'repair']), amount: z.int().positive().max(MAX_HIT_POINTS) }) }),
+  z.strictObject({ kind: z.literal('vehicle.transfer'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['load', 'unload']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('vehicle.coins'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['load', 'unload']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
   z.strictObject({ kind: z.literal('group.create'), data: GroupDetailsSchema }),
   z.strictObject({ kind: z.literal('group.update'), data: GroupDetailsSchema.extend({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('group.remove'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
@@ -859,7 +865,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    */
   z.strictObject({
     kind: z.literal('travel.set'),
-    data: z.strictObject({ travel: TravelSetupSchema.extend({ mode: TravelModeChoiceSchema, characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS) }).nullable() }),
+    data: z.strictObject({ travel: TravelSetupSchema.extend({ mode: TravelModeChoiceSchema, characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS), vehicleId: UuidSchema.optional() }).nullable() }),
   }),
   /** Passam horas de viagem (só o mestre): depois da 8ª, uma por vez, com as salvaguardas de CON; `gallop` dobra a hora (montados). */
   z.strictObject({ kind: z.literal('travel.advance'), data: z.strictObject({ hours: z.int().min(1).max(MAX_TRAVEL_HOURS), gallop: z.literal(true).optional() }) }),

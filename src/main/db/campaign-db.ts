@@ -137,6 +137,8 @@ const MIGRATIONS = [
   `ALTER TABLE characters ADD COLUMN journal TEXT NOT NULL DEFAULT '[]';`,
   // Grupos e estoque compartilhado (nota 0159).
   `ALTER TABLE campaign ADD COLUMN groups_json TEXT NOT NULL DEFAULT '{}';`,
+  // Veículos cadastrados e carga (nota 0160).
+  `ALTER TABLE campaign ADD COLUMN vehicles_json TEXT NOT NULL DEFAULT '{}';`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = MIGRATIONS.length;
@@ -148,7 +150,7 @@ export class CampaignDbError extends Error {
   }
 }
 
-const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string() });
+const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string() });
 const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string() });
 const TokenRow = z.object({
@@ -224,7 +226,7 @@ export class CampaignDb {
    * num estado carregado: as conexões são da sessão, não da campanha.
    */
   load(): SessionState {
-    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, groups_json FROM campaign').get();
+    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, groups_json, vehicles_json FROM campaign').get();
     if (!campaignRow) throw new CampaignDbError('Arquivo sem campanha');
     const campaign = CampaignRow.parse(campaignRow);
 
@@ -316,7 +318,7 @@ export class CampaignDb {
       .all()
       .map((row): unknown => JSON.parse(ChatRow.parse(row).entry));
 
-    const parsed = SessionStateSchema.safeParse({ campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
+    const parsed = SessionStateSchema.safeParse({ campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, vehicles: JSON.parse(campaign.vehicles_json) as unknown, proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
     if (!parsed.success) throw new CampaignDbError(`Arquivo da campanha inválido: ${parsed.error.issues[0]?.message ?? 'erro desconhecido'}`);
     return parsed.data;
   }
@@ -328,7 +330,7 @@ export class CampaignDb {
   save(state: SessionState): void {
     const { db } = this;
     transaction(db, () => {
-      db.prepare('UPDATE campaign SET name = ?, active_map_id = ?, combat = ?, rest = ?, travel = ?, groups_json = ?').run(state.campaign.name, state.activeMapId, state.combat === null ? null : JSON.stringify(state.combat), state.rest === null ? null : JSON.stringify(state.rest), state.travel === null ? null : JSON.stringify(state.travel), JSON.stringify(state.groups ?? {}));
+      db.prepare('UPDATE campaign SET name = ?, active_map_id = ?, combat = ?, rest = ?, travel = ?, groups_json = ?, vehicles_json = ?').run(state.campaign.name, state.activeMapId, state.combat === null ? null : JSON.stringify(state.combat), state.rest === null ? null : JSON.stringify(state.rest), state.travel === null ? null : JSON.stringify(state.travel), JSON.stringify(state.groups ?? {}), JSON.stringify(state.vehicles ?? {}));
 
       const upsertPlayer = db.prepare(
         'INSERT INTO players (id, display_name, role) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, role = excluded.role',

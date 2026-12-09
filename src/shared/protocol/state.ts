@@ -1448,6 +1448,7 @@ export type SessionRest = z.infer<typeof SessionRestSchema>;
  * dobram em grande altitude, e as de galope). O "Amanhecer" começa outro dia.
  */
 export const SessionTravelSchema = TravelSetupSchema.extend({
+  vehicleId: UuidSchema.optional(),
   characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS),
   hours: z.int().min(0).max(MAX_TRAVEL_HOURS),
   exertion: z.int().min(0).max(2 * MAX_TRAVEL_HOURS),
@@ -1776,6 +1777,30 @@ export const PartyGroupSchema = GroupDetailsSchema.extend({
 });
 export type PartyGroup = z.infer<typeof PartyGroupSchema>;
 
+export const MAX_REGISTERED_VEHICLES = 20;
+export const VehicleOccupantSchema = z.strictObject({
+  characterId: UuidSchema, role: z.enum(['crew', 'passenger']), station: z.string().max(100),
+});
+export const VehicleDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(4000),
+  occupants: z.array(VehicleOccupantSchema).max(MAX_COMBATANTS)
+    .refine((entries) => new Set(entries.map((e) => e.characterId)).size === entries.length, 'ocupante repetido'),
+  hiredCrew: z.int().min(0).max(1000),
+});
+export const VehicleRecordSchema = VehicleDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(), itemId: IdSchema, typeName: NameSchema,
+  speedMph: z.number().positive().max(100), crewRequired: z.int().nonnegative().max(1000),
+  passengerCapacity: z.int().nonnegative().max(1000), cargoTons: z.number().nonnegative(),
+  ac: z.int().min(1).max(40), hpMax: z.int().positive().max(MAX_HIT_POINTS),
+  hp: z.int().nonnegative().max(MAX_HIT_POINTS), damageThreshold: z.int().positive().optional(),
+  cargo: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
+    inventory.items.length <= 500 && inventory.items.every((e) => !e.equipped && !e.attuned && !e.pact)),
+  cargoWeight: z.number().nonnegative(),
+  cargoUnknown: z.int().nonnegative(),
+}).refine((vehicle) => vehicle.hp <= vehicle.hpMax, 'PV acima do máximo');
+export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1786,6 +1811,7 @@ export const SessionStateSchema = z.strictObject({
   characters: z.record(UuidSchema, SessionCharacterSchema),
   /** Estoque e membros públicos da mesa; somente o mestre altera. */
   groups: z.record(UuidSchema, PartyGroupSchema).optional(),
+  vehicles: z.record(UuidSchema, VehicleRecordSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

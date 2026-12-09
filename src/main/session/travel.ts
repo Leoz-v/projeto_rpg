@@ -25,6 +25,7 @@ import { characterToken } from './afflictions';
 import { type SessionContext, violation } from './context';
 import { gainExhaustion } from './hazards';
 import { ConditionLedger } from './spell-effects';
+import { requireReadyVehicle } from './vehicles';
 
 /**
  * Viagem (nota 0134): o mestre escolhe a etapa (o terreno, o modo, a
@@ -90,12 +91,15 @@ export function setTravel(ctx: SessionContext, playerId: string, role: Role, dat
     if (!before) throw violation('Nenhuma viagem em andamento');
     return [{ op: 'replace', path: '/travel', value: null }, entry(ctx, playerId, before, 'ended', [`Hoje: ${before.hours} hora(s), ${miles(travelMiles(before.mode, before.hours, before.gallopHours))}`])];
   }
-  const { mode: choice, characterIds, ...setup } = data.travel;
+  const { mode: choice, characterIds, vehicleId, ...setup } = data.travel;
+  if (vehicleId !== undefined && choice.kind !== 'vessel') throw violation('Escolha um navio para vincular o veículo');
   let mode: TravelMode;
   if (choice.kind === 'vessel') {
     const item = ctx.deps.item(choice.itemId);
     if (item?.kind !== 'gear' || !item.vehicle) throw violation('Este item não é um navio do equipamento');
-    mode = { kind: 'vessel', itemId: item.id, name: item.name.slice(0, 100), mph: item.vehicle.speedMph };
+    const vehicle = vehicleId === undefined ? undefined : requireReadyVehicle(ctx, vehicleId, characterIds);
+    if (vehicle && vehicle.itemId !== item.id) throw violation('Modelo de navio não corresponde ao veículo cadastrado');
+    mode = { kind: 'vessel', itemId: item.id, name: vehicle?.name ?? item.name.slice(0, 100), mph: vehicle?.speedMph ?? item.vehicle.speedMph };
   } else {
     mode = choice;
   }
@@ -107,6 +111,7 @@ export function setTravel(ctx: SessionContext, playerId: string, role: Role, dat
     ...setup,
     mode,
     characterIds: [...new Set(characterIds)],
+    ...(vehicleId === undefined ? {} : { vehicleId }),
     hours: before?.hours ?? 0,
     exertion: before?.exertion ?? 0,
     gallopHours: before && before.mode.kind === 'pace' && mode.kind === 'pace' ? before.gallopHours : 0,
@@ -131,6 +136,7 @@ export function setTravel(ctx: SessionContext, playerId: string, role: Role, dat
 export function advanceTravel(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'travel.advance'>): PatchOp[] {
   ctx.requireGm(role);
   const travel = current(ctx);
+  if (travel.vehicleId !== undefined) requireReadyVehicle(ctx, travel.vehicleId, travel.characterIds);
   const hours = travel.hours + data.hours;
   if (hours > MAX_TRAVEL_HOURS) throw violation(`O dia tem ${MAX_TRAVEL_HOURS} horas: use o "Amanhecer" para começar outro`);
   if (data.gallop && (travel.mode.kind !== 'pace' || data.hours !== 1)) throw violation('O galope dobra uma hora de viagem no ritmo, montados');
