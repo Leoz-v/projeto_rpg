@@ -1,5 +1,5 @@
-import { chargedItem, InventorySchema } from 'rules-engine';
-import { MAX_PARTY_GROUPS, MAX_COINS, MAX_INVENTORY_ITEMS, toPointer, type Intent, type PatchOp, type PartyGroup, type Role } from '../../shared/protocol';
+import { MAX_PARTY_GROUPS, toPointer, type Intent, type PatchOp, type PartyGroup, type Role } from '../../shared/protocol';
+import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 import { type SessionContext, violation, notAllowed } from './context';
 import { startRest } from './rest';
 
@@ -43,27 +43,10 @@ export function mutateGroup(ctx: SessionContext, playerId: string, role: Role, i
   const characterInventory = structuredClone(character.inventory);
   const source = data.direction === 'deposit' ? characterInventory : groupInventory;
   const target = data.direction === 'deposit' ? groupInventory : characterInventory;
-  if (intent.kind === 'group.transfer') {
-    const { instanceId, quantity, expectedQuantity } = intent.data;
-    const index = source.items.findIndex((entry) => entry.instanceId === instanceId);
-    const entry = source.items[index];
-    if (!entry || entry.quantity !== expectedQuantity || quantity > entry.quantity) throw violation('Quantidade alterada');
-    if (entry.equipped || entry.attuned || entry.pact) throw violation('Desequipe e desvincule o item antes de transferir');
-    if (quantity !== entry.quantity && (entry.chargesSpent !== undefined || chargedItem(ctx.deps.item(entry.itemId)))) throw violation('Transfira a entrada com cargas inteira');
-    const moved = { ...entry, quantity };
-    if (quantity === entry.quantity) source.items.splice(index, 1);
-    else { entry.quantity -= quantity; moved.instanceId = ctx.deps.newId(); }
-    target.items.push(moved);
-  } else {
-    const { coin, quantity, expectedQuantity } = intent.data;
-    if (source.currency[coin] !== expectedQuantity || source.currency[coin] < quantity || target.currency[coin] + quantity > MAX_COINS) throw violation('Saldo alterado ou inválido');
-    source.currency[coin] -= quantity;
-    target.currency[coin] += quantity;
-  }
-  for (const inventory of [groupInventory, characterInventory]) {
-    const count = inventory.items.length + (inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0);
-    if (count > MAX_INVENTORY_ITEMS || !InventorySchema.safeParse(inventory).success) throw violation('Limite ou identidade de inventário inválida');
-  }
+  if (intent.kind === 'group.transfer') transferItem(ctx, source, target, intent.data);
+  else transferCoins(source, target, intent.data);
+  validateTransferredInventory(groupInventory);
+  validateTransferredInventory(characterInventory);
   return [
     { op: 'replace', path, value: { ...group, inventory: groupInventory, revision: group.revision + 1 } },
     { op: 'replace', path: toPointer('characters', character.id, 'inventory'), value: characterInventory },

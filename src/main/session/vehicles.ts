@@ -1,5 +1,6 @@
-import { chargedItem, storedUnitWeight, InventorySchema, type Inventory } from 'rules-engine';
-import { MAX_REGISTERED_VEHICLES, MAX_COINS, MAX_INVENTORY_ITEMS, toPointer, type Intent, type PatchOp, type RegisteredVehicle, type Role } from '../../shared/protocol';
+import { storedUnitWeight, type Inventory } from 'rules-engine';
+import { MAX_REGISTERED_VEHICLES, toPointer, type Intent, type PatchOp, type RegisteredVehicle, type Role } from '../../shared/protocol';
+import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 import { type SessionContext, violation } from './context';
 
 type VehicleIntent = Extract<Intent, { kind: 'vehicle.create' | 'vehicle.update' | 'vehicle.remove' | 'vehicle.hp' | 'vehicle.transfer' | 'vehicle.coins' }>;
@@ -86,26 +87,10 @@ export function mutateVehicle(ctx: SessionContext, role: Role, intent: VehicleIn
   const personal = structuredClone(character.inventory);
   const source = data.direction === 'load' ? personal : cargo;
   const target = data.direction === 'load' ? cargo : personal;
-  if (intent.kind === 'vehicle.transfer') {
-    const { instanceId, quantity, expectedQuantity } = intent.data;
-    const index = source.items.findIndex((e) => e.instanceId === instanceId);
-    const entry = source.items[index];
-    if (!entry || entry.quantity !== expectedQuantity || quantity > entry.quantity) throw violation('Quantidade alterada');
-    if (entry.equipped || entry.attuned || entry.pact) throw violation('Desequipe e desvincule o item antes de transferir');
-    if (quantity !== entry.quantity && (entry.chargesSpent !== undefined || chargedItem(ctx.deps.item(entry.itemId)))) throw violation('Transfira a entrada com cargas inteira');
-    const moved = { ...entry, quantity };
-    if (quantity === entry.quantity) source.items.splice(index, 1);
-    else { entry.quantity -= quantity; moved.instanceId = ctx.deps.newId(); }
-    target.items.push(moved);
-  } else {
-    const { coin, quantity, expectedQuantity } = intent.data;
-    if (source.currency[coin] !== expectedQuantity || source.currency[coin] < quantity || target.currency[coin] + quantity > MAX_COINS) throw violation('Saldo alterado ou inválido');
-    source.currency[coin] -= quantity; target.currency[coin] += quantity;
-  }
-  for (const inventory of [cargo, personal]) {
-    const count = inventory.items.length + (inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0);
-    if (count > MAX_INVENTORY_ITEMS || !InventorySchema.safeParse(inventory).success) throw violation('Limite ou identidade de inventário inválida');
-  }
+  if (intent.kind === 'vehicle.transfer') transferItem(ctx, source, target, intent.data);
+  else transferCoins(source, target, intent.data);
+  validateTransferredInventory(cargo);
+  validateTransferredInventory(personal);
   const load = cargoLoad(ctx, cargo);
   if (data.direction === 'load' && (load.cargoUnknown || load.cargoWeight > current.cargoTons * 2000)) throw violation('Peso desconhecido ou carga acima da capacidade');
   return [replace({ cargo, ...load }), { op: 'replace', path: toPointer('characters', character.id, 'inventory'), value: personal }];
