@@ -13,6 +13,8 @@ type DamageEntry = Extract<ChatEntry, { kind: 'damage_roll' }>;
 /** Nome da rolagem em pt-BR. */
 export function rollTargetLabel(target: SheetRollTarget, attackName?: string): string {
   switch (target.kind) {
+    case 'ability':
+      return `Teste de ${ABILITY_LABEL[target.ability].long}`;
     case 'skill':
       return SKILL_LABEL[target.skill];
     case 'save':

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rollD20 } from '../../src/engine/d20';
 import { type Rng } from '../../src/engine/dice';
 import { deriveSheet } from '../../src/engine/sheet';
-import { d20StepNotes, matchesAgainst, rollWeaponDamage, sheetD20 } from '../../src/engine/sheet-roll';
+import { abilityCheckD20, d20StepNotes, matchesAgainst, rollWeaponDamage, sheetD20 } from '../../src/engine/sheet-roll';
 import { CharacterSchema } from '../../src/schemas/character';
 import { InventorySchema } from '../../src/schemas/inventory';
 import { loadSrdCompendium } from '../../src/srd';
@@ -21,6 +21,15 @@ const fixed = (values: number[]): Rng => {
 describe('rolls from the sheet', () => {
   const fighter = sheetOf(dwarfFighter);
   const bard = sheetOf(halflingBard);
+
+  it('uses the same derived ability-check rules as the scroll resolver', () => {
+    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
+      const target = { kind: 'ability' as const, ability };
+      expect(sheetD20(bard, target, { advantage: true })).toEqual(abilityCheckD20(bard, ability, { advantage: true }));
+      expect(sheetD20(bard, target)?.input.modifier).toBe(bard.checks[ability].total);
+      expect(sheetD20(bard, target)?.parts).toBe(bard.checks[ability].parts);
+    }
+  });
 
   it('uses the sheet modifier, breakdown and advantage for a skill', () => {
     const roll = sheetD20(fighter, { kind: 'skill', skill: 'athletics' });

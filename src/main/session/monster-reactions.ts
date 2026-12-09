@@ -188,7 +188,7 @@ function onRoll(ctx: SessionContext, playerId: string, token: Token, name: strin
     const changed = changeSave(ctx, playerId, entry, targetTokenId, { name, apply: 'choose', advantage: false }, 'bonus', bonus);
     return { target: { tokenId: roller.id, name: roller.name }, ops: changed.ops, notes: [...notes, `+${bonus}: ${changed.before} → ${changed.after}`, ...changed.notes] };
   }
-  if (entry.kind === 'd20_roll' && (entry.target.kind === 'skill' || entry.target.kind === 'save')) {
+  if (entry.kind === 'd20_roll' && (entry.target.kind === 'ability' || entry.target.kind === 'skill' || entry.target.kind === 'save')) {
     if (alreadyChanged(ctx, entry.id, 'roll', undefined)) throw violation('Esta rolagem já foi mudada');
     const roller = Object.values(ctx.current.tokens).find((t) => t.characterId === entry.characterId && t.mapId === token.mapId);
     const notes: string[] = [];

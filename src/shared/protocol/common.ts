@@ -149,6 +149,7 @@ export type CreatureTarget = z.infer<typeof CreatureTargetSchema>;
 
 /** O que se rola a partir da ficha (`roll.d20`). */
 export const SheetRollTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
   z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
   z.strictObject({ kind: z.literal('initiative') }),

@@ -296,7 +296,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Entrada sobre um token oculto: ocupa a posição no log, mas não aparece na tela (nota 0071). */
     silent: z.boolean().optional(),
   }),
-  /** Teste d20 a partir da ficha (`roll.d20`): perícia, salvaguarda, iniciativa, morte ou ataque. */
+  /** Teste d20 a partir da ficha (`roll.d20`): atributo, perícia, salvaguarda, iniciativa, morte ou ataque. */
   z.strictObject({
     kind: z.literal('d20_roll'),
     ...entryBase,

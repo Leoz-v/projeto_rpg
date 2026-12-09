@@ -130,3 +130,23 @@ describe('HostSession: Savage Attacker (note 0086)', () => {
     expect(t.session.state.combat?.usedRiders?.map((u) => u.riderId)).toEqual(['damage_twice']);
   });
 });
+
+describe('HostSession: native ability checks', () => {
+  it('uses the derived check modifier and host RNG, with effects and declared circumstances', () => {
+    const t = table();
+    const target = { kind: 'ability' as const, ability: 'dex' as const };
+    t.queue.push(10);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'public' } });
+    const initial = t.last('d20_roll');
+    expect(initial).toMatchObject({ target, natural: 10, critical: false, fumble: false });
+    if (!initial) throw new Error('rolagem ausente');
+    t.adjust([{ type: 'flat_bonus', target: 'check.dex', value: 3 }, { type: 'advantage', target: 'check.dex' }]);
+    t.queue.push(7, 16);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'gm' } });
+    expect(t.last('d20_roll')).toMatchObject({ target, mode: 'advantage', dice: [7, 16], natural: 16, modifier: initial.modifier + 3, visibility: 'gm' });
+    t.queue.push(20);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'public', disadvantage: true } });
+    expect(t.last('d20_roll')).toMatchObject({ mode: 'normal', natural: 20, critical: false, fumble: false });
+    expect(t.valid()).toBe(true);
+  });
+});

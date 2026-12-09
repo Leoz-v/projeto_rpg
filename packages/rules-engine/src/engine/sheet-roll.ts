@@ -13,6 +13,7 @@ import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, Spel
  */
 
 export type SheetRollTarget =
+  | { kind: 'ability'; ability: Ability }
   | { kind: 'skill'; skill: Skill }
   | { kind: 'save'; ability: Ability }
   | { kind: 'initiative' }
@@ -71,6 +72,8 @@ const DECLARED = 'Declarada na rolagem';
 
 function statFor(sheet: DerivedSheet, target: SheetRollTarget): { stat: RollStat; critMin?: number | undefined } | undefined {
   switch (target.kind) {
+    case 'ability':
+      return { stat: sheet.checks[target.ability] };
     case 'skill':
       return { stat: sheet.skills[target.skill] };
     case 'save':
