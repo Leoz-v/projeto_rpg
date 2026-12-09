@@ -501,6 +501,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     results: z.array(BastionTurnResultSchema).max(MAX_BASTION_FACILITIES)
       .refine((entries) => new Set(entries.map((entry) => entry.facilityId)).size === entries.length, 'resultado repetido'),
   }) }),
+  z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),
   z.strictObject({ kind: z.literal('preferences.sheet.save'), data: z.strictObject({ expectedRevision: z.int().nonnegative(), settings: SyncedSheetPreferencesSchema }) }),
   z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),
   z.strictObject({ kind: z.literal('faction.update'), data: FactionDetailsSchema.extend({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),

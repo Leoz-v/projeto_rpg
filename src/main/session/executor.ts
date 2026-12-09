@@ -384,6 +384,11 @@ export class HostSession extends SessionContext {
       case 'bastion.order':
       case 'bastion.turn':
         return mutateBastion(this, playerId, role, intent);
+      case 'character.encumbrance': {
+        this.requireGm(role);
+        const character = this.ownCharacter(playerId, role, intent.data.characterId);
+        return [{ op: 'add', path: toPointer('characters', character.id, 'movementEncumbrance'), value: intent.data.enabled }];
+      }
       case 'preferences.sheet.save': {
         const current = this.current.sheetPreferences ?? {};
         const revision = current[playerId]?.revision ?? 0;

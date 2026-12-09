@@ -25,7 +25,7 @@ import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
-import { deriveInventoryLoad, inventoryUnitWeight } from './carrying';
+import { deriveInventoryLoad, inventoryUnitWeight, encumbranceSpeedPenalty } from './carrying';
 import { containerViews } from './containers';
 import { isWeaponProficient } from './proficiency';
 import { deriveVisionProfile } from './vision';
@@ -81,6 +81,7 @@ export interface SheetInput {
   conditions?: TableConditions | undefined;
   /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha. */
   form?: SheetForm | undefined;
+  movementEncumbrance?: boolean | undefined;
 }
 
 /** Condições ativas de uma criatura na mesa, como o estado da sessão guarda (Exaustão à parte, 0 a 6). */
@@ -1149,6 +1150,21 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     return { ...rider, options: { max, list: [...found.values()] } };
   };
   const containers = containerViews(inventory, (id) => compendium.items.find((item) => item.id === id));
+  const rawLoad = deriveInventoryLoad(
+      inventoryLines, inventory.currency, scores.str, form ? form.creature.size[0] : build.size,
+      // Powerful Build do catálogo atual conta como uma categoria maior. Não
+      // aplica traços da espécie original à capacidade física de outra forma.
+      (form ? 0 : Number(build.features.some((f) => f.source.kind === 'species' && f.feature.id === 'powerful_build'))) +
+        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded, containers,
+    );
+  const penalty = input.movementEncumbrance ? encumbranceSpeedPenalty(rawLoad) : 0;
+  const inventoryLoad = { ...rawLoad, ...(input.movementEncumbrance ? { movementPenalty: penalty } : {}) };
+  const penalize = (value: Stat): Stat => {
+    const reduction = Math.min(value.total, penalty);
+    if (reduction <= 0) return value;
+    return { total: value.total - reduction, parts: [...value.parts, { label: 'Carga (regra opcional)', value: -reduction, source: RULE('encumbrance', 'Carga') }] };
+  };
+  const adjustedSpeed = { walk: penalize(speed.walk), fly: penalize(speed.fly), swim: penalize(speed.swim), climb: penalize(speed.climb), burrow: penalize(speed.burrow) };
   return {
     containers,
     complete: build.pending.length === 0 && errors.length === 0,
@@ -1156,13 +1172,8 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     issues,
     levelUp: build.levelUp,
     inventory: inventoryLines,
-    inventoryLoad: deriveInventoryLoad(
-      inventoryLines, inventory.currency, scores.str, form ? form.creature.size[0] : build.size,
-      // Powerful Build do catálogo atual conta como uma categoria maior. Não
-      // aplica traços da espécie original à capacidade física de outra forma.
-      (form ? 0 : Number(build.features.some((f) => f.source.kind === 'species' && f.feature.id === 'powerful_build'))) +
-        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded, containers,
-    ),
+    inventoryLoad,
+
     featureUses: resolveFeatureUses(
       effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
@@ -1273,7 +1284,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     ac,
     initiative,
     deathSave,
-    speed,
+    speed: adjustedSpeed,
     saves,
     skills,
     checks,

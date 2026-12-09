@@ -321,6 +321,8 @@ export interface InventoryLoad {
   capacity?: number | undefined;
   pushDragLift?: number | undefined;
   melded: boolean;
+  /** Ausente se a regra opcional estiver desativada. */
+  movementPenalty?: number | undefined;
   status: 'within' | 'overloaded' | 'unknown';
 }
 

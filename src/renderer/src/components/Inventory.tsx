@@ -1,4 +1,5 @@
 import { InventoryLoad } from './InventoryLoad';
+import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 import { ContainerManager } from './ContainerManager';
 import { writeContainerDrag } from './container-drag';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
@@ -280,11 +281,12 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit, renderItemSheet }: {
+export function Inventory({ character, sheet, state, canEdit, isGm = false, renderItemSheet }: {
   character: SessionCharacter;
   sheet: DerivedSheet;
   state: SessionState;
   canEdit: boolean;
+  isGm?: boolean;
   renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
 }) {
   const [inspectingId, setInspectingId] = useState<string | null>(null);
@@ -309,6 +311,7 @@ export function Inventory({ character, sheet, state, canEdit, renderItemSheet }:
         </span>
       </div>
       <InventoryLoad load={sheet.inventoryLoad} />
+      {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
       <ContainerManager key={character.id} character={character} sheet={sheet} state={state} canEdit={canEdit} />
       {sheet.inventory.length === 0 ? (

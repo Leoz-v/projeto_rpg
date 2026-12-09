@@ -1551,6 +1551,7 @@ export const SessionCharacterSchema = z.strictObject({
   crafting: z.array(CraftingProjectSchema).max(MAX_CRAFTING_PROJECTS).default([]),
   /** Ausente na visão de terceiros; presente (mesmo vazio) para dono/mestre. */
   biography: CharacterBiographySchema.optional(),
+  movementEncumbrance: z.boolean().optional(),
   /** Lista filtrada para cada jogador. Ausente em estados anteriores à migração. */
   journal: CharacterJournalSchema.optional(),
 });

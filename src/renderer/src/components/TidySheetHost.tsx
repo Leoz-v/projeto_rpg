@@ -26,6 +26,7 @@ import { FeatureUses } from './FeatureUses';
 import { HeldInspiration } from './Inspiration';
 import { Inventory } from './Inventory';
 import { ContainerManager } from './ContainerManager';
+import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 import { TidyInventoryItemSheet } from './TidyInventoryItemSheet';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
@@ -182,15 +183,17 @@ export function TidyCharacterSheetHost({
             sheet={sheet}
             state={view.state}
             canEdit={ctx.canEdit}
+            isGm={ctx.isGm}
             renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line as unknown as TidyInventoryLine} onClose={onClose} />}
           />
         );
       },
 
-      inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (
+      inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
+        {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
         <ContainerManager character={ctx.character as unknown as SessionCharacter}
           sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit} />
-      ),
+      </>),
 
       inventoryItemSheet: ({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) =>
         <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />,

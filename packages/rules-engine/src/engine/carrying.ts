@@ -43,3 +43,10 @@ export function deriveInventoryLoad(
       : capacity === undefined || unknownItems > 0 ? 'unknown' : 'within',
   };
 }
+
+/** Regra opcional da mesa, somente deslocamento: limites proporcionais à capacidade.
+ * Peso parcial é limite inferior; não inferir carga desconhecida. */
+export function encumbranceSpeedPenalty(load: InventoryLoad): number {
+  if (load.capacity === undefined || load.melded) return 0;
+  return load.weight > load.capacity * 2 / 3 ? 20 : load.weight > load.capacity / 3 ? 10 : 0;
+}

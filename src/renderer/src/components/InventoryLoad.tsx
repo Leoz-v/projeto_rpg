@@ -13,6 +13,7 @@ export function InventoryLoad({ load }: { load: DerivedSheet['inventoryLoad'] })
     <span className="hint">Itens: {pounds(load.itemWeight)} lb · Moedas: {pounds(load.coinWeight)} lb
       {load.pushDragLift !== undefined && ` · Empurrar/arrastar/erguer: ${pounds(load.pushDragLift)} lb`}
     </span>
+    {load.movementPenalty !== undefined && <span className="hint">Regra opcional de carga: −{load.movementPenalty} ft de deslocamento.</span>}
     {status === 'overloaded' && <span className="error">Carga acima da capacidade.</span>}
     {unknownItems > 0 && <span className="hint">{unknownItems} entrada(s) sem peso conhecido; total parcial.</span>}
     {capacity === undefined && <span className="hint">Defina o tamanho do personagem para calcular a capacidade.</span>}
