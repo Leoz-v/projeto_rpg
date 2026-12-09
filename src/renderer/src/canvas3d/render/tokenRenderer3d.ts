@@ -510,7 +510,8 @@ export class TokenRenderer3d {
   }
 
   private applyEntryVisionMask(entry: Token3dEntry): void {
-    const mask = this.visionMask ?? [Texture.WHITE, 1, 1, false, false] as const;
+    const mask: readonly [Texture, number, number, boolean, boolean] =
+      this.visionMask ?? [Texture.WHITE, 1, 1, false, false];
     for (const material of [entry.topDownMat, entry.baseMat, entry.billboardMat]) {
       applyVisionMaskToMaterial(material, ...mask);
     }
