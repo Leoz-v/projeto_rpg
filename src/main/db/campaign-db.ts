@@ -9,7 +9,7 @@ import { type Database, openDatabase, transaction } from './sqlite';
  * construção), os inventários e o combate em andamento.
  */
 
-const MIGRATIONS = [
+export const CAMPAIGN_DB_MIGRATIONS = [
   `CREATE TABLE campaign (
      id TEXT PRIMARY KEY,
      name TEXT NOT NULL,
@@ -150,7 +150,7 @@ const MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN encounters_json TEXT NOT NULL DEFAULT '{}';`,
 ] as const;
 
-export const CAMPAIGN_DB_SCHEMA_VERSION = MIGRATIONS.length;
+export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
 
 export class CampaignDbError extends Error {
   constructor(message: string) {
@@ -216,7 +216,7 @@ export class CampaignDb {
   static open(path: string): CampaignDb {
     const db = openDatabase(path);
     try {
-      return new CampaignDb(db, migrate(db, MIGRATIONS, path === ':memory:' ? undefined : path));
+      return new CampaignDb(db, migrate(db, CAMPAIGN_DB_MIGRATIONS, path === ':memory:' ? undefined : path));
     } catch (err: unknown) {
       db.close();
       throw err;
