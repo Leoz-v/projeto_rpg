@@ -3,11 +3,18 @@ import { TidyEncounterSheet } from 'tidy5e-sheet';
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { CombatTracker } from './CombatTracker';
 import { buildEncounterData, encounterTokenIds } from './tidy-encounter';
+import { EncounterManagement, EncounterLoot, useEncounterAction } from './EncounterManagement';
+import { useInventoryLabels } from './inventory-labels';
 
 export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
   view: TableView; mapId: string; onOpenMember: (tokenId: string) => void; onClose: () => void;
 }) {
-  const ids = encounterTokenIds(view, mapId);
+  const [selectedId, setSelectedId] = useState('');
+  const selected = view.state.encounters?.[selectedId];
+  const saved = selected?.mapId === mapId ? selected : undefined;
+  const action = useEncounterAction();
+  const label = useInventoryLabels(saved?.inventory.items ?? []);
+  const ids = view.state.combat || !saved ? encounterTokenIds(view, mapId) : saved.tokenIds;
   const monsterKey = JSON.stringify([...new Set(ids.flatMap((id) => {
     const token = view.state.tokens[id];
     const monster = token?.form?.monsterId ?? token?.monsterId;
@@ -39,10 +46,14 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
     }, () => { if (alive) setMaxima({}); });
     return () => { alive = false; };
   }, [view.rev]);
-  const encounter = buildEncounterData(view, mapId, blocks, maxima);
+  const live = buildEncounterData(view, mapId, blocks, maxima, saved?.tokenIds);
+  const encounter = saved ? { ...live, id: saved.id, name: saved.name, description: [saved.description, view.state.combat ? 'Durante o combate, a ordem exibida é a ordem atual do mapa.' : 'Lista de tokens salvos neste encontro.'].join('\n\n'), inventory: saved.inventory.items.map((i) => ({ id: i.instanceId, name: label(i), quantity: i.quantity })), currency: saved.inventory.currency, supportsTreasure: true } : live;
   // O próximo build Tidy insere este painel na aba Combate. A barra lateral
   // nativa permanece disponível com as mesmas ações autoritativas.
-  const extension = { combatPanel: <CombatTracker view={view} onSelect={onOpenMember} /> };
+  const extension = { combatPanel: <CombatTracker view={view} onSelect={onOpenMember} />,
+    managementPanel: <EncounterManagement view={view} mapId={mapId} selected={saved} select={setSelectedId} action={action} />,
+    lootPanel: saved ? <EncounterLoot key={saved.id} encounter={saved} view={view} action={action} /> : undefined,
+  };
   return <TidyEncounterSheet {...{ floating: true }} encounter={{ ...encounter, description: [encounter.description, error].filter(Boolean).join('\n\n') }}
     isGm={view.info.role === 'gm'} onOpenMember={onOpenMember} onClose={onClose} {...extension} />;
 }

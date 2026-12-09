@@ -18,13 +18,13 @@ export function encounterTokenIds(view: TableView, mapId: string): string[] {
 }
 
 export function buildEncounterData(view: TableView, mapId: string,
-  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>,
+  blocks: ReadonlyMap<string, MonsterBlockView>, maxima: Readonly<Record<string, number>>, roster?: readonly string[],
 ): EncounterData {
   const { state } = view;
   const combat = state.combat;
   const initiative = new Map(combat?.combatants.map((entry) => [entry.tokenId, entry.initiative]));
   const currentId = combat?.hiddenTurn ? undefined : combat?.combatants[combat.turn]?.tokenId;
-  const members = encounterTokenIds(view, mapId).flatMap((id): EncounterMember[] => {
+  const members = (combat || !roster ? encounterTokenIds(view, mapId) : roster.filter((id) => state.tokens[id]?.mapId === mapId)).flatMap((id): EncounterMember[] => {
     const token = state.tokens[id];
     if (!token) return [];
     const character = token.characterId === null ? undefined : state.characters[token.characterId];
