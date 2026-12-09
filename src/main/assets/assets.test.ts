@@ -363,7 +363,9 @@ Objects:  {
     for (;;) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      chunks.push(chunk.value);
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) throw new Error('expected a binary chunk');
+      chunks.push(value);
     }
     expect(chunks.length).toBeGreaterThan(1);
     expect(Buffer.concat(chunks)).toEqual(bytes);
