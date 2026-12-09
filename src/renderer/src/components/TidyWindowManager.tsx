@@ -266,7 +266,8 @@ export function TidyWindowLayer({
                 onOpenMember={(tokenId) => {
                   const token = view.state.tokens[tokenId];
                   if (!token) return;
-                  if (token.characterId !== null) manager.openCharacter(token.characterId);
+                  close();
+                  if (token.characterId !== null && view.state.characters[token.characterId]) manager.openCharacter(token.characterId);
                   else manager.openNpc(token.id);
                 }} />
             </TidySettingsScope>

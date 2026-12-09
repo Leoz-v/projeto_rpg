@@ -19,15 +19,17 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    void Promise.all(monsterIds.map(async (id) => {
+    void Promise.allSettled(monsterIds.map(async (id) => {
       const result = await window.vtt.monsterBlock(id);
       if (!result.ok) throw new Error(result.error.message);
       return [id, result.value] as const;
-    })).then((pairs) => {
+    })).then((results) => {
       if (!alive) return;
-      setBlocks(new Map(pairs.flatMap(([id, block]) => block ? [[id, block] as const] : [])));
-      setError(null);
-    }, (failure: unknown) => { if (alive) setError(failure instanceof Error ? failure.message : String(failure)); });
+      const pairs = results.flatMap((result) => result.status === 'fulfilled' && result.value[1] !== null ? [result.value as readonly [string, MonsterBlockView]] : []);
+      setBlocks(new Map(pairs));
+      setError(results.some((result) => result.status === 'rejected' || result.value[1] === null)
+        ? 'Alguns blocos do compêndio estão indisponíveis.' : null);
+    });
     return () => { alive = false; };
   }, [monsterIds]);
   useEffect(() => {

@@ -30,7 +30,7 @@ export function buildEncounterData(view: TableView, mapId: string,
     const character = token.characterId === null ? undefined : state.characters[token.characterId];
     const monsterId = token.form?.monsterId ?? token.monsterId;
     const block = monsterId === null ? undefined : blocks.get(monsterId)?.creature;
-    const hpMax = character ? maxima[character.id] : token.hp?.max;
+    const hpMax = character && Object.hasOwn(maxima, character.id) ? maxima[character.id] : token.hp?.max;
     const hpState = character ? character.hp : token.hp;
     const earnsXp = !character && token.monsterId !== null && token.summon === null;
     return [{

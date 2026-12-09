@@ -81,23 +81,14 @@ function HostAddresses({ view }: { view: TableView }) {
   );
 }
 
-/** Token selecionado que representa um personagem: atalho para a ficha. */
-function SelectedCharacter({ view, tokenId, onOpen }: { view: TableView; tokenId: string; onOpen: (id: string) => void }) {
-  const characterId = view.state.tokens[tokenId]?.characterId;
-  const character = characterId ? view.state.characters[characterId] : undefined;
-  if (!character) return null;
+/** Atalho para a ficha do token selecionado, respeitando a visão do jogador. */
+function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: string; onOpen: (id: string) => void }) {
+  const token = view.state.tokens[tokenId];
+  if (!token || !canInspectToken(view, token)) return null;
   return (
     <p className="selected">
-      <span>
-        Token de <strong>{character.name}</strong>
-      </span>
-      <button
-        type="button"
-        className="link"
-        onClick={() => {
-          onOpen(character.id);
-        }}
-      >
+      <span>Token de <strong>{token.name}</strong></span>
+      <button type="button" className="link" onClick={() => { onOpen(token.id); }}>
         Abrir ficha
       </button>
     </p>
@@ -171,7 +162,7 @@ export function TableScreen({ view }: { view: TableView }) {
     (tokenId: string) => {
       const token = view.state.tokens[tokenId];
       if (!token || !canInspectToken(view, token)) return;
-      if (token.characterId !== null) sheetWindows.openCharacter(token.characterId);
+      if (token.characterId !== null && view.state.characters[token.characterId]) sheetWindows.openCharacter(token.characterId);
       else sheetWindows.openNpc(token.id);
     },
     [view, sheetWindows],
@@ -228,7 +219,7 @@ export function TableScreen({ view }: { view: TableView }) {
         <CombatTracker view={view} onSelect={selectSingle} />
         <Players view={view} />
         <Characters view={view} onOpen={sheetWindows.openCharacter} />
-        {selectedId !== null && <SelectedCharacter view={view} tokenId={selectedId} onOpen={sheetWindows.openCharacter} />}
+        {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
         {view.info.role === 'gm' && (
           <GmPanel
             view={view}
