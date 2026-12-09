@@ -17,12 +17,16 @@ export function normalizeText(raw: string): string {
     .replace(/\t/g, ' ');
 }
 
-/** As linhas sem rodapés, com as partidas por coluna ou página juntadas. */
-export function cleanLines(raw: string): string[] {
+/**
+ * As linhas sem rodapés, com as partidas por coluna ou página juntadas. Com
+ * `modSave`, fica o cabeçalho "MOD SAVE" da tabela de atributos (a descrição
+ * das magias o guarda, nos blocos dentro delas).
+ */
+export function cleanLines(raw: string, options: { modSave?: boolean } = {}): string[] {
   const out: string[] = [];
   for (const line of normalizeText(raw).split('\n')) {
     const s = line.trim().replace(/ {2,}/g, ' ');
-    if (!s || /^\d+( System Reference Document 5\.2(\.1)?)?$/.test(s) || s === 'MOD SAVE') continue;
+    if (!s || /^\d+( System Reference Document 5\.2(\.1)?)?$/.test(s) || (s === 'MOD SAVE' && !options.modSave)) continue;
     const prev = out[out.length - 1];
     if (prev !== undefined) {
       const lower = /^[a-z]/.test(s);

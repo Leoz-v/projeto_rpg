@@ -5,7 +5,10 @@ Requisitos: Python 3.10+ e `pdftotext` (poppler) no PATH.
 Uso (a partir da raiz do repositório):
     python packages/rules-engine/srd-source/tools/import_spells.py [pdf] [saida.json]
 
-Sem argumentos, lê `srd-source/SRD_CC_v5.2.1.pdf` e grava `src/srd/data/spells.json`.
+Sem argumentos, lê `srd-source/SRD_CC_v5.2.1.pdf` e grava `src/srd/data/spells.json`, e o texto de
+cada magia em `tests/srd/spell-blocks.json`: o conversor em TypeScript (`rules-engine/convert`, nota 0148)
+tem de chegar ao mesmo JSON, menos a curadoria (a resolução, as áreas de `NO_AREA` e `AREA_COUNT`, as invocações e
+as formas). Uma regra nova de leitura entra aqui e lá, no mesmo PR.
 Sai com código 1 se a conferência encontrar problemas (o JSON é gravado mesmo assim, para inspeção).
 Ver docs/decisions/0007-importacao-das-magias.md; a resolução das magias de dano (curada em
 `spell_resolution.py`) é da nota 0054.
@@ -185,6 +188,8 @@ def snake(name):
 lines = clean(text(107, 175))
 starts = [i for i, l in enumerate(lines) if HEADER.match(l)]
 spells, problems = [], []
+# O texto de cada magia, como o PDF o dá (nota 0148): o conversor em TypeScript (`rules-engine/convert`) tem de chegar ao mesmo JSON.
+blocks = []
 for n, h in enumerate(starts):
     name = lines[h - 1]
     m = HEADER.match(lines[h])
@@ -193,6 +198,7 @@ for n, h in enumerate(starts):
     classes = [c.strip().lower() for c in m.group(4).split(",")]
     end = starts[n + 1] - 1 if n + 1 < len(starts) else len(lines)
     body = lines[h + 1:end]
+    blocks.append({"id": snake(name), "text": "\n".join([name, lines[h], *body])})
     # Os campos podem vir partidos em várias linhas: junta até achar "Duration: ...".
     fields_text, k = "", 0
     while k < len(body):
@@ -299,6 +305,10 @@ if dups:
 
 with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(spells, fh, indent=2, ensure_ascii=False)
+    fh.write("\n")
+BLOCKS = HERE.parent.parent / "tests" / "srd" / "spell-blocks.json"
+with open(BLOCKS, "w", encoding="utf-8", newline="\n") as fh:
+    json.dump(blocks, fh, indent=1, ensure_ascii=False)
     fh.write("\n")
 per_level = {lv: sum(1 for s in spells if s["level"] == lv) for lv in range(10)}
 per_class = {c: sum(1 for s in spells if c.lower() in s["classes"]) for c in CLASSES}
