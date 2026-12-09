@@ -22,6 +22,7 @@ const api: VttApi = {
   chatHistory: (before, limit) => ipcRenderer.invoke(IpcChannel.chatHistory, { before, limit }),
   creationOptions: () => ipcRenderer.invoke(IpcChannel.creationOptions),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),
+  inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),
   characterHpMaxima: () => ipcRenderer.invoke(IpcChannel.characterHpMaxima),
   monsterBlock: (monsterId) => ipcRenderer.invoke(IpcChannel.monsterBlock, monsterId),
   tokenVisionProfiles: () => ipcRenderer.invoke(IpcChannel.tokenVisionProfiles),

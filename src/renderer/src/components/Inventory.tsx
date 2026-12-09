@@ -1,5 +1,6 @@
 import { InventoryLoad } from './InventoryLoad';
 import { ContainerManager } from './ContainerManager';
+import { writeContainerDrag } from './container-drag';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
@@ -315,7 +316,10 @@ export function Inventory({ character, sheet, state, canEdit, renderItemSheet }:
       ) : (
         <ul className="items">
           {sheet.inventory.map((line) => (
-            <li key={line.instanceId} className={line.active ? 'active' : ''}>
+            <li key={line.instanceId} className={line.active ? 'active' : ''} draggable={canEdit && !state.combat && !character.form && !line.equipped && !line.attuned && sheet.pactWeapon?.instanceId !== line.instanceId} onDragStart={(event) => {
+              if (!canEdit || state.combat || character.form || line.equipped || line.attuned || sheet.pactWeapon?.instanceId === line.instanceId) { event.preventDefault(); return; }
+              writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: line.instanceId, sourceId: null, quantity: line.quantity, kind: 'item' });
+            }}>
               <span className="item-name">
                 {renderItemSheet ? (
                   <button type="button" className="link" title="Abrir ficha do item" onClick={() => { setInspectingId(line.instanceId); }}>{line.name}</button>

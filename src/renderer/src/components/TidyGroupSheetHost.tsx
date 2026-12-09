@@ -4,12 +4,10 @@ import { TidyGroupSheet, type TidyGroupSheetData } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
+import { useInventoryLabels } from './inventory-labels';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 type Coin = typeof COINS[number];
-const label = (id: string) => id.replaceAll('_', ' ');
-const itemLabel = (entry: PartyGroup['inventory']['items'][number]) =>
-  [label(entry.itemId), entry.variantId && label(entry.variantId), entry.baseItemId && label(entry.baseItemId), entry.spellId && label(entry.spellId)].filter(Boolean).join(' · ');
 
 function useGroupAction() {
   const [busy, setBusy] = useState(false);
@@ -58,13 +56,15 @@ export function PartyGroups({ view, onOpen }: { view: TableView; onOpen: (id: st
 function GroupDetails({ group, view, busy, run }: {
   group: PartyGroup; view: TableView; busy: boolean; run: (intent: Intent) => Promise<string | null>;
 }) {
-  const [draft, setDraft] = useState(() => ({ name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
+  const [storedDraft, storeDraft] = useState<{ name: string; description: string; memberIds: string[]; revision: number } | null>(null);
+  const draft = storedDraft ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision };
+  const setDraft = (update: (draft: typeof draft) => typeof draft) => storeDraft((previous) => update(previous ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
   const conflict = draft.revision !== group.revision;
-  const reset = () => setDraft({ name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision });
+  const reset = () => storeDraft(null);
   return <form className="stack" onSubmit={(e) => {
     e.preventDefault();
     if (conflict || !draft.name.trim()) return;
-    void run({ kind: 'group.update', data: { groupId: group.id, expectedRevision: draft.revision, name: draft.name.trim(), description: draft.description, memberIds: draft.memberIds } });
+    void run({ kind: 'group.update', data: { groupId: group.id, expectedRevision: draft.revision, name: draft.name.trim(), description: draft.description, memberIds: draft.memberIds } }).then((failure) => { if (failure === null) storeDraft(null); });
   }}>
     <h3>Cadastro do grupo</h3>
     {conflict && <p role="alert">Grupo atualizado. <button type="button" onClick={reset}>Carregar versão atual</button></p>}
@@ -100,6 +100,7 @@ function GroupStock({ group, view, busy, run }: {
   const [coinQuantity, setCoinQuantity] = useState('1');
   const character = group.memberIds.includes(member) ? view.state.characters[member] : undefined;
   const source = direction === 'deposit' ? character?.inventory : group.inventory;
+  const itemLabel = useInventoryLabels(source?.items ?? []);
   const items = (source?.items ?? []).filter((entry) => !entry.equipped && !entry.attuned && !entry.pact);
   const selected = items.find((entry) => entry.instanceId === item);
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : NaN;
@@ -173,6 +174,7 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
       ...(sheet ? { ac: sheet.ac.total, passivePerception: sheet.skills.perception.passive.total, passiveInvestigation: sheet.skills.investigation.passive.total, passiveInsight: sheet.skills.insight.passive.total } : {}),
     }];
   });
+  const itemLabel = useInventoryLabels(group.inventory.items);
   const data: TidyGroupSheetData = {
     id: group.id, name: group.name, description: group.description, members,
     inventory: group.inventory.items.map((entry) => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity })),

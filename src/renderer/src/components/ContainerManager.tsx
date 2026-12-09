@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
+import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
 import { createPortal } from 'react-dom';
 import { CONTAINER_RULES, type DerivedSheet, type ContainerView } from 'rules-engine';
 import { TidyContainerSheet } from 'tidy5e-sheet';
@@ -61,6 +62,28 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
     finally { pending.current = false; setBusy(false); }
   }
 
+  function allowDrop(event: DragEvent) {
+    if (!editable || busy || !event.dataTransfer.types.includes(CONTAINER_DRAG_TYPE)) return;
+    event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move';
+  }
+  function drop(event: DragEvent, targetId: string | null) {
+    if (!event.dataTransfer.types.includes(CONTAINER_DRAG_TYPE)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!editable || busy) return;
+    const value = readContainerDrag(event.dataTransfer);
+    if (!value || value.characterId !== character.id || value.sourceId === targetId || value.instanceId === targetId) return;
+    if (value.kind === 'container') {
+      const container = stored.find((c) => c.shell.instanceId === value.instanceId);
+      if (!container || container.parentId !== value.sourceId) return;
+      void run({ kind: 'container.move', data: { characterId: character.id, containerId: value.instanceId, destinationId: targetId } });
+      return;
+    }
+    const entries = value.sourceId === null ? rootItems : stored.find((c) => c.shell.instanceId === value.sourceId)?.items ?? [];
+    const entry = entries.find((e) => e.instanceId === value.instanceId);
+    if (!entry || entry.quantity !== value.quantity || entry.equipped || entry.attuned || entry.pact) { setError('Item alterado; arraste novamente.'); return; }
+    void run({ kind: 'container.transfer', data: { characterId: character.id, instanceId: entry.instanceId, sourceId: value.sourceId, destinationId: targetId, quantity: entry.quantity, expectedQuantity: entry.quantity } });
+  }
+
   const viewContainer = (c: ContainerView) => createPortal(
     <TidyContainerSheet key={c.id} canEdit={false} onClose={() => setInspectingId(null)} container={{
       id: JSON.stringify([character.id, c.id]), name: c.name,
@@ -78,12 +101,14 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
     <summary>Recipientes ({containers.length})</summary>
     <p className="hint">Itens guardados não podem ser usados diretamente. Retire-os para o inventário principal. Organize fora do combate e da transformação.</p>
     {error && <p role="alert" className="error">{error}</p>}
+    {editable && <div className="hint" onDragOver={allowDrop} onDrop={(event) => drop(event, null)} style={{ border: '1px dashed currentColor', padding: '0.4rem' }}>Solte aqui para retornar ao inventário principal. Arraste uma pilha inteira ou use os controles abaixo para quantidades parciais.</div>}
     <ul className="items">
-      {containers.map((c) => <li key={c.id}>
+      {containers.map((c) => <li key={c.id} onDragOver={allowDrop} onDrop={(event) => drop(event, c.id)}>
         <div className="stack">
-          <button type="button" className="link" onClick={() => setInspectingId(c.id)}>{c.name} · {c.id.slice(0, 8)}</button>
+          <button type="button" className="link" draggable={editable && !busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: c.id, sourceId: c.parentId, quantity: 1, kind: 'container' }); }} onClick={() => setInspectingId(c.id)}>{c.name} · {c.id.slice(0, 8)}</button>
           <span className="hint">{c.parentId === null ? 'Inventário principal' : `Dentro de ${nameOf(c.parentId)}`} · {fmt(c.contentWeight)}{c.unknownItems ? '+' : ''}{c.capacity === undefined ? '' : ` / ${fmt(c.capacity)}`} lb · {c.items.length} entrada(s)</span>
           {c.weightlessContents && <span className="hint">Conteúdo sem peso na carga transportada</span>}
+          {editable && c.items.length > 0 && <ul>{c.items.map((entry) => <li key={entry.id} draggable={!busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: entry.id, sourceId: c.id, quantity: entry.quantity, kind: 'item' }); }}>{entry.name} × {entry.quantity}</li>)}</ul>}
         </div>
         {editable && <button type="button" className="link" disabled={busy || c.parentId !== null || c.items.length > 0 || Object.values(c.currency).some((n) => n > 0) || containers.some((child) => child.parentId === c.id)} onClick={() => void run({ kind: 'container.close', data: { characterId: character.id, containerId: c.id } })}>Desativar vazio</button>}
       </li>)}

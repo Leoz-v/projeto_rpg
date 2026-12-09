@@ -27,6 +27,7 @@ export const IpcChannel = {
   characterSheet: 'table:character-sheet',
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
+  inventoryLabels: 'compendium:inventory-labels',
   characterHpMaxima: 'table:character-hp-maxima',
   tokenVisionProfiles: 'table:token-vision-profiles',
   monsterActions: 'compendium:monster-actions',
@@ -81,6 +82,8 @@ export interface MonsterSummary {
 }
 
 /** Um item do compêndio, para o inventário. Item mágico genérico: escolher `variants` e `bases`. */
+export interface InventoryLabelRef { itemId: string; variantId?: string; baseItemId?: string; spellId?: string }
+
 export interface ItemSummary {
   id: string;
   name: string;
@@ -265,6 +268,7 @@ export interface VttApi {
   characterSheet(characterId: string): Promise<IpcResult<CharacterSheetView>>;
   /** Itens do compêndio cujo nome contém o texto (até 30). */
   searchItems(query: string): Promise<IpcResult<ItemSummary[]>>;
+  inventoryLabels(entries: readonly InventoryLabelRef[]): Promise<IpcResult<string[]>>;
   /** Ações de ataque e de salvaguarda do bloco de estatísticas de um monstro. */
   monsterActions(monsterId: string): Promise<IpcResult<MonsterAction[]>>;
   /** Bloco de estatísticas inteiro de um monstro; `null` se não existe. */

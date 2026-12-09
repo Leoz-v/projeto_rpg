@@ -253,6 +253,20 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     });
   });
   handle(IpcChannel.searchItems, (payload) => searchItems(getCompendium(), parse(z.string().max(100), payload)));
+  handle(IpcChannel.inventoryLabels, (payload) => {
+    const ref = z.string().min(1).max(200);
+    const entries = parse(z.array(z.strictObject({ itemId: ref, variantId: ref.optional(), baseItemId: ref.optional(), spellId: ref.optional() })).max(500), payload);
+    const compendium = getCompendium();
+    const items = new Map(compendium.items.map((i) => [i.id, i]));
+    const spells = new Map(compendium.spells.map((s) => [s.id, s.name]));
+    return entries.map((entry) => {
+      const item = items.get(entry.itemId);
+      const variant = item?.kind === 'magic_item' ? item.variants.find((v) => v.id === entry.variantId) : undefined;
+      const base = entry.baseItemId === undefined ? undefined : items.get(entry.baseItemId)?.name ?? entry.baseItemId;
+      const spell = entry.spellId === undefined ? undefined : spells.get(entry.spellId) ?? entry.spellId;
+      return [variant?.name ?? item?.name ?? entry.itemId, base, spell].filter(Boolean).join(' · ');
+    });
+  });
   handle(IpcChannel.characterSheet, (payload) => {
     const record = table.view()?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');

@@ -3,11 +3,11 @@ import { TidyVehicleSheet, type TidyVehicleSheetData } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_REGISTERED_VEHICLES, type Intent, type RegisteredVehicle } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
+import { useInventoryLabels } from './inventory-labels';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 type Coin = typeof COINS[number];
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
-const labelItem = (e: RegisteredVehicle['cargo']['items'][number]) => [e.itemId, e.variantId, e.baseItemId, e.spellId].filter(Boolean).join(' · ').replaceAll('_', ' ');
 const positive = (raw: string) => /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0 ? Number(raw) : 0;
 
 function useVehicleAction() {
@@ -69,7 +69,9 @@ type PanelProps = { vehicle: RegisteredVehicle; view: TableView; action: Action 
 
 function VehicleDetails({ vehicle, view, action }: PanelProps) {
   const { busy, error, run } = action;
-  const [draft, setDraft] = useState(() => ({ name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision }));
+  const [storedDraft, storeDraft] = useState<{ name: string; description: string; occupants: RegisteredVehicle['occupants']; hiredCrew: number; revision: number } | null>(null);
+  const draft = storedDraft ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision };
+  const setDraft = (update: (draft: typeof draft) => typeof draft) => storeDraft((previous) => update(previous ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision }));
   const conflict = draft.revision !== vehicle.revision;
   const [hpKind, setHpKind] = useState<'damage' | 'repair'>('damage');
   const [amount, setAmount] = useState('1');
@@ -77,7 +79,7 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
   const patch = (id: string, changes: Partial<RegisteredVehicle['occupants'][number]>) => setDraft((d) => ({ ...d, occupants: d.occupants.map((o) => o.characterId === id ? { ...o, ...changes } : o) }));
   const candidates = Object.values(view.state.characters).filter((c) => !draft.occupants.some((o) => o.characterId === c.id) && !Object.values(view.state.vehicles ?? {}).some((v) => v.id !== vehicle.id && v.occupants.some((o) => o.characterId === c.id)));
   const base = { vehicleId: vehicle.id, expectedRevision: vehicle.revision };
-  const reset = () => setDraft({ name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision });
+  const reset = () => storeDraft(null);
   return <div className="stack">
     {error && <p role="alert" className="error">{error}</p>}
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (positive(amount)) void run({ kind: 'vehicle.hp', data: { ...base, kind: hpKind, amount: positive(amount) } }); }}>
@@ -89,7 +91,7 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
       e.preventDefault();
       if (conflict || !draft.name.trim()) return;
       const { revision, ...details } = draft;
-      void run({ kind: 'vehicle.update', data: { vehicleId: vehicle.id, expectedRevision: revision, ...details, name: details.name.trim() } });
+      void run({ kind: 'vehicle.update', data: { vehicleId: vehicle.id, expectedRevision: revision, ...details, name: details.name.trim() } }).then((failure) => { if (failure === null) storeDraft(null); });
     }}>
       <h3>Cadastro e ocupantes</h3>
       {conflict && <p role="alert">Veículo atualizado. <button type="button" onClick={reset}>Carregar versão atual</button></p>}
@@ -127,6 +129,7 @@ function VehicleCargo({ vehicle, view, action }: PanelProps) {
   const [coinQuantity, setCoinQuantity] = useState('1');
   const character = vehicle.occupants.some((o) => o.characterId === characterId) ? view.state.characters[characterId] : undefined;
   const source = direction === 'load' ? character?.inventory : vehicle.cargo;
+  const labelItem = useInventoryLabels(source?.items ?? []);
   const items = (source?.items ?? []).filter((e) => !e.equipped && !e.attuned && !e.pact);
   const selected = items.find((e) => e.instanceId === itemId);
   const editable = !!character && !view.state.combat && !character.form && !busy;
@@ -158,6 +161,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
   const crew = vehicle.occupants.filter((o) => o.role === 'crew').length + vehicle.hiredCrew;
   const linked = view.state.travel?.vehicleId === vehicle.id;
   const ready = vehicle.hp > 0 && crew >= vehicle.crewRequired && vehicle.cargoUnknown === 0 && vehicle.cargoWeight <= vehicle.cargoTons * 2000;
+  const labelItem = useInventoryLabels(vehicle.cargo.items);
   const data: TidyVehicleSheetData = {
     id: vehicle.id, name: vehicle.name, vehicleType: vehicle.typeName,
     ac: vehicle.ac, hp: { value: vehicle.hp, max: vehicle.hpMax },
