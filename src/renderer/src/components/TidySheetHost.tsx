@@ -31,6 +31,7 @@ import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
 import { toTidyIntentResult } from './tidy-intent';
+import { toTidyNpcToken } from './tidy-token';
 
 // A ponte padrão da ficha lê `window.vtt`, mas espera outro formato na resposta das
 // Intents: sem a tradução, toda ação da ficha mostrava "Ação recusada pelo Host.".
@@ -305,7 +306,8 @@ export function TidyNpcSheetHost({
 }) {
   return (
     <TidyNpcSheet
-      token={token as unknown as TidySessionToken}
+      key={token.id}
+      token={toTidyNpcToken(token) as unknown as TidySessionToken}
       isGm={isGm}
       floating={floating}
       onClose={onClose}
