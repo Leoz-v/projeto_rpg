@@ -1,6 +1,7 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { TidyItemSheetData } from 'tidy5e-sheet';
 import type { InventoryItemDetail } from '../../../shared/ipc';
+import { inventoryActivities } from './tidy-item-activities';
 
 /** Metadados de apresentação; não recalcula efeitos ou regras do inventário. */
 export function toTidyItemSheetData(
@@ -75,6 +76,7 @@ export function toTidyItemSheetData(
     ...(rarity === undefined ? {} : { rarity }),
     ...(base?.kind === 'weapon' ? { properties: base.properties } : {}),
     details: detail,
+    activities: inventoryActivities(line, attack),
     effects,
   };
 }

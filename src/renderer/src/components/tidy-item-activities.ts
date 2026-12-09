@@ -1,0 +1,38 @@
+import type { DerivedSheet, InventoryLine } from 'rules-engine';
+import type { TidyItemSheetData } from 'tidy5e-sheet';
+
+type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+
+export type InventoryActivityAction = { kind: 'attack' | 'use' | 'scroll' } | { kind: 'spell'; spellId: string };
+
+/** Apenas capacidades da instância derivadas pelo motor; nunca interpretar a descrição como regra. */
+export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['attacks'][number] | undefined): Activity[] {
+  const rows: Activity[] = [];
+  if (attack?.instanceId === line.instanceId) {
+    const bonus = attack.damage.bonus.total;
+    rows.push({ id: 'attack', name: attack.name, type: 'attack',
+      damage: attack.damage.dice + (bonus === 0 ? '' : bonus > 0 ? '+' + bonus : String(bonus)) + ' ' + attack.damage.type });
+  }
+  if (line.use) {
+    const { use } = line;
+    const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? '–' + use.maxCharges : ''}.`;
+    rows.push({ id: 'use', name: 'Usar item', type: 'utility', description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
+  }
+  if (line.scroll?.spell != null) {
+    rows.push({ id: 'scroll', name: line.scroll.spell, type: 'cast', description: line.scroll.problem ?? 'Ler pergaminho' });
+  }
+  for (const spell of line.charges?.spells ?? line.spells ?? []) {
+    const id = 'spell:' + spell.spellId;
+    if (rows.some(row => row.id === id)) continue;
+    const costs = spell.costs.map(cost => `${cost.level}º círculo — ${cost.charges} carga(s)`).join('; ');
+    rows.push({ id, name: spell.name, type: 'cast', description: [costs, spell.note].filter(Boolean).join('. ') });
+  }
+  return rows;
+}
+
+export function resolveInventoryActivity(line: InventoryLine, attack: DerivedSheet['attacks'][number] | undefined, id: string): InventoryActivityAction | undefined {
+  if (!inventoryActivities(line, attack).some(row => row.id === id)) return undefined;
+  if (id === 'attack' || id === 'use' || id === 'scroll') return { kind: id };
+  if (id.startsWith('spell:')) return { kind: 'spell', spellId: id.slice(6) };
+  return undefined;
+}

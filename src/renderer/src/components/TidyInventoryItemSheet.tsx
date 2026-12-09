@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type InventoryLine as TidyInventoryLine } from 'tidy5e-sheet';
+import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from 'tidy5e-sheet';
 import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
@@ -8,6 +8,8 @@ import { MAX_ITEM_QUANTITY } from '../../../shared/protocol';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
 import { toTidyItemSheetData } from './tidy-item';
+import { resolveInventoryActivity } from './tidy-item-activities';
+import { sendIntent } from '../store/table';
 
 function ItemInstanceControls({ character, line, sheet, state, onClose }: { character: SessionCharacter; line: InventoryLine; sheet: DerivedSheet; state: SessionState; onClose: () => void }) {
   const [draft, setDraft] = useState<{ expected: number; value: string } | null>(null);
@@ -55,14 +57,56 @@ function ItemInstanceControls({ character, line, sheet, state, onClose }: { char
   </section>;
 }
 
+type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+
+function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharacterContext; line: InventoryLine; attack: DerivedSheet['attacks'][number] | undefined; activity: Activity }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  const character = ctx.character as unknown as SessionCharacter;
+  const state = ctx.view.state as unknown as SessionState;
+  const action = resolveInventoryActivity(line, attack, activity.id);
+  if (!ctx.canEdit || !action) return null;
+  const read = async () => {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError(null);
+    try { setError(await sendIntent({ kind: 'item.read', data: { characterId: character.id, instanceId: line.instanceId } })); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { pending.current = false; setBusy(false); }
+  };
+  if (action.kind === 'spell') return <ItemChargesControl character={character} line={line} charges={line.charges} spellId={action.spellId} showChargeAdjustments={false} />;
+  if (action.kind === 'use') return <div className="stack">
+    <button type="button" className="button button-small" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Fechar uso' : 'Usar item'}</button>
+    {open && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => setOpen(false)} />}
+  </div>;
+  if (action.kind === 'scroll') return <div className="stack">
+    <button type="button" className="button button-small" disabled={busy || (line.scroll?.problem !== undefined && !ctx.isGm)} onClick={() => { if (window.confirm('Ler este pergaminho?')) void read(); }}>Ler pergaminho</button>
+    {error && <p role="alert" className="error">{error}</p>}
+  </div>;
+  const current = ctx.sheet.attacks.find(entry => entry.instanceId === line.instanceId);
+  if (!current || !ctx.roller) return null;
+  const roller = ctx.roller;
+  return <div className="stack">
+    <div className="row">
+      <button type="button" className="button button-small" onClick={() => roller.attack(current)}>Atacar</button>
+      <button type="button" className="button button-small" onClick={() => roller.damage(current.instanceId, false)}>Rolar dano</button>
+    </div>
+    {ctx.rolls.error && <p className="error" role="alert">{ctx.rolls.error}</p>}
+  </div>;
+}
+
 export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) {
   const view = ctx.sheetView as unknown as CharacterSheetView;
   if (!view.sheet) return null;
   const derived = view.sheet.inventory.find((entry) => entry.instanceId === line.instanceId);
   if (!derived) return null;
+  const attack = view.sheet.attacks.find((entry) => entry.instanceId === derived.instanceId);
   const item = toTidyItemSheetData(ctx.character.id, derived,
     view.inventoryDetails && Object.hasOwn(view.inventoryDetails, derived.instanceId) ? view.inventoryDetails[derived.instanceId] : undefined,
-    view.sheet.attacks.find((attack) => attack.instanceId === derived.instanceId));
-  const extra = { instancePanel: ctx.canEdit ? <ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} onClose={onClose} /> : undefined };
+    attack);
+  const extra = {
+    renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
+    instancePanel: ctx.canEdit ? <ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} onClose={onClose} /> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }

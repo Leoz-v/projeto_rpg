@@ -10,12 +10,12 @@ import { ABILITY_LABEL, signed } from './sheet-labels';
 type Charges = NonNullable<InventoryLine['charges']>;
 
 /** As cargas e as magias do item; sem cargas (nota 0115), só as magias que custam 0. */
-export function ItemChargesControl({ character, line, charges }: { character: SessionCharacter; line: InventoryLine; charges: Charges | undefined }) {
+export function ItemChargesControl({ character, line, charges, spellId, showChargeAdjustments = true }: { character: SessionCharacter; line: InventoryLine; charges: Charges | undefined; spellId?: string; showChargeAdjustments?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState('');
   const available = charges?.available ?? 0;
-  const spells = charges?.spells ?? line.spells ?? [];
+  const spells = (charges?.spells ?? line.spells ?? []).filter(spell => spellId === undefined || spell.spellId === spellId);
   const options = spells.flatMap((s) => s.costs.map((c) => ({ key: `${s.spellId}:${c.charges}`, spellId: s.spellId, charges: c.charges, label: `${s.name}${c.level > s.level ? ` (${c.level}º círculo)` : ''}${charges ? ` · ${c.charges} carga(s)` : ''}${s.note !== undefined ? ` · ${s.note}` : ''}` })));
   const option = options.find((o) => o.key === picked) ?? options[0];
 
@@ -37,12 +37,14 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
           <span className="hint" title={charges.regain !== undefined ? `Recupera ${charges.regain} ao amanhecer` : 'Não recupera cargas'}>
             Cargas {charges.available}/{charges.max}
           </span>
+          {showChargeAdjustments && <>
           <button type="button" className="small secondary" aria-label={`Gastar uma carga de ${line.name}`} disabled={busy || charges.available === 0} onClick={() => { change('spend'); }}>
             −1
           </button>
           <button type="button" className="small secondary" aria-label={`Devolver uma carga de ${line.name}`} disabled={busy || charges.available === charges.max} onClick={() => { change('restore'); }}>
             +1
           </button>
+          </>}
         </>
       )}
       {option && (
