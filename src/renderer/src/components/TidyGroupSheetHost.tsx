@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState } from 'react';
+import { currentHitPoints, type DerivedSheet } from 'rules-engine';
+import { TidyGroupSheet, type TidyGroupSheetData } from 'tidy5e-sheet';
+import type { TableView } from '../../../shared/ipc';
+import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
+import { SidebarSection } from './SidebarSection';
+
+const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
+type Coin = typeof COINS[number];
+const label = (id: string) => id.replaceAll('_', ' ');
+const itemLabel = (entry: PartyGroup['inventory']['items'][number]) =>
+  [label(entry.itemId), entry.variantId && label(entry.variantId), entry.baseItemId && label(entry.baseItemId), entry.spellId && label(entry.spellId)].filter(Boolean).join(' · ');
+
+function useGroupAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  async function run(intent: Intent): Promise<string | null> {
+    if (pending.current) return 'Ação em andamento';
+    pending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await window.vtt.sendIntent(intent);
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message
+        : result.value.status === 'pending_gm' ? 'Ação pendente de aprovação do mestre.' : null;
+      setError(message);
+      return message;
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : String(failure);
+      setError(message);
+      return message;
+    } finally { pending.current = false; setBusy(false); }
+  }
+  return { busy, error, run };
+}
+
+export function PartyGroups({ view, onOpen }: { view: TableView; onOpen: (id: string) => void }) {
+  const groups = Object.values(view.state.groups ?? {});
+  const [name, setName] = useState('');
+  const { busy, error, run } = useGroupAction();
+  return <SidebarSection id="party-groups" title="Grupos" badge={<span className="tag">{groups.length}</span>}>
+    {groups.length === 0 && <p className="hint">Nenhum grupo cadastrado.</p>}
+    <ul>{groups.map((group) => <li key={group.id}><button type="button" className="link" onClick={() => onOpen(group.id)}>{group.name} ({group.memberIds.length})</button></li>)}</ul>
+    {view.info.role === 'gm' && groups.length < MAX_PARTY_GROUPS && <form className="row" onSubmit={(e) => {
+      e.preventDefault();
+      const title = name.trim();
+      if (!title) return;
+      void run({ kind: 'group.create', data: { name: title, description: '', memberIds: [] } }).then((message) => { if (message === null) setName(''); });
+    }}>
+      <input aria-label="Nome do grupo" placeholder="Nome do grupo" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
+      <button type="submit" disabled={busy || !name.trim()}>Criar</button>
+    </form>}
+    {error && <p role="alert" className="error">{error}</p>}
+  </SidebarSection>;
+}
+
+function GroupDetails({ group, view, busy, run }: {
+  group: PartyGroup; view: TableView; busy: boolean; run: (intent: Intent) => Promise<string | null>;
+}) {
+  const [draft, setDraft] = useState(() => ({ name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
+  const conflict = draft.revision !== group.revision;
+  const reset = () => setDraft({ name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision });
+  return <form className="stack" onSubmit={(e) => {
+    e.preventDefault();
+    if (conflict || !draft.name.trim()) return;
+    void run({ kind: 'group.update', data: { groupId: group.id, expectedRevision: draft.revision, name: draft.name.trim(), description: draft.description, memberIds: draft.memberIds } });
+  }}>
+    <h3>Cadastro do grupo</h3>
+    {conflict && <p role="alert">Grupo atualizado. <button type="button" onClick={reset}>Carregar versão atual</button></p>}
+    <label>Nome<input value={draft.name} maxLength={100} required onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} /></label>
+    <label>Descrição<textarea rows={4} value={draft.description} maxLength={4000} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} /></label>
+    <fieldset disabled={busy || conflict}>
+      <legend>Membros</legend>
+      {Object.values(view.state.characters).map((character) => <label key={character.id} className="check">
+        <input type="checkbox" checked={draft.memberIds.includes(character.id)} onChange={(e) => {
+          const checked = e.target.checked;
+          setDraft((d) => ({ ...d, memberIds: checked ? [...d.memberIds, character.id] : d.memberIds.filter((id) => id !== character.id) }));
+        }} /> {character.name}
+      </label>)}
+    </fieldset>
+    <div className="row">
+      <button type="submit" disabled={busy || conflict || !draft.name.trim()}>Salvar grupo</button>
+      <button type="button" disabled={busy} onClick={reset}>Descartar alterações</button>
+      <button type="button" className="danger" disabled={busy || group.inventory.items.length > 0 || Object.values(group.inventory.currency).some((n) => n > 0)} onClick={() => {
+        if (window.confirm('Excluir grupo vazio?')) void run({ kind: 'group.remove', data: { groupId: group.id, expectedRevision: group.revision } });
+      }}>Excluir grupo</button>
+    </div>
+  </form>;
+}
+
+function GroupStock({ group, view, busy, run }: {
+  group: PartyGroup; view: TableView; busy: boolean; run: (intent: Intent) => Promise<string | null>;
+}) {
+  const [member, setMember] = useState('');
+  const [direction, setDirection] = useState<'deposit' | 'withdraw'>('deposit');
+  const [item, setItem] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [coin, setCoin] = useState<Coin>('gp');
+  const [coinQuantity, setCoinQuantity] = useState('1');
+  const character = group.memberIds.includes(member) ? view.state.characters[member] : undefined;
+  const source = direction === 'deposit' ? character?.inventory : group.inventory;
+  const items = (source?.items ?? []).filter((entry) => !entry.equipped && !entry.attuned && !entry.pact);
+  const selected = items.find((entry) => entry.instanceId === item);
+  const amount = /^\d+$/.test(quantity) ? Number(quantity) : NaN;
+  const coins = /^\d+$/.test(coinQuantity) ? Number(coinQuantity) : NaN;
+  const editable = !!character && !view.state.combat && !character.form && !busy;
+  return <div className="stack">
+    <h3>Transferências de estoque</h3>
+    <p className="hint">Estoque coletivo não atribuído a um portador. Apenas itens do inventário principal; fora de combate e transformação.</p>
+    <div className="row">
+      <label>Membro<select value={member} disabled={busy} onChange={(e) => { setMember(e.target.value); setItem(''); }}>
+        <option value="">Selecionar…</option>{group.memberIds.map((id) => <option key={id} value={id}>{view.state.characters[id]?.name ?? id}</option>)}
+      </select></label>
+      <label>Direção<select value={direction} disabled={busy} onChange={(e) => { setDirection(e.target.value === 'withdraw' ? 'withdraw' : 'deposit'); setItem(''); }}>
+        <option value="deposit">Membro → grupo</option><option value="withdraw">Grupo → membro</option>
+      </select></label>
+    </div>
+    <form className="row" onSubmit={(e) => {
+      e.preventDefault();
+      if (!editable || !selected || !Number.isSafeInteger(amount) || amount < 1 || amount > selected.quantity) return;
+      void run({ kind: 'group.transfer', data: { groupId: group.id, characterId: member, direction, expectedRevision: group.revision, instanceId: selected.instanceId, quantity: amount, expectedQuantity: selected.quantity } });
+    }}>
+      <label>Item<select value={item} disabled={busy} onChange={(e) => { setItem(e.target.value); setQuantity('1'); }}>
+        <option value="">Selecionar…</option>{items.map((entry) => <option key={entry.instanceId} value={entry.instanceId}>{itemLabel(entry)} × {entry.quantity}</option>)}
+      </select></label>
+      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
+      <button type="submit" disabled={!editable || !selected || !Number.isSafeInteger(amount) || amount < 1 || amount > (selected?.quantity ?? 0)}>Transferir item</button>
+    </form>
+    <form className="row" onSubmit={(e) => {
+      e.preventDefault();
+      if (!editable || !source || !Number.isSafeInteger(coins) || coins < 1 || coins > source.currency[coin]) return;
+      void run({ kind: 'group.coins', data: { groupId: group.id, characterId: member, direction, expectedRevision: group.revision, coin, quantity: coins, expectedQuantity: source.currency[coin] } });
+    }}>
+      <label>Moeda<select value={coin} onChange={(e) => { const next = COINS.find((c) => c === e.target.value); if (next) setCoin(next); }}>
+        {COINS.map((c) => <option key={c} value={c}>{c.toUpperCase()} ({source?.currency[c] ?? 0})</option>)}
+      </select></label>
+      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 0} step={1} value={coinQuantity} onChange={(e) => setCoinQuantity(e.target.value)} /></label>
+      <button type="submit" disabled={!editable || !source || !Number.isSafeInteger(coins) || coins < 1 || coins > (source?.currency[coin] ?? 0)}>Transferir moedas</button>
+    </form>
+  </div>;
+}
+
+export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
+  group: PartyGroup; view: TableView; onOpenMember: (id: string) => void; onClose: () => void;
+}) {
+  const gm = view.info.role === 'gm';
+  const ids = group.memberIds.filter((id) => gm || view.state.characters[id]?.ownerId === view.info.playerId);
+  const key = JSON.stringify(ids);
+  const [loaded, setLoaded] = useState<{ key: string; rev: number; sheets: ReadonlyMap<string, DerivedSheet> } | null>(null);
+  const { busy, error, run } = useGroupAction();
+  useEffect(() => {
+    let alive = true;
+    const allowed = JSON.parse(key) as string[];
+    void Promise.allSettled(allowed.map(async (id) => {
+      const result = await window.vtt.characterSheet(id);
+      return result.ok && result.value.sheet ? [id, result.value.sheet] as const : null;
+    })).then((results) => {
+      if (!alive) return;
+      setLoaded({ key, rev: view.rev, sheets: new Map(results.flatMap((r) => r.status === 'fulfilled' && r.value ? [r.value] : [])) });
+    });
+    return () => { alive = false; };
+  }, [key, view.rev]);
+  const sheets = loaded?.key === key && loaded.rev === view.rev ? loaded.sheets : undefined;
+  const members = group.memberIds.flatMap((id) => {
+    const c = view.state.characters[id];
+    if (!c) return [];
+    const sheet = sheets?.get(id);
+    return [{
+      id, name: c.name, subtitle: sheet ? `Nível ${sheet.level}` : 'Estatísticas indisponíveis',
+      hp: { value: sheet ? currentHitPoints(sheet.hpMax.total, c.hp) : 0, max: sheet?.hpMax.total ?? 0, ...(sheet ? { temp: c.hp.temp } : {}) },
+      hpKnown: !!sheet,
+      ...(sheet ? { ac: sheet.ac.total, passivePerception: sheet.skills.perception.passive.total, passiveInvestigation: sheet.skills.investigation.passive.total, passiveInsight: sheet.skills.insight.passive.total } : {}),
+    }];
+  });
+  const data: TidyGroupSheetData = {
+    id: group.id, name: group.name, description: group.description, members,
+    inventory: group.inventory.items.map((entry) => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity })),
+    currency: group.inventory.currency,
+  };
+  const rest = view.state.rest;
+  const groupRest = rest && rest.characterIds.length > 0 && rest.characterIds.every((id) => group.memberIds.includes(id));
+  const start = (kind: 'short' | 'long') => run({ kind: 'group.rest', data: { groupId: group.id, expectedRevision: group.revision, kind } });
+  const extra = {
+    supportsBastions: false, restDisabled: busy || !!view.state.combat || !!rest,
+    onGroupRest: start,
+    memberPanel: gm ? <div className="stack">
+      {error && <p role="alert" className="error">{error}</p>}
+      {rest && <div><p>{rest.kind === 'short' ? 'Descanso curto' : 'Descanso longo'} em andamento. {rest.characterIds.map((id) => view.state.characters[id]?.name ?? id).join(', ')}</p>
+        {groupRest && <div className="row"><button disabled={busy} onClick={() => void run({ kind: 'rest.finish', data: {} })}>Terminar</button><button disabled={busy} onClick={() => void run({ kind: 'rest.cancel', data: {} })}>Interromper</button></div>}
+      </div>}
+      <GroupDetails group={group} view={view} busy={busy} run={run} />
+    </div> : undefined,
+    inventoryPanel: gm ? <div>{error && <p role="alert" className="error">{error}</p>}<GroupStock group={group} view={view} busy={busy} run={run} /></div> : undefined,
+  };
+  return <TidyGroupSheet group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
+}

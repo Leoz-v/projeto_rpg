@@ -2,6 +2,7 @@ import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, us
 import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from 'tidy5e-sheet';
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
 import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
+import { TidyGroupSheetHost } from './TidyGroupSheetHost';
 import type { TableView } from '../../../shared/ipc';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 
@@ -9,7 +10,8 @@ export type TidyWindowSpec =
   | { id: string; kind: 'character'; characterId: string }
   | { id: string; kind: 'npc'; tokenId: string }
   | { id: string; kind: 'world-settings' }
-  | { id: string; kind: 'encounter'; mapId: string };
+  | { id: string; kind: 'encounter'; mapId: string }
+  | { id: string; kind: 'group'; groupId: string };
 
 interface ManagedWindow {
   spec: TidyWindowSpec;
@@ -105,9 +107,14 @@ export function useTidyWindowManager() {
     openWindow({ id: `encounter:${mapId}`, kind: 'encounter', mapId });
   }, [openWindow]);
 
+  const openGroup = useCallback((groupId: string) => {
+    openWindow({ id: `group:${groupId}`, kind: 'group', groupId });
+  }, [openWindow]);
+
   return {
     windows,
     openCharacter,
+    openGroup,
     openEncounter,
     openNpc,
     openWorldSettings,
@@ -258,6 +265,13 @@ export function TidyWindowLayer({
         const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
         const key = JSON.stringify([scope.campaignId, scope.playerId, win.spec.id]);
         const close = () => { manager.closeWindow(win.spec.id); };
+        if (win.spec.kind === 'group') {
+          const group = view.state.groups?.[win.spec.groupId];
+          if (!group) return null;
+          return <TidySettingsScope key={key} scope={scope}>
+            <TidyGroupSheetHost group={group} view={view} onClose={close} onOpenMember={manager.openCharacter} />
+          </TidySettingsScope>;
+        }
         if (win.spec.kind === 'encounter') {
           if (view.info.role !== 'gm' || view.state.activeMapId !== win.spec.mapId) return null;
           return (
