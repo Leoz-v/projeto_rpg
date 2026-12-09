@@ -61,7 +61,7 @@ export const InventorySchema = z.strictObject({
 }).superRefine((inventory, ctx) => {
   const containers = inventory.containers ?? [];
   const ids = [...inventory.items, ...containers.flatMap((c) => [c.shell, ...c.items])].map((item) => item.instanceId);
-  if (new Set(ids).size !== ids.length || ids.length > 500) ctx.addIssue({ code: 'custom', message: 'Inventário excede o limite ou contém instâncias repetidas' });
+  if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: 'Inventário contém instâncias repetidas' });
   const byId = new Map(containers.map((c) => [c.shell.instanceId, c]));
   for (const container of containers) {
     let parent = container.parentId;

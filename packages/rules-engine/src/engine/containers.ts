@@ -38,7 +38,7 @@ export function containerViews(inventory: Inventory, lookup: ItemLookup): Contai
     if (cached) return cached;
     const container = containers.find((c) => c.shell.instanceId === id);
     if (!container) return undefined;
-    const rule = CONTAINER_RULES[container.shell.itemId];
+    const rule = Object.hasOwn(CONTAINER_RULES, container.shell.itemId) ? CONTAINER_RULES[container.shell.itemId] : undefined;
     const shell = lookup(container.shell.itemId);
     const children = containers.filter((c) => c.parentId === id).flatMap((c) => {
       const view = visit(c.shell.instanceId, new Set([...seen, id]));

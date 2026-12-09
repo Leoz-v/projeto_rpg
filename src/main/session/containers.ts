@@ -1,5 +1,5 @@
 import { CONTAINER_RULES, containerViews, isExtradimensional, InventorySchema, MAX_CONTAINERS, chargedItem, type InventoryEntry } from 'rules-engine';
-import { MAX_COINS, toPointer, type Intent, type PatchOp, type Role } from '../../shared/protocol';
+import { MAX_COINS, MAX_INVENTORY_ITEMS, toPointer, type Intent, type PatchOp, type Role } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 
 type ContainerIntent = Extract<Intent, { kind: 'container.open' | 'container.close' | 'container.move' | 'container.transfer' | 'container.coins' }>;
@@ -8,6 +8,7 @@ const emptyCoins = () => ({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 });
 export function mutateContainer(ctx: SessionContext, playerId: string, role: Role, intent: ContainerIntent): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, intent.data.characterId);
   if (ctx.current.combat || character.form) throw violation('Organize recipientes fora do combate e da transformação.');
+  const before = new Map(containerViews(character.inventory, (id) => ctx.deps.item(id)).map((c) => [c.id, c]));
   const inventory = structuredClone(character.inventory);
   const containers = inventory.containers ??= [];
   const get = (id: string) => {
@@ -76,8 +77,15 @@ export function mutateContainer(ctx: SessionContext, playerId: string, role: Rol
   }
   const parsed = InventorySchema.safeParse(inventory);
   if (!parsed.success) throw violation('Hierarquia, tamanho ou identidade do inventário inválida');
+  const count = parsed.data.items.length + containers.reduce((sum, c) => sum + 1 + c.items.length, 0);
+  if (count > MAX_INVENTORY_ITEMS) throw violation('Limite de entradas do inventário atingido');
   for (const view of containerViews(parsed.data, (id) => ctx.deps.item(id))) {
-    if (view.capacity !== undefined && (view.contentWeight > view.capacity || view.unknownItems > 0)) throw violation(`${view.name}: capacidade excedida ou peso desconhecido`);
+    if (view.capacity === undefined || (view.contentWeight <= view.capacity && view.unknownItems === 0)) continue;
+    const old = before.get(view.id);
+    // Deixe retirar conteúdo de um recipiente que ficou inválido após alteração do catálogo.
+    if (old && (old.contentWeight > view.capacity || old.unknownItems > 0) &&
+      view.contentWeight <= old.contentWeight && view.unknownItems <= old.unknownItems) continue;
+    throw violation(`${view.name}: capacidade excedida ou peso desconhecido`);
   }
   return [{ op: 'replace', path: toPointer('characters', d.characterId, 'inventory'), value: parsed.data }];
 }

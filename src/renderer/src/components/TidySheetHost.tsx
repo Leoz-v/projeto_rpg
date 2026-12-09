@@ -25,6 +25,7 @@ import { DeathSavesPanel } from './DeathSaves';
 import { FeatureUses } from './FeatureUses';
 import { HeldInspiration } from './Inspiration';
 import { Inventory } from './Inventory';
+import { ContainerManager } from './ContainerManager';
 import { TidyInventoryItemSheet } from './TidyInventoryItemSheet';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
@@ -185,6 +186,11 @@ export function TidyCharacterSheetHost({
           />
         );
       },
+
+      inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (
+        <ContainerManager character={ctx.character as unknown as SessionCharacter}
+          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit} />
+      ),
 
       inventoryItemSheet: ({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) =>
         <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />,

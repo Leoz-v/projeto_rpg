@@ -1,4 +1,5 @@
 import { InventoryLoad } from './InventoryLoad';
+import { ContainerManager } from './ContainerManager';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
@@ -308,6 +309,7 @@ export function Inventory({ character, sheet, state, canEdit, renderItemSheet }:
       </div>
       <InventoryLoad load={sheet.inventoryLoad} />
       <Coins character={character} canEdit={canEdit} onError={setError} />
+      <ContainerManager key={character.id} character={character} sheet={sheet} state={state} canEdit={canEdit} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (
