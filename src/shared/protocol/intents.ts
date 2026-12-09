@@ -125,6 +125,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
+  z.strictObject({ kind: z.literal('token.journal'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), text: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('journal.create'), data: z.strictObject({ characterId: UuidSchema, entry: JournalDraftSchema }) }),
   z.strictObject({ kind: z.literal('journal.update'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive(), entry: JournalDraftSchema }) }),
   z.strictObject({ kind: z.literal('journal.remove'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive() }) }),

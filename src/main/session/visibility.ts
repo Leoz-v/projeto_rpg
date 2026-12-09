@@ -201,6 +201,10 @@ function redactCombat(
 }
 
 function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionResult): Token {
+  if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
+    token = { ...token };
+    delete token.npcJournal;
+  }
   if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
     return {
       ...token,
@@ -469,7 +473,7 @@ export function visibleProposals(state: SessionState, viewer: Viewer): SessionSt
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
@@ -683,7 +687,7 @@ export function opsFor(
       if (token) filtered.push({ op: 'add', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
     } else if (before.visible && !after.visible) {
       filtered.push({ op: 'remove', path: toPointer('tokens', id) });
-    } else if (before.visible && after.visible && detectionSignature(before) !== detectionSignature(after)) {
+    } else if (before.visible && after.visible && (detectionSignature(before) !== detectionSignature(after) || (prevState.tokens[id] && state.tokens[id] && seesTokenHp(prevState.tokens[id], viewer) !== seesTokenHp(state.tokens[id], viewer)))) {
       const token = state.tokens[id];
       if (token) filtered.push({ op: 'replace', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
     }

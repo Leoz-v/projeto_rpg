@@ -323,6 +323,7 @@ export function TidyNpcSheetHost({
     <TidyNpcSheet
       key={token.id}
       token={toTidyNpcToken(token) as unknown as TidySessionToken}
+      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) }}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}

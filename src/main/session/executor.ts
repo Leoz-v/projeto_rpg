@@ -241,6 +241,13 @@ export class HostSession extends SessionContext {
         return updateCharacter(this, playerId, role, intent.data);
       case 'character.biography':
         return updateBiography(this, playerId, role, intent.data);
+      case 'token.journal': {
+        const token = this.token(intent.data.tokenId);
+        if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+        if (token.characterId !== null || token.monsterId === null) throw violation('Diário disponível apenas para criaturas independentes');
+        if ((token.npcJournal?.revision ?? 0) !== intent.data.expectedRevision) throw violation('Diário alterado; revise a versão atual');
+        return [{ op: 'add', path: toPointer('tokens', token.id, 'npcJournal'), value: { text: intent.data.text, revision: intent.data.expectedRevision + 1 } }];
+      }
       case 'journal.create':
       case 'journal.update':
       case 'journal.remove':
