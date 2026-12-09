@@ -271,7 +271,7 @@ describe('HostSession: hidden tokens and dead indicator', () => {
 
 
 describe('independent monster token HP', () => {
-  it('changes damage, temporary and maximum HP only for the selected instance of ten identical monsters', () => {
+  it('changes HP and conditions only for the selected instance of ten identical monsters', () => {
     const session = setup();
     const views: Record<string, SessionState> = {
       [GM.playerId]: session.viewFor(GM.playerId),
@@ -293,7 +293,11 @@ describe('independent monster token HP', () => {
     gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'damage', amount: 3 } } });
     gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'temp', amount: 4 } } });
     gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'max', amount: 20 } } });
+    gm({ kind: 'condition.add', data: { target: { tokenId: targetId }, condition: 'prone' } });
+    gm({ kind: 'exhaustion.set', data: { target: { tokenId: targetId }, level: 1 } });
     expect(session.state.tokens[targetId]?.hp).toEqual({ max: 20, damage: 3, temp: 4 });
+    expect(session.state.tokens[targetId]?.conditions.active.map((entry) => entry.condition)).toContain('prone');
+    expect(session.state.tokens[targetId]?.conditions.exhaustion).toBe(1);
     for (const token of tokens.slice(1)) {
       expect(session.state.tokens[token.id]).toEqual(before[token.id]);
     }
