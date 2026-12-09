@@ -132,6 +132,8 @@ Regras:
 | `rejected`   | Recusado. `code` ∈ `invalid_intent`, `not_allowed`, `rule_violation`, `gm_rejected`, `internal_error`. |
 | `pending_gm` | Aguardando confirmação ou override do mestre. Um `IntentResult` final segue depois. |
 
+O cliente aguarda por padrão 30 s pela primeira resposta de cada ação. O primeiro `pending_gm` troca esse prazo por 5 min para a confirmação do mestre; respostas `pending_gm` repetidas não renovam o prazo. Ambos são configuráveis no `HostClient.connect`. Ao expirar, o cliente encerra a espera local com `internal_error`, sem cancelar nem reenviar a ação no Host: o resultado real pode ser desconhecido e os patches de estado continuam sendo processados. Respostas finais tardias não reabrem a espera (nota 0150).
+
 ### 2.6 `StateSnapshot`
 
 ```json

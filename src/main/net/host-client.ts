@@ -25,6 +25,9 @@ import { decode, encode, type OutgoingClientMessage } from './codec';
  * pede ressincronização quando há lacuna. Nunca altera o estado por conta própria.
  */
 
+const INTENT_TIMEOUT_MS = 30_000;
+const GM_APPROVAL_TIMEOUT_MS = 5 * 60_000;
+
 export interface ConnectOptions {
   url: string;
   playerId: string;
@@ -33,6 +36,10 @@ export interface ConnectOptions {
   password?: string;
   /** Prazo para o handshake e o primeiro snapshot. */
   timeoutMs?: number;
+  /** Prazo para a primeira resposta de cada Intent. */
+  intentTimeoutMs?: number;
+  /** Prazo adicional após a primeira resposta pending_gm. */
+  gmApprovalTimeoutMs?: number;
   /** Só os testes mudam a versão anunciada. */
   protocolVersion?: number;
 }
@@ -63,6 +70,12 @@ export interface ChatHistoryPage {
   entries: SessionState['chat'];
 }
 
+interface PendingIntent {
+  resolve: (result: IntentResultPayload) => void;
+  timer: NodeJS.Timeout;
+  awaitingGm: boolean;
+}
+
 interface AssetDownload {
   sha256: string;
   assembler: ChunkAssembler;
@@ -81,7 +94,7 @@ interface AssetUpload {
 export class HostClient {
   private current: SessionState;
   private revision: number;
-  private readonly pending = new Map<string, (result: IntentResultPayload) => void>();
+  private readonly pending = new Map<string, PendingIntent>();
   private readonly listeners = new Set<Listener>();
   private readonly closeListeners = new Set<() => void>();
   private resyncing = false;
@@ -102,14 +115,17 @@ export class HostClient {
     private readonly socket: WebSocket,
     readonly welcome: Welcome,
     snapshot: { rev: number; state: SessionState; chatFrom: number },
+    private readonly intentTimeoutMs = INTENT_TIMEOUT_MS,
+    private readonly gmApprovalTimeoutMs = GM_APPROVAL_TIMEOUT_MS,
   ) {
     this.current = snapshot.state;
     this.revision = snapshot.rev;
     this.chatStart = snapshot.chatFrom;
     socket.on('message', (raw: RawData, isBinary: boolean) => { this.receive(raw, isBinary); });
     socket.on('close', () => {
-      for (const resolve of this.pending.values()) resolve({ status: 'rejected', code: 'internal_error', message: 'Conexão com o Host perdida' });
-      this.pending.clear();
+      for (const id of this.pending.keys()) {
+        this.finishIntent(id, { status: 'rejected', code: 'internal_error', message: 'Conexão com o Host perdida' });
+      }
       for (const [id, download] of this.downloads) this.failDownload(id, download, new AssetError('Conexão com o Host perdida'));
       for (const upload of new Set(this.uploads.values())) this.failUpload(upload, new AssetError('Conexão com o Host perdida'));
       for (const history of this.histories.values()) {
@@ -166,7 +182,7 @@ export class HostClient {
           clearTimeout(timer);
           socket.removeAllListeners('message');
           socket.removeAllListeners('close');
-          resolve(new HostClient(socket, welcome, message.payload));
+          resolve(new HostClient(socket, welcome, message.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs));
         }
       });
     });
@@ -220,9 +236,33 @@ export class HostClient {
     }
     const id = randomUUID();
     return new Promise((resolve) => {
-      this.pending.set(id, resolve);
-      this.write({ type: 'Intent', id, payload: intent });
+      this.pending.set(id, { resolve, timer: this.intentTimer(id, false), awaitingGm: false });
+      try {
+        this.write({ type: 'Intent', id, payload: intent });
+      } catch {
+        this.finishIntent(id, { status: 'rejected', code: 'internal_error', message: 'Não foi possível enviar a ação ao Host' });
+      }
     });
+  }
+
+  private intentTimer(id: string, awaitingGm: boolean): NodeJS.Timeout {
+    return setTimeout(() => {
+      this.finishIntent(id, {
+        status: 'rejected',
+        code: 'internal_error',
+        message: awaitingGm
+          ? 'Tempo de espera pela aprovação do mestre esgotado. Confira o estado da mesa antes de repetir a ação.'
+          : 'O Host não confirmou a ação a tempo. Confira o estado da mesa antes de repetir a ação.',
+      });
+    }, awaitingGm ? this.gmApprovalTimeoutMs : this.intentTimeoutMs);
+  }
+
+  private finishIntent(id: string, result: IntentResultPayload): void {
+    const pending = this.pending.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.pending.delete(id);
+    pending.resolve(result);
   }
 
   close(): void {
@@ -340,10 +380,17 @@ export class HostClient {
   private route(message: HostMessage): void {
     switch (message.type) {
       case 'IntentResult': {
-        if (message.payload.status === 'pending_gm') return;
-        const resolve = this.pending.get(message.replyTo);
-        this.pending.delete(message.replyTo);
-        resolve?.(message.payload);
+        const pending = this.pending.get(message.replyTo);
+        if (!pending) return;
+        if (message.payload.status === 'pending_gm') {
+          if (!pending.awaitingGm) {
+            clearTimeout(pending.timer);
+            pending.awaitingGm = true;
+            pending.timer = this.intentTimer(message.replyTo, true);
+          }
+          return;
+        }
+        this.finishIntent(message.replyTo, message.payload);
         return;
       }
       case 'StateSnapshot':
@@ -382,6 +429,10 @@ export class HostClient {
         const upload = message.replyTo !== undefined ? this.uploads.get(message.replyTo) : undefined;
         if (upload) {
           this.failUpload(upload, new AssetError(message.payload.message));
+          return;
+        }
+        if (message.replyTo !== undefined) {
+          this.finishIntent(message.replyTo, { status: 'rejected', code: 'internal_error', message: message.payload.message });
         }
         return;
       }
