@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSrdCompendium, npcWeaponAttack, npcWeaponSupported, type InventoryEntry } from '../../src';
+import { loadSrdCompendium, npcWeaponAttack, npcWeaponDefinition, npcWeaponSupported, type InventoryEntry } from '../../src';
 
 const compendium = loadSrdCompendium();
 const base = compendium.creatures.find(c => c.id === 'goblin_warrior');
@@ -41,5 +41,31 @@ describe('NPC ranged weapon derivation', () => {
     expect(npcWeaponAttack(creature, entry('shortbow'), item('shortbow'), false, false, 'melee')).toBeUndefined();
     expect(npcWeaponAttack(creature, entry('longsword'), item('longsword'), false, false, 'ranged')).toBeUndefined();
     expect(npcWeaponAttack(creature, entry('spear'), item('spear'), false, true, 'ranged')).toBeUndefined();
+  });
+});
+
+
+describe('NPC magical weapons', () => {
+  const lookup = (id: string) => compendium.items.find(i => i.id === id);
+  it('uses validated base and variant, with enhancement bonuses only on the chosen weapon', () => {
+    const magic = item('weapon_plus');
+    const ref = { ...entry(magic.id), baseItemId: 'scimitar', variantId: 'plus_2' };
+    expect(npcWeaponAttack(creature, ref, magic, true, false, 'melee', lookup)).toMatchObject({
+      name: 'Weapon, +2 (Scimitar)', toHit: 7, damage: [{ dice: '1d6+5', type: 'slashing' }],
+    });
+    expect(npcWeaponAttack(creature, { ...ref, baseItemId: 'shortbow' }, magic, true, false, 'ranged', lookup)).toMatchObject({ toHit: 7, range: 80, longRange: 320 });
+    expect(npcWeaponDefinition({ ...ref, baseItemId: 'rope' }, magic, lookup)).toBeUndefined();
+    expect(npcWeaponDefinition({ ...ref, variantId: 'wrong' }, magic, lookup)).toBeUndefined();
+    expect(npcWeaponAttack(creature, { ...ref, equipped: false }, magic, true, false, 'melee', lookup)).toBeUndefined();
+  });
+  it('adds independent damage groups, requires attunement and rejects special unsupported weapons', () => {
+    const vicious = item('vicious_weapon');
+    expect(npcWeaponAttack(creature, { ...entry(vicious.id), baseItemId: 'scimitar' }, vicious, false, false, 'melee', lookup)?.damage).toEqual([{ dice: '1d6+3', type: 'slashing' }, { dice: '2d6', type: 'slashing' }]);
+    const frost = item('frost_brand');
+    const ref = { ...entry(frost.id), baseItemId: 'scimitar' };
+    expect(npcWeaponAttack(creature, ref, frost, false, false, 'melee', lookup)).toBeUndefined();
+    expect(npcWeaponAttack(creature, { ...ref, attuned: true }, frost, false, false, 'melee', lookup)?.damage).toEqual([{ dice: '1d6+3', type: 'slashing' }, { dice: '1d6', type: 'cold' }]);
+    expect(npcWeaponDefinition(ref, frost, lookup)?.manual).toBe(true);
+    expect(npcWeaponDefinition({ ...entry('energy_bow'), baseItemId: 'shortbow' }, item('energy_bow'), lookup)).toBeUndefined();
   });
 });

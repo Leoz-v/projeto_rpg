@@ -1,4 +1,4 @@
-import { npcWeaponSupported, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -39,8 +39,29 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const npcCapabilities = variants.flatMap(variantId => {
         const healing = npcHealingUse(item, variantId) !== undefined;
         const defense = npcAccessoryDefenses(item, variantId).length > 0;
-        const weapon = npcWeaponSupported(item) ? { versatile: !!item.versatileDice, ...(item.attackKind === 'melee' ? { reach: item.properties.includes('reach') ? 10 : 5 } : {}), ...(item.range ? { range: item.range } : {}), ...(item.ammunition ? { ammunition: item.ammunition } : {}), ...(item.properties.includes('thrown') ? { thrown: true } : {}) } : undefined;
-        return healing || defense || weapon ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense, ...(weapon ? { weapon } : {}) }] : [];
+        const variantRef = variantId === undefined ? {} : { variantId };
+        const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
+        if (healing || defense) capabilities.push({ ...variantRef, healing, defense });
+        const bases = item.kind === 'magic_item' && item.base?.kind === 'weapon' ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
+        for (const baseItemId of bases) {
+          const baseRef = baseItemId === undefined ? {} : { baseItemId };
+          const definition = npcWeaponDefinition({ itemId: item.id, ...variantRef, ...baseRef }, item, id => compendium.items.find(candidate => candidate.id === id));
+          if (!definition) continue;
+          const weapon = definition.weapon;
+          capabilities.push({ ...variantRef, ...baseRef, healing: false, defense: false, weapon: {
+            versatile: !!weapon.versatileDice,
+            ...(weapon.attackKind === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : {}),
+            ...(weapon.range ? { range: weapon.range } : {}),
+            ...(weapon.ammunition ? { ammunition: weapon.ammunition } : {}),
+            ...(weapon.properties.includes('thrown') ? { thrown: true } : {}),
+            ...(definition.attunement ? { requiresAttunement: true } : {}),
+            ...(definition.manual ? { manual: true } : {}),
+            ...(definition.attackBonus ? { attackBonus: definition.attackBonus } : {}),
+            ...(definition.damageBonus ? { damageBonus: definition.damageBonus } : {}),
+            ...(definition.extraDamage.length ? { extraDamage: definition.extraDamage.map(d => d.dice + ' ' + DAMAGE_NAME[d.type]) } : {}),
+          } });
+        }
+        return capabilities;
       });
       const npc = npcCapabilities.length ? { npcCapabilities } : {};
       if (item.kind !== 'magic_item') {

@@ -851,3 +851,7 @@ Ações `actor.transfer` e `actor.coins` de `npc.inventory`: `peer` é `{ kind: 
 ### Ataques à distância de NPC (125, nota 0176)
 
 `npc.inventory` ação `weapon.attack` aceita `mode?: 'melee' | 'ranged'` (ausente: tipo publicado da arma). Armas comuns à distância usam Destreza, arremessos de armas corpo a corpo mantêm Força ou Acuidade. O Host verifica alcance máximo, desvantagem por alcance longo, Pesada e alvo adjacente não incapacitado/cego quando o atacante não está invisível. Munição compatível na raiz é gasta por disparo; arremesso remove a instância equipada. Custos e revisão são publicados junto ao ataque, após Sanctuary; recusas não gastam itens. Recuperação, Recarga, mãos livres, percepção/hostilidade de outras criaturas e economia de ações são adjudicadas pelo mestre.
+
+### Armas mágicas de NPC (nota 0177)
+
+As ações de arma existentes também aceitam Weapon +1/+2/+3, Vicious Weapon e Frost Brand, com base e variante validadas pelo catálogo. O Host deriva os bônus fixos e dados adicionais de dano sem alterar o bloco ou outros ataques. A arma deve estar equipada individualmente e sintonizada quando exigido. Alcance, munição e arremesso seguem a arma física. Outras propriedades (como resistência do Frost Brand) são manuais. Sem alteração do formato de protocolo ou persistência.

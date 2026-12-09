@@ -114,3 +114,12 @@ it('publishes supported NPC weapon modes and ammunition', () => {
   expect(searchItems(compendium, 'id:shortbow')[0]?.npcCapabilities?.[0]?.weapon).toEqual({ versatile: false, range: { normal: 80, long: 320 }, ammunition: 'arrows' });
   expect(searchItems(compendium, 'id:spear')[0]?.npcCapabilities?.[0]?.weapon).toMatchObject({ versatile: true, reach: 5, range: { normal: 20, long: 60 }, thrown: true });
 });
+
+
+it('publishes magical NPC weapon capabilities for the selected base and variant', () => {
+  const compendium = loadSrdCompendium();
+  const plus = searchItems(compendium, 'id:weapon_plus')[0]?.npcCapabilities;
+  expect(plus?.find(c => c.baseItemId === 'shortbow' && c.variantId === 'plus_2')?.weapon).toMatchObject({ ammunition: 'arrows', attackBonus: 2, damageBonus: 2 });
+  expect(searchItems(compendium, 'id:frost_brand')[0]?.npcCapabilities?.find(c => c.baseItemId === 'scimitar')?.weapon).toMatchObject({ requiresAttunement: true, manual: true });
+  expect(searchItems(compendium, 'id:energy_bow')[0]?.npcCapabilities).toBeUndefined();
+});

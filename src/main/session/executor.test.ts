@@ -2885,3 +2885,28 @@ describe('HostSession: NPC ranged weapons', () => {
     expect(applied(run(shot(spear, 'Normal'), ANA.playerId))).toBe(false);
   });
 });
+
+
+describe('HostSession: NPC magic weapon attacks', () => {
+  it('derives enhancement from the selected base and variant and consumes base weapon ammunition', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Mage archer', 100], ['Target', 400]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Mage archer' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Mage archer')?.id ?? '';
+    const targetTokenId = Object.values(session.state.tokens).find(t => t.name === 'Target')?.id ?? '';
+    const inv = () => session.state.tokens[tokenId]?.npcInventory;
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: inv()?.revision ?? 0, action } });
+    expect(applied(run({ kind: 'add', itemId: 'weapon_plus', baseItemId: 'shortbow', variantId: 'plus_2', quantity: 1 }))).toBe(true);
+    const instanceId = inv()?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId, proficient: true }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 1 }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.attack', instanceId, targetTokenId, mode: 'ranged', twoHanded: false, visibility: 'public' }, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'attack_roll').at(-1)).toMatchObject({ label: 'Weapon, +2 (Shortbow)', modifier: 6, range: 'ranged' });
+    expect(inv()?.inventory.items.map(e => e.itemId)).toEqual(['weapon_plus']);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

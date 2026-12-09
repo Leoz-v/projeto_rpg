@@ -77,7 +77,8 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
     }, (cause: unknown) => { if (alive) setLookupError(String(cause)); });
     return () => { alive = false; };
   }, [expanded, entry.itemId]);
-  const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId);
+  const baseItemId = entry.baseItemId ?? (catalog?.bases.length === 1 ? catalog.bases[0]?.id : undefined);
+  const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.baseItemId === baseItemId);
   const [targetId, setTargetId] = useState('');
   const [twoHanded, setTwoHanded] = useState(false);
   const [mode, setMode] = useState('normal');
@@ -93,7 +94,11 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
       {capability?.weapon && <>
         <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && 'Corpo a corpo: ' + capability.weapon.reach + ' ft · '}{capability.weapon.range && 'Distância: ' + capability.weapon.range.normal + '/' + capability.weapon.range.long + ' ft · '}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
-        {canUse && entry.equipped && entry.quantity === 1 && <form className="stack" onSubmit={event => {
+        {(capability.weapon.attackBonus !== undefined || capability.weapon.damageBonus !== undefined) && <p className="hint">Bônus mágico: ataque {capability.weapon.attackBonus ?? 0} · dano {capability.weapon.damageBonus ?? 0}.</p>}
+        {capability.weapon.extraDamage?.length ? <p className="hint">Dano adicional: {capability.weapon.extraDamage.join(' + ')}.</p> : null}
+        {capability.weapon.manual && <p className="hint">Demais propriedades mágicas, incluindo resistência: adjudicação pelo mestre.</p>}
+        {capability.weapon.requiresAttunement && !entry.attuned && <p className="hint">Sintonização exigida para atacar com esta arma.</p>}
+        {canUse && entry.equipped && entry.quantity === 1 && (!capability.weapon.requiresAttunement || entry.attuned) && <form className="stack" onSubmit={event => {
           event.preventDefault();
           if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
         }}>
