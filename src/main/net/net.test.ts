@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { seededRng } from 'rules-engine';
-import { afterEach, describe, expect, it } from 'vitest';
-import { WebSocket } from 'ws';
-import { MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type RawData, WebSocket, WebSocketServer } from 'ws';
+import type { AddressInfo } from 'node:net';
+import { ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { HostSession } from '../session';
-import { ConnectError, HostClient } from './host-client';
+import { decode, encode, type OutgoingHostMessage } from './codec';
+import { ConnectError, HostClient, type ConnectOptions } from './host-client';
 import { HostServer, type HostServerOptions } from './host-server';
 
 /** Integração do transporte: Host e clientes reais em 127.0.0.1, porta livre. */
@@ -17,11 +19,17 @@ const WRONG_PASSWORD = ['senha', 'errada'].join('-');
 const servers: HostServer[] = [];
 const clients: HostClient[] = [];
 const sockets: WebSocket[] = [];
+const controlledServers: WebSocketServer[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const c of clients.splice(0)) c.close();
   for (const s of sockets.splice(0)) s.terminate();
   await Promise.all(servers.splice(0).map((s) => s.stop()));
+  await Promise.all(controlledServers.splice(0).map((server) => new Promise<void>((resolve) => {
+    for (const peer of server.clients) peer.terminate();
+    server.close(() => { resolve(); });
+  })));
 });
 
 async function host(options: Partial<HostServerOptions> = {}): Promise<{ server: HostServer; session: HostSession; url: string }> {
@@ -178,6 +186,137 @@ describe('invalid messages', () => {
     const { socket, closed } = await raw(url);
     socket.send('x'.repeat(MAX_FRAME_BYTES + 1));
     expect(await closed).toBe(1009);
+  });
+});
+
+/** Host de teste que confirma o handshake, mas deixa as respostas às ações sob controle do teste. */
+async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 'gmApprovalTimeoutMs'>): Promise<{
+  client: HostClient;
+  next: (type: ClientMessage['type']) => Promise<ClientMessage>;
+  reply: (message: OutgoingHostMessage) => void;
+  closed: Promise<void>;
+}> {
+  const { session } = await host();
+  const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  controlledServers.push(server);
+  await new Promise<void>((resolve) => { server.once('listening', resolve); });
+  const connection = new Promise<WebSocket>((resolve) => {
+    server.once('connection', (peer) => {
+      peer.once('message', (data, binary) => {
+        const decoded = decode(ClientMessageSchema, data, binary);
+        if (!decoded.ok || decoded.value.type !== 'Handshake') throw new Error('esperava Handshake');
+        const hello = decoded.value;
+        const { campaign } = session.state;
+        session.connect({ playerId: hello.payload.playerId, displayName: hello.payload.displayName });
+        peer.send(encode({
+          type: 'HandshakeAccept', replyTo: hello.id,
+          payload: { protocolVersion: PROTOCOL_VERSION, hostAppVersion: '0.1.0', campaignId: campaign.id, campaignName: campaign.name, role: 'player' },
+        }));
+        peer.send(encode({ type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(hello.payload.playerId) } }));
+        resolve(peer);
+      });
+    });
+  });
+  const { port } = server.address() as AddressInfo;
+  const client = await HostClient.connect({ url: `ws://127.0.0.1:${port}`, playerId: randomUUID(), displayName: 'Ana', appVersion: '0.1.0', ...options });
+  clients.push(client);
+  const peer = await connection;
+  const closed = new Promise<void>((resolve) => { peer.once('close', () => { resolve(); }); });
+  const next = (type: ClientMessage['type']): Promise<ClientMessage> => new Promise((resolve) => {
+    const receive = (data: RawData, binary: boolean): void => {
+      const decoded = decode(ClientMessageSchema, data, binary);
+      if (!decoded.ok || decoded.value.type !== type) return;
+      peer.off('message', receive);
+      resolve(decoded.value);
+    };
+    peer.on('message', receive);
+  });
+  return { client, next, reply: (message) => { peer.send(encode(message)); }, closed };
+}
+
+/** O Pong garante que o cliente já processou as mensagens anteriores no mesmo socket. */
+async function flushReplies(host: Awaited<ReturnType<typeof controlledHost>>): Promise<void> {
+  const pong = host.next('Pong');
+  host.reply({ type: 'Ping', payload: { t: 1 } });
+  await pong;
+}
+
+describe('intent deadlines', () => {
+  const intent = { kind: 'chat.message', data: { text: 'Olá' } } as const;
+
+  it('times out unanswered intents independently and ignores late results', async () => {
+    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const firstRequest = remote.next('Intent');
+    const first = remote.client.send(intent);
+    const firstId = (await firstRequest).id;
+    await vi.advanceTimersByTimeAsync(50);
+    const secondRequest = remote.next('Intent');
+    const second = remote.client.send(intent);
+    const secondId = (await secondRequest).id;
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await first).toMatchObject({ status: 'rejected', code: 'internal_error', message: 'O Host não confirmou a ação a tempo. Confira o estado da mesa antes de repetir a ação.' });
+    remote.reply({ type: 'IntentResult', replyTo: firstId, payload: { status: 'applied', rev: 1 } });
+    remote.reply({ type: 'IntentResult', replyTo: secondId, payload: { status: 'applied', rev: 2 } });
+    await flushReplies(remote);
+    expect(await second).toEqual({ status: 'applied', rev: 2 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('allows GM approval beyond the normal deadline and clears the timer on the final result', async () => {
+    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const request = remote.next('Intent');
+    const result = remote.client.send(intent);
+    const id = (await request).id;
+    remote.reply({ type: 'IntentResult', replyTo: id, payload: { status: 'pending_gm' } });
+    await flushReplies(remote);
+    await vi.advanceTimersByTimeAsync(500);
+    remote.reply({ type: 'IntentResult', replyTo: id, payload: { status: 'rejected', code: 'gm_rejected', message: 'Recusado pelo mestre' } });
+    await flushReplies(remote);
+    expect(await result).toEqual({ status: 'rejected', code: 'gm_rejected', message: 'Recusado pelo mestre' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('bounds GM approval even when pending acknowledgements repeat', async () => {
+    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const request = remote.next('Intent');
+    const result = remote.client.send(intent);
+    const id = (await request).id;
+    const pending = { type: 'IntentResult', replyTo: id, payload: { status: 'pending_gm' } } as const;
+    remote.reply(pending);
+    await flushReplies(remote);
+    await vi.advanceTimersByTimeAsync(900);
+    remote.reply(pending);
+    await flushReplies(remote);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await result).toMatchObject({ status: 'rejected', code: 'internal_error', message: 'Tempo de espera pela aprovação do mestre esgotado. Confira o estado da mesa antes de repetir a ação.' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cleans up pending actions on correlated errors and connection close', async () => {
+    const remote = await controlledHost({ intentTimeoutMs: 100, gmApprovalTimeoutMs: 1000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const request = remote.next('Intent');
+    const result = remote.client.send(intent);
+    const id = (await request).id;
+    remote.reply({ type: 'Error', replyTo: id, payload: { code: 'internal_error', message: 'Erro do Host' } });
+    await flushReplies(remote);
+    expect(await result).toEqual({ status: 'rejected', code: 'internal_error', message: 'Erro do Host' });
+    expect(vi.getTimerCount()).toBe(0);
+
+    const nextRequest = remote.next('Intent');
+    const nextResult = remote.client.send(intent);
+    const nextId = (await nextRequest).id;
+    remote.reply({ type: 'IntentResult', replyTo: nextId, payload: { status: 'pending_gm' } });
+    await flushReplies(remote);
+    expect(vi.getTimerCount()).toBe(1);
+    remote.client.close();
+    expect(await nextResult).toMatchObject({ status: 'rejected', message: 'Conexão com o Host perdida' });
+    // O ws também usa um timer de encerramento em cada ponta do socket.
+    await remote.closed;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
