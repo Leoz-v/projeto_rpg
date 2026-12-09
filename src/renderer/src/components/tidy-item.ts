@@ -45,7 +45,7 @@ export function toTidyItemSheetData(
     detail.recovery = line.charges.regain;
   }
   const cost = variant?.cost ?? item?.cost ?? base?.cost;
-  const weight = item?.weight ?? base?.weight;
+  const weight = line.unitWeight;
   const purchase = item?.perPurchase ?? base?.perPurchase;
   const rarity = variant?.rarity ?? magic?.rarity;
   const description = [
@@ -54,7 +54,7 @@ export function toTidyItemSheetData(
     base?.kind === 'tool' ? base.utilize : undefined,
     line.scroll?.spell ? `Magia: ${line.scroll.spell}` : undefined,
     line.scroll?.problem,
-    purchase ? `Peso/preço do compêndio por lote de ${purchase} unidades.` : undefined,
+    purchase ? `Preço do compêndio por lote de ${purchase} unidades; peso exibido por unidade.` : undefined,
     !metadata ? 'Detalhes do compêndio indisponíveis; exibindo os dados da ficha.' : undefined,
   ].filter(Boolean).join('\n\n');
   const effects = [

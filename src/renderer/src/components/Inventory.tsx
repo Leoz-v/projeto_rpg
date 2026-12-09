@@ -1,3 +1,4 @@
+import { InventoryLoad } from './InventoryLoad';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
@@ -305,6 +306,7 @@ export function Inventory({ character, sheet, state, canEdit, renderItemSheet }:
           Sintonizados: {sheet.attunement.used} de {sheet.attunement.limit}
         </span>
       </div>
+      <InventoryLoad load={sheet.inventoryLoad} />
       <Coins character={character} canEdit={canEdit} onError={setError} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
@@ -320,6 +322,7 @@ export function Inventory({ character, sheet, state, canEdit, renderItemSheet }:
                 {line.scroll?.problem !== undefined && <span className="tag">{line.scroll.problem}</span>}
                 {line.scroll?.checkDc !== undefined && <span className="hint"> teste CD {line.scroll.checkDc}</span>}
                 {line.quantity > 1 && <span className="hint"> × {line.quantity}</span>}
+                <span className="hint" title="Peso da pilha"> · {line.totalWeight === undefined ? 'peso não informado' : `${line.totalWeight.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} lb`}</span>
                 {(line.equipped || line.attuned) && !line.active && <span className="tag">sem efeito</span>}
               </span>
               {canEdit ? (

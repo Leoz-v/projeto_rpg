@@ -208,6 +208,9 @@ export interface InventoryLine {
   /** Tipo do item físico (o item base, num item mágico genérico); ausente se a entrada é inválida. */
   kind?: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item' | undefined;
   quantity: number;
+  /** Peso em libras por unidade e da pilha; ausentes se não conhecido. */
+  unitWeight?: number | undefined;
+  totalWeight?: number | undefined;
   equipped: boolean;
   attuned: boolean;
   /** O item exige sintonização para funcionar. */
@@ -309,6 +312,18 @@ export interface AttacksAgainst {
   source: SourceLabel;
 }
 
+/** Carga derivada: soma conhecida, sem inventar pesos ausentes. */
+export interface InventoryLoad {
+  itemWeight: number;
+  coinWeight: number;
+  weight: number;
+  unknownItems: number;
+  capacity?: number | undefined;
+  pushDragLift?: number | undefined;
+  melded: boolean;
+  status: 'within' | 'overloaded' | 'unknown';
+}
+
 export interface DerivedSheet {
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;
@@ -317,6 +332,7 @@ export interface DerivedSheet {
   /** Opções do próximo nível (todas as classes do compêndio); vazio sem classe ou no nível 20. */
   levelUp: LevelUpOption[];
   inventory: InventoryLine[];
+  inventoryLoad: InventoryLoad;
   /** Itens sintonizados e o limite (3 mais efeitos `attunement_slots`). */
   attunement: { used: number; limit: number };
 

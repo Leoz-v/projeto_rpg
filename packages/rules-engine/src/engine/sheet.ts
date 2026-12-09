@@ -25,6 +25,7 @@ import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
+import { deriveInventoryLoad, inventoryUnitWeight } from './carrying';
 import { isWeaponProficient } from './proficiency';
 import { deriveVisionProfile } from './vision';
 import {
@@ -925,6 +926,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   };
   const inventoryLines: InventoryLine[] = inventory.items.map((entry) => {
     const r = resolved.get(entry.instanceId);
+    const unitWeight = inventoryUnitWeight(r);
     const item = find(compendium.items, entry.itemId);
     const magicItem = item?.kind === 'magic_item' ? item : undefined;
     const base = r && r.magic && r.item.id !== r.magic.item.id ? ` (${r.item.name})` : '';
@@ -939,6 +941,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       name: r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId),
       kind: r?.item.kind,
       quantity: entry.quantity,
+      ...(unitWeight === undefined ? {} : { unitWeight, totalWeight: unitWeight * entry.quantity }),
       equipped: entry.equipped,
       attuned: entry.attuned,
       requiresAttunement: magicItem?.attunement !== undefined || item?.activation === 'attuned',
@@ -1150,6 +1153,13 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     issues,
     levelUp: build.levelUp,
     inventory: inventoryLines,
+    inventoryLoad: deriveInventoryLoad(
+      inventoryLines, inventory.currency, scores.str, form ? form.creature.size[0] : build.size,
+      // Powerful Build do catálogo atual conta como uma categoria maior. Não
+      // aplica traços da espécie original à capacidade física de outra forma.
+      (form ? 0 : Number(build.features.some((f) => f.source.kind === 'species' && f.feature.id === 'powerful_build'))) +
+        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded,
+    ),
     featureUses: resolveFeatureUses(
       effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
