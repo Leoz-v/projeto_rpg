@@ -150,6 +150,8 @@ export interface ClassSpellcasting {
   cantrips: string[];
   /** Magias de nível 1+ conhecidas (no grimório, para o Mago). */
   spells: string[];
+  /** Lista efetiva do Mago, quando configurada. */
+  preparedSpellIds?: string[] | undefined;
 }
 
 export interface Spellcasting {
@@ -176,6 +178,8 @@ export interface SpellCaster {
   ability: Ability;
   saveDc: number;
   attack: Stat;
+  /** A magia não preparada do grimório só pode ser usada como ritual por esta fonte. */
+  ritualOnly?: true | undefined;
 }
 
 /** Uma magia conjurável: o círculo (0 = truque), as tags e as formas de conjurar. */

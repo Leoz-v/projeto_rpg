@@ -75,7 +75,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (!castable || !spell) throw violation(`${character.name} não conhece essa magia`);
 
   // Quem conjura: o atributo pedido, ou o de maior CD (uma magia pode vir de duas classes).
-  const caster = data.ability !== undefined ? castable.casters.find((c) => c.ability === data.ability) : castable.casters[0];
+  const eligibleCasters = castable.casters.filter(c => data.using === 'ritual' || !c.ritualOnly);
+  const caster = data.ability !== undefined ? eligibleCasters.find((c) => c.ability === data.ability) : eligibleCasters[0];
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
   const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
@@ -125,7 +126,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     notes.push(...meta.notes);
   }
   const partsLevel = castLevel + (meta?.levelBonus ?? 0);
-  const classIds = spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
+  const classIds = spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || (c.spells.includes(spell.id) && (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spell.id) || using === 'ritual'))).map((c) => c.classId);
   const base = ctx.entryBase(playerId);
   // Overchannel (nota 0110): com o espaço gasto (o círculo dele, antes do Twinned).
   const over = data.overchannel ? castOverchannel(ctx, character, sheet, spell, { classIds, ...(typeof using === 'object' ? { slotLevel: castLevel } : {}) }, ops, base.id) : undefined;
@@ -190,6 +191,8 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+  // Após a primeira conjuração, não se troca a preparação restante do descanso.
+  if (character.wizardPreparation?.canChange) castOps.push({ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { ...character.wizardPreparation, revision: character.wizardPreparation.revision + 1, canChange: false } });
   // O Sanctuary de quem conjura acaba (nota 0141).
   const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));

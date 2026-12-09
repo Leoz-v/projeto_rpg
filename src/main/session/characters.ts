@@ -1,4 +1,4 @@
-import { chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
+import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
 import { leaveTravel } from './travel';
@@ -73,6 +73,19 @@ export function updateCharacter(ctx: SessionContext, playerId: string, role: Rol
     }
   }
   return withCharacterExploredOps(ctx, character.id, ops);
+}
+
+/** Seleção explícita do grimório; o Host valida identidade, limite e janela de preparação. */
+export function prepareWizardSpells(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.prepare_wizard'>): PatchOp[] {
+  const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
+  const previous = character.wizardPreparation;
+  const wizard = sheet.spellcasting.classes.find(c => c.classId === 'wizard');
+  if (!wizard) throw violation('O personagem não tem grimório de Mago');
+  if ((previous?.revision ?? 0) !== data.expectedRevision) throw violation('A preparação mudou; atualize a ficha');
+  if (ctx.current.combat !== null) throw violation('Não é possível preparar magias em combate');
+  if (previous && !previous.canChange && role !== 'gm') throw violation('Aguarde o próximo descanso longo para preparar magias');
+  if (!validWizardPreparation(wizard.spells, wizard.preparedSpells, data.spellIds)) throw violation('Escolha magias distintas do grimório até o limite de preparação');
+  return [{ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { spellIds: data.spellIds, revision: (previous?.revision ?? 0) + 1, canChange: false } }];
 }
 
 /** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */

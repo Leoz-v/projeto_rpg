@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -124,6 +124,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       })
       .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
+  z.strictObject({ kind: z.literal('spell.prepare_wizard'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
   z.strictObject({ kind: z.literal('token.journal'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), text: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('journal.create'), data: z.strictObject({ characterId: UuidSchema, entry: JournalDraftSchema }) }),

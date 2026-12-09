@@ -6,6 +6,7 @@ import cleric from '../../../packages/rules-engine/tests/fixtures/human-cleric-5
 import fighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import warlock from '../../../packages/rules-engine/tests/fixtures/goliath-warlock-5.json';
 import sorcerer from '../../../packages/rules-engine/tests/fixtures/human-sorcerer-3.json';
+import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import ranger from '../../../packages/rules-engine/tests/fixtures/gnome-ranger-6.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
@@ -187,5 +188,34 @@ describe('HostSession: Overwhelming Strike (note 0112)', () => {
     t.queue.push(19, 1, 1);
     attack();
     expect(t.last('attack_roll')?.damage?.groups.some((g) => g.source === 'Teste')).toBe(false);
+  });
+});
+
+
+describe('HostSession: Wizard spell preparation', () => {
+  it('validates the prepared list, gates changes and reopens them after a long rest', () => {
+    const t = table(wizard as Fixture);
+    const cls = characterSheet(t.character(), compendium).sheet?.spellcasting.classes.find(c => c.classId === 'wizard');
+    if (!cls) throw new Error('Wizard fixture missing spellcasting');
+    const spellIds = cls.spells.filter(id => id !== 'magic_missile' && id !== 'detect_magic').slice(0, cls.preparedSpells);
+    const prepare = (expectedRevision: number, ids: string[]) => t.session.handle(ANA.playerId, { kind: 'spell.prepare_wizard', data: { characterId: t.id, expectedRevision, spellIds: ids } });
+    expect(applied(prepare(0, ['unknown_spell']))).toBe(false);
+    expect(applied(prepare(0, spellIds))).toBe(true);
+    expect(t.character().wizardPreparation).toEqual({ spellIds, revision: 1, canChange: false });
+    expect(applied(prepare(0, spellIds))).toBe(false);
+    expect(applied(prepare(1, spellIds))).toBe(false);
+    const cast = (spellId: string, using: Extract<Intent, { kind: 'spell.cast' }>['data']['using']) => t.session.handle(ANA.playerId, { kind: 'spell.cast', data: { characterId: t.id, spellId, using } });
+    const spent = t.character().spellSlotsSpent;
+    expect(applied(cast('magic_missile', { slot: { level: 1 } }))).toBe(false);
+    expect(applied(cast('detect_magic', { slot: { level: 1 } }))).toBe(false);
+    expect(t.character().spellSlotsSpent).toEqual(spent);
+    expect(applied(cast('detect_magic', 'ritual'))).toBe(true);
+    expect(t.character().spellSlotsSpent).toEqual(spent);
+    t.rest('short');
+    expect(t.character().wizardPreparation?.canChange).toBe(false);
+    t.rest('long');
+    expect(t.character().wizardPreparation).toEqual({ spellIds, revision: 2, canChange: true });
+    expect(applied(prepare(2, spellIds))).toBe(true);
+    expect(t.valid()).toBe(true);
   });
 });

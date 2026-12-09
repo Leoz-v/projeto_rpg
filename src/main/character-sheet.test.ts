@@ -53,11 +53,12 @@ describe('characterSheet', () => {
   });
 
   it('publishes descriptions of known spells after the choice is resolved', () => {
-    const { sheet, details } = characterSheet(draft({ steps: [{
+    const { sheet, details, spellDetails } = characterSheet(draft({ steps: [{
       kind: 'class_level', classId: 'wizard',
       selections: [{ source: { kind: 'class', id: 'wizard' }, choiceId: 'cantrips', picks: ['fire_bolt', 'light', 'mage_hand'] }],
     }] }), compendium);
     expect(sheet?.spellcasting.classes[0]?.cantrips).toContain('fire_bolt');
+    expect(spellDetails?.fire_bolt).toMatchObject({ level: 0, school: 'evocation', ritual: false });
     expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
   });
 

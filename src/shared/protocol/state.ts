@@ -1512,6 +1512,9 @@ export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNA
   .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
 export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
 
+export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
+export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });
+
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   ownerId: UuidSchema,
@@ -1535,6 +1538,7 @@ export const SessionCharacterSchema = z.strictObject({
   hitDiceSpent: HitDiceSpentSchema,
   /** Espaços de magia gastos; os descansos devolvem (nota 0051). */
   spellSlotsSpent: SpellSlotsSpentSchema,
+  wizardPreparation: WizardPreparationSchema.optional(),
   /** Usos gastos dos recursos da ficha; os descansos devolvem (nota 0052). */
   resourcesSpent: ResourcesSpentSchema,
   /** Dado de inspiração guardado (Bardic Inspiration, nota 0079): um de cada vez. */

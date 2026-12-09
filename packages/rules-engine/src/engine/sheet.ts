@@ -1,3 +1,4 @@
+import { effectiveWizardPreparation } from './wizard-preparation';
 import {
   ABILITIES,
   type Ability,
@@ -82,6 +83,8 @@ export interface SheetInput {
   /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha. */
   form?: SheetForm | undefined;
   movementEncumbrance?: boolean | undefined;
+  /** Ausente preserva o comportamento legado até a primeira preparação explícita. */
+  wizardPreparedSpells?: readonly string[] | undefined;
 }
 
 /** Condições ativas de uma criatura na mesa, como o estado da sessão guarda (Exaustão à parte, 0 a 6). */
@@ -885,6 +888,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       preparedSpells: preparedSpells[classLevel - 1] ?? 0,
       cantrips: chosen.cantrips,
       spells: chosen.spells,
+      ...(classId === 'wizard' && input.wizardPreparedSpells !== undefined ? {
+        preparedSpellIds: effectiveWizardPreparation(chosen.spells, preparedSpells[classLevel - 1] ?? 0, input.wizardPreparedSpells),
+      } : {}),
     });
   }
   const usesCount = (uses: GrantedSpell['uses'], classId: string | undefined): number | undefined => {
@@ -1021,13 +1027,16 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   // --- Magias conjuráveis (nota 0053) -----------------------------------------
 
   const castableMap = new Map<string, CastableSpell>();
-  const addCastable = (spellId: string, slots: boolean, free: CastableSpell['free'], ability: Ability): void => {
+  const addCastable = (spellId: string, slots: boolean, free: CastableSpell['free'], ability: Ability, ritualOnly = false): void => {
     const spell = find(compendium.spells, spellId);
     if (!spell) return;
     const known = castableMap.get(spellId);
     const casters = known?.casters ?? [];
-    if (!casters.some((c) => c.ability === ability)) {
-      casters.push({ ability, saveDc: spellDc(ability).total, attack: spellAttack(ability) });
+    const existing = casters.findIndex((c) => c.ability === ability);
+    if (existing === -1 || (!ritualOnly && casters[existing]?.ritualOnly)) {
+      const caster = { ability, saveDc: spellDc(ability).total, attack: spellAttack(ability), ...(ritualOnly ? { ritualOnly: true as const } : {}) };
+      if (existing === -1) casters.push(caster);
+      else casters[existing] = caster;
       casters.sort((a, b) => b.saveDc - a.saveDc || b.attack.total - a.attack.total);
     }
     castableMap.set(spellId, {
@@ -1042,7 +1051,10 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   };
   for (const c of casterClasses) {
     for (const id of c.cantrips) addCastable(id, false, 'cantrip', c.ability);
-    for (const id of c.spells) addCastable(id, true, undefined, c.ability);
+    for (const id of c.spells) {
+      if (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(id)) addCastable(id, true, undefined, c.ability);
+      else if (find(compendium.spells, id)?.ritual) addCastable(id, false, undefined, c.ability, true);
+    }
   }
   for (const g of granted) {
     const spellLevel = find(compendium.spells, g.spellId)?.level ?? 0;

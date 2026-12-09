@@ -33,6 +33,7 @@ import { HitDiceControl } from './Rest';
 import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
+import { WizardPreparationControl } from './WizardPreparationControl';
 import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
@@ -242,7 +243,9 @@ export function TidyCharacterSheetHost({
       spellSlotsControl: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
+        const wizard = sheet.spellcasting.classes.find(c => c.classId === 'wizard');
         return (
+          <>
           <SpellSlotsControl
             character={character}
             spellcasting={sheet.spellcasting}
@@ -250,6 +253,8 @@ export function TidyCharacterSheetHost({
             conversion={sheet.slotConversion}
             resources={sheet.resources}
           />
+          {ctx.canEdit && wizard && <WizardPreparationControl character={character} wizard={wizard} names={ctx.sheetView.names} isGm={ctx.isGm} inCombat={view.state.combat !== null} />}
+          </>
         );
       },
 

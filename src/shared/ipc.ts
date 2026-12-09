@@ -189,12 +189,23 @@ export interface InventoryItemDetail {
   variantId?: string;
 }
 
+export interface SpellPresentation {
+  level: number;
+  ritual: boolean;
+  concentration: boolean;
+  components: string;
+  school: string;
+  castingTime: string;
+  range: string;
+}
+
 export interface CharacterSheetView {
   sheet: DerivedSheet | null;
   names: Record<string, string>;
   /** Texto de apoio dos candidatos de talento, magia e subclasse nas escolhas pendentes, por id. */
   details: Record<string, string>;
   inventoryDetails?: Record<string, InventoryItemDetail>;
+  spellDetails?: Record<string, SpellPresentation>;
 }
 
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */

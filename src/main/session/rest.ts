@@ -55,6 +55,9 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
     }
     // Recursos da ficha: o longo devolve todos; o curto, conforme a recarga de cada um (nota 0052).
     const sheet = ctx.deps.characterSheet(character);
+    if (rest.kind === 'long' && character.wizardPreparation && sheet?.spellcasting.classes.some(c => c.classId === 'wizard')) {
+      result.ops.push({ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { ...character.wizardPreparation, revision: character.wizardPreparation.revision + 1, canChange: true } });
+    }
     const resources = sheet?.resources ?? [];
     // A contagem do Overchannel (nota 0110) só volta no descanso longo.
     const counters = sheet?.overchannel ? [{ id: OVERCHANNEL_COUNTER, recharge: 'long_rest' as const }] : [];

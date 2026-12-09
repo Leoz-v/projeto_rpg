@@ -187,3 +187,5 @@ export { type ConditionOrigin, conditionWard, damagePenaltyAmount, retaliationAp
 export * from './containers';
 
 export { bastionSpecialSlots } from './bastions';
+
+export { validWizardPreparation, effectiveWizardPreparation } from './wizard-preparation';
