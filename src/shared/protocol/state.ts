@@ -1377,7 +1377,7 @@ export const CreatureFormSchema = z.strictObject({
 });
 export type CreatureForm = z.infer<typeof CreatureFormSchema>;
 
-export const NpcInventorySchema = z.strictObject({ revision: z.int().positive(), inventory: InventorySchema, defensiveItemIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), weaponProficientIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional() });
+export const NpcInventorySchema = z.strictObject({ revision: z.int().positive(), inventory: InventorySchema, defensiveItemIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), weaponProficientIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), armorLoadout: z.strictObject({ armorId: InstanceIdSchema.nullable(), shieldId: InstanceIdSchema.nullable() }).optional() });
 
 export const TokenSchema = z.strictObject({
   id: UuidSchema,

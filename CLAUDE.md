@@ -111,6 +111,7 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 - [0175 ataques de armas de NPC](docs/decisions/0175-ataques-armas-npc.md)
 - [0176 ataques à distância de NPC](docs/decisions/0176-ataques-distancia-npc.md)
 - [0177 armas mágicas de NPC](docs/decisions/0177-armas-magicas-npc.md)
+- [0178 armaduras de NPC](docs/decisions/0178-armaduras-npc.md)
 
 ## Estrutura do Repositório
 

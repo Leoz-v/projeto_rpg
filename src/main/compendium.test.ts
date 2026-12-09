@@ -123,3 +123,11 @@ it('publishes magical NPC weapon capabilities for the selected base and variant'
   expect(searchItems(compendium, 'id:frost_brand')[0]?.npcCapabilities?.find(c => c.baseItemId === 'scimitar')?.weapon).toMatchObject({ requiresAttunement: true, manual: true });
   expect(searchItems(compendium, 'id:energy_bow')[0]?.npcCapabilities).toBeUndefined();
 });
+
+
+it('publishes NPC armor formulas and shield enhancement without treating them as additive accessories', () => {
+  const compendium = loadSrdCompendium();
+  expect(searchItems(compendium, 'id:chain_shirt')[0]?.npcCapabilities?.[0]?.armor).toMatchObject({ category: 'medium', base: 13, dexterity: true, dexCap: 2 });
+  expect(searchItems(compendium, 'id:shield_plus')[0]?.npcCapabilities?.find(c => c.variantId === 'plus_3' && c.baseItemId === 'shield')?.armor).toMatchObject({ category: 'shield', bonus: 5 });
+  expect(searchItems(compendium, 'id:adamantine_armor')[0]?.npcCapabilities).toBeUndefined();
+});

@@ -1,4 +1,4 @@
-import { conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
+import { npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -26,11 +26,13 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
   const { defenses, reminders } = creatureDefenses(creature);
   const accessories = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
     ? npcInventoryDefenses(token.npcInventory.inventory, token.npcInventory.defensiveItemIds ?? [], item) : [];
-  const effects = [...token.spellEffects, ...accessories];
+  const replacement = token.npcInventory?.armorLoadout && token.characterId === null && token.summon === null && !token.form && !token.shift
+    ? npcArmorDefense(creature, token.npcInventory.inventory, token.npcInventory.armorLoadout, item) : undefined;
+  const effects = [...token.spellEffects, ...accessories, ...(replacement?.effects ?? [])];
   return {
     creature,
-    ac: creatureAc(creature.ac, effects),
+    ac: creatureAc(replacement?.ac ?? creature.ac, effects),
     defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
-    reminders: [...reminders, ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name)],
+    reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name)],
   };
 }

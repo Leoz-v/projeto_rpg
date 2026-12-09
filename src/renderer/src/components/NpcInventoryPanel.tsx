@@ -59,7 +59,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; proficient: boolean; targets: Token[]; busy: boolean; run: Run }) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, loadout, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; targets: Token[]; busy: boolean; run: Run }) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -91,6 +91,16 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
       {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {capability?.armor && <>
+        <p className="hint">{capability.armor.category === 'shield' ? 'Escudo: +' + capability.armor.bonus + ' CA' : 'Armadura: ' + capability.armor.base + (capability.armor.dexterity ? ' + DES' + (capability.armor.dexCap !== undefined ? ' (máx. ' + capability.armor.dexCap + ')' : '') : '') + (capability.armor.bonus ? ' + ' + capability.armor.bonus : '')}.</p>
+        {capability.armor.strength !== undefined && <p className="hint">Força mínima {capability.armor.strength} para evitar penalidade de deslocamento.</p>}
+        {capability.armor.stealth && <p className="hint">Desvantagem em Furtividade (mestre).</p>}
+        {isGm && editable && <button type="button" disabled={busy || !entry.equipped || entry.quantity !== 1 || (capability.armor.requiresAttunement && !entry.attuned)} onClick={() => {
+          const slot = capability.armor?.category === 'shield' ? 'shieldId' : 'armorId';
+          if (!loadout && !window.confirm('Substituir toda a CA do bloco por 10 + DES e o equipamento selecionado? Confirme que o NPC pode usar esta armadura/escudo.')) return;
+          void run({ kind: 'armor.select', loadout: { ...(loadout ?? { armorId: null, shieldId: null }), [slot]: loadout?.[slot] === entry.instanceId ? null : entry.instanceId } });
+        }}>{loadout?.armorId === entry.instanceId || loadout?.shieldId === entry.instanceId ? 'Retirar da CA efetiva' : 'Usar na CA efetiva'}</button>}
+      </>}
       {capability?.weapon && <>
         <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && 'Corpo a corpo: ' + capability.weapon.reach + ' ft · '}{capability.weapon.range && 'Distância: ' + capability.weapon.range.normal + '/' + capability.weapon.range.long + ' ft · '}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
@@ -248,6 +258,8 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   const [sort, setSort] = useState<'name' | 'quantity'>('name');
   const pending = useRef(false);
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
+  const armorEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.armorId);
+  const shieldEntry = inventory.items.find(entry => entry.instanceId === token.npcInventory?.armorLoadout?.shieldId);
   const rows = inventory.items.filter(entry => label(entry).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
@@ -264,12 +276,23 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   return <section className="stack">
     <h3>Inventário da instância</h3>
     <p className="hint">Itens persistentes deste NPC, separados do equipamento do bloco. O mestre pode autorizar acessórios defensivos adicionais; a CA e as defesas efetivas são usadas pelo Host em combate. O bloco publicado e seus ataques não são alterados. Equipamento do bloco não é convertido automaticamente.</p>
+    <section className="stack">
+      <h4>Armadura e escudo</h4>
+      {token.npcInventory?.armorLoadout ? <>
+        <p>CA calculada pelo equipamento: {armorEntry ? label(armorEntry) : 'Sem armadura'} {shieldEntry ? '+ ' + label(shieldEntry) : '· sem escudo'}.</p>
+        <p className="hint">A CA publicada não se soma. Treinamento, deslocamento e mãos livres são adjudicados pelo mestre.</p>
+        {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => void run({ kind: 'armor.select', loadout: null })}>Restaurar CA do bloco</button>}
+      </> : <>
+        <p>Usando CA do bloco original.</p>
+        {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Substituir a CA do bloco por 10 + DES, sem armadura nem escudo?')) void run({ kind: 'armor.select', loadout: { armorId: null, shieldId: null } }); }}>Usar CA sem armadura</button>}
+      </>}
+    </section>
     {!editable && <p className="hint">Organize fora de combate e transformação.</p>}
     {error && <p role="alert" className="error">{error}</p>}
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} targets={targets} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} targets={targets} busy={busy} run={run} />)}</ul>
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />

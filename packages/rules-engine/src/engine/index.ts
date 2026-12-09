@@ -193,3 +193,5 @@ export { validWizardPreparation, effectiveWizardPreparation } from './wizard-pre
 export { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, npcInventoryDefenses } from './npc-items';
 
 export { npcWeaponSupported, npcWeaponDefinition, npcWeaponAttack, type NpcWeaponAttack, type NpcWeaponDefinition } from './npc-weapons';
+
+export { npcArmorDefinition, npcArmorActive, npcArmorDefense, type NpcArmorLoadout, type NpcArmorDefinition } from './npc-armor';

@@ -2910,3 +2910,46 @@ describe('HostSession: NPC magic weapon attacks', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+
+describe('HostSession: NPC armor loadout', () => {
+  it('requires GM selection, replaces rather than stacks AC, and clears inactive slots', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const id = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[id];
+      if (!t) throw new Error('Missing token');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) => session.handle(who, { kind: 'npc.inventory', data: { tokenId: id, expectedRevision: revision, action } });
+    const original = session.blockOf(token())?.ac;
+    const dex = session.blockOf(token())?.abilities.dex ?? 10;
+    const unarmored = 10 + Math.floor((dex - 10) / 2);
+    const add = (itemId: string, extra: { baseItemId?: string; variantId?: string } = {}) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1, ...extra }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return instanceId;
+    };
+    const armorId = add('armor_plus', { baseItemId: 'plate_armor', variantId: 'plus_2' });
+    const shieldId = add('shield_plus', { variantId: 'plus_1' });
+    const select = { kind: 'armor.select' as const, loadout: { armorId, shieldId } };
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    expect(rejection(run(select, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run({ ...select, loadout: { armorId: shieldId, shieldId: armorId } }))).toBe(false);
+    expect(applied(run(select))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(23);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    expect(applied(run({ kind: 'update', instanceId: armorId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(token().npcInventory?.armorLoadout).toEqual({ armorId: null, shieldId });
+    expect(session.creatureOf(token())?.ac).toBe(unarmored + 3);
+    expect(applied(run({ kind: 'remove', instanceId: shieldId }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(unarmored);
+    expect(applied(run({ kind: 'armor.select', loadout: null }))).toBe(true);
+    expect(token().npcInventory?.armorLoadout).toBeUndefined();
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

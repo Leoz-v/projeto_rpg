@@ -1,4 +1,4 @@
-import { npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -13,7 +13,10 @@ const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp
 function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? [], proficientIds = previous?.weaponProficientIds ?? []): NonNullable<Token['npcInventory']> {
   const defensiveItemIds = ids.filter(id => inventory.items.some(entry => entry.instanceId === id));
   const weaponProficientIds = proficientIds.filter(id => inventory.items.some(entry => entry.instanceId === id));
-  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}) };
+  const selected = previous?.armorLoadout;
+  const active = (id: string | null) => inventory.items.some(entry => entry.instanceId === id && entry.equipped && entry.quantity === 1 && !entry.pact) ? id : null;
+  const armorLoadout = selected ? { armorId: active(selected.armorId), shieldId: active(selected.shieldId) } : undefined;
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}) };
 }
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
@@ -82,6 +85,24 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: ['Item consumido; restante: ' + left] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
   }
   if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
+  if (action.kind === 'armor.select') {
+    ctx.requireGm(role);
+    const validate = (id: string | null, shield: boolean) => {
+      if (id === null) return;
+      const entry = inventory.items.find(e => e.instanceId === id);
+      const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+      const definition = entry && item ? npcArmorDefinition(entry, item, key => ctx.deps.item(key)) : undefined;
+      if (!entry || !definition || !npcArmorActive(entry, definition) || (definition.category === 'shield') !== shield || ctx.deps.itemProblems(entry).length) throw violation('Armadura ou escudo inválido, não equipado ou sem sintonização');
+    };
+    if (action.loadout) {
+      validate(action.loadout.armorId, false);
+      validate(action.loadout.shieldId, true);
+    }
+    const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
+    delete value.armorLoadout;
+    if (action.loadout) value.armorLoadout = action.loadout;
+    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+  }
   if (action.kind === 'weapon.proficiency') {
     ctx.requireGm(role);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
@@ -162,6 +183,18 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       if (action.attuned && (definition.kind !== 'magic_item' || !definition.attunement || action.quantity !== 1)) throw violation('Este item não pode ser sintonizado');
       if (action.attuned && inventory.items.filter(item => item.instanceId !== entry.instanceId && item.attuned).length >= MAX_ATTUNED_ITEMS) throw violation('Limite de sintonização atingido');
       entry.quantity = action.quantity; entry.equipped = action.equipped; entry.attuned = action.attuned;
+      // Ao perder sintonização, descartar a seleção em vez de reativar implicitamente depois.
+      if (current?.armorLoadout && (current.armorLoadout.armorId === entry.instanceId || current.armorLoadout.shieldId === entry.instanceId)) {
+        const armor = npcArmorDefinition(entry, definition, id => ctx.deps.item(id));
+        if (!armor || !npcArmorActive(entry, armor)) {
+          const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
+          if (value.armorLoadout) {
+            if (value.armorLoadout.armorId === entry.instanceId) value.armorLoadout.armorId = null;
+            if (value.armorLoadout.shieldId === entry.instanceId) value.armorLoadout.shieldId = null;
+          }
+          return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+        }
+      }
       break;
     }
     case 'currency': inventory.currency = { ...action.currency }; break;

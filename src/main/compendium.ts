@@ -1,4 +1,4 @@
-import { npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -42,10 +42,18 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         const variantRef = variantId === undefined ? {} : { variantId };
         const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
         if (healing || defense) capabilities.push({ ...variantRef, healing, defense });
-        const bases = item.kind === 'magic_item' && item.base?.kind === 'weapon' ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
+        const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
         for (const baseItemId of bases) {
           const baseRef = baseItemId === undefined ? {} : { baseItemId };
-          const definition = npcWeaponDefinition({ itemId: item.id, ...variantRef, ...baseRef }, item, id => compendium.items.find(candidate => candidate.id === id));
+          const ref = { itemId: item.id, ...variantRef, ...baseRef };
+          const lookup = (id: string) => compendium.items.find(candidate => candidate.id === id);
+          const armor = npcArmorDefinition(ref, item, lookup);
+          if (armor) capabilities.push({ ...variantRef, ...baseRef, armor: {
+            category: armor.category, base: armor.base, dexterity: armor.dexterity, bonus: armor.bonus, stealth: armor.stealth, requiresAttunement: armor.attunement,
+            ...(armor.dexCap !== undefined ? { dexCap: armor.dexCap } : {}),
+            ...(armor.strength !== undefined ? { strength: armor.strength } : {}),
+          } });
+          const definition = npcWeaponDefinition(ref, item, lookup);
           if (!definition) continue;
           const weapon = definition.weapon;
           capabilities.push({ ...variantRef, ...baseRef, healing: false, defense: false, weapon: {
