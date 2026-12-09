@@ -10,6 +10,7 @@ import {
   MAX_PROP_LIGHT_OVERRIDES,
   type PatchOp,
   type PropLightOverrides,
+  type MapPropLightSettings,
   sameSpellLink,
   type SpellLink,
   type Role,
@@ -212,6 +213,37 @@ export function setMapPropLight(ctx: SessionContext, playerId: string, role: Rol
   }
   next[data.propLightId] = data.state;
   return [{ op: 'replace', path: toPointer('maps', map.id, 'propLightOverrides'), value: next }];
+}
+
+/** Ajusta uma fonte embutida sem alterar o documento 3D imutável. */
+export function updateMapPropLight(ctx: SessionContext, role: Role, data: IntentData<'map_prop_light.update'>): PatchOp[] {
+  if (role !== 'gm') throw notAllowed('Só o mestre pode editar a fonte de luz do mapa');
+  const map = ctx.map(data.mapId);
+  const bytes = map.scene3d && ctx.deps.readAsset?.(map.scene3d);
+  if (!bytes) throw violation('Documento do mapa 3D não encontrado');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    throw violation('Documento do mapa 3D inválido');
+  }
+  const prop = extractPropLightsFrom3dMapDocument(parsed).find((p) => p.id === data.propLightId);
+  if (!prop) throw violation('Fonte de luz do mapa não encontrada');
+  const existing = map.propLightSettings ?? {};
+  if (!Object.hasOwn(existing, prop.id) && Object.keys(existing).length >= MAX_PROP_LIGHT_OVERRIDES) {
+    throw violation(`Limite de ${MAX_PROP_LIGHT_OVERRIDES} ajustes de luz por mapa atingido`);
+  }
+  const previous = existing[prop.id];
+  const next = { ...previous, ...data.settings };
+  if (data.settings.brightFeet !== undefined || data.settings.dimFeet !== undefined) {
+    next.brightFeet = data.settings.brightFeet ?? previous?.brightFeet ?? prop.brightFeet;
+    next.dimFeet = data.settings.dimFeet ?? previous?.dimFeet ?? prop.dimFeet;
+  }
+  const propLightSettings: MapPropLightSettings = { ...existing, [prop.id]: next };
+  return [
+    { op: map.propLightSettings === undefined ? 'add' : 'replace', path: toPointer('maps', map.id, 'propLightSettings'), value: propLightSettings },
+    ...recordExploredOps(ctx, { ...map, propLightSettings }, Object.values(ctx.current.tokens)),
+  ];
 }
 
 /** Remove luzes presas a um token removido do mapa. */

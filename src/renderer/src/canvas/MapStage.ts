@@ -1942,8 +1942,9 @@ export class MapStage {
         if (!nearControlled) continue;
       }
       const active = override === undefined;
-      const parsedPropColor = /^#[0-9a-fA-F]{6}$/.test(prop.color)
-        ? parseInt(prop.color.slice(1), 16)
+      const propColor = map.propLightSettings?.[prop.id]?.color ?? prop.color;
+      const parsedPropColor = /^#[0-9a-fA-F]{6}$/.test(propColor)
+        ? parseInt(propColor.slice(1), 16)
         : 0xff9442;
       const badge = this.createLightBadge(
         prop.x * WORLD_UNITS_PER_CELL,

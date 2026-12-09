@@ -462,7 +462,7 @@ export class TokenRenderer3d {
       if (prop.layer !== 'surface') continue;
       const state = map.propLightOverrides[prop.id];
       add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x, prop.y, prop.elevationFeet,
-        state === undefined, state === 'removed' ? '×' : '🔥', prop.color);
+        state === undefined, state === 'removed' ? '×' : '🔥', map.propLightSettings?.[prop.id]?.color ?? prop.color);
     }
   }
 

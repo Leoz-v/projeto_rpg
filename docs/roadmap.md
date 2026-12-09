@@ -4,7 +4,7 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
 
 ## Fases
 
-- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D (nota 0150), com edição das luzes dinâmicas e controle de tochas embutidas, sem alterar o protocolo.
+- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D (nota 0150), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
 
 1. **✅ Fase 1 — Fundação, Dados & Ficha Derivada:**
    - ✅ Criar `docs/network-protocol.md`, `docs/effects-spec.md` e `docs/decisions/0001-electron-em-vez-de-tauri.md`.

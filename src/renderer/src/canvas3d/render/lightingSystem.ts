@@ -12,7 +12,7 @@
 
 import type { Container3D } from '@pixi/3d';
 import { FlatMaterial, Mesh3D, PointLight, SphereGeometry } from '@pixi/3d';
-import { standaloneLightId, type MapLayer, type PropLightOverrides, type ResolvedLightSource } from '../../../../shared/protocol';
+import { standaloneLightId, type MapLayer, type MapPropLightSettings, type PropLightOverrides, type ResolvedLightSource } from '../../../../shared/protocol';
 import type { SerializedPointLight } from '../map/mapDocument';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
@@ -625,6 +625,7 @@ export class LightingManager {
       readonly layer?: MapLayer;
       readonly runtimeLights?: readonly ResolvedLightSource[];
       readonly propLightOverrides?: PropLightOverrides;
+      readonly propLightSettings?: MapPropLightSettings | undefined;
       readonly showDarknessSpheres?: boolean;
     },
   ): void {
@@ -712,17 +713,19 @@ export class LightingManager {
     for (let lightIndex = 0; lightIndex < this.customLights.length; lightIndex++) {
       const cl = this.customLights[lightIndex]!;
       if (cl.layer !== targetLayer) continue;
-      const overrideState = options?.propLightOverrides?.[standaloneLightId(lightIndex, cl.id)];
+      const id = standaloneLightId(lightIndex, cl.id);
+      const overrideState = options?.propLightOverrides?.[id];
+      const settings = options?.propLightSettings?.[id];
       if (overrideState === 'off' || overrideState === 'removed') continue;
 
       const groundY = grid.sampleHeightAtTileCoord(cl.tileX, cl.tileZ) * METERS_PER_HEIGHT_UNIT + layerOffsetY;
       const wx = cl.tileX * TILE_SIZE_METERS;
       const wz = cl.tileZ * TILE_SIZE_METERS;
       const wy = groundY + cl.elevationFeet * METERS_PER_FOOT;
-      const colorHex = hexStringToNumber(cl.color, 0xff9442);
+      const colorHex = hexStringToNumber(settings?.color ?? cl.color, 0xff9442);
 
       if (this.managedLights.length < MAX_ACTIVE_POINT_LIGHTS) {
-        const rangeMeters = Math.max(1.5, (cl.brightFeet + cl.dimFeet) * METERS_PER_FOOT);
+        const rangeMeters = Math.max(1.5, ((settings?.brightFeet ?? cl.brightFeet) + (settings?.dimFeet ?? cl.dimFeet)) * METERS_PER_FOOT);
         const light = new PointLight({
           color: colorHex,
           intensity: cl.intensity,
@@ -737,7 +740,7 @@ export class LightingManager {
           light,
           baseIntensity: cl.intensity,
           baseRange: rangeMeters,
-          flickerAmount: cl.flicker ? 0.14 : 0,
+          flickerAmount: (settings?.flicker ?? cl.flicker) ? 0.14 : 0,
           phase: stablePhase(cl.id, 'custom'),
           sourceKind: 'custom',
         });
@@ -805,10 +808,15 @@ export class LightingManager {
       const wz = p.tileZ * TILE_SIZE_METERS + Math.cos(yaw) * fwd;
       const wy = groundY + extraY + profile.heightMeters * Math.max(0.5, p.scaleY);
 
+      const settings = p.propLightId ? options?.propLightSettings?.[p.propLightId] : undefined;
+      const color = settings?.color ?? p.lightColor;
+      const range = settings?.brightFeet !== undefined && settings.dimFeet !== undefined
+        ? Math.max(1.5, (settings.brightFeet + settings.dimFeet) * METERS_PER_FOOT)
+        : profile.rangeMeters * Math.max(0.7, avgScale);
       const light = new PointLight({
-        color: p.lightColor ? hexStringToNumber(p.lightColor, profile.color) : profile.color,
+        color: color ? hexStringToNumber(color, profile.color) : profile.color,
         intensity: profile.baseIntensity * avgScale,
-        range: profile.rangeMeters * Math.max(0.7, avgScale),
+        range,
         radius: profile.radiusMeters,
         label: `light_${p.id}`,
       });
@@ -818,8 +826,8 @@ export class LightingManager {
       this.managedLights.push({
         light,
         baseIntensity: profile.baseIntensity * avgScale,
-        baseRange: profile.rangeMeters * Math.max(0.7, avgScale),
-        flickerAmount: profile.flickerAmount,
+        baseRange: range,
+        flickerAmount: settings?.flicker === undefined ? profile.flickerAmount : settings.flicker ? Math.max(0.14, profile.flickerAmount) : 0,
         phase: stablePhase(p.id, profile.kind),
         sourceKind: 'prop',
       });

@@ -442,9 +442,15 @@ export function LightingHudControls({
           <ul className="lighting-list">
             {visiblePropLights.map((p) => {
               const st = map.propLightOverrides[p.id] ?? 'on';
+              const color = map.propLightSettings?.[p.id]?.color ?? p.color;
               return (
                 <li key={p.id} className="lighting-item">
                   <span>
+                    {isGm && (
+                      <input type="color" aria-label={`Cor de ${p.name}`} title="Editar cor da luz" value={color}
+                        onChange={(e) => void sendIntent({ kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: p.id, settings: { color: e.target.value } } }).then(onError)}
+                        style={{ width: '22px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
+                    )}
                     {p.name} <small className="hint">({Math.round(p.x)}, {Math.round(p.y)})</small>
                   </span>
                   <span className="lighting-item-actions">

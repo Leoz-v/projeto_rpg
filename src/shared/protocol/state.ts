@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
-import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, PropLightOverridesSchema } from '../lighting';
+import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
@@ -1269,6 +1269,7 @@ export const MapSchema = z.strictObject({
   lights: z.array(MapLightSourceSchema).max(MAX_MAP_LIGHTS).default([]),
   /** Overrides em tempo de execução de tochas/braseiros já existentes no mapa 3D (nota 0081). */
   propLightOverrides: PropLightOverridesSchema.default({}),
+  propLightSettings: MapPropLightSettingsSchema.optional(),
   /** Armadilhas escondidas (nota 0128); para os jogadores, sempre vazia. */
   traps: z.array(MapTrapSchema).max(100).default([]),
 });

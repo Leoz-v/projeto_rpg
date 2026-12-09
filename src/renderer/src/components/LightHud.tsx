@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ExtractedPropLight, GameMap, Point } from '../../../shared/protocol';
+import type { ExtractedPropLight, GameMap, Point, PropLightSettings } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { LightColorSwatches } from './LightColorSwatches';
 import type { LightHudTarget } from './lighting-hud-helpers';
@@ -25,6 +25,22 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
   if (target.mapId !== map.id || (!light && !prop)) return null;
 
   const name = light?.name ?? prop?.name ?? 'Luz';
+  const propSettings = prop ? map.propLightSettings?.[prop.id] : undefined;
+  const editable = light ?? (prop ? {
+    kind: 'light' as const,
+    color: propSettings?.color ?? prop.color,
+    brightFeet: propSettings?.brightFeet ?? prop.brightFeet,
+    dimFeet: propSettings?.dimFeet ?? prop.dimFeet,
+    flicker: propSettings?.flicker ?? prop.flicker,
+    darknessFeet: 0,
+  } : undefined);
+  const update = (settings: PropLightSettings): void => {
+    if (light) {
+      void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, ...settings } });
+    } else if (prop) {
+      void run({ kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: prop.id, settings } });
+    }
+  };
   const propState = map.propLightOverrides[target.id] ?? 'on';
   const enabled = light ? light.enabled : propState === 'on';
   const run = async (request: Parameters<typeof sendIntent>[0]): Promise<void> => {
@@ -37,8 +53,11 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
   };
   // Igual ao seletor de cor da lista global: a fonte existente é atualizada no Host.
   const changeColor = (color: string): void => {
-    if (!light || light.kind !== 'light' || light.color.toLowerCase() === color.toLowerCase()) return;
-    void sendIntent({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, color } })
+    if (!editable || editable.kind !== 'light' || editable.color.toLowerCase() === color.toLowerCase()) return;
+    const intent: Parameters<typeof sendIntent>[0] = light
+      ? { kind: 'light.update', data: { mapId: map.id, lightId: light.id, color } }
+      : { kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: target.id, settings: { color } } };
+    void sendIntent(intent)
       .then(setError)
       .catch(() => { setError('Não foi possível alterar a cor da luz'); });
   };
@@ -73,44 +92,48 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
         </button>
         <span className="hint">{enabled ? 'Acesa' : prop && propState === 'removed' ? 'Removida' : 'Apagada'}</span>
       </div>
-      {light && (
+      {editable && (
         <div className="token-hud-section">
-          {light.kind === 'light' && (
+          {editable.kind === 'light' && (
             <>
               <label className="token-hud-stepper">
                 Cor
                 <input
                   type="color"
-                  aria-label={`Cor de ${light.name}`}
+                  aria-label={`Cor de ${name}`}
                   title="Editar cor da luz"
-                  value={light.color}
+                  value={editable.color}
                   disabled={busy}
                   onChange={(e) => { changeColor(e.target.value); }}
                 />
               </label>
-              <LightColorSwatches color={light.color} onChange={changeColor} disabled={busy} />
+              <LightColorSwatches color={editable.color} onChange={changeColor} disabled={busy} />
               <label className="check">
-                <input type="checkbox" checked={light.flicker} disabled={busy} onChange={(e) => {
-                  void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, flicker: e.target.checked } });
+                <input type="checkbox" checked={editable.flicker} disabled={busy} onChange={(e) => {
+                  update({ flicker: e.target.checked });
                 }} />
                 Chama
               </label>
             </>
           )}
-          {(light.kind === 'light' ? [
+          {(editable.kind === 'light' ? [
             { field: 'brightFeet' as const, label: 'Luz clara (ft)' },
             { field: 'dimFeet' as const, label: 'Penumbra (ft)' },
           ] : [{ field: 'darknessFeet' as const, label: 'Escuridão (ft)' }]).map(({ field, label }) => (
             <label className="token-hud-stepper" key={field}>
               {label}
               <input type="number" min={0} max={300} step={1} disabled={busy}
-                key={light[field]} defaultValue={light[field]}
+                key={editable[field]} defaultValue={editable[field]}
                 onBlur={(e) => {
                   const value = e.currentTarget.valueAsNumber;
                   if (!Number.isInteger(value) || value < 0 || value > 300) {
-                    e.currentTarget.value = String(light[field]);
-                  } else if (value !== light[field]) {
-                    void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, [field]: value } });
+                    e.currentTarget.value = String(editable[field]);
+                  } else if (value !== editable[field]) {
+                    if (field === 'darknessFeet') {
+                      if (light) void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, darknessFeet: value } });
+                    } else {
+                      update({ [field]: value });
+                    }
                   }
                 }}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
@@ -119,7 +142,7 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
           ))}
         </div>
       )}
-      {prop && <p className="hint">{prop.brightFeet}/{prop.dimFeet} ft · Luz do mapa</p>}
+      {prop && <p className="hint">Luz do mapa · Ajustes da sessão</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {(light || propState !== 'removed') && (
         <div className="token-hud-footer">

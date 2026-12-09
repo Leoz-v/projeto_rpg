@@ -124,7 +124,7 @@ function runtimeLightsSignature(map: GameMap, tokens: readonly Token[]): string 
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`)
     .join(',');
-  return `${lightsPart}|${ovPart}`;
+  return `${lightsPart}|${ovPart}|${JSON.stringify(map.propLightSettings ?? {})}`;
 }
 
 function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
@@ -590,6 +590,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             layer: 'surface',
             runtimeLights: resolveActiveLightSources(nextMap, tokens, []),
             propLightOverrides: nextMap.propLightOverrides,
+            propLightSettings: nextMap.propLightSettings,
             showDarknessSpheres: true,
           });
         }
