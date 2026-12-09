@@ -59,7 +59,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; busy: boolean; run: Run }) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; proficient: boolean; targets: Token[]; busy: boolean; run: Run }) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -78,13 +78,30 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, busy, run }: {
     return () => { alive = false; };
   }, [expanded, entry.itemId]);
   const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId);
+  const [targetId, setTargetId] = useState('');
+  const [twoHanded, setTwoHanded] = useState(false);
+  const [mode, setMode] = useState('normal');
   return <li className="stack">
     <strong>{name} × {entry.quantity}</strong>
     <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
     {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de cura ou defesa adicional suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {capability?.weapon && <>
+        <p className="hint">Ataque adicional à ficha · alcance {capability.weapon.reach} ft · {proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
+        {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
+        {canUse && entry.equipped && entry.quantity === 1 && <form className="stack" onSubmit={event => {
+          event.preventDefault();
+          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, twoHanded: capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
+        }}>
+          <label>Alvo<select value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Selecionar…</option>{targets.map(target => <option key={target.id} value={target.id}>{target.name} · {target.id.slice(0, 8)}</option>)}</select></label>
+          <label>Rolagem<select value={mode} onChange={event => setMode(event.target.value)}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
+          {capability.weapon.versatile && <label className="check"><input type="checkbox" checked={twoHanded} onChange={event => setTwoHanded(event.target.checked)} />Dano com duas mãos</label>}
+          <button type="submit" disabled={busy || !targets.some(target => target.id === targetId)}>Atacar com arma</button>
+          <p className="hint">O Host confere alcance. O mestre controla mãos livres e economia de ações; não aplica maestria.</p>
+        </form>}
+      </>}
       {capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
       {isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
         if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
@@ -223,8 +240,9 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
   const rows = inventory.items.filter(entry => label(entry).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
+  const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
   const run: Run = async action => {
-    if ((action.kind === 'use.heal' ? !canUse : !editable) || pending.current) return false;
+    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' ? !canUse : !editable) || pending.current) return false;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });
@@ -241,7 +259,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} targets={targets} busy={busy} run={run} />)}</ul>
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />

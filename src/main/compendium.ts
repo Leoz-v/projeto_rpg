@@ -1,4 +1,4 @@
-import { CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcWeaponSupported, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -39,7 +39,8 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const npcCapabilities = variants.flatMap(variantId => {
         const healing = npcHealingUse(item, variantId) !== undefined;
         const defense = npcAccessoryDefenses(item, variantId).length > 0;
-        return healing || defense ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense }] : [];
+        const weapon = npcWeaponSupported(item) ? { versatile: !!item.versatileDice, reach: item.properties.includes('reach') ? 10 : 5 } : undefined;
+        return healing || defense || weapon ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense, ...(weapon ? { weapon } : {}) }] : [];
       });
       const npc = npcCapabilities.length ? { npcCapabilities } : {};
       if (item.kind !== 'magic_item') {

@@ -2777,3 +2777,48 @@ describe('HostSession: NPC consumables and defensive accessories', () => {
     expect(resistsAcid()).toBe(false);
   });
 });
+
+
+describe('HostSession: NPC equipped weapon attacks', () => {
+  it('validates ownership, proficiency, reach, equipped state and revisions before rolling', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Attacker', 100], ['Near', 200], ['Far', 700]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Attacker' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const find = (name: string) => {
+      const token = Object.values(session.state.tokens).find(t => t.name === name);
+      if (!token) throw new Error('Missing token ' + name);
+      return token;
+    };
+    const tokenId = find('Attacker').id;
+    const targetTokenId = find('Near').id;
+    const run = (who: string, expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'scimitar', quantity: 1 }))).toBe(true);
+    const instanceId = find('Attacker').npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const attack = { kind: 'weapon.attack' as const, instanceId, targetTokenId, twoHanded: false, visibility: 'public' as const };
+    expect(applied(run(ANA.playerId, 1, attack))).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    const proficiency = { kind: 'weapon.proficiency' as const, instanceId, proficient: true };
+    expect(rejection(run(ANA.playerId, 2, proficiency))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 2, proficiency))).toBe(true);
+    const before = session.state.chat.length;
+    expect(rejection(run(BRUNO.playerId, 3, attack))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 2, attack))).toBe(false);
+    expect(applied(run(ANA.playerId, 3, { ...attack, targetTokenId: find('Far').id }))).toBe(false);
+    expect(applied(run(ANA.playerId, 3, { ...attack, twoHanded: true }))).toBe(false);
+    expect(session.state.chat.length).toBe(before);
+    const uses = find('Attacker').uses;
+    expect(applied(run(ANA.playerId, 3, attack))).toBe(true);
+    const roll = session.state.chat.slice(before).find(entry => entry.kind === 'attack_roll');
+    expect(roll).toMatchObject({ label: 'Scimitar', attackerTokenId: tokenId, targetTokenId, modifier: 4 });
+    expect(find('Attacker').uses).toEqual(uses);
+    expect(find('Attacker').npcInventory?.revision).toBe(3);
+    expect(applied(session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { tokenId, actionId: 'npc_inventory_weapon' }, targetTokenId, visibility: 'public' } }))).toBe(false);
+    expect(applied(session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { tokenId, actionId: 'scimitar' }, targetTokenId, visibility: 'public' } }))).toBe(true);
+    expect(applied(run(GM.playerId, 3, { kind: 'remove', instanceId }))).toBe(true);
+    expect(find('Attacker').npcInventory?.weaponProficientIds).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

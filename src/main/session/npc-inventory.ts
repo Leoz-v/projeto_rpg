@@ -1,6 +1,7 @@
-import { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcWeaponAttack, npcWeaponSupported, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
+import { makeAttack } from './attacks';
 import { applyHealing } from './spell-effects';
 import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
@@ -9,9 +10,10 @@ import { transferItem, transferCoins, validateTransferredInventory } from './inv
 const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
 
 /** Conserva aprovações apenas para as instâncias que continuam na raiz. */
-function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? []): NonNullable<Token['npcInventory']> {
+function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? [], proficientIds = previous?.weaponProficientIds ?? []): NonNullable<Token['npcInventory']> {
   const defensiveItemIds = ids.filter(id => inventory.items.some(entry => entry.instanceId === id));
-  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}) };
+  const weaponProficientIds = proficientIds.filter(id => inventory.items.some(entry => entry.instanceId === id));
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}) };
 }
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
@@ -25,6 +27,22 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
   const action = data.action;
   let inventory = structuredClone(current?.inventory ?? empty());
   const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
+  if (action.kind === 'weapon.attack') {
+    if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de atacar');
+    if (role !== 'gm' && action.visibility === 'gm') throw notAllowed('Apenas o mestre pode fazer ataque secreto de NPC');
+    const target = ctx.token(action.targetTokenId);
+    if (target.id === token.id || target.mapId !== token.mapId || (role !== 'gm' && target.hidden)) throw violation('Alvo inválido');
+    const creature = ctx.blockOf(token);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const proficient = current?.weaponProficientIds?.includes(action.instanceId) ?? false;
+    const attack = creature && entry && item ? npcWeaponAttack(creature, entry, item, proficient, action.twoHanded) : undefined;
+    if (!attack || !entry || !item || !npcWeaponSupported(item) || !creature || ctx.deps.itemProblems(entry).length) throw violation('Arma de NPC não suportada ou não equipada individualmente');
+    const distance = ctx.distanceBetween(token, target);
+    if (distance === undefined || distance > (attack.reach ?? 5)) throw violation('Alvo fora do alcance da arma');
+    const heavy = item.properties.includes('heavy') && creature.abilities.str < 13;
+    return makeAttack(ctx, playerId, role, { attacker: { tokenId: token.id, actionId: attack.id }, targetTokenId: target.id, visibility: action.visibility, advantage: action.advantage, disadvantage: action.disadvantage }, undefined, undefined, undefined, { action: attack, heavy });
+  }
   if (action.kind === 'use.heal') {
     if (token.dead || !token.hp || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');
     const blocked = healingBlocked(ctx, token);
@@ -41,6 +59,15 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: ['Item consumido; restante: ' + left] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
   }
   if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
+  if (action.kind === 'weapon.proficiency') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    if (!entry || !item || !npcWeaponSupported(item) || ctx.deps.itemProblems(entry).length) throw violation('Arma não suportada');
+    const ids = (current?.weaponProficientIds ?? []).filter(id => id !== action.instanceId);
+    if (action.proficient) ids.push(action.instanceId);
+    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, inventory, current?.defensiveItemIds ?? [], ids) }];
+  }
   if (action.kind === 'defense.approve') {
     ctx.requireGm(role);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);

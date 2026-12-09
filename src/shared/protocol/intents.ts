@@ -42,6 +42,8 @@ const NpcTransferPeerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('npc'), tokenId: UuidSchema, expectedRevision: z.int().nonnegative() }),
 ]);
 const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('weapon.proficiency'), instanceId: InstanceIdSchema, proficient: z.boolean() }),
+  z.strictObject({ kind: z.literal('weapon.attack'), instanceId: InstanceIdSchema, targetTokenId: UuidSchema, twoHanded: z.boolean(), advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
   z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema }),
   z.strictObject({ kind: z.literal('defense.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
   z.strictObject({ kind: z.literal('actor.transfer'), peer: NpcTransferPeerSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }),
