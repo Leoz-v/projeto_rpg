@@ -23,6 +23,7 @@ import {
   MapSchema,
   type PatchOp,
   type Role,
+  type SessionCharacter,
   type SessionState,
   type TerrainHeightfield,
   type Token,
@@ -390,6 +391,12 @@ function detectionSignature(det: TargetDetectionResult): string {
 }
 
 /** O estado que esse cliente pode ver. */
+function redactCharacterBiography(character: SessionCharacter, viewer: Viewer): SessionCharacter {
+  if (viewer.role === 'gm' || character.ownerId === viewer.playerId) return character;
+  const { biography: _privateBiography, ...publicCharacter } = character;
+  return publicCharacter;
+}
+
 export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
   if (viewer.role === 'gm') return state;
   const visionCache = visionCacheFor(state, vision);
@@ -415,6 +422,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
+    characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterBiography(character, viewer)])),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -529,6 +537,21 @@ export function opsFor(
   };
 
   const filtered = ops.flatMap((op): PatchOp[] => {
+    // Não transmitir a biografia privada nem em um patch de personagem inteiro.
+    if (op.path === '/characters' && op.op !== 'remove') {
+      return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterBiography(character, viewer)])) }];
+    }
+    const characterPath = /^\/characters\/([^/]+)(?:\/(.*))?$/.exec(op.path);
+    if (characterPath?.[1] !== undefined) {
+      const character = state.characters[characterPath[1]];
+      const field = characterPath[2];
+      if (field === undefined && op.op !== 'remove') {
+        return character ? [{ ...op, value: redactCharacterBiography(character, viewer) }] : [];
+      }
+      if (field === 'biography' || field?.startsWith('biography/')) {
+        return character?.ownerId === viewer.playerId ? [op] : [];
+      }
+    }
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.
     if (prevState && (op.path === '/combat' || op.path === '/targets' || op.path.startsWith('/targets/'))) return [];
     if (!prevState && (op.path === '/targets' || op.path.startsWith('/targets/'))) {

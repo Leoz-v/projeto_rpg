@@ -36,7 +36,7 @@ export function createCharacter(ctx: SessionContext, playerId: string, role: Rol
     ctx.requireGm(role);
     if (ctx.current.players[ownerId] === undefined) throw violation('Dono do personagem não está na mesa');
   }
-  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [] };
+  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [], biography: {} };
   return [{ op: 'add', path: toPointer('characters', character.id), value: character }];
 }
 
@@ -73,6 +73,20 @@ export function updateCharacter(ctx: SessionContext, playerId: string, role: Rol
     }
   }
   return withCharacterExploredOps(ctx, character.id, ops);
+}
+
+/** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
+export function updateBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.biography'>): PatchOp[] {
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  const biography = { ...character.biography };
+  for (const { field, expected } of data.edits) {
+    if ((biography[field] ?? '') !== expected) throw violation('Biografia alterada por outro editor; revise os campos antes de salvar.');
+  }
+  for (const { field, value } of data.edits) {
+    if (value === '') delete biography[field];
+    else biography[field] = value;
+  }
+  return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: biography }];
 }
 
 /**

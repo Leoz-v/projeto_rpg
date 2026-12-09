@@ -1470,6 +1470,30 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
 
+/** Biografia privada do personagem: dono e mestre. Campos omitidos equivalem a texto vazio. */
+export const BIOGRAPHY_FIELDS = ['appearance', 'biography', 'trait', 'ideal', 'bond', 'flaw', 'alignment', 'gender', 'age', 'height', 'weight', 'eyes', 'skin', 'hair', 'faith'] as const;
+export const BiographyFieldSchema = z.enum(BIOGRAPHY_FIELDS);
+export type BiographyField = z.infer<typeof BiographyFieldSchema>;
+const BiographyLongText = z.string().max(4000);
+const BiographyShortText = z.string().max(120);
+export const CharacterBiographySchema = z.strictObject({
+  appearance: BiographyLongText.optional(), biography: BiographyLongText.optional(),
+  trait: BiographyLongText.optional(), ideal: BiographyLongText.optional(),
+  bond: BiographyLongText.optional(), flaw: BiographyLongText.optional(),
+  alignment: BiographyShortText.optional(), gender: BiographyShortText.optional(),
+  age: BiographyShortText.optional(), height: BiographyShortText.optional(),
+  weight: BiographyShortText.optional(), eyes: BiographyShortText.optional(),
+  skin: BiographyShortText.optional(), hair: BiographyShortText.optional(), faith: BiographyShortText.optional(),
+});
+export type CharacterBiography = z.infer<typeof CharacterBiographySchema>;
+export const BiographyEditsSchema = z.array(z.strictObject({
+  field: BiographyFieldSchema, expected: BiographyLongText, value: BiographyLongText,
+})).min(1).max(BIOGRAPHY_FIELDS.length)
+  .refine((edits) => new Set(edits.map((e) => e.field)).size === edits.length, 'campo repetido')
+  .refine((edits) => edits.every(({ field, expected, value }) =>
+    CharacterBiographySchema.safeParse({ [field]: value }).success &&
+    CharacterBiographySchema.safeParse({ [field]: expected }).success), 'texto excede o limite do campo');
+
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   ownerId: UuidSchema,
@@ -1507,6 +1531,8 @@ export const SessionCharacterSchema = z.strictObject({
   portrait: Sha256Schema.nullable().default(null),
   /** Os projetos de fabricação em andamento (nota 0135). */
   crafting: z.array(CraftingProjectSchema).max(MAX_CRAFTING_PROJECTS).default([]),
+  /** Ausente na visão de terceiros; presente (mesmo vazio) para dono/mestre. */
+  biography: CharacterBiographySchema.optional(),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
