@@ -2,7 +2,7 @@ import { chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } f
 import { toPointer, type IntentData, type PatchOp, type Role } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { mutateInventoryContainers } from './containers';
-import { validateTransferredInventory } from './inventory-transfer';
+import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
 const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
 
@@ -16,6 +16,38 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
   if ((current?.revision ?? 0) !== data.expectedRevision) throw violation('Inventário alterado; revise a versão atual');
   const action = data.action;
   let inventory = structuredClone(current?.inventory ?? empty());
+  if (action.kind === 'actor.transfer' || action.kind === 'actor.coins') {
+    ctx.requireGm(role);
+    const peer = action.peer;
+    let other: Inventory;
+    let peerPath: string;
+    if (peer.kind === 'character') {
+      const character = ctx.ownCharacter(playerId, role, peer.characterId);
+      if (character.form) throw violation('Personagem transformado');
+      other = structuredClone(character.inventory);
+      peerPath = toPointer('characters', character.id, 'inventory');
+    } else {
+      const target = ctx.token(peer.tokenId);
+      if (target.id === token.id || target.characterId !== null || target.monsterId === null || target.summon !== null || target.form || target.shift) throw violation('Destino de NPC inválido');
+      if ((target.npcInventory?.revision ?? 0) !== peer.expectedRevision) throw violation('Inventário do outro NPC alterado');
+      other = structuredClone(target.npcInventory?.inventory ?? empty());
+      peerPath = toPointer('tokens', target.id, 'npcInventory');
+    }
+    const source = action.direction === 'deposit' ? other : inventory;
+    const destination = action.direction === 'deposit' ? inventory : other;
+    if (action.kind === 'actor.transfer') transferItem(ctx, source, destination, action, entry => {
+      const problems = ctx.deps.itemProblems(entry);
+      const definition = ctx.deps.item(entry.itemId);
+      if (!definition || problems.length || (definition.kind === 'gear' && (definition.service || definition.vehicle))) throw violation('Item inválido para transferência');
+    });
+    else transferCoins(source, destination, action);
+    const validated = validateTransferredInventory(inventory);
+    const validatedPeer = validateTransferredInventory(other);
+    return [
+      { op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: { revision: data.expectedRevision + 1, inventory: validated } },
+      peer.kind === 'npc' ? { op: 'add', path: peerPath, value: { revision: peer.expectedRevision + 1, inventory: validatedPeer } } : { op: 'replace', path: peerPath, value: validatedPeer },
+    ];
+  }
   const characterId = token.id; // Identificador exigido pelo tipo do comando compartilhado; não acessa personagem.
   switch (action.kind) {
     case 'add': {

@@ -2675,3 +2675,41 @@ describe('HostSession: NPC inventory', () => {
     expect(session.state.characters).toEqual({});
   });
 });
+
+describe('HostSession: NPC actor transfers', () => {
+  it('transfers items and coins atomically, conserves quantities, and rejects other owners and stale state', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id) });
+    const { mapId } = withMap(session);
+    for (const name of ['First', 'Second']) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x: name === 'First' ? 100 : 200, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId] } }))).toBe(true);
+    }
+    expect(applied(session.handle(BRUNO.playerId, { kind: 'character.create', data: { name: 'Hero' } }))).toBe(true);
+    const first = Object.values(session.state.tokens).find(token => token.name === 'First')?.id ?? '';
+    const second = Object.values(session.state.tokens).find(token => token.name === 'Second')?.id ?? '';
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const run = (playerId: string, revision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId: first, expectedRevision: revision, action } });
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 4 }))).toBe(true);
+    const entry = session.state.tokens[first]?.npcInventory?.inventory.items[0];
+    if (!entry) throw new Error('missing rope');
+    const action = { kind: 'actor.transfer' as const, peer: { kind: 'character' as const, characterId }, direction: 'withdraw' as const, instanceId: entry.instanceId, quantity: 2, expectedQuantity: 4 };
+    expect(rejection(run(ANA.playerId, 1, action))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 1, action))).toBe(true);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.items[0]?.quantity).toBe(2);
+    expect(session.state.characters[characterId]?.inventory.items[0]?.quantity).toBe(2);
+    expect(session.state.characters[characterId]?.inventory.items[0]?.instanceId).not.toBe(entry.instanceId);
+    const after = session.state;
+    expect(applied(run(GM.playerId, 2, action))).toBe(false);
+    expect(session.state).toEqual(after);
+    expect(applied(run(GM.playerId, 2, { ...action, expectedQuantity: 2, peer: { kind: 'npc', tokenId: second, expectedRevision: 0 } }))).toBe(true);
+    expect(session.state.tokens[second]?.npcInventory?.inventory.items[0]?.instanceId).toBe(entry.instanceId);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.items).toEqual([]);
+    expect(applied(run(GM.playerId, 3, { kind: 'currency', currency: { cp: 0, sp: 0, ep: 0, gp: 5, pp: 0 } }))).toBe(true);
+    const coins = { kind: 'actor.coins' as const, peer: { kind: 'npc' as const, tokenId: second, expectedRevision: 0 }, direction: 'withdraw' as const, coin: 'gp' as const, quantity: 3, expectedQuantity: 5 };
+    expect(applied(run(GM.playerId, 4, coins))).toBe(false);
+    expect(applied(run(GM.playerId, 4, { ...coins, peer: { ...coins.peer, expectedRevision: 1 } }))).toBe(true);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.currency.gp).toBe(2);
+    expect(session.state.tokens[second]?.npcInventory?.inventory.currency.gp).toBe(3);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

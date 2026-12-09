@@ -106,6 +106,7 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 - [0170 encontros salvos](docs/decisions/0170-encontros-salvos.md)
 - [0171 preparação do Mago](docs/decisions/0171-preparacao-mago.md)
 - [0172 inventário de NPC](docs/decisions/0172-inventario-npc.md)
+- [0173 transferências de NPC](docs/decisions/0173-transferencias-npc.md)
 
 ## Estrutura do Repositório
 
