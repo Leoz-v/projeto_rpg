@@ -14,7 +14,17 @@ Valeu por ajudar! O objetivo do projeto é um VTT **sólido e previsível**: pou
    git merge origin/main
    ```
 
-5. **Números por último**, depois de atualizar a branch: `PROTOCOL_VERSION`, migração do banco e nota de `docs/decisions/` usam o próximo número livre da `main`. Uma migração nova vai sempre no **fim** da lista. O Git não acusa duas notas com o mesmo número.
+5. **Números por último**, depois de atualizar a branch: `PROTOCOL_VERSION`, migração do banco e nota de `docs/decisions/` usam o próximo número livre da `main`. Uma migração nova vai sempre no **fim** da lista. O Git não acusa duas notas com o mesmo número. Antes de abrir o PR, confira os identificadores (em Bash, com as alterações no índice):
+
+   ```bash
+   duplicates=$(git ls-files 'docs/decisions/*.md' | sed -n 's|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*$|\1|p' | sort | uniq -d)
+   if [ -n "$duplicates" ]; then
+     printf 'Identificadores duplicados:\n%s\n' "$duplicates"
+     exit 1
+   fi
+   ```
+
+   A verificação deve também integrar a CI para impedir novas duplicidades; enquanto não estiver automatizada no workflow, é uma verificação manual obrigatória.
 6. Antes de abrir o Pull Request, rode tudo e deixe verde:
 
    ```bash
