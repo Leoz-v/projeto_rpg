@@ -144,10 +144,13 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
     <h3>Relações diplomáticas</h3>
     {error && <p role="alert" className="error">{error}</p>}
     {others.length === 0 && <p className="hint">Nenhuma outra facção cadastrada.</p>}
-    <ul>{others.map((entry) => <li key={entry.id}>
-      <button type="button" className="link" onClick={() => onOpen(entry.id)}>{entry.name}</button>
-      {' · '}{faction.relationships[entry.id] === undefined ? 'Não definida' : RELATION_LABEL[faction.relationships[entry.id]]}
-    </li>)}</ul>
+    <ul>{others.map((entry) => {
+      const relation = faction.relationships[entry.id];
+      return <li key={entry.id}>
+        <button type="button" className="link" onClick={() => onOpen(entry.id)}>{entry.name}</button>
+        {' · '}{relation === undefined ? 'Não definida' : RELATION_LABEL[relation]}
+      </li>;
+    })}</ul>
     {gm && others.length > 0 && <form className="stack" onSubmit={(event) => {
       event.preventDefault();
       if (!draft || conflict || !other || busy) return;

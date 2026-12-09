@@ -67,11 +67,13 @@ export function RegisteredVehicles({ view, onOpen }: { view: TableView; onOpen: 
 type Action = ReturnType<typeof useVehicleAction>;
 type PanelProps = { vehicle: RegisteredVehicle; view: TableView; action: Action };
 
+type VehicleDraft = Pick<RegisteredVehicle, 'name' | 'description' | 'occupants' | 'hiredCrew' | 'revision'>;
+
 function VehicleDetails({ vehicle, view, action }: PanelProps) {
   const { busy, error, run } = action;
-  const [storedDraft, storeDraft] = useState<{ name: string; description: string; occupants: RegisteredVehicle['occupants']; hiredCrew: number; revision: number } | null>(null);
+  const [storedDraft, storeDraft] = useState<VehicleDraft | null>(null);
   const draft = storedDraft ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision };
-  const setDraft = (update: (draft: typeof draft) => typeof draft) => storeDraft((previous) => update(previous ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision }));
+  const setDraft = (update: (draft: VehicleDraft) => VehicleDraft) => storeDraft((previous) => update(previous ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision }));
   const conflict = draft.revision !== vehicle.revision;
   const [hpKind, setHpKind] = useState<'damage' | 'repair'>('damage');
   const [amount, setAmount] = useState('1');

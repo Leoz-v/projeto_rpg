@@ -53,12 +53,14 @@ export function PartyGroups({ view, onOpen }: { view: TableView; onOpen: (id: st
   </SidebarSection>;
 }
 
+type GroupDraft = Pick<PartyGroup, 'name' | 'description' | 'memberIds' | 'revision'>;
+
 function GroupDetails({ group, view, busy, run }: {
   group: PartyGroup; view: TableView; busy: boolean; run: (intent: Intent) => Promise<string | null>;
 }) {
-  const [storedDraft, storeDraft] = useState<{ name: string; description: string; memberIds: string[]; revision: number } | null>(null);
+  const [storedDraft, storeDraft] = useState<GroupDraft | null>(null);
   const draft = storedDraft ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision };
-  const setDraft = (update: (draft: typeof draft) => typeof draft) => storeDraft((previous) => update(previous ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
+  const setDraft = (update: (draft: GroupDraft) => GroupDraft) => storeDraft((previous) => update(previous ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
   const conflict = draft.revision !== group.revision;
   const reset = () => storeDraft(null);
   return <form className="stack" onSubmit={(e) => {
