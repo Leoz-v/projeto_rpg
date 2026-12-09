@@ -257,8 +257,8 @@ function FloatingFrame({
         </div>
       </div>
 
-      {!win.minimized && (
-        <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {(
+        <div hidden={win.minimized} style={{ flex: '1 1 0%', minHeight: 0, display: win.minimized ? 'none' : 'flex', flexDirection: 'column' }}>
           {children}
         </div>
       )}
@@ -279,37 +279,38 @@ export function TidyWindowLayer({
         const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
         const key = JSON.stringify([scope.campaignId, scope.playerId, win.spec.id]);
         const close = () => { manager.closeWindow(win.spec.id); };
+        const frame = (label: string, content: ReactNode) => (
+          <FloatingFrame key={key} win={win} label={label}
+            onFocus={() => manager.focusWindow(win.spec.id)}
+            onMove={(x, y) => manager.moveWindow(win.spec.id, x, y)}
+            onToggleMinimize={() => manager.toggleMinimize(win.spec.id)} onClose={close}>
+            <TidySettingsScope scope={scope}>{content}</TidySettingsScope>
+          </FloatingFrame>
+        );
         if (win.spec.kind === 'faction') {
           const faction = view.state.factions?.[win.spec.factionId];
           if (!faction) return null;
-          return <TidySettingsScope key={key} scope={scope}><TidyFactionSheetHost faction={faction} view={view} onClose={close} onOpenMember={manager.openCharacter} onOpenFaction={manager.openFaction} /></TidySettingsScope>;
+          return frame(faction.name, <TidyFactionSheetHost faction={faction} view={view} onClose={close} onOpenMember={manager.openCharacter} onOpenFaction={manager.openFaction} />);
         }
         if (win.spec.kind === 'vehicle') {
           const vehicle = view.state.vehicles?.[win.spec.vehicleId];
           if (!vehicle) return null;
-          return <TidySettingsScope key={key} scope={scope}><TidyVehicleSheetHost vehicle={vehicle} view={view} onClose={close} /></TidySettingsScope>;
+          return frame(vehicle.name, <TidyVehicleSheetHost vehicle={vehicle} view={view} onClose={close} />);
         }
         if (win.spec.kind === 'group') {
           const group = view.state.groups?.[win.spec.groupId];
           if (!group) return null;
-          return <TidySettingsScope key={key} scope={scope}>
-            <TidyGroupSheetHost group={group} view={view} onClose={close} onOpenMember={manager.openCharacter} />
-          </TidySettingsScope>;
+          return frame(group.name, <TidyGroupSheetHost group={group} view={view} onClose={close} onOpenMember={manager.openCharacter} />);
         }
         if (win.spec.kind === 'encounter') {
           if (view.info.role !== 'gm' || view.state.activeMapId !== win.spec.mapId) return null;
-          return (
-            <TidySettingsScope key={key} scope={scope}>
-              <TidyEncounterSheetHost view={view} mapId={win.spec.mapId} onClose={close}
+          return frame('Encontro', <TidyEncounterSheetHost view={view} mapId={win.spec.mapId} onClose={close}
                 onOpenMember={(tokenId) => {
                   const token = view.state.tokens[tokenId];
                   if (!token) return;
-                  close();
                   if (token.characterId !== null && view.state.characters[token.characterId]) manager.openCharacter(token.characterId);
                   else manager.openNpc(token.id);
-                }} />
-            </TidySettingsScope>
-          );
+                }} />);
         }
         if (win.spec.kind === 'world-settings') {
           return (
@@ -327,7 +328,7 @@ export function TidyWindowLayer({
           const character = view.state.characters[win.spec.characterId];
           if (!character) return null;
           if (!canOpenFullCharacter(view, character)) {
-            return <TidySettingsScope key={key} scope={scope}><TidyActorLimitedSheet actor={limitedCharacter(character)} onClose={close} /></TidySettingsScope>;
+            return frame(character.name, <TidyActorLimitedSheet {...{ floating: true }} actor={limitedCharacter(character)} onClose={close} />);
           }
           return (
             <FloatingFrame
@@ -362,7 +363,7 @@ export function TidyWindowLayer({
         const token = view.state.tokens[win.spec.tokenId];
         if (!token || !canInspectToken(view, token)) return null;
         if (!canOpenFullNpc(view, token)) {
-          return <TidySettingsScope key={key} scope={scope}><TidyActorLimitedSheet actor={limitedToken(token)} onClose={close} /></TidySettingsScope>;
+          return frame(token.name, <TidyActorLimitedSheet {...{ floating: true }} actor={limitedToken(token)} onClose={close} />);
         }
         return (
           <FloatingFrame

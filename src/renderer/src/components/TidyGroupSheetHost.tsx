@@ -200,5 +200,5 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
     </div> : undefined,
     inventoryPanel: gm ? <div>{error && <p role="alert" className="error">{error}</p>}<GroupStock group={group} view={view} busy={busy} run={run} /></div> : undefined,
   };
-  return <TidyGroupSheet group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
+  return <TidyGroupSheet {...{ floating: true }} group={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...extra} />;
 }

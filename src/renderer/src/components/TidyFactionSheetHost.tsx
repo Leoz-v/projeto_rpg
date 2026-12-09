@@ -184,5 +184,5 @@ export function TidyFactionSheetHost({ faction, view, onOpenMember, onOpenFactio
     managementPanel: gm ? <FactionEditor faction={faction} view={view} action={action} /> : undefined,
     relationshipsPanel: <FactionRelations faction={faction} view={view} action={action} onOpen={onOpenFaction} />,
   };
-  return <TidyFactionSheet faction={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...panels} />;
+  return <TidyFactionSheet {...{ floating: true }} faction={data} isGm={gm} onOpenMember={onOpenMember} onClose={onClose} {...panels} />;
 }

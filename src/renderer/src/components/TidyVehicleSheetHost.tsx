@@ -182,5 +182,5 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
     crewPanel: gm ? <VehicleDetails vehicle={vehicle} view={view} action={action} /> : undefined,
     cargoPanel: gm ? <VehicleCargo vehicle={vehicle} view={view} action={action} /> : <p>Moedas: {COINS.map((c) => `${vehicle.cargo.currency[c]} ${c.toUpperCase()}`).join(' · ')}</p>,
   };
-  return <TidyVehicleSheet vehicle={data} isGm={gm} onClose={onClose} {...extra} />;
+  return <TidyVehicleSheet {...{ floating: true }} vehicle={data} isGm={gm} onClose={onClose} {...extra} />;
 }

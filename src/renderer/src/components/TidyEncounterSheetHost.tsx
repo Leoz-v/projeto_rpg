@@ -43,6 +43,6 @@ export function TidyEncounterSheetHost({ view, mapId, onOpenMember, onClose }: {
   // O próximo build Tidy insere este painel na aba Combate. A barra lateral
   // nativa permanece disponível com as mesmas ações autoritativas.
   const extension = { combatPanel: <CombatTracker view={view} onSelect={onOpenMember} /> };
-  return <TidyEncounterSheet encounter={{ ...encounter, description: [encounter.description, error].filter(Boolean).join('\n\n') }}
+  return <TidyEncounterSheet {...{ floating: true }} encounter={{ ...encounter, description: [encounter.description, error].filter(Boolean).join('\n\n') }}
     isGm={view.info.role === 'gm'} onOpenMember={onOpenMember} onClose={onClose} {...extension} />;
 }
