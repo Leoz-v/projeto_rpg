@@ -177,12 +177,17 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
     id: group.id, name: group.name, description: group.description, members,
     inventory: group.inventory.items.map((entry) => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity })),
     currency: group.inventory.currency,
+    bastions: Object.values(view.state.bastions ?? {}).filter((bastion) => group.memberIds.includes(bastion.characterId)).map((bastion) => ({
+      id: bastion.id, name: bastion.name, ownerId: bastion.characterId,
+      ownerName: view.state.characters[bastion.characterId]?.name ?? 'Personagem',
+      summary: `Turno ${bastion.turn} · ${bastion.facilities.length} instalações · ${bastion.facilities.filter((facility) => facility.daysRemaining > 0).length} em construção`,
+    })),
   };
   const rest = view.state.rest;
   const groupRest = rest && rest.characterIds.length > 0 && rest.characterIds.every((id) => group.memberIds.includes(id));
   const start = (kind: 'short' | 'long') => run({ kind: 'group.rest', data: { groupId: group.id, expectedRevision: group.revision, kind } });
   const extra = {
-    supportsBastions: false, restDisabled: busy || !!view.state.combat || !!rest,
+    supportsBastions: true, restDisabled: busy || !!view.state.combat || !!rest,
     onGroupRest: start,
     memberPanel: gm ? <div className="stack">
       {error && <p role="alert" className="error">{error}</p>}
