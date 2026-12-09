@@ -1882,6 +1882,26 @@ export const BastionRecordSchema = z.strictObject({
 export type RegisteredBastion = z.infer<typeof BastionRecordSchema>;
 export type BastionOrder = z.infer<typeof BastionOrderSchema>;
 
+/** Preferências exclusivamente visuais; nunca configurações de autoridade ou regras. */
+export const SyncedSheetPreferencesSchema = z.strictObject({
+  colorScheme: z.enum(['theme-dark', 'theme-light']),
+  useContextMenu: z.boolean(),
+  swapAbilityScoreAndBonus: z.boolean(),
+  inlineActivitiesPosition: z.enum(['top', 'bottom']),
+  characterSheetTabOrganization: z.enum(['default', 'compact']),
+  referenceTooltipCondition: z.boolean(),
+  referenceTooltipCreatureType: z.boolean(),
+  referenceTooltipFavorite: z.boolean(),
+  referenceTooltipSkill: z.boolean(),
+  referenceTooltipTool: z.boolean(),
+  referenceTooltipMastery: z.boolean(),
+  referenceTooltipProperty: z.boolean(),
+});
+export const SyncedSheetPreferenceRecordSchema = z.strictObject({
+  revision: z.int().positive(), settings: SyncedSheetPreferencesSchema,
+});
+export type SyncedSheetPreferences = z.infer<typeof SyncedSheetPreferencesSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1898,6 +1918,7 @@ export const SessionStateSchema = z.strictObject({
   /** Bastiões públicos da mesa, com um registro por proprietário. */
   bastions: z.record(UuidSchema, BastionRecordSchema).optional(),
   bastionCatalog: z.record(UuidSchema, BastionTemplateSchema).optional(),
+  sheetPreferences: z.record(UuidSchema, SyncedSheetPreferenceRecordSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

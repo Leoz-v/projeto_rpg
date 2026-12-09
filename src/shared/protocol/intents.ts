@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -501,6 +501,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     results: z.array(BastionTurnResultSchema).max(MAX_BASTION_FACILITIES)
       .refine((entries) => new Set(entries.map((entry) => entry.facilityId)).size === entries.length, 'resultado repetido'),
   }) }),
+  z.strictObject({ kind: z.literal('preferences.sheet.save'), data: z.strictObject({ expectedRevision: z.int().nonnegative(), settings: SyncedSheetPreferencesSchema }) }),
   z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),
   z.strictObject({ kind: z.literal('faction.update'), data: FactionDetailsSchema.extend({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('faction.remove'), data: z.strictObject({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),

@@ -317,6 +317,13 @@ export function TidyWindowLayer({
             <TidyWorldSettingsDialog
               key={JSON.stringify([view.state.campaign.id, view.info.playerId, win.spec.id])}
               persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+              {...{ preferenceSync: view.state.sheetPreferences === undefined ? undefined : {
+                record: view.state.sheetPreferences[view.info.playerId] ?? null,
+                save: async (expectedRevision: number, settings: import('../../../shared/protocol').SyncedSheetPreferences): Promise<string | null> => {
+                  const result = await window.vtt.sendIntent({ kind: 'preferences.sheet.save', data: { expectedRevision, settings } });
+                  return !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : result.value.status === 'pending_gm' ? 'Aguardando aprovação do mestre' : null;
+                },
+              } }}
               onClose={() => {
                 manager.closeWindow(win.spec.id);
               }}

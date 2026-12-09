@@ -94,6 +94,7 @@ export class HostSession extends SessionContext {
       factions: restored?.factions ?? {},
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
+      sheetPreferences: restored?.sheetPreferences ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -383,6 +384,12 @@ export class HostSession extends SessionContext {
       case 'bastion.order':
       case 'bastion.turn':
         return mutateBastion(this, playerId, role, intent);
+      case 'preferences.sheet.save': {
+        const current = this.current.sheetPreferences ?? {};
+        const revision = current[playerId]?.revision ?? 0;
+        if (revision !== intent.data.expectedRevision) throw violation('Preferências alteradas em outro dispositivo');
+        return [{ op: 'add', path: '/sheetPreferences', value: { ...current, [playerId]: { revision: revision + 1, settings: intent.data.settings } } }];
+      }
       case 'faction.create':
       case 'faction.update':
       case 'faction.remove':

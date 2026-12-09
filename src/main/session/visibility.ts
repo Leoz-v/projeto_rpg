@@ -420,6 +420,11 @@ export function visibleFactions(state: SessionState, viewer: Viewer): NonNullabl
   }]));
 }
 
+function ownSheetPreferences(state: SessionState, playerId: string): NonNullable<SessionState['sheetPreferences']> {
+  const record = state.sheetPreferences?.[playerId];
+  return record ? { [playerId]: record } : {};
+}
+
 export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
   if (viewer.role === 'gm') return state;
   const visionCache = visionCacheFor(state, vision);
@@ -447,6 +452,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     tokens: visibleTokens,
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
+    ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -563,6 +569,7 @@ export function opsFor(
   const filtered = ops.flatMap((op): PatchOp[] => {
     // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
+    if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];
@@ -679,6 +686,10 @@ export function opsFor(
     return [op];
   });
 
+  if (ops.some((op) => op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/'))) {
+    const after = ownSheetPreferences(state, viewer.playerId);
+    if (!prevState || JSON.stringify(ownSheetPreferences(prevState, viewer.playerId)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/sheetPreferences', value: after });
+  }
   const factionOps = ops.some((op) => op.path === '/factions' || op.path.startsWith('/factions/'));
   if (state.factions !== undefined && (factionOps || (prevState && JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(visibleFactions(state, viewer))))) {
     const after = visibleFactions(state, viewer);
