@@ -81,6 +81,7 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const t of sheet.proficiencies.tools) ids.push(t.id);
   for (const c of sheet.spellcasting.classes) ids.push(c.classId, ...c.cantrips, ...c.spells);
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
+  ids.push(...sheet.spellcasting.castable.map((spell) => spell.spellId));
   ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
   for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
   return ids.filter((id): id is string => id !== undefined);
@@ -114,6 +115,16 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       const text = index.details.get(`${kind}:${id}`);
       if (text) details[id] = text;
     }
+  }
+  // Inclui as magias já conhecidas, concedidas e conjuráveis, não só as escolhas pendentes.
+  const spellIds = new Set([
+    ...sheet.spellcasting.classes.flatMap((c) => [...c.cantrips, ...c.spells]),
+    ...sheet.spellcasting.granted.map((g) => g.spellId),
+    ...sheet.spellcasting.castable.map((s) => s.spellId),
+  ]);
+  for (const id of spellIds) {
+    const description = index.details.get(`spell:${id}`);
+    if (description !== undefined) details[id] ??= description;
   }
   // A ficha já validou/resolveu as entradas; só publica metadados das cópias presentes nela.
   const inventoryDetails = new Map<string, InventoryItemDetail>();
