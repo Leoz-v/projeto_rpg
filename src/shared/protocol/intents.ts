@@ -143,6 +143,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.strictObject({
+    kind: z.literal('container.open'),
+    data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }),
+  }),
+  z.strictObject({ kind: z.literal('container.close'), data: z.strictObject({ characterId: UuidSchema, containerId: InstanceIdSchema }) }),
+  z.strictObject({ kind: z.literal('container.move'), data: z.strictObject({ characterId: UuidSchema, containerId: InstanceIdSchema, destinationId: InstanceIdSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('container.transfer'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('container.coins'), data: z.strictObject({ characterId: UuidSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: z.int().min(0).max(MAX_COINS) }) }),
+  z.strictObject({
     kind: z.literal('inventory.remove'),
     data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, quantity: QuantitySchema.optional() }),
   }),

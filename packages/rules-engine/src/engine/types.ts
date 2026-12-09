@@ -325,6 +325,7 @@ export interface InventoryLoad {
 }
 
 export interface DerivedSheet {
+  containers?: import('./containers').ContainerView[];
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;
   pending: PendingChoice[];

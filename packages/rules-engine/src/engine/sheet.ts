@@ -26,6 +26,7 @@ import { itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
 import { deriveInventoryLoad, inventoryUnitWeight } from './carrying';
+import { containerViews } from './containers';
 import { isWeaponProficient } from './proficiency';
 import { deriveVisionProfile } from './vision';
 import {
@@ -1147,7 +1148,9 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const max = Math.max(1, ...effectsOf('rider_option_limit').flatMap((e) => (e.effect.rider === rider.id ? [e.effect.max] : [])));
     return { ...rider, options: { max, list: [...found.values()] } };
   };
+  const containers = containerViews(inventory, (id) => compendium.items.find((item) => item.id === id));
   return {
+    containers,
     complete: build.pending.length === 0 && errors.length === 0,
     pending: build.pending,
     issues,
@@ -1158,7 +1161,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       // Powerful Build do catálogo atual conta como uma categoria maior. Não
       // aplica traços da espécie original à capacidade física de outra forma.
       (form ? 0 : Number(build.features.some((f) => f.source.kind === 'species' && f.feature.id === 'powerful_build'))) +
-        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded,
+        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded, containers,
     ),
     featureUses: resolveFeatureUses(
       effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),

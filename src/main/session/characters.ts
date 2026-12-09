@@ -143,7 +143,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (total > MAX_ITEM_QUANTITY) throw violation(`No máximo ${MAX_ITEM_QUANTITY} unidades por item`);
     return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items', String(same), 'quantity'), value: total }];
   }
-  if (items.length >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
+  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
   const entry: InventoryEntry = {
     instanceId: ctx.deps.newId(),
     itemId: data.itemId,

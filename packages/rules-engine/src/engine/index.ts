@@ -183,3 +183,5 @@ export { CRAFT_ARCANA_NAME, type CraftLookup, type CraftPlan, CRAFTING, craftPla
 export { MOUNT_FALL_DC, mountMovementCost, mountProblem, type UnderwaterAttack, underwaterAttack, UNDERWATER_RESISTANCE } from './mounted-underwater';
 export { drainedHealing, exhaustionAfterCure, mirrorImageDiverts, mirrorImageIgnored, splitHealingProblem } from './restoration';
 export { type ConditionOrigin, conditionWard, damagePenaltyAmount, retaliationApplies, withoutRevealed } from './spell-modifiers';
+
+export * from './containers';

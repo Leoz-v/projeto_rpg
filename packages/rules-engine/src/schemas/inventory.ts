@@ -39,7 +39,18 @@ export const CurrencySchema = z.strictObject({
   pp: z.int().nonnegative().default(0),
 });
 
+export const MAX_CONTAINERS = 20;
+export const MAX_CONTAINER_DEPTH = 4;
+export const StoredContainerSchema = z.strictObject({
+  shell: InventoryEntrySchema.refine((entry) => entry.quantity === 1 && !entry.equipped && !entry.attuned && !entry.pact),
+  parentId: z.string().min(1).max(64).nullable(),
+  items: z.array(InventoryEntrySchema.refine((entry) => !entry.equipped && !entry.attuned && !entry.pact)).max(500),
+  currency: CurrencySchema,
+});
+export type StoredContainer = z.infer<typeof StoredContainerSchema>;
+
 export const InventorySchema = z.strictObject({
+  containers: z.array(StoredContainerSchema).max(MAX_CONTAINERS).optional(),
   currency: CurrencySchema.default({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }),
   items: z
     .array(InventoryEntrySchema)
@@ -47,6 +58,24 @@ export const InventorySchema = z.strictObject({
     .refine((items) => new Set(items.map((i) => i.instanceId)).size === items.length, {
       message: 'instanceId repetido',
     }),
+}).superRefine((inventory, ctx) => {
+  const containers = inventory.containers ?? [];
+  const ids = [...inventory.items, ...containers.flatMap((c) => [c.shell, ...c.items])].map((item) => item.instanceId);
+  if (new Set(ids).size !== ids.length || ids.length > 500) ctx.addIssue({ code: 'custom', message: 'Inventário excede o limite ou contém instâncias repetidas' });
+  const byId = new Map(containers.map((c) => [c.shell.instanceId, c]));
+  for (const container of containers) {
+    let parent = container.parentId;
+    const seen = new Set([container.shell.instanceId]);
+    while (parent !== null) {
+      const next = byId.get(parent);
+      if (!next || seen.has(parent) || seen.size >= MAX_CONTAINER_DEPTH) {
+        ctx.addIssue({ code: 'custom', message: 'Hierarquia de recipientes inválida' });
+        break;
+      }
+      seen.add(parent);
+      parent = next.parentId;
+    }
+  }
 });
 export type Inventory = z.infer<typeof InventorySchema>;
 export type InventoryInput = z.input<typeof InventorySchema>;

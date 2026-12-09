@@ -5,6 +5,7 @@ import { type Identity, type IntentOutcome, Rejection, SessionContext, type Sess
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, updateBiography, updateCharacter, updateItem } from './characters';
 import { mutateJournal } from './journal';
+import { mutateContainer } from './containers';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -471,6 +472,12 @@ export class HostSession extends SessionContext {
         return careForAffliction(this, playerId, role, intent.data);
       case 'trinket.roll':
         return rollTrinket(this, playerId, role, intent.data.characterId);
+      case 'container.open':
+      case 'container.close':
+      case 'container.move':
+      case 'container.transfer':
+      case 'container.coins':
+        return mutateContainer(this, playerId, role, intent);
       case 'inventory.pay':
         return payService(this, playerId, role, intent.data);
       case 'inventory.currency':
