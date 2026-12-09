@@ -1,6 +1,7 @@
 import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
+import { progressionSources } from './progression-sources';
 
 /**
  * Ficha de um personagem da mesa para a tela. O processo main só orquestra:
@@ -151,7 +152,8 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
     });
   }
-  return { sheet, names, details, ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  const progression = progressionSources(record, sheet, compendium);
+  return { sheet, names, details, ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

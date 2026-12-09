@@ -199,6 +199,18 @@ export interface SpellPresentation {
   range: string;
 }
 
+/** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */
+export interface ProgressionSource {
+  kind: 'class' | 'subclass' | 'species' | 'background';
+  id: string;
+  name: string;
+  description?: string;
+  /** Nível na escala da fonte: classe ou personagem. */
+  level: number;
+  parentClassId?: string;
+  advancements: { id: string; level: number; title: string; type: string; summary?: string }[];
+}
+
 export interface CharacterSheetView {
   sheet: DerivedSheet | null;
   names: Record<string, string>;
@@ -206,6 +218,7 @@ export interface CharacterSheetView {
   details: Record<string, string>;
   inventoryDetails?: Record<string, InventoryItemDetail>;
   spellDetails?: Record<string, SpellPresentation>;
+  progressionSources?: ProgressionSource[];
 }
 
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */

@@ -113,3 +113,32 @@ describe('creationOptions', () => {
     expect(options.classes).toHaveLength(12);
   });
 });
+
+
+describe('characterSheet progression sources', () => {
+  it('publishes only owned sources and distinguishes future levels from the current level', () => {
+    const result = characterSheet(draft({ steps: [
+      { kind: 'species', speciesId: 'dwarf', selections: [] },
+      { kind: 'class_level', classId: 'fighter', selections: [] },
+    ] }), compendium);
+    expect(result.progressionSources?.map(source => [source.kind, source.id])).toEqual([['class', 'fighter'], ['species', 'dwarf']]);
+    const fighter = result.progressionSources?.find(source => source.kind === 'class');
+    expect(fighter?.level).toBe(1);
+    expect(fighter?.advancements.some(row => row.level > 1)).toBe(true);
+    expect(fighter?.advancements.some(row => row.type === 'choice')).toBe(true);
+    expect(new Set(fighter?.advancements.map(row => row.id)).size).toBe(fighter?.advancements.length);
+    expect(result.progressionSources?.some(source => source.id === 'wizard')).toBe(false);
+  });
+  it('uses class level rather than character level and distinguishes starting from multiclass grants', () => {
+    const result = characterSheet(draft({ baseScores: { method: 'standard_array', scores: { str: 15, dex: 13, con: 12, int: 14, wis: 10, cha: 8 } }, steps: [
+      { kind: 'class_level', classId: 'fighter', selections: [] },
+      { kind: 'class_level', classId: 'wizard', selections: [] },
+    ] }), compendium);
+    const fighter = result.progressionSources?.find(source => source.id === 'fighter');
+    const wizard = result.progressionSources?.find(source => source.id === 'wizard');
+    expect(fighter?.level).toBe(1);
+    expect(wizard?.level).toBe(1);
+    const definition = compendium.classes.find(source => source.id === 'wizard');
+    expect(wizard?.advancements.filter(row => row.id.startsWith('initial:')).length).toBe(definition?.multiclassGrants.length);
+  });
+});

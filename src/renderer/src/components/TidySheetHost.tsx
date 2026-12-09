@@ -273,6 +273,7 @@ export function TidyCharacterSheetHost({
             record={character}
             view={sheetView}
             sheet={sheet}
+            progressionScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
             onDetail={(title, text) => {
               ctx.setDetail({ title, text });
             }}
