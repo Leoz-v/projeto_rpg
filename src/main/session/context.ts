@@ -1,4 +1,4 @@
-import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses, withoutRevealed } from 'rules-engine';
+import { npcInventoryDefenses, type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
@@ -213,11 +213,14 @@ export class SessionContext {
     const creature = this.blockOf(token);
     if (!creature) return undefined;
     const { defenses, reminders } = creatureDefenses(creature);
+    const accessories = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
+      ? npcInventoryDefenses(token.npcInventory.inventory, token.npcInventory.defensiveItemIds ?? [], id => this.deps.item(id)) : [];
+    const effects = [...token.spellEffects, ...accessories];
     return {
       creature,
-      ac: creatureAc(creature.ac, token.spellEffects),
-      defenses: withEffectDefenses(conditionDefenses(this.conditionsOf(token).conditions, defenses), token.spellEffects),
-      reminders,
+      ac: creatureAc(creature.ac, effects),
+      defenses: withEffectDefenses(conditionDefenses(this.conditionsOf(token).conditions, defenses), effects),
+      reminders: [...reminders, ...accessories.map(item => 'Acessório defensivo adicional: ' + item.name)],
     };
   }
 

@@ -189,3 +189,5 @@ export * from './containers';
 export { bastionSpecialSlots } from './bastions';
 
 export { validWizardPreparation, effectiveWizardPreparation } from './wizard-preparation';
+
+export { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, npcInventoryDefenses } from './npc-items';

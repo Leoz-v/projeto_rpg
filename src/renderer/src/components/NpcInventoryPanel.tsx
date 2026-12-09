@@ -59,14 +59,38 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; busy: boolean; run: Run }) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; busy: boolean; run: Run }) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
   const dirty = quantity !== String(entry.quantity) || equipped !== entry.equipped || attuned !== entry.attuned;
+  const [expanded, setExpanded] = useState(false);
+  const [catalog, setCatalog] = useState<ItemSummary | null | undefined>(undefined);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    let alive = true;
+    void window.vtt.searchItems('id:' + entry.itemId).then(result => {
+      if (!alive) return;
+      setCatalog(result.ok ? result.value.find(item => item.id === entry.itemId) ?? null : null);
+      setLookupError(result.ok ? null : result.error.message);
+    }, (cause: unknown) => { if (alive) setLookupError(String(cause)); });
+    return () => { alive = false; };
+  }, [expanded, entry.itemId]);
+  const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId);
   return <li className="stack">
     <strong>{name} × {entry.quantity}</strong>
     <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
+    {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
+    {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary>Ações do item</summary>
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de cura ou defesa adicional suportada.</p> : null}
+      {capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
+      {isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
+        if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
+      }}>{approved ? 'Retirar autorização defensiva' : 'Autorizar defesa adicional'}</button>}
+      {capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
+    </details>}
     {editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
       <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={equipped} onChange={event => setEquipped(event.target.checked)} />Equipado</label>
@@ -188,7 +212,9 @@ function ActorTransfers({ token, view, inventory, run, busy }: { token: Token; v
 export function NpcInventoryPanel({ token, view }: { token: Token; view: TableView }) {
   const inventory = token.npcInventory?.inventory ?? empty();
   const revision = token.npcInventory?.revision ?? 0;
-  const editable = (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) && !view.state.combat && !token.form && !token.shift && token.summon === null;
+  const controlled = (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) && !token.form && !token.shift && token.summon === null;
+  const editable = controlled && !view.state.combat;
+  const canUse = controlled && !token.dead && token.hp !== null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -198,7 +224,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   const rows = inventory.items.filter(entry => label(entry).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const run: Run = async action => {
-    if (!editable || pending.current) return false;
+    if ((action.kind === 'use.heal' ? !canUse : !editable) || pending.current) return false;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });
@@ -209,13 +235,13 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   };
   return <section className="stack">
     <h3>Inventário da instância</h3>
-    <p className="hint">Itens persistentes deste NPC, separados do equipamento do bloco. Equipar ou sintonizar não recalcula os atributos ou ataques do monstro. O equipamento do bloco não é convertido automaticamente.</p>
+    <p className="hint">Itens persistentes deste NPC, separados do equipamento do bloco. O mestre pode autorizar acessórios defensivos adicionais; a CA e as defesas efetivas são usadas pelo Host em combate. O bloco publicado e seus ataques não são alterados. Equipamento do bloco não é convertido automaticamente.</p>
     {!editable && <p className="hint">Organize fora de combate e transformação.</p>}
     {error && <p role="alert" className="error">{error}</p>}
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} busy={busy} run={run} />)}</ul>
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />

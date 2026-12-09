@@ -1,4 +1,4 @@
-import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
 
 /**
@@ -29,14 +29,22 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
   if (q === '') return [];
   return compendium.items
     .map((item) => ({ item, name: normalize(item.name) }))
-    .filter(({ name }) => name.includes(q))
+    .filter(({ item, name }) => q.startsWith('id:') ? item.id === query.trim().slice(3) : name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.item.name.localeCompare(b.item.name, 'en'))
     .slice(0, limit)
     .map(({ item }): ItemSummary => {
+      const variants = item.kind === 'magic_item' && item.variants.length > 0 ? item.variants.map(v => v.id) : [undefined];
+      const npcCapabilities = variants.flatMap(variantId => {
+        const healing = npcHealingUse(item, variantId) !== undefined;
+        const defense = npcAccessoryDefenses(item, variantId).length > 0;
+        return healing || defense ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense }] : [];
+      });
+      const npc = npcCapabilities.length ? { npcCapabilities } : {};
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;
         return {
+          ...npc,
           id: item.id,
           name: item.name,
           kind: item.kind,
@@ -51,6 +59,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {
+        ...npc,
         id: item.id,
         name: item.name,
         kind: item.kind,

@@ -1,26 +1,62 @@
-import { chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
-import { toPointer, type IntentData, type PatchOp, type Role } from '../../shared/protocol';
+import { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
+import { applyHealing } from './spell-effects';
+import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
 const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
+
+/** Conserva aprovações apenas para as instâncias que continuam na raiz. */
+function inventoryValue(previous: Token['npcInventory'], revision: number, inventory: Inventory, ids = previous?.defensiveItemIds ?? []): NonNullable<Token['npcInventory']> {
+  const defensiveItemIds = ids.filter(id => inventory.items.some(entry => entry.instanceId === id));
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}) };
+}
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
 export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.inventory'>): PatchOp[] {
   const token = ctx.token(data.tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   if (token.characterId !== null || token.monsterId === null || token.summon !== null) throw violation('Inventário disponível para NPCs independentes não invocados');
-  if (ctx.current.combat || token.form || token.shift) throw violation('Organize o inventário fora de combate e transformação');
+  if (token.form || token.shift) throw violation('Inventário indisponível durante transformação');
   const current = token.npcInventory;
   if ((current?.revision ?? 0) !== data.expectedRevision) throw violation('Inventário alterado; revise a versão atual');
   const action = data.action;
   let inventory = structuredClone(current?.inventory ?? empty());
+  const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
+  if (action.kind === 'use.heal') {
+    if (token.dead || !token.hp || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');
+    const blocked = healingBlocked(ctx, token);
+    if (blocked) throw violation(blocked + ': não recupera PV');
+    const index = inventory.items.findIndex(entry => entry.instanceId === action.instanceId);
+    const entry = inventory.items[index];
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const part = item && entry ? npcHealingUse(item, entry.variantId) : undefined;
+    if (!entry || !item || !part || ctx.deps.itemProblems(entry).length) throw violation('Este item não tem cura simples suportada para NPC');
+    const name = usedItemName(item, entry.variantId).slice(0, 100);
+    const base = ctx.entryBase(playerId);
+    const left = entry.quantity - 1;
+    if (left === 0) inventory.items.splice(index, 1); else entry.quantity = left;
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: ['Item consumido; restante: ' + left] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
+  }
+  if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
+  if (action.kind === 'defense.approve') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    if (!entry) throw violation('Item não encontrado na raiz');
+    if (action.approved && (!item || ctx.deps.itemProblems(entry).length || !npcAccessoryActive(item, entry) || !npcAccessoryDefenses(item, entry.variantId).length)) throw violation('Acessório defensivo não suportado ou inativo');
+    const ids = (current?.defensiveItemIds ?? []).filter(id => id !== action.instanceId);
+    if (action.approved) ids.push(action.instanceId);
+    return [patch(inventory, ids)];
+  }
   if (action.kind === 'actor.transfer' || action.kind === 'actor.coins') {
     ctx.requireGm(role);
     const peer = action.peer;
     let other: Inventory;
     let peerPath: string;
+    let peerPrevious: Token['npcInventory'] = undefined;
     if (peer.kind === 'character') {
       const character = ctx.ownCharacter(playerId, role, peer.characterId);
       if (character.form) throw violation('Personagem transformado');
@@ -30,6 +66,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       const target = ctx.token(peer.tokenId);
       if (target.id === token.id || target.characterId !== null || target.monsterId === null || target.summon !== null || target.form || target.shift) throw violation('Destino de NPC inválido');
       if ((target.npcInventory?.revision ?? 0) !== peer.expectedRevision) throw violation('Inventário do outro NPC alterado');
+      peerPrevious = target.npcInventory;
       other = structuredClone(target.npcInventory?.inventory ?? empty());
       peerPath = toPointer('tokens', target.id, 'npcInventory');
     }
@@ -44,8 +81,8 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const validated = validateTransferredInventory(inventory);
     const validatedPeer = validateTransferredInventory(other);
     return [
-      { op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: { revision: data.expectedRevision + 1, inventory: validated } },
-      peer.kind === 'npc' ? { op: 'add', path: peerPath, value: { revision: peer.expectedRevision + 1, inventory: validatedPeer } } : { op: 'replace', path: peerPath, value: validatedPeer },
+      patch(validated),
+      peer.kind === 'npc' ? { op: 'add', path: peerPath, value: inventoryValue(peerPrevious, peer.expectedRevision + 1, validatedPeer) } : { op: 'replace', path: peerPath, value: validatedPeer },
     ];
   }
   const characterId = token.id; // Identificador exigido pelo tipo do comando compartilhado; não acessa personagem.
@@ -84,5 +121,5 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     case 'container.transfer': inventory = mutateInventoryContainers(ctx, inventory, { kind: action.kind, data: { characterId, instanceId: action.instanceId, sourceId: action.sourceId, destinationId: action.destinationId, quantity: action.quantity, expectedQuantity: action.expectedQuantity } }); break;
     case 'container.coins': inventory = mutateInventoryContainers(ctx, inventory, { kind: action.kind, data: { characterId, sourceId: action.sourceId, destinationId: action.destinationId, coin: action.coin, quantity: action.quantity, expectedQuantity: action.expectedQuantity } }); break;
   }
-  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: { revision: data.expectedRevision + 1, inventory: validateTransferredInventory(inventory) } }];
+  return [patch(inventory)];
 }

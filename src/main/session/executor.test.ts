@@ -2713,3 +2713,67 @@ describe('HostSession: NPC actor transfers', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+
+describe('HostSession: NPC consumables and defensive accessories', () => {
+  function npc() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin_warrior')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('missing NPC');
+      return value;
+    };
+    const run = (playerId: string, revision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    return { session, token, run, tokenId };
+  }
+  it('consumes one supported healing potion, logs the use, and rejects stale or unauthorized requests', () => {
+    const { session, token, run, tokenId } = npc();
+    expect(applied(session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId }, change: { kind: 'damage', amount: 4 } } }))).toBe(true);
+    expect(token().hp?.damage).toBe(4);
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'potion_of_healing', variantId: 'healing', quantity: 2 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const use = { kind: 'use.heal' as const, instanceId };
+    expect(rejection(run(BRUNO.playerId, 1, use))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 1, use))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.quantity).toBe(1);
+    expect(token().hp?.damage).toBe(0);
+    expect(session.state.chat.slice(-2).map(entry => entry.kind)).toEqual(['monster_action', 'spell_applied']);
+    expect(applied(run(ANA.playerId, 1, use))).toBe(false);
+    expect(applied(run(ANA.playerId, 2, use))).toBe(true);
+    expect(token().npcInventory?.inventory.items).toEqual([]);
+    expect(applied(run(ANA.playerId, 3, use))).toBe(false);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('uses explicit GM approval for additional armor-class effects and preserves the original block', () => {
+    const { session, token, run } = npc();
+    const original = session.creatureOf(token())?.ac;
+    expect(original).toBeDefined();
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'ring_of_protection', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    const approve = { kind: 'defense.approve' as const, instanceId, approved: true };
+    expect(rejection(run(ANA.playerId, 2, approve))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 2, approve))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe((original ?? 0) + 1);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    expect(applied(run(GM.playerId, 3, { ...approve, approved: false }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(original);
+  });
+  it('applies variant damage resistance only when approved and active', () => {
+    const { session, token, run } = npc();
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'ring_of_resistance', variantId: 'acid', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const resistsAcid = () => session.creatureOf(token())?.defenses.resistances.some(r => r.damageType === 'acid');
+    expect(resistsAcid()).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    expect(applied(run(GM.playerId, 2, { kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(resistsAcid()).toBe(true);
+    expect(applied(run(GM.playerId, 3, { kind: 'update', instanceId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(resistsAcid()).toBe(false);
+  });
+});

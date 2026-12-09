@@ -79,3 +79,13 @@ describe('monsterBlock', () => {
     expect(monsterBlock({ creatures: [], spells: [] }, 'x')).toBeNull();
   });
 });
+
+
+it('publishes exact-id NPC capabilities without changing normal searches', () => {
+  const compendium = loadSrdCompendium();
+  expect(searchItems(compendium, 'id:potion_of_healing')).toHaveLength(1);
+  expect(searchItems(compendium, 'id:potion_of_healing')[0]?.npcCapabilities).toContainEqual({ variantId: 'healing', healing: true, defense: false });
+  expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities).toEqual([{ healing: false, defense: true }]);
+  expect(searchItems(compendium, 'id:rope')[0]?.npcCapabilities).toBeUndefined();
+  expect(searchItems(compendium, 'id:unknown')).toEqual([]);
+});
