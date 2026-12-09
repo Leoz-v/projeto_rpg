@@ -1829,10 +1829,33 @@ export const BastionFacilityDetailsSchema = z.strictObject({
   hirelings: z.int().min(0).max(100), defenders: z.int().min(0).max(100),
   disabled: z.boolean(), notes: z.string().max(2000),
 });
+export const MAX_BASTION_TEMPLATES = 40;
+export const BastionRewardSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('manual') }),
+  z.strictObject({ kind: z.literal('gold'), gp: z.int().positive().max(1000000) }),
+  z.strictObject({ kind: z.literal('defenders'), count: z.int().positive().max(100) }),
+  z.strictObject({ kind: z.literal('item'), itemId: IdSchema, quantity: z.int().positive().max(9999) }),
+]);
+export const BastionTemplateDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(['basic', 'special']), size: z.enum(['cramped', 'roomy', 'vast']),
+  minimumLevel: z.int().min(1).max(20), hirelings: z.int().min(0).max(100),
+  costGp: z.int().min(0).max(1000000), days: z.int().min(0).max(3650),
+  order: BastionOrderSchema.nullable(), orderCostGp: z.int().min(0).max(1000000),
+  reward: BastionRewardSchema,
+}).refine((rule) => rule.kind === 'basic'
+  ? rule.order === null && rule.reward.kind === 'manual' && rule.orderCostGp === 0
+  : rule.minimumLevel >= 5 && rule.hirelings > 0 && rule.order !== null &&
+    (rule.reward.kind !== 'defenders' || rule.order === 'Recruit'), 'definição de instalação inválida');
+export const BastionTemplateSchema = BastionTemplateDetailsSchema.extend({ id: UuidSchema, revision: z.int().positive() });
+export type BastionTemplate = z.infer<typeof BastionTemplateSchema>;
+
 export const BastionFacilitySchema = BastionFacilityDetailsSchema.extend({
   id: UuidSchema, costGp: z.int().min(0).max(1000000),
   daysRemaining: z.int().min(0).max(3650),
   order: BastionOrderSchema.nullable(),
+  /** Cópia imutável da regra na aquisição; editar o catálogo não altera instalações existentes. */
+  template: BastionTemplateSchema.optional(),
 });
 export const BastionTurnResultSchema = z.strictObject({
   facilityId: UuidSchema, outcome: z.string().trim().min(1).max(500),
@@ -1871,6 +1894,7 @@ export const SessionStateSchema = z.strictObject({
   factions: z.record(UuidSchema, FactionRecordSchema).optional(),
   /** Bastiões públicos da mesa, com um registro por proprietário. */
   bastions: z.record(UuidSchema, BastionRecordSchema).optional(),
+  bastionCatalog: z.record(UuidSchema, BastionTemplateSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

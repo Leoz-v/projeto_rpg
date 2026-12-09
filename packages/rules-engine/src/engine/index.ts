@@ -185,3 +185,5 @@ export { drainedHealing, exhaustionAfterCure, mirrorImageDiverts, mirrorImageIgn
 export { type ConditionOrigin, conditionWard, damagePenaltyAmount, retaliationApplies, withoutRevealed } from './spell-modifiers';
 
 export * from './containers';
+
+export { bastionSpecialSlots } from './bastions';

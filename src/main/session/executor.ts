@@ -93,6 +93,7 @@ export class HostSession extends SessionContext {
       vehicles: restored?.vehicles ?? {},
       factions: restored?.factions ?? {},
       bastions: restored?.bastions ?? {},
+      bastionCatalog: restored?.bastionCatalog ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -362,6 +363,10 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'bastion.template.create':
+      case 'bastion.template.update':
+      case 'bastion.template.remove':
+      case 'bastion.build.template':
       case 'bastion.create':
       case 'bastion.update':
       case 'bastion.remove':
