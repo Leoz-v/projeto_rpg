@@ -4,6 +4,8 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
 
 ## Fases
 
+- **Posicionamento de luzes:** criação e deslocamento das luzes pontuais do mestre por clique no mapa 2D ou 3D, sem alterar protocolo ou banco (nota 0151).
+
 - **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D (nota 0150), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
 
 1. **✅ Fase 1 — Fundação, Dados & Ficha Derivada:**

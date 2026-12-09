@@ -16,6 +16,7 @@ import type { Area } from 'rules-engine/schemas';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
+import { useLightPlacement } from './use-light-placement';
 import { LightHud } from './LightHud';
 import type { LightHudTarget } from './lighting-hud-helpers';
 import type { WallTool } from './lighting-hud-helpers';
@@ -154,7 +155,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const [lightingHudOpen, setLightingHudOpen] = useState(false);
   const [wallHudOpen, setWallHudOpen] = useState(false);
   const [wallTool, setWallTool] = useState<WallTool>('none');
-  const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
   const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
@@ -256,6 +256,11 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   }, []);
 
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
+  const placing = useAreaPlacement();
+  const lightPlacement = useLightPlacement(
+    host, map, isGm && lightingHudOpen && !placing,
+    (x, y) => stage?.clientToWorld(x, y) ?? null,
+  );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
@@ -341,7 +346,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
     }
     return byToken;
   }, [state.targets, state.players, state.tokens, state.characters, info.playerId, targetingSettings.useTokenImage]);
-  const placing = useAreaPlacement();
   useEffect(() => {
     if (!stage) return;
     if (!placing || !map) {
@@ -411,6 +415,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       }
       if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
+        setLightingHudOpen(false);
         setRulerActive((prev) => !prev);
       } else if (e.code === 'Escape') {
         cancelAreaPlacement();
@@ -457,7 +462,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div ref={host} className="map-canvas" />
+      <div ref={host} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
@@ -465,7 +470,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       )}
       {map && (placing || mapTemplates.length > 0 || isGm) && (
         <div className="map-areas" role="status">
-          {isGm && !placing && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}
+          {isGm && !placing && !lightPlacement.pending && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}
           {placing && (
             <p>
               Posicionando <strong>{placing.label}</strong>: clique no mapa (Esc cancela){' '}
@@ -565,10 +570,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 setLightingHudOpen((prev) => {
                   const next = !prev;
                   if (next) {
-                    const vc = stage?.viewCenter();
-                    if (vc) {
-                      setCameraCenterCell({ x: vc.x / WORLD_UNITS_PER_CELL, y: vc.y / WORLD_UNITS_PER_CELL });
-                    }
+                    cancelAreaPlacement();
                     setRulerActive(false);
                     onFogTool('none');
                     setFogHudOpen(false);
@@ -656,7 +658,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               tokens={Object.values(state.tokens)}
               characters={state.characters}
               bakedPropLights={bakedPropLights}
-              {...(cameraCenterCell ? { viewCenterCell: cameraCenterCell } : {})}
+              pendingPlacement={lightPlacement.pending}
+               onStartPlacement={lightPlacement.start}
+               onCancelPlacement={lightPlacement.cancel}
               onError={setError}
             />
           )}
