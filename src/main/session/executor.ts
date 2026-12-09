@@ -9,6 +9,7 @@ import { mutateContainer } from './containers';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
 import { mutateFaction } from './factions';
+import { mutateBastion } from './bastions';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -91,6 +92,7 @@ export class HostSession extends SessionContext {
       groups: restored?.groups ?? {},
       vehicles: restored?.vehicles ?? {},
       factions: restored?.factions ?? {},
+      bastions: restored?.bastions ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -360,6 +362,15 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'bastion.create':
+      case 'bastion.update':
+      case 'bastion.remove':
+      case 'bastion.build':
+      case 'bastion.facility.update':
+      case 'bastion.facility.remove':
+      case 'bastion.order':
+      case 'bastion.turn':
+        return mutateBastion(this, playerId, role, intent);
       case 'faction.create':
       case 'faction.update':
       case 'faction.remove':

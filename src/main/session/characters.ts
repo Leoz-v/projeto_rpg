@@ -109,6 +109,7 @@ export function rollScores(ctx: SessionContext, playerId: string, role: Role, ch
 /** Remove o personagem; os tokens dele continuam no mapa, sem a ligação. */
 export function removeCharacter(ctx: SessionContext, playerId: string, role: Role, characterId: string): PatchOp[] {
   ctx.ownCharacter(playerId, role, characterId);
+  if (Object.values(ctx.current.bastions ?? {}).some((b) => b.characterId === characterId)) throw violation('Remova o bastião do personagem antes de excluí-lo');
   const unlink = Object.values(ctx.current.tokens)
     .filter((t) => t.characterId === characterId)
     .map((t): PatchOp => ({ op: 'replace', path: toPointer('tokens', t.id, 'characterId'), value: null }));

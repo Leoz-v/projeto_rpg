@@ -1819,6 +1819,43 @@ export const FactionRecordSchema = FactionDetailsSchema.extend({
 export type RegisteredFaction = z.infer<typeof FactionRecordSchema>;
 export type FactionRelation = z.infer<typeof FactionRelationSchema>;
 
+export const MAX_BASTION_FACILITIES = 24;
+export const BASTION_ORDERS = ['Craft', 'Empower', 'Harvest', 'Maintain', 'Recruit', 'Research', 'Trade'] as const;
+export const BastionOrderSchema = z.enum(BASTION_ORDERS);
+export const BastionFacilityDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(['basic', 'special']),
+  size: z.enum(['cramped', 'roomy', 'vast']),
+  hirelings: z.int().min(0).max(100), defenders: z.int().min(0).max(100),
+  disabled: z.boolean(), notes: z.string().max(2000),
+});
+export const BastionFacilitySchema = BastionFacilityDetailsSchema.extend({
+  id: UuidSchema, costGp: z.int().min(0).max(1000000),
+  daysRemaining: z.int().min(0).max(3650),
+  order: BastionOrderSchema.nullable(),
+});
+export const BastionTurnResultSchema = z.strictObject({
+  facilityId: UuidSchema, outcome: z.string().trim().min(1).max(500),
+});
+export const BastionRecordSchema = z.strictObject({
+  id: UuidSchema, characterId: UuidSchema, revision: z.int().positive(),
+  name: z.string().trim().min(1).max(100), description: z.string().max(4000),
+  turn: z.int().min(0).max(1000000), days: z.int().min(0).max(7000000),
+  facilities: z.array(BastionFacilitySchema).max(MAX_BASTION_FACILITIES)
+    .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'instalação repetida'),
+  history: z.array(z.strictObject({
+    turn: z.int().positive(), at: z.int().nonnegative(),
+    notes: z.string().max(1000),
+    results: z.array(z.strictObject({
+      facilityId: UuidSchema, facilityName: z.string().max(100),
+      order: BastionOrderSchema, outcome: z.string().max(500),
+    })).max(MAX_BASTION_FACILITIES),
+    completed: z.array(z.string().max(100)).max(MAX_BASTION_FACILITIES),
+  })).max(12),
+});
+export type RegisteredBastion = z.infer<typeof BastionRecordSchema>;
+export type BastionOrder = z.infer<typeof BastionOrderSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1832,6 +1869,8 @@ export const SessionStateSchema = z.strictObject({
   vehicles: z.record(UuidSchema, VehicleRecordSchema).optional(),
   /** Registro público da mesa, com relações recíprocas. */
   factions: z.record(UuidSchema, FactionRecordSchema).optional(),
+  /** Bastiões públicos da mesa, com um registro por proprietário. */
+  bastions: z.record(UuidSchema, BastionRecordSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

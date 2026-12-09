@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -484,6 +484,18 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
   z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
+  z.strictObject({ kind: z.literal('bastion.create'), data: z.strictObject({ characterId: UuidSchema, name: z.string().trim().min(1).max(100) }) }),
+  z.strictObject({ kind: z.literal('bastion.update'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), name: z.string().trim().min(1).max(100), description: z.string().max(4000) }) }),
+  z.strictObject({ kind: z.literal('bastion.remove'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('bastion.build'), data: BastionFacilityDetailsSchema.extend({ bastionId: UuidSchema, expectedRevision: z.int().positive(), costGp: z.int().min(0).max(1000000), days: z.int().min(0).max(3650) }) }),
+  z.strictObject({ kind: z.literal('bastion.facility.update'), data: BastionFacilityDetailsSchema.extend({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('bastion.facility.remove'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('bastion.order'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema, order: BastionOrderSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('bastion.turn'), data: z.strictObject({
+    bastionId: UuidSchema, expectedRevision: z.int().positive(), notes: z.string().max(1000),
+    results: z.array(BastionTurnResultSchema).max(MAX_BASTION_FACILITIES)
+      .refine((entries) => new Set(entries.map((entry) => entry.facilityId)).size === entries.length, 'resultado repetido'),
+  }) }),
   z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),
   z.strictObject({ kind: z.literal('faction.update'), data: FactionDetailsSchema.extend({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('faction.remove'), data: z.strictObject({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
