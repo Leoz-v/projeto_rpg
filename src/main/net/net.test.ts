@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket, WebSocketServer } from 'ws';
+import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
 import { ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
@@ -221,7 +221,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
   clients.push(client);
   const peer = await connection;
   const next = (type: ClientMessage['type']): Promise<ClientMessage> => new Promise((resolve) => {
-    const receive = (data: Parameters<typeof decode>[1], binary: boolean): void => {
+    const receive = (data: RawData, binary: boolean): void => {
       const decoded = decode(ClientMessageSchema, data, binary);
       if (!decoded.ok || decoded.value.type !== type) return;
       peer.off('message', receive);
@@ -253,7 +253,7 @@ describe('intent deadlines', () => {
     const second = remote.client.send(intent);
     const secondId = (await secondRequest).id;
     await vi.advanceTimersByTimeAsync(50);
-    expect(await first).toMatchObject({ status: 'rejected', code: 'internal_error', message: expect.stringContaining('não confirmou') });
+    expect(await first).toMatchObject({ status: 'rejected', code: 'internal_error', message: 'O Host não confirmou a ação a tempo. Confira o estado da mesa antes de repetir a ação.' });
     remote.reply({ type: 'IntentResult', replyTo: firstId, payload: { status: 'applied', rev: 1 } });
     remote.reply({ type: 'IntentResult', replyTo: secondId, payload: { status: 'applied', rev: 2 } });
     await flushReplies(remote);
@@ -289,7 +289,7 @@ describe('intent deadlines', () => {
     remote.reply(pending);
     await flushReplies(remote);
     await vi.advanceTimersByTimeAsync(100);
-    expect(await result).toMatchObject({ status: 'rejected', code: 'internal_error', message: expect.stringContaining('aprovação do mestre') });
+    expect(await result).toMatchObject({ status: 'rejected', code: 'internal_error', message: 'Tempo de espera pela aprovação do mestre esgotado. Confira o estado da mesa antes de repetir a ação.' });
     expect(vi.getTimerCount()).toBe(0);
   });
 
