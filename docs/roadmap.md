@@ -1,12 +1,8 @@
 # Roadmap
 
-Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versões de protocolo e de banco e a nota de decisão de cada um. O resumo e a fase atual ficam no `CLAUDE.md`; os dois andam juntos (mudou aqui, atualiza lá).
+Registro histórico do roadmap original, encerrado: cada fase, os PRs em que foi dividida, as versões de protocolo e de banco e a nota de decisão de cada um. As marcações e propostas abaixo registram o planejamento e o progresso documentado à época, não uma fila ativa nem uma garantia de que cada proposta foi implementada. As instruções vigentes ficam no `CLAUDE.md`.
 
 ## Fases
-
-- **Posicionamento de luzes:** criação e deslocamento das luzes pontuais do mestre por clique no mapa 2D ou 3D, sem alterar protocolo ou banco (nota 0151).
-
-- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D (nota 0150), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
 
 1. **✅ Fase 1 — Fundação, Dados & Ficha Derivada:**
    - ✅ Criar `docs/network-protocol.md`, `docs/effects-spec.md` e `docs/decisions/0001-electron-em-vez-de-tauri.md`.
@@ -171,6 +167,10 @@ Histórico completo do projeto: cada fase, os PRs em que foi dividida, as versõ
 
 Feitas por outros contribuidores ao lado das fases.
 
+- **Conforto do mestre (mapa):** HUD contextual para fontes de luz da superfície no 2D e 3D por clique direito ([nota 0150](decisions/0150-hud-contextual-luzes.md)), com edição de luzes dinâmicas e embutidas (cor, raios, chama), protocolo 105 e persistência de ajustes no mapa.
+- **Posicionamento de luzes:** criação e deslocamento das luzes pontuais do mestre por clique no mapa 2D ou 3D, sem alterar protocolo ou banco ([nota 0151](decisions/0151-posicionamento-de-luzes.md)).
+- **Infraestrutura:** streaming de arquivos 3D com limite de 512 MiB (nota 0149); prazo de resposta das ações remotas ([nota 0152](decisions/0152-prazo-acoes-remotas.md)).
+
 - **✅ Ferramentas de mapa (reservada para outro contribuidor, [issue #59](https://github.com/Leoz-v/projeto_rpg/issues/59)):**
    - ✅ Régua de distância local (linha com curvas via `Shift`, raio de área de impacto e alternância `ft`/`m`) no mapa 2D (`MapStage`) e no mapa 3D (`Map3DView` / `RulerTool3d`), com medições unificadas por `rules-engine/space` (`cellDistanceFeet`/`distanceFeet` e `FEET_PER_SQUARE`). Ver `docs/decisions/0057-regua-de-distancia.md`.
    - ✅ Névoa de guerra (`fog.*`, `token.vision`, `PROTOCOL_VERSION = 25`, `<campanha>.db` v15; névoa manual por células e névoa automática por alcance de visão com memória explorada e limpeza pelo mestre, nos mapas 2D e 3D). Ver `docs/decisions/0059-nevoa-de-guerra.md`.
@@ -191,6 +191,7 @@ Feitas por outros contribuidores ao lado das fases.
    - ✅ UI da mesa e da ficha para ambiente, luzes, paredes/portas e alcance de visão.
    - ✅ Ajustes da revisão de 28/11/2026: a grade de luz é calculada uma vez por mudança e compartilhada entre os jogadores (cerca de 3,5× mais rápido no Host), e as luzes de tokens ocultos não chegam aos jogadores.
    - ✅ Extração fiel de paredes 3D (rotação YXZ/`flipX`, eixo X/Z, dimensões reais via `boundsTiles`/catálogo 3D e OBBs de blocos/torres) e novos tipos de parede inspirados no Foundry VTT (`terrain_wall` com bloqueio de movimento, `invisible_wall`, `ethereal_wall`, `secret_door` mascarada para jogadores e `one_way`; nota 0113, `PROTOCOL_VERSION = 72`).
+- **Visão e colisão:** tipos de parede e porta 1-para-1 do `vision-5e` (notas 0081, 0113 e 0123).
 - **✅ Mira de tokens sincronizada (nota 0122, `PROTOCOL_VERSION = 80`):** `token.target` e `targets` em `SessionState` (filtrados na visão dos jogadores), modos `Alt+Clique` e `Sempre mirar`, seleção `Padrão`/`Fixo` com `Shift`, mira por gabarito de área (`Alt+Clique`), atalho `Alt+C` / botão para limpar alvos, retículos personalizáveis e indicadores/retratos dos alvos de outros jogadores no mapa 2D/3D.
 
 ## Revisões
@@ -202,10 +203,10 @@ Feitas por outros contribuidores ao lado das fases.
    - ✅ Executor da sessão dividido por área (`context.ts` + mapa, personagens, PV e morte, condições, combate, ataques), sem mudar comportamento. Ver `docs/decisions/0049-executor-por-area.md`.
 - **Revisão focada (28/11/2026):** iluminação e visão (#94–#100), documentos e desempenho do Host; achados e situação em `docs/revisao-2026-11.md`.
 
-## Depois
+## Propostas posteriores e adiadas (registro histórico)
 
 - **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois da Fase 10): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
-- **Redesenho da ficha** (pedido de 01/12/2026, depois do editor de conteúdo): as ideias de layout do Tidy 5e Sheets (cabeçalho com PV, CA e iniciativa, atributos em selos, barra lateral recolhível, abas, listas em seções com colunas, favoritos e botões de uso na linha), reimplementadas em React sobre a ficha derivada, sem código do Tidy. Em PRs, com as escolhas de layout levadas ao usuário. Ver `docs/decisions/0108-redesenho-da-ficha.md`. Substituído pela adoção direta do fork do Tidy 5e Sheets (Quadrone), já iniciada (PR #160): ver `docs/decisions/0118-adaptacao-tidy-5e-sheets.md`.
+- **Redesenho da ficha** (pedido de 01/12/2026, depois do editor de conteúdo): as ideias de layout do Tidy 5e Sheets (cabeçalho com PV, CA e iniciativa, atributos em selos, barra lateral recolhível, abas, listas em seções com colunas, favoritos e botões de uso na linha), reimplementadas em React sobre a ficha derivada, sem código do Tidy. Em PRs, com as escolhas de layout levadas ao usuário. Ver `docs/decisions/0108-redesenho-da-ficha.md`. Substituído pela adoção direta do fork do Tidy 5e Sheets (Quadrone, PR #160): ver `docs/decisions/0118-adaptacao-tidy-5e-sheets.md`. O VTT consome o pacote `tidy5e-sheet` diretamente; a integração de outros tipos de ficha depende dos contratos da mesa.
 
 **Nos intervalos:** os extras de conforto do mestre.
 

@@ -1,14 +1,14 @@
 # Sistema de RPG (VTT Próprio)
 
-Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender de módulos de terceiros (como no Foundry).
+Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa um fork dedicado do Tidy 5e Sheets sob controle do projeto (nota 0118).
 
 ## Evolução do Projeto
 
 Este documento é **vivo**: a direção do projeto pode mudar e novas funcionalidades serão adicionadas. Ele descreve o estado atual das decisões, não um contrato imutável.
 
 - **Instruções do usuário têm prioridade.** Se um pedido contradiz este arquivo, apontar o conflito, confirmar com o usuário e então seguir o pedido. Nunca recusar nem contornar a regra silenciosamente.
-- **Mudou uma decisão, atualiza este arquivo na mesma tarefa.** Nova funcionalidade → entra no Roadmap (o resumo aqui e o detalhe em `docs/roadmap.md`). Mudança de arquitetura, stack ou convenção → atualiza a seção correspondente, junto com o código. Este arquivo nunca deve descrever algo que o código não faz mais.
-- **Registro de decisões em `docs/decisions/`:** toda mudança relevante gera uma nota curta `NNNN-titulo.md` (ex.: `0003-trocar-pixijs.md`) com: contexto, decisão, alternativas descartadas e consequências. Notas antigas não são apagadas; uma decisão revertida ganha nova nota que a substitui.
+- **Mudou uma decisão, atualiza este arquivo na mesma tarefa.** Mudança de arquitetura, stack ou convenção → atualiza a seção correspondente, junto com o código. O roadmap original está encerrado; seu histórico permanece em `docs/roadmap.md`, sem duplicação neste arquivo. Este arquivo nunca deve descrever algo que o código não faz mais.
+- **Registro de decisões em `docs/decisions/`:** toda mudança relevante gera uma nota curta `NNNN-titulo.md` (ex.: `0003-trocar-pixijs.md`) com: contexto, decisão, alternativas descartadas e consequências. Notas antigas não são apagadas; uma decisão revertida ganha nova nota que a substitui. Usar identificadores únicos e conferir duplicidades conforme `CONTRIBUTING.md`.
 - **Princípios vs. escolhas atuais:**
   - **Princípios** (marcados com 🔒 neste arquivo): a essência do projeto. Mudá-los é possível, mas exige discussão explícita com o usuário, nota em `docs/decisions/` e revisão do impacto no resto do sistema.
   - **Escolhas atuais** (todo o resto: bibliotecas, ordem das fases, estrutura de pastas, catálogo de efeitos, formato das mensagens): podem ser trocadas livremente quando o usuário pedir, seguindo as regras acima.
@@ -20,7 +20,7 @@ Este documento é **vivo**: a direção do projeto pode mudar e novas funcionali
 2. O Host é a autoridade da sessão (estado, regras e dados rolados).
 3. Regras de D&D vivem só no motor de regras (`packages/rules-engine`), isolado de UI, Electron e Node; o resto do app só orquestra e faz I/O.
 4. Conteúdo, regras e efeitos são dados declarativos e validados, interpretados por um único motor.
-5. Sem dependência de nuvem nem de módulos de terceiros.
+5. Sem dependência de nuvem para jogar nem de módulos externos do Foundry; bibliotecas e o fork dedicado da ficha fazem parte da distribuição do app.
 6. O app só distribui conteúdo oficial do SRD (licença CC-BY 4.0). Outro conteúdo entra pelo usuário, à mão no editor de conteúdo, como homebrew da campanha dele (nota 0084).
 
 ## Problemas que o Projeto Precisa Resolver
@@ -49,7 +49,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 - **Topologia multiplayer (sem nuvem):**
   - Todos os jogadores instalam o mesmo app. Qualquer instalação pode **hospedar** ou **entrar** em uma campanha (qualquer um pode mestrar).
   - Conexão direta entre máquinas via WebSocket puro (`ws://`, biblioteca `ws` no processo main) sobre rede virtual (Tailscale/ZeroTier) — sem TLS próprio, pois o túnel da rede virtual já criptografa e autentica o tráfego.
-  - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host (nota 0150).
+  - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md)).
   - **Host é a autoridade** durante a sessão: guarda a campanha, resolve todas as regras, **rola todos os dados** (RNG exclusivo no Host) e transmite o estado resultante. Clientes nunca alteram estado nem rolam dados localmente — enviam intenções (`Intent`) ao Host.
   - Fluxo de uma ação: `renderer (cliente) -> IPC -> main (cliente) -> WS -> main (Host) -> rules-engine -> WS broadcast -> main -> IPC -> renderers`. O próprio mestre usa o mesmo fluxo via IPC local, sem atalhos.
   - **Consequência operacional:** a sessão roda no processo main do Host, então **o app do Host precisa ficar aberto** durante toda a sessão (pode minimizar; fechar o app encerra a mesa).
@@ -71,6 +71,16 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - Integridade garantida pelo hash `sha512` dos artefatos (`latest.yml`) e pelo controle do repositório. O binário **não** usa certificado pago de code signing, então:
     - **Windows:** aviso do SmartScreen na instalação inicial é esperado.
     - **Mac:** a atualização automática exige app assinado; sem assinatura, usuários de Mac atualizam manualmente baixando a release.
+
+## Integração das fichas (Tidy 5e Sheets)
+
+A decisão [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md) substitui a 0108: o fork [MOTHblank/tidy-5e-sheets](https://github.com/MOTHblank/tidy-5e-sheets) é o sistema de fichas do VTT, não apenas uma referência visual. O pacote `tidy5e-sheet` é consumido diretamente (ESM, tipos, CSS Quadrone e assets compatíveis com a CSP).
+
+- **No fork:** componentes das fichas, layout/CSS, adaptação da API do Foundry e interações de apresentação. Não duplicar essas implementações no VTT.
+- **No `projeto_rpg`:** motor de regras, dados autoritativos, permissões, persistência, protocolo, IPC e painéis específicos da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra `TidyCharacterSheet` e `TidyNpcSheet`, injeta `TidyHostSlots` e usa `useRoller` para as rolagens dos personagens.
+- **Contrato:** a ponte `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`; `tidy-intent.ts` adapta o resultado das intenções. O Host valida as `Intent` e decide o resultado. Os tipos e schemas de `src/shared/` são a referência do contrato do VTT; mudanças incompatíveis devem ser coordenadas nos dois repositórios, sem contornar permissões ou duplicar regras na UI.
+- **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. A ponte deve preservar a identidade da instância em todas as leituras, edições e atualizações; o id do compêndio não substitui o id da instância.
+- **Atualização:** a dependência raiz aponta para `github:MOTHblank/tidy-5e-sheets#main`. Após integrar a mudança no fork, executar `pnpm update:tidy` no VTT, revisar a revisão resolvida no `pnpm-lock.yaml` e versionar o lockfile. Validar typecheck, lint, testes e E2E das fichas/mesa quando a integração mudar. Não assumir que todas as fichas exportadas pelo pacote já estejam habilitadas no VTT.
 
 ## Estrutura do Repositório
 
@@ -139,7 +149,21 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 - **A ficha é sempre calculada** a partir de: escolhas + o que cada fonte concede + efeitos do inventário + ajustes do mestre. Nunca editar o resultado derivado à mão.
 - **Subir de nível = adicionar uma escolha.** O sistema lista o que o nível exige e não conclui com escolhas pendentes.
 - **Ajustes do mestre** (bênçãos, maldições, itens caseiros) entram como uma camada de efeitos declarativos por cima, preservando o cálculo base.
-- **Coordenadas do canvas:** posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5 ft = 100 unidades de mundo`), nunca pixels de tela.
+### Definições de criatura, personagens e instâncias de token
+
+Estas são regras de modelagem e critérios para a implementação; a disponibilidade de cada operação depende dos contratos vigentes.
+
+- **Definição de criatura:** a entrada de monstro do compêndio (identificada por `monsterId`) fornece estatísticas e ações de referência. É compartilhada como fonte, não como estado de combate mutável. Editar uma definição é uma operação de conteúdo distinta de editar uma criatura na mesa.
+- **Monstro independente:** cada token (identificado por `tokenId`) criado a partir da mesma definição possui seu próprio estado de combate: PV atuais e temporários, máximo/ajustes específicos da instância quando suportados, condições, usos de recursos, recargas e demais efeitos. Alterar um deles não altera a definição nem os outros tokens. Não usar `monsterId` como chave de estado ou alvo de uma edição de instância.
+- **Token vinculado a personagem:** o vínculo explícito por `characterId` representa o mesmo personagem da campanha; ficha, inventário e estado do personagem pertencem ao registro do personagem, não a uma cópia por token. Alterações nesse registro refletem em todos os tokens vinculados a ele. Posição, orientação, elevação e outros dados próprios do mapa continuam pertencendo ao token.
+- **Valores derivados vs. estado mutável:** a ficha derivada é calculada pelo motor a partir das fontes e modificadores. PV atuais/temporários, gastos e condições são estado de execução autorizado pelo Host; ajustes de valores derivados devem alterar a fonte/modificador apropriado, não o resultado calculado.
+- **Fluxo:** identificar explicitamente o alvo (`tokenId` para o monstro independente; `characterId` para o estado do personagem vinculado), enviar a intenção existente, validar permissões no Host, persistir e transmitir o estado correto. Se o contrato não suportar uma operação, evoluí-lo conforme as regras do projeto, sem editar estado local nem recorrer à definição compartilhada.
+- **Regressão:** mudanças nesse fluxo devem testar dois tokens independentes do mesmo monstro (editar um não muda o outro nem a definição) e tokens vinculados ao mesmo personagem (estado do personagem compartilhado, dados do mapa independentes), incluindo sincronização e persistência quando aplicáveis.
+
+
+## Coordenadas do canvas
+
+Posições de tokens e medições usam unidades lógicas do grid (`1 célula = 5 ft = 100 unidades de mundo`), nunca pixels de tela.
 
 ## Testes
 
@@ -150,17 +174,9 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 - **Ponta a ponta (Playwright, `e2e/`, nota 0073):** `pnpm test:e2e` abre o app de verdade, com o mestre e um jogador em perfis temporários. Na CI, só no Linux. O mapa é conferido pela interface, sem comparar imagens.
 - Testes de integração do processo main para migrações SQLite, hash SHA-256 de assets e handshake de protocolo.
 
-## Roadmap
+## Histórico do projeto
 
-O histórico completo (PRs, versões de protocolo e banco, notas) fica em `docs/roadmap.md`; este resumo e ele mudam juntos.
-
-- ✅ **Fases 1 a 8:** fundação e ficha derivada (1), automação de efeitos (1.5), mesa e rede (2), fichas e progressão (3), ações e efeitos (4), combate (5), recursos e descansos (6), magias estruturadas (7), ações de monstro (8).
-- ✅ **Trilhas paralelas:** ferramentas de mapa ([issue #59](https://github.com/Leoz-v/projeto_rpg/issues/59)), mapas 3D (nota 0056), iluminação, visão, colisão, tipos de parede e porta 1-para-1 do `vision-5e` (notas 0081, 0113 e 0123) e mira de tokens sincronizada (nota 0122). As fontes de luz da superfície têm HUD contextual do mestre por clique direito nos marcadores 2D/3D, incluindo cor, raios e chama das fontes embutidas (protocolo 105, nota 0150). O mestre posiciona e move fontes pontuais por clique nos mapas 2D e 3D (nota 0151). Falta a navegação específica de jogador em 3D.
-- ✅ **Fase 9 — Ações dos personagens e itens** (notas 0074 a 0091): usar itens, cargas e pergaminhos, dano extra nos ataques, características que curam, reforçam ou forçam salvaguardas, Bardic Inspiration, regras passivas na rolagem, usos depois da própria falha, reações ao dano, usos ao cair a 0 PV e na rolagem e nas salvaguardas dos outros (Cutting Words, Improve Fate, Countercharm).
-- **Atual: Fase 10 — Completar o SRD** (nota 0092): a fila do backlog dividida por frente, na ordem monstros, áreas de efeito no mapa, características, itens, invocações e formas, o conteúdo fora da importação, o resto do SRD e os conversores em TypeScript. Feito: os traços dos monstros nas rolagens (nota 0093), as reações ao dano e ao turno (nota 0094) as reações dos monstros (nota 0095) as ações que conjuram magias (nota 0096) e os efeitos diretos e o Swallow (nota 0097); a frente de monstros está fechada. Feito também: as áreas de efeito no mapa (notas 0098 a 0102: a área nos dados, o gabarito compartilhado no mapa 2D, as auras e as explosões dos monstros, os itens com área e a área livre do mestre). Na frente de características: os reforços das magias (nota 0103), a quantidade de ataques no turno (nota 0104), o que muda um ataque (nota 0105), as reações e o resto dos ataques (nota 0106) a Metamagic ao conjurar com os Pontos de Feitiçaria (nota 0109) a Metamagic depois da rolagem com o Overchannel (nota 0110) os recursos convertidos em espaços de magia e de volta (nota 0111) o descanso, a Inspiração Heroica e a cura (nota 0112) e as áreas das características, com as auras do paladino nos aliados (nota 0114); a frente de características está fechada. Na frente de itens: os que conjuram magias (nota 0115), os que mudam a ficha e a defesa (nota 0116) e os do ataque e das reações (nota 0117); a frente de itens está fechada. Na frente de invocações e formas: invocar criaturas por magia e por item (nota 0119) e os monstros que criam criaturas (nota 0120); as formas dos personagens, com o Wild Shape e o Shapechange como camada na ficha (nota 0121); o Polymorph, o True Polymorph e o Animal Shapes em outras criaturas, inclusive monstros, com a camada de forma no token (nota 0124); as trocas de forma dos monstros, com o Shape-Shift, o Misty Escape e o Incubus e o Succubus Form (nota 0125); os blocos que ficam dentro das magias, com Find Steed, Giant Insect, Summon Dragon e Animate Objects (nota 0126); a frente de invocações e formas está fechada. No conteúdo fora da importação, em quatro PRs: os venenos (nota 0127), as armadilhas (nota 0128), o cálculo de encontros (nota 0129) e as montarias, os veículos e os serviços pagos (nota 0130); o conteúdo fora da importação está fechado. Agora, antes dos conversores em TypeScript, o resto do SRD que nunca foi importado, em sete PRs (23a a 23g): feitos as bugigangas e o antecedente próprio (nota 0131), os perigos, o ambiente e o medo (nota 0132), as maldições e os contágios (nota 0133), a viagem (nota 0134), a fabricação (nota 0135) o combate montado e subaquático (nota 0136), as maldições dos monstros (nota 0137) e o Counterspell, o Hellfire Spellcasting e o Reflective Carapace (nota 0138), que esvaziam a frente de monstros do backlog. Agora, a revisão das entradas deixadas com o mestre (23g), em quatro grupos: feitos o 23g1a, de volta da morte (nota 0139), o 23g1b, cura e restauração (nota 0140), o 23g2a, reações e defesas (nota 0141), o 23g2b, os modificadores de magia (nota 0142), o 23g2c, tamanho e arma (nota 0143), o 23g3a, a salvaguarda repetida (nota 0144), o 23g3b, as etapas (nota 0145), o 23g3c, as áreas por turno (nota 0146), e o 23g4, os itens (nota 0147), que fecha o 23g e o resto do SRD. Agora, os conversores de texto em TypeScript (nota 0148), em seis PRs: feitos o 24a, monstros, e o 24b, magias; próximos, itens, talentos, antecedentes e espécies.
-- ⏸️ **Adiado:** cópia offline do personagem com aprovação do mestre (nota 0034).
-- **Revisões:** `docs/revisao-2026-11.md` (a geral de novembro e a focada de 28/11/2026).
-- **Depois:** o editor de conteúdo e automações (homebrew, nota 0084), só depois da Fase 10; a adaptação da ficha de personagem para o layout Quadrone do Tidy 5e já foi iniciada em React (nota 0118, substituindo a 0108, com fichas de NPC/item como próximos passos); os extras de conforto do mestre nos intervalos e os extras futuros listados em `docs/roadmap.md` (tela de compêndio, abrir campanha de arquivo, tokens a partir de imagem, vários inimigos de uma vez).
+O roadmap original está encerrado. O histórico das fases, decisões, revisões, trilhas paralelas e ideias adiadas permanece em [`docs/roadmap.md`](docs/roadmap.md). As marcações históricas não são uma fila de trabalho obrigatória. Novas tarefas seguem o pedido do usuário e os princípios do projeto.
 
 ## Comandos
 
@@ -202,7 +218,7 @@ pnpm build
 - **Sem mutação direta no cliente:** componentes React nunca alteram estado da campanha diretamente; sempre despacham uma `Intent`.
 - **Contratos fechados:** mensagens de rede e tipos de efeito só existem se estiverem em `docs/`.
 - **Erros tratados:** no processo main, nunca deixar exceções derrubarem a sessão; erros de IPC e de rede são convertidos em respostas tipadas e serializáveis.
-- **Escopo disciplinado:** por padrão, respeitar a fase atual do Roadmap, sem abstrações especulativas de fases futuras. Se o usuário pedir algo fora da fase atual, implementar normalmente e atualizar o Roadmap (ver "Evolução do Projeto").
+- **Escopo disciplinado:** implementar o pedido atual, sem abstrações especulativas nem tarefas não solicitadas. O roadmap histórico não restringe novas funcionalidades. Registrar decisões relevantes conforme "Evolução do Projeto".
 - **Trabalho de interface com o Claude Code:** antes de criar, mudar ou revisar componentes, CSS, layout ou acessibilidade do renderer, carregar a skill `ui-ux-pro-max` (plugin compartilhado em `.claude/settings.json`). As recomendações dela seguem estas convenções: não trocam a stack (ex.: Tailwind ou shadcn/ui) sem a decisão do usuário.
 - **Estas restrições valem até serem mudadas:** qualquer uma pode ser revista a pedido do usuário, seguindo as regras de "Evolução do Projeto".
 - **Documentação modular:** manter especificações extensas em `docs/` para não inflar este arquivo.

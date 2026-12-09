@@ -8,7 +8,7 @@ O que já funciona:
 - **Mesa em rede:** o Host guarda a campanha, aplica as regras e rola todos os dados; mapa com grid, tokens criados do compêndio de monstros e chat com rolagens.
 - **Combate assistido:** iniciativa e turnos, ataques contra a CA, salvaguardas forçadas, dano com resistências, maestrias de arma, condições com duração, Salvaguardas contra a Morte e Concentração. O Host propõe e o mestre confirma ou corrige.
 
-> As Fases 1 a 5 do Roadmap estão concluídas. O que vem a seguir está em [`docs/revisao-2026-11.md`](docs/revisao-2026-11.md) e no Roadmap do [`CLAUDE.md`](CLAUDE.md).
+> O roadmap original está encerrado. Seu histórico está em [`docs/roadmap.md`](docs/roadmap.md); as revisões estão em [`docs/revisao-2026-11.md`](docs/revisao-2026-11.md) e as diretrizes vigentes em [`CLAUDE.md`](CLAUDE.md).
 
 ## Requisitos
 
