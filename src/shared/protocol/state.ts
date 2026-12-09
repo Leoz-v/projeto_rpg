@@ -1801,6 +1801,24 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 }).refine((vehicle) => vehicle.hp <= vehicle.hpMax, 'PV acima do máximo');
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
+export const MAX_FACTIONS = 30;
+export const FactionMemberSchema = z.strictObject({
+  characterId: UuidSchema, rank: z.string().trim().max(100), renown: z.int().min(0).max(10000),
+});
+export const FactionRelationSchema = z.enum(['allied', 'neutral', 'hostile']);
+export const FactionDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  motto: z.string().max(200), description: z.string().max(4000),
+  members: z.array(FactionMemberSchema).max(MAX_COMBATANTS)
+    .refine((entries) => new Set(entries.map((e) => e.characterId)).size === entries.length, 'membro repetido'),
+});
+export const FactionRecordSchema = FactionDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(),
+  relationships: z.record(UuidSchema, FactionRelationSchema),
+});
+export type RegisteredFaction = z.infer<typeof FactionRecordSchema>;
+export type FactionRelation = z.infer<typeof FactionRelationSchema>;
+
 export const SessionStateSchema = z.strictObject({
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
@@ -1812,6 +1830,8 @@ export const SessionStateSchema = z.strictObject({
   /** Estoque e membros públicos da mesa; somente o mestre altera. */
   groups: z.record(UuidSchema, PartyGroupSchema).optional(),
   vehicles: z.record(UuidSchema, VehicleRecordSchema).optional(),
+  /** Registro público da mesa, com relações recíprocas. */
+  factions: z.record(UuidSchema, FactionRecordSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

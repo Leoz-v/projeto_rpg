@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -484,6 +484,13 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
   z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
+  z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),
+  z.strictObject({ kind: z.literal('faction.update'), data: FactionDetailsSchema.extend({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('faction.remove'), data: z.strictObject({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('faction.relation'), data: z.strictObject({
+    factionId: UuidSchema, otherId: UuidSchema, expectedRevision: z.int().positive(),
+    otherExpectedRevision: z.int().positive(), relation: FactionRelationSchema.nullable(),
+  }) }),
   z.strictObject({ kind: z.literal('vehicle.create'), data: z.strictObject({ itemId: IdSchema, name: z.string().trim().min(1).max(100) }) }),
   z.strictObject({ kind: z.literal('vehicle.update'), data: VehicleDetailsSchema.extend({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('vehicle.remove'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),

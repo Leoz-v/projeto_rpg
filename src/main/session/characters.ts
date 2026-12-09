@@ -120,7 +120,11 @@ export function removeCharacter(ctx: SessionContext, playerId: string, role: Rol
     op: 'replace', path: toPointer('vehicles', v.id),
     value: { ...v, revision: v.revision + 1, occupants: v.occupants.filter((o) => o.characterId !== characterId) },
   }));
-  return [...unlink, ...groups, ...vehicles, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
+  const factions: PatchOp[] = Object.values(ctx.current.factions ?? {}).filter((f) => f.members.some((m) => m.characterId === characterId)).map((f) => ({
+    op: 'replace', path: toPointer('factions', f.id),
+    value: { ...f, revision: f.revision + 1, members: f.members.filter((m) => m.characterId !== characterId) },
+  }));
+  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {
