@@ -37,6 +37,18 @@ const CombatJoinSchema = z
   .refine((d) => (d.surprisedTokenIds ?? []).every((id) => d.tokenIds.includes(id)), { message: 'surpreso fora da lista de tokens' });
 const CoinsSchema = z.int().min(0).max(MAX_COINS);
 
+const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('add'), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }),
+  z.strictObject({ kind: z.literal('remove'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('update'), instanceId: InstanceIdSchema, quantity: QuantitySchema, equipped: z.boolean(), attuned: z.boolean() }),
+  z.strictObject({ kind: z.literal('currency'), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }),
+  z.strictObject({ kind: z.literal('container.open'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('container.close'), containerId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('container.move'), containerId: InstanceIdSchema, destinationId: InstanceIdSchema.nullable() }),
+  z.strictObject({ kind: z.literal('container.transfer'), instanceId: InstanceIdSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), quantity: QuantitySchema, expectedQuantity: QuantitySchema }),
+  z.strictObject({ kind: z.literal('container.coins'), sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }),
+]);
+
 export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
@@ -126,6 +138,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('spell.prepare_wizard'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
+  z.strictObject({ kind: z.literal('npc.inventory'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), action: NpcInventoryActionSchema }) }),
   z.strictObject({ kind: z.literal('token.journal'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), text: z.string().max(4000) }) }),
   z.strictObject({ kind: z.literal('journal.create'), data: z.strictObject({ characterId: UuidSchema, entry: JournalDraftSchema }) }),
   z.strictObject({ kind: z.literal('journal.update'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive(), entry: JournalDraftSchema }) }),

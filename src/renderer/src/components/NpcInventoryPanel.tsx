@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react';
+import { CONTAINER_RULES, type Inventory, type InventoryEntry } from 'rules-engine';
+import type { ItemSummary, TableView } from '../../../shared/ipc';
+import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type Token } from '../../../shared/protocol';
+import { useInventoryLabels } from './inventory-labels';
+
+type Action = IntentData<'npc.inventory'>['action'];
+type Run = (action: Action) => Promise<boolean>;
+const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
+const empty = (): Inventory => ({ items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
+const integer = (value: string, min: number, max: number) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
+const locationId = (id: string) => id === '' ? null : id;
+
+function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<{ query: string; items: ItemSummary[] }>({ query: '', items: [] });
+  const [selected, setSelected] = useState<ItemSummary | null>(null);
+  const [variant, setVariant] = useState('');
+  const [base, setBase] = useState('');
+  const [spell, setSpell] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (selected || query.trim().length < 2) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      void window.vtt.searchItems(query).then(result => {
+        if (!alive) return;
+        setResults({ query, items: result.ok ? result.value.filter(item => !item.service) : [] });
+        setError(result.ok ? null : result.error.message);
+      }, (cause: unknown) => { if (alive) setError(String(cause)); });
+    }, 150);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [query, selected]);
+  const spells = selected?.variants.find(entry => entry.id === variant)?.spells ?? [];
+  return <form className="stack" onSubmit={event => {
+    event.preventDefault();
+    if (busy || !selected || !integer(quantity, 1, MAX_ITEM_QUANTITY)) return;
+    void run({ kind: 'add', itemId: selected.id, quantity: Number(quantity),
+      ...(base ? { baseItemId: base } : {}), ...(variant ? { variantId: variant } : {}), ...(spell ? { spellId: spell } : {}) })
+      .then(ok => { if (ok) { setSelected(null); setQuery(''); } });
+  }}>
+    <label>Buscar item no compêndio<input value={query} onChange={event => { setQuery(event.target.value); setSelected(null); setError(null); }} /></label>
+    {error && <p role="alert">{error}</p>}
+    {!selected && query.trim().length >= 2 && results.query === query && <ul>{results.items.map(item => <li key={item.id}><button type="button" onClick={() => {
+      setSelected(item); setVariant(item.variants[0]?.id ?? ''); setBase(item.bases[0]?.id ?? ''); setSpell(item.variants[0]?.spells?.[0]?.id ?? ''); setQuantity('1');
+    }}>{item.name}</button></li>)}</ul>}
+    {selected && <>
+      <strong>{selected.name}</strong>
+      {selected.variants.length > 0 && <label>Variante<select value={variant} onChange={event => {
+        const next = event.target.value;
+        setVariant(next); setSpell(selected.variants.find(entry => entry.id === next)?.spells?.[0]?.id ?? '');
+      }}>{selected.variants.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>}
+      {selected.bases.length > 0 && <label>Item base<select value={base} onChange={event => setBase(event.target.value)}>{selected.bases.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>}
+      {spells.length > 0 && <label>Magia<select value={spell} onChange={event => setSpell(event.target.value)}>{spells.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>}
+      <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+      <button type="submit" disabled={busy || !integer(quantity, 1, MAX_ITEM_QUANTITY)}>Adicionar item</button>
+    </>}
+  </form>;
+}
+
+function ItemRow({ entry, name, editable, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; busy: boolean; run: Run }) {
+  const [quantity, setQuantity] = useState(String(entry.quantity));
+  const [equipped, setEquipped] = useState(entry.equipped);
+  const [attuned, setAttuned] = useState(entry.attuned);
+  const dirty = quantity !== String(entry.quantity) || equipped !== entry.equipped || attuned !== entry.attuned;
+  return <li className="stack">
+    <strong>{name} × {entry.quantity}</strong>
+    <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
+    {editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
+      <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+      <label className="check"><input type="checkbox" checked={equipped} onChange={event => setEquipped(event.target.checked)} />Equipado</label>
+      <label className="check"><input type="checkbox" checked={attuned} onChange={event => setAttuned(event.target.checked)} />Sintonizado</label>
+      <button type="submit" disabled={busy || !dirty || !integer(quantity, 1, MAX_ITEM_QUANTITY)}>Salvar</button>
+      <button type="button" disabled={busy} className="danger" onClick={() => { if (window.confirm('Remover esta entrada?')) void run({ kind: 'remove', instanceId: entry.instanceId }); }}>Remover</button>
+      {Object.hasOwn(CONTAINER_RULES, entry.itemId) && !entry.equipped && !entry.attuned && <button type="button" disabled={busy} onClick={() => void run({ kind: 'container.open', instanceId: entry.instanceId })}>Ativar recipiente</button>}
+    </form>}
+  </li>;
+}
+
+function CurrencyEditor({ currency, run, busy }: { currency: Inventory['currency']; run: Run; busy: boolean }) {
+  const [draft, setDraft] = useState(() => ({ ...currency }));
+  const valid = Object.values(draft).every(value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COINS);
+  return <form className="row" onSubmit={event => { event.preventDefault(); if (valid && !busy) void run({ kind: 'currency', currency: draft }); }}>
+    {COINS.map(coin => <label key={coin}>{coin.toUpperCase()}<input type="number" min={0} max={MAX_COINS} value={draft[coin]} onChange={event => setDraft(current => ({ ...current, [coin]: Number(event.target.value) }))} /></label>)}
+    <button type="submit" disabled={!valid || busy || COINS.every(coin => draft[coin] === currency[coin])}>Salvar moedas</button>
+  </form>;
+}
+
+function Containers({ inventory, label, editable, busy, run }: { inventory: Inventory; label: (entry: InventoryEntry) => string; editable: boolean; busy: boolean; run: Run }) {
+  const containers = inventory.containers ?? [];
+  const [source, setSource] = useState('');
+  const [destination, setDestination] = useState('');
+  const [instance, setInstance] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [coin, setCoin] = useState<(typeof COINS)[number]>('gp');
+  const [coinQuantity, setCoinQuantity] = useState('1');
+  const [moving, setMoving] = useState('');
+  const [parent, setParent] = useState('');
+  const sourceStock = source === '' ? inventory : containers.find(c => c.shell.instanceId === source);
+  const destinationValid = destination === '' || containers.some(c => c.shell.instanceId === destination);
+  const available = (sourceStock?.items ?? []).filter(entry => !entry.equipped && !entry.attuned && !entry.pact);
+  const selected = available.find(entry => entry.instanceId === instance);
+  const canTransfer = editable && !busy && !!sourceStock && destinationValid && source !== destination;
+  const moved = containers.find(c => c.shell.instanceId === moving);
+  const parentValid = parent === '' || containers.some(c => c.shell.instanceId === parent && c.shell.instanceId !== moving);
+  const nameOf = (id: string) => { const c = containers.find(c => c.shell.instanceId === id); return c ? label(c.shell) : id; };
+  const options = (exclude?: string) => <><option value="">Inventário principal</option>{containers.filter(c => c.shell.instanceId !== exclude).map(c => <option key={c.shell.instanceId} value={c.shell.instanceId}>{label(c.shell)} · {c.shell.instanceId.slice(0, 8)}</option>)}</>;
+  if (!containers.length) return null;
+  return <section className="stack">
+    <h4>Recipientes</h4>
+    {containers.map(c => <div key={c.shell.instanceId} className="stack">
+      <strong>{label(c.shell)} · {c.shell.instanceId.slice(0, 8)}</strong>
+      <span className="hint">{c.parentId === null ? 'Inventário principal' : 'Dentro de ' + nameOf(c.parentId)}</span>
+      <ul>{c.items.map(item => <li key={item.instanceId}>{label(item)} × {item.quantity}</li>)}</ul>
+      <span className="hint">{COINS.map(coin => coin.toUpperCase() + ': ' + c.currency[coin]).join(' · ')}</span>
+      {editable && <button type="button" disabled={busy || c.parentId !== null || c.items.length > 0 || Object.values(c.currency).some(n => n > 0) || containers.some(child => child.parentId === c.shell.instanceId)}
+        onClick={() => void run({ kind: 'container.close', containerId: c.shell.instanceId })}>Desativar vazio</button>}
+    </div>)}
+    {editable && <fieldset disabled={busy} className="stack">
+      <legend>Organizar recipientes</legend>
+      <div className="row"><label>Origem<select value={source} onChange={event => { setSource(event.target.value); setInstance(''); }}>{options()}</select></label>
+      <label>Destino<select value={destination} onChange={event => setDestination(event.target.value)}>{options()}</select></label></div>
+      <form className="row" onSubmit={event => { event.preventDefault(); if (canTransfer && selected && integer(quantity, 1, selected.quantity)) void run({ kind: 'container.transfer', instanceId: selected.instanceId, quantity: Number(quantity), expectedQuantity: selected.quantity, sourceId: locationId(source), destinationId: locationId(destination) }); }}>
+        <label>Item<select value={instance} onChange={event => { setInstance(event.target.value); setQuantity('1'); }}><option value="">Selecionar…</option>{available.map(entry => <option key={entry.instanceId} value={entry.instanceId}>{label(entry)} × {entry.quantity}</option>)}</select></label>
+        <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+        <button type="submit" disabled={!canTransfer || !selected || !integer(quantity, 1, selected.quantity)}>Transferir item</button>
+      </form>
+      <form className="row" onSubmit={event => { event.preventDefault(); if (canTransfer && sourceStock && integer(coinQuantity, 1, sourceStock.currency[coin])) void run({ kind: 'container.coins', sourceId: locationId(source), destinationId: locationId(destination), coin, quantity: Number(coinQuantity), expectedQuantity: sourceStock.currency[coin] }); }}>
+        <label>Moeda<select value={coin} onChange={event => { const next = COINS.find(c => c === event.target.value); if (next) setCoin(next); }}>{COINS.map(c => <option key={c} value={c}>{c.toUpperCase()} ({sourceStock?.currency[c] ?? 0})</option>)}</select></label>
+        <label>Quantidade<input type="number" min={1} value={coinQuantity} onChange={event => setCoinQuantity(event.target.value)} /></label>
+        <button type="submit" disabled={!canTransfer || !sourceStock || !integer(coinQuantity, 1, sourceStock.currency[coin])}>Transferir moedas</button>
+      </form>
+      <form className="row" onSubmit={event => { event.preventDefault(); if (moved && parentValid && moved.parentId !== locationId(parent)) void run({ kind: 'container.move', containerId: moved.shell.instanceId, destinationId: locationId(parent) }); }}>
+        <label>Recipiente<select value={moving} onChange={event => { setMoving(event.target.value); setParent(''); }}><option value="">Selecionar…</option>{containers.map(c => <option key={c.shell.instanceId} value={c.shell.instanceId}>{label(c.shell)} · {c.shell.instanceId.slice(0, 8)}</option>)}</select></label>
+        <label>Novo pai<select value={parent} onChange={event => setParent(event.target.value)}>{options(moving)}</select></label>
+        <button type="submit" disabled={!moved || !parentValid || moved.parentId === locationId(parent)}>Mover recipiente</button>
+      </form>
+    </fieldset>}
+  </section>;
+}
+
+export function NpcInventoryPanel({ token, view }: { token: Token; view: TableView }) {
+  const inventory = token.npcInventory?.inventory ?? empty();
+  const revision = token.npcInventory?.revision ?? 0;
+  const editable = (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) && !view.state.combat && !token.form && !token.shift && token.summon === null;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'name' | 'quantity'>('name');
+  const pending = useRef(false);
+  const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
+  const rows = inventory.items.filter(entry => label(entry).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
+    .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
+  const run: Run = async action => {
+    if (!editable || pending.current) return false;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });
+      const message = !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : result.value.status === 'pending_gm' ? 'Ação pendente do mestre' : null;
+      setError(message); return message === null;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return false; }
+    finally { pending.current = false; setBusy(false); }
+  };
+  return <section className="stack">
+    <h3>Inventário da instância</h3>
+    <p className="hint">Itens persistentes deste NPC, separados do equipamento do bloco. Equipar ou sintonizar não recalcula os atributos ou ataques do monstro. O equipamento do bloco não é convertido automaticamente.</p>
+    {!editable && <p className="hint">Organize fora de combate e transformação.</p>}
+    {error && <p role="alert" className="error">{error}</p>}
+    <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
+      <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
+    {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} busy={busy} run={run} />)}</ul>
+    {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
+    {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
+    <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />
+  </section>;
+}

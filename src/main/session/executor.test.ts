@@ -2634,3 +2634,44 @@ describe('HostSession: token.update (rotation & elevation)', () => {
     expect(session.state.tokens[goblinToken.id]).toMatchObject({ rotation: 270, elevation: -10 });
   });
 });
+
+
+describe('HostSession: NPC inventory', () => {
+  it('persists distinct instance identity, restricts owners, and rejects stale revisions', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id) });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id ?? '';
+    const run = (playerId: string, expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(rejection(run(BRUNO.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe(true);
+    const entry = session.state.tokens[tokenId]?.npcInventory?.inventory.items[0];
+    if (!entry) throw new Error('missing NPC inventory entry');
+    expect(entry.quantity).toBe(2);
+    expect(applied(run(ANA.playerId, 0, { kind: 'remove', instanceId: entry.instanceId }))).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId: entry.instanceId, quantity: 3, equipped: false, attuned: false }))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcInventory?.inventory.items[0]).toMatchObject({ instanceId: entry.instanceId, quantity: 3 });
+    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcInventory).toBeUndefined();
+    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcInventory?.revision).toBe(2);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('shares validated container operations without affecting character inventories', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
+    const { mapId } = withMap(session);
+    session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin' } });
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id ?? '';
+    const run = (expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) => session.handle(GM.playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(0, { kind: 'add', itemId: 'backpack', quantity: 1 }))).toBe(true);
+    expect(applied(run(1, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe(true);
+    const items = session.state.tokens[tokenId]?.npcInventory?.inventory.items ?? [];
+    const bag = items.find(item => item.itemId === 'backpack')?.instanceId ?? '';
+    const rope = items.find(item => item.itemId === 'rope')?.instanceId ?? '';
+    expect(applied(run(2, { kind: 'container.open', instanceId: bag }))).toBe(true);
+    expect(applied(run(3, { kind: 'container.transfer', instanceId: rope, sourceId: null, destinationId: bag, quantity: 1, expectedQuantity: 2 }))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcInventory?.inventory.containers?.[0]?.items[0]?.quantity).toBe(1);
+    expect(applied(run(4, { kind: 'container.move', containerId: bag, destinationId: bag }))).toBe(false);
+    expect(applied(run(4, { kind: 'container.close', containerId: bag }))).toBe(false);
+    expect(session.state.characters).toEqual({});
+  });
+});

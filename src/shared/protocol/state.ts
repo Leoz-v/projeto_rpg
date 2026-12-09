@@ -1377,6 +1377,8 @@ export const CreatureFormSchema = z.strictObject({
 });
 export type CreatureForm = z.infer<typeof CreatureFormSchema>;
 
+export const NpcInventorySchema = z.strictObject({ revision: z.int().positive(), inventory: InventorySchema });
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   mapId: UuidSchema,
@@ -1386,6 +1388,7 @@ export const TokenSchema = z.strictObject({
   monsterId: z.string().min(1).nullable(),
   image: Sha256Schema.nullable(),
   ownerIds: z.array(UuidSchema),
+  npcInventory: NpcInventorySchema.optional(),
   npcJournal: z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() }).optional(),
   /** Personagem representado pelo token, ou `null` (monstro, objeto). */
   characterId: UuidSchema.nullable(),

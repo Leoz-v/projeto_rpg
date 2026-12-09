@@ -1,16 +1,21 @@
-import { CONTAINER_RULES, containerViews, isExtradimensional, MAX_CONTAINERS } from 'rules-engine';
+import { type Inventory, CONTAINER_RULES, containerViews, isExtradimensional, MAX_CONTAINERS } from 'rules-engine';
 import { toPointer, type Intent, type PatchOp, type Role } from '../../shared/protocol';
 import { requireInactiveItem, transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 import { type SessionContext, violation } from './context';
 
-type ContainerIntent = Extract<Intent, { kind: 'container.open' | 'container.close' | 'container.move' | 'container.transfer' | 'container.coins' }>;
+export type ContainerIntent = Extract<Intent, { kind: 'container.open' | 'container.close' | 'container.move' | 'container.transfer' | 'container.coins' }>;
 const emptyCoins = () => ({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 });
 
 export function mutateContainer(ctx: SessionContext, playerId: string, role: Role, intent: ContainerIntent): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, intent.data.characterId);
   if (ctx.current.combat || character.form) throw violation('Organize recipientes fora do combate e da transformação.');
-  const before = new Map(containerViews(character.inventory, (id) => ctx.deps.item(id)).map((c) => [c.id, c]));
-  const inventory = structuredClone(character.inventory);
+  return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory'), value: mutateInventoryContainers(ctx, character.inventory, intent) }];
+}
+
+/** Mesmas regras de hierarquia, capacidade e identidade para personagens e NPCs. */
+export function mutateInventoryContainers(ctx: Pick<SessionContext, 'deps'>, original: Inventory, intent: ContainerIntent): Inventory {
+  const before = new Map(containerViews(original, (id) => ctx.deps.item(id)).map((c) => [c.id, c]));
+  const inventory = structuredClone(original);
   const containers = inventory.containers ??= [];
   const get = (id: string) => {
     const c = containers.find((entry) => entry.shell.instanceId === id);
@@ -18,7 +23,6 @@ export function mutateContainer(ctx: SessionContext, playerId: string, role: Rol
     return c;
   };
   const location = (id: string | null) => id === null ? inventory : get(id);
-  const d = intent.data;
   switch (intent.kind) {
     case 'container.open': {
       const index = inventory.items.findIndex((entry) => entry.instanceId === intent.data.instanceId);
@@ -70,5 +74,5 @@ export function mutateContainer(ctx: SessionContext, playerId: string, role: Rol
       view.contentWeight <= old.contentWeight && view.unknownItems <= old.unknownItems) continue;
     throw violation(`${view.name}: capacidade excedida ou peso desconhecido`);
   }
-  return [{ op: 'replace', path: toPointer('characters', d.characterId, 'inventory'), value: parsed }];
+  return parsed;
 }

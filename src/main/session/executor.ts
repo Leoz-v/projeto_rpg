@@ -6,6 +6,7 @@ import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromS
 import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareWizardSpells, updateBiography, updateCharacter, updateItem } from './characters';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
+import { mutateNpcInventory } from './npc-inventory';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
 import { mutateFaction } from './factions';
@@ -246,6 +247,8 @@ export class HostSession extends SessionContext {
         return prepareWizardSpells(this, playerId, role, intent.data);
       case 'character.biography':
         return updateBiography(this, playerId, role, intent.data);
+      case 'npc.inventory':
+        return mutateNpcInventory(this, playerId, role, intent.data);
       case 'token.journal': {
         const token = this.token(intent.data.tokenId);
         if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
