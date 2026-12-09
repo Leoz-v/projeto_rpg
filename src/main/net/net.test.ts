@@ -194,6 +194,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
   client: HostClient;
   next: (type: ClientMessage['type']) => Promise<ClientMessage>;
   reply: (message: OutgoingHostMessage) => void;
+  closed: Promise<void>;
 }> {
   const { session } = await host();
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
@@ -220,6 +221,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
   const client = await HostClient.connect({ url: `ws://127.0.0.1:${port}`, playerId: randomUUID(), displayName: 'Ana', appVersion: '0.1.0', ...options });
   clients.push(client);
   const peer = await connection;
+  const closed = new Promise<void>((resolve) => { peer.once('close', () => { resolve(); }); });
   const next = (type: ClientMessage['type']): Promise<ClientMessage> => new Promise((resolve) => {
     const receive = (data: RawData, binary: boolean): void => {
       const decoded = decode(ClientMessageSchema, data, binary);
@@ -229,7 +231,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
     };
     peer.on('message', receive);
   });
-  return { client, next, reply: (message) => { peer.send(encode(message)); } };
+  return { client, next, reply: (message) => { peer.send(encode(message)); }, closed };
 }
 
 /** O Pong garante que o cliente já processou as mensagens anteriores no mesmo socket. */
@@ -309,8 +311,11 @@ describe('intent deadlines', () => {
     const nextId = (await nextRequest).id;
     remote.reply({ type: 'IntentResult', replyTo: nextId, payload: { status: 'pending_gm' } });
     await flushReplies(remote);
+    expect(vi.getTimerCount()).toBe(1);
     remote.client.close();
     expect(await nextResult).toMatchObject({ status: 'rejected', message: 'Conexão com o Host perdida' });
+    // O ws também usa um timer de encerramento em cada ponta do socket.
+    await remote.closed;
     expect(vi.getTimerCount()).toBe(0);
   });
 });
