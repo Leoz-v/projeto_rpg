@@ -883,7 +883,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     data: z.strictObject({
       mapId: UuidSchema,
       propLightId: PropLightIdSchema,
-      settings: PropLightSettingsSchema.refine((s) => Object.values(s).some((v) => v !== undefined), { message: 'nada para alterar' }),
+      settings: PropLightSettingsSchema.refine(
+        (s) => s.color !== undefined || s.brightFeet !== undefined || s.dimFeet !== undefined || s.flicker !== undefined,
+        { message: 'nada para alterar' },
+      ),
     }),
   }),
   z.strictObject({
