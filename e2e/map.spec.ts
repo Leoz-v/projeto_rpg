@@ -123,3 +123,37 @@ test('the same map opens in 3D and back, with the token in place', async ({ tabl
   await expect(gm.page.getByRole('region', { name: 'Mapa 2D: Caverna' })).toBeVisible();
   expect(Object.keys((await stateOf(gm)).tokens)).toHaveLength(1);
 });
+
+test('the GM controls a map light from its right-click HUD', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Luzes');
+  const region = gm.page.getByRole('region', { name: 'Mapa 2D: Luzes' });
+  const lighting = region.getByRole('button', { name: 'Luz', exact: true });
+  await lighting.click();
+  const panel = gm.page.getByRole('group', { name: 'Controles de iluminação e fontes de luz' });
+  await panel.getByLabel('Nome da nova luz').fill('Luz de teste');
+  await panel.getByRole('button', { name: '+ Adicionar', exact: true }).click();
+  const currentLight = async () => {
+    const state = await stateOf(gm);
+    return Object.values(state.maps).find((map) => map.name === 'Luzes')?.lights.find((light) => light.name === 'Luz de teste');
+  };
+  await expect.poll(currentLight).toBeDefined();
+  await lighting.click();
+  const box = await canvas(gm).boundingBox();
+  if (!box) throw new Error('O mapa não está na tela');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await gm.page.mouse.click(x, y, { button: 'right' });
+  const hud = gm.page.getByRole('dialog', { name: 'Controles de luz: Luz de teste' });
+  await expect(hud).toBeVisible();
+  await hud.getByRole('button', { name: 'Apagar', exact: true }).click();
+  await expect.poll(async () => (await currentLight())?.enabled).toBe(false);
+  await hud.getByRole('button', { name: 'Acender', exact: true }).click();
+  await expect.poll(async () => (await currentLight())?.enabled).toBe(true);
+  await hud.getByLabel('Luz clara (ft)').fill('35');
+  await hud.getByLabel('Luz clara (ft)').press('Enter');
+  await expect.poll(async () => (await currentLight())?.brightFeet).toBe(35);
+  await expect(player.page.getByRole('dialog', { name: 'Controles de luz: Luz de teste' })).toHaveCount(0);
+  await hud.getByRole('button', { name: 'Remover fonte de luz' }).click();
+  await expect.poll(currentLight).toBeUndefined();
+  await expect(hud).toHaveCount(0);
+});
