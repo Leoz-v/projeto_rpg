@@ -16,6 +16,7 @@ import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
 import { canInspectToken } from './tidy-actor-access';
 import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
+import { RegisteredVehicles } from './TidyVehicleSheetHost';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
@@ -221,6 +222,7 @@ export function TableScreen({ view }: { view: TableView }) {
         <Players view={view} />
         <Characters view={view} onOpen={sheetWindows.openCharacter} />
         <PartyGroups key={view.state.campaign.id} view={view} onOpen={sheetWindows.openGroup} />
+        <RegisteredVehicles key={view.state.campaign.id} view={view} onOpen={sheetWindows.openVehicle} />
         {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
         {view.info.role === 'gm' && (
           <GmPanel

@@ -3,6 +3,7 @@ import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } fro
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
 import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
 import { TidyGroupSheetHost } from './TidyGroupSheetHost';
+import { TidyVehicleSheetHost } from './TidyVehicleSheetHost';
 import type { TableView } from '../../../shared/ipc';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 
@@ -11,7 +12,8 @@ export type TidyWindowSpec =
   | { id: string; kind: 'npc'; tokenId: string }
   | { id: string; kind: 'world-settings' }
   | { id: string; kind: 'encounter'; mapId: string }
-  | { id: string; kind: 'group'; groupId: string };
+  | { id: string; kind: 'group'; groupId: string }
+  | { id: string; kind: 'vehicle'; vehicleId: string };
 
 interface ManagedWindow {
   spec: TidyWindowSpec;
@@ -111,8 +113,13 @@ export function useTidyWindowManager() {
     openWindow({ id: `group:${groupId}`, kind: 'group', groupId });
   }, [openWindow]);
 
+  const openVehicle = useCallback((vehicleId: string) => {
+    openWindow({ id: `vehicle:${vehicleId}`, kind: 'vehicle', vehicleId });
+  }, [openWindow]);
+
   return {
     windows,
+    openVehicle,
     openCharacter,
     openGroup,
     openEncounter,
@@ -265,6 +272,11 @@ export function TidyWindowLayer({
         const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
         const key = JSON.stringify([scope.campaignId, scope.playerId, win.spec.id]);
         const close = () => { manager.closeWindow(win.spec.id); };
+        if (win.spec.kind === 'vehicle') {
+          const vehicle = view.state.vehicles?.[win.spec.vehicleId];
+          if (!vehicle) return null;
+          return <TidySettingsScope key={key} scope={scope}><TidyVehicleSheetHost vehicle={vehicle} view={view} onClose={close} /></TidySettingsScope>;
+        }
         if (win.spec.kind === 'group') {
           const group = view.state.groups?.[win.spec.groupId];
           if (!group) return null;
