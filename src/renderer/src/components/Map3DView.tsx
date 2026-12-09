@@ -12,7 +12,6 @@ import {
   resolveActiveLightSources,
   type SessionCharacter,
   type Token,
-  WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
 import type { FogTool, FogViewer } from '../canvas/fog-render';
@@ -47,6 +46,7 @@ import { sendIntent } from '../store/table';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
+import { useLightPlacement } from './use-light-placement';
 import { LightHud } from './LightHud';
 import type { LightHudTarget } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
@@ -154,7 +154,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [targetHudOpen, setTargetHudOpen] = useState(false);
   const [fogHudOpen, setFogHudOpen] = useState(false);
   const [lightingHudOpen, setLightingHudOpen] = useState(false);
-  const [cameraCenterCell, setCameraCenterCell] = useState<{ x: number; y: number } | undefined>(undefined);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
   const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
@@ -681,6 +680,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
   const showFogHud = isGm && (fogHudOpen || fogTool !== 'none');
+  const lightPlacement = useLightPlacement(
+    hostRef, map, isGm && lightingHudOpen,
+    (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
+  );
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -736,6 +739,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       }
       if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
+        setLightingHudOpen(false);
         setRulerActive((prev) => !prev);
       } else if (e.code === 'Escape') {
         setRulerActive(false);
@@ -805,7 +809,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div ref={hostRef} className="map-canvas" />
+      <div ref={hostRef} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
@@ -913,11 +917,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             setLightingHudOpen((prev) => {
               const next = !prev;
               if (next) {
-                const v = viewerRef.current;
-                if (v) {
-                  const pt = cameraTargetToWorld2d(v.scene.orbit.target.x, v.scene.orbit.target.z);
-                  setCameraCenterCell({ x: pt.x / WORLD_UNITS_PER_CELL, y: pt.y / WORLD_UNITS_PER_CELL });
-                }
                 setRulerActive(false);
                 onFogTool('none');
                 setFogHudOpen(false);
@@ -985,7 +984,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           tokens={Object.values(state.tokens)}
           characters={state.characters}
           bakedPropLights={bakedPropLights}
-          {...(cameraCenterCell ? { viewCenterCell: cameraCenterCell } : {})}
+          pendingPlacement={lightPlacement.pending}
+          onStartPlacement={lightPlacement.start}
+          onCancelPlacement={lightPlacement.cancel}
           onError={setError}
         />
       )}

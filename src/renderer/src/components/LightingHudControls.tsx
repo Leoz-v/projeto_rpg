@@ -13,12 +13,14 @@ import {
   type GameMap,
   LIGHT_INTERACT_CELLS,
   type LightAttachment,
+  type NewMapLightSource,
   type MapLightSource,
   type SessionState,
   type Token,
   WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import type { LightPlacementRequest } from './use-light-placement';
 import { LightColorSwatches } from './LightColorSwatches';
 import {
   AMBIENT_OVERRIDE_LABELS,
@@ -41,7 +43,9 @@ interface Props {
   tokens: readonly Token[];
   characters: SessionState['characters'];
   bakedPropLights: readonly ExtractedPropLight[];
-  viewCenterCell?: { x: number; y: number };
+  pendingPlacement: LightPlacementRequest | null;
+  onStartPlacement: (request: LightPlacementRequest) => void;
+  onCancelPlacement: () => void;
   onError: (message: string | null) => void;
 }
 
@@ -69,7 +73,9 @@ export function LightingHudControls({
   tokens,
   characters,
   bakedPropLights,
-  viewCenterCell,
+  pendingPlacement,
+  onStartPlacement,
+  onCancelPlacement,
   onError,
 }: Props) {
   const canUseSelectedToken =
@@ -90,19 +96,18 @@ export function LightingHudControls({
   const ownedTokens = tokens.filter((t) => t.mapId === map.id && controlsToken(t, playerId, characters));
   const targetToken = canUseSelectedToken ? selectedToken : (ownedTokens[0] ?? null);
 
-  const resolveAttachment = (): LightAttachment | undefined => {
-    if (effectiveAttachMode === 'token' && targetToken) {
-      return { kind: 'token', tokenId: targetToken.id };
+  const addLight = (name: string, build: (attach: LightAttachment) => NewMapLightSource): void => {
+    const submit = (attach: LightAttachment): void => {
+      void sendIntent({ kind: 'light.add', data: { mapId: map.id, light: build(attach) } }).then(onError);
+    };
+    if (isGm && effectiveAttachMode === 'point') {
+      onStartPlacement({ label: `Adicionar ${name}`, place: submit });
+    } else if (targetToken) {
+      onCancelPlacement();
+      submit({ kind: 'token', tokenId: targetToken.id });
+    } else {
+      onError('Selecione um token seu no mapa para aplicar a fonte de luz');
     }
-    if (isGm) {
-      const center = viewCenterCell ?? { x: map.width / 2, y: map.height / 2 };
-      return {
-        kind: 'point',
-        x: Math.max(0, Math.min(map.width, Math.round(center.x * 2) / 2)),
-        y: Math.max(0, Math.min(map.height, Math.round(center.y * 2) / 2)),
-      };
-    }
-    return undefined;
   };
 
   const visibleLights = isGm
@@ -130,12 +135,6 @@ export function LightingHudControls({
       });
 
   const spawnPreset = (preset: LightPreset): void => {
-    const attach = resolveAttachment();
-    if (!attach) {
-      onError('Selecione um token seu no mapa para aplicar a fonte de luz');
-      return;
-    }
-
     let spellLink: { characterId: string; spellId: string } | undefined;
     if (preset.spellId && targetToken?.characterId) {
       const ch = characters[targetToken.characterId];
@@ -144,17 +143,11 @@ export function LightingHudControls({
       }
     }
 
-    const light = buildLightInputFromPreset(preset, attach, spellLink);
-    void sendIntent({ kind: 'light.add', data: { mapId: map.id, light } }).then(onError);
+    addLight(preset.name, (attach) => buildLightInputFromPreset(preset, attach, spellLink));
   };
 
   const spawnCustomLight = (): void => {
-    const attach = resolveAttachment();
-    if (!attach) {
-      onError('Selecione um token seu no mapa para adicionar a luz');
-      return;
-    }
-    const light = buildCustomLightInput(
+    addLight(customName.trim() || 'Luz', (attach) => buildCustomLightInput(
       {
         name: customName,
         color: customColor,
@@ -163,9 +156,20 @@ export function LightingHudControls({
         flicker: customFlicker,
       },
       attach,
-    );
-    void sendIntent({ kind: 'light.add', data: { mapId: map.id, light } }).then(onError);
+    ));
   };
+
+  // Recolhe a lista durante o posicionamento para não esconder o destino do clique.
+  if (pendingPlacement) {
+    return (
+      <div className="fog-popover" role="group" aria-label="Posicionamento de luz">
+        <div className="fog-popover-row" role="status">
+          <span>{pendingPlacement.label}: clique no mapa (Esc cancela).</span>
+          <button type="button" onClick={onCancelPlacement}>Cancelar</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fog-popover lighting-popover" role="group" aria-label="Controles de iluminação e fontes de luz">
@@ -233,6 +237,7 @@ export function LightingHudControls({
               className={effectiveAttachMode === 'token' ? 'active' : ''}
               disabled={!canUseSelectedToken}
               onClick={() => {
+                onCancelPlacement();
                 setAttachMode('token');
               }}
             >
@@ -245,7 +250,7 @@ export function LightingHudControls({
                 setAttachMode('point');
               }}
             >
-              Ponto livre (sem objeto)
+              Ponto no mapa (clique para posicionar)
             </button>
           </div>
         ) : (
@@ -382,9 +387,32 @@ export function LightingHudControls({
                   )}
                   <span>
                     {l.name} <small className="hint">({lightRadiusLabel(l)})</small>
+                    {isGm && l.attach.kind === 'point' && (
+                      <small className="hint"> · ({l.attach.x}, {l.attach.y})</small>
+                    )}
                   </span>
                 </span>
                 <span className="lighting-item-actions">
+                  {isGm && l.attach.kind === 'point' && (
+                    <button
+                      type="button"
+                      title="Escolher nova posição no mapa"
+                      aria-label={`Mover ${l.name}`}
+                      onClick={() => {
+                        onStartPlacement({
+                          label: `Mover ${l.name}`,
+                          place: (attach) => {
+                            void sendIntent({
+                              kind: 'light.update',
+                              data: { mapId: map.id, lightId: l.id, attach },
+                            }).then(onError);
+                          },
+                        });
+                      }}
+                    >
+                      Mover
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={l.enabled ? 'active' : ''}

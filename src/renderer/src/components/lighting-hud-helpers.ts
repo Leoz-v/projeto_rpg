@@ -1,5 +1,5 @@
 import type { LightPreset, MapEnvironment, TimeOfDay, VisionProfile } from 'rules-engine/vision';
-import type { AmbientLight, LightAttachment, NewMapLightSource } from '../../../shared/protocol';
+import { type AmbientLight, type LightAttachment, type NewMapLightSource, type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 
 /**
  * Tipos e auxiliares puros para os controles de iluminação, paredes/portas e visão na mesa (nota 0081).
@@ -127,6 +127,20 @@ export function snapWallPoint(
   }
 
   return { x: freeX, y: freeY, snapped: 'none' };
+}
+
+export type PointLightAttachment = Extract<LightAttachment, { kind: 'point' }>;
+
+/** Converte a posição lógica do canvas em células, rejeitando cliques fora do mapa. */
+export function pointLightAttachment(
+  world: Point,
+  width: number,
+  height: number,
+): PointLightAttachment | null {
+  const x = world.x / WORLD_UNITS_PER_CELL;
+  const y = world.y / WORLD_UNITS_PER_CELL;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > width || y > height) return null;
+  return { kind: 'point', x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
 }
 
 /** Constrói um `NewMapLightSource` a partir de uma predefinição SRD de equipamento ou magia. */

@@ -516,6 +516,10 @@ button.link.danger:focus-visible {
   display: block;
 }
 
+.map-canvas.light-placement canvas {
+  cursor: crosshair !important;
+}
+
 .map-empty,
 .map-error {
   position: absolute;

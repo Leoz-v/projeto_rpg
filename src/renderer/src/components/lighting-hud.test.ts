@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { adjustLightRadii, createLatestSaveQueue } from './light-radius';
 import { DEFAULT_VISION_PROFILE, SRD_LIGHT_GEAR_PRESETS, SRD_LIGHT_SPELL_PRESETS } from 'rules-engine/vision';
-import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, pickLightHudMarker, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
+import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, pickLightHudMarker, pointLightAttachment, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
 
 describe('lighting-hud-helpers', () => {
+  it('places lights at the clicked world point with free sub-cell precision', () => {
+    expect(pointLightAttachment({ x: 235, y: 781 }, 10, 10)).toEqual({ kind: 'point', x: 2.35, y: 7.81 });
+    expect(pointLightAttachment({ x: 0, y: 1000 }, 10, 10)).toEqual({ kind: 'point', x: 0, y: 10 });
+    expect(pointLightAttachment({ x: -1, y: 200 }, 10, 10)).toBeNull();
+    expect(pointLightAttachment({ x: 200, y: 1001 }, 10, 10)).toBeNull();
+    expect(pointLightAttachment({ x: NaN, y: 200 }, 10, 10)).toBeNull();
+  });
   it('snaps wall coordinates to 0.5-cell increments clamped to map bounds', () => {
     expect(snapWallCoord(2.24, 10)).toBe(2);
     expect(snapWallCoord(2.26, 10)).toBe(2.5);
