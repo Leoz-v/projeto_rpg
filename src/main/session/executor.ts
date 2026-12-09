@@ -4,6 +4,7 @@ import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, updateBiography, updateCharacter, updateItem } from './characters';
+import { mutateJournal } from './journal';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -230,6 +231,10 @@ export class HostSession extends SessionContext {
         return updateCharacter(this, playerId, role, intent.data);
       case 'character.biography':
         return updateBiography(this, playerId, role, intent.data);
+      case 'journal.create':
+      case 'journal.update':
+      case 'journal.remove':
+        return mutateJournal(this, playerId, role, intent);
       case 'character.roll_scores':
         return rollScores(this, playerId, role, intent.data.characterId);
       case 'character.remove':

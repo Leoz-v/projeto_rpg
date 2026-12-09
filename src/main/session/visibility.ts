@@ -391,9 +391,11 @@ function detectionSignature(det: TargetDetectionResult): string {
 }
 
 /** O estado que esse cliente pode ver. */
-function redactCharacterBiography(character: SessionCharacter, viewer: Viewer): SessionCharacter {
+function redactCharacterNotes(character: SessionCharacter, viewer: Viewer): SessionCharacter {
   if (viewer.role === 'gm' || character.ownerId === viewer.playerId) return character;
-  const { biography: _privateBiography, ...publicCharacter } = character;
+  const publicCharacter = { ...character };
+  delete publicCharacter.biography;
+  if (character.journal !== undefined) publicCharacter.journal = character.journal.filter((entry) => entry.visibility === 'shared');
   return publicCharacter;
 }
 
@@ -422,7 +424,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
-    characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterBiography(character, viewer)])),
+    characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -539,17 +541,27 @@ export function opsFor(
   const filtered = ops.flatMap((op): PatchOp[] => {
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
-      return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterBiography(character, viewer)])) }];
+      return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];
     }
     const characterPath = /^\/characters\/([^/]+)(?:\/(.*))?$/.exec(op.path);
     if (characterPath?.[1] !== undefined) {
       const character = state.characters[characterPath[1]];
       const field = characterPath[2];
       if (field === undefined && op.op !== 'remove') {
-        return character ? [{ ...op, value: redactCharacterBiography(character, viewer) }] : [];
+        return character ? [{ ...op, value: redactCharacterNotes(character, viewer) }] : [];
       }
       if (field === 'biography' || field?.startsWith('biography/')) {
         return character?.ownerId === viewer.playerId ? [op] : [];
+      }
+      if (field === 'journal' || field?.startsWith('journal/')) {
+        if (!character) return [];
+        if (character.ownerId === viewer.playerId) return [op];
+        const after = redactCharacterNotes(character, viewer).journal ?? [];
+        const beforeCharacter = prevState?.characters[characterPath[1]];
+        const before = beforeCharacter ? redactCharacterNotes(beforeCharacter, viewer).journal ?? [] : undefined;
+        if (before !== undefined && JSON.stringify(before) === JSON.stringify(after)) return [];
+        // Reenvia somente a lista pública; uma mudança shared -> private remove a entrada do cliente.
+        return [{ op: 'add', path: toPointer('characters', character.id, 'journal'), value: after }];
       }
     }
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.

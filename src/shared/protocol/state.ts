@@ -1494,6 +1494,22 @@ export const BiographyEditsSchema = z.array(z.strictObject({
     CharacterBiographySchema.safeParse({ [field]: value }).success &&
     CharacterBiographySchema.safeParse({ [field]: expected }).success), 'texto excede o limite do campo');
 
+/** Diário do personagem: privado (dono/mestre) ou compartilhado com a mesa. */
+export const MAX_JOURNAL_ENTRIES = 20;
+export const JournalDraftSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  content: z.string().max(4000),
+  visibility: z.enum(['private', 'shared']),
+});
+export const JournalEntrySchema = JournalDraftSchema.extend({
+  id: UuidSchema,
+  revision: z.int().positive(),
+  updatedAt: z.int().nonnegative(),
+});
+export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
+  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
+export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
+
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
   ownerId: UuidSchema,
@@ -1533,6 +1549,8 @@ export const SessionCharacterSchema = z.strictObject({
   crafting: z.array(CraftingProjectSchema).max(MAX_CRAFTING_PROJECTS).default([]),
   /** Ausente na visão de terceiros; presente (mesmo vazio) para dono/mestre. */
   biography: CharacterBiographySchema.optional(),
+  /** Lista filtrada para cada jogador. Ausente em estados anteriores à migração. */
+  journal: CharacterJournalSchema.optional(),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
