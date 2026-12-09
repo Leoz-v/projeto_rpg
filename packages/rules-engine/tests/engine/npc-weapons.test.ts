@@ -24,8 +24,22 @@ describe('NPC melee weapon derivation', () => {
     expect(npcWeaponAttack(creature, entry('glaive'), item('glaive'), false, false)?.reach).toBe(10);
     expect(npcWeaponAttack(creature, { ...entry(sword.id), equipped: false }, sword, false, false)).toBeUndefined();
     expect(npcWeaponAttack(creature, { ...entry(sword.id), quantity: 2 }, sword, false, false)).toBeUndefined();
-    expect(npcWeaponSupported(item('shortbow'))).toBe(false);
+    expect(npcWeaponSupported(item('shortbow'))).toBe(true);
     expect(npcWeaponSupported(item('weapon_plus'))).toBe(false);
     expect(npcWeaponAttack(creature, entry('glaive'), item('glaive'), false, true)).toBeUndefined();
+  });
+});
+
+
+describe('NPC ranged weapon derivation', () => {
+  it('uses Dexterity for bows, Strength for thrown melee weapons, and Finesse for daggers', () => {
+    expect(npcWeaponAttack(creature, entry('shortbow'), item('shortbow'), true, false)).toMatchObject({
+      attackKind: 'ranged', toHit: 5, range: 80, longRange: 320, damage: [{ dice: '1d6+3', type: 'piercing' }],
+    });
+    expect(npcWeaponAttack(creature, entry('javelin'), item('javelin'), false, false, 'ranged')).toMatchObject({ attackKind: 'ranged', toHit: 0, range: 30, longRange: 120, damage: [{ dice: '1d6', type: 'piercing' }] });
+    expect(npcWeaponAttack(creature, entry('dagger'), item('dagger'), false, false, 'ranged')).toMatchObject({ attackKind: 'ranged', toHit: 3, range: 20, longRange: 60 });
+    expect(npcWeaponAttack(creature, entry('shortbow'), item('shortbow'), false, false, 'melee')).toBeUndefined();
+    expect(npcWeaponAttack(creature, entry('longsword'), item('longsword'), false, false, 'ranged')).toBeUndefined();
+    expect(npcWeaponAttack(creature, entry('spear'), item('spear'), false, true, 'ranged')).toBeUndefined();
   });
 });

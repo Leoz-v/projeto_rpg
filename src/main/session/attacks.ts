@@ -421,7 +421,7 @@ export function makeAttack(
   /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte da magia, na entrada. */
   spellOf?: { entryId: string; part: number },
   /** Ação de arma derivada exclusivamente pelo Host após validar o inventário do NPC. */
-  npcWeapon?: { action: NpcWeaponAttack; heavy: boolean },
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
 ): PatchOp[] {
   if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf, npcWeapon);
   const target = ctx.token(data.targetTokenId);
@@ -444,7 +444,7 @@ function rollAttack(
   cleaveOf?: string,
   resume?: { roll: D20RollResult; notes: string[]; hit?: boolean },
   spellOf?: { entryId: string; part: number },
-  npcWeapon?: { action: NpcWeaponAttack; heavy: boolean },
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
@@ -563,7 +563,7 @@ function rollAttack(
     const actionId = data.attacker.actionId;
     const action = npcWeapon?.action ?? creature?.actions.find((a) => a.id === actionId);
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
-    useOps = form || npcWeapon ? [] : spendMonsterUse(ctx, token, action.id);
+    useOps = npcWeapon ? npcWeapon.costs : form ? [] : spendMonsterUse(ctx, token, action.id);
     monsterAction = form || npcWeapon ? undefined : { token, id: action.id, name: action.name };
     onHit = action.imposes.length > 0 ? { imposes: action.imposes, actor: token } : undefined;
     // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
@@ -590,7 +590,7 @@ function rollAttack(
       ? { ...targetDefenses, defenses: { ...targetDefenses.defenses, resistances: targetDefenses.defenses.resistances.filter((r) => !ignoreResistance.includes(r.damageType)) } }
       : targetDefenses;
   const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
-  if (npcWeapon?.heavy) around.disadvantage.push('Arma Pesada: Força inferior a 13');
+  if (npcWeapon) around.disadvantage.push(...npcWeapon.disadvantages);
   // Debaixo d'água (nota 0136): a arma de quem está submerso.
   if (attackerToken?.underwater) {
     const wet = underwaterAttack({ ...weaponUnderwater, swims: swims(ctx, attackerToken), distanceFeet: ctx.distanceBetween(attackerToken, target) });
@@ -750,6 +750,7 @@ function rollAttack(
     disadvantage: d20.disadvantage,
     notes: [
       ...counted.notes,
+      ...(npcWeapon?.notes ?? []),
       ...(resume?.notes ?? []),
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,

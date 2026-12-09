@@ -109,6 +109,7 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 - [0173 transferências de NPC](docs/decisions/0173-transferencias-npc.md)
 - [0174 cura e acessórios de NPC](docs/decisions/0174-cura-acessorios-npc.md)
 - [0175 ataques de armas de NPC](docs/decisions/0175-ataques-armas-npc.md)
+- [0176 ataques à distância de NPC](docs/decisions/0176-ataques-distancia-npc.md)
 
 ## Estrutura do Repositório
 

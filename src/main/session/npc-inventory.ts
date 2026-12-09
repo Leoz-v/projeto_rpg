@@ -36,12 +36,32 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
     const item = entry ? ctx.deps.item(entry.itemId) : undefined;
     const proficient = current?.weaponProficientIds?.includes(action.instanceId) ?? false;
-    const attack = creature && entry && item ? npcWeaponAttack(creature, entry, item, proficient, action.twoHanded) : undefined;
+    const attack = creature && entry && item ? npcWeaponAttack(creature, entry, item, proficient, action.twoHanded, action.mode) : undefined;
     if (!attack || !entry || !item || !npcWeaponSupported(item) || !creature || ctx.deps.itemProblems(entry).length) throw violation('Arma de NPC não suportada ou não equipada individualmente');
     const distance = ctx.distanceBetween(token, target);
-    if (distance === undefined || distance > (attack.reach ?? 5)) throw violation('Alvo fora do alcance da arma');
-    const heavy = item.properties.includes('heavy') && creature.abilities.str < 13;
-    return makeAttack(ctx, playerId, role, { attacker: { tokenId: token.id, actionId: attack.id }, targetTokenId: target.id, visibility: action.visibility, advantage: action.advantage, disadvantage: action.disadvantage }, undefined, undefined, undefined, { action: attack, heavy });
+    const ranged = attack.attackKind === 'ranged';
+    if (distance === undefined || distance > (ranged ? attack.longRange ?? 0 : attack.reach ?? 5)) throw violation('Alvo fora do alcance da arma');
+    const disadvantages: string[] = [];
+    if (ranged && distance > (attack.range ?? 0)) disadvantages.push('Alcance longo');
+    if (item.properties.includes('heavy') && (ranged ? creature.abilities.dex : creature.abilities.str) < 13) disadvantages.push('Arma Pesada: ' + (ranged ? 'Destreza' : 'Força') + ' inferior a 13');
+    // Para outros inimigos próximos, visão/hostilidade ficam com o mestre.
+    const targetConditions = ctx.conditionsOf(target).conditions;
+    if (ranged && distance <= 5 && !target.dead && !targetConditions.has('incapacitated') && !targetConditions.has('blinded') && !ctx.conditionsOf(token).conditions.has('invisible')) disadvantages.push('Ataque à distância contra alvo adjacente');
+    const notes: string[] = [];
+    const costs: PatchOp[] = [];
+    if (ranged && item.ammunition) {
+      const ammo = inventory.items.find(e => e.itemId === item.ammunition && e.quantity > 0 && !e.attuned && !e.pact && !ctx.deps.itemProblems(e).length);
+      if (!ammo) throw violation('Sem munição compatível no inventário principal');
+      if (ammo.quantity === 1) inventory.items = inventory.items.filter(e => e.instanceId !== ammo.instanceId);
+      else ammo.quantity -= 1;
+      notes.push('Munição gasta: ' + (ctx.deps.item(ammo.itemId)?.name ?? ammo.itemId));
+      costs.push(patch(inventory));
+    } else if (ranged && item.properties.includes('thrown')) {
+      inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
+      notes.push('Arma arremessada: fora do inventário; recuperação pelo mestre');
+      costs.push(patch(inventory));
+    }
+    return makeAttack(ctx, playerId, role, { attacker: { tokenId: token.id, actionId: attack.id }, targetTokenId: target.id, visibility: action.visibility, ...(action.advantage !== undefined ? { advantage: action.advantage } : {}), ...(action.disadvantage !== undefined ? { disadvantage: action.disadvantage } : {}) }, undefined, undefined, undefined, { action: attack, disadvantages, costs, notes });
   }
   if (action.kind === 'use.heal') {
     if (token.dead || !token.hp || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');

@@ -81,6 +81,8 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
   const [targetId, setTargetId] = useState('');
   const [twoHanded, setTwoHanded] = useState(false);
   const [mode, setMode] = useState('normal');
+  const [attackMode, setAttackMode] = useState<'melee' | 'ranged'>('melee');
+  const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
   return <li className="stack">
     <strong>{name} × {entry.quantity}</strong>
     <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
@@ -89,17 +91,20 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, ta
       <summary>Ações do item</summary>
       {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de item suportada.</p> : null}
       {capability?.weapon && <>
-        <p className="hint">Ataque adicional à ficha · alcance {capability.weapon.reach} ft · {proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
+        <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && 'Corpo a corpo: ' + capability.weapon.reach + ' ft · '}{capability.weapon.range && 'Distância: ' + capability.weapon.range.normal + '/' + capability.weapon.range.long + ' ft · '}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
         {canUse && entry.equipped && entry.quantity === 1 && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, twoHanded: capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
+          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
         }}>
           <label>Alvo<select value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Selecionar…</option>{targets.map(target => <option key={target.id} value={target.id}>{target.name} · {target.id.slice(0, 8)}</option>)}</select></label>
           <label>Rolagem<select value={mode} onChange={event => setMode(event.target.value)}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
-          {capability.weapon.versatile && <label className="check"><input type="checkbox" checked={twoHanded} onChange={event => setTwoHanded(event.target.checked)} />Dano com duas mãos</label>}
+          {capability.weapon.reach !== undefined && capability.weapon.range && <label>Tipo de ataque<select value={weaponMode} onChange={event => setAttackMode(event.target.value === 'ranged' ? 'ranged' : 'melee')}><option value="melee">Corpo a corpo</option><option value="ranged">Arremessar</option></select></label>}
+          {weaponMode === 'ranged' && capability.weapon.ammunition && <p className="hint">Munição: {capability.weapon.ammunition} (1 unidade do inventário principal por disparo).</p>}
+          {weaponMode === 'ranged' && capability.weapon.thrown && <p className="hint">Arremessar remove esta instância do inventário. Recuperação pelo mestre.</p>}
+          {weaponMode === 'melee' && capability.weapon.versatile && <label className="check"><input type="checkbox" checked={twoHanded} onChange={event => setTwoHanded(event.target.checked)} />Dano com duas mãos</label>}
           <button type="submit" disabled={busy || !targets.some(target => target.id === targetId)}>Atacar com arma</button>
-          <p className="hint">O Host confere alcance. O mestre controla mãos livres e economia de ações; não aplica maestria.</p>
+          <p className="hint">O Host confere alcance e munição. O mestre controla mãos livres, recarga, outros inimigos próximos e economia de ações; não aplica maestria.</p>
         </form>}
       </>}
       {capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}

@@ -39,7 +39,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const npcCapabilities = variants.flatMap(variantId => {
         const healing = npcHealingUse(item, variantId) !== undefined;
         const defense = npcAccessoryDefenses(item, variantId).length > 0;
-        const weapon = npcWeaponSupported(item) ? { versatile: !!item.versatileDice, reach: item.properties.includes('reach') ? 10 : 5 } : undefined;
+        const weapon = npcWeaponSupported(item) ? { versatile: !!item.versatileDice, ...(item.attackKind === 'melee' ? { reach: item.properties.includes('reach') ? 10 : 5 } : {}), ...(item.range ? { range: item.range } : {}), ...(item.ammunition ? { ammunition: item.ammunition } : {}), ...(item.properties.includes('thrown') ? { thrown: true } : {}) } : undefined;
         return healing || defense || weapon ? [{ ...(variantId === undefined ? {} : { variantId }), healing, defense, ...(weapon ? { weapon } : {}) }] : [];
       });
       const npc = npcCapabilities.length ? { npcCapabilities } : {};

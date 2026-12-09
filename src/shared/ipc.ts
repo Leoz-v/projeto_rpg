@@ -94,7 +94,7 @@ export interface ItemSummary {
   attunement: boolean;
   attunementBy?: string;
   /** Capacidades de NPC estritamente suportadas, por variante. */
-  npcCapabilities?: { variantId?: string; healing?: boolean; defense?: boolean; weapon?: { versatile: boolean; reach: number } }[];
+  npcCapabilities?: { variantId?: string; healing?: boolean; defense?: boolean; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean } }[];
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];

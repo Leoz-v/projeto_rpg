@@ -2822,3 +2822,66 @@ describe('HostSession: NPC equipped weapon attacks', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+
+describe('HostSession: NPC ranged weapons', () => {
+  function encounter() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Range', width: 100, height: 10 } });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    for (const [name, x] of [['Archer', 100], ['Close', 200], ['Normal', 400], ['Long', 2000], ['Too far', 7000]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Archer' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const find = (name: string) => {
+      const token = Object.values(session.state.tokens).find(t => t.name === name);
+      if (!token) throw new Error('Missing ' + name);
+      return token;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = find('Archer').npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId: find('Archer').id, expectedRevision: revision, action } });
+    const inventory = () => find('Archer').npcInventory?.inventory.items ?? [];
+    const equip = (itemId: string) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1 }))).toBe(true);
+      const id = inventory().find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId: id, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return id;
+    };
+    const roll = () => session.state.chat.filter(entry => entry.kind === 'attack_roll').at(-1);
+    const shot = (instanceId: string, target: string) => ({ kind: 'weapon.attack' as const, instanceId, targetTokenId: find(target).id, mode: 'ranged' as const, twoHanded: false, visibility: 'public' as const });
+    return { session, find, run, inventory, equip, roll, shot };
+  }
+  it('requires compatible ammunition, rejects excessive range without consuming, and deducts on hit or miss', () => {
+    const { run, inventory, equip, roll, shot, find } = encounter();
+    const bow = equip('shortbow');
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'add', itemId: 'bolts', quantity: 1 }))).toBe(true);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 2 }))).toBe(true);
+    const rev = find('Archer').npcInventory?.revision ?? 0;
+    expect(applied(run(shot(bow, 'Too far'), ANA.playerId))).toBe(false);
+    expect(find('Archer').npcInventory?.revision).toBe(rev);
+    expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(2);
+    expect(applied(run(shot(bow, 'Long'), ANA.playerId))).toBe(true);
+    expect(roll()).toMatchObject({ label: 'Shortbow', range: 'ranged', disadvantage: expect.arrayContaining(['Alcance longo']) });
+    expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(1);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId, rev))).toBe(false);
+    expect(applied(run(shot(bow, 'Close'), ANA.playerId))).toBe(true);
+    expect(roll()?.disadvantage).toContain('Ataque à distância contra alvo adjacente');
+    expect(inventory().some(i => i.itemId === 'arrows')).toBe(false);
+    expect(inventory().find(i => i.itemId === 'bolts')?.quantity).toBe(1);
+    expect(inventory().some(i => i.instanceId === bow)).toBe(true);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+  });
+  it('removes a thrown instance and its proficiency approval only for a valid ranged attack', () => {
+    const { run, inventory, equip, shot, find, roll } = encounter();
+    const spear = equip('javelin');
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId: spear, proficient: true }))).toBe(true);
+    expect(applied(run(shot(spear, 'Too far'), ANA.playerId))).toBe(false);
+    expect(inventory().some(i => i.instanceId === spear)).toBe(true);
+    expect(applied(run(shot(spear, 'Normal'), ANA.playerId))).toBe(true);
+    expect(roll()).toMatchObject({ label: 'Javelin', range: 'ranged' });
+    expect(inventory().some(i => i.instanceId === spear)).toBe(false);
+    expect(find('Archer').npcInventory?.weaponProficientIds).toBeUndefined();
+    expect(applied(run(shot(spear, 'Normal'), ANA.playerId))).toBe(false);
+  });
+});

@@ -107,3 +107,10 @@ it('derives effective NPC defenses without mutating the published statblock', ()
   expect(monsterBlock(compendium, 'goblin_warrior')?.creature.ac).toBe(original);
   expect(npcDefenseView(compendium, { ...token, npcInventory: { revision: 2, inventory: { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } } } })?.ac).toBe(original);
 });
+
+
+it('publishes supported NPC weapon modes and ammunition', () => {
+  const compendium = loadSrdCompendium();
+  expect(searchItems(compendium, 'id:shortbow')[0]?.npcCapabilities?.[0]?.weapon).toEqual({ versatile: false, range: { normal: 80, long: 320 }, ammunition: 'arrows' });
+  expect(searchItems(compendium, 'id:spear')[0]?.npcCapabilities?.[0]?.weapon).toMatchObject({ versatile: true, reach: 5, range: { normal: 20, long: 60 }, thrown: true });
+});
