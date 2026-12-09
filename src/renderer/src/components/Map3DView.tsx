@@ -985,8 +985,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           characters={state.characters}
           bakedPropLights={bakedPropLights}
           pendingPlacement={lightPlacement.pending}
-           onStartPlacement={lightPlacement.start}
-           onCancelPlacement={lightPlacement.cancel}
+          onStartPlacement={lightPlacement.start}
+          onCancelPlacement={lightPlacement.cancel}
           onError={setError}
         />
       )}

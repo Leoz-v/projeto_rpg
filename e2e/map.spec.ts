@@ -124,6 +124,48 @@ test('the same map opens in 3D and back, with the token in place', async ({ tabl
   expect(Object.keys((await stateOf(gm)).tokens)).toHaveLength(1);
 });
 
+// A fonte é criada somente após a escolha de uma posição e mantém seu id ao mover.
+test('the GM places, cancels and moves a point light on the 2D map', async ({ table: { gm } }) => {
+  await createMap(gm, 'Iluminação');
+  const lights = async () => {
+    const state = await stateOf(gm);
+    return state.activeMapId ? state.maps[state.activeMapId]?.lights ?? [] : [];
+  };
+  await gm.page.getByRole('button', { name: 'Luz', exact: true }).click();
+  const panel = gm.page.getByRole('group', { name: 'Controles de iluminação e fontes de luz' });
+  const add = panel.getByRole('button', { name: '+ Adicionar', exact: true });
+  const placement = gm.page.getByRole('group', { name: 'Posicionamento de luz' });
+  await add.click();
+  await expect(placement).toBeVisible();
+  expect(await lights()).toHaveLength(0);
+  await gm.page.keyboard.press('Escape');
+  await expect(panel).toBeVisible();
+  expect(await lights()).toHaveLength(0);
+
+  await add.click();
+  await expect(placement).toBeVisible();
+  const box = await canvas(gm).boundingBox();
+  if (!box) throw new Error('O mapa não está na tela');
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await gm.page.mouse.click(center.x - 40, center.y + 25);
+  await expect.poll(async () => (await lights()).length).toBe(1);
+  const before = (await lights())[0];
+  if (!before || before.attach.kind !== 'point') throw new Error('Luz pontual não encontrada');
+  expect(before.attach.x).toBeLessThan(5.5);
+  expect(before.attach.y).toBeGreaterThan(3.5);
+
+  await panel.getByRole('button', { name: 'Mover Luz', exact: true }).click();
+  await expect(placement).toBeVisible();
+  await gm.page.mouse.click(center.x + 40, center.y + 25);
+  await expect.poll(async () => {
+    const light = (await lights())[0];
+    return light?.attach.kind === 'point' ? light.attach.x : 0;
+  }).toBeGreaterThan(5.5);
+  const after = await lights();
+  expect(after).toHaveLength(1);
+  expect(after[0]?.id).toBe(before.id);
+});
+
 test('the GM controls a map light from its right-click HUD', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Luzes');
   const region = gm.page.getByRole('region', { name: 'Mapa 2D: Luzes' });

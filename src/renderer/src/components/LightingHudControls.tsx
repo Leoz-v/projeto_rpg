@@ -159,14 +159,20 @@ export function LightingHudControls({
     ));
   };
 
-  return (
-    <div className="fog-popover lighting-popover" role="group" aria-label="Controles de iluminação e fontes de luz">
-      {pendingPlacement && (
+  // Recolhe a lista durante o posicionamento para não esconder o destino do clique.
+  if (pendingPlacement) {
+    return (
+      <div className="fog-popover" role="group" aria-label="Posicionamento de luz">
         <div className="fog-popover-row" role="status">
           <span>{pendingPlacement.label}: clique no mapa (Esc cancela).</span>
           <button type="button" onClick={onCancelPlacement}>Cancelar</button>
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fog-popover lighting-popover" role="group" aria-label="Controles de iluminação e fontes de luz">
       {isGm && (
         <>
           <div className="fog-popover-row">

@@ -16,16 +16,14 @@ export function useLightPlacement(
 ) {
   const mapId = map?.id;
   const [request, setRequest] = useState<{ mapId: string; placement: LightPlacementRequest } | null>(null);
-  const pending = enabled && request?.mapId === mapId ? request?.placement ?? null : null;
+  // Descarta pedidos de outro mapa ou de uma ferramenta já fechada.
+  if (request && (!enabled || request.mapId !== mapId)) setRequest(null);
+  const pending = enabled && request && request.mapId === mapId ? request.placement : null;
   const latest = useRef({ map, pending, project });
 
   useLayoutEffect(() => {
     latest.current = { map, pending, project };
   });
-
-  useLayoutEffect(() => {
-    setRequest(null);
-  }, [mapId, enabled]);
 
   // Registra antes dos efeitos que criam o PixiJS e o TokenRenderer3d: o clique
   // de posicionamento não pode selecionar/arrastar tokens nem acionar suas luzes.

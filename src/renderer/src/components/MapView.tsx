@@ -567,18 +567,15 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               aria-pressed={lightingHudOpen}
               title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão"
               onClick={() => {
-                setLightingHudOpen((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    cancelAreaPlacement();
-                    setRulerActive(false);
-                    onFogTool('none');
-                    setFogHudOpen(false);
-                    setWallHudOpen(false);
-                    setWallTool('none');
-                  }
-                  return next;
-                });
+                if (!lightingHudOpen) {
+                  cancelAreaPlacement();
+                  setRulerActive(false);
+                  onFogTool('none');
+                  setFogHudOpen(false);
+                  setWallHudOpen(false);
+                  setWallTool('none');
+                }
+                setLightingHudOpen(!lightingHudOpen);
               }}
             >
               Luz
@@ -649,7 +646,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
             />
           )}
           {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
-          {lightingHudOpen && (
+          {lightingHudOpen && !placing && (
             <LightingHudControls
               map={map}
               isGm={isGm}
@@ -659,8 +656,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               characters={state.characters}
               bakedPropLights={bakedPropLights}
               pendingPlacement={lightPlacement.pending}
-               onStartPlacement={lightPlacement.start}
-               onCancelPlacement={lightPlacement.cancel}
+              onStartPlacement={lightPlacement.start}
+              onCancelPlacement={lightPlacement.cancel}
               onError={setError}
             />
           )}
