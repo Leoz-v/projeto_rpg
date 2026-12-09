@@ -116,7 +116,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     }
   }
   // A ficha já validou/resolveu as entradas; só publica metadados das cópias presentes nela.
-  const inventoryDetails: Record<string, InventoryItemDetail> = {};
+  const inventoryDetails = new Map<string, InventoryItemDetail>();
   const definitions = new Map(compendium.items.map((item) => [item.id, item]));
   const entries = new Map(record.inventory.items.map((entry) => [entry.instanceId, entry]));
   for (const line of sheet.inventory) {
@@ -127,13 +127,13 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       ? entry.baseItemId ?? (definition.base.ids.length === 1 ? definition.base.ids[0] : undefined)
       : undefined;
     const base = baseId === undefined ? undefined : definitions.get(baseId);
-    inventoryDetails[line.instanceId] = {
+    inventoryDetails.set(line.instanceId, {
       definition,
       ...(base === undefined ? {} : { base }),
       ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
-    };
+    });
   }
-  return { sheet, names, details, ...(Object.keys(inventoryDetails).length ? { inventoryDetails } : {}) };
+  return { sheet, names, details, ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

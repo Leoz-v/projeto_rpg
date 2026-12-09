@@ -33,7 +33,7 @@ export function toTidyItemSheetData(
     detail.armorType = base.category;
     detail.strengthReq = base.strength;
     const ac = base.effects.find((effect) => effect.type === 'set_base_ac');
-    if (ac?.type === 'set_base_ac') {
+    if (ac) {
       detail.baseAc = ac.base;
       detail.maxDex = ac.dexCap;
     }
