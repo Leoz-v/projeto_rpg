@@ -24,6 +24,11 @@ export function createLatestSaveQueue<T>() {
   let pending: { value: T; save: (value: T) => Promise<string | null>; done: (error: string | null) => void } | null = null;
   let sending = false;
 
+  // A fila pode mudar durante o await; consultar por função evita estreitamento obsoleto.
+  function hasPending(): boolean {
+    return pending !== null;
+  }
+
   async function drain(): Promise<void> {
     if (sending) return;
     sending = true;
@@ -37,7 +42,7 @@ export function createLatestSaveQueue<T>() {
         } catch {
           error = 'Não foi possível salvar os alcances da luz.';
         }
-        if (pending === null) job.done(error);
+        if (!hasPending()) job.done(error);
       }
     } finally {
       sending = false;
