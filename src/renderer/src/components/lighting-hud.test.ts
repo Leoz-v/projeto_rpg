@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE, SRD_LIGHT_GEAR_PRESETS, SRD_LIGHT_SPELL_PRESETS } from 'rules-engine/vision';
-import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
+import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, pickLightHudMarker, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
 
 describe('lighting-hud-helpers', () => {
   it('snaps wall coordinates to 0.5-cell increments clamped to map bounds', () => {
@@ -121,5 +121,17 @@ describe('lighting-hud-helpers', () => {
         blindsightFeet: 10,
       }),
     ).toEqual(['Cego (sentidos visuais desativados)', 'Percepção às Cegas: 10 ft']);
+  });
+});
+
+describe('light HUD markers', () => {
+  it('picks the nearest light and distinguishes runtime and baked IDs', () => {
+    const a = { kind: 'runtime' as const, id: 'same', mapId: 'map' };
+    const b = { kind: 'prop' as const, id: 'same', mapId: 'map' };
+    const markers = [{ target: a, x: 20, y: 30 }, { target: b, x: 40, y: 30 }];
+    expect(pickLightHudMarker(markers, 22, 31)).toEqual(a);
+    expect(pickLightHudMarker(markers, 38, 30)).toEqual(b);
+    expect(pickLightHudMarker(markers, 20, 45)).toBeNull();
+    expect(pickLightHudMarker([], 20, 30)).toBeNull();
   });
 });

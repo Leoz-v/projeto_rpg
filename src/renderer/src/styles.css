@@ -3018,3 +3018,6 @@ button.map-card-preview:hover .map-card-image {
   background: rgba(45, 106, 79, 0.75);
   border-color: #40916c;
 }
+
+.light-hud input[type='number'] { width: 5rem; }
+.light-hud input[type='color'] { width: 3rem; height: 1.6rem; padding: 0; }

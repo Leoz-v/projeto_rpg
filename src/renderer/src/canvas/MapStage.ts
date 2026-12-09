@@ -20,7 +20,7 @@ import {
   type WallSegment,
   WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
-import { snapWallPoint, type WallSnapKind, type WallTool } from '../components/lighting-hud-helpers';
+import { snapWallPoint, type LightHudTarget, type WallSnapKind, type WallTool } from '../components/lighting-hud-helpers';
 import {
   clampFogCell,
   fogSignature,
@@ -131,6 +131,7 @@ export interface MapStageEvents {
   onOpenSheet: (tokenId: string) => void;
   onOpenHud: (tokenId: string, screenPos: Point) => void;
   onCloseHud: () => void;
+  onOpenLightHud?: (target: LightHudTarget, screenPos: Point) => void;
   onToggleTarget: (tokenId: string) => void;
   onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
   onTargetTemplate?: (tokenIds: string[], shiftKey: boolean) => void;
@@ -245,6 +246,7 @@ interface ActiveDrag {
 
 interface RightAction {
   tokenId: string | null;
+  light?: LightHudTarget;
   startScreen: Point;
   camera: Camera;
   panning: boolean;
@@ -1540,6 +1542,11 @@ export class MapStage {
         this.updateCursor();
         return;
       }
+      if (action.light && this.scene.viewer.role === 'gm' && this.scene.map?.id === action.light.mapId) {
+        this.lastRightClick = undefined;
+        this.events.onOpenLightHud?.(action.light, action.startScreen);
+        return;
+      }
       if (action.tokenId !== null) {
         const now = performance.now();
         if (this.lastRightClick && this.lastRightClick.tokenId === action.tokenId && now - this.lastRightClick.time <= DOUBLE_CLICK_MS) {
@@ -1914,6 +1921,7 @@ export class MapStage {
         () => {
           this.events.onLightToggle?.(map.id, light.id);
         },
+        { kind: 'runtime', id: light.id, mapId: map.id },
       );
       this.lightOverlayLayer.addChild(badge);
     }
@@ -1946,6 +1954,7 @@ export class MapStage {
         () => {
           this.events.onPropLightToggle?.(map.id, prop.id, active ? 'off' : 'on');
         },
+        { kind: 'prop', id: prop.id, mapId: map.id },
       );
       this.lightOverlayLayer.addChild(badge);
     }
@@ -1980,6 +1989,7 @@ export class MapStage {
     active: boolean,
     accent: number,
     onToggle: () => void,
+    target: LightHudTarget,
   ): Container {
     const c = new Container();
     c.position.set(x, y);
@@ -1998,9 +2008,15 @@ export class MapStage {
     c.eventMode = 'static';
     c.cursor = 'pointer';
     c.on('pointerdown', (e) => {
-      if (e.button !== 0 || !this.isOverlayInteractive()) return;
-      e.stopPropagation();
-      onToggle();
+      if (!this.isOverlayInteractive() || this.areaPlacement) return;
+      if (e.button === 2 && this.scene.viewer.role === 'gm') {
+        e.stopPropagation();
+        this.rightAction = { tokenId: null, light: target, startScreen: { x: e.global.x, y: e.global.y }, camera: this.camera, panning: false };
+      } else if (e.button === 0) {
+        e.stopPropagation();
+        this.events.onCloseHud();
+        onToggle();
+      }
     });
     return c;
   }
