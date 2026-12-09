@@ -6,7 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -501,6 +501,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     results: z.array(BastionTurnResultSchema).max(MAX_BASTION_FACILITIES)
       .refine((entries) => new Set(entries.map((entry) => entry.facilityId)).size === entries.length, 'resultado repetido'),
   }) }),
+  z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
+  z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.start'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.add'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
+  z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('encounter.coins'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
   z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),
   z.strictObject({ kind: z.literal('preferences.sheet.save'), data: z.strictObject({ expectedRevision: z.int().nonnegative(), settings: SyncedSheetPreferencesSchema }) }),
   z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),

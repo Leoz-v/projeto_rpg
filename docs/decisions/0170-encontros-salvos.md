@@ -1,0 +1,3 @@
+# 0170 — Encontros salvos e saque
+
+Até 40 registros por campanha, exclusivos do mestre, com revisão, mapa, lista de tokens existentes, nome, descrição e estoque. Não copia blocos ou cria tokens automaticamente. Referências removidas precisam ser revistas antes de iniciar; tokens mortos não entram. O combate permanece autoritativo, com iniciativa e tracker existentes. O mestre cadastra/retira saque e moedas explicitamente, ou transfere pilhas/moedas entre saque e personagens fora de combate. Estoque não atribuído a portador; não pode excluir encontro com saque. Sem geração automática, XP automático ou respawn. Protocolo 119, migração JSON.

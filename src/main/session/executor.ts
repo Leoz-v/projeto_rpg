@@ -9,6 +9,7 @@ import { mutateContainer } from './containers';
 import { mutateGroup } from './groups';
 import { mutateVehicle } from './vehicles';
 import { mutateFaction } from './factions';
+import { mutateEncounter } from './encounters';
 import { mutateBastion } from './bastions';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
@@ -95,6 +96,7 @@ export class HostSession extends SessionContext {
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
       sheetPreferences: restored?.sheetPreferences ?? {},
+      encounters: restored?.encounters ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -384,6 +386,16 @@ export class HostSession extends SessionContext {
       case 'bastion.order':
       case 'bastion.turn':
         return mutateBastion(this, playerId, role, intent);
+      case 'encounter.create':
+      case 'encounter.update':
+      case 'encounter.remove':
+      case 'encounter.start':
+      case 'encounter.loot.add':
+      case 'encounter.loot.remove':
+      case 'encounter.loot.currency':
+      case 'encounter.transfer':
+      case 'encounter.coins':
+        return mutateEncounter(this, playerId, role, intent);
       case 'character.encumbrance': {
         this.requireGm(role);
         const character = this.ownCharacter(playerId, role, intent.data.characterId);

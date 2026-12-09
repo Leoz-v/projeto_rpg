@@ -453,6 +453,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
     ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
+    ...(state.encounters === undefined ? {} : { encounters: {} }),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -570,6 +571,7 @@ export function opsFor(
     // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
+    if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];

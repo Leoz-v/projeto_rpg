@@ -1803,6 +1803,19 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 }).refine((vehicle) => vehicle.hp <= vehicle.hpMax, 'PV acima do máximo');
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
+export const MAX_SAVED_ENCOUNTERS = 40;
+export const EncounterDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100), description: z.string().max(4000),
+  mapId: UuidSchema, tokenIds: z.array(UuidSchema).max(MAX_COMBATANTS)
+    .refine((ids) => new Set(ids).size === ids.length, 'token repetido'),
+});
+export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
+  id: UuidSchema, revision: z.int().positive(),
+  inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
+    inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),
+});
+export type SavedEncounter = z.infer<typeof SavedEncounterSchema>;
+
 export const MAX_FACTIONS = 30;
 export const FactionMemberSchema = z.strictObject({
   characterId: UuidSchema, rank: z.string().trim().max(100), renown: z.int().min(0).max(10000),
@@ -1920,6 +1933,8 @@ export const SessionStateSchema = z.strictObject({
   bastions: z.record(UuidSchema, BastionRecordSchema).optional(),
   bastionCatalog: z.record(UuidSchema, BastionTemplateSchema).optional(),
   sheetPreferences: z.record(UuidSchema, SyncedSheetPreferenceRecordSchema).optional(),
+  /** Registro e saque do mestre; não compartilhado automaticamente. */
+  encounters: z.record(UuidSchema, SavedEncounterSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */
