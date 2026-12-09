@@ -78,12 +78,12 @@ export function updateCharacter(ctx: SessionContext, playerId: string, role: Rol
 /** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
 export function updateBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.biography'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
-  const biography = { ...character.biography };
+  let biography = { ...character.biography };
   for (const { field, expected } of data.edits) {
     if ((biography[field] ?? '') !== expected) throw violation('Biografia alterada por outro editor; revise os campos antes de salvar.');
   }
   for (const { field, value } of data.edits) {
-    if (value === '') delete biography[field];
+    if (value === '') biography = Object.fromEntries(Object.entries(biography).filter(([key]) => key !== field));
     else biography[field] = value;
   }
   return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: biography }];

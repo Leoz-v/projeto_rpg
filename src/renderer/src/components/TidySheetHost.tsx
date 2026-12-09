@@ -7,8 +7,6 @@ import {
   TidyCharacterSheet,
   TidyNpcSheet,
   type RollState as TidyRollState,
-  type SessionToken as TidySessionToken,
-  type TableView as TidyTableView,
   type TidyHostSlots,
   type TidyCharacterContext,
   type InventoryLine as TidyInventoryLine,
@@ -184,7 +182,7 @@ export function TidyCharacterSheetHost({
             state={view.state}
             canEdit={ctx.canEdit}
             isGm={ctx.isGm}
-            renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line as unknown as TidyInventoryLine} onClose={onClose} />}
+            renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />}
           />
         );
       },
@@ -298,7 +296,7 @@ export function TidyCharacterSheetHost({
 
   return (
     <TidyCharacterSheet
-      view={view as unknown as TidyTableView}
+      view={view}
       characterId={characterId}
       floating={floating}
       onClose={onClose}
@@ -325,7 +323,7 @@ export function TidyNpcSheetHost({
   return (
     <TidyNpcSheet
       key={token.id}
-      token={toTidyNpcToken(token) as unknown as TidySessionToken}
+      token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) }}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}

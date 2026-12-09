@@ -49,15 +49,15 @@ export function RegisteredVehicles({ view, onOpen }: { view: TableView; onOpen: 
     return () => { active = false; };
   }, [gm]);
   return <SidebarSection id="registered-vehicles" title="Veículos" badge={<span className="tag">{vehicles.length}</span>}>
-    <ul>{vehicles.map((v) => <li key={v.id}><button type="button" className="link" onClick={() => onOpen(v.id)}>{v.name} · {v.hp}/{v.hpMax} PV</button></li>)}</ul>
+    <ul>{vehicles.map((v) => <li key={v.id}><button type="button" className="link" onClick={() => { onOpen(v.id); }}>{v.name} · {v.hp}/{v.hpMax} PV</button></li>)}</ul>
     {gm && vehicles.length < MAX_REGISTERED_VEHICLES && <form className="stack" onSubmit={(e) => {
       e.preventDefault();
       if (!name.trim() || !catalog.some((v) => v.id === model)) return;
       void run({ kind: 'vehicle.create', data: { name: name.trim(), itemId: model } }).then((message) => { if (message === null) setName(''); });
     }}>
-      <label>Modelo<select value={model} onChange={(e) => setModel(e.target.value)} required><option value="">Selecionar…</option>
+      <label>Modelo<select value={model} onChange={(e) => { setModel(e.target.value); }} required><option value="">Selecionar…</option>
         {catalog.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.mph} mph)</option>)}</select></label>
-      <label>Nome<input value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
+      <label>Nome<input value={name} maxLength={100} required onChange={(e) => { setName(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !model || !name.trim()}>Cadastrar veículo</button>
     </form>}
     {(error || catalogError) && <p role="alert" className="error">{error ?? catalogError}</p>}
@@ -73,20 +73,20 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
   const { busy, error, run } = action;
   const [storedDraft, storeDraft] = useState<VehicleDraft | null>(null);
   const draft = storedDraft ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision };
-  const setDraft = (update: (draft: VehicleDraft) => VehicleDraft) => storeDraft((previous) => update(previous ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision }));
+  const setDraft = (update: (draft: VehicleDraft) => VehicleDraft) => { storeDraft((previous) => update(previous ?? { name: vehicle.name, description: vehicle.description, occupants: vehicle.occupants, hiredCrew: vehicle.hiredCrew, revision: vehicle.revision })); };
   const conflict = draft.revision !== vehicle.revision;
   const [hpKind, setHpKind] = useState<'damage' | 'repair'>('damage');
   const [amount, setAmount] = useState('1');
   const [newId, setNewId] = useState('');
-  const patch = (id: string, changes: Partial<RegisteredVehicle['occupants'][number]>) => setDraft((d) => ({ ...d, occupants: d.occupants.map((o) => o.characterId === id ? { ...o, ...changes } : o) }));
+  const patch = (id: string, changes: Partial<RegisteredVehicle['occupants'][number]>) => { setDraft((d) => ({ ...d, occupants: d.occupants.map((o) => o.characterId === id ? { ...o, ...changes } : o) })); };
   const candidates = Object.values(view.state.characters).filter((c) => !draft.occupants.some((o) => o.characterId === c.id) && !Object.values(view.state.vehicles ?? {}).some((v) => v.id !== vehicle.id && v.occupants.some((o) => o.characterId === c.id)));
   const base = { vehicleId: vehicle.id, expectedRevision: vehicle.revision };
-  const reset = () => storeDraft(null);
+  const reset = () => { storeDraft(null); };
   return <div className="stack">
     {error && <p role="alert" className="error">{error}</p>}
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (positive(amount)) void run({ kind: 'vehicle.hp', data: { ...base, kind: hpKind, amount: positive(amount) } }); }}>
-      <label>Casco<select value={hpKind} onChange={(e) => setHpKind(e.target.value === 'repair' ? 'repair' : 'damage')}><option value="damage">Dano</option><option value="repair">Reparo</option></select></label>
-      <label>PV<input type="number" min={1} max={100000} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <label>Casco<select value={hpKind} onChange={(e) => { setHpKind(e.target.value === 'repair' ? 'repair' : 'damage'); }}><option value="damage">Dano</option><option value="repair">Reparo</option></select></label>
+      <label>PV<input type="number" min={1} max={100000} step={1} value={amount} onChange={(e) => { setAmount(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !positive(amount)}>Aplicar</button>
     </form>
     <form className="stack" onSubmit={(e) => {
@@ -98,18 +98,18 @@ function VehicleDetails({ vehicle, view, action }: PanelProps) {
       <h3>Cadastro e ocupantes</h3>
       {conflict && <p role="alert">Veículo atualizado. <button type="button" onClick={reset}>Carregar versão atual</button></p>}
       <fieldset disabled={busy || conflict}>
-        <label>Nome<input value={draft.name} required maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} /></label>
-        <label>Descrição<textarea rows={3} value={draft.description} maxLength={4000} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} /></label>
-        <label>Tripulantes contratados<input type="number" min={0} max={1000} step={1} value={draft.hiredCrew} onChange={(e) => setDraft((d) => ({ ...d, hiredCrew: Number(e.target.value) }))} /></label>
+        <label>Nome<input value={draft.name} required maxLength={100} onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); }} /></label>
+        <label>Descrição<textarea rows={3} value={draft.description} maxLength={4000} onChange={(e) => { setDraft((d) => ({ ...d, description: e.target.value })); }} /></label>
+        <label>Tripulantes contratados<input type="number" min={0} max={1000} step={1} value={draft.hiredCrew} onChange={(e) => { setDraft((d) => ({ ...d, hiredCrew: Number(e.target.value) })); }} /></label>
         {draft.occupants.map((o) => <div key={o.characterId} className="row">
           <strong>{view.state.characters[o.characterId]?.name ?? o.characterId}</strong>
-          <select aria-label="Função" value={o.role} onChange={(e) => patch(o.characterId, { role: e.target.value === 'crew' ? 'crew' : 'passenger' })}>
+          <select aria-label="Função" value={o.role} onChange={(e) => { patch(o.characterId, { role: e.target.value === 'crew' ? 'crew' : 'passenger' }); }}>
             <option value="crew">Tripulante</option><option value="passenger">Passageiro</option>
           </select>
-          <input aria-label="Estação" value={o.station} maxLength={100} placeholder="Estação" onChange={(e) => patch(o.characterId, { station: e.target.value })} />
-          <button type="button" onClick={() => setDraft((d) => ({ ...d, occupants: d.occupants.filter((p) => p.characterId !== o.characterId) }))}>Retirar</button>
+          <input aria-label="Estação" value={o.station} maxLength={100} placeholder="Estação" onChange={(e) => { patch(o.characterId, { station: e.target.value }); }} />
+          <button type="button" onClick={() => { setDraft((d) => ({ ...d, occupants: d.occupants.filter((p) => p.characterId !== o.characterId) })); }}>Retirar</button>
         </div>)}
-        <div className="row"><select aria-label="Adicionar ocupante" value={newId} onChange={(e) => setNewId(e.target.value)}><option value="">Personagem…</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <div className="row"><select aria-label="Adicionar ocupante" value={newId} onChange={(e) => { setNewId(e.target.value); }}><option value="">Personagem…</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <button type="button" disabled={!candidates.some((c) => c.id === newId) || draft.occupants.length >= 50} onClick={() => {
             setDraft((d) => ({ ...d, occupants: [...d.occupants, { characterId: newId, role: 'passenger', station: '' }] })); setNewId('');
           }}>Adicionar</button></div>
@@ -146,13 +146,13 @@ function VehicleCargo({ vehicle, view, action }: PanelProps) {
       <label>Direção<select value={direction} onChange={(e) => { setDirection(e.target.value === 'unload' ? 'unload' : 'load'); setItemId(''); }}><option value="load">Embarcar</option><option value="unload">Desembarcar</option></select></label></div>
     <form className="row" onSubmit={(e) => { e.preventDefault(); const n = positive(quantity); if (editable && selected && n && n <= selected.quantity) void run({ kind: 'vehicle.transfer', data: { ...base, instanceId: selected.instanceId, quantity: n, expectedQuantity: selected.quantity } }); }}>
       <label>Item<select value={itemId} onChange={(e) => { setItemId(e.target.value); setQuantity('1'); }}><option value="">Selecionar…</option>{items.map((entry) => <option key={entry.instanceId} value={entry.instanceId}>{labelItem(entry)} × {entry.quantity}</option>)}</select></label>
-      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-      <button type="submit" disabled={!editable || !selected || !positive(quantity) || positive(quantity) > (selected?.quantity ?? 0)}>Transferir item</button>
+      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} value={quantity} onChange={(e) => { setQuantity(e.target.value); }} /></label>
+      <button type="submit" disabled={!editable || !selected || !positive(quantity) || positive(quantity) > selected.quantity}>Transferir item</button>
     </form>
     <form className="row" onSubmit={(e) => { e.preventDefault(); const n = positive(coinQuantity); if (editable && source && n && n <= source.currency[coin]) void run({ kind: 'vehicle.coins', data: { ...base, coin, quantity: n, expectedQuantity: source.currency[coin] } }); }}>
       <label>Moeda<select value={coin} onChange={(e) => { const next = COINS.find((c) => c === e.target.value); if (next) setCoin(next); }}>{COINS.map((c) => <option key={c} value={c}>{c.toUpperCase()} ({source?.currency[c] ?? 0})</option>)}</select></label>
-      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 1} value={coinQuantity} onChange={(e) => setCoinQuantity(e.target.value)} /></label>
-      <button type="submit" disabled={!editable || !source || !positive(coinQuantity) || positive(coinQuantity) > (source?.currency[coin] ?? 0)}>Transferir moedas</button>
+      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 1} value={coinQuantity} onChange={(e) => { setCoinQuantity(e.target.value); }} /></label>
+      <button type="submit" disabled={!editable || !source || !positive(coinQuantity) || positive(coinQuantity) > source.currency[coin]}>Transferir moedas</button>
     </form>
   </section>;
 }

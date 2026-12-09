@@ -85,7 +85,7 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
   }
 
   const viewContainer = (c: ContainerView) => createPortal(
-    <TidyContainerSheet key={c.id} canEdit={false} onClose={() => setInspectingId(null)} container={{
+    <TidyContainerSheet key={c.id} canEdit={false} onClose={() => { setInspectingId(null); }} container={{
       id: JSON.stringify([character.id, c.id]), name: c.name,
       description: [c.description, c.unknownItems > 0 ? 'Peso parcial: há itens sem peso conhecido.' : undefined].filter(Boolean).join('\n\n'),
       currency: c.currency, weightlessContents: c.weightlessContents,
@@ -101,11 +101,11 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
     <summary>Recipientes ({containers.length})</summary>
     <p className="hint">Itens guardados não podem ser usados diretamente. Retire-os para o inventário principal. Organize fora do combate e da transformação.</p>
     {error && <p role="alert" className="error">{error}</p>}
-    {editable && <div className="hint" onDragOver={allowDrop} onDrop={(event) => drop(event, null)} style={{ border: '1px dashed currentColor', padding: '0.4rem' }}>Solte aqui para retornar ao inventário principal. Arraste uma pilha inteira ou use os controles abaixo para quantidades parciais.</div>}
+    {editable && <div className="hint" onDragOver={allowDrop} onDrop={(event) => { drop(event, null); }} style={{ border: '1px dashed currentColor', padding: '0.4rem' }}>Solte aqui para retornar ao inventário principal. Arraste uma pilha inteira ou use os controles abaixo para quantidades parciais.</div>}
     <ul className="items">
-      {containers.map((c) => <li key={c.id} onDragOver={allowDrop} onDrop={(event) => drop(event, c.id)}>
+      {containers.map((c) => <li key={c.id} onDragOver={allowDrop} onDrop={(event) => { drop(event, c.id); }}>
         <div className="stack">
-          <button type="button" className="link" draggable={editable && !busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: c.id, sourceId: c.parentId, quantity: 1, kind: 'container' }); }} onClick={() => setInspectingId(c.id)}>{c.name} · {c.id.slice(0, 8)}</button>
+          <button type="button" className="link" draggable={editable && !busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: c.id, sourceId: c.parentId, quantity: 1, kind: 'container' }); }} onClick={() => { setInspectingId(c.id); }}>{c.name} · {c.id.slice(0, 8)}</button>
           <span className="hint">{c.parentId === null ? 'Inventário principal' : `Dentro de ${nameOf(c.parentId)}`} · {fmt(c.contentWeight)}{c.unknownItems ? '+' : ''}{c.capacity === undefined ? '' : ` / ${fmt(c.capacity)}`} lb · {c.items.length} entrada(s)</span>
           {c.weightlessContents && <span className="hint">Conteúdo sem peso na carga transportada</span>}
           {editable && c.items.length > 0 && <ul>{c.items.map((entry) => <li key={entry.id} draggable={!busy} onDragStart={(event) => { event.stopPropagation(); writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: entry.id, sourceId: c.id, quantity: entry.quantity, kind: 'item' }); }}>{entry.name} × {entry.quantity}</li>)}</ul>}
@@ -116,7 +116,7 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
     {editable && <fieldset disabled={busy} className="stack">
       <legend>Organizar recipientes</legend>
       {openable.length > 0 && <form className="row" onSubmit={(e) => { e.preventDefault(); if (openable.some((entry) => entry.instanceId === shellId)) void run({ kind: 'container.open', data: { characterId: character.id, instanceId: shellId } }); }}>
-        <label>Ativar recipiente<select value={shellId} onChange={(e) => setShellId(e.target.value)}>
+        <label>Ativar recipiente<select value={shellId} onChange={(e) => { setShellId(e.target.value); }}>
           <option value="">Selecionar item…</option>{openable.map((entry) => <option key={entry.instanceId} value={entry.instanceId}>{sheet.inventory.find((line) => line.instanceId === entry.instanceId)?.name ?? entry.itemId} × {entry.quantity}</option>)}
         </select></label>
         <button type="submit" disabled={!openable.some((entry) => entry.instanceId === shellId)}>Ativar uma unidade</button>
@@ -129,12 +129,12 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
         }}>
           <div className="row">
             <label>Origem<select value={source} onChange={(e) => { setSource(e.target.value); setItemId(''); setQuantity('1'); }}>{options()}</select></label>
-            <label>Destino<select value={destination} onChange={(e) => setDestination(e.target.value)}>{options()}</select></label>
+            <label>Destino<select value={destination} onChange={(e) => { setDestination(e.target.value); }}>{options()}</select></label>
           </div>
           <div className="row">
             <label>Item<select value={itemId} onChange={(e) => { setItemId(e.target.value); setQuantity('1'); }}><option value="">Selecionar item…</option>{available.map((entry) => <option key={entry.instanceId} value={entry.instanceId}>{entryName(entry.instanceId) ?? entry.itemId} × {entry.quantity}</option>)}</select></label>
-            <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-            <button type="submit" disabled={!selected || !sourceValid || !destinationValid || source === destination || !Number.isSafeInteger(amount) || amount < 1 || amount > (selected?.quantity ?? 0)}>Transferir item</button>
+            <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} step={1} value={quantity} onChange={(e) => { setQuantity(e.target.value); }} /></label>
+            <button type="submit" disabled={!selected || !sourceValid || !destinationValid || source === destination || !Number.isSafeInteger(amount) || amount < 1 || amount > selected.quantity}>Transferir item</button>
           </div>
         </form>
         <form className="row" onSubmit={(e) => {
@@ -143,8 +143,8 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
           void run({ kind: 'container.coins', data: { characterId: character.id, sourceId: locationId(source), destinationId: locationId(destination), coin, quantity: coins, expectedQuantity: sourceCoins[coin] } });
         }}>
           <label>Moeda<select value={coin} onChange={(e) => { const next = COINS.find((c) => c === e.target.value); if (next) setCoin(next); }}>{COINS.map((c) => <option key={c} value={c}>{c.toUpperCase()} ({sourceCoins?.[c] ?? 0})</option>)}</select></label>
-          <label>Quantidade<input type="number" min={1} max={sourceCoins?.[coin] ?? 0} step={1} value={coinQuantity} onChange={(e) => setCoinQuantity(e.target.value)} /></label>
-          <button type="submit" disabled={!sourceCoins || !sourceValid || !destinationValid || source === destination || !Number.isSafeInteger(coins) || coins < 1 || coins > (sourceCoins?.[coin] ?? 0)}>Transferir moedas (origem → destino)</button>
+          <label>Quantidade<input type="number" min={1} max={sourceCoins?.[coin] ?? 0} step={1} value={coinQuantity} onChange={(e) => { setCoinQuantity(e.target.value); }} /></label>
+          <button type="submit" disabled={!sourceCoins || !sourceValid || !destinationValid || source === destination || !Number.isSafeInteger(coins) || coins < 1 || coins > sourceCoins[coin]}>Transferir moedas (origem → destino)</button>
         </form>
         <form className="row" onSubmit={(e) => {
           e.preventDefault();
@@ -152,7 +152,7 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
           void run({ kind: 'container.move', data: { characterId: character.id, containerId: selectedContainer.shell.instanceId, destinationId: locationId(parent) } });
         }}>
           <label>Recipiente<select value={movingId} onChange={(e) => { setMovingId(e.target.value); setParent(ROOT); }}><option value="">Selecionar…</option>{containers.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.id.slice(0, 8)}</option>)}</select></label>
-          <label>Novo local<select value={parent} onChange={(e) => setParent(e.target.value)}>{options(movingId)}</select></label>
+          <label>Novo local<select value={parent} onChange={(e) => { setParent(e.target.value); }}>{options(movingId)}</select></label>
           <button type="submit" disabled={!selectedContainer || !validParent || selectedContainer.parentId === locationId(parent)}>Mover recipiente</button>
         </form>
       </>}

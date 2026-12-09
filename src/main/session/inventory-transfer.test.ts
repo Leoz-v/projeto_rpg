@@ -20,9 +20,9 @@ describe('transferência compartilhada de inventário', () => {
   it('rejeita quantidade obsoleta, item ativo e transferência para a mesma origem', () => {
     const a = stock(), b = stock();
     a.items.push({ itemId: 'rope', instanceId: 'original', quantity: 3, equipped: true, attuned: false });
-    expect(() => transferItem(ctx, a, b, { instanceId: 'original', quantity: 1, expectedQuantity: 2 })).toThrow();
-    expect(() => transferItem(ctx, a, b, { instanceId: 'original', quantity: 1, expectedQuantity: 3 })).toThrow();
-    expect(() => transferItem(ctx, a, a, { instanceId: 'original', quantity: 1, expectedQuantity: 3 })).toThrow();
+    expect(() => { transferItem(ctx, a, b, { instanceId: 'original', quantity: 1, expectedQuantity: 2 }); }).toThrow();
+    expect(() => { transferItem(ctx, a, b, { instanceId: 'original', quantity: 1, expectedQuantity: 3 }); }).toThrow();
+    expect(() => { transferItem(ctx, a, a, { instanceId: 'original', quantity: 1, expectedQuantity: 3 }); }).toThrow();
     expect(a.items[0]?.quantity).toBe(3);
     expect(b.items).toHaveLength(0);
   });
@@ -31,7 +31,7 @@ describe('transferência compartilhada de inventário', () => {
     a.currency.gp = 10;
     transferCoins(a, b, { coin: 'gp', quantity: 3, expectedQuantity: 10 });
     expect([a.currency.gp, b.currency.gp]).toEqual([7, 3]);
-    expect(() => transferCoins(a, b, { coin: 'gp', quantity: 3, expectedQuantity: 10 })).toThrow();
+    expect(() => { transferCoins(a, b, { coin: 'gp', quantity: 3, expectedQuantity: 10 }); }).toThrow();
     expect([a.currency.gp, b.currency.gp]).toEqual([7, 3]);
   });
 });

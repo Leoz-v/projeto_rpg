@@ -32,8 +32,7 @@ export function mutateFaction(ctx: SessionContext, role: Role, intent: FactionIn
   if (intent.kind === 'faction.remove') {
     // Remover as referências recíprocas na mesma transação do Host.
     const cleanup = Object.values(factions).filter((f) => f.id !== current.id && Object.hasOwn(f.relationships, current.id)).map((f) => {
-      const relationships = { ...f.relationships };
-      delete relationships[current.id];
+      const relationships = Object.fromEntries(Object.entries(f.relationships).filter(([id]) => id !== current.id));
       return replace(f, { relationships });
     });
     return [...cleanup, { op: 'remove', path: toPointer('factions', current.id) }];
@@ -42,14 +41,11 @@ export function mutateFaction(ctx: SessionContext, role: Role, intent: FactionIn
   const other = factions[otherId];
   if (!other || current.id === other.id) throw violation('Escolha outra facção existente');
   if (other.revision !== otherExpectedRevision) throw violation('Outra facção alterada; revise a versão atual');
-  const relationships = { ...current.relationships };
-  const reciprocal = { ...other.relationships };
-  if (relation === null) {
-    delete relationships[other.id];
-    delete reciprocal[current.id];
-  } else {
-    relationships[other.id] = relation;
-    reciprocal[current.id] = relation;
-  }
+  const relationships = relation === null
+    ? Object.fromEntries(Object.entries(current.relationships).filter(([id]) => id !== other.id))
+    : { ...current.relationships, [other.id]: relation };
+  const reciprocal = relation === null
+    ? Object.fromEntries(Object.entries(other.relationships).filter(([id]) => id !== current.id))
+    : { ...other.relationships, [current.id]: relation };
   return [replace(current, { relationships }), replace(other, { relationships: reciprocal })];
 }

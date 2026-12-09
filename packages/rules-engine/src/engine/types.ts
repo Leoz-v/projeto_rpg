@@ -1,3 +1,4 @@
+import type { ContainerView } from './containers';
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
 import type { SheetDamageReaction, SheetRollReaction } from './damage-reactions';
@@ -327,7 +328,7 @@ export interface InventoryLoad {
 }
 
 export interface DerivedSheet {
-  containers?: import('./containers').ContainerView[];
+  containers?: ContainerView[];
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;
   pending: PendingChoice[];

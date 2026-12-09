@@ -39,13 +39,13 @@ export function RegisteredFactions({ view, onOpen }: { view: TableView; onOpen: 
   const { busy, error, run } = useFactionAction();
   return <SidebarSection id="registered-factions" title="Facções" badge={<span className="tag">{factions.length}</span>}>
     {factions.length === 0 && <p className="hint">Nenhuma facção cadastrada.</p>}
-    <ul>{factions.map((faction) => <li key={faction.id}><button type="button" className="link" onClick={() => onOpen(faction.id)}>{faction.name} ({faction.members.length})</button></li>)}</ul>
+    <ul>{factions.map((faction) => <li key={faction.id}><button type="button" className="link" onClick={() => { onOpen(faction.id); }}>{faction.name} ({faction.members.length})</button></li>)}</ul>
     {view.info.role === 'gm' && factions.length < MAX_FACTIONS && <form className="row" onSubmit={(event) => {
       event.preventDefault();
       if (!name.trim()) return;
       void run({ kind: 'faction.create', data: { name: name.trim(), motto: '', description: '', members: [] } }).then((failure) => { if (failure === null) setName(''); });
     }}>
-      <input aria-label="Nome da facção" placeholder="Nome da facção" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+      <input aria-label="Nome da facção" placeholder="Nome da facção" required maxLength={100} value={name} onChange={(event) => { setName(event.target.value); }} />
       <button type="submit" disabled={busy || !name.trim()}>Criar</button>
     </form>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -77,8 +77,9 @@ function FactionEditor({ faction, view, action }: PanelProps) {
       return { ...base, details: { ...base.details, ...changes } };
     });
   };
-  const patchMember = (id: string, changes: Partial<Details['members'][number]>) =>
+  const patchMember = (id: string, changes: Partial<Details['members'][number]>) => {
     patch({ members: details.members.map((member) => member.characterId === id ? { ...member, ...changes } : member) });
+  };
   const valid = details.name.trim().length > 0 && details.members.every((member) => Number.isSafeInteger(member.renown) && member.renown >= 0 && member.renown <= 10000);
 
   return <form className="stack" onSubmit={(event) => {
@@ -91,27 +92,27 @@ function FactionEditor({ faction, view, action }: PanelProps) {
     <h3>Cadastro e membros</h3>
     <p className="hint">A visibilidade controla quem recebe a facção e suas relações; a lista de membros pode ser restrita aos próprios personagens. Dados já recebidos por jogadores não podem ser recolhidos.</p>
     {error && <p role="alert" className="error">{error}</p>}
-    {conflict && <p role="alert">A facção foi alterada. Seu rascunho não será gravado sobre a versão atual. <button type="button" onClick={() => setStored(null)}>Carregar versão atual</button></p>}
+    {conflict && <p role="alert">A facção foi alterada. Seu rascunho não será gravado sobre a versão atual. <button type="button" onClick={() => { setStored(null); }}>Carregar versão atual</button></p>}
     <fieldset disabled={busy || conflict} className="stack">
-      <label>Nome<input value={details.name} maxLength={100} required onChange={(event) => patch({ name: event.target.value })} /></label>
-      <label>Lema<input value={details.motto} maxLength={200} onChange={(event) => patch({ motto: event.target.value })} /></label>
-      <label>Descrição<textarea rows={4} value={details.description} maxLength={4000} onChange={(event) => patch({ description: event.target.value })} /></label>
+      <label>Nome<input value={details.name} maxLength={100} required onChange={(event) => { patch({ name: event.target.value }); }} /></label>
+      <label>Lema<input value={details.motto} maxLength={200} onChange={(event) => { patch({ motto: event.target.value }); }} /></label>
+      <label>Descrição<textarea rows={4} value={details.description} maxLength={4000} onChange={(event) => { patch({ description: event.target.value }); }} /></label>
       <label>Visibilidade<select value={details.visibility} onChange={(event) => {
         const value = event.target.value;
         if (value === 'public' || value === 'members' || value === 'gm') patch({ visibility: value });
       }}><option value="public">Pública</option><option value="members">Somente membros e mestre</option><option value="gm">Somente mestre</option></select></label>
-      <label>Lista de membros<select value={details.memberVisibility} onChange={(event) => patch({ memberVisibility: event.target.value === 'self' ? 'self' : 'all' })}><option value="all">Todos que veem a facção</option><option value="self">Somente os próprios personagens (mestre vê todos)</option></select></label>
+      <label>Lista de membros<select value={details.memberVisibility} onChange={(event) => { patch({ memberVisibility: event.target.value === 'self' ? 'self' : 'all' }); }}><option value="all">Todos que veem a facção</option><option value="self">Somente os próprios personagens (mestre vê todos)</option></select></label>
       <h4>Membros ({details.members.length}/{MAX_COMBATANTS})</h4>
       {details.members.map((member) => <div key={member.characterId} className="stack">
         <strong>{view.state.characters[member.characterId]?.name ?? 'Personagem removido'}</strong>
         <div className="row">
-          <label>Patente<input value={member.rank} maxLength={100} onChange={(event) => patchMember(member.characterId, { rank: event.target.value })} /></label>
-          <label>Renome<input type="number" step={1} min={0} max={10000} required value={member.renown} onChange={(event) => patchMember(member.characterId, { renown: Number(event.target.value) })} /></label>
-          <button type="button" onClick={() => patch({ members: details.members.filter((entry) => entry.characterId !== member.characterId) })}>Retirar</button>
+          <label>Patente<input value={member.rank} maxLength={100} onChange={(event) => { patchMember(member.characterId, { rank: event.target.value }); }} /></label>
+          <label>Renome<input type="number" step={1} min={0} max={10000} required value={member.renown} onChange={(event) => { patchMember(member.characterId, { renown: Number(event.target.value) }); }} /></label>
+          <button type="button" onClick={() => { patch({ members: details.members.filter((entry) => entry.characterId !== member.characterId) }); }}>Retirar</button>
         </div>
       </div>)}
       <div className="row">
-        <select aria-label="Adicionar membro" value={candidateId} onChange={(event) => setCandidateId(event.target.value)}><option value="">Personagem…</option>
+        <select aria-label="Adicionar membro" value={candidateId} onChange={(event) => { setCandidateId(event.target.value); }}><option value="">Personagem…</option>
           {candidates.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}
         </select>
         <button type="button" disabled={details.members.length >= MAX_COMBATANTS || !candidates.some((character) => character.id === candidateId)} onClick={() => {
@@ -123,7 +124,7 @@ function FactionEditor({ faction, view, action }: PanelProps) {
     </fieldset>
     <div className="row">
       <button type="submit" disabled={busy || conflict || !valid || stored === null}>Salvar facção</button>
-      <button type="button" disabled={busy || stored === null} onClick={() => setStored(null)}>Descartar rascunho</button>
+      <button type="button" disabled={busy || stored === null} onClick={() => { setStored(null); }}>Descartar rascunho</button>
       <button type="button" disabled={busy || stored !== null} onClick={() => {
         if (window.confirm('Excluir a facção e suas relações? Os personagens serão preservados.')) void run({ kind: 'faction.remove', data: { factionId: faction.id, expectedRevision: faction.revision } });
       }}>Excluir facção</button>
@@ -147,7 +148,7 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
     <ul>{others.map((entry) => {
       const relation = faction.relationships[entry.id];
       return <li key={entry.id}>
-        <button type="button" className="link" onClick={() => onOpen(entry.id)}>{entry.name}</button>
+        <button type="button" className="link" onClick={() => { onOpen(entry.id); }}>{entry.name}</button>
         {' · '}{relation === undefined ? 'Não definida' : RELATION_LABEL[relation]}
       </li>;
     })}</ul>
@@ -171,7 +172,7 @@ function FactionRelations({ faction, view, action, onOpen }: PanelProps & { onOp
       }}><option value="">Não definida</option><option value="allied">Aliada</option><option value="neutral">Neutra</option><option value="hostile">Hostil</option></select></label>}
       <div className="row">
         <button type="submit" disabled={busy || !draft || conflict}>Salvar relação</button>
-        <button type="button" disabled={busy || !draft} onClick={() => setDraft(null)}>Cancelar</button>
+        <button type="button" disabled={busy || !draft} onClick={() => { setDraft(null); }}>Cancelar</button>
       </div>
     </form>}
   </section>;

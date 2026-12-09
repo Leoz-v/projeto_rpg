@@ -6,6 +6,7 @@ import { TidyGroupSheetHost } from './TidyGroupSheetHost';
 import { TidyVehicleSheetHost } from './TidyVehicleSheetHost';
 import { TidyFactionSheetHost } from './TidyFactionSheetHost';
 import type { TableView } from '../../../shared/ipc';
+import type { SyncedSheetPreferences } from '../../../shared/protocol';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 
 export type TidyWindowSpec =
@@ -281,9 +282,9 @@ export function TidyWindowLayer({
         const close = () => { manager.closeWindow(win.spec.id); };
         const frame = (label: string, content: ReactNode) => (
           <FloatingFrame key={key} win={win} label={label}
-            onFocus={() => manager.focusWindow(win.spec.id)}
-            onMove={(x, y) => manager.moveWindow(win.spec.id, x, y)}
-            onToggleMinimize={() => manager.toggleMinimize(win.spec.id)} onClose={close}>
+            onFocus={() => { manager.focusWindow(win.spec.id); }}
+            onMove={(x, y) => { manager.moveWindow(win.spec.id, x, y); }}
+            onToggleMinimize={() => { manager.toggleMinimize(win.spec.id); }} onClose={close}>
             <TidySettingsScope scope={scope}>{content}</TidySettingsScope>
           </FloatingFrame>
         );
@@ -319,7 +320,7 @@ export function TidyWindowLayer({
               persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
               {...{ preferenceSync: view.state.sheetPreferences === undefined ? undefined : {
                 record: view.state.sheetPreferences[view.info.playerId] ?? null,
-                save: async (expectedRevision: number, settings: import('../../../shared/protocol').SyncedSheetPreferences): Promise<string | null> => {
+                save: async (expectedRevision: number, settings: SyncedSheetPreferences): Promise<string | null> => {
                   const result = await window.vtt.sendIntent({ kind: 'preferences.sheet.save', data: { expectedRevision, settings } });
                   return !result.ok ? result.error.message : result.value.status === 'rejected' ? result.value.message : result.value.status === 'pending_gm' ? 'Aguardando aprovação do mestre' : null;
                 },

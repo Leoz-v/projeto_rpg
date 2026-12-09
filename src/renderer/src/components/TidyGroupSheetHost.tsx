@@ -39,14 +39,14 @@ export function PartyGroups({ view, onOpen }: { view: TableView; onOpen: (id: st
   const { busy, error, run } = useGroupAction();
   return <SidebarSection id="party-groups" title="Grupos" badge={<span className="tag">{groups.length}</span>}>
     {groups.length === 0 && <p className="hint">Nenhum grupo cadastrado.</p>}
-    <ul>{groups.map((group) => <li key={group.id}><button type="button" className="link" onClick={() => onOpen(group.id)}>{group.name} ({group.memberIds.length})</button></li>)}</ul>
+    <ul>{groups.map((group) => <li key={group.id}><button type="button" className="link" onClick={() => { onOpen(group.id); }}>{group.name} ({group.memberIds.length})</button></li>)}</ul>
     {view.info.role === 'gm' && groups.length < MAX_PARTY_GROUPS && <form className="row" onSubmit={(e) => {
       e.preventDefault();
       const title = name.trim();
       if (!title) return;
       void run({ kind: 'group.create', data: { name: title, description: '', memberIds: [] } }).then((message) => { if (message === null) setName(''); });
     }}>
-      <input aria-label="Nome do grupo" placeholder="Nome do grupo" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
+      <input aria-label="Nome do grupo" placeholder="Nome do grupo" value={name} maxLength={100} required onChange={(e) => { setName(e.target.value); }} />
       <button type="submit" disabled={busy || !name.trim()}>Criar</button>
     </form>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -60,9 +60,9 @@ function GroupDetails({ group, view, busy, run }: {
 }) {
   const [storedDraft, storeDraft] = useState<GroupDraft | null>(null);
   const draft = storedDraft ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision };
-  const setDraft = (update: (draft: GroupDraft) => GroupDraft) => storeDraft((previous) => update(previous ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision }));
+  const setDraft = (update: (draft: GroupDraft) => GroupDraft) => { storeDraft((previous) => update(previous ?? { name: group.name, description: group.description, memberIds: group.memberIds, revision: group.revision })); };
   const conflict = draft.revision !== group.revision;
-  const reset = () => storeDraft(null);
+  const reset = () => { storeDraft(null); };
   return <form className="stack" onSubmit={(e) => {
     e.preventDefault();
     if (conflict || !draft.name.trim()) return;
@@ -70,8 +70,8 @@ function GroupDetails({ group, view, busy, run }: {
   }}>
     <h3>Cadastro do grupo</h3>
     {conflict && <p role="alert">Grupo atualizado. <button type="button" onClick={reset}>Carregar versão atual</button></p>}
-    <label>Nome<input value={draft.name} maxLength={100} required onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} /></label>
-    <label>Descrição<textarea rows={4} value={draft.description} maxLength={4000} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} /></label>
+    <label>Nome<input value={draft.name} maxLength={100} required onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); }} /></label>
+    <label>Descrição<textarea rows={4} value={draft.description} maxLength={4000} onChange={(e) => { setDraft((d) => ({ ...d, description: e.target.value })); }} /></label>
     <fieldset disabled={busy || conflict}>
       <legend>Membros</legend>
       {Object.values(view.state.characters).map((character) => <label key={character.id} className="check">
@@ -127,8 +127,8 @@ function GroupStock({ group, view, busy, run }: {
       <label>Item<select value={item} disabled={busy} onChange={(e) => { setItem(e.target.value); setQuantity('1'); }}>
         <option value="">Selecionar…</option>{items.map((entry) => <option key={entry.instanceId} value={entry.instanceId}>{itemLabel(entry)} × {entry.quantity}</option>)}
       </select></label>
-      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-      <button type="submit" disabled={!editable || !selected || !Number.isSafeInteger(amount) || amount < 1 || amount > (selected?.quantity ?? 0)}>Transferir item</button>
+      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} step={1} value={quantity} onChange={(e) => { setQuantity(e.target.value); }} /></label>
+      <button type="submit" disabled={!editable || !selected || !Number.isSafeInteger(amount) || amount < 1 || amount > selected.quantity}>Transferir item</button>
     </form>
     <form className="row" onSubmit={(e) => {
       e.preventDefault();
@@ -138,8 +138,8 @@ function GroupStock({ group, view, busy, run }: {
       <label>Moeda<select value={coin} onChange={(e) => { const next = COINS.find((c) => c === e.target.value); if (next) setCoin(next); }}>
         {COINS.map((c) => <option key={c} value={c}>{c.toUpperCase()} ({source?.currency[c] ?? 0})</option>)}
       </select></label>
-      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 0} step={1} value={coinQuantity} onChange={(e) => setCoinQuantity(e.target.value)} /></label>
-      <button type="submit" disabled={!editable || !source || !Number.isSafeInteger(coins) || coins < 1 || coins > (source?.currency[coin] ?? 0)}>Transferir moedas</button>
+      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 0} step={1} value={coinQuantity} onChange={(e) => { setCoinQuantity(e.target.value); }} /></label>
+      <button type="submit" disabled={!editable || !source || !Number.isSafeInteger(coins) || coins < 1 || coins > source.currency[coin]}>Transferir moedas</button>
     </form>
   </div>;
 }
