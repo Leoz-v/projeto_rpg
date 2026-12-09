@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ExtractedPropLight, GameMap, Point } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
+import { LightColorSwatches } from './LightColorSwatches';
 import type { LightHudTarget } from './lighting-hud-helpers';
 
 interface Props {
@@ -33,6 +34,13 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
     } finally {
       setBusy(false);
     }
+  };
+  // Igual ao seletor de cor da lista global: a fonte existente é atualizada no Host.
+  const changeColor = (color: string): void => {
+    if (!light || light.kind !== 'light' || light.color.toLowerCase() === color.toLowerCase()) return;
+    void sendIntent({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, color } })
+      .then(setError)
+      .catch(() => { setError('Não foi possível alterar a cor da luz'); });
   };
   const toggle = (): void => {
     if (light) {
@@ -71,10 +79,16 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
             <>
               <label className="token-hud-stepper">
                 Cor
-                <input type="color" value={light.color} disabled={busy} onChange={(e) => {
-                  void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, color: e.target.value } });
-                }} />
+                <input
+                  type="color"
+                  aria-label={`Cor de ${light.name}`}
+                  title="Editar cor da luz"
+                  value={light.color}
+                  disabled={busy}
+                  onChange={(e) => { changeColor(e.target.value); }}
+                />
               </label>
+              <LightColorSwatches color={light.color} onChange={changeColor} disabled={busy} />
               <label className="check">
                 <input type="checkbox" checked={light.flicker} disabled={busy} onChange={(e) => {
                   void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, flicker: e.target.checked } });

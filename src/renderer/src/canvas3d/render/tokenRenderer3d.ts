@@ -433,11 +433,12 @@ export class TokenRenderer3d {
     this.lightEntries = [];
     const { map, viewer, bakedPropLights } = this.sceneState;
     if (!map || viewer.role !== 'gm') return;
-    const add = (target: LightHudTarget, x: number, z: number, elevation: number, active: boolean, glyph: string, tokenId: string | null = null): void => {
+    const add = (target: LightHudTarget, x: number, z: number, elevation: number, active: boolean, glyph: string, color: string, tokenId: string | null = null): void => {
       const badge = new Container();
       badge.eventMode = 'none';
+      const accent = /^#[0-9a-fA-F]{6}$/.test(color) ? parseInt(color.slice(1), 16) : 0xffa94d;
       const bg = new Graphics().circle(0, 0, 12).fill({ color: 0x1e1b2e, alpha: 0.92 })
-        .stroke({ width: 2, color: active ? 0xffa94d : 0x64748b });
+        .stroke({ width: 2, color: active ? accent : 0x64748b });
       const label = new Text({ text: glyph, style: { fontSize: 13, fill: 0xf8fafc } });
       label.anchor.set(0.5);
       label.alpha = active ? 1 : 0.55;
@@ -450,17 +451,18 @@ export class TokenRenderer3d {
       if (light.layer !== 'surface') continue;
       const target: LightHudTarget = { kind: 'runtime', id: light.id, mapId: map.id };
       const glyph = light.kind === 'darkness' ? '🌑' : '💡';
+      const color = light.kind === 'darkness' ? '#a855f7' : light.color;
       if (light.attach.kind === 'point') {
-        add(target, light.attach.x, light.attach.y, light.elevationFeet, light.enabled, glyph);
+        add(target, light.attach.x, light.attach.y, light.elevationFeet, light.enabled, glyph, color);
       } else if (this.entries.has(light.attach.tokenId)) {
-        add(target, 0, 0, light.elevationFeet, light.enabled, glyph, light.attach.tokenId);
+        add(target, 0, 0, light.elevationFeet, light.enabled, glyph, color, light.attach.tokenId);
       }
     }
     for (const prop of bakedPropLights ?? []) {
       if (prop.layer !== 'surface') continue;
       const state = map.propLightOverrides[prop.id];
       add({ kind: 'prop', id: prop.id, mapId: map.id }, prop.x, prop.y, prop.elevationFeet,
-        state === undefined, state === 'removed' ? '×' : '🔥');
+        state === undefined, state === 'removed' ? '×' : '🔥', prop.color);
     }
   }
 
