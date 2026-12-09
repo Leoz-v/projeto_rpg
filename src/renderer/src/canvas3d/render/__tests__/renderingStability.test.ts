@@ -168,7 +168,7 @@ describe('World-space vision on liquids and token artwork', () => {
       expect(surfaceMesh.material.extraBits).toContain(visionLighting3dBit);
       expect(surfaceMesh.material.textures).toHaveProperty('visionMask', Texture.WHITE);
       expect(interiorMesh.material.textures).toHaveProperty('visionMask', Texture.EMPTY);
-      expect(surfaceMesh.material.data).toHaveProperty('uVisionBounds', [12, 12, 1, 0]);
+      expect(surfaceMesh.material.data).toHaveProperty('uVisionBounds', new Float32Array([12, 12, 1, 0]));
       const material = surfaceMesh.material;
       if (!(material instanceof FlatMaterial) && !(material instanceof Material3D)) {
         throw new Error('Expected liquid material');
@@ -186,7 +186,7 @@ describe('World-space vision on liquids and token artwork', () => {
     expect(material.extraBits).toContain(visionLighting3dBit);
     expect(material.alphaMode).toBe('blend');
     expect(material.textures).toHaveProperty('visionMask', Texture.EMPTY);
-    expect(material.data).toHaveProperty('uVisionBounds', [12, 9, 1, 0]);
+    expect(material.data).toHaveProperty('uVisionBounds', new Float32Array([12, 9, 1, 0]));
     material.destroy();
   });
 });
