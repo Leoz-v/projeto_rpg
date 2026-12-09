@@ -57,6 +57,7 @@ type PanelProps = { faction: RegisteredFaction; view: TableView; action: Action 
 
 const detailsOf = (faction: RegisteredFaction) => ({
   name: faction.name, motto: faction.motto, description: faction.description,
+  visibility: faction.visibility ?? 'public' as const, memberVisibility: faction.memberVisibility ?? 'all' as const,
   members: faction.members.map((member) => ({ ...member })),
 });
 type Details = ReturnType<typeof detailsOf>;
@@ -88,13 +89,18 @@ function FactionEditor({ faction, view, action }: PanelProps) {
     });
   }}>
     <h3>Cadastro e membros</h3>
-    <p className="hint">As facções, patentes e valores de renome são públicos para a mesa. Não inclua segredos do mestre.</p>
+    <p className="hint">A visibilidade controla quem recebe a facção e suas relações; a lista de membros pode ser restrita aos próprios personagens. Dados já recebidos por jogadores não podem ser recolhidos.</p>
     {error && <p role="alert" className="error">{error}</p>}
     {conflict && <p role="alert">A facção foi alterada. Seu rascunho não será gravado sobre a versão atual. <button type="button" onClick={() => setStored(null)}>Carregar versão atual</button></p>}
     <fieldset disabled={busy || conflict} className="stack">
       <label>Nome<input value={details.name} maxLength={100} required onChange={(event) => patch({ name: event.target.value })} /></label>
       <label>Lema<input value={details.motto} maxLength={200} onChange={(event) => patch({ motto: event.target.value })} /></label>
       <label>Descrição<textarea rows={4} value={details.description} maxLength={4000} onChange={(event) => patch({ description: event.target.value })} /></label>
+      <label>Visibilidade<select value={details.visibility} onChange={(event) => {
+        const value = event.target.value;
+        if (value === 'public' || value === 'members' || value === 'gm') patch({ visibility: value });
+      }}><option value="public">Pública</option><option value="members">Somente membros e mestre</option><option value="gm">Somente mestre</option></select></label>
+      <label>Lista de membros<select value={details.memberVisibility} onChange={(event) => patch({ memberVisibility: event.target.value === 'self' ? 'self' : 'all' })}><option value="all">Todos que veem a facção</option><option value="self">Somente os próprios personagens (mestre vê todos)</option></select></label>
       <h4>Membros ({details.members.length}/{MAX_COMBATANTS})</h4>
       {details.members.map((member) => <div key={member.characterId} className="stack">
         <strong>{view.state.characters[member.characterId]?.name ?? 'Personagem removido'}</strong>

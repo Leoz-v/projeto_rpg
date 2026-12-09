@@ -403,6 +403,23 @@ function redactCharacterNotes(character: SessionCharacter, viewer: Viewer): Sess
   return publicCharacter;
 }
 
+/** A lista filtrada também remove relações com facções que o jogador não conhece. */
+export function visibleFactions(state: SessionState, viewer: Viewer): NonNullable<SessionState['factions']> {
+  const factions = state.factions ?? {};
+  if (viewer.role === 'gm') return factions;
+  const owns = (characterId: string) => state.characters[characterId]?.ownerId === viewer.playerId;
+  const visible = Object.values(factions).filter((faction) => {
+    const visibility = faction.visibility ?? 'public';
+    return visibility === 'public' || (visibility === 'members' && faction.members.some((member) => owns(member.characterId)));
+  });
+  const ids = new Set(visible.map((faction) => faction.id));
+  return Object.fromEntries(visible.map((faction) => [faction.id, {
+    ...faction,
+    members: faction.memberVisibility === 'self' ? faction.members.filter((member) => owns(member.characterId)) : faction.members,
+    relationships: Object.fromEntries(Object.entries(faction.relationships).filter(([id]) => ids.has(id))),
+  }]));
+}
+
 export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
   if (viewer.role === 'gm') return state;
   const visionCache = visionCacheFor(state, vision);
@@ -429,6 +446,7 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
+    ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -543,6 +561,8 @@ export function opsFor(
   };
 
   const filtered = ops.flatMap((op): PatchOp[] => {
+    // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
+    if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];
@@ -659,6 +679,11 @@ export function opsFor(
     return [op];
   });
 
+  const factionOps = ops.some((op) => op.path === '/factions' || op.path.startsWith('/factions/'));
+  if (state.factions !== undefined && (factionOps || (prevState && JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(visibleFactions(state, viewer))))) {
+    const after = visibleFactions(state, viewer);
+    if (!prevState || prevState.factions === undefined || JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/factions', value: after });
+  }
   if (!prevState) return filtered;
 
   const combatBefore = redactCombat(prevState.combat, viewer, prevState.tokens, wasPreciseForCombat);

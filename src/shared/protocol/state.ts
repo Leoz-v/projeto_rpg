@@ -1810,6 +1810,8 @@ export const FactionRelationSchema = z.enum(['allied', 'neutral', 'hostile']);
 export const FactionDetailsSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   motto: z.string().max(200), description: z.string().max(4000),
+  visibility: z.enum(['public', 'members', 'gm']).optional(),
+  memberVisibility: z.enum(['all', 'self']).optional(),
   members: z.array(FactionMemberSchema).max(MAX_COMBATANTS)
     .refine((entries) => new Set(entries.map((e) => e.characterId)).size === entries.length, 'membro repetido'),
 });

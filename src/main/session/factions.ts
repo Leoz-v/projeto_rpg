@@ -25,9 +25,9 @@ export function mutateFaction(ctx: SessionContext, role: Role, intent: FactionIn
     value: { ...faction, ...changes, revision: faction.revision + 1 },
   });
   if (intent.kind === 'faction.update') {
-    const { name, motto, description, members } = intent.data;
+    const { name, motto, description, members, visibility, memberVisibility } = intent.data;
     checkMembers(members);
-    return [replace(current, { name, motto, description, members })];
+    return [replace(current, { name, motto, description, members, visibility: visibility ?? current.visibility ?? 'public', memberVisibility: memberVisibility ?? current.memberVisibility ?? 'all' })];
   }
   if (intent.kind === 'faction.remove') {
     // Remover as referências recíprocas na mesma transação do Host.
