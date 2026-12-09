@@ -13,6 +13,7 @@ import {
   type TargetingSettings,
 } from '../canvas/targeting';
 import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
+import { canInspectToken } from './tidy-actor-access';
 import { Characters } from './Characters';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
@@ -168,17 +169,12 @@ export function TableScreen({ view }: { view: TableView }) {
   const sheetWindows = useTidyWindowManager();
   const openTokenSheet = useCallback(
     (tokenId: string) => {
-      const chId = view.state.tokens[tokenId]?.characterId;
-      if (chId) sheetWindows.openCharacter(chId);
-      else {
-        // Monstro: o bloco, para o mestre e os donos do token.
-        const token = view.state.tokens[tokenId];
-        if (token && token.monsterId !== null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId))) {
-          sheetWindows.openNpc(tokenId);
-        }
-      }
+      const token = view.state.tokens[tokenId];
+      if (!token || !canInspectToken(view, token)) return;
+      if (token.characterId !== null) sheetWindows.openCharacter(token.characterId);
+      else sheetWindows.openNpc(token.id);
     },
-    [view.state.tokens, view.info.role, view.info.playerId, sheetWindows],
+    [view, sheetWindows],
   );
   const [editor3d, setEditor3d] = useState<{ map: GameMap | null } | null>(null);
   const is3dEditorOpen = view.info.role === 'gm' && editor3d !== null;
@@ -218,6 +214,11 @@ export function TableScreen({ view }: { view: TableView }) {
         <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
           Temas Tidy 5e
         </button>
+        {view.info.role === 'gm' && activeMap && (
+          <button type="button" className="secondary" onClick={() => { sheetWindows.openEncounter(activeMap.id); }}>
+            Ficha de encontro
+          </button>
+        )}
         <AboutButton className="secondary about-button" />
         <button type="button" onClick={() => void leave()} disabled={leaving}>
           {isHost ? 'Encerrar mesa' : 'Sair da mesa'}

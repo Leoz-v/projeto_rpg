@@ -1,12 +1,15 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
-import { TidyWorldSettingsDialog } from 'tidy5e-sheet';
+import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from 'tidy5e-sheet';
+import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
+import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
 import type { TableView } from '../../../shared/ipc';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 
 export type TidyWindowSpec =
   | { id: string; kind: 'character'; characterId: string }
   | { id: string; kind: 'npc'; tokenId: string }
-  | { id: string; kind: 'world-settings' };
+  | { id: string; kind: 'world-settings' }
+  | { id: string; kind: 'encounter'; mapId: string };
 
 interface ManagedWindow {
   spec: TidyWindowSpec;
@@ -98,9 +101,14 @@ export function useTidyWindowManager() {
     openWindow({ id: 'tidy:world-settings', kind: 'world-settings' });
   }, [openWindow]);
 
+  const openEncounter = useCallback((mapId: string) => {
+    openWindow({ id: `encounter:${mapId}`, kind: 'encounter', mapId });
+  }, [openWindow]);
+
   return {
     windows,
     openCharacter,
+    openEncounter,
     openNpc,
     openWorldSettings,
     closeWindow,
@@ -247,6 +255,23 @@ export function TidyWindowLayer({
   return (
     <>
       {manager.windows.map((win) => {
+        const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
+        const key = JSON.stringify([scope.campaignId, scope.playerId, win.spec.id]);
+        const close = () => { manager.closeWindow(win.spec.id); };
+        if (win.spec.kind === 'encounter') {
+          if (view.info.role !== 'gm' || view.state.activeMapId !== win.spec.mapId) return null;
+          return (
+            <TidySettingsScope key={key} scope={scope}>
+              <TidyEncounterSheetHost view={view} mapId={win.spec.mapId} onClose={close}
+                onOpenMember={(tokenId) => {
+                  const token = view.state.tokens[tokenId];
+                  if (!token) return;
+                  if (token.characterId !== null) manager.openCharacter(token.characterId);
+                  else manager.openNpc(token.id);
+                }} />
+            </TidySettingsScope>
+          );
+        }
         if (win.spec.kind === 'world-settings') {
           return (
             <TidyWorldSettingsDialog
@@ -262,9 +287,12 @@ export function TidyWindowLayer({
         if (win.spec.kind === 'character') {
           const character = view.state.characters[win.spec.characterId];
           if (!character) return null;
+          if (!canOpenFullCharacter(view, character)) {
+            return <TidySettingsScope key={key} scope={scope}><TidyActorLimitedSheet actor={limitedCharacter(character)} onClose={close} /></TidySettingsScope>;
+          }
           return (
             <FloatingFrame
-              key={win.spec.id}
+              key={key}
               win={win}
               label={character.name}
               onFocus={() => {
@@ -293,10 +321,13 @@ export function TidyWindowLayer({
         }
 
         const token = view.state.tokens[win.spec.tokenId];
-        if (!token) return null;
+        if (!token || !canInspectToken(view, token)) return null;
+        if (!canOpenFullNpc(view, token)) {
+          return <TidySettingsScope key={key} scope={scope}><TidyActorLimitedSheet actor={limitedToken(token)} onClose={close} /></TidySettingsScope>;
+        }
         return (
           <FloatingFrame
-            key={win.spec.id}
+            key={key}
             win={win}
             label={token.name}
             onFocus={() => {
