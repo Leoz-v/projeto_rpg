@@ -43,7 +43,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
         const saveBonus = npcAccessorySaveEffects(item, variantId).length > 0;
         const charged = chargedItem(item);
-        const casting = npcItemCastingSupported(item) ? { requiresAttunement: item.attunement !== undefined, requiresEquipped: item.casting.carried !== true, spells: item.casting.spells.flatMap(known => {
+        const casting = npcItemCastingSupported(item) ? { requiresAttunement: item.attunement !== undefined, requiresEquipped: item.casting.carried !== true, ...(item.attunement?.spellcaster ? { requiresSpellcaster: true } : {}), spells: item.casting.spells.flatMap(known => {
           const spell = compendium.spells.find(s => s.id === known.spellId);
           if (!spell) return [];
           const choices = npcItemSpellChoices(item, spell.id, spell.level);

@@ -1,4 +1,4 @@
-import { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -21,7 +21,8 @@ function inventoryValue(previous: Token['npcInventory'], revision: number, inven
   const shieldId = active(selected?.shieldId ?? null);
   const armorLoadout = selected ? { armorId, shieldId, ...(armorId !== null && selected.armorTrained !== undefined ? { armorTrained: selected.armorTrained } : {}), ...(shieldId !== null && selected.shieldTrained !== undefined ? { shieldTrained: selected.shieldTrained } : {}) } : undefined;
   const saveItemIds = (previous?.saveItemIds ?? []).filter(id => inventory.items.some(entry => entry.instanceId === id));
-  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}), ...(saveItemIds.length ? { saveItemIds } : {}) };
+  const scrollPermissions = (previous?.scrollPermissions ?? []).filter(row => inventory.items.some(entry => entry.instanceId === row.instanceId));
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}), ...(saveItemIds.length ? { saveItemIds } : {}), ...(scrollPermissions.length ? { scrollPermissions } : {}) };
 }
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
@@ -42,13 +43,42 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const notes = changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
     return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: 'Cargas de item', privateInventory: true, notes })];
   }
+  if (action.kind === 'scroll.read') {
+    if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de conjurar');
+    const creature = ctx.blockOf(token);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const spell = entry?.spellId ? ctx.deps.spell(entry.spellId) : undefined;
+    const permission = current?.scrollPermissions?.find(row => row.instanceId === action.instanceId);
+    const reading = creature && entry ? npcScrollReading(creature, entry, item, spell, permission) : undefined;
+    if (!creature || !entry || !item || !spell || !reading || ctx.deps.itemProblems(entry).length) throw violation('Pergaminho inválido ou sem elegibilidade confirmada pelo mestre');
+    if (current?.armorLoadout && npcArmorDefense(creature, inventory, current.armorLoadout, id => ctx.deps.item(id)).untrained) throw violation('Armadura sem treinamento impede conjuração');
+    const itemName = usedItemName(item, entry.variantId).slice(0, 100);
+    if (entry.quantity === 1) inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
+    else entry.quantity--;
+    const costs = [patch(inventory)];
+    const notes = ['Pergaminho consumido.'];
+    if (reading.checkDc !== undefined) {
+      const check = creatureD20({ label: 'Atributo de conjuração', modifier: reading.modifier }, ctx.conditionsOf(token), { kind: 'check' }, {}, token.spellEffects);
+      const result = rollD20({ ...check.input, dc: reading.checkDc }, ctx.deps.rng);
+      const success = result.success === true;
+      costs.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: ('Teste de pergaminho: ' + spell.name).slice(0, 100), notes: [
+        'CD ' + reading.checkDc + ' · dados ' + result.dice.join(', ') + ' · modificador ' + check.input.modifier + ' · total ' + result.total + ' · ' + (success ? 'Sucesso' : 'Falha: pergaminho perdido'),
+        ...check.advantage.map(reason => ('Vantagem: ' + reason).slice(0, 200)),
+        ...check.disadvantage.map(reason => ('Desvantagem: ' + reason).slice(0, 200)),
+        ...d20StepNotes(result.steps), ...check.reminders,
+      ].map(note => note.slice(0, 200)).slice(0, 50) }));
+      if (!success) return costs;
+    }
+    return castNpcItemSpell(ctx, playerId, token, { known: { spellId: spell.id, ability: reading.ability, modifier: reading.modifier, saveDc: reading.saveDc, attackBonus: reading.attackBonus, level: spell.level, noConcentration: false }, spell, cr: creature.cr }, { itemName, notes }, costs);
+  }
   if (action.kind === 'item.cast') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de conjurar');
     const creature = ctx.blockOf(token);
     const entry = inventory.items.find(e => e.instanceId === action.instanceId);
     const item = entry ? ctx.deps.item(entry.itemId) : undefined;
     if (!creature || !entry || !item || !npcItemCastingSupported(item) || ctx.deps.itemProblems(entry).length) throw violation('Item não conjura magias suportadas para NPC');
-    const problem = npcItemCastingProblems(item, entry)[0];
+    const problem = npcItemCastingProblems(item, entry, creature)[0];
     if (problem) throw violation(problem);
     const known = item.casting.spells.find(s => s.spellId === action.spellId);
     const spell = ctx.deps.spell(action.spellId);
@@ -126,6 +156,21 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: ['Item consumido; restante: ' + left] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
   }
   if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
+  if (action.kind === 'scroll.approve') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const creature = ctx.blockOf(token);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const spell = entry?.spellId ? ctx.deps.spell(entry.spellId) : undefined;
+    if (!entry) throw violation('Item não encontrado na raiz');
+    const permission = action.permission ? { instanceId: action.instanceId, ...action.permission } : undefined;
+    if (permission && (!creature || !scrollOf(item, entry.variantId) || !npcScrollReading(creature, entry, item, spell, permission) || ctx.deps.itemProblems(entry).length)) throw violation('Pergaminho inválido');
+    const permissions = (current?.scrollPermissions ?? []).filter(row => row.instanceId !== action.instanceId);
+    if (permission) permissions.push(permission);
+    const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
+    if (permissions.length) value.scrollPermissions = permissions; else delete value.scrollPermissions;
+    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
+  }
   if (action.kind === 'armor.select') {
     ctx.requireGm(role);
     const validate = (id: string | null, shield: boolean) => {

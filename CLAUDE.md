@@ -114,6 +114,7 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 - [0178 armaduras de NPC](docs/decisions/0178-armaduras-npc.md)
 - [0179 salvaguardas e treinamento de NPC](docs/decisions/0179-salvaguardas-treinamento-npc.md)
 - [0180 conjuração e cargas de NPC](docs/decisions/0180-conjuracao-cargas-npc.md)
+- [0181 pergaminhos de NPC](docs/decisions/0181-pergaminhos-npc.md)
 
 ## Estrutura do Repositório
 

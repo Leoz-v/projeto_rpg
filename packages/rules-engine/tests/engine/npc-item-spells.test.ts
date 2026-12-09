@@ -19,8 +19,13 @@ describe('NPC item spell derivation', () => {
     const binding = item('wand_of_binding');
     expect(npcItemCastingProblems(binding, entry(binding.id))).not.toEqual([]);
     expect(npcItemCastingProblems(binding, { ...entry(binding.id), attuned: true })).toEqual([]);
-    const restricted = compendium.items.find(i => i.id === 'wand_of_fireballs');
-    expect(restricted && npcItemCastingSupported(restricted)).toBe(false);
+    const restricted = item('wand_of_fireballs');
+    expect(npcItemCastingProblems(restricted, { ...entry(restricted.id), attuned: true }, creature)).not.toEqual([]);
+    const caster = compendium.creatures.find(c => c.actions.some(a => a.kind === 'spellcasting'));
+    if (!caster) throw new Error('Missing spellcasting creature');
+    expect(npcItemCastingProblems(restricted, { ...entry(restricted.id), attuned: true }, caster)).toEqual([]);
+    const classRestricted = compendium.items.find(i => i.id === 'staff_of_fire');
+    expect(classRestricted && npcItemCastingSupported(classRestricted)).toBe(false);
   });
   it('uses fixed item spell numbers and the common last-charge outcome rule', () => {
     expect(npcItemCaster(creature, item('circlet_of_blasting')).attackBonus).toBe(5);

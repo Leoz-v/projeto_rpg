@@ -59,7 +59,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; saveApproved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; targets: Token[]; busy: boolean; run: Run }) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, scrollPermission, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; saveApproved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; scrollPermission: NonNullable<NonNullable<Token['npcInventory']>['scrollPermissions']>[number] | undefined; targets: Token[]; busy: boolean; run: Run }) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -79,6 +79,9 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
   }, [expanded, entry.itemId]);
   const baseItemId = entry.baseItemId ?? (catalog?.bases.length === 1 ? catalog.bases[0]?.id : undefined);
   const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.baseItemId === baseItemId);
+  const scrollSpell = catalog?.variants.find(v => v.id === entry.variantId)?.spells?.find(s => s.id === entry.spellId);
+  const [scrollAbility, setScrollAbility] = useState<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>(scrollPermission?.ability ?? 'int');
+  const [scrollMax, setScrollMax] = useState(String(scrollPermission?.maxLevel ?? 0));
   const chargeInfo = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.charges)?.charges;
   const available = chargeInfo ? Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)) : 0;
   const [chargeAmount, setChargeAmount] = useState('1');
@@ -97,7 +100,20 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
     {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {scrollSpell && <div className="stack">
+        <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? 'Elegibilidade confirmada pelo mestre; círculo máximo ' + scrollPermission.maxLevel : 'Elegibilidade ainda não confirmada'}.</p>
+        {isGm && editable && <form className="stack" onSubmit={event => {
+          event.preventDefault();
+          if (!busy && integer(scrollMax, 0, 9) && window.confirm('Confirmar que a magia está na lista de magias deste NPC e que o atributo e círculo máximo estão corretos?')) void run({ kind: 'scroll.approve', instanceId: entry.instanceId, permission: { ability: scrollAbility, maxLevel: Number(scrollMax) } });
+        }}>
+          <label>Atributo<select value={scrollAbility} onChange={event => { const next = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).find(a => a === event.target.value); if (next) setScrollAbility(next); }}>{(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map(a => <option key={a} value={a}>{a.toUpperCase()}</option>)}</select></label>
+          <label>Maior círculo que o NPC conjura<input type="number" min={0} max={9} value={scrollMax} onChange={event => setScrollMax(event.target.value)} /></label>
+          <button type="submit" disabled={busy || !integer(scrollMax, 0, 9)}>Confirmar elegibilidade</button>
+          {scrollPermission && <button type="button" disabled={busy} onClick={() => void run({ kind: 'scroll.approve', instanceId: entry.instanceId, permission: null })}>Revogar elegibilidade</button>}
+        </form>}
+        {scrollPermission && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Ler e consumir um pergaminho? Um teste pode ser necessário e a falha também consome.')) void run({ kind: 'scroll.read', instanceId: entry.instanceId }); }}>Ler pergaminho</button>}
+      </div>}
       {chargeInfo && <div className="stack">
         <p>Cargas: {available}/{chargeInfo.max}{chargeInfo.regain ? ' · Amanhecer: ' + chargeInfo.regain : ' · Sem recuperação automática'}.</p>
         {isGm && (editable || canUse) && entry.quantity === 1 && <div className="row">
@@ -113,6 +129,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label>
         <label>Custo<select value={castCost} onChange={event => setCastCost(event.target.value)}><option value="">Selecionar…</option>{selectedSpell?.choices.map(choice => <option key={choice.charges} value={String(choice.charges)} disabled={choice.charges > available}>{choice.charges} carga(s) · círculo {choice.level}</option>)}</select></label>
         <button type="submit" disabled={busy || (capability.casting.requiresAttunement && !entry.attuned) || (capability.casting.requiresEquipped && !entry.equipped) || !selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)}>Conjurar pelo item</button>
+        {capability.casting.requiresSpellcaster && <p className="hint">Exige Spellcasting no bloco do NPC.</p>}
         <p className="hint">O Host valida sintonização, equipamento, armadura e cargas. Efeitos resolvidos pelo registro de magia no chat.</p>
       </form>}
       {capability?.armor && <>
@@ -293,7 +310,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
   const run: Run = async action => {
-    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' || action.kind === 'item.cast' ? !canUse : action.kind === 'item.charges' ? view.info.role !== 'gm' || !controlled : !editable) || pending.current) return false;
+    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read' ? !canUse : action.kind === 'item.charges' ? view.info.role !== 'gm' || !controlled : !editable) || pending.current) return false;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });
@@ -323,7 +340,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} saveApproved={token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} targets={targets} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} saveApproved={token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} scrollPermission={token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId)} targets={targets} busy={busy} run={run} />)}</ul>
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />

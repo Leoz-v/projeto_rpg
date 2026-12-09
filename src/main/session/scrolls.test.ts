@@ -4,7 +4,7 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import elfWizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { type ChatEntry, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { searchItems } from '../compendium';
 import { HostSession, type IntentOutcome } from './executor';
@@ -135,5 +135,74 @@ describe('HostSession: spell scrolls (note 0076)', () => {
     expect(scrollReading({ level: 4, classes: ['wizard'] }, sheet)).not.toHaveProperty('checkDc');
     expect(scrollReading({ level: 5, classes: ['wizard'] }, sheet)).toMatchObject({ onList: true, ability: 'int', checkDc: 15 });
     expect(scrollReading({ level: 1, classes: ['cleric'] }, sheet)).toMatchObject({ onList: false });
+  });
+});
+
+
+describe('HostSession: NPC scrolls', () => {
+  function npc(roll: number, variantId = 'level_3', spellId = 'fireball', quantity = 2) {
+    const session = new HostSession({ id: randomUUID(), name: 'Mina' }, GM, {
+      rng: { roll: () => roll }, now: () => 1763769600000, newId: randomUUID,
+      monsterExists: id => compendium.creatures.some(c => c.id === id),
+      monsterHpMax: id => compendium.creatures.find(c => c.id === id)?.hp.average,
+      assetExists: () => false, pruneSteps: s => s,
+      itemProblems: entry => inventoryEntryProblems(entry, compendium),
+      characterSheet: c => characterSheet(c, compendium).sheet ?? undefined,
+      creature: id => compendium.creatures.find(c => c.id === id),
+      item: id => compendium.items.find(i => i.id === id),
+      spell: id => compendium.spells.find(s => s.id === id),
+    });
+    session.connect(ANA);
+    session.connect(BRUNO);
+    expect(applied(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Scrolls', width: 10, height: 10 } }))).toBe(true);
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Reader', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.keys(session.state.tokens)[0] ?? '';
+    const token = () => {
+      const t = session.state.tokens[tokenId];
+      if (!t) throw new Error('Missing NPC');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    expect(applied(run({ kind: 'add', itemId: 'spell_scroll', variantId, spellId, quantity }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const approve = (maxLevel: number, who = GM.playerId) => run({ kind: 'scroll.approve', instanceId, permission: { ability: 'int', maxLevel } }, who);
+    const read = (who = ANA.playerId, revision = token().npcInventory?.revision ?? 0) => run({ kind: 'scroll.read', instanceId }, who, revision);
+    return { session, token, tokenId, instanceId, approve, read, run };
+  }
+  it('requires GM eligibility, spends one scroll, and uses the scroll DC', () => {
+    const t = npc(10);
+    expect(rejection(t.read())).toBe('rule_violation');
+    expect(rejection(t.approve(3, ANA.playerId))).toBe('not_allowed');
+    expect(applied(t.approve(3))).toBe(true);
+    expect(rejection(t.read(BRUNO.playerId))).toBe('not_allowed');
+    const revision = t.token().npcInventory?.revision ?? 0;
+    expect(applied(t.read())).toBe(true);
+    expect(t.session.state.chat.findLast(e => e.kind === 'spell_cast')).toMatchObject({ tokenId: t.tokenId, spellId: 'fireball', effect: { saveDc: 15, attackBonus: 7 } });
+    expect(t.token().npcInventory?.inventory.items[0]?.quantity).toBe(1);
+    expect(rejection(t.read(ANA.playerId, revision))).toBe('rule_violation');
+    expect(applied(t.read())).toBe(true);
+    expect(t.token().npcInventory?.inventory.items).toEqual([]);
+    expect(t.token().npcInventory?.scrollPermissions).toBeUndefined();
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+  it('rolls a higher-level check and consumes on failure without casting', () => {
+    const t = npc(1, 'level_6', 'disintegrate', 1);
+    expect(applied(t.approve(1))).toBe(true);
+    expect(applied(t.read())).toBe(true);
+    expect(t.token().npcInventory?.inventory.items).toEqual([]);
+    expect(t.session.state.chat.some(e => e.kind === 'spell_cast')).toBe(false);
+    expect(t.session.state.chat.findLast(e => e.kind === 'monster_action')).toMatchObject({ notes: expect.arrayContaining([expect.stringContaining('Falha: pergaminho perdido')]) });
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+  it('casts after a successful check and uses native concentration', () => {
+    const t = npc(20, 'level_2', 'hold_person', 1);
+    expect(applied(t.approve(1))).toBe(true);
+    expect(applied(t.read())).toBe(true);
+    expect(t.token().concentration?.spellId).toBe('hold_person');
+    expect(t.session.state.chat.findLast(e => e.kind === 'spell_cast')).toMatchObject({ spellId: 'hold_person', concentration: true });
+    expect(t.token().npcInventory?.inventory.items).toEqual([]);
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
 });

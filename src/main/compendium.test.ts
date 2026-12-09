@@ -145,5 +145,6 @@ it('publishes NPC spell costs and charge recovery separately from attunement-res
   expect(wand?.casting?.spells[0]?.choices).toEqual([{ charges: 1, level: 1 }, { charges: 2, level: 2 }, { charges: 3, level: 3 }]);
   const restricted = searchItems(compendium, 'id:wand_of_fireballs')[0]?.npcCapabilities?.[0];
   expect(restricted?.charges?.max).toBe(7);
-  expect(restricted?.casting).toBeUndefined();
+  expect(restricted?.casting?.requiresSpellcaster).toBe(true);
+  expect(searchItems(compendium, 'id:staff_of_fire')[0]?.npcCapabilities?.[0]?.casting).toBeUndefined();
 });

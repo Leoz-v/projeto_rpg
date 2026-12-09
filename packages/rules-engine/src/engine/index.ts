@@ -197,3 +197,5 @@ export { npcWeaponSupported, npcWeaponDefinition, npcWeaponAttack, type NpcWeapo
 export { npcArmorDefinition, npcArmorActive, npcArmorDefense, type NpcArmorLoadout, type NpcArmorDefinition } from './npc-armor';
 
 export { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices } from './npc-item-spells';
+
+export { npcScrollReading, type NpcScrollPermission } from './npc-scrolls';
