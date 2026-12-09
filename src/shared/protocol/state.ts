@@ -963,6 +963,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('monster_action'),
     ...entryBase,
+    /** Correções e recuperação de cargas: log visível somente ao mestre e dono do NPC. */
+    privateInventory: z.literal(true).optional(),
     tokenId: UuidSchema,
     monsterName: NameSchema,
     actionName: LabelSchema,

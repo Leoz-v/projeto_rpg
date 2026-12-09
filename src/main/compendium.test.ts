@@ -137,3 +137,13 @@ it('publishes unconditional save bonuses separately from defense effects', () =>
   expect(searchItems(compendium, 'id:stone_of_good_luck')[0]?.npcCapabilities?.[0]?.saveBonus).toBe(true);
   expect(searchItems(compendium, 'id:mantle_of_spell_resistance')[0]?.npcCapabilities?.some(c => c.saveBonus)).not.toBe(true);
 });
+
+it('publishes NPC spell costs and charge recovery separately from attunement-restricted casting', () => {
+  const compendium = loadSrdCompendium();
+  const wand = searchItems(compendium, 'id:wand_of_magic_missiles')[0]?.npcCapabilities?.[0];
+  expect(wand?.charges).toMatchObject({ max: 7, regain: '1d6+1' });
+  expect(wand?.casting?.spells[0]?.choices).toEqual([{ charges: 1, level: 1 }, { charges: 2, level: 2 }, { charges: 3, level: 3 }]);
+  const restricted = searchItems(compendium, 'id:wand_of_fireballs')[0]?.npcCapabilities?.[0];
+  expect(restricted?.charges?.max).toBe(7);
+  expect(restricted?.casting).toBeUndefined();
+});

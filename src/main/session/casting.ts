@@ -489,6 +489,7 @@ function monsterCast(
   token: Token,
   cast: { known: ReturnType<typeof monsterSpells>[number]; spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>; cr: number },
   order: string | undefined,
+  source?: { itemName: string; notes: string[] },
 ): PatchOp[] {
   const { known, spell } = cast;
   const current = ctx.token(token.id);
@@ -505,7 +506,7 @@ function monsterCast(
       characterName: token.name,
       spellName: spell.name.slice(0, 100),
       level: spell.level,
-      using: 'free',
+      using: source ? { item: source.itemName } : 'free',
       castingTime: spell.castingTime.slice(0, 100),
       range: spell.range.slice(0, 100),
       duration: spell.duration.slice(0, 100),
@@ -513,6 +514,7 @@ function monsterCast(
       description: spell.description.slice(0, 6000),
       // Os usos que restam são só do mestre: ficam no bloco.
       notes: [
+        ...(source?.notes ?? []),
         ...(known.action ? [`Por ${known.action.name}${order !== undefined ? ` (${order})` : ''}`.slice(0, 200)] : []),
         ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : []),
         ...(known.note !== undefined ? [known.note.slice(0, 200)] : []),
@@ -534,6 +536,11 @@ function monsterCast(
     }),
     ...concentrationOps,
   ];
+}
+
+/** Usa o mesmo registro e resolução de partes do monstro, sem gastar usos do bloco. */
+export function castNpcItemSpell(ctx: SessionContext, playerId: string, token: Token, cast: Parameters<typeof monsterCast>[3], source: { itemName: string; notes: string[] }, costs: PatchOp[]): PatchOp[] {
+  return ctx.inSequence([...costs, ...sanctuaryBroken(ctx, playerId, token)], [() => monsterCast(ctx, playerId, token, cast, undefined, source)]);
 }
 
 /** Quem usa uma parte de magia: um personagem, ou um monstro pelo token (nota 0067). */

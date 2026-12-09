@@ -79,6 +79,12 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
   }, [expanded, entry.itemId]);
   const baseItemId = entry.baseItemId ?? (catalog?.bases.length === 1 ? catalog.bases[0]?.id : undefined);
   const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.baseItemId === baseItemId);
+  const chargeInfo = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.charges)?.charges;
+  const available = chargeInfo ? Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)) : 0;
+  const [chargeAmount, setChargeAmount] = useState('1');
+  const [spellId, setSpellId] = useState('');
+  const [castCost, setCastCost] = useState('');
+  const selectedSpell = capability?.casting?.spells.find(s => s.spellId === spellId);
   const [targetId, setTargetId] = useState('');
   const [twoHanded, setTwoHanded] = useState(false);
   const [mode, setMode] = useState('normal');
@@ -91,7 +97,24 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
     {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {chargeInfo && <div className="stack">
+        <p>Cargas: {available}/{chargeInfo.max}{chargeInfo.regain ? ' · Amanhecer: ' + chargeInfo.regain : ' · Sem recuperação automática'}.</p>
+        {isGm && (editable || canUse) && entry.quantity === 1 && <div className="row">
+          <label>Quantidade de cargas<input type="number" min={1} max={chargeInfo.max} value={chargeAmount} onChange={event => setChargeAmount(event.target.value)} /></label>
+          <button type="button" disabled={busy || !integer(chargeAmount, 1, available)} onClick={() => { if (window.confirm('Gastar cargas? A última pode destruir o item.')) void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'spend', amount: Number(chargeAmount) }); }}>Gastar</button>
+          <button type="button" disabled={busy || !integer(chargeAmount, 1, chargeInfo.max - available)} onClick={() => void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'restore', amount: Number(chargeAmount) })}>Recuperar</button>
+        </div>}
+      </div>}
+      {capability?.casting && canUse && <form className="stack" onSubmit={event => {
+        event.preventDefault();
+        if (!busy && selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)) void run({ kind: 'item.cast', instanceId: entry.instanceId, spellId, charges: Number(castCost) });
+      }}>
+        <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label>
+        <label>Custo<select value={castCost} onChange={event => setCastCost(event.target.value)}><option value="">Selecionar…</option>{selectedSpell?.choices.map(choice => <option key={choice.charges} value={String(choice.charges)} disabled={choice.charges > available}>{choice.charges} carga(s) · círculo {choice.level}</option>)}</select></label>
+        <button type="submit" disabled={busy || (capability.casting.requiresAttunement && !entry.attuned) || (capability.casting.requiresEquipped && !entry.equipped) || !selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)}>Conjurar pelo item</button>
+        <p className="hint">O Host valida sintonização, equipamento, armadura e cargas. Efeitos resolvidos pelo registro de magia no chat.</p>
+      </form>}
       {capability?.armor && <>
         <p className="hint">{capability.armor.category === 'shield' ? 'Escudo: +' + capability.armor.bonus + ' CA' : 'Armadura: ' + capability.armor.base + (capability.armor.dexterity ? ' + DES' + (capability.armor.dexCap !== undefined ? ' (máx. ' + capability.armor.dexCap + ')' : '') : '') + (capability.armor.bonus ? ' + ' + capability.armor.bonus : '')}.</p>
         {capability.armor.strength !== undefined && <p className="hint">Força mínima {capability.armor.strength} para evitar penalidade de deslocamento.</p>}
@@ -270,7 +293,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
   const run: Run = async action => {
-    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' ? !canUse : !editable) || pending.current) return false;
+    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' || action.kind === 'item.cast' ? !canUse : action.kind === 'item.charges' ? view.info.role !== 'gm' || !controlled : !editable) || pending.current) return false;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });

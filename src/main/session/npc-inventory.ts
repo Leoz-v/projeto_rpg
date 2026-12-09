@@ -1,7 +1,9 @@
-import { npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
+import { castNpcItemSpell } from './casting';
+import { changeNpcCharges } from './npc-charge-state';
 import { applyHealing } from './spell-effects';
 import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
@@ -33,6 +35,42 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
   const action = data.action;
   let inventory = structuredClone(current?.inventory ?? empty());
   const patch = (next: Inventory, ids = current?.defensiveItemIds ?? []): PatchOp => ({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(next), ids) });
+  if (action.kind === 'item.charges') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    if (!entry) throw violation('Item não encontrado na raiz');
+    const notes = changeNpcCharges(ctx, inventory, entry, action.amount, action.change);
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: 'Cargas de item', privateInventory: true, notes })];
+  }
+  if (action.kind === 'item.cast') {
+    if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de conjurar');
+    const creature = ctx.blockOf(token);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    if (!creature || !entry || !item || !npcItemCastingSupported(item) || ctx.deps.itemProblems(entry).length) throw violation('Item não conjura magias suportadas para NPC');
+    const problem = npcItemCastingProblems(item, entry)[0];
+    if (problem) throw violation(problem);
+    const known = item.casting.spells.find(s => s.spellId === action.spellId);
+    const spell = ctx.deps.spell(action.spellId);
+    const choice = spell && npcItemSpellChoices(item, spell.id, spell.level).find(c => c.charges === action.charges);
+    if (!known || !spell || !choice) throw violation('Magia ou custo de cargas inválido');
+    const consumed = isConsumed(item);
+    if (!consumed && current?.armorLoadout && npcArmorDefense(creature, inventory, current.armorLoadout, id => ctx.deps.item(id)).untrained) throw violation('Armadura sem treinamento impede conjuração');
+    const itemName = usedItemName(item, entry.variantId).slice(0, 100);
+    const caster = npcItemCaster(creature, item);
+    const notes = item.charges ? changeNpcCharges(ctx, inventory, entry, choice.charges, 'spend') : [];
+    if (consumed) {
+      if (entry.quantity === 1) inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
+      else entry.quantity--;
+      notes.push('Item consumido.');
+    }
+    if (spell.concentration && known.noConcentration) notes.push('Sem Concentração');
+    const costs = item.charges && choice.charges > 0 || consumed ? [patch(inventory)] : [];
+    return castNpcItemSpell(ctx, playerId, token, {
+      known: { spellId: spell.id, ...caster, level: choice.level, noConcentration: known.noConcentration === true, ...(known.note !== undefined ? { note: known.note } : {}) },
+      spell, cr: creature.cr,
+    }, { itemName, notes }, costs);
+  }
   if (action.kind === 'weapon.attack') {
     if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de atacar');
     if (role !== 'gm' && action.visibility === 'gm') throw notAllowed('Apenas o mestre pode fazer ataque secreto de NPC');

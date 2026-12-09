@@ -2998,3 +2998,64 @@ describe('HostSession: NPC saving throw equipment', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+
+describe('HostSession: NPC item spells and charges', () => {
+  function fixture() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Caster', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Caster')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[tokenId];
+      if (!t) throw new Error('Missing NPC');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) => session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    const add = (itemId: string, attuned = false) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1 }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned }))).toBe(true);
+      return instanceId;
+    };
+    return { session, tokenId, token, run, add };
+  }
+  it('casts with fixed item attack bonus and recovers charges at dawn without revealing private inventory', () => {
+    const { session, tokenId, token, run, add } = fixture();
+    const instanceId = add('circlet_of_blasting');
+    const cast = { kind: 'item.cast' as const, instanceId, spellId: 'scorching_ray', charges: 1 };
+    const rev = token().npcInventory?.revision ?? 0;
+    expect(rejection(run(cast, BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(run({ ...cast, charges: 0 }, ANA.playerId))).toBe(false);
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'spell_cast').at(-1)).toMatchObject({ tokenId, spellId: 'scorching_ray', using: { item: 'Circlet of Blasting' }, effect: { attackBonus: 5 } });
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(1);
+    expect(applied(run(cast, ANA.playerId, rev))).toBe(false);
+    expect(applied(run(cast, ANA.playerId))).toBe(false);
+    expect(rejection(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 1 }, ANA.playerId))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'items.dawn', data: {} }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(0);
+    const recovery = session.state.chat.findLast(e => e.kind === 'monster_action' && e.privateInventory);
+    expect(recovery).toMatchObject({ actionName: 'Cargas ao amanhecer', tokenId });
+    expect(session.viewFor(BRUNO.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('hidden_roll');
+    expect(session.viewFor(ANA.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('monster_action');
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('requires attunement, preserves concentration and supports GM charge corrections', () => {
+    const { session, token, run, add } = fixture();
+    const instanceId = add('wand_of_binding');
+    const cast = { kind: 'item.cast' as const, instanceId, spellId: 'hold_person', charges: 2 };
+    expect(applied(run(cast, ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(token().concentration?.spellId).toBe('hold_person');
+    expect(session.state.chat.filter(e => e.kind === 'spell_cast').at(-1)).toMatchObject({ effect: { saveDc: 17 }, concentration: true });
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(2);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 3 }))).toBe(false);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 1 }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(1);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'spend', amount: 7 }))).toBe(false);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

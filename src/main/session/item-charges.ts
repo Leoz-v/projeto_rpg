@@ -1,5 +1,6 @@
 import { availableCharges, type ChargedItem, chargedItem, type DerivedSheet, type ItemCaster, itemCaster, itemMagicProblems, isConsumed, itemSpellCosts, itemSpellLevel, lastChargeOutcome, resolveSpellParts, rollDice, type Spell, usedItemName } from 'rules-engine';
 import { type ChatEntry, type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
+import { npcDawnChargeRecovery } from './npc-charge-state';
 import { afflictionsAtDawn } from './afflictions';
 import { travelAtDawn } from './travel';
 import { inventoryEntry } from './characters';
@@ -86,7 +87,7 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
     }
   }
   // Os contágios e as maldições (nota 0133): a incubação, as salvaguardas do amanhecer, a pomada e a recuperação.
-  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items: items.slice(0, 200) }), ...ops, ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
+  return [ctx.appendChat({ kind: 'dawn', ...ctx.entryBase(playerId), items: items.slice(0, 200) }), ...ops, ...npcDawnChargeRecovery(ctx, playerId), ...afflictionsAtDawn(ctx, playerId), ...travelAtDawn(ctx)];
 }
 
 /** A magia conjurada por um item no chat (`spell_cast`), com as partes no círculo e a CD dadas. */

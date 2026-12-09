@@ -195,3 +195,5 @@ export { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, npcInventoryDe
 export { npcWeaponSupported, npcWeaponDefinition, npcWeaponAttack, type NpcWeaponAttack, type NpcWeaponDefinition } from './npc-weapons';
 
 export { npcArmorDefinition, npcArmorActive, npcArmorDefense, type NpcArmorLoadout, type NpcArmorDefinition } from './npc-armor';
+
+export { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices } from './npc-item-spells';

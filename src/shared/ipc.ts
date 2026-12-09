@@ -94,7 +94,7 @@ export interface ItemSummary {
   attunement: boolean;
   attunementBy?: string;
   /** Capacidades de NPC estritamente suportadas, por variante. */
-  npcCapabilities?: { variantId?: string; baseItemId?: string; healing?: boolean; defense?: boolean; saveBonus?: boolean; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
+  npcCapabilities?: { variantId?: string; baseItemId?: string; healing?: boolean; defense?: boolean; saveBonus?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];

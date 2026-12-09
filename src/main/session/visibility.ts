@@ -136,7 +136,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     if (viewer.role === 'gm') return entry;
     return { ...entry, results: entry.results.filter((r) => seesInitiative(tokens[r.tokenId], viewer)) };
   }
-  if (entry.kind === 'recharge_roll') {
+  if (entry.kind === 'recharge_roll' || (entry.kind === 'monster_action' && entry.privateInventory)) {
     const token = tokens[entry.tokenId];
     if (viewer.role === 'gm' || (token && seesTokenHp(token, viewer))) return entry;
     return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId };
