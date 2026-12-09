@@ -250,7 +250,8 @@ export function TidyWindowLayer({
         if (win.spec.kind === 'world-settings') {
           return (
             <TidyWorldSettingsDialog
-              key={win.spec.id}
+              key={JSON.stringify([view.state.campaign.id, view.info.playerId, win.spec.id])}
+              persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
               onClose={() => {
                 manager.closeWindow(win.spec.id);
               }}
@@ -313,7 +314,7 @@ export function TidyWindowLayer({
           >
             <TidyNpcSheetHost
               token={token}
-              isGm={view.info.role === 'gm'}
+              view={view}
               floating
               onClose={() => {
                 manager.closeWindow(win.spec.id);

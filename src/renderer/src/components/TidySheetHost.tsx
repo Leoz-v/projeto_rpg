@@ -31,13 +31,15 @@ import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
 import { toTidyIntentResult } from './tidy-intent';
+import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 
-// A ponte padrão da ficha lê `window.vtt`, mas espera outro formato na resposta das
-// Intents: sem a tradução, toda ação da ficha mostrava "Ação recusada pelo Host.".
-// A Intent segue como veio: o processo main a valida com Zod.
+// A versão atual do Tidy entende os três resultados do protocolo. Preservamos
+// o estado pendente e consultamos o papel atual da mesa, não o da última ficha aberta.
+// O processo main continua validando toda Intent com Zod.
 tidy5eProjetoRpgApi.setHostBridge({
   ...createWindowVttBridge(),
+  getViewerRole: getTableViewerRole,
   sendIntent: async (intent) => toTidyIntentResult(await window.vtt.sendIntent(intent as Intent)),
 });
 
@@ -295,12 +297,12 @@ export function TidyCharacterSheetHost({
  */
 export function TidyNpcSheetHost({
   token,
-  isGm,
+  view,
   floating = false,
   onClose,
 }: {
   token: Token;
-  isGm: boolean;
+  view: TableView;
   floating?: boolean;
   onClose: () => void;
 }) {
@@ -308,7 +310,8 @@ export function TidyNpcSheetHost({
     <TidyNpcSheet
       key={token.id}
       token={toTidyNpcToken(token) as unknown as TidySessionToken}
-      isGm={isGm}
+      isGm={view.info.role === 'gm'}
+      persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}
       onClose={onClose}
     />
