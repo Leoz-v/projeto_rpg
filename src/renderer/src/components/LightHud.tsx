@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ExtractedPropLight, GameMap, Point, PropLightSettings } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { LightColorSwatches } from './LightColorSwatches';
+import { adjustLightRadii, createLatestSaveQueue, type LightRadii, type LightRadiusField } from './light-radius';
 import type { LightHudTarget } from './lighting-hud-helpers';
 
 interface Props {
@@ -15,6 +16,11 @@ interface Props {
 export function LightHud({ map, target, bakedPropLights, position, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState(true);
+  const [radiusDraft, setRadiusDraft] = useState<LightRadii | null>(null);
+  const [radiusStatus, setRadiusStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [radiusError, setRadiusError] = useState<string | null>(null);
+  const [radiusQueue] = useState(() => createLatestSaveQueue<LightRadii>());
   const light = target.kind === 'runtime' ? map.lights.find((l) => l.id === target.id) : undefined;
   const prop = target.kind === 'prop' ? bakedPropLights.find((p) => p.id === target.id) : undefined;
   useEffect(() => {
@@ -47,9 +53,33 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
     setBusy(true);
     try {
       setError(await sendIntent(request));
+    } catch {
+      setError('Não foi possível atualizar a fonte de luz.');
     } finally {
       setBusy(false);
     }
+  };
+  const radii = radiusDraft ?? editable;
+  const saveRadii = (next: LightRadii): void => {
+    setRadiusDraft(next);
+    setRadiusStatus('saving');
+    setRadiusError(null);
+    radiusQueue.submit(next, (values) => {
+      if (light?.kind === 'darkness') {
+        return sendIntent({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, darknessFeet: values.darknessFeet } });
+      }
+      const settings = { brightFeet: values.brightFeet, dimFeet: values.dimFeet };
+      if (light) return sendIntent({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, ...settings } });
+      return sendIntent({ kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: target.id, settings } });
+    }, (message) => {
+      setRadiusError(message);
+      setRadiusStatus(message === null ? 'saved' : 'failed');
+      if (message === null) setRadiusDraft(null);
+    });
+  };
+  const changeRadius = (field: LightRadiusField, value: number): void => {
+    if (!radii) return;
+    saveRadii(adjustLightRadii(radii, field, value, linked));
   };
   // Igual ao seletor de cor da lista global: a fonte existente é atualizada no Host.
   const changeColor = (color: string): void => {
@@ -78,7 +108,7 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
 
   return (
     <div className="token-hud light-hud" role="dialog" aria-label={`Controles de luz: ${name}`}
-      style={{ left: `max(0px, min(${Math.round(position.x + 12)}px, calc(100% - 304px)))`, top: `max(0px, min(${Math.round(position.y - 24)}px, calc(100% - 310px)))` }}
+      style={{ left: `max(0px, min(${Math.round(position.x + 12)}px, calc(100% - 344px)))`, top: `max(0px, min(${Math.round(position.y - 24)}px, calc(100% - 490px)))` }}
       onPointerDown={(e) => { e.stopPropagation(); }}
       onWheel={(e) => { e.stopPropagation(); }}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
@@ -92,8 +122,8 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
         </button>
         <span className="hint">{enabled ? 'Acesa' : prop && propState === 'removed' ? 'Removida' : 'Apagada'}</span>
       </div>
-      {editable && (
-        <div className="token-hud-section">
+      {editable && radii && (
+        <div className="token-hud-section light-hud-settings">
           {editable.kind === 'light' && (
             <>
               <label className="token-hud-stepper">
@@ -108,38 +138,53 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
                 />
               </label>
               <LightColorSwatches color={editable.color} onChange={changeColor} disabled={busy} />
-              <label className="check">
-                <input type="checkbox" checked={editable.flicker} disabled={busy} onChange={(e) => {
-                  update({ flicker: e.target.checked });
-                }} />
-                Chama
-              </label>
+              <div className="light-hud-effect">
+                <span>Oscilação da luz</span>
+                <button type="button" className="secondary small" aria-pressed={editable.flicker} disabled={busy}
+                  onClick={() => { update({ flicker: !editable.flicker }); }}>
+                  {editable.flicker ? 'Chama oscilante' : 'Luz constante'}
+                </button>
+                <small className="hint">Simula a variação de intensidade de uma chama.</small>
+              </div>
             </>
           )}
-          {(editable.kind === 'light' ? [
-            { field: 'brightFeet' as const, label: 'Luz clara (ft)' },
-            { field: 'dimFeet' as const, label: 'Penumbra (ft)' },
-          ] : [{ field: 'darknessFeet' as const, label: 'Escuridão (ft)' }]).map(({ field, label }) => (
-            <label className="token-hud-stepper" key={field}>
-              {label}
-              <input type="number" min={0} max={300} step={1} disabled={busy}
-                key={editable[field]} defaultValue={editable[field]}
-                onBlur={(e) => {
-                  const value = e.currentTarget.valueAsNumber;
-                  if (!Number.isInteger(value) || value < 0 || value > 300) {
-                    e.currentTarget.value = String(editable[field]);
-                  } else if (value !== editable[field]) {
-                    if (field === 'darknessFeet') {
-                      if (light) void run({ kind: 'light.update', data: { mapId: map.id, lightId: light.id, darknessFeet: value } });
-                    } else {
-                      update({ [field]: value });
-                    }
-                  }
-                }}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              />
-            </label>
-          ))}
+          <div className="light-hud-ranges" role="group" aria-label="Alcance da iluminação">
+            <div className="light-hud-range-header">
+              <strong>Alcance (ft)</strong>
+              {editable.kind === 'light' && (
+                <button type="button" className="secondary small light-hud-link" aria-pressed={linked}
+                  aria-label="Vincular alcances" onClick={() => { setLinked((current) => !current); }}>
+                  {linked ? 'Vinculados' : 'Independentes'}
+                </button>
+              )}
+            </div>
+            {editable.kind === 'light' && (
+              <small className="hint">{linked
+                ? 'Ajustar um alcance define o mesmo valor para o outro.'
+                : 'Ajuste os dois alcances separadamente.'}</small>
+            )}
+            {(editable.kind === 'light' ? [
+              { field: 'brightFeet' as const, label: 'Luz clara (ft)' },
+              { field: 'dimFeet' as const, label: 'Penumbra (ft)' },
+            ] : [{ field: 'darknessFeet' as const, label: 'Escuridão (ft)' }]).map(({ field, label }) => (
+              <label className="light-hud-range" key={field}>
+                <span>{label} <strong>{radii[field]} ft</strong></span>
+                <input type="range" min={0} max={300} step={1}
+                  aria-label={label} aria-valuetext={`${radii[field]} pés`}
+                  value={radii[field]} onChange={(e) => { changeRadius(field, e.currentTarget.valueAsNumber); }} />
+              </label>
+            ))}
+            {editable.kind === 'light' && <small className="hint">Alcance total: {radii.brightFeet + radii.dimFeet} ft (luz clara + penumbra)</small>}
+            <div className="light-hud-save-status" role="status" aria-live="polite">
+              {radiusStatus === 'saving' ? 'Salvando alcances…' : radiusStatus === 'saved' ? 'Alcances salvos' : radiusStatus === 'failed' ? 'Alcances não salvos' : 'Os alcances são salvos automaticamente.'}
+            </div>
+            {radiusError && (
+              <div className="light-hud-retry">
+                <p role="alert" className="error">{radiusError}</p>
+                <button type="button" className="secondary small" onClick={() => { saveRadii(radii); }}>Tentar salvar novamente</button>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {prop && <p className="hint">Luz do mapa · Ajustes da sessão</p>}

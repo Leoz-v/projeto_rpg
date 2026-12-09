@@ -3019,7 +3019,18 @@ button.map-card-preview:hover .map-card-image {
   border-color: #40916c;
 }
 
-.light-hud input[type='number'] { width: 5rem; }
+.light-hud { width: 320px; max-width: calc(100% - 12px); }
+.light-hud .token-hud-actions { align-items: center; }
+.light-hud-settings { gap: 0.65rem; }
+.light-hud-effect { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.25rem 0.5rem; }
+.light-hud-effect small { grid-column: 1 / -1; }
+.light-hud-ranges { display: flex; flex-direction: column; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+.light-hud-range-header, .light-hud-range > span { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.light-hud-range { display: flex; flex-direction: column; gap: 0.2rem; }
+.light-hud-range input[type='range'] { width: 100%; margin: 0; padding: 0; background: transparent; border: none; }
+.light-hud-link[aria-pressed='true'], .light-hud-effect button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.light-hud-save-status { font-size: 0.75rem; color: var(--muted); }
+.light-hud-retry { display: flex; flex-direction: column; gap: 0.25rem; }
 .light-hud input[type='color'] { width: 3rem; height: 1.6rem; padding: 0; }
 
 .light-color-swatches {

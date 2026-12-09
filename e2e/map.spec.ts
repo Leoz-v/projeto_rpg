@@ -149,9 +149,30 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await expect.poll(async () => (await currentLight())?.enabled).toBe(false);
   await hud.getByRole('button', { name: 'Acender', exact: true }).click();
   await expect.poll(async () => (await currentLight())?.enabled).toBe(true);
-  await hud.getByLabel('Luz clara (ft)').fill('35');
-  await hud.getByLabel('Luz clara (ft)').press('Enter');
-  await expect.poll(async () => (await currentLight())?.brightFeet).toBe(35);
+  const bright = hud.getByRole('slider', { name: 'Luz clara (ft)' });
+  const dim = hud.getByRole('slider', { name: 'Penumbra (ft)' });
+  const link = hud.getByRole('button', { name: 'Vincular alcances' });
+  await expect(link).toHaveAttribute('aria-pressed', 'true');
+  await bright.fill('35');
+  await expect.poll(async () => {
+    const light = await currentLight();
+    return [light?.brightFeet, light?.dimFeet];
+  }).toEqual([35, 35]);
+  await expect(dim).toHaveValue('35');
+  await link.click();
+  await expect(link).toHaveAttribute('aria-pressed', 'false');
+  await dim.fill('45');
+  await expect.poll(async () => {
+    const light = await currentLight();
+    return [light?.brightFeet, light?.dimFeet];
+  }).toEqual([35, 45]);
+  await bright.press('ArrowRight');
+  await bright.press('ArrowRight');
+  await expect.poll(async () => (await currentLight())?.brightFeet).toBe(37);
+  await expect(hud.getByRole('status')).toHaveText('Alcances salvos');
+  await hud.getByRole('button', { name: 'Luz constante' }).click();
+  await expect.poll(async () => (await currentLight())?.flicker).toBe(true);
+  await expect(hud.getByRole('button', { name: 'Chama oscilante' })).toHaveAttribute('aria-pressed', 'true');
   const color = hud.getByLabel('Cor de Luz de teste');
   await expect(color).toHaveValue('#ff9442');
   await hud.getByRole('button', { name: 'Arcana', exact: true }).click();
@@ -167,6 +188,9 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await lighting.click();
   await gm.page.mouse.click(x, y, { button: 'right' });
   await expect(hud).toBeVisible();
+  await expect(bright).toHaveValue('37');
+  await expect(dim).toHaveValue('45');
+  await expect(link).toHaveAttribute('aria-pressed', 'true');
   await expect(player.page.getByRole('dialog', { name: 'Controles de luz: Luz de teste' })).toHaveCount(0);
   await hud.getByRole('button', { name: 'Remover fonte de luz' }).click();
   await expect.poll(currentLight).toBeUndefined();

@@ -11,3 +11,5 @@ Clique direito curto no marcador da fonte de luz da superfície abre uma HUD no 
 ## Alternativas e consequências
 
 A HUD envia intenções ao Host. Fontes dinâmicas usam light.update; fontes embutidas usam map_prop_light.update (protocolo 105), com ajustes separados do estado ligado/desligado. Os ajustes são persistidos na nova coluna prop_light_settings, sem modificar o documento 3D imutável, e são descartados ao substituir o documento. Marcadores projetados no 3D permanecem visíveis para o mestre mesmo quando apagados. Fontes subterrâneas não recebem marcadores nesta mudança.
+
+Os alcances são sliders controlados, com vínculo ligado por padrão ao abrir a HUD (ajustar um raio iguala os dois; desvincular permite ajuste independente). Uma fila de última alteração serializa o envio automático ao Host, com indicação de salvamento e nova tentativa em caso de falha. A oscilação da chama tem um botão com estado explícito. Não há mudança adicional de protocolo ou banco.

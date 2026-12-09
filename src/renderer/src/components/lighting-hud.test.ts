@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { adjustLightRadii, createLatestSaveQueue } from './light-radius';
 import { DEFAULT_VISION_PROFILE, SRD_LIGHT_GEAR_PRESETS, SRD_LIGHT_SPELL_PRESETS } from 'rules-engine/vision';
 import { buildCustomLightInput, buildLightInputFromPreset, formatVisionSummary, pickLightHudMarker, snapWallCoord, snapWallPoint } from './lighting-hud-helpers';
 
@@ -133,5 +134,39 @@ describe('light HUD markers', () => {
     expect(pickLightHudMarker(markers, 38, 30)).toEqual(b);
     expect(pickLightHudMarker(markers, 20, 45)).toBeNull();
     expect(pickLightHudMarker([], 20, 30)).toBeNull();
+  });
+});
+
+describe('light radius controls', () => {
+  const initial = { brightFeet: 20, dimFeet: 15, darknessFeet: 0 };
+
+  it('links bright and dim distances, or edits either separately when unlinked', () => {
+    expect(adjustLightRadii(initial, 'brightFeet', 35, true)).toEqual({ brightFeet: 35, dimFeet: 35, darknessFeet: 0 });
+    expect(adjustLightRadii(initial, 'dimFeet', 45, true)).toEqual({ brightFeet: 45, dimFeet: 45, darknessFeet: 0 });
+    expect(adjustLightRadii(initial, 'brightFeet', 35, false)).toEqual({ ...initial, brightFeet: 35 });
+    expect(adjustLightRadii(initial, 'darknessFeet', 15, true)).toEqual({ ...initial, darknessFeet: 15 });
+    expect(adjustLightRadii(initial, 'brightFeet', 999, true)).toEqual({ brightFeet: 300, dimFeet: 300, darknessFeet: 0 });
+  });
+
+  it('serializes rapid changes and saves the latest value even after an earlier failure', async () => {
+    const queue = createLatestSaveQueue<number>();
+    const sent: number[] = [];
+    const results: (string | null)[] = [];
+    let release: (value: string | null) => void = () => { throw new Error('not started'); };
+    const first = new Promise<string | null>((resolve) => { release = resolve; });
+    const save = (value: number): Promise<string | null> => {
+      sent.push(value);
+      return value === 10 ? first : Promise.resolve(null);
+    };
+    const done = (message: string | null): void => { results.push(message); };
+    queue.submit(10, save, done);
+    queue.submit(20, save, done);
+    queue.submit(30, save, done);
+    expect(sent).toEqual([10]);
+    release('falha anterior');
+    await first;
+    await Promise.resolve();
+    expect(sent).toEqual([10, 30]);
+    expect(results).toEqual([null]);
   });
 });
