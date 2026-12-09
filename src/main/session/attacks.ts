@@ -1,3 +1,4 @@
+import { tokenEquipmentRollEffects } from './token-block';
 import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
 import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty } from './spell-modifiers';
@@ -569,7 +570,7 @@ function rollAttack(
     // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
     incoming = action.attackKind !== 'melee_or_ranged' ? { kind: action.attackKind, range: action.attackKind } : undefined;
     const roll = { kind: 'attack', ...(action.attackKind !== 'melee_or_ranged' ? { attackKind: action.attackKind } : {}) } as const;
-    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, token.spellEffects, monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
+    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), npcWeapon ? 'weapon' : 'other')], monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
     attackerToken = token;
     // Corpo a corpo ou à distância: a de arremesso, pela distância até o alvo (além do alcance, à distância).
     const distance = ctx.distanceBetween(token, target);
@@ -1248,7 +1249,7 @@ export function saveOf(
   const traits = monsterTraitRoll(ctx, token, { kind: 'save', ability }, { against });
   // As auras dos personagens aliados que alcançam o monstro (Aura of Protection; nota 0114).
   const auras = characterAurasOnToken(ctx.current, (c) => ctx.deps.characterSheet(c), token);
-  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras], traits);
+  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), 'save')], traits);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
   const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
   return { ...roll, reminders: [...roll.reminders, ...reminders], defenses: withTimedResistance(ctx, token, defenses), evasion };

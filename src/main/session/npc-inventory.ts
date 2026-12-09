@@ -1,4 +1,4 @@
-import { npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -15,8 +15,11 @@ function inventoryValue(previous: Token['npcInventory'], revision: number, inven
   const weaponProficientIds = proficientIds.filter(id => inventory.items.some(entry => entry.instanceId === id));
   const selected = previous?.armorLoadout;
   const active = (id: string | null) => inventory.items.some(entry => entry.instanceId === id && entry.equipped && entry.quantity === 1 && !entry.pact) ? id : null;
-  const armorLoadout = selected ? { armorId: active(selected.armorId), shieldId: active(selected.shieldId) } : undefined;
-  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}) };
+  const armorId = active(selected?.armorId ?? null);
+  const shieldId = active(selected?.shieldId ?? null);
+  const armorLoadout = selected ? { armorId, shieldId, ...(armorId !== null && selected.armorTrained !== undefined ? { armorTrained: selected.armorTrained } : {}), ...(shieldId !== null && selected.shieldTrained !== undefined ? { shieldTrained: selected.shieldTrained } : {}) } : undefined;
+  const saveItemIds = (previous?.saveItemIds ?? []).filter(id => inventory.items.some(entry => entry.instanceId === id));
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}), ...(saveItemIds.length ? { saveItemIds } : {}) };
 }
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
@@ -100,7 +103,10 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     }
     const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
     delete value.armorLoadout;
-    if (action.loadout) value.armorLoadout = action.loadout;
+    if (action.loadout) {
+      const { armorId, shieldId, armorTrained, shieldTrained } = action.loadout;
+      value.armorLoadout = { armorId, shieldId, ...(armorId !== null && armorTrained !== undefined ? { armorTrained } : {}), ...(shieldId !== null && shieldTrained !== undefined ? { shieldTrained } : {}) };
+    }
     return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'weapon.proficiency') {
@@ -111,6 +117,19 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const ids = (current?.weaponProficientIds ?? []).filter(id => id !== action.instanceId);
     if (action.proficient) ids.push(action.instanceId);
     return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, inventory, current?.defensiveItemIds ?? [], ids) }];
+  }
+  if (action.kind === 'save.approve') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    if (!entry) throw violation('Item não encontrado na raiz');
+    if (action.approved && (!item || ctx.deps.itemProblems(entry).length || !npcAccessoryActive(item, entry) || !npcAccessorySaveEffects(item, entry.variantId).length || entry.pact)) throw violation('Acessório de salvaguarda não suportado ou inativo');
+    const ids = (current?.saveItemIds ?? []).filter(id => id !== action.instanceId);
+    if (action.approved) ids.push(action.instanceId);
+    const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
+    if (ids.length) value.saveItemIds = ids;
+    else delete value.saveItemIds;
+    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'defense.approve') {
     ctx.requireGm(role);
@@ -189,8 +208,8 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
         if (!armor || !npcArmorActive(entry, armor)) {
           const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
           if (value.armorLoadout) {
-            if (value.armorLoadout.armorId === entry.instanceId) value.armorLoadout.armorId = null;
-            if (value.armorLoadout.shieldId === entry.instanceId) value.armorLoadout.shieldId = null;
+            if (value.armorLoadout.armorId === entry.instanceId) { value.armorLoadout.armorId = null; delete value.armorLoadout.armorTrained; }
+            if (value.armorLoadout.shieldId === entry.instanceId) { value.armorLoadout.shieldId = null; delete value.armorLoadout.shieldTrained; }
           }
           return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
         }

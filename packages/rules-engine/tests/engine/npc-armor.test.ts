@@ -32,3 +32,14 @@ describe('NPC armor replacement', () => {
     expect(npcArmorDefinition({ ...armor, baseItemId: 'shield' }, invalid, lookup)).toBeUndefined();
   });
 });
+
+it('removes shield AC when untrained and reports armor speed penalty independently of AC', () => {
+  const armor = entry('plate_armor');
+  const shield = entry('shield');
+  const result = npcArmorDefense(creature, inventory(armor, shield), { armorId: armor.instanceId, shieldId: shield.instanceId, armorTrained: false, shieldTrained: false }, lookup);
+  expect(result.ac).toBe(18);
+  expect(result.untrained).toBe(true);
+  expect(result.walkPenalty).toBe(10);
+  expect(result.reminders.join(' ')).toContain('Escudo sem treinamento');
+  expect(npcArmorDefense(creature, inventory(shield), { armorId: null, shieldId: shield.instanceId, shieldTrained: false }, lookup).untrained).toBe(false);
+});

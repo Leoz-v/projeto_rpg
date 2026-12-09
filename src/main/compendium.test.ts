@@ -85,7 +85,7 @@ it('publishes exact-id NPC capabilities without changing normal searches', () =>
   const compendium = loadSrdCompendium();
   expect(searchItems(compendium, 'id:potion_of_healing')).toHaveLength(1);
   expect(searchItems(compendium, 'id:potion_of_healing')[0]?.npcCapabilities).toContainEqual({ variantId: 'healing', healing: true, defense: false });
-  expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities).toEqual([{ healing: false, defense: true }]);
+  expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities).toEqual([{ healing: false, defense: true, saveBonus: true }]);
   expect(searchItems(compendium, 'id:rope')[0]?.npcCapabilities).toBeUndefined();
   expect(searchItems(compendium, 'id:unknown')).toEqual([]);
 });
@@ -130,4 +130,10 @@ it('publishes NPC armor formulas and shield enhancement without treating them as
   expect(searchItems(compendium, 'id:chain_shirt')[0]?.npcCapabilities?.[0]?.armor).toMatchObject({ category: 'medium', base: 13, dexterity: true, dexCap: 2 });
   expect(searchItems(compendium, 'id:shield_plus')[0]?.npcCapabilities?.find(c => c.variantId === 'plus_3' && c.baseItemId === 'shield')?.armor).toMatchObject({ category: 'shield', bonus: 5 });
   expect(searchItems(compendium, 'id:adamantine_armor')[0]?.npcCapabilities).toBeUndefined();
+});
+
+it('publishes unconditional save bonuses separately from defense effects', () => {
+  const compendium = loadSrdCompendium();
+  expect(searchItems(compendium, 'id:stone_of_good_luck')[0]?.npcCapabilities?.[0]?.saveBonus).toBe(true);
+  expect(searchItems(compendium, 'id:mantle_of_spell_resistance')[0]?.npcCapabilities?.some(c => c.saveBonus)).not.toBe(true);
 });

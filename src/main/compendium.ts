@@ -1,4 +1,4 @@
-import { npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -41,7 +41,8 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
         const defense = npcAccessoryDefenses(item, variantId).length > 0;
         const variantRef = variantId === undefined ? {} : { variantId };
         const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
-        if (healing || defense) capabilities.push({ ...variantRef, healing, defense });
+        const saveBonus = npcAccessorySaveEffects(item, variantId).length > 0;
+        if (healing || defense || saveBonus) capabilities.push({ ...variantRef, healing, defense, ...(saveBonus ? { saveBonus } : {}) });
         const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
         for (const baseItemId of bases) {
           const baseRef = baseItemId === undefined ? {} : { baseItemId };

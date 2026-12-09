@@ -48,3 +48,31 @@ export function npcInventoryDefenses(inventory: Inventory, approvedIds: readonly
   }
   return result;
 }
+
+/** Aprovação de salvaguardas separada da autorização defensiva anterior. */
+export function npcAccessorySaveEffects(item: Item, variantId?: string): Effect[] {
+  if (item.kind !== 'magic_item' || !['ring', 'wondrous'].includes(item.category) || item.base || item.consumable) return [];
+  if (item.attunement && (item.attunement.by || item.attunement.classes.length || item.attunement.spellcaster)) return [];
+  const variant = item.variants.find(v => v.id === variantId);
+  if ((item.variants.length > 0 && !variant) || (variantId !== undefined && !variant)) return [];
+  return [...item.effects, ...(variant?.effects ?? [])].filter(effect => {
+    if (effect.when !== undefined || ('note' in effect && effect.note !== undefined)) return false;
+    return effect.type === 'flat_bonus' && typeof effect.value === 'number' && effect.target.startsWith('save.');
+  });
+}
+
+export function npcInventorySaveEffects(inventory: Inventory, approvedIds: readonly string[], lookup: (id: string) => Item | undefined): NamedEffects[] {
+  const seen = new Set<string>();
+  const approved = new Set(approvedIds);
+  const result: NamedEffects[] = [];
+  for (const entry of inventory.items) {
+    if (!approved.has(entry.instanceId) || seen.has(entry.itemId) || entry.pact) continue;
+    const item = lookup(entry.itemId);
+    if (!item || !npcAccessoryActive(item, entry)) continue;
+    const effects = npcAccessorySaveEffects(item, entry.variantId);
+    if (!effects.length) continue;
+    seen.add(entry.itemId);
+    result.push({ name: usedItemName(item, entry.variantId), effects });
+  }
+  return result;
+}

@@ -59,7 +59,7 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, loadout, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; targets: Token[]; busy: boolean; run: Run }) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; saveApproved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; targets: Token[]; busy: boolean; run: Run }) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -87,10 +87,11 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, lo
   return <li className="stack">
     <strong>{name} × {entry.quantity}</strong>
     <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
+    {saveApproved && <span className="hint">Bônus de salvaguarda autorizado (quando ativo).</span>}
     {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
     {(canUse || (isGm && editable)) && <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
       {capability?.armor && <>
         <p className="hint">{capability.armor.category === 'shield' ? 'Escudo: +' + capability.armor.bonus + ' CA' : 'Armadura: ' + capability.armor.base + (capability.armor.dexterity ? ' + DES' + (capability.armor.dexCap !== undefined ? ' (máx. ' + capability.armor.dexCap + ')' : '') : '') + (capability.armor.bonus ? ' + ' + capability.armor.bonus : '')}.</p>
         {capability.armor.strength !== undefined && <p className="hint">Força mínima {capability.armor.strength} para evitar penalidade de deslocamento.</p>}
@@ -98,7 +99,9 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, lo
         {isGm && editable && <button type="button" disabled={busy || !entry.equipped || entry.quantity !== 1 || (capability.armor.requiresAttunement && !entry.attuned)} onClick={() => {
           const slot = capability.armor?.category === 'shield' ? 'shieldId' : 'armorId';
           if (!loadout && !window.confirm('Substituir toda a CA do bloco por 10 + DES e o equipamento selecionado? Confirme que o NPC pode usar esta armadura/escudo.')) return;
-          void run({ kind: 'armor.select', loadout: { ...(loadout ?? { armorId: null, shieldId: null }), [slot]: loadout?.[slot] === entry.instanceId ? null : entry.instanceId } });
+          const next = { ...(loadout ?? { armorId: null, shieldId: null }), [slot]: loadout?.[slot] === entry.instanceId ? null : entry.instanceId };
+          if (slot === 'armorId') delete next.armorTrained; else delete next.shieldTrained;
+          void run({ kind: 'armor.select', loadout: next });
         }}>{loadout?.armorId === entry.instanceId || loadout?.shieldId === entry.instanceId ? 'Retirar da CA efetiva' : 'Usar na CA efetiva'}</button>}
       </>}
       {capability?.weapon && <>
@@ -126,6 +129,9 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, proficient, lo
       {isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
         if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
       }}>{approved ? 'Retirar autorização defensiva' : 'Autorizar defesa adicional'}</button>}
+      {isGm && editable && (capability?.saveBonus || saveApproved) && <button type="button" disabled={busy} onClick={() => {
+        if (saveApproved || window.confirm('Autorizar bônus de salvaguarda adicional, sem duplicar os bônus do bloco?')) void run({ kind: 'save.approve', instanceId: entry.instanceId, approved: !saveApproved });
+      }}>{saveApproved ? 'Retirar autorização de salvaguarda' : 'Autorizar bônus de salvaguarda'}</button>}
       {capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
     </details>}
     {editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
@@ -280,7 +286,9 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
       <h4>Armadura e escudo</h4>
       {token.npcInventory?.armorLoadout ? <>
         <p>CA calculada pelo equipamento: {armorEntry ? label(armorEntry) : 'Sem armadura'} {shieldEntry ? '+ ' + label(shieldEntry) : '· sem escudo'}.</p>
-        <p className="hint">A CA publicada não se soma. Treinamento, deslocamento e mãos livres são adjudicados pelo mestre.</p>
+        <p className="hint">A CA publicada não se soma. Deslocamento gasto, conjuração do bloco e mãos livres são adjudicados pelo mestre.</p>
+        {editable && view.info.role === 'gm' && token.npcInventory.armorLoadout.armorId && <label><input type="checkbox" disabled={busy} checked={token.npcInventory.armorLoadout.armorTrained !== false} onChange={event => { const loadout = token.npcInventory?.armorLoadout; if (loadout) void run({ kind: 'armor.select', loadout: { ...loadout, armorTrained: event.target.checked } }); }} />Treinado com armadura</label>}
+        {editable && view.info.role === 'gm' && token.npcInventory.armorLoadout.shieldId && <label><input type="checkbox" disabled={busy} checked={token.npcInventory.armorLoadout.shieldTrained !== false} onChange={event => { const loadout = token.npcInventory?.armorLoadout; if (loadout) void run({ kind: 'armor.select', loadout: { ...loadout, shieldTrained: event.target.checked } }); }} />Treinado com escudo</label>}
         {editable && view.info.role === 'gm' && <button type="button" disabled={busy} onClick={() => void run({ kind: 'armor.select', loadout: null })}>Restaurar CA do bloco</button>}
       </> : <>
         <p>Usando CA do bloco original.</p>
@@ -292,7 +300,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => setSort(event.target.value === 'quantity' ? 'quantity' : 'name')}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} targets={targets} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} saveApproved={token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} targets={targets} busy={busy} run={run} />)}</ul>
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => c.toUpperCase() + ': ' + inventory.currency[c]).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />

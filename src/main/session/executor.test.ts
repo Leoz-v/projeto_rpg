@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { saveOf } from './attacks';
+import { tokenEquipmentRollEffects } from './token-block';
 import { loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type Intent, SessionStateSchema } from '../../shared/protocol';
@@ -2942,6 +2944,18 @@ describe('HostSession: NPC armor loadout', () => {
     expect(applied(run(select))).toBe(true);
     expect(session.creatureOf(token())?.ac).toBe(23);
     expect(session.blockOf(token())?.ac).toBe(original);
+    const trainedDex = saveOf(session, token(), 'dex', undefined);
+    expect(applied(run({ ...select, loadout: { armorId, shieldId, armorTrained: false, shieldTrained: false } }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(20);
+    expect(saveOf(session, token(), 'dex', undefined).disadvantage).toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'str', undefined).disadvantage).toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'wis', undefined).disadvantage).not.toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'dex', undefined).input.modifier).toBe(trainedDex.input.modifier);
+    const item = (key: string) => compendium.items.find(i => i.id === key);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'initiative')).toEqual([{ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'initiative' }] }]);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'weapon')).toEqual([{ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'attack.all' }] }]);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'other')).toEqual([]);
+    expect(applied(run(select))).toBe(true);
     expect(applied(run({ kind: 'update', instanceId: armorId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
     expect(token().npcInventory?.armorLoadout).toEqual({ armorId: null, shieldId });
     expect(session.creatureOf(token())?.ac).toBe(unarmored + 3);
@@ -2950,6 +2964,37 @@ describe('HostSession: NPC armor loadout', () => {
     expect(applied(run({ kind: 'armor.select', loadout: null }))).toBe(true);
     expect(token().npcInventory?.armorLoadout).toBeUndefined();
     expect(session.creatureOf(token())?.ac).toBe(original);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC saving throw equipment', () => {
+  it('requires a separate GM approval and only applies active distinct equipment bonuses', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const id = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[id];
+      if (!t) throw new Error('Missing token');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) => session.handle(who, { kind: 'npc.inventory', data: { tokenId: id, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const modifier = () => saveOf(session, token(), 'wis', undefined).input.modifier;
+    const initial = modifier();
+    expect(applied(run({ kind: 'add', itemId: 'ring_of_protection', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(applied(run({ kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(modifier()).toBe(initial);
+    expect(rejection(run({ kind: 'save.approve', instanceId, approved: true }, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run({ kind: 'save.approve', instanceId, approved: true }))).toBe(true);
+    expect(modifier()).toBe(initial + 1);
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(modifier()).toBe(initial);
+    expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
+    expect(token().npcInventory?.saveItemIds).toBeUndefined();
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

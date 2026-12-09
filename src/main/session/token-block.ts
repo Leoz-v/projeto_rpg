@@ -1,4 +1,4 @@
-import { npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
+import { npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -29,10 +29,25 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
   const replacement = token.npcInventory?.armorLoadout && token.characterId === null && token.summon === null && !token.form && !token.shift
     ? npcArmorDefense(creature, token.npcInventory.inventory, token.npcInventory.armorLoadout, item) : undefined;
   const effects = [...token.spellEffects, ...accessories, ...(replacement?.effects ?? [])];
+  const saveEffects = tokenEquipmentRollEffects(creature, token, item, 'save').filter(source => source.effects.some(effect => effect.type === 'flat_bonus'));
   return {
     creature,
     ac: creatureAc(replacement?.ac ?? creature.ac, effects),
     defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
-    reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name)],
+    reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name), ...saveEffects.map(source => 'Bônus de salvaguarda adicional: ' + source.name)],
   };
+}
+
+/** Efeitos de rolagem do equipamento, sem modificar o bloco ou spellEffects persistidos. */
+export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'weapon' | 'other'): import('rules-engine').NamedEffects[] {
+  const current = token.npcInventory;
+  if (!creature || !current || token.characterId !== null || token.summon !== null || token.form || token.shift) return [];
+  const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item) : [];
+  const armor = current.armorLoadout ? npcArmorDefense(creature, current.inventory, current.armorLoadout, item) : undefined;
+  if (armor?.untrained) {
+    if (roll === 'save') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'save.str' }, { type: 'disadvantage', target: 'save.dex' }] });
+    if (roll === 'initiative') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'initiative' }] });
+    if (roll === 'weapon') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'attack.all' }] });
+  }
+  return result;
 }
