@@ -4,6 +4,7 @@ import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter
 import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
 import { TidyGroupSheetHost } from './TidyGroupSheetHost';
 import { TidyVehicleSheetHost } from './TidyVehicleSheetHost';
+import { TidyFactionSheetHost } from './TidyFactionSheetHost';
 import type { TableView } from '../../../shared/ipc';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 
@@ -13,7 +14,8 @@ export type TidyWindowSpec =
   | { id: string; kind: 'world-settings' }
   | { id: string; kind: 'encounter'; mapId: string }
   | { id: string; kind: 'group'; groupId: string }
-  | { id: string; kind: 'vehicle'; vehicleId: string };
+  | { id: string; kind: 'vehicle'; vehicleId: string }
+  | { id: string; kind: 'faction'; factionId: string };
 
 interface ManagedWindow {
   spec: TidyWindowSpec;
@@ -117,8 +119,13 @@ export function useTidyWindowManager() {
     openWindow({ id: `vehicle:${vehicleId}`, kind: 'vehicle', vehicleId });
   }, [openWindow]);
 
+  const openFaction = useCallback((factionId: string) => {
+    openWindow({ id: `faction:${factionId}`, kind: 'faction', factionId });
+  }, [openWindow]);
+
   return {
     windows,
+    openFaction,
     openVehicle,
     openCharacter,
     openGroup,
@@ -272,6 +279,11 @@ export function TidyWindowLayer({
         const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
         const key = JSON.stringify([scope.campaignId, scope.playerId, win.spec.id]);
         const close = () => { manager.closeWindow(win.spec.id); };
+        if (win.spec.kind === 'faction') {
+          const faction = view.state.factions?.[win.spec.factionId];
+          if (!faction) return null;
+          return <TidySettingsScope key={key} scope={scope}><TidyFactionSheetHost faction={faction} view={view} onClose={close} onOpenMember={manager.openCharacter} onOpenFaction={manager.openFaction} /></TidySettingsScope>;
+        }
         if (win.spec.kind === 'vehicle') {
           const vehicle = view.state.vehicles?.[win.spec.vehicleId];
           if (!vehicle) return null;
