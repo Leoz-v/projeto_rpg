@@ -166,3 +166,29 @@ describe('Tidy linked temporary effect', () => {
     expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [] } }).ok).toBe(false);
   });
 });
+
+describe('Composite homebrew activities', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('maps a healing roll with a linked timed effect in one activity', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_composite', 'Potion', 'composite') };
+    const projected = toTidyDefinition(record);
+    expect(projected.activities).toMatchObject([{ type: 'heal', configuration: { roll: { kind: 'heal', part: { formula: '2d4+2' } }, appliedEffects: [{ effectId: 'passive' }] } }]);
+    const row = projected.activities?.[0];
+    if (!row?.configuration) throw new Error('missing composite activity');
+    const edited = { ...row, configuration: { ...row.configuration, roll: { kind: 'heal' as const, part: { formula: '3d4', types: ['healing'] } } } };
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [edited] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { timedBuff: { healing: { dice: '3d4', temporary: false }, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] } } } },
+    });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [{ ...edited, type: 'utility' }] } })).toMatchObject({ ok: false });
+  });
+  it('maps multiple damage types and rejects a fourth part', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_mix', 'Mix', 'save') };
+    const row = toTidyDefinition(record).activities?.[0];
+    const roll = row?.configuration?.roll;
+    if (!row?.configuration || roll?.kind !== 'save') throw new Error('missing save activity');
+    const parts = [{ formula: '2d6', types: ['acid'] }, { formula: '1d4', types: ['fire'] }, { formula: '1d4', types: ['cold'] }];
+    const save = (next: typeof parts) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [{ ...row, configuration: { ...row.configuration, roll: { ...roll, parts: next } } }] } });
+    expect(save(parts)).toMatchObject({ ok: true, intent: { data: { patch: { combat: { damage: [{ dice: '2d6', type: 'acid' }, { dice: '1d4', type: 'fire' }, { dice: '1d4', type: 'cold' }] } } } } });
+    expect(save([...parts, { formula: '1d4', types: ['force'] }])).toMatchObject({ ok: false });
+  });
+});

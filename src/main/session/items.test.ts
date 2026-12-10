@@ -395,3 +395,43 @@ describe('Published linked temporary homebrew buff', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published composite homebrew activities', () => {
+  it('heals and applies a timed defense with one unit and one use', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_composite_potion', name: 'Composite potion', kind: 'magic_item', category: 'potion',
+      rarity: 'common', activation: 'carried', consumable: true, use: {
+        duration: 'Até o início do próximo turno', parts: [
+          { kind: 'heal', dice: '2d4+2' },
+          { kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] },
+        ],
+      } });
+    const t = table([3], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { timedBuff: {
+      duration: 'Até o início do próximo turno', healing: { dice: '2d4+2', temporary: false }, effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }],
+    } } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    const baseline = sheet()?.ac.total ?? 0;
+    t.hurt(20);
+    expect(rejection(t.use())).toBe('rule_violation');
+    expect(t.character().hp.damage).toBe(20);
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.thorin, t.target] } }))).toBe(true);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().hp.damage).toBe(12);
+    expect(sheet()?.ac.total).toBe(baseline + 2);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.session.state.chat.filter(e => e.kind === 'item_used')).toHaveLength(1);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.end', data: {} }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(baseline);
+    expect(t.character().hp.damage).toBe(12);
+    expect(t.valid()).toBe(true);
+  });
+  it('resolves combined damage in a single proposal and consumes once', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_mixed_damage', name: 'Mixed damage', kind: 'gear', activation: 'carried', consumable: true,
+      use: { parts: [{ kind: 'damage', damage: [{ dice: '1d6', type: 'acid' }, { dice: '1d4', type: 'fire' }] }] } });
+    const t = table([3], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+    expect(applied(t.use({ self: false, targetTokenIds: [t.target] }))).toBe(true);
+    expect(Object.values(t.session.state.proposals).map(p => p.amount)).toEqual([6]);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+});

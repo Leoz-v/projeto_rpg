@@ -43,12 +43,13 @@ export type HomebrewCasting = z.infer<typeof HomebrewCastingSchema>;
 
 // Perfil nativo fechado de uso ofensivo: um alvo, uma parte, sem efeitos extras.
 export const HomebrewCombatDamageSchema = z.strictObject({ dice: HomebrewHealingDiceSchema, type: DamageTypeSchema });
+export const HomebrewCombatDamagePartsSchema = z.array(HomebrewCombatDamageSchema).min(1).max(3);
 export const HomebrewCombatSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('damage'), damage: z.tuple([HomebrewCombatDamageSchema]) }),
+  z.strictObject({ kind: z.literal('damage'), damage: HomebrewCombatDamagePartsSchema }),
   z.strictObject({ kind: z.literal('save'), ability: AbilitySchema, dc: z.int().min(1).max(40),
-    damage: z.tuple([HomebrewCombatDamageSchema]), onSuccess: z.enum(['none', 'half']), onFailConditions: z.tuple([]) }),
+    damage: HomebrewCombatDamagePartsSchema, onSuccess: z.enum(['none', 'half']), onFailConditions: z.tuple([]) }),
   z.strictObject({ kind: z.literal('attack'), range: z.enum(['melee', 'ranged']), bonus: z.int().min(-5).max(20),
-    damage: z.tuple([HomebrewCombatDamageSchema]), onHitConditions: z.tuple([]) }),
+    damage: HomebrewCombatDamagePartsSchema, onHitConditions: z.tuple([]) }),
 ]);
 export type HomebrewCombat = z.infer<typeof HomebrewCombatSchema>;
 
@@ -77,6 +78,7 @@ export const HomebrewBuffDurationSchema = z.enum(['Até o início do próximo tu
 export const HomebrewTimedBuffSchema = z.strictObject({
   duration: HomebrewBuffDurationSchema,
   effects: HomebrewPassiveEffectsSchema,
+  healing: HomebrewHealingSchema.optional(),
 });
 export type HomebrewTimedBuff = z.infer<typeof HomebrewTimedBuffSchema>;
 
@@ -138,7 +140,7 @@ export function homebrewPassiveEffects(item: Item): HomebrewPassiveEffect[] | un
   return parsed.success ? parsed.data : undefined;
 }
 
-/** Poção com uma parte buff, sem opções, efeitos passivos permanentes ou referência externa. */
+/** Poção com buff e cura opcional anterior, sem opções ou referência externa. */
 export function homebrewTimedBuff(item: Item): HomebrewTimedBuff | undefined {
   if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
       item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
@@ -147,10 +149,15 @@ export function homebrewTimedBuff(item: Item): HomebrewTimedBuff | undefined {
       item.rarity === undefined) return undefined;
   const use = item.use;
   if (!use || use.targets !== 'one' || use.area !== undefined ||
-      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
-  const part = use.parts[0];
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length > 2) return undefined;
+  const first = use.parts[0];
+  const heal = use.parts.length === 2 ? first : undefined;
+  if (heal !== undefined && heal.kind !== 'heal') return undefined;
+  const part = use.parts.length === 2 ? use.parts[1] : first;
   if (part?.kind !== 'buff' || part.options.length !== 0 || part.weapon !== undefined) return undefined;
-  const parsed = HomebrewTimedBuffSchema.safeParse({ duration: use.duration, effects: part.effects });
+  const parsed = HomebrewTimedBuffSchema.safeParse({ duration: use.duration, effects: part.effects,
+    ...(heal?.kind === 'heal' ? { healing: { dice: heal.dice, temporary: heal.temporary === true } } : {}),
+  });
   return parsed.success ? parsed.data : undefined;
 }
 

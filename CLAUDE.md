@@ -267,3 +267,5 @@ pnpm build
 - Efeitos passivos homebrew compostos usam predicados rasos de equipamento e defesas nativas (nota 0193).
 
 - Poções homebrew com efeito temporário vinculam uma atividade ao grupo nativo de efeitos e exigem expiração por turno (nota 0194).
+
+- Atividades compostas homebrew: cura seguida de buff em uma mudança, e até três partes de dano em ataques, dano direto e salvaguardas (nota 0195).

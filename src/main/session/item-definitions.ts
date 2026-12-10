@@ -55,9 +55,12 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       if (homebrewPassiveEffects(item) === undefined) throw violation('A definição não possui efeitos passivos editáveis');
       candidate = { ...item, ...metadata, effects: patch.passiveEffects };
     } else if (patch.timedBuff !== undefined) {
-      if (homebrewTimedBuff(item) === undefined) throw violation('A definição não possui um efeito temporário editável');
+      const previous = homebrewTimedBuff(item);
+      if (!previous || (previous.healing !== undefined) !== (patch.timedBuff.healing !== undefined)) throw violation('O perfil de cura e efeito temporário é imutável');
+      const healing = patch.timedBuff.healing;
       candidate = { ...item, ...metadata, use: { targets: 'one', duration: patch.timedBuff.duration,
-        parts: [{ kind: 'buff', effects: patch.timedBuff.effects }] } };
+        parts: [...(healing ? [{ kind: 'heal', dice: healing.dice, ...(healing.temporary ? { temporary: true } : {}) }] : []),
+          { kind: 'buff', effects: patch.timedBuff.effects }] } };
     }
     const executable = PublishedItemDefinitionSchema.safeParse(candidate);
     if (!executable.success) throw violation(executable.error.issues[0]?.message ?? 'Automação inválida');

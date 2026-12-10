@@ -158,7 +158,17 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
   if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
-  return [ctx.appendChat(used), ...spend, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
+  const first = [ctx.appendChat(used), ...spend];
+  if (timed && use.parts.length > 1) {
+    // Cada parte observa o resultado da anterior; se falhar, nada é aplicado.
+    return ctx.inSequence(first, use.parts.map((part, i) => () => {
+      const current = ctx.current.characters[character.id];
+      if (!current) throw violation('Personagem não encontrado');
+      const refreshed = targets.map(target => ctx.current.tokens[target.id] ?? target);
+      return resolvePart(ctx, { ...using, character: current, targets: refreshed }, part, { entryId: base.id, part: i });
+    }));
+  }
+  return [...first, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
 }
 
 function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spellOf: SpellOf): PatchOp[] {

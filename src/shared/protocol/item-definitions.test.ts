@@ -48,3 +48,17 @@ describe('Published temporary effect boundary', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, parts: [{ ...buff, options: [{ label: 'extra', effects: buff.effects }] }] } }).success).toBe(false);
   });
 });
+
+describe('Published composite profile boundary', () => {
+  const potion = { id: 'homebrew_composite_test', name: 'Potion', kind: 'magic_item', category: 'potion', rarity: 'common', activation: 'carried', consumable: true };
+  const heal = { kind: 'heal', dice: '2d4+2' };
+  const buff = { kind: 'buff', effects: [{ type: 'resistance', damageType: 'fire' }] };
+  const valid = (parts: unknown[]) => PublishedItemDefinitionSchema.safeParse({ ...potion, use: { duration: 'Até o início do próximo turno', parts } }).success;
+  it('allows only heal then buff, without unlimited or additional parts', () => {
+    expect(valid([heal, buff])).toBe(true);
+    expect(valid([buff, heal])).toBe(false);
+    expect(valid([{ ...heal, dice: '999d6' }, buff])).toBe(false);
+    expect(valid([heal, heal, buff])).toBe(false);
+    expect(valid([heal, { ...buff, options: [{ label: 'option', effects: buff.effects }] }])).toBe(false);
+  });
+});
