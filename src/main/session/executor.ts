@@ -395,6 +395,8 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'item_definition.revise':
+      case 'item_definition.fork':
       case 'item_definition.create':
       case 'item_definition.patch':
       case 'item_definition.replace':

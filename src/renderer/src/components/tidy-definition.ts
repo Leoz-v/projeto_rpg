@@ -3,7 +3,7 @@ import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sh
 import { z } from 'zod';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
 export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement';
 
@@ -236,4 +236,15 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     return { ok: false, message: 'Detalhes deste tipo de item ainda não são editáveis.' };
   }
   return { ok: true, intent: { kind: 'item_definition.patch', data: { draftId: record.id, expectedRevision: record.revision, patch: parsed.data } } };
+}
+
+// Revisões publicadas são descritivas; alterações mecânicas exigem outra identidade.
+export function publishedDefinitionSaveIntent(record: ItemDefinitionDraft, request: TidyItemDefinitionSaveRequest):
+  { ok: true; intent: Intent } | { ok: false; message: string } {
+  if (request.itemId !== record.id || request.expectedRevision !== record.revision) {
+    return { ok: false, message: 'Definição publicada alterada. Abra a versão atual.' };
+  }
+  const patch = PublishedItemMetadataPatchSchema.safeParse(request.patch);
+  if (!patch.success) return { ok: false, message: 'Edite apenas nome e descrição. Para alterar regras, crie uma cópia como rascunho.' };
+  return { ok: true, intent: { kind: 'item_definition.revise', data: { publishedId: record.id, expectedRevision: record.revision, patch: patch.data } } };
 }
