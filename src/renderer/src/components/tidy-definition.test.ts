@@ -103,3 +103,37 @@ describe('Tidy offensive consumable profiles', () => {
     }
   });
 });
+
+describe('Tidy passive effect composition', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_passive', 'Charm', 'passive') };
+  const group = { id: 'passive', name: 'Efeitos passivos', configuration: { kind: 'base' as const, magical: true, changes: [
+    { id: 'a', type: 'flat_bonus', key: 'ac', value: '2', conditions: '{"wearingArmor":false}' },
+    { id: 'b', type: 'resistance', key: 'damage.fire', value: 'true' },
+    { id: 'c', type: 'immunity', key: 'condition.poisoned', value: 'true' },
+    { id: 'd', type: 'immunity', key: 'damage.cold', value: 'true' },
+    { id: 'e', type: 'flat_bonus', key: 'initiative', value: '1' },
+  ] } };
+  const save = (effects: NonNullable<ReturnType<typeof toTidyDefinition>['effects']>) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects } });
+  it('projects native modifiers and translates the entire group', () => {
+    const projected = toTidyDefinition(record).effects;
+    expect(projected).toMatchObject([{ id: 'passive', configuration: { changes: [
+      { type: 'resistance', key: 'damage.fire', value: 'true' },
+      { type: 'flat_bonus', key: 'ac', conditions: '{"wearingArmor":false}' },
+    ] } }]);
+    expect(save([group])).toMatchObject({ ok: true, intent: { data: { patch: { passiveEffects: [
+      { type: 'flat_bonus', target: 'ac', value: 2, when: { wearingArmor: false } },
+      { type: 'resistance', damageType: 'fire' },
+      { type: 'immunity', condition: 'poisoned' },
+      { type: 'immunity', damageType: 'cold' },
+      { type: 'flat_bonus', target: 'initiative', value: 1 },
+    ] } } } });
+  });
+  it('rejects conflicts, arbitrary predicates, duration and disabled effects', () => {
+    expect(save([{ ...group, disabled: true }]).ok).toBe(false);
+    expect(save([{ ...group, configuration: { ...group.configuration, duration: { rounds: 1 } } }]).ok).toBe(false);
+    expect(save([{ ...group, configuration: { ...group.configuration, changes: [...group.configuration.changes, { id: 'f', type: 'immunity', key: 'damage.fire', value: 'true' }] } }]).ok).toBe(false);
+    expect(save([{ ...group, configuration: { ...group.configuration, changes: [{ id: 'x', type: 'flat_bonus', key: 'ac', value: '1', conditions: '{"all":[{"wearingArmor":false}]}' }] } }]).ok).toBe(false);
+    expect(save([{ ...group, configuration: { ...group.configuration, changes: [{ id: 'x', type: 'flat_bonus', key: 'save.all', value: '1', conditions: '{"wearingArmor":false}' }] } }]).ok).toBe(false);
+  });
+});

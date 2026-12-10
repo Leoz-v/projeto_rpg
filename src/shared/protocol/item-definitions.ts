@@ -1,4 +1,4 @@
-import { AbilitySchema, DamageTypeSchema, ItemSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, ItemSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
 
@@ -52,7 +52,28 @@ export const HomebrewCombatSchema = z.discriminatedUnion('kind', [
 ]);
 export type HomebrewCombat = z.infer<typeof HomebrewCombatSchema>;
 
+// Predicados rasos, exclusivamente sobre equipamento já interpretado pelo motor.
+export const HomebrewEquipmentPredicateSchema = z.union([
+  z.strictObject({ wearingArmor: z.boolean() }),
+  z.strictObject({ wieldingShield: z.boolean() }),
+]);
+export const HomebrewPassiveEffectSchema = z.union([
+  z.strictObject({ type: z.literal('flat_bonus'), target: z.literal('ac'), value: HomebrewArmorBonusSchema,
+    when: HomebrewEquipmentPredicateSchema.optional() }),
+  z.strictObject({ type: z.literal('flat_bonus'), target: z.enum(['initiative', 'save.all']), value: HomebrewArmorBonusSchema }),
+  z.strictObject({ type: z.literal('resistance'), damageType: DamageTypeSchema }),
+  z.strictObject({ type: z.literal('immunity'), damageType: DamageTypeSchema }),
+  z.strictObject({ type: z.literal('immunity'), condition: ConditionSchema.exclude(['exhaustion']) }),
+]);
+export type HomebrewPassiveEffect = z.infer<typeof HomebrewPassiveEffectSchema>;
+const passiveKey = (effect: HomebrewPassiveEffect): string =>
+  effect.type === 'flat_bonus' ? 'bonus:' + effect.target
+    : 'condition' in effect ? 'condition:' + effect.condition : 'damage:' + effect.damageType;
+export const HomebrewPassiveEffectsSchema = z.array(HomebrewPassiveEffectSchema).min(1).max(6)
+  .refine(effects => new Set(effects.map(passiveKey)).size === effects.length, { message: 'Efeitos repetidos ou conflitantes' });
+
 export const ItemDefinitionPatchSchema = z.strictObject({
+  passiveEffects: HomebrewPassiveEffectsSchema.optional(),
   combat: HomebrewCombatSchema.optional(),
   chargedCasting: HomebrewCastingSchema.optional(),
   healing: HomebrewHealingSchema.optional(),
@@ -68,7 +89,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -94,6 +115,18 @@ export function homebrewArmorBonus(item: Item): number | undefined {
   if (effect?.type !== 'flat_bonus' || effect.target !== 'ac' || effect.when !== undefined || effect.note !== undefined ||
       typeof effect.value !== 'number' || !HomebrewArmorBonusSchema.safeParse(effect.value).success) return undefined;
   return effect.value;
+}
+
+/** Um conjunto de efeitos passivos sem scripts, referências ou duração. */
+export function homebrewPassiveEffects(item: Item): HomebrewPassiveEffect[] | undefined {
+  if (item.kind !== 'magic_item' || !['ring', 'wondrous'].includes(item.category) ||
+      item.consumable || item.use !== undefined || item.activation === 'carried' ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined || (item.attunement && (item.attunement.by !== undefined ||
+        item.attunement.classes.length !== 0 || item.attunement.spellcaster))) return undefined;
+  const parsed = HomebrewPassiveEffectsSchema.safeParse(item.effects);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Apenas uma magia do SRD, sem escalonamento, com um reservatório por instância.
@@ -148,10 +181,10 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
         item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
         item.perPurchase !== undefined) return false;
     if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-    return (item.category === 'potion' && homebrewHealing(item) !== undefined) || homebrewArmorBonus(item) !== undefined;
+    return (item.category === 'potion' && homebrewHealing(item) !== undefined) || homebrewPassiveEffects(item) !== undefined;
   }
   return false;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, bônus passivo de CA, conjuração com cargas e usos ofensivos validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos, conjuração com cargas e usos ofensivos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

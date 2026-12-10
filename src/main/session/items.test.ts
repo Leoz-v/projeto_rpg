@@ -315,3 +315,33 @@ describe('Published offensive homebrew consumables', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published composed passive homebrew effects', () => {
+  it('activates resistances, immunities and conditional AC through the native sheet', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_passive_test', name: 'Test charm', kind: 'magic_item',
+      category: 'wondrous', rarity: 'uncommon', activation: 'attuned', attunement: {},
+      effects: [{ type: 'resistance', damageType: 'fire' }] });
+    const t = table([3], { itemId: homebrew.id }, { homebrew, homebrewPatch: { passiveEffects: [
+      { type: 'resistance', damageType: 'fire' },
+      { type: 'immunity', condition: 'frightened' },
+      { type: 'flat_bonus', target: 'ac', value: 2, when: { wearingArmor: false } },
+    ] } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    const baseline = sheet()?.ac.total ?? 0;
+    expect(sheet()?.defenses.resistances.map(r => r.damageType)).not.toContain('fire');
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: true, attuned: true } }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(baseline + 2);
+    expect(sheet()?.defenses.resistances.map(r => r.damageType)).toContain('fire');
+    expect(sheet()?.defenses.conditionImmunities.map(r => r.condition)).toContain('frightened');
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: 'chain_mail' } }))).toBe(true);
+    const armor = t.character().inventory.items.find(entry => entry.itemId === 'chain_mail')?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId: armor, equipped: true } }))).toBe(true);
+    const armored = sheet()?.ac.total;
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, attuned: false } }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(armored);
+    expect(sheet()?.defenses.resistances.map(r => r.damageType)).not.toContain('fire');
+    expect(sheet()?.defenses.conditionImmunities.map(r => r.condition)).not.toContain('frightened');
+    expect(t.valid()).toBe(true);
+  });
+});
