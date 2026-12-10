@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { availableUses } from 'rules-engine/resources';
 import { shapeShiftOf } from 'rules-engine/forms';
@@ -131,68 +131,121 @@ function FormAttacks({ character, monsterId, state, onError }: { character: Sess
   );
 }
 
-/** A forma de um token de monstro (nota 0124), no painel do mestre: a forma, de onde veio e encerrar. */
-export function TokenForm({ token, onError }: { token: Token; onError: (error: string | null) => void }) {
+type TokenFormProps = {
+  token: Token;
+  onError: (error: string | null) => void;
+  isGm?: boolean;
+  pending?: boolean;
+  execute?: (action: () => Promise<string | null>) => void;
+};
+
+function useTokenFormMutation({ onError, pending, execute }: TokenFormProps) {
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const blocked = !!pending || busy;
+  const run = (intent: Parameters<typeof sendIntent>[0]): void => {
+    if (blocked || inFlight.current) return;
+    if (execute) { execute(() => sendIntent(intent)); return; }
+    inFlight.current = true;
+    setBusy(true);
+    void Promise.resolve().then(() => sendIntent(intent)).then(onError, (error: unknown) =>
+      onError(error instanceof Error ? error.message : String(error))).finally(() => {
+      inFlight.current = false;
+      setBusy(false);
+    });
+  };
+  return { blocked, run };
+}
+
+export function canEndTokenForm(form: CreatureForm | null, isGm: boolean): boolean {
+  return form !== null && (!form.locked || isGm);
+}
+
+/** The existing NPC form-end control, shared with the authorized Tidy sheet. */
+export function TokenForm(props: TokenFormProps) {
+  const { token, isGm = true } = props;
+  const { blocked, run } = useTokenFormMutation(props);
   const { form } = token;
   if (!form) return null;
   return (
     <p>
       <strong>Forma: {form.name}</strong> <span className="hint">{formDetails(form)}</span>{' '}
-      <button type="button" className="link" onClick={() => { void sendIntent({ kind: 'form.end', data: { target: { tokenId: token.id } } }).then(onError); }}>
-        deixar a forma
-      </button>
+      {!canEndTokenForm(form, isGm) ? <span className="hint">· acaba com o fim da magia</span> :
+        <button type="button" className="link" disabled={blocked}
+          onClick={() => { if (canEndTokenForm(form, isGm)) run({ kind: 'form.end', data: { target: { tokenId: token.id } } }); }}>
+          deixar a forma
+        </button>}
     </p>
   );
 }
 
-/**
- * O Shape-Shift do monstro e a troca de bloco (Incubus Form; nota 0125), no
- * painel do mestre: as formas do próprio bloco e a forma verdadeira. Numa
- * forma de magia, nada.
- */
-export function TokenShift({ token, onError }: { token: Token; onError: (error: string | null) => void }) {
-  const blockId = token.form?.swap ? token.form.monsterId : token.form ? null : token.monsterId;
-  const [block, setBlock] = useState<MonsterBlockView | null>(null);
+/** The same block-selection policy as the existing GM form selector. */
+export function tokenShiftBlockId(token: Pick<Token, 'characterId' | 'form' | 'monsterId'>): string | null {
+  if (token.characterId !== null) return null;
+  return token.form?.swap ? token.form.monsterId : token.form ? null : token.monsterId;
+}
+
+export function useTokenShiftBlock(token: Token, enabled = true): MonsterBlockView | null {
+  const blockId = enabled ? tokenShiftBlockId(token) : null;
+  const key = JSON.stringify([token.id, blockId, enabled]);
+  const [loaded, setLoaded] = useState<{ key: string; block: MonsterBlockView | null } | null>(null);
   useEffect(() => {
+    if (blockId === null) return;
     let current = true;
-    if (blockId !== null) {
-      void window.vtt.monsterBlock(blockId).then((r) => {
-        if (current && r.ok) setBlock(r.value);
-      });
-    }
-    return () => {
-      current = false;
-    };
-  }, [blockId]);
-  if (!block || blockId === null) return null;
-  const found = shapeShiftOf(block.creature);
-  const swaps = token.form ? [] : block.creature.traits.filter((t) => t.becomes !== undefined);
-  if (!found && swaps.length === 0) return null;
-  const run = (intent: Parameters<typeof sendIntent>[0]): void => {
-    void sendIntent(intent).then(onError);
-  };
+    void window.vtt.monsterBlock(blockId).then(result => {
+      if (current) setLoaded({ key, block: result.ok ? result.value : null });
+    }, () => { if (current) setLoaded({ key, block: null }); });
+    return () => { current = false; };
+  }, [key, blockId]);
+  return blockId !== null && loaded?.key === key ? loaded.block : null;
+}
+
+export function tokenShiftOptions(token: Token, block: MonsterBlockView | null, isGm: boolean) {
+  const matched = block && block.creature.id === tokenShiftBlockId(token) ? block : null;
+  const found = matched ? shapeShiftOf(matched.creature) : undefined;
+  const swaps = matched && isGm && !token.form && !token.shift
+    ? matched.creature.traits.filter(t => t.becomes !== undefined) : [];
   const currentId = token.shift?.formId ?? null;
+  const atZero = token.hp !== null && token.hp.damage >= token.hp.max;
+  const shiftBlocked = token.dead || (currentId !== null && currentId === found?.shift.atZeroHp && atZero);
+  return { found, swaps, currentId, shiftBlocked };
+}
+
+/** Shared native host controls, including the true form and GM-only swaps. */
+export function TokenShiftControls(props: TokenFormProps & { block: MonsterBlockView | null }) {
+  const { token, block, isGm = true } = props;
+  const { blocked, run } = useTokenFormMutation(props);
+  const { found, swaps, currentId, shiftBlocked } = tokenShiftOptions(token, block, isGm);
+  if (!found && swaps.length === 0) return null;
   return (
     <div className="row" role="group" aria-label="Forma do monstro">
       {found && (
         <>
           <span className="hint">Shape-Shift:</span>
           {[{ id: null, name: found.shift.trueForm.name }, ...found.shift.forms].map((f) => (
-            <button key={f.id ?? 'true'} type="button" className="secondary small" aria-pressed={currentId === f.id} disabled={currentId === f.id} onClick={() => { run({ kind: 'monster.shift', data: { tokenId: token.id, formId: f.id } }); }}>
+            <button key={f.id ?? 'true'} type="button" className="secondary small" aria-pressed={currentId === f.id}
+              disabled={blocked || shiftBlocked || currentId === f.id}
+              onClick={() => { if (!shiftBlocked && currentId !== f.id) run({ kind: 'monster.shift', data: { tokenId: token.id, formId: f.id } }); }}>
               {f.name}
             </button>
           ))}
+          {shiftBlocked && <span className="hint">{token.dead ? 'Criatura morta.' : 'A 0 PV, esta forma não pode ser deixada.'}</span>}
         </>
       )}
-      {swaps.map((t) =>
-        t.becomes ? (
-          <button key={t.id} type="button" className="secondary small" onClick={() => { if (t.becomes) run({ kind: 'form.start', data: { target: { tokenId: token.id }, monsterId: t.becomes.monsterId, source: { featureId: t.id } } }); }}>
-            {t.name}
-          </button>
-        ) : null,
-      )}
+      {swaps.map(t => t.becomes ? (
+        <button key={t.id} type="button" className="secondary small" disabled={blocked}
+          onClick={() => { if (isGm && !token.form && !token.shift && t.becomes) run({ kind: 'form.start', data: { target: { tokenId: token.id }, monsterId: t.becomes.monsterId, source: { featureId: t.id } } }); }}>
+          {t.name}
+        </button>
+      ) : null)}
     </div>
   );
+}
+
+/** Keep the original GM panel on the same form controls. */
+export function TokenShift(props: TokenFormProps) {
+  const block = useTokenShiftBlock(props.token);
+  return <TokenShiftControls {...props} block={block} />;
 }
 
 /**

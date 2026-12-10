@@ -40,6 +40,7 @@ import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
 import { MonsterActionControls } from './MonsterActions';
 import { MultiattackForm, multiattackRows } from './Multiattack';
+import { TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
 import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
@@ -344,6 +345,16 @@ export function TidyNpcSheetHost({
 }) {
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
   const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null);
+  const isGm = view.info.role === 'gm';
+  const formEnabled = control && token.characterId === null && token.monsterId !== null;
+  const shiftBlock = useTokenShiftBlock(token, formEnabled);
+  const { found, swaps } = tokenShiftOptions(token, shiftBlock, isGm);
+  const formControls = formEnabled && (token.form || found || swaps.length > 0) ? {
+    render: ({ pending, execute }: { pending: boolean; execute: (action: () => Promise<string | null>) => void }) => <>
+      <TokenForm token={token} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
+      <TokenShiftControls token={token} block={shiftBlock} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
+    </>,
+  } : undefined;
   const combatEnabled = control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
   const block = resolved?.block;
@@ -372,7 +383,7 @@ export function TidyNpcSheetHost({
     <TidyNpcSheet
       key={token.id}
       {...defenses}
-      {...{ combatActions, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
+      {...{ combatActions, formControls, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
         blockStatus: defenses.effectiveDefensesStatus }}
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       token={toTidyNpcToken(token)}
