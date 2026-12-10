@@ -1,5 +1,5 @@
-import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
-import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
+import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
 
@@ -128,7 +128,10 @@ function defensePresentation(defenses: ReturnType<typeof creatureDefenses>['defe
 export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterBlockView | null {
   // O bloco dentro de uma magia (nota 0126) também: montado pelo id.
   const creature = resolveCreature(creatures, spells, monsterId);
-  if (!creature) return null;
+  return creature ? presentMonsterBlock(creature, spells) : null;
+}
+
+function presentMonsterBlock(creature: Creature, spells: Compendium['spells']): MonsterBlockView {
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
@@ -167,7 +170,10 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */
 export function monsterActions({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterAction[] {
   const creature = resolveCreature(creatures, spells, monsterId);
-  if (!creature) return [];
+  return creature ? presentMonsterActions(creatures, creature) : [];
+}
+
+function presentMonsterActions(creatures: Compendium['creatures'], creature: Creature): MonsterAction[] {
   return creature.actions.flatMap((a): MonsterAction[] => {
     const damage = a.kind === 'attack' || a.kind === 'save' ? a.damage.map((d) => ({ dice: d.dice, type: d.type })) : [];
     if (a.kind === 'attack') {
@@ -212,7 +218,24 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const conditions = withoutRevealed(effectiveConditions(token.conditions.active.map(c => c.condition)), token.spellEffects.flatMap(a => a.effects));
   const result = tokenCombatDefenses(creature, token, conditions, id => compendium.items.find(item => item.id === id));
   const { defenses } = result;
+  // Do not present a fallback catalog block as a known active form.
+  const shape = token.form ? resolveCreature(compendium.creatures, compendium.spells, token.form.monsterId) : undefined;
+  const variantBase = token.form ? (token.form.swap ? shape : undefined)
+    : token.monsterId !== null ? resolveCreature(compendium.creatures, compendium.spells, token.monsterId) : undefined;
+  const shiftDefinition = variantBase ? shapeShiftOf(variantBase)?.shift : undefined;
+  const shift = token.shift && shiftDefinition
+    ? [shiftDefinition.trueForm, ...shiftDefinition.forms].find(form => form.id === token.shift?.formId) : undefined;
+  const formLabel = [token.form?.name, shift?.name].filter(Boolean).join(' · ');
+  const missingForm = !!token.form && !shape;
+  const missingShift = !!token.shift && !!variantBase && !shift;
+  const resolved = missingForm || missingShift ? undefined : {
+    key: npcBlockKey(token),
+    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells),
+    actions: presentMonsterActions(compendium.creatures, creature),
+    ...(formLabel ? { formLabel } : {}),
+  };
   return {
+    ...(resolved ? { resolved } : {}),
     baseAc: creature.ac, ac: result.ac,
     ...defensePresentation(defenses),
     reminders: result.reminders,

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { NpcDefenseView } from '../../../shared/ipc';
+import { npcBlockKey, type NpcDefenseView, type NpcResolvedBlock } from '../../../shared/ipc';
 import type { Token } from '../../../shared/protocol';
 
-type View = { effectiveDefenses?: NpcDefenseView; effectiveDefensesStatus?: 'loading' | 'unavailable' };
+type View = { effectiveDefenses?: NpcDefenseView; effectiveDefensesStatus?: 'loading' | 'unavailable'; resolved?: NpcResolvedBlock; };
 /** Ignore resultados atrasados e não mantenha dados de um token cuja permissão mudou. */
 export function useNpcDefenseView(token: Token, enabled: boolean): View {
   const [loaded, setLoaded] = useState<{ token: Token; value: NpcDefenseView | null } | null>(null);
@@ -14,6 +14,11 @@ export function useNpcDefenseView(token: Token, enabled: boolean): View {
     return () => { active = false; };
   }, [token, enabled]);
   if (!enabled) return {};
-  if (loaded?.token !== token) return { effectiveDefensesStatus: 'loading' };
-  return loaded.value ? { effectiveDefenses: loaded.value } : { effectiveDefensesStatus: 'unavailable' };
+  // A block is stable across HP/resource changes, but never across forms,
+  // token identities or permission changes. Effective defenses stay snapshot-specific.
+  const candidate = loaded?.value?.resolved;
+  const resolved = candidate?.key === npcBlockKey(token) ? candidate : undefined;
+  if (loaded?.token !== token) return { resolved, effectiveDefensesStatus: 'loading' };
+  if (loaded.value?.resolved && !resolved) return { effectiveDefensesStatus: 'unavailable' };
+  return loaded.value ? { effectiveDefenses: loaded.value, resolved } : { effectiveDefensesStatus: 'unavailable' };
 }

@@ -1,5 +1,6 @@
 import type { Token } from '../shared/protocol';
-import { loadSrdCompendium } from 'rules-engine';
+import { npcBlockKey } from '../shared/ipc';
+import { loadSrdCompendium, shapeShiftOf } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
 
@@ -110,6 +111,37 @@ it('derives effective NPC defenses without mutating the published statblock', ()
   const effective = npcDefenseView(compendium, token);
   expect(effective).toMatchObject({ baseAc: original, ac: (original ?? 0) + 1 });
   expect(effective?.reminders).toContain('Acessório defensivo adicional: Ring of Protection');
+  expect(effective?.resolved?.key).toBe(npcBlockKey(token));
+  expect(effective?.resolved?.block.creature.id).toBe('goblin_warrior');
+  const shape = monsterBlock(compendium, 'wolf')!.creature;
+  const own = monsterBlock(compendium, 'goblin_warrior')!.creature;
+  const transformed: Token = { ...token, size: shape.size[0]!, form: {
+    monsterId: shape.id, name: shape.name, source: { featureId: 'test_form' }, sourceName: 'Test form',
+    keepItems: false, keepMental: true, spells: false,
+  } };
+  const resolved = npcDefenseView(compendium, transformed)?.resolved;
+  expect(resolved?.key).toBe(npcBlockKey(transformed));
+  expect(resolved?.formLabel).toBe(shape.name);
+  expect(resolved?.block.creature.abilities.str).toBe(shape.abilities.str);
+  expect(resolved?.block.creature.abilities.int).toBe(own.abilities.int);
+  expect(resolved?.block.creature.hp).toEqual(own.hp);
+  expect(resolved?.block.creature.size).toEqual([transformed.size]);
+  expect(resolved?.actions.map(action => action.id)).toEqual(monsterActions(compendium, shape.id).map(action => action.id));
+  expect(npcBlockKey(({ ...transformed, hp: { max: 8, damage: 2, temp: 1 } }) satisfies Token)).toBe(npcBlockKey(transformed));
+  expect(npcBlockKey(transformed)).not.toBe(npcBlockKey(token));
+  expect(npcDefenseView(compendium, { ...transformed, form: { ...transformed.form!, monsterId: 'missing_form' } })?.resolved).toBeUndefined();
+
+  const shifting = compendium.creatures.find(creature => shapeShiftOf(creature)?.shift.forms.some(form => form.noActions));
+  if (!shifting) throw new Error('SRD fixture without a no-actions form');
+  const definition = shapeShiftOf(shifting)!;
+  const variant = definition.shift.forms.find(form => form.noActions)!;
+  const shifted: Token = { ...token, monsterId: shifting.id, shift: { formId: variant.id, size: token.size }, size: variant.size ?? token.size };
+  const variantBlock = npcDefenseView(compendium, shifted)?.resolved;
+  expect(variantBlock?.formLabel).toBe(variant.name);
+  expect(variantBlock?.block.creature.actions.map(action => action.id)).toEqual([definition.actionId]);
+  expect(variantBlock?.actions).toEqual([]);
+  if (variant.speed) expect(variantBlock?.block.creature.speed).toEqual(variant.speed);
+
   expect(monsterBlock(compendium, 'goblin_warrior')?.creature.ac).toBe(original);
   expect(npcDefenseView(compendium, { ...token, npcInventory: { revision: 2, inventory: { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } } } })?.ac).toBe(original);
 });

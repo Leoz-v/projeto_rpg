@@ -2,7 +2,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
+import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token } from './protocol';
 import type { z } from 'zod';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
@@ -114,7 +114,21 @@ export interface NpcDamageReductionView {
   source: string;
 }
 
+/** Identity of the block inputs, independent of HP and spent resources. */
+export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size'>): string {
+  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size]);
+}
+
+export interface NpcResolvedBlock {
+  key: string;
+  block: MonsterBlockView;
+  actions: MonsterAction[];
+  formLabel?: string;
+}
+
 export interface NpcDefenseView {
+  /** Matched block and executable actions for the authorized visible token. */
+  resolved?: NpcResolvedBlock;
   baseAc: number;
   ac: number;
   resistances: string[];
