@@ -12,6 +12,7 @@ import { mutateVehicle } from './vehicles';
 import { mutateFaction } from './factions';
 import { mutateEncounter } from './encounters';
 import { mutateBastion } from './bastions';
+import { mutateItemDefinition } from './item-definitions';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -99,6 +100,7 @@ export class HostSession extends SessionContext {
       factions: restored?.factions ?? {},
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
+      ...(restored?.itemDefinitionDrafts === undefined ? {} : { itemDefinitionDrafts: restored.itemDefinitionDrafts }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
@@ -392,6 +394,11 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'item_definition.create':
+      case 'item_definition.patch':
+      case 'item_definition.replace':
+      case 'item_definition.remove':
+        return mutateItemDefinition(this, role, intent);
       case 'bastion.template.create':
       case 'bastion.template.update':
       case 'bastion.template.remove':

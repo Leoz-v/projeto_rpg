@@ -4,6 +4,7 @@ import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Haz
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
+import type { SpellClassOption } from './spell-class-sources';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 
@@ -272,7 +273,7 @@ export interface CharacterSheetView {
   details: Record<string, string>;
   inventoryDetails?: Record<string, InventoryItemDetail>;
   spellDetails?: Record<string, SpellPresentation>;
-  spellClassChoices?: Record<string, import('./spell-class-sources').SpellClassOption[]>;
+  spellClassChoices?: Record<string, SpellClassOption[]>;
   progressionSources?: ProgressionSource[];
 }
 

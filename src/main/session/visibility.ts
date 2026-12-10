@@ -448,8 +448,10 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     if (!map?.fog.autoEnabled) return !tok.hidden;
     return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
   };
+  const publicState = { ...state };
+  delete publicState.itemDefinitionDrafts;
   return {
-    ...state,
+    ...publicState,
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
@@ -575,6 +577,7 @@ export function opsFor(
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
+    if (op.path === '/itemDefinitionDrafts' || op.path.startsWith('/itemDefinitionDrafts/')) return [];
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];

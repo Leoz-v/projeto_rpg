@@ -7,6 +7,7 @@ import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapP
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
+import { ItemDefinitionDraftsSchema } from './item-definitions';
 
 export const SelectableVisionModeSchema = z.enum(SELECTABLE_VISION_MODE_IDS);
 export const ToggleableVisionStatusSchema = z.enum(TOGGLEABLE_VISION_STATUSES);
@@ -1950,6 +1951,7 @@ export const BankedInspirationSchema = z.strictObject({
 export type BankedInspiration = z.infer<typeof BankedInspirationSchema>;
 
 export const SessionStateSchema = z.strictObject({
+  itemDefinitionDrafts: ItemDefinitionDraftsSchema.optional(),
   bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),

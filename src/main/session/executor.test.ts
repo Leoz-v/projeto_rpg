@@ -3157,3 +3157,38 @@ describe('HostSession: private NPC biography', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('HostSession: private homebrew item definition drafts', () => {
+  const definition = {
+    id: 'homebrew_training_sword', name: 'Training sword', kind: 'weapon' as const,
+    category: 'martial' as const, attackKind: 'melee' as const,
+    damage: { dice: '1d8', type: 'slashing' as const }, mastery: 'sap' as const,
+    properties: ['versatile' as const], versatileDice: '1d10', activation: 'equipped' as const, effects: [],
+  };
+  it('authorizes only the GM and never sends private draft operations to players', () => {
+    const session = setup();
+    const create: Intent = { kind: 'item_definition.create', data: { definition } };
+    expect(rejection(session.handle(ANA.playerId, create))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, create);
+    expect(applied(result)).toBe(true);
+    expect(Object.values(session.state.itemDefinitionDrafts ?? {})).toHaveLength(1);
+    expect(session.viewFor(ANA.playerId).itemDefinitionDrafts).toBeUndefined();
+    if (!result.change) throw new Error('missing change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toEqual([]);
+    expect(rejection(session.handle(GM.playerId, create))).toBe('rule_violation');
+  });
+  it('validates translated native fields, preserves unedited data and rejects stale writes', () => {
+    const session = setup();
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const request = { draftId: draft.id, expectedRevision: 1 };
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { details: { damage: 'invalid' } } } }))).toBe('rule_violation');
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { name: 'Edited', details: { damage: '2d6', mastery: 'graze' } } } }))).toBe(true);
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Edited', damage: { dice: '2d6', type: 'slashing' }, versatileDice: '1d10', mastery: 'graze' } });
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.remove', data: request }))).toBe('rule_violation');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.remove', data: { ...request, expectedRevision: 2 } }))).toBe(true);
+    expect(session.state.itemDefinitionDrafts).toEqual({});
+  });
+});
