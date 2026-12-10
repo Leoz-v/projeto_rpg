@@ -310,3 +310,19 @@ describe('Native fixed magic equipment editor', () => {
     expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { details: { magicalBonus: 2 } } }).ok).toBe(false);
   });
 });
+
+describe('Native homebrew scroll definitions', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects fixed level, DC and attack bonus without an instance spell or uses', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_scroll', 'Scroll', 'scroll', undefined, 3) };
+    expect(toTidyDefinition(record)).toMatchObject({ subtype: 'consumable', rarity: 'uncommon', details: {
+      consumableType: 'scroll', 'Círculo': 3, 'CD': 15, 'Bônus de ataque': 7,
+    } });
+    expect(toTidyDefinition(record).quantity).toBeUndefined();
+    expect(toTidyDefinition(record).activities).toBeUndefined();
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { 'CD': 40 } } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'New scroll' } }).ok).toBe(true);
+    expect(() => newHomebrewDefinition('homebrew_scroll', 'Scroll', 'scroll', undefined, 10)).toThrow();
+    expect(() => newHomebrewDefinition('homebrew_scroll', 'Scroll', 'scroll', undefined, -1)).toThrow();
+  });
+});

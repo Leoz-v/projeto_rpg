@@ -4,16 +4,24 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
     : kind === 'magic-armor' ? homebrewMagicBaseIds('armor') : [];
 }
 
-export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string): Item {
+export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1): Item {
+  if (kind === 'scroll') {
+    const variant = homebrewScrollVariant(scrollLevel);
+    if (!variant) throw new Error('Círculo de pergaminho inválido.');
+    return PublishedItemDefinitionSchema.parse({
+      id, name: name.trim(), kind: 'magic_item', category: 'scroll', activation: 'carried',
+      consumable: true, variants: [variant],
+    });
+  }
   if (kind === 'magic-weapon' || kind === 'magic-armor') {
     const category = kind === 'magic-weapon' ? 'weapon' : 'armor';
     return PublishedItemDefinitionSchema.parse({
@@ -90,6 +98,7 @@ function magicEquipmentDetails(item: Item): { category: 'weapon' | 'armor'; base
 export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData {
   const item = record.definition;
   const magic = magicEquipmentDetails(item);
+  const scroll = homebrewScroll(item);
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const armor = homebrewArmor(item);
@@ -116,6 +125,9 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
     ...(magic ? { details: { baseItemId: magic.baseItemId, magicalBonus: magic.magicalBonus } } : {}),
+    ...(scroll?.scroll ? { rarity: scroll.rarity, details: {
+      consumableType: 'scroll', 'Círculo': scroll.scroll.level, 'CD': scroll.scroll.saveDc, 'Bônus de ataque': scroll.scroll.attackBonus,
+    } } : {}),
     ...(armor ? { details: { armorType: armor.category, baseAc: armor.baseAc,
       ...(armor.category === 'medium' ? { maxDex: armor.maxDex } : {}),
       ...(armor.category === 'heavy' ? { strengthReq: armor.strengthReq } : {}),

@@ -131,3 +131,22 @@ describe('Published fixed magic equipment boundary', () => {
     expect(valid({ ...weapon, consumable: true })).toBe(false);
   });
 });
+
+describe('Published fixed spell scroll boundary', () => {
+  const definition = { id: 'homebrew_scroll', name: 'Scroll', kind: 'magic_item', category: 'scroll', activation: 'carried',
+    consumable: true, variants: [{ id: 'level_3', name: '3º círculo', rarity: 'uncommon', effects: [], scroll: { level: 3, saveDc: 15, attackBonus: 7 } }] };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  it('accepts only an ordinary fixed scroll with canonical native statistics', () => {
+    expect(valid(definition)).toBe(true);
+    const variant = definition.variants[0];
+    expect(valid({ ...definition, variants: [{ ...variant, scroll: { level: 3, saveDc: 40, attackBonus: 7 } }] })).toBe(false);
+    expect(valid({ ...definition, variants: [{ ...variant, rarity: 'legendary' }] })).toBe(false);
+    expect(valid({ ...definition, variants: [{ ...variant, id: 'level_4' }] })).toBe(false);
+    expect(valid({ ...definition, variants: [{ ...variant, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }] })).toBe(false);
+    expect(valid({ ...definition, variants: [...definition.variants, { ...variant, id: 'another' }] })).toBe(false);
+    expect(valid({ ...definition, consumable: false })).toBe(false);
+    expect(valid({ ...definition, activation: 'equipped' })).toBe(false);
+    expect(valid({ ...definition, casting: { spells: [{ spellId: 'fireball', charges: 0 }] } })).toBe(false);
+    expect(valid({ ...definition, use: { parts: [{ kind: 'heal', dice: '1d4' }] } })).toBe(false);
+  });
+});

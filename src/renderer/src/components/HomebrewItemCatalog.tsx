@@ -22,6 +22,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<HomebrewItemKind>('gear');
   const [baseItemId, setBaseItemId] = useState('');
+  const [scrollLevel, setScrollLevel] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editPublished, setEditPublished] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,13 +66,13 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
         event.preventDefault();
         if (blocked || atDraftLimit || !name.trim()) return;
         try {
-          const definition = newHomebrewDefinition('homebrew_' + crypto.randomUUID().replaceAll('-', ''), name, kind, selectedBase);
+          const definition = newHomebrewDefinition('homebrew_' + crypto.randomUUID().replaceAll('-', ''), name, kind, selectedBase, scrollLevel);
           void run({ kind: 'item_definition.create', data: { definition } }, () => { setName(''); });
         } catch { setError('Definição inicial inválida.'); }
       }}>
         <fieldset className="stack" disabled={blocked || atDraftLimit}>
           <label>Nome do novo item<input value={name} maxLength={200} required onChange={event => { setName(event.target.value); }} /></label>
-          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' || value === 'damage' || value === 'save' || value === 'attack' || value === 'passive' || value === 'buff' || value === 'composite' || value === 'advancement' || value === 'armor-light' || value === 'armor-medium' || value === 'armor-heavy' || value === 'shield' || value === 'tool' || value === 'magic-weapon' || value === 'magic-armor' ? value : 'gear'); }}>
+          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' || value === 'damage' || value === 'save' || value === 'attack' || value === 'passive' || value === 'buff' || value === 'composite' || value === 'advancement' || value === 'armor-light' || value === 'armor-medium' || value === 'armor-heavy' || value === 'shield' || value === 'tool' || value === 'magic-weapon' || value === 'magic-armor' || value === 'scroll' ? value : 'gear'); }}>
             <option value="gear">Equipamento simples</option>
             <option value="weapon">Arma simples corpo a corpo</option>
             <option value="magic-weapon">Arma mágica (bônus fixo)</option>
@@ -88,6 +89,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
             <option value="composite">Poção de cura e efeito temporário</option>
             <option value="advancement">Manual de treinamento permanente</option>
             <option value="casting">Varinha de conjuração com cargas</option>
+            <option value="scroll">Pergaminho de magia (círculo fixo)</option>
             <option value="damage">Consumível de dano direto</option>
             <option value="save">Consumível com salvaguarda</option>
             <option value="attack">Consumível com ataque</option>
@@ -97,6 +99,12 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
               {baseOptions.map(id => <option key={id} value={id}>{id.replaceAll('_', ' ')}</option>)}
             </select></label>
             <p className="hint">A base fica fixa. Na ficha, edite Bônus Mágico (1–3); os demais valores vêm do item base.</p>
+          </>}
+          {kind === 'scroll' && <>
+            <label>Círculo do pergaminho<select value={scrollLevel} onChange={event => { setScrollLevel(Number(event.target.value)); }}>
+              {Array.from({ length: 10 }, (_, level) => <option key={level} value={level}>{level === 0 ? 'Truque' : `${level}º círculo`}</option>)}
+            </select></label>
+            <p className="hint">Círculo, raridade, CD e bônus fixos pela tabela SRD. Escolha a magia ao adicionar ao inventário.</p>
           </>}
           {kind === 'weapon' && <p className="hint">Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.</p>}
           {(kind === 'armor-light' || kind === 'armor-medium' || kind === 'armor-heavy' || kind === 'shield') && <p className="hint">Modelo de armadura mundana: edite CA base (bônus para escudo), limite de DES na média, FOR mínima na pesada e desvantagem em Furtividade na armadura. Categoria fixa.</p>}
@@ -143,7 +151,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
         <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined || editPublished}
           {...(draft || editPublished ? { definitionCommit: { revision: record.revision, save } } : {})}
-          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Pergaminho: círculo fixo e magia escolhida no inventário; edite somente os dados descritivos. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
           onClose={() => { if (!pending.current) { setSelectedId(null); setEditPublished(false); } }} />
       </TidySettingsScope>, document.body)}
   </>;
