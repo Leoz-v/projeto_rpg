@@ -50,7 +50,7 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
   const { draftId, expectedRevision } = intent.data;
   const current = drafts[draftId];
   if (!current || current.revision !== expectedRevision) throw violation('Rascunho alterado ou removido');
-  const next = { ...drafts };
+  const next = Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== draftId));
   if (intent.kind === 'item_definition.publish') {
     const published = ctx.current.publishedItemDefinitions ?? {};
     if (Object.keys(published).length >= MAX_PUBLISHED_ITEM_DEFINITIONS) throw violation('Limite de itens publicados atingido');
@@ -59,15 +59,12 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
     }
     const validated = PublishedItemDefinitionSchema.safeParse(current.definition);
     if (!validated.success) throw violation(validated.error.issues[0]?.message ?? 'Definição indisponível para publicação');
-    delete next[draftId];
     return [
       { op: 'add', path: '/itemDefinitionDrafts', value: next },
       { op: 'add', path: '/publishedItemDefinitions', value: { ...published, [draftId]: { ...current, definition: validated.data } } },
     ];
   }
-  if (intent.kind === 'item_definition.remove') {
-    delete next[draftId];
-  } else {
+  if (intent.kind !== 'item_definition.remove') {
     if (current.revision >= 1000000) throw violation('Limite de revisões atingido');
     const definition = intent.kind === 'item_definition.patch'
       ? patchItemDefinition(current.definition, intent.data.patch)
