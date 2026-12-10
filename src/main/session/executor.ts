@@ -33,6 +33,7 @@ import { orphanRepeats, repeatSaveNow } from './repeat-saves';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
+import { rollNpcD20 } from './npc-rolls';
 import { rollTrinket } from './trinkets';
 import { advanceTravel, rollTravel, setTravel } from './travel';
 import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
@@ -338,6 +339,8 @@ export class HostSession extends SessionContext {
             : []),
         ];
       }
+      case 'roll.npc_d20':
+        return [this.appendChat(rollNpcD20(this, playerId, role, intent.data))];
       case 'roll.d20': {
         // Salvaguarda contra a Morte de quem está morrendo conta (fora do combate; no combate, o Host rola no início do turno).
         if (intent.data.target.kind === 'death_save') {

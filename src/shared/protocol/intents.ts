@@ -1,7 +1,7 @@
 import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
@@ -304,6 +304,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('adjustment.remove'), data: z.strictObject({ characterId: UuidSchema, adjustmentId: UuidSchema }) }),
+  z.strictObject({
+    kind: z.literal('roll.npc_d20'),
+    data: z.strictObject({ tokenId: UuidSchema, target: NpcRollTargetSchema, advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
+  }),
   z.strictObject({
     kind: z.literal('roll.d20'),
     data: z.strictObject({

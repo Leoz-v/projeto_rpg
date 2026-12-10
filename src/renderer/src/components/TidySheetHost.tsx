@@ -12,7 +12,7 @@ import {
   type InventoryLine as TidyInventoryLine,
 } from 'tidy5e-sheet';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import type { Intent, SessionCharacter, Token, SheetRollTarget } from '../../../shared/protocol';
+import type { Intent, SessionCharacter, Token, SheetRollTarget, NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { Adjustments } from './Adjustments';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
@@ -38,7 +38,7 @@ import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
 import { WizardPreparationControl } from './WizardPreparationControl';
 import { toTidyIntentResult } from './tidy-intent';
-import { getTableViewerRole } from '../store/table';
+import { getTableViewerRole, sendIntent } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
 import { MonsterActionControls } from './MonsterActions';
@@ -364,6 +364,12 @@ export function TidyNpcSheetHost({
       <TokenShiftControls token={token} block={shiftBlock} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
     </>,
   } : undefined;
+  const onNpcRoll = control && token.characterId === null && resolved ? (
+    request: { target: NpcRollTarget; mode: 'normal' | 'advantage' | 'disadvantage'; visibility: 'public' | 'gm' },
+  ) => sendIntent({ kind: 'roll.npc_d20', data: {
+    tokenId: token.id, target: request.target, visibility: request.visibility,
+    ...(request.mode === 'advantage' ? { advantage: true } : request.mode === 'disadvantage' ? { disadvantage: true } : {}),
+  } }) : undefined;
   const combatEnabled = control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
   const block = resolved?.block;
@@ -392,7 +398,7 @@ export function TidyNpcSheetHost({
     <TidyNpcSheet
       key={token.id}
       {...defenses}
-      {...{ combatActions, formControls, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
+      {...{ combatActions, formControls, onNpcRoll, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
         blockStatus: defenses.effectiveDefensesStatus }}
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       token={toTidyNpcToken(token)}

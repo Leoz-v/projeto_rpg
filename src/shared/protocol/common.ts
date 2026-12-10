@@ -158,6 +158,15 @@ export const SheetRollTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type SheetRollTarget = z.infer<typeof SheetRollTargetSchema>;
 
+/** Testes avulsos do bloco de um token de monstro. */
+export const NpcRollTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
+  z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+  z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
+  z.strictObject({ kind: z.literal('initiative') }),
+]);
+export type NpcRollTarget = z.infer<typeof NpcRollTargetSchema>;
+
 /** O que uma salvaguarda evita (`roll.against` do motor): uma condição e/ou a origem mágica. */
 export const RollAgainstSchema = z
   .strictObject({ condition: ConditionSchema.optional(), source: z.enum(['spell', 'magic']).optional() })

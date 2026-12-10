@@ -29,7 +29,7 @@ function supported(effect: Effect): boolean {
   if (effect.when) return situationalAttack(effect) !== undefined;
   switch (effect.type) {
     case 'flat_bonus':
-      return typeof effect.value === 'number' && (effect.target === 'ac' || effect.target === 'initiative' || effect.target.startsWith('save.') || effect.target.startsWith('attack.'));
+      return typeof effect.value === 'number' && (effect.target === 'ac' || effect.target === 'initiative' || effect.target.startsWith('save.') || effect.target.startsWith('attack.') || effect.target.startsWith('check.') || effect.target.startsWith('skill.'));
     case 'advantage':
     case 'disadvantage':
     case 'd20_bonus':
@@ -135,7 +135,7 @@ function rollTargets(roll: ConditionRoll): string[] {
       // Iniciativa é um teste de Destreza.
       return ['d20_test', 'check.all', 'check.dex', 'initiative'];
     case 'check':
-      return ['d20_test', 'check.all'];
+      return ['d20_test', 'check.all', ...(roll.ability ? [`check.${roll.ability}`] : []), ...(roll.skill ? [`skill.${roll.skill}`] : [])];
   }
 }
 

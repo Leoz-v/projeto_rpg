@@ -144,6 +144,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
   const secret =
     entry.kind === 'roll' ||
     entry.kind === 'd20_roll' ||
+    entry.kind === 'npc_d20_roll' ||
     entry.kind === 'damage_roll' ||
     entry.kind === 'attack_roll' ||
     entry.kind === 'save_roll' ||

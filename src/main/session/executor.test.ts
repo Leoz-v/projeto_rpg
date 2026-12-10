@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { saveOf } from './attacks';
 import { tokenEquipmentRollEffects } from './token-block';
-import { loadSrdCompendium, seededRng } from 'rules-engine';
+import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type Intent, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
@@ -3058,5 +3058,60 @@ describe('HostSession: NPC item spells and charges', () => {
     expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(1);
     expect(applied(run({ kind: 'item.charges', instanceId, change: 'spend', amount: 7 }))).toBe(false);
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: contextual NPC d20', () => {
+  it('resolves the current block and conditions, checks ownership and preserves secret roll visibility', () => {
+    const creature = compendium.creatures.find(c => c.id === 'goblin_warrior');
+    if (!creature) throw new Error('Goblin Warrior ausente');
+    const session = setup({
+      monsterExists: id => id === creature.id,
+      monsterHpMax: id => id === creature.id ? creature.hp.average : undefined,
+      creature: id => id === creature.id ? creature : undefined,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
+      mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small',
+      monsterId: creature.id, ownerIds: [ANA.playerId],
+    } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.monsterId === creature.id)?.id ?? '';
+    const roll = (playerId: string, target: Extract<Intent, { kind: 'roll.npc_d20' }>['data']['target'], advantage = false, visibility: 'public' | 'gm' = 'public') =>
+      session.handle(playerId, { kind: 'roll.npc_d20', data: { tokenId, target, advantage, visibility } });
+    expect(rejection(roll(BRUNO.playerId, { kind: 'ability', ability: 'str' }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 1 } }))).toBe(true);
+    expect(applied(roll(ANA.playerId, { kind: 'skill', skill: 'stealth' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({
+      kind: 'npc_d20_roll', tokenId, mode: 'disadvantage',
+      modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,
+    });
+    expect(applied(roll(ANA.playerId, { kind: 'ability', ability: 'str' }, true, 'gm'))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', tokenId, mode: 'normal', visibility: 'gm' });
+    expect(session.viewFor(BRUNO.playerId).chat.at(-1)?.kind).toBe('hidden_roll');
+    expect(session.viewFor(ANA.playerId).chat.at(-1)?.kind).toBe('npc_d20_roll');
+    expect(applied(roll(GM.playerId, { kind: 'save', ability: 'dex' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({
+      kind: 'npc_d20_roll', modifier: (creature.saves.dex ?? abilityModifier(creature.abilities.dex)) - 2,
+      critical: false, fumble: false,
+    });
+    expect(applied(roll(GM.playerId, { kind: 'initiative' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: creature.initiative - 2 });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('applies ability- and skill-specific effects without leaking them into unrelated checks', () => {
+    const effects = [{ name: 'Teste', effects: [
+      { type: 'flat_bonus' as const, target: 'check.dex' as const, value: 2 },
+      { type: 'advantage' as const, target: 'skill.stealth' as const },
+      { type: 'd20_bonus' as const, target: 'skill.stealth' as const, dice: '1d4' },
+    ] }];
+    const state = { conditions: new Set<never>(), exhaustion: 0 };
+    const dex = creatureD20({ label: 'base', modifier: 1 }, state, { kind: 'check', ability: 'dex', skill: 'stealth' }, {}, effects);
+    expect(dex.input).toMatchObject({ modifier: 3, mode: 'advantage', bonusDice: [{ dice: '1d4' }] });
+    const str = creatureD20({ label: 'base', modifier: 1 }, state, { kind: 'check', ability: 'str', skill: 'athletics' }, {}, effects);
+    expect(str.input).toMatchObject({ modifier: 1, mode: 'normal' });
+    expect(str.input.bonusDice).toBeUndefined();
   });
 });

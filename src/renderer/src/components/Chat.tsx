@@ -121,6 +121,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
           <p>Fez uma rolagem secreta para o mestre.</p>
         </li>
       );
+    case 'npc_d20_roll':
+      return <D20RollBody entry={entry} header={header} />;
     case 'd20_roll':
       return (
         <>

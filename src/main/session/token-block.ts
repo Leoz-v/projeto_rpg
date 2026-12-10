@@ -39,13 +39,14 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
 }
 
 /** Efeitos de rolagem do equipamento, sem modificar o bloco ou spellEffects persistidos. */
-export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'weapon' | 'other'): NamedEffects[] {
+export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'check' | 'weapon' | 'other'): NamedEffects[] {
   const current = token.npcInventory;
   if (!creature || !current || token.characterId !== null || token.summon !== null || token.form || token.shift) return [];
   const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item) : [];
   const armor = current.armorLoadout ? npcArmorDefense(creature, current.inventory, current.armorLoadout, item) : undefined;
   if (armor?.untrained) {
     if (roll === 'save') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'save.str' }, { type: 'disadvantage', target: 'save.dex' }] });
+    if (roll === 'check') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'check.str' }, { type: 'disadvantage', target: 'check.dex' }] });
     if (roll === 'initiative') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'initiative' }] });
     if (roll === 'weapon') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'attack.all' }] });
   }
