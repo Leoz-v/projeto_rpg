@@ -358,3 +358,17 @@ describe('Native restoration potion editor', () => {
       { kind: 'restore', conditions: [] })).toThrow();
   });
 });
+
+describe('Native spell-slot recovery definition editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects only the native fixed bound and rejects arbitrary edits', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_recover', 'Recovery', 'slot-recovery', undefined, 1, undefined, 2) };
+    expect(toTidyDefinition(record)).toMatchObject({ subtype: 'consumable', details: {
+      consumableType: 'potion', 'Círculo máximo recuperado': 2,
+    }, activities: [{ id: 'recover-slot', type: 'utility' }] });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'Updated' } }).ok).toBe(true);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { 'Círculo máximo recuperado': 9 } } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [] } }).ok).toBe(false);
+    expect(() => newHomebrewDefinition('homebrew_recover', 'Recovery', 'slot-recovery', undefined, 1, undefined, 4)).toThrow();
+  });
+});

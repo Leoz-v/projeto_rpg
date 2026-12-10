@@ -239,6 +239,23 @@ export function homebrewAdvancement(item: Item): HomebrewAdvancementEffect[] | u
   return parsed.success ? parsed.data : undefined;
 }
 
+/** Recupera um espaço gasto de até 3º círculo, como Pearl of Power, em um consumível. */
+export const HomebrewSlotRecoverySchema = z.strictObject({
+  kind: z.literal('recover_slot'), maxLevel: z.int().min(1).max(3),
+});
+export function homebrewSlotRecovery(item: Item): z.infer<typeof HomebrewSlotRecoverySchema> | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.duration !== undefined || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const parsed = HomebrewSlotRecoverySchema.safeParse(use.parts[0]);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Restauração imediata de um alvo, sem efeitos adicionais, conforme os usos SRD. */
 export function homebrewRestoration(item: Item): HomebrewRestoration | undefined {
   if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
@@ -416,8 +433,8 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
       item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
       item.perPurchase !== undefined) return false;
   if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, usos ofensivos e avanços fixos validados' });
+  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined || homebrewSlotRecovery(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
