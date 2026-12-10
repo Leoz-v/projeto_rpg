@@ -3380,3 +3380,51 @@ describe('HostSession: NPC published fixed magical equipment', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('HostSession: NPC published homebrew restoration', () => {
+  it('uses a bounded restoration on self, preserving unrelated conditions and rejecting stale or unauthorized use', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 },
+      size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_npc_restore', name: 'Restore', kind: 'magic_item',
+      category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
+      use: { targets: 'one', parts: [{ kind: 'restore', conditions: ['poisoned'], exhaustion: true }] } });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 2 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const use = { kind: 'use.restore' as const, instanceId };
+    const quantity = () => token().npcInventory?.inventory.items.find(e => e.instanceId === instanceId)?.quantity;
+    for (const condition of ['poisoned', 'prone'] as const) expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 2 } }))).toBe(true);
+    const revision = token().npcInventory?.revision ?? 0;
+    expect(rejection(run(use, BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(run(use, ANA.playerId, revision - 1))).toBe(false);
+    expect(applied(run({ kind: 'use.heal', instanceId }, ANA.playerId))).toBe(false);
+    expect(quantity()).toBe(2);
+    const hp = token().hp;
+    expect(applied(run(use, ANA.playerId))).toBe(true);
+    expect(quantity()).toBe(1);
+    expect(token().conditions.active.map(c => c.condition)).toEqual(['prone']);
+    expect(token().conditions.exhaustion).toBe(0);
+    expect(token().hp).toEqual(hp);
+    expect(applied(run(use, ANA.playerId, revision))).toBe(false);
+    expect(quantity()).toBe(1);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

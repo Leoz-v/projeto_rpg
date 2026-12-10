@@ -47,3 +47,12 @@ describe('NPC item sheet activity metadata', () => {
     expect(npcItemSheetData('npc', { ...copy, spellId: 'light' }, 'Scroll', scroll).activities).toEqual([]);
   });
 });
+
+it('projects restoration only for an exact live catalog capability', () => {
+  const potion: ItemSummary = { id: 'homebrew_restore', name: 'Restore', kind: 'magic_item', attunement: false,
+    variants: [], bases: [], npcCapabilities: [{ restoration: true }] };
+  const ref: InventoryEntry = { instanceId: 'restore', itemId: potion.id, quantity: 2, equipped: false, attuned: false };
+  expect(npcItemSheetData('npc', ref, potion.name, potion)).toMatchObject({ subtype: 'consumable', activities: [{ id: 'restore', type: 'utility' }] });
+  expect(npcItemSheetData('npc', { ...ref, itemId: 'other' }, potion.name, potion).activities).toEqual([]);
+  expect(npcItemSheetData('npc', { ...ref, variantId: 'invalid' }, potion.name, potion).activities).toEqual([]);
+});

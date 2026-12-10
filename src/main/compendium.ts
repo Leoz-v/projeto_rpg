@@ -1,6 +1,6 @@
 import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
 import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView } from '../shared/ipc';
-import type { Token } from '../shared/protocol';
+import { homebrewRestoration, type Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
 
 /**
@@ -38,6 +38,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const variants = item.kind === 'magic_item' && item.variants.length > 0 ? item.variants.map(v => v.id) : [undefined];
       const npcCapabilities = variants.flatMap(variantId => {
         const healing = npcHealingUse(item, variantId) !== undefined;
+        const restoration = item.id.startsWith('homebrew_') ? homebrewRestoration(item) : undefined;
         const defense = npcAccessoryDefenses(item, variantId).length > 0;
         const variantRef = variantId === undefined ? {} : { variantId };
         const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
@@ -49,8 +50,8 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
           const choices = npcItemSpellChoices(item, spell.id, spell.level);
           return choices.length ? [{ spellId: spell.id, name: spell.name, choices }] : [];
         }) } : undefined;
-        const basic = { ...variantRef, healing, defense, ...(saveBonus ? { saveBonus } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
-        if (healing || defense || saveBonus || charged || casting?.spells.length) capabilities.push(basic);
+        const basic = { ...variantRef, healing, defense, ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
+        if (healing || restoration || defense || saveBonus || charged || casting?.spells.length) capabilities.push(basic);
         const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
         for (const baseItemId of bases) {
           const baseRef = baseItemId === undefined ? {} : { baseItemId };

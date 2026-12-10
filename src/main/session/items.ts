@@ -8,7 +8,7 @@ import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
 import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
-import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
+import { applyBuff, applyConditionPart, applyHealing, applyRestoration, ConditionLedger, imposeConditions } from './spell-effects';
 import { proposalOp } from './proposals';
 import { changeSpellSlot } from './spell-slots';
 import { worthProposing } from './monster-damage';
@@ -194,7 +194,7 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
     case 'heal':
       return applyHealing(ctx, playerId, { ...common, healing: part.dice, temporary: part.temporary === true, endConditions: [] });
     case 'restore':
-      return restore(ctx, using, part, spellOf);
+      return applyRestoration(ctx, playerId, { ...common, spellOf, conditions: part.conditions, exhaustion: part.exhaustion });
     case 'condition':
       return applyConditionPart(ctx, playerId, { ...common, conditions: part.conditions, timing: {} });
     case 'buff': {
@@ -229,29 +229,6 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
   }
 }
 
-/** Condições que terminam e a Exaustão que sai (Potion of Vitality). */
-function restore(ctx: SessionContext, using: Using, part: Extract<ItemUsePart, { kind: 'restore' }>, spellOf: SpellOf): PatchOp[] {
-  const ledger = new ConditionLedger(ctx);
-  const ops: PatchOp[] = [];
-  const results = using.targets.map((target) => {
-    const lifted = liftConditions(ctx, using.playerId, ledger, target, part.conditions, using.name);
-    ops.push(...lifted.ops);
-    const notes = [...lifted.notes];
-    const holder = part.exhaustion ? ledger.holder(target) : undefined;
-    if (holder && holder.state.exhaustion > 0) {
-      const from = holder.state.exhaustion;
-      const state = { ...holder.state, exhaustion: 0 };
-      ledger.set(holder.path, state);
-      ops.push(
-        { op: 'replace', path: holder.path, value: state },
-        ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(using.playerId), target: holder.logTarget, targetName: holder.name, change: { kind: 'exhaustion', from, to: 0 }, notes: [using.name.slice(0, 200)] }),
-      );
-      notes.push('Sem Exaustão');
-    }
-    return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) };
-  });
-  return [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(using.playerId), spellOf, casterName: using.character.name, label: using.name.slice(0, 100), results }), ...ops];
-}
 
 /** Dano sem salvaguarda (Potion of Poison), com as defesas de cada alvo, como proposta. */
 function directDamage(ctx: SessionContext, using: Using, part: Extract<ItemUsePart, { kind: 'damage' }>, spellOf: SpellOf): PatchOp[] {

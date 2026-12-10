@@ -293,3 +293,5 @@ pnpm build
 - Consumíveis homebrew de invocação fixa usam uma besta SRD de ND 0–1/4, uma ativa por fonte e invocador; o painel de atividades Tidy usa o formulário de posicionamento nativo (nota 0206). Duração acompanhada pelo mestre.
 
 - Equipamentos mágicos homebrew de bônus fixo compartilham o mesmo validador entre publicação e derivação NPC; treinamento e seleção de armadura continuam explícitos e a munição de ataques NPC segue o consumo nativo (nota 0207).
+
+- NPCs independentes podem usar em si a poção homebrew de restauração por `npc.inventory/use.restore`, com revisão, propriedade e capacidade de agir; mesma resolução de condições de personagens (nota 0208).

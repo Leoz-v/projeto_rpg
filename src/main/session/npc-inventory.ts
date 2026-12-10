@@ -1,10 +1,10 @@
 import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
-import { toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
+import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
 import { castNpcItemSpell } from './casting';
 import { changeNpcCharges } from './npc-charge-state';
-import { applyHealing } from './spell-effects';
+import { applyHealing, applyRestoration } from './spell-effects';
 import { healingBlocked } from './monster-damage';
 import { mutateInventoryContainers } from './containers';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
@@ -154,6 +154,22 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const left = entry.quantity - 1;
     if (left === 0) inventory.items.splice(index, 1); else entry.quantity = left;
     return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: [`Item consumido; restante: ${left}`] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
+  }
+  if (action.kind === 'use.restore') {
+    if (token.dead || !token.hp || token.hp.damage >= token.hp.max || ctx.conditionsOf(token).conditions.has('incapacitated')) throw violation('NPC sem condições de usar item');
+    const index = inventory.items.findIndex(entry => entry.instanceId === action.instanceId);
+    const entry = inventory.items[index];
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    const part = item?.id.startsWith('homebrew_') ? homebrewRestoration(item) : undefined;
+    if (!entry || !item || !part || ctx.deps.itemProblems(entry).length) throw violation('Este item não tem restauração homebrew suportada para NPC');
+    const name = usedItemName(item, entry.variantId).slice(0, 100);
+    const base = ctx.entryBase(playerId);
+    const left = entry.quantity - 1;
+    if (left === 0) inventory.items.splice(index, 1); else entry.quantity = left;
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name,
+      actionName: name, target: { tokenId: token.id, name: token.name }, notes: [`Item consumido; restante: ${left}`] }),
+      ...applyRestoration(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 },
+        conditions: part.conditions, exhaustion: part.exhaustion, targets: [token] })];
   }
   if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
   if (action.kind === 'scroll.approve') {
