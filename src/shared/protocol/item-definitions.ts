@@ -95,6 +95,40 @@ export const HomebrewAdvancementSchema = z.array(HomebrewAdvancementEffectSchema
     effects.filter(e => e.type === 'grant_proficiency').length <= 2;
 }, { message: 'Avanços repetidos ou acima do limite' });
 
+// Armadura mundana: fórmula e requisitos fechados; o motor calcula a CA.
+export const HomebrewArmorSchema = z.discriminatedUnion('category', [
+  z.strictObject({ category: z.literal('light'), baseAc: z.int().min(11).max(14), stealthDisadvantage: z.boolean() }),
+  z.strictObject({ category: z.literal('medium'), baseAc: z.int().min(12).max(16), maxDex: z.int().min(0).max(3), stealthDisadvantage: z.boolean() }),
+  z.strictObject({ category: z.literal('heavy'), baseAc: z.int().min(14).max(18), strengthReq: z.int().min(1).max(20), stealthDisadvantage: z.boolean() }),
+  z.strictObject({ category: z.literal('shield'), baseAc: z.int().min(1).max(3) }),
+]);
+export type HomebrewArmor = z.infer<typeof HomebrewArmorSchema>;
+
+export function homebrewArmor(item: Item): HomebrewArmor | undefined {
+  if (item.kind !== 'armor' || item.activation !== 'equipped' || item.perPurchase !== undefined) return undefined;
+  const main = item.effects[0];
+  if (item.category === 'shield') {
+    if (item.strength !== undefined || item.effects.length !== 1) return undefined;
+    const effect = z.strictObject({ type: z.literal('flat_bonus'), target: z.literal('ac'), value: z.int().min(1).max(3) }).safeParse(main);
+    return effect.success ? { category: 'shield', baseAc: effect.data.value } : undefined;
+  }
+  if (item.effects.length < 1 || item.effects.length > 2) return undefined;
+  const ac = z.strictObject({ type: z.literal('set_base_ac'), base: z.int(), abilities: z.array(AbilitySchema), dexCap: z.int().optional() }).safeParse(main);
+  if (!ac.success) return undefined;
+  const { base, abilities, dexCap } = ac.data;
+  const stealth = item.effects[1];
+  if (stealth !== undefined && !z.strictObject({ type: z.literal('disadvantage'), target: z.literal('skill.stealth') }).safeParse(stealth).success) return undefined;
+  if (item.category === 'heavy' ? abilities.length !== 0 || dexCap !== undefined
+    : abilities.length !== 1 || abilities[0] !== 'dex') return undefined;
+  if (item.category !== 'heavy' && item.strength !== undefined) return undefined;
+  if (item.category === 'light' && dexCap !== undefined) return undefined;
+  const parsed = HomebrewArmorSchema.safeParse({ category: item.category, baseAc: base, stealthDisadvantage: stealth !== undefined,
+    ...(item.category === 'medium' ? { maxDex: dexCap } : {}),
+    ...(item.category === 'heavy' ? { strengthReq: item.strength } : {}),
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Revisão descritiva de uma definição em uso. Nenhuma regra ou identidade muda. */
 export const PublishedItemMetadataPatchSchema = z.strictObject({
   name: z.string().trim().min(1).max(200).optional(),
@@ -102,6 +136,7 @@ export const PublishedItemMetadataPatchSchema = z.strictObject({
 }).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
 
 export const ItemDefinitionPatchSchema = z.strictObject({
+  armor: HomebrewArmorSchema.optional(),
   advancement: HomebrewAdvancementSchema.optional(),
   timedBuff: HomebrewTimedBuffSchema.optional(),
   passiveEffects: HomebrewPassiveEffectsSchema.optional(),
@@ -120,7 +155,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -236,6 +271,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
   if (JSON.stringify(item).length > 4000 || item.name.length > 200 || item.id.length > 100 ||
       (item.weight ?? 0) > 10000 || (item.cost?.amount ?? 0) > 1000000 ||
       (item.perPurchase ?? 0) > 10000) return false;
+  if (item.kind === 'armor') return homebrewArmor(item) !== undefined;
   if (item.kind === 'weapon') return item.effects.length === 0 && item.activation !== 'attuned' && simpleDamage.test(item.damage.dice) &&
     (item.versatileDice === undefined || simpleDamage.test(item.versatileDice)) &&
     item.ammunition === undefined && (item.range?.long ?? 0) <= 10000;

@@ -463,3 +463,31 @@ describe('Published fixed advancement manuals', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published mundane homebrew armor', () => {
+  it('uses the native medium armor formula and stealth rules only while equipped', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_medium_armor', name: 'Medium armor', kind: 'armor', category: 'medium', activation: 'equipped',
+      effects: [{ type: 'set_base_ac', base: 14, abilities: ['dex'], dexCap: 2 }] });
+    const t = table([3], { itemId: homebrew.id }, { homebrew, homebrewPatch: { armor: { category: 'medium', baseAc: 15, maxDex: 0, stealthDisadvantage: true } } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    const baseline = sheet()?.ac.total ?? 0;
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: true } }))).toBe(true);
+    expect(sheet()?.ac.total).toBeGreaterThan(baseline);
+    expect(sheet()?.skills.stealth.roll.mode).toBe('disadvantage');
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: false } }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(baseline);
+    expect(t.valid()).toBe(true);
+  });
+  it('applies a native shield bonus to a trained wearer', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_shield', name: 'Shield', kind: 'armor', category: 'shield', activation: 'equipped',
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] });
+    const t = table([3], { itemId: homebrew.id }, { homebrew, homebrewPatch: { armor: { category: 'shield', baseAc: 3 } } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    const baseline = sheet()?.ac.total ?? 0;
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: true } }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(baseline + 3);
+    expect(t.valid()).toBe(true);
+  });
+});

@@ -1,4 +1,4 @@
-import { homebrewAdvancement, homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, PublishedItemMetadataPatchSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { homebrewArmor, homebrewAdvancement, homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, PublishedItemMetadataPatchSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
 import { type SessionContext, violation } from './context';
 
@@ -30,12 +30,21 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       mastery: d.mastery ?? item.mastery,
     };
   }
-  if (patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined) {
-    const automationCount = [patch.healing, patch.armorClassBonus, patch.chargedCasting, patch.combat, patch.passiveEffects, patch.timedBuff, patch.advancement].filter(value => value !== undefined).length;
+  if (patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined) {
+    const automationCount = [patch.healing, patch.armorClassBonus, patch.chargedCasting, patch.combat, patch.passiveEffects, patch.timedBuff, patch.advancement, patch.armor].filter(value => value !== undefined).length;
     if (patch.details !== undefined || automationCount !== 1) {
       throw violation('Combinação de automações não suportada');
     }
-    if (patch.healing !== undefined) {
+    if (patch.armor !== undefined) {
+      const previous = homebrewArmor(item);
+      const armor = patch.armor;
+      if (!previous || previous.category !== armor.category) throw violation('A categoria da armadura é imutável');
+      const effects = armor.category === 'shield' ? [{ type: 'flat_bonus', target: 'ac', value: armor.baseAc }]
+        : [{ type: 'set_base_ac', base: armor.baseAc, abilities: armor.category === 'heavy' ? [] : ['dex'],
+          ...(armor.category === 'medium' ? { dexCap: armor.maxDex } : {}) },
+          ...(armor.stealthDisadvantage ? [{ type: 'disadvantage', target: 'skill.stealth' }] : [])];
+      candidate = { ...item, ...metadata, effects, ...(armor.category === 'heavy' ? { strength: armor.strengthReq } : {}) };
+    } else if (patch.healing !== undefined) {
       if (homebrewHealing(item) === undefined) throw violation('A definição não possui uma cura simples editável');
       candidate = { ...item, ...metadata, use: { targets: 'one', parts: [{
         kind: 'heal', dice: patch.healing.dice, ...(patch.healing.temporary ? { temporary: true } : {}),
