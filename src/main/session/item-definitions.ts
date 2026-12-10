@@ -1,4 +1,4 @@
-import { homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { homebrewAdvancement, homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
 import { type SessionContext, violation } from './context';
 
@@ -30,8 +30,8 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       mastery: d.mastery ?? item.mastery,
     };
   }
-  if (patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined) {
-    const automationCount = [patch.healing, patch.armorClassBonus, patch.chargedCasting, patch.combat, patch.passiveEffects, patch.timedBuff].filter(value => value !== undefined).length;
+  if (patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined) {
+    const automationCount = [patch.healing, patch.armorClassBonus, patch.chargedCasting, patch.combat, patch.passiveEffects, patch.timedBuff, patch.advancement].filter(value => value !== undefined).length;
     if (patch.details !== undefined || automationCount !== 1) {
       throw violation('Combinação de automações não suportada');
     }
@@ -61,6 +61,9 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       candidate = { ...item, ...metadata, use: { targets: 'one', duration: patch.timedBuff.duration,
         parts: [...(healing ? [{ kind: 'heal', dice: healing.dice, ...(healing.temporary ? { temporary: true } : {}) }] : []),
           { kind: 'buff', effects: patch.timedBuff.effects }] } };
+    } else if (patch.advancement !== undefined) {
+      if (homebrewAdvancement(item) === undefined) throw violation('A definição não possui avanços fixos editáveis');
+      candidate = { ...item, ...metadata, use: { targets: 'one', parts: [{ kind: 'permanent', effects: patch.advancement }] } };
     }
     const executable = PublishedItemDefinitionSchema.safeParse(candidate);
     if (!executable.success) throw violation(executable.error.issues[0]?.message ?? 'Automação inválida');

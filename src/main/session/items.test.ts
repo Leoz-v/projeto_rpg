@@ -435,3 +435,31 @@ describe('Published composite homebrew activities', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published fixed advancement manuals', () => {
+  it('requires GM approval, consumes once, caps ability and grants native proficiency', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_training_manual', name: 'Training manual', kind: 'magic_item',
+      category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true, use: { parts: [
+        { kind: 'permanent', effects: [{ type: 'ability_increase', ability: 'str', value: 1, max: 20 }] },
+      ] } });
+    const t = table([3], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { advancement: [
+      { type: 'ability_increase', ability: 'str', value: 2, max: 20 },
+      { type: 'grant_proficiency', category: 'skill', id: 'arcana' },
+    ] } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    expect(sheet()?.abilities.str.total).toBe(18);
+    expect(sheet()?.skills.arcana.proficiency).toBe('none');
+    expect(rejection(t.use())).toBe('not_allowed');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(rejection(t.use({ self: false, targetTokenIds: [t.target] }, GM.playerId))).toBe('rule_violation');
+    expect(applied(t.use({}, GM.playerId))).toBe(true);
+    expect(sheet()?.abilities.str.total).toBe(20);
+    expect(sheet()?.skills.arcana.proficiency).toBe('proficient');
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(applied(t.use({}, GM.playerId))).toBe(true);
+    expect(sheet()?.abilities.str.total).toBe(20);
+    expect(sheet()?.skills.arcana.proficiency).toBe('proficient');
+    expect(t.character().inventory.items).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+});

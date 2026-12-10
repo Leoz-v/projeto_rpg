@@ -192,3 +192,26 @@ describe('Composite homebrew activities', () => {
     expect(save([...parts, { formula: '1d4', types: ['force'] }])).toMatchObject({ ok: false });
   });
 });
+
+describe('Tidy fixed advancement manual', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_manual', 'Manual', 'advancement') };
+  const rows = [{ id: 'ability', level: 0, title: 'Aumentos fixos', type: 'AbilityScoreImprovement',
+    configuration: { kind: 'AbilityScoreImprovement' as const, points: 0, cap: 2, max: 20, fixed: { dex: 2 } } },
+    { id: 'skill', level: 0, title: 'Proficiências fixas', type: 'Trait',
+      configuration: { kind: 'Trait' as const, mode: 'default', grants: ['arcana', 'history'], choices: [] } }];
+  const save = (advancements: NonNullable<ReturnType<typeof toTidyDefinition>['advancements']>) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { advancements } });
+  it('projects and translates fixed advancements', () => {
+    expect(toTidyDefinition(record).advancements).toMatchObject([{ type: 'AbilityScoreImprovement', configuration: { fixed: { str: 1 } } }, { type: 'Trait', configuration: { grants: ['arcana'] } }]);
+    expect(save(rows)).toMatchObject({ ok: true, intent: { data: { patch: { advancement: [
+      { type: 'ability_increase', ability: 'dex', value: 2, max: 20 },
+      { type: 'grant_proficiency', category: 'skill', id: 'arcana' },
+      { type: 'grant_proficiency', category: 'skill', id: 'history' },
+    ] } } } });
+  });
+  it('rejects unsupported advancement rows and changes', () => {
+    expect(save(rows.map(row => ({ ...row, level: 1 })))).toMatchObject({ ok: false });
+    expect(save(rows.map(row => row.configuration.kind === 'AbilityScoreImprovement' ? { ...row, configuration: { ...row.configuration, max: 30 } } : row))).toMatchObject({ ok: false });
+    expect(save(rows.map(row => row.configuration.kind === 'Trait' ? { ...row, configuration: { ...row.configuration, grants: ['invalid_skill'] } } : row))).toMatchObject({ ok: false });
+  });
+});

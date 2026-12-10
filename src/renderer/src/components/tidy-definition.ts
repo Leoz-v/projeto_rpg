@@ -1,10 +1,11 @@
 import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
 import { z } from 'zod';
+import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
   if (kind === 'damage' || kind === 'save' || kind === 'attack') {
@@ -12,6 +13,11 @@ export function newHomebrewDefinition(id: string, name: string, kind: HomebrewIt
     const part = kind === 'damage' ? { kind, damage } : kind === 'save' ? { kind, damage, ability: 'dex', dc: 13, onSuccess: 'half' } : { kind, damage, range: 'ranged', bonus: 5 };
     return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'gear', activation: 'carried', consumable: true, use: { targets: 'one', parts: [part] } });
   }
+  if (kind === 'advancement') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), kind: 'magic_item', category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true,
+    use: { targets: 'one', parts: [{ kind: 'permanent', effects: [{ type: 'ability_increase', ability: 'str', value: 1, max: 20 },
+      { type: 'grant_proficiency', category: 'skill', id: 'arcana' }] }] },
+  });
   if (kind === 'buff' || kind === 'composite') return DraftItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'potion', rarity: 'common', activation: 'carried', consumable: true,
     use: { targets: 'one', duration: 'Até o início do próximo turno', parts: [
@@ -47,6 +53,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const passive = homebrewPassiveEffects(item);
+  const advancement = homebrewAdvancement(item);
   const buff = homebrewTimedBuff(item);
   const casting = homebrewChargedCasting(item);
   const combat = homebrewCombat(item);
@@ -78,6 +85,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     } }] } : {}),
     ...(combat ? { activities: [combatActivity(combat)] } : {}),
     ...(buff ? { activities: [buffActivity(buff)] } : {}),
+    ...(advancement ? { advancements: projectAdvancement(advancement) } : {}),
     effects: buff ? projectPassiveEffects(buff.effects) : armorBonus === undefined
       ? passive === undefined ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) })) : projectPassiveEffects(passive)
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
@@ -172,8 +180,14 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   if (request.itemId !== record.id || request.expectedRevision !== record.revision) {
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
-  const { activities, effects, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff } = {};
+  const { activities, effects, advancements, ...fields } = request.patch;
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[] } = {};
+  if (advancements !== undefined) {
+    if (activities !== undefined || effects !== undefined || homebrewAdvancement(record.definition) === undefined) return { ok: false, message: 'Avanços fixos não suportados neste item.' };
+    const native = parseAdvancement(advancements);
+    if (!native) return { ok: false, message: 'Use aumentos fixos de até 2 pontos no total (máximo 20) e até duas perícias fixas.' };
+    automation = { advancement: native };
+  }
   const combat = homebrewCombat(record.definition);
   const buff = homebrewTimedBuff(record.definition);
   if (buff && (activities !== undefined || effects !== undefined)) {
