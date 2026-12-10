@@ -272,6 +272,7 @@ export interface CharacterSheetView {
   details: Record<string, string>;
   inventoryDetails?: Record<string, InventoryItemDetail>;
   spellDetails?: Record<string, SpellPresentation>;
+  spellClassChoices?: Record<string, import('./spell-class-sources').SpellClassOption[]>;
   progressionSources?: ProgressionSource[];
 }
 

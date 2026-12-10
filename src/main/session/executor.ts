@@ -19,6 +19,7 @@ import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
 import { mutateBankedInspiration } from './banked-inspiration';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
+import { assignSpellClassSource } from './spell-class-sources';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
 import { removeTokenEffect } from './spell-effects';
 import { endTokenConcentration } from './monster-concentration';
@@ -246,6 +247,8 @@ export class HostSession extends SessionContext {
         return createCharacter(this, playerId, role, intent.data);
       case 'character.update':
         return updateCharacter(this, playerId, role, intent.data);
+      case 'spell.class_source':
+        return assignSpellClassSource(this, playerId, role, intent.data);
       case 'spell.prepare_wizard':
         return prepareWizardSpells(this, playerId, role, intent.data);
       case 'character.biography':

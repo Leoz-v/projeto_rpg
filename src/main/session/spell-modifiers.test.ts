@@ -191,3 +191,26 @@ describe("HostSession: Hunter's Mark (note 0142)", () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('HostSession: class spell source preferences',()=>{
+  it('validates owner, class eligibility and stale requests; logs the class used',()=>{
+    const t=table();
+    const {session,elara}=t;
+    const set=(who:string,classId:string|null,expectedClassId:string|null,spellId='fire_bolt')=>session.handle(who,{kind:'spell.class_source',data:{characterId:elara,spellId,classId,expectedClassId}});
+    const stranger={playerId:randomUUID(),displayName:'Outro'};
+    session.connect(stranger);
+    expect(applied(set(stranger.playerId,'wizard',null))).toBe(false);
+    expect(applied(set(ANA.playerId,'cleric',null))).toBe(false);
+    expect(applied(set(ANA.playerId,'wizard',null,'shield'))).toBe(false);
+    expect(applied(set(ANA.playerId,'wizard',null))).toBe(true);
+    expect(t.character(elara).spellClassSources).toEqual({fire_bolt:'wizard'});
+    expect(applied(set(ANA.playerId,null,null))).toBe(false);
+    expect(applied(session.handle(ANA.playerId,{kind:'spell.cast',data:{characterId:elara,spellId:'fire_bolt',using:'free',classId:'cleric'}}))).toBe(false);
+    expect(applied(session.handle(ANA.playerId,{kind:'spell.cast',data:{characterId:elara,spellId:'fire_bolt',using:'free',classId:'wizard',ability:'wis'}}))).toBe(false);
+    expect(applied(session.handle(ANA.playerId,{kind:'spell.cast',data:{characterId:elara,spellId:'fire_bolt',using:'free'}}))).toBe(true);
+    expect(t.last('spell_cast')).toMatchObject({spellId:'fire_bolt',classId:'wizard',effect:{ability:'int'}});
+    expect(applied(set(ANA.playerId,null,'wizard'))).toBe(true);
+    expect(t.character(elara).spellClassSources).toEqual({});
+    expect(t.valid()).toBe(true);
+  });
+});

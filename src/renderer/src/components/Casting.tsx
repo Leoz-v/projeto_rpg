@@ -1,3 +1,4 @@
+import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, type ReactNode, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
@@ -57,6 +58,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
   const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
   const [wayKey, setWayKey] = useState('');
   const [ability, setAbility] = useState<Ability | ''>('');
+  const [classId,setClassId] = useState('');
   const [metamagic, setMetamagic] = useState<MetamagicOption[]>([]);
   const [transmuteTo, setTransmuteTo] = useState<DamageType | ''>('');
   const [overchannel, setOverchannel] = useState(false);
@@ -77,6 +79,9 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
   const casters = (castable.find((c) => c.spellId === spellId)?.casters ?? []).filter(c => way?.using === 'ritual' || !c.ritualOnly);
   const caster = casters.find((c) => c.ability === ability);
+  const mode = way === undefined ? undefined : typeof way.using === 'object' ? 'slots' : way.using;
+  const classOptions = spellClassOptions(sheet.spellcasting,spellId).filter(option=>mode!==undefined && option.modes.includes(mode));
+  const chosenClass = mode === undefined ? undefined : classSourceForCast(sheet.spellcasting,spellId,mode,classId || character.spellClassSources?.[spellId]);
   // Overchannel (nota 0110): com espaço de 1º até o máximo; do segundo uso, o dano em quem conjura.
   const slotLevel = way && typeof way.using === 'object' ? (way.using.slot === 'pact' ? sheet.spellcasting.pactSlots?.level : way.using.slot.level) : undefined;
   const overchannelFits = sheet.overchannel !== undefined && slotLevel !== undefined && slotLevel <= sheet.overchannel.maxSlotLevel;
@@ -87,7 +92,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
     setBusy(true);
     const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
     const over = overchannel && overchannelFits ? { overchannel: true as const } : {};
-    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}), ...meta, ...over } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(chosenClass ? { classId:chosenClass.classId } : caster ? { ability: caster.ability } : {}), ...meta, ...over } }).then((refused) => {
       setBusy(false);
       setError(refused);
       if (!refused) {
@@ -106,6 +111,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
           setSpellId(e.target.value);
           setWayKey('');
           setAbility('');
+          setClassId('');
           setMetamagic([]);
           setTransmuteTo('');
           setOverchannel(false);
@@ -131,7 +137,10 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
                 </option>
               ))}
             </select>
-            {casters.length > 1 && (
+            {classOptions.length > 1 && <select aria-label="Classe de conjuração" value={chosenClass?.classId ?? ''} onChange={e=>{setClassId(e.target.value);}}>
+              {classOptions.map(option=><option key={option.classId} value={option.classId}>{names[option.classId] ?? option.classId} — {ABILITY_LABEL[option.ability].long}</option>)}
+            </select>}
+            {!chosenClass && casters.length > 1 && (
               <select aria-label="Atributo de conjuração" value={caster?.ability ?? ''} onChange={(e) => { setAbility(casters.find((c) => c.ability === e.target.value)?.ability ?? ''); }}>
                 {casters.map((c, i) => (
                   <option key={c.ability} value={i === 0 ? '' : c.ability}>

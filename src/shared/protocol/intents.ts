@@ -434,6 +434,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       characterId: UuidSchema,
       spellId: IdSchema,
       using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual')]),
+      classId: IdSchema.optional(),
       /** Atributo de conjuração, se a magia vem de mais de uma fonte (sem isso, o de maior CD). */
       ability: AbilitySchema.optional(),
       /** Metamagic (nota 0109): as opções, sem repetir, e o tipo novo do Transmuted Spell. */
@@ -548,6 +549,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
   z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
   z.strictObject({ kind: z.literal('encounter.coins'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
+  z.strictObject({ kind: z.literal('spell.class_source'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema, classId: IdSchema.nullable(), expectedClassId: IdSchema.nullable() }) }),
   z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),
   z.strictObject({ kind: z.literal('preferences.sheet.save'), data: z.strictObject({ expectedRevision: z.int().nonnegative(), settings: SyncedSheetPreferencesSchema }) }),
   z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),

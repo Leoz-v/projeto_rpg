@@ -639,6 +639,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     tokenId: UuidSchema.optional(),
     /** A magia do compêndio (nota 0138): o Counterspell confere os componentes. */
     spellId: IdSchema.optional(),
+    /** Classe escolhida nesta conjuração; preservada no registro. */
+    classId: IdSchema.optional(),
     /** Nome de quem conjurou. */
     characterName: NameSchema,
     spellName: NameSchema,
@@ -1556,6 +1558,8 @@ export const SessionCharacterSchema = z.strictObject({
   /** Espaços de magia gastos; os descansos devolvem (nota 0051). */
   spellSlotsSpent: SpellSlotsSpentSchema,
   wizardPreparation: WizardPreparationSchema.optional(),
+  /** Preferred class for already-known, independently acquired spells. */
+  spellClassSources: z.record(IdSchema, IdSchema).optional(),
   /** Usos gastos dos recursos da ficha; os descansos devolvem (nota 0052). */
   resourcesSpent: ResourcesSpentSchema,
   /** Dado de inspiração guardado (Bardic Inspiration, nota 0079): um de cada vez. */

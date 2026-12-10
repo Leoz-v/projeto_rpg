@@ -208,6 +208,17 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips optional preferred spell classes in character build data', () => {
+    const s = state();
+    const hero = s.characters[HERO];
+    if (!hero) throw new Error('missing fixture');
+    s.characters[HERO] = {...hero,spellClassSources:{fire_bolt:'wizard'}};
+    const db = CampaignDb.create(':memory:',s.campaign,0);
+    db.save(s);
+    expect(db.load().characters[HERO]?.spellClassSources).toEqual({fire_bolt:'wizard'});
+    db.close();
+  });
+
   it('round-trips campaign banked inspiration without changing the resource pool', () => {
     const s = state({bankedInspiration:{enabled:true,gmOnly:false,sources:{[HERO]:'rage'}}});
     const db = CampaignDb.create(':memory:',s.campaign,0);

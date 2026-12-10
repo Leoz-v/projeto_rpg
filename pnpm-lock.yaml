@@ -1875,7 +1875,7 @@ packages:
     engines: {node: '>=6.0.0'}
 
   tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/483c9d4d4321dd3dade16f7a9c7222c8a0ee0260:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/483c9d4d4321dd3dade16f7a9c7222c8a0ee0260}
+    resolution: {gitHosted: true, integrity: sha512-+kxEYCSShEDnyI9IXmR1X6TiEIdBvKt8RsUUSiMn+mrov8XpZoAzlhisfAGdB31hVXmiY73+wDuojHnqQuwi9g==, tarball: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/483c9d4d4321dd3dade16f7a9c7222c8a0ee0260}
     version: 0.2.0
     peerDependencies:
       react: ^19.2.0
