@@ -324,6 +324,7 @@ describe('Published composed passive homebrew effects', () => {
     const t = table([3], { itemId: homebrew.id }, { homebrew, homebrewPatch: { passiveEffects: [
       { type: 'resistance', damageType: 'fire' },
       { type: 'immunity', condition: 'frightened' },
+      { type: 'immunity', damageType: 'cold' },
       { type: 'flat_bonus', target: 'ac', value: 2, when: { wearingArmor: false } },
     ] } });
     const sheet = () => t.session.deps.characterSheet(t.character());
@@ -334,6 +335,7 @@ describe('Published composed passive homebrew effects', () => {
     expect(sheet()?.ac.total).toBe(baseline + 2);
     expect(sheet()?.defenses.resistances.map(r => r.damageType)).toContain('fire');
     expect(sheet()?.defenses.conditionImmunities.map(r => r.condition)).toContain('frightened');
+    expect(sheet()?.defenses.damageImmunities.map(r => r.damageType)).toContain('cold');
     expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: 'chain_mail' } }))).toBe(true);
     const armor = t.character().inventory.items.find(entry => entry.itemId === 'chain_mail')?.instanceId ?? '';
     expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId: armor, equipped: true } }))).toBe(true);
@@ -342,6 +344,7 @@ describe('Published composed passive homebrew effects', () => {
     expect(sheet()?.ac.total).toBe(armored);
     expect(sheet()?.defenses.resistances.map(r => r.damageType)).not.toContain('fire');
     expect(sheet()?.defenses.conditionImmunities.map(r => r.condition)).not.toContain('frightened');
+    expect(sheet()?.defenses.damageImmunities.map(r => r.damageType)).not.toContain('cold');
     expect(t.valid()).toBe(true);
   });
 });
