@@ -35,3 +35,16 @@ describe('Published homebrew passive effect boundary', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects, attunement: { spellcaster: true } }).success).toBe(false);
   });
 });
+
+describe('Published temporary effect boundary', () => {
+  const potion = { id: 'homebrew_buff_test', name: 'Potion', kind: 'magic_item', category: 'potion', rarity: 'common', activation: 'carried', consumable: true };
+  const buff = { kind: 'buff', effects: [{ type: 'resistance', damageType: 'fire' }] };
+  const use = { targets: 'one', duration: 'Até o início do próximo turno', parts: [buff] };
+  it('requires a bounded duration and one native buff part', () => {
+    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use }).success).toBe(true);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, duration: '1 hour' } }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, targets: 'many' } }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, parts: [buff, buff] } }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, parts: [{ ...buff, options: [{ label: 'extra', effects: buff.effects }] }] } }).success).toBe(false);
+  });
+});

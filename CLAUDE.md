@@ -265,3 +265,5 @@ pnpm build
 - Usos ofensivos homebrew reutilizam as partes nativas de dano, ataque e salvaguarda e o fluxo de propostas do mestre (nota 0192).
 
 - Efeitos passivos homebrew compostos usam predicados rasos de equipamento e defesas nativas (nota 0193).
+
+- Poções homebrew com efeito temporário vinculam uma atividade ao grupo nativo de efeitos e exigem expiração por turno (nota 0194).

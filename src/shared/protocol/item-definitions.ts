@@ -72,7 +72,16 @@ const passiveKey = (effect: HomebrewPassiveEffect): string =>
 export const HomebrewPassiveEffectsSchema = z.array(HomebrewPassiveEffectSchema).min(1).max(6)
   .refine(effects => new Set(effects.map(passiveKey)).size === effects.length, { message: 'Efeitos repetidos ou conflitantes' });
 
+// Duração de combate: a descrição corresponde a um instante de expiração nativo.
+export const HomebrewBuffDurationSchema = z.enum(['Até o início do próximo turno', 'Até o fim do próximo turno']);
+export const HomebrewTimedBuffSchema = z.strictObject({
+  duration: HomebrewBuffDurationSchema,
+  effects: HomebrewPassiveEffectsSchema,
+});
+export type HomebrewTimedBuff = z.infer<typeof HomebrewTimedBuffSchema>;
+
 export const ItemDefinitionPatchSchema = z.strictObject({
+  timedBuff: HomebrewTimedBuffSchema.optional(),
   passiveEffects: HomebrewPassiveEffectsSchema.optional(),
   combat: HomebrewCombatSchema.optional(),
   chargedCasting: HomebrewCastingSchema.optional(),
@@ -89,7 +98,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -126,6 +135,22 @@ export function homebrewPassiveEffects(item: Item): HomebrewPassiveEffect[] | un
       item.rarity === undefined || (item.attunement && (item.attunement.by !== undefined ||
         item.attunement.classes.length !== 0 || item.attunement.spellcaster))) return undefined;
   const parsed = HomebrewPassiveEffectsSchema.safeParse(item.effects);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Poção com uma parte buff, sem opções, efeitos passivos permanentes ou referência externa. */
+export function homebrewTimedBuff(item: Item): HomebrewTimedBuff | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const part = use.parts[0];
+  if (part?.kind !== 'buff' || part.options.length !== 0 || part.weapon !== undefined) return undefined;
+  const parsed = HomebrewTimedBuffSchema.safeParse({ duration: use.duration, effects: part.effects });
   return parsed.success ? parsed.data : undefined;
 }
 
@@ -181,10 +206,10 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
         item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
         item.perPurchase !== undefined) return false;
     if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-    return (item.category === 'potion' && homebrewHealing(item) !== undefined) || homebrewPassiveEffects(item) !== undefined;
+    return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined;
   }
   return false;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos, conjuração com cargas e usos ofensivos validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas e usos ofensivos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

@@ -2,10 +2,11 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { homebrewTimedBuff, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
+import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
 import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
 import { proposalOp } from './proposals';
@@ -36,6 +37,7 @@ interface Using {
   weaponId?: string | undefined;
   /** As cargas gastas no uso, para o dano por carga (Ring of the Ram; nota 0117). */
   charges: number;
+  buffUntil?: TurnExpiry | undefined;
 }
 
 /**
@@ -108,6 +110,17 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (permanent && (!self || targets.length !== 1)) throw violation(`${item.name}: só em quem usa`);
   if (permanent && character.adjustments.length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
 
+  // O perfil homebrew tem expiração obrigatória, nunca um efeito indefinido.
+  // Valida alvo, combate e capacidade antes de consumir a unidade.
+  const timed = item.id.startsWith('homebrew_') ? homebrewTimedBuff(item) : undefined;
+  let buffUntil: TurnExpiry | undefined;
+  if (timed) {
+    if (!self || targets.length !== 1) throw violation('Este efeito temporário só afeta quem usa');
+    const combatant = ctx.current.combat?.combatants.find(c => ctx.current.tokens[c.tokenId]?.characterId === character.id);
+    if (!combatant) throw violation('O efeito temporário exige quem usa no combate');
+    buffUntil = untilNextTurn(ctx, timed.duration === 'Até o início do próximo turno' ? 'turn_start' : 'turn_end', combatant.tokenId);
+    if (character.adjustments.filter(a => a.spell?.spellId !== item.id).length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
+  }
   const options = use.parts.flatMap((p) => (p.kind === 'buff' ? p.options : []));
   if (options.length === 0 && data.option !== undefined) throw violation('Este item não tem opções');
   if (options.length > 0 && (data.option === undefined || !options[data.option])) throw violation('Escolha uma das opções do item');
@@ -119,7 +132,7 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (data.charges !== undefined && (use.charges === undefined || use.maxCharges === undefined || data.charges < use.charges || data.charges > use.maxCharges)) {
     throw violation(use.maxCharges !== undefined ? `${item.name}: de ${use.charges ?? 1} a ${use.maxCharges} cargas` : `${item.name} não deixa escolher as cargas`);
   }
-  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1 };
+  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1, buffUntil };
   // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
@@ -168,7 +181,7 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
         endConditions: [],
         // O id do item no lugar do da magia: o mesmo item não se acumula, e o dono do personagem tira o efeito.
         link: { characterId: using.character.id, spellId: using.itemId },
-        timing: {},
+        timing: { ...(using.buffUntil === undefined ? {} : { until: using.buffUntil }) },
         ...(part.weapon && using.weaponId !== undefined ? { weapon: using.weaponId } : {}),
       });
     }

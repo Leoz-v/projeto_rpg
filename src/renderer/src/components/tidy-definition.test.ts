@@ -137,3 +137,32 @@ describe('Tidy passive effect composition', () => {
     expect(save([{ ...group, configuration: { ...group.configuration, changes: [{ id: 'x', type: 'flat_bonus', key: 'save.all', value: '1', conditions: '{"wearingArmor":false}' }] } }]).ok).toBe(false);
   });
 });
+
+describe('Tidy linked temporary effect', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_buff', 'Potion', 'buff') };
+  const activity = { id: 'buff', type: 'utility', name: 'Efeito temporário', configuration: {
+    target: { affects: { type: 'self' } },
+    duration: { units: 'spec', special: 'Até o fim do próximo turno' },
+    appliedEffects: [{ effectId: 'passive' }],
+  } };
+  const group = { id: 'passive', name: 'Efeitos passivos', configuration: { kind: 'base' as const, magical: true,
+    changes: [{ id: 'a', type: 'resistance', key: 'damage.fire', value: 'true' }] } };
+  it('projects the link and combines edits atomically', () => {
+    expect(toTidyDefinition(record).activities).toMatchObject([{ id: 'buff', configuration: { appliedEffects: [{ effectId: 'passive' }] } }]);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [activity], effects: [group] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { timedBuff: { duration: 'Até o fim do próximo turno', effects: [{ type: 'resistance', damageType: 'fire' }] } } } },
+    });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [group] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { timedBuff: { duration: 'Até o início do próximo turno' } } } },
+    });
+  });
+  it('rejects missing or foreign links and non-native duration or target', () => {
+    const save = (configuration: typeof activity.configuration) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [{ ...activity, configuration }] } });
+    expect(save({ ...activity.configuration, appliedEffects: [] }).ok).toBe(false);
+    expect(save({ ...activity.configuration, appliedEffects: [{ effectId: 'other' }] }).ok).toBe(false);
+    expect(save({ ...activity.configuration, duration: { units: 'hour', special: '1' } }).ok).toBe(false);
+    expect(save({ ...activity.configuration, target: { affects: { type: 'creature' } } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [] } }).ok).toBe(false);
+  });
+});

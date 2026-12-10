@@ -8,7 +8,7 @@ type Effect = NonNullable<TidyItemSheetData['effects']>[number];
 export function projectPassiveEffects(effects: readonly HomebrewPassiveEffect[]): Effect[] {
   return [{ id: 'passive', name: 'Efeitos passivos', configuration: { kind: 'base', magical: true,
     changes: effects.map((effect, index) => ({
-      id: 'passive:' + index, type: effect.type,
+      id: `passive:${index}`, type: effect.type,
       key: effect.type === 'flat_bonus' ? effect.target
         : 'condition' in effect ? 'condition.' + effect.condition : 'damage.' + effect.damageType,
       value: effect.type === 'flat_bonus' ? String(effect.value) : 'true',

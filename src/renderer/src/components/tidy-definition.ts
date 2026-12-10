@@ -2,9 +2,9 @@ import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
 import { z } from 'zod';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
   if (kind === 'damage' || kind === 'save' || kind === 'attack') {
@@ -12,6 +12,10 @@ export function newHomebrewDefinition(id: string, name: string, kind: HomebrewIt
     const part = kind === 'damage' ? { kind, damage } : kind === 'save' ? { kind, damage, ability: 'dex', dc: 13, onSuccess: 'half' } : { kind, damage, range: 'ranged', bonus: 5 };
     return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'gear', activation: 'carried', consumable: true, use: { targets: 'one', parts: [part] } });
   }
+  if (kind === 'buff') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), kind: 'magic_item', category: 'potion', rarity: 'common', activation: 'carried', consumable: true,
+    use: { targets: 'one', duration: 'Até o início do próximo turno', parts: [{ kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }] },
+  });
   if (kind === 'passive') return DraftItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'wondrous', rarity: 'uncommon', activation: 'attuned',
     attunement: {}, effects: [{ type: 'resistance', damageType: 'fire' }, { type: 'flat_bonus', target: 'ac', value: 1, when: { wearingArmor: false } }],
@@ -40,6 +44,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const passive = homebrewPassiveEffects(item);
+  const buff = homebrewTimedBuff(item);
   const casting = homebrewChargedCasting(item);
   const combat = homebrewCombat(item);
   return {
@@ -69,13 +74,30 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
       limitedUses: { max: String(casting.max), recovery: [{ period: 'dawn', type: 'formula', formula: casting.regainDice }] },
     } }] } : {}),
     ...(combat ? { activities: [combatActivity(combat)] } : {}),
-    effects: armorBonus === undefined
+    ...(buff ? { activities: [buffActivity(buff)] } : {}),
+    effects: buff ? projectPassiveEffects(buff.effects) : armorBonus === undefined
       ? passive === undefined ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) })) : projectPassiveEffects(passive)
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
   };
 }
+
+function buffActivity(buff: HomebrewTimedBuff): NonNullable<TidyItemSheetData['activities']>[number] {
+  return { id: 'buff', type: 'utility', name: 'Efeito temporário', configuration: {
+    target: { affects: { type: 'self' } },
+    duration: { units: 'spec', special: buff.duration },
+    appliedEffects: [{ effectId: 'passive' }],
+  } };
+}
+const BuffActivity = z.strictObject({
+  id: z.literal('buff'), type: z.literal('utility'), name: z.literal('Efeito temporário'),
+  configuration: z.strictObject({
+    target: z.strictObject({ affects: z.strictObject({ type: z.literal('self') }) }),
+    duration: z.strictObject({ units: z.literal('spec'), special: HomebrewBuffDurationSchema }),
+    appliedEffects: z.tuple([z.strictObject({ effectId: z.literal('passive') })]),
+  }),
+});
 
 const combatLabels = { damage: 'Dano', save: 'Salvaguarda', attack: 'Ataque' } as const;
 function combatActivity(combat: HomebrewCombat): NonNullable<TidyItemSheetData['activities']>[number] {
@@ -146,9 +168,15 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
   const { activities, effects, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[] } = {};
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff } = {};
   const combat = homebrewCombat(record.definition);
-  if (activities !== undefined && combat !== undefined) {
+  const buff = homebrewTimedBuff(record.definition);
+  if (buff && (activities !== undefined || effects !== undefined)) {
+    const activity = z.tuple([BuffActivity]).safeParse(activities ?? [buffActivity(buff)]);
+    const native = effects === undefined ? buff.effects : parsePassiveEffects(effects, false);
+    if (!activity.success || !native) return { ok: false, message: 'Mantenha o vínculo com Efeitos passivos e o alvo próprio; edite a duração até o próximo turno e as modificações permitidas.' };
+    automation = { timedBuff: { duration: activity.data[0].configuration.duration.special, effects: native } };
+  } else if (activities !== undefined && combat !== undefined) {
     const parsed = parseCombatActivity(activities, combat);
     if (!parsed) return { ok: false, message: 'Edite somente a fórmula, tipo de dano, atributo/CD/sucesso da salvaguarda ou tipo/bônus fixo de ataque, conforme a atividade.' };
     automation = { combat: parsed };
@@ -165,7 +193,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     const part = parsed.data[0].configuration.roll.part;
     automation = { healing: { dice: part.formula, temporary: part.types[0] === 'temphp' } };
   }
-  if (effects !== undefined) {
+  if (effects !== undefined && !buff) {
     if (activities !== undefined || homebrewPassiveEffects(record.definition) === undefined) return { ok: false, message: 'Efeitos passivos não suportados neste item.' };
     const parsed = z.tuple([ArmorEffect]).safeParse(effects);
     if (parsed.success && homebrewArmorBonus(record.definition) !== undefined) {
