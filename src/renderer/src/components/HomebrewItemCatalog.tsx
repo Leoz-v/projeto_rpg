@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
-import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent } from '../../../shared/protocol';
+import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, HomebrewRestoreConditionSchema, type HomebrewRestoration, type Intent } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
 import { publishedDefinitionSaveIntent, definitionSaveIntent, ammunitionOptions, magicBaseOptions, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
 
@@ -23,6 +23,8 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [kind, setKind] = useState<HomebrewItemKind>('gear');
   const [baseItemId, setBaseItemId] = useState('');
   const [scrollLevel, setScrollLevel] = useState(1);
+  const [restoreConditions, setRestoreConditions] = useState<HomebrewRestoration['conditions']>(['poisoned']);
+  const [restoreExhaustion, setRestoreExhaustion] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editPublished, setEditPublished] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,13 +68,13 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
         event.preventDefault();
         if (blocked || atDraftLimit || !name.trim()) return;
         try {
-          const definition = newHomebrewDefinition('homebrew_' + crypto.randomUUID().replaceAll('-', ''), name, kind, selectedBase, scrollLevel);
+          const definition = newHomebrewDefinition('homebrew_' + crypto.randomUUID().replaceAll('-', ''), name, kind, selectedBase, scrollLevel, { kind: 'restore', conditions: restoreConditions, ...(restoreExhaustion ? { exhaustion: true } : {}) });
           void run({ kind: 'item_definition.create', data: { definition } }, () => { setName(''); });
         } catch { setError('Definição inicial inválida.'); }
       }}>
         <fieldset className="stack" disabled={blocked || atDraftLimit}>
           <label>Nome do novo item<input value={name} maxLength={200} required onChange={event => { setName(event.target.value); }} /></label>
-          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' || value === 'damage' || value === 'save' || value === 'attack' || value === 'passive' || value === 'buff' || value === 'composite' || value === 'advancement' || value === 'armor-light' || value === 'armor-medium' || value === 'armor-heavy' || value === 'shield' || value === 'tool' || value === 'magic-weapon' || value === 'magic-armor' || value === 'scroll' || value === 'ranged-weapon' ? value : 'gear'); }}>
+          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' || value === 'damage' || value === 'save' || value === 'attack' || value === 'passive' || value === 'buff' || value === 'composite' || value === 'advancement' || value === 'armor-light' || value === 'armor-medium' || value === 'armor-heavy' || value === 'shield' || value === 'tool' || value === 'magic-weapon' || value === 'magic-armor' || value === 'scroll' || value === 'ranged-weapon' || value === 'restoration' ? value : 'gear'); }}>
             <option value="gear">Equipamento simples</option>
             <option value="weapon">Arma simples corpo a corpo</option>
             <option value="ranged-weapon">Arma à distância com munição</option>
@@ -84,6 +86,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
             <option value="shield">Escudo</option>
             <option value="tool">Ferramenta mundana</option>
             <option value="healing">Poção mágica de cura</option>
+            <option value="restoration">Poção de restauração</option>
             <option value="protection">Anel mágico de proteção</option>
             <option value="passive">Item maravilhoso com efeitos passivos</option>
             <option value="buff">Poção de efeito temporário</option>
@@ -107,6 +110,15 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
             </select></label>
             <p className="hint">Círculo, raridade, CD e bônus fixos pela tabela SRD. Escolha a magia ao adicionar ao inventário.</p>
           </>}
+          {kind === 'restoration' && <>
+            <p className="hint">Remova condições de um alvo, sem efeitos adicionais. Escolha pelo menos uma opção; a configuração fica fixa.</p>
+            {HomebrewRestoreConditionSchema.options.map(condition => <label key={condition}>
+              <input type="checkbox" checked={restoreConditions.includes(condition)} onChange={event => {
+                setRestoreConditions(previous => event.target.checked ? [...previous, condition] : previous.filter(value => value !== condition));
+              }} /> {condition}
+            </label>)}
+            <label><input type="checkbox" checked={restoreExhaustion} onChange={event => { setRestoreExhaustion(event.target.checked); }} /> Remover toda Exaustão</label>
+          </>}
           {kind === 'weapon' && <p className="hint">Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.</p>}
           {(kind === 'armor-light' || kind === 'armor-medium' || kind === 'armor-heavy' || kind === 'shield') && <p className="hint">Modelo de armadura mundana: edite CA base (bônus para escudo), limite de DES na média, FOR mínima na pesada e desvantagem em Furtividade na armadura. Categoria fixa.</p>}
           {kind === 'tool' && <p className="hint">Modelo: ferramenta de artesão, DES. Edite categoria, atributo (str, dex, con, int, wis, cha) e descrição; o mestre resolve o uso.</p>}
@@ -118,7 +130,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
           {kind === 'buff' && <p className="hint">Modelo: +1 CA até o início do próximo turno, somente quem usa em combate.</p>}
           {kind === 'composite' && <p className="hint">Modelo: cura 2d4+2 e +1 CA até o próximo turno, uma unidade, somente quem usa em combate.</p>}
           {kind === 'advancement' && <p className="hint">Modelo: +1 FOR (máximo 20) e proficiência Arcana. Somente o mestre pode aplicar; consome uma unidade.</p>}
-          <button type="submit" disabled={!name.trim()}>Criar rascunho</button>
+          <button type="submit" disabled={!name.trim() || (kind === 'restoration' && restoreConditions.length === 0 && !restoreExhaustion)}>Criar rascunho</button>
         </fieldset>
       </form>
       <h3>Rascunhos ({Object.keys(drafts).length}/{MAX_ITEM_DEFINITION_DRAFTS})</h3>
@@ -152,7 +164,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
         <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined || editPublished}
           {...(draft || editPublished ? { definitionCommit: { revision: record.revision, save } } : {})}
-          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Pergaminho: círculo fixo e magia escolhida no inventário; edite somente os dados descritivos. Arma à distância: munição fixa, gasto manual; edite dano, alcance e categoria à distância. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Pergaminho: círculo fixo e magia escolhida no inventário; edite somente os dados descritivos. Arma à distância: munição fixa, gasto manual; edite dano, alcance e categoria à distância. Poção de restauração: condições fixadas na criação, exibidas para consulta; edite somente dados descritivos. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
           onClose={() => { if (!pending.current) { setSelectedId(null); setEditPublished(false); } }} />
       </TidySettingsScope>, document.body)}
   </>;

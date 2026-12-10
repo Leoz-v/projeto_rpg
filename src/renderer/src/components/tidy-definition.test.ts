@@ -341,3 +341,20 @@ describe('Native ranged homebrew weapon editor', () => {
     expect(() => newHomebrewDefinition('homebrew_bow', 'Bow', 'ranged-weapon', 'homebrew_arrows')).toThrow();
   });
 });
+
+describe('Native restoration potion editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects the fixed restoration profile and rejects unmapped edits', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_restore', 'Restore', 'restoration',
+      undefined, 1, { kind: 'restore', conditions: ['blinded', 'poisoned'], exhaustion: true }) };
+    const item = toTidyDefinition(record);
+    expect(item).toMatchObject({ subtype: 'consumable', details: {
+      consumableType: 'potion', 'Condições removidas': 'blinded, poisoned', 'Remove Exaustão': true,
+    }, activities: [{ id: 'restore', type: 'utility', description: 'blinded, poisoned, exhaustion' }] });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'Updated' } }).ok).toBe(true);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { 'Remove Exaustão': false } } }).ok).toBe(false);
+    expect(() => newHomebrewDefinition('homebrew_restore', 'Restore', 'restoration', undefined, 1,
+      { kind: 'restore', conditions: [] })).toThrow();
+  });
+});

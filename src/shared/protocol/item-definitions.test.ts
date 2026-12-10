@@ -168,3 +168,26 @@ describe('Published ranged weapons with SRD ammunition', () => {
     expect(valid({ ...bow, activation: 'carried' })).toBe(false);
   });
 });
+
+describe('Published bounded restoration potions', () => {
+  const potion = { id: 'homebrew_restore', name: 'Restoration', kind: 'magic_item', category: 'potion', rarity: 'rare',
+    activation: 'carried', consumable: true, use: { targets: 'one', parts: [{ kind: 'restore', conditions: ['poisoned', 'blinded'] }] } };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  const part = (conditions: string[], exhaustion?: boolean) => ({ ...potion, use: { targets: 'one',
+    parts: [{ kind: 'restore', conditions, ...(exhaustion === undefined ? {} : { exhaustion }) }] } });
+  it('accepts only distinct supported conditions or exhaustion', () => {
+    expect(valid(potion)).toBe(true);
+    expect(valid(part([], true))).toBe(true);
+    expect(valid(part(['poisoned'], true))).toBe(true);
+    expect(valid(part(['blinded', 'deafened', 'paralyzed', 'poisoned']))).toBe(true);
+    expect(valid(part([]))).toBe(false);
+    expect(valid(part(['poisoned', 'poisoned']))).toBe(false);
+    expect(valid(part(['unconscious']))).toBe(false);
+    expect(valid(part(['exhaustion']))).toBe(false);
+    expect(valid(part(['poisoned'], false))).toBe(false);
+    expect(valid({ ...potion, use: { ...potion.use, targets: 'many' } })).toBe(false);
+    expect(valid({ ...potion, use: { ...potion.use, parts: [...potion.use.parts, { kind: 'heal', dice: '1d4' }] } })).toBe(false);
+    expect(valid({ ...potion, activation: 'equipped' })).toBe(false);
+    expect(valid({ ...potion, charges: { max: 2 } })).toBe(false);
+  });
+});
