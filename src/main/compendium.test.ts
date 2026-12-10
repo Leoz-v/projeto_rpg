@@ -127,7 +127,8 @@ it('derives effective NPC defenses without mutating the published statblock', ()
   expect(resolved?.block.creature.hp).toEqual(own.hp);
   expect(resolved?.block.creature.size).toEqual([transformed.size]);
   expect(resolved?.actions.map(action => action.id)).toEqual(monsterActions(compendium, shape.id).map(action => action.id));
-  expect(npcBlockKey(({ ...transformed, hp: { max: 8, damage: 2, temp: 1 } }) satisfies Token)).toBe(npcBlockKey(transformed));
+  const injured: Token = { ...transformed, hp: { max: 8, damage: 2, temp: 1 } };
+  expect(npcBlockKey(injured)).toBe(npcBlockKey(transformed));
   expect(npcBlockKey(transformed)).not.toBe(npcBlockKey(token));
   expect(npcDefenseView(compendium, { ...transformed, form: { ...transformed.form!, monsterId: 'missing_form' } })?.resolved).toBeUndefined();
 
