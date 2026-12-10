@@ -149,7 +149,9 @@ export function removeCharacter(ctx: SessionContext, playerId: string, role: Rol
     op: 'replace', path: toPointer('factions', f.id),
     value: { ...f, revision: f.revision + 1, members: f.members.filter((m) => m.characterId !== characterId) },
   }));
-  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
+  const banked: PatchOp[] = ctx.current.bankedInspiration && Object.hasOwn(ctx.current.bankedInspiration.sources, characterId)
+    ? [{op:'remove',path:toPointer('bankedInspiration','sources',characterId)}] : [];
+  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), ...banked, { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {

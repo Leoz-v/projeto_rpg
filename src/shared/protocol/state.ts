@@ -1937,7 +1937,16 @@ export const SyncedSheetPreferenceRecordSchema = z.strictObject({
 });
 export type SyncedSheetPreferences = z.infer<typeof SyncedSheetPreferencesSchema>;
 
+/** Optional campaign-level selection of existing limited-use resources. */
+export const BankedInspirationSchema = z.strictObject({
+  enabled: z.boolean(),
+  gmOnly: z.boolean(),
+  sources: z.record(UuidSchema, IdSchema),
+});
+export type BankedInspiration = z.infer<typeof BankedInspirationSchema>;
+
 export const SessionStateSchema = z.strictObject({
+  bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
   chat: z.array(ChatEntrySchema),

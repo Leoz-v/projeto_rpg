@@ -208,6 +208,16 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips campaign banked inspiration without changing the resource pool', () => {
+    const s = state({bankedInspiration:{enabled:true,gmOnly:false,sources:{[HERO]:'rage'}}});
+    const db = CampaignDb.create(':memory:',s.campaign,0);
+    db.save(s);
+    const loaded = db.load();
+    expect(loaded.bankedInspiration).toEqual(s.bankedInspiration);
+    expect(loaded.characters[HERO]?.resourcesSpent).toEqual(s.characters[HERO]?.resourcesSpent);
+    db.close();
+  });
+
   it('saves, loads and clears the combat in progress', () => {
     const effects = [{ id: randomUUID(), kind: 'sap' as const, sourceTokenId: HERO_TOKEN, targetTokenId: TOKEN, until: { at: 'turn_start' as const, tokenId: HERO_TOKEN, round: 4 } }];
     const combat = { round: 3, turn: 1, combatants: [{ tokenId: HERO_TOKEN, initiative: 18, modifier: 2 }, { tokenId: TOKEN, initiative: 9, modifier: 2 }], effects };

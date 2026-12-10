@@ -228,6 +228,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   /** Dá ou tira a Inspiração Heroica (nota 0112). */
   z.strictObject({ kind: z.literal('heroic.set'), data: z.strictObject({ characterId: UuidSchema, value: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.configure'), data: z.strictObject({ enabled: z.boolean(), gmOnly: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.source'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.change'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, direction: z.enum(['spend', 'restore']), expectedAvailable: z.int().nonnegative() }) }),
   z.strictObject({ kind: z.literal('item.read'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }) }),
   z.strictObject({
     kind: z.literal('item.cast'),

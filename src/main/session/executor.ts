@@ -17,6 +17,7 @@ import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
 import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
+import { mutateBankedInspiration } from './banked-inspiration';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
 import { removeTokenEffect } from './spell-effects';
@@ -98,6 +99,7 @@ export class HostSession extends SessionContext {
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
       sheetPreferences: restored?.sheetPreferences ?? {},
+      ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
       proposals: {},
       pendingSaves: {},
@@ -300,6 +302,10 @@ export class HostSession extends SessionContext {
         return useInspiration(this, playerId, role, intent.data);
       case 'inspiration.discard':
         return discardInspiration(this, playerId, role, intent.data);
+      case 'banked_inspiration.configure':
+      case 'banked_inspiration.source':
+      case 'banked_inspiration.change':
+        return mutateBankedInspiration(this, playerId, role, intent);
       case 'heroic.set': {
         // Inspiração Heroica: o mestre dá ou tira (nota 0112).
         this.requireGm(role);
