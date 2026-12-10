@@ -129,6 +129,20 @@ export function homebrewArmor(item: Item): HomebrewArmor | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/** Ferramenta mundana, sem efeitos automáticos ou fórmulas arbitrárias. */
+export const HomebrewToolSchema = z.strictObject({
+  category: z.enum(['artisan', 'gaming_set', 'musical_instrument', 'other']),
+  ability: AbilitySchema,
+});
+export type HomebrewTool = z.infer<typeof HomebrewToolSchema>;
+
+export function homebrewTool(item: Item): HomebrewTool | undefined {
+  if (item.kind !== 'tool' || item.activation !== 'carried' || item.effects.length !== 0 ||
+      item.perPurchase !== undefined || item.utilize.length > 1000 || item.craft.length > 10 ||
+      item.craft.some(text => text.length > 200)) return undefined;
+  return { category: item.category, ability: item.ability };
+}
+
 /** Revisão descritiva de uma definição em uso. Nenhuma regra ou identidade muda. */
 export const PublishedItemMetadataPatchSchema = z.strictObject({
   name: z.string().trim().min(1).max(200).optional(),
@@ -136,6 +150,7 @@ export const PublishedItemMetadataPatchSchema = z.strictObject({
 }).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
 
 export const ItemDefinitionPatchSchema = z.strictObject({
+  tool: HomebrewToolSchema.optional(),
   armor: HomebrewArmorSchema.optional(),
   advancement: HomebrewAdvancementSchema.optional(),
   timedBuff: HomebrewTimedBuffSchema.optional(),
@@ -155,7 +170,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined || patch.tool !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -271,6 +286,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
   if (JSON.stringify(item).length > 4000 || item.name.length > 200 || item.id.length > 100 ||
       (item.weight ?? 0) > 10000 || (item.cost?.amount ?? 0) > 1000000 ||
       (item.perPurchase ?? 0) > 10000) return false;
+  if (item.kind === 'tool') return homebrewTool(item) !== undefined;
   if (item.kind === 'armor') return homebrewArmor(item) !== undefined;
   if (item.kind === 'weapon') return item.effects.length === 0 && item.activation !== 'attuned' && simpleDamage.test(item.damage.dice) &&
     (item.versatileDice === undefined || simpleDamage.test(item.versatileDice)) &&

@@ -491,3 +491,17 @@ describe('Published mundane homebrew armor', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published mundane homebrew tools', () => {
+  it('publishes native tool metadata and preserves inventory without granting proficiency', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_music_tool', name: 'Instrument', kind: 'tool', category: 'artisan', ability: 'dex',
+      activation: 'carried', utilize: 'Test use', craft: ['Test craft'] });
+    const t = table([3], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { tool: { category: 'musical_instrument', ability: 'cha' } } });
+    expect(t.session.deps.item(homebrew.id)).toMatchObject({ kind: 'tool', category: 'musical_instrument', ability: 'cha', utilize: 'Test use', craft: ['Test craft'] });
+    expect(t.character().inventory.items).toMatchObject([{ itemId: homebrew.id, quantity: 2 }]);
+    expect(t.session.deps.characterSheet(t.character())?.proficiencies.tools.some(tool => tool.id === homebrew.id)).toBe(false);
+    expect(rejection(t.use())).toBe('rule_violation');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(t.valid()).toBe(true);
+  });
+});

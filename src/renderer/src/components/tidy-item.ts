@@ -1,6 +1,7 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { TidyItemSheetData } from 'tidy5e-sheet';
 import type { InventoryItemDetail } from '../../../shared/ipc';
+import { toolDetails } from './tidy-tool';
 import { inventoryActivities } from './tidy-item-activities';
 
 /** Metadados de apresentação; não recalcula efeitos ou regras do inventário. */
@@ -30,6 +31,7 @@ export function toTidyItemSheetData(
     detail.mastery = base.mastery;
     detail.proficient = attack?.proficient;
   }
+  if (base?.kind === 'tool') Object.assign(detail, toolDetails(base));
   if (base?.kind === 'armor') {
     detail.armorType = base.category;
     detail.strengthReq = base.strength;
