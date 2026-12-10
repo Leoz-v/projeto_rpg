@@ -429,3 +429,28 @@ test('Cutting Words: the Bard cuts the damage of an enemy roll from the chat, be
   expect(after).toBeLessThan(before);
   await expect(chat(player).getByRole('button', { name: /Cutting Words/ })).toHaveCount(0);
 });
+
+test('GM creates, edits and publishes a homebrew item through the Tidy sheet', async ({ table: { gm, player } }) => {
+  const catalog = gm.page.getByRole('region', { name: 'Itens homebrew' });
+  await catalog.getByRole('button', { name: 'Itens homebrew' }).click();
+  await catalog.getByLabel('Nome do novo item').fill('Corda de teste');
+  await catalog.getByRole('button', { name: 'Criar rascunho' }).click();
+  await expect(catalog.getByText('Corda de teste', { exact: true })).toBeVisible();
+  await expect(player.page.getByRole('region', { name: 'Itens homebrew' })).toHaveCount(0);
+  await catalog.getByRole('button', { name: 'Editar ficha' }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Corda de teste', exact: true });
+  await sheet.getByTitle('Alternar para Modo Edição').click();
+  await sheet.getByLabel('Nome do item').fill('Corda revisada');
+  const edited = gm.page.getByRole('dialog', { name: 'Corda revisada', exact: true });
+  await edited.getByRole('button', { name: 'Salvar definição' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).itemDefinitionDrafts ?? {})[0]).toMatchObject({ revision: 2, definition: { name: 'Corda revisada' } });
+  await expect(edited.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
+  await edited.getByRole('button', { name: 'Fechar ficha' }).click();
+  gm.page.once('dialog', dialog => { void dialog.accept(); });
+  await catalog.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]?.definition.name).toBe('Corda revisada');
+  const result = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda revisada'));
+  expect(result).toMatchObject({ ok: true, value: [{ name: 'Corda revisada' }] });
+  await catalog.getByRole('button', { name: 'Ver ficha' }).click();
+  await expect(gm.page.getByRole('dialog', { name: 'Corda revisada', exact: true }).getByTitle('Alternar para Modo Edição')).toHaveCount(0);
+});
