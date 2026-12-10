@@ -53,7 +53,7 @@ export function actorEffectFavoriteEntries(groups: GroupedActiveEffects) {
     id: row.id, name: row.name,
     ...(row.sourceLabel === undefined ? {} : { source: row.sourceLabel }),
     ...(row.durationLabel === undefined ? {} : { duration: row.durationLabel }),
-    ...((row.description || row.stateLabel) ? { description: [row.stateLabel, row.description].filter(Boolean).join(' · ') } : {}),
+    ...((row.description || row.stateLabel || row.pills?.length) ? { description: [row.stateLabel, row.description, ...((row.pills ?? []).map(pill => pill.label))].filter(Boolean).join(' · ') } : {}),
   }));
 }
 

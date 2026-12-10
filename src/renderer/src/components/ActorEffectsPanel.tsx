@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ActorEffectSummary } from './ActorEffectSummary';
 import { ActiveEffectIcon } from './active-effects-icons';
 import type { GroupedActiveEffects, VisualEffectEntry } from './active-effects-model';
 import { actorEffectSections, effectFavoriteId, visibleEffectColumns, EFFECT_COLUMNS, defaultEffectPreferences, parseEffectPreferences, isUniqueEffect, type EffectSectionKey, type EffectSectionPreference } from './actor-effect-presentation';
@@ -176,13 +177,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
               {canEdit && row.duplicateAction && <button type="button" className="button" disabled={busy} onClick={() => { closeMenu(); void trigger(row, 'duplicateAction'); }}>{row.duplicateAction.label}</button>}
               {canEdit && row.action && <button type="button" className="button" disabled={busy} onClick={() => { closeMenu(); void trigger(row); }}>{row.action.label}</button>}
             </div>}
-            {open && <div className="editor-rendered-content" data-tidy-sheet-part="effect-summary">
-              {row.durationLabel && <p>Duração: {row.durationLabel}</p>}
-              {row.sourceLabel && <p>Fonte: {hasSource ? <button type="button" className="unbutton" onClick={() => openSource(row)}>{row.sourceLabel}</button> : row.sourceLabel}</p>}
-              {row.stateLabel && <p>Estado: {row.stateLabel}</p>}
-              {row.description && <p>{row.description}</p>}
-              {!row.action && <p className="hint">Encerramento gerenciado pelo Host.</p>}
-            </div>}
+            {open && <ActorEffectSummary row={row} {...(hasSource ? { openSource: () => openSource(row) } : {})} />}
           </div>;
         })}
       </div>}

@@ -232,3 +232,16 @@ describe('effect document actions', () => {
     expect([...player.temporary, ...player.passive].every(row => !row.duplicateAction)).toBe(true);
   });
 });
+
+describe('structured effect summaries', () => {
+  it('projects current declarative changes and lifecycle pills without synthetic Foundry fields', () => {
+    const character = makeCharacter({ adjustments: [{ id: 'rage', name: 'Rage', effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }, { type: 'resistance', damageType: 'fire' }], feature: { id: 'rage', endsOn: ['incapacitated', 'heavy_armor'], noSpells: true } }] });
+    const groups = buildCharacterActiveEffects(makeView({ characters: [character] }), CHAR_ID);
+    const row = groups.temporary[0];
+    expect(row?.changes?.map(change => change.key)).toEqual(['flat_bonus', 'resistance']);
+    expect(row?.changes?.[0]?.value).toContain('target: ac');
+    expect(row?.changes?.[0]?.value).toContain('value: 2');
+    expect(row?.pills?.map(pill => pill.label)).toEqual(['Característica ativa', 'Termina: Incapacitado', 'Termina: Armadura pesada', 'Impede conjuração']);
+    expect(buildCharacterActiveEffects(makeView({ characters: [makeCharacter()] }), CHAR_ID).temporary).toEqual([]);
+  });
+});

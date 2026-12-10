@@ -3,6 +3,7 @@ import { MAX_ADJUSTMENTS, type CreatureTarget, type Intent, type SessionAdjustme
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { untilLabel } from './Conditions';
 import { describeEffect } from './effect-forms';
+import { adjustmentSummaryPills, summarizeEffectChanges, type EffectSummaryChange, type EffectSummaryPill } from './actor-effect-summary';
 import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from './sheet-labels';
 
 /**
@@ -41,6 +42,8 @@ export interface VisualEffectEntry {
   /** Explicit host-projected state, not inferred disabled/suppressed status. */
   stateLabel?: string;
   description?: string;
+  changes?: readonly EffectSummaryChange[];
+  pills?: readonly EffectSummaryPill[];
   action?: VisualEffectAction;
   duplicateAction?: VisualEffectAction;
   /** Exact inventory instance supplied by the host; never inferred from the display label. */
@@ -173,6 +176,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       durationLabel: 'Concentração',
       sourceLabel: 'Magia',
       description: 'Mantida por Concentração. Sofrendo dano, exige salvaguarda de Constituição.',
+      pills: [{ label: 'Concentração' }, ...(concentration.advantage ? [{ label: 'Vantagem na salvaguarda de concentração' }] : [])],
       ...(canControl
         ? {
             action: {
@@ -187,7 +191,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
   // 2. Condições e Exaustão
   const conditions = character?.conditions ?? (token ? tokenConditions(token, state.characters) : undefined);
   if (!conditions) return { temporary, passive };
-  for (const { condition, until } of conditions.active) {
+  for (const { condition, until, spell, endsOnDamage, with: linkedCondition } of conditions.active) {
     const isTemp = until !== undefined;
     const entry: VisualEffectEntry = {
       id: `condition:${condition}`,
@@ -196,6 +200,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       icon: condition,
       tint: CONDITION_TINT[condition],
       sourceLabel: 'Condição',
+      pills: [{ label: CONDITION_LABEL[condition] }, ...(spell ? [{ label: 'Origem: magia' }] : []), ...(endsOnDamage ? [{ label: 'Pode terminar ao sofrer dano' }] : []), ...(linkedCondition ? [{ label: 'Vinculada a: ' + CONDITION_LABEL[linkedCondition] }] : [])],
       ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: untilLabel(until, names) } : {}),
       ...(canControl
         ? {
@@ -265,8 +270,10 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         icon: 'spell',
         tint: '#9ec0ff',
         badge: { kind: 'clock' },
-        durationLabel: 'Efeito de magia',
+        durationLabel: spellEffect.until ? untilLabel(spellEffect.until, names) : spellEffect.oneAttack ? 'Próximo ataque' : 'Efeito de magia',
         sourceLabel: 'Magia',
+        changes: summarizeEffectChanges(spellEffect.effects),
+        pills: adjustmentSummaryPills(spellEffect),
         ...(desc ? { description: desc } : {}),
         ...(canControl
           ? {
@@ -296,6 +303,8 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
         ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: adj.until ? untilLabel(adj.until, names) : adj.oneAttack ? 'Próximo ataque' : isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
         sourceLabel: adj.weapon ? 'Arma' : isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        changes: summarizeEffectChanges(adj.effects),
+        pills: adjustmentSummaryPills(adj),
         ...(adj.weapon ? { sourceInstanceId: adj.weapon } : {}),
         ...(isGm && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
           duplicateAction: {
