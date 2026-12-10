@@ -3,6 +3,7 @@ import type { TidyItemSheetData } from 'tidy5e-sheet';
 import type { ItemSummary } from '../../../shared/ipc';
 
 type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+type Capability = NonNullable<ItemSummary['npcCapabilities']>[number];
 
 /** A capability must match the exact compendium item, variant and resolved base.
  * Never infer executable actions from names or descriptions.
@@ -10,8 +11,16 @@ type Activity = NonNullable<TidyItemSheetData['activities']>[number];
 export function npcItemCapabilities(entry: InventoryEntry, catalog: ItemSummary | null | undefined) {
   const definition = catalog?.id === entry.itemId ? catalog : undefined;
   const baseItemId = entry.baseItemId ?? (definition?.bases.length === 1 ? definition.bases[0]?.id : undefined);
-  const capability = definition?.npcCapabilities?.find(row => row.variantId === entry.variantId && row.baseItemId === baseItemId);
-  const scrollSpell = definition?.variants.find(row => row.id === entry.variantId)?.spells?.find(spell => spell.id === entry.spellId);
+  // Catalog emits base-independent grants (charges, casting, healing) and
+  // separate weapon/armor rows. Merge the applicable rows, never another base.
+  const validBase = definition !== undefined && (definition.bases.length === 0
+    ? baseItemId === undefined : definition.bases.some(base => base.id === baseItemId));
+  const validVariant = definition !== undefined && (definition.variants.length === 0
+    ? entry.variantId === undefined : definition.variants.some(variant => variant.id === entry.variantId));
+  const capability = validBase && validVariant ? definition.npcCapabilities
+    ?.filter(row => row.variantId === entry.variantId && (row.baseItemId === undefined || row.baseItemId === baseItemId))
+    .reduce<Capability | undefined>((combined, row) => ({ ...combined, ...row }), undefined) : undefined;
+  const scrollSpell = validBase && validVariant ? definition.variants.find(row => row.id === entry.variantId)?.spells?.find(spell => spell.id === entry.spellId) : undefined;
   return { capability, scrollSpell, chargeInfo: capability?.charges };
 }
 

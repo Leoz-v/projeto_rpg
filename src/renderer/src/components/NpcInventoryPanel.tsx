@@ -114,7 +114,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
   const selectedSpell = capability?.casting?.spells.find(s => s.spellId === spellId);
   const [targetId, setTargetId] = useState('');
   const [twoHanded, setTwoHanded] = useState(false);
-  const [mode, setMode] = useState('normal');
+  const [rollMode, setRollMode] = useState('normal');
   const [attackMode, setAttackMode] = useState<'melee' | 'ranged'>('melee');
   const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
   const actionControls = <>
@@ -144,7 +144,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         event.preventDefault();
         if (!busy && selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)) void run({ kind: 'item.cast', instanceId: entry.instanceId, spellId, charges: Number(castCost) });
       }}>
-        {fixedSpell === undefined ? <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label> : <p className="hint">{selectedSpell?.name} · Cargas: {available}/{chargeInfo?.max ?? 0}</p>}
+        {fixedSpell === undefined ? <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label> : <p className="hint">{selectedSpell?.name}{chargeInfo ? ` · Cargas: ${available}/${chargeInfo.max}` : ' · Sem cargas'}</p>}
         <label>Custo<select value={castCost} onChange={event => { setCastCost(event.target.value); }}><option value="">Selecionar…</option>{selectedSpell?.choices.map(choice => <option key={choice.charges} value={String(choice.charges)} disabled={choice.charges > available}>{choice.charges} carga(s) · círculo {choice.level}</option>)}</select></label>
         <button type="submit" disabled={busy || (capability.casting.requiresAttunement && !entry.attuned) || (capability.casting.requiresEquipped && !entry.equipped) || !selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)}>Conjurar pelo item</button>
         {capability.casting.requiresSpellcaster && <p className="hint">Exige Spellcasting no bloco do NPC.</p>}
@@ -171,10 +171,10 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         {capability.weapon.requiresAttunement && !entry.attuned && <p className="hint">Sintonização exigida para atacar com esta arma.</p>}
         {canUse && entry.equipped && entry.quantity === 1 && (!capability.weapon.requiresAttunement || entry.attuned) && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
+          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: rollMode === 'advantage', disadvantage: rollMode === 'disadvantage', visibility: 'public' });
         }}>
           <label>Alvo<select value={targetId} onChange={event => { setTargetId(event.target.value); }}><option value="">Selecionar…</option>{targets.map(target => <option key={target.id} value={target.id}>{target.name} · {target.id.slice(0, 8)}</option>)}</select></label>
-          <label>Rolagem<select value={mode} onChange={event => { setMode(event.target.value); }}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
+          <label>Rolagem<select value={rollMode} onChange={event => { setRollMode(event.target.value); }}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
           {capability.weapon.reach !== undefined && capability.weapon.range && <label>Tipo de ataque<select value={weaponMode} onChange={event => { setAttackMode(event.target.value === 'ranged' ? 'ranged' : 'melee'); }}><option value="melee">Corpo a corpo</option><option value="ranged">Arremessar</option></select></label>}
           {weaponMode === 'ranged' && capability.weapon.ammunition && <p className="hint">Munição: {capability.weapon.ammunition} (1 unidade do inventário principal por disparo).</p>}
           {weaponMode === 'ranged' && capability.weapon.thrown && <p className="hint">Arremessar remove esta instância do inventário. Recuperação pelo mestre.</p>}
@@ -353,7 +353,7 @@ function NpcItemInspector({ row, tokenId, revision, scope, error, onClose }: {
   </div>;
   const extra = {
     instancePanel: controls('instance'),
-    renderActivityControls: (activity: Activity) => row.canUse || (row.isGm && row.editable) ? controls(activity.id) : null,
+    renderActivityControls: (activity: Activity) => row.canUse || (row.isGm && row.editable && (activity.id === 'attack' || activity.id === 'scroll')) ? controls(activity.id) : null,
   };
   return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }

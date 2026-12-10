@@ -22,6 +22,19 @@ describe('NPC item sheet activity metadata', () => {
     expect(npcItemSheetData('npc-one', { ...entry, baseItemId: 'sword' }, 'Sword', catalog).activities?.map(row => row.id)).toEqual(['attack']);
     expect(npcItemSheetData('npc-one', { ...entry, variantId: 'b' }, 'Wand', catalog).activities?.map(row => row.id)).toEqual(['heal']);
   });
+  it('combines independent casting and charge metadata with only the selected base weapon', () => {
+    const combined: ItemSummary = { ...catalog, npcCapabilities: [
+      { variantId: 'a', charges: { max: 5 }, casting: { requiresAttunement: true, requiresEquipped: true, spells: [{ spellId: 'light', name: 'Light', choices: [{ charges: 0, level: 0 }] }] } },
+      { variantId: 'a', baseItemId: 'staff', weapon: { versatile: true, reach: 5 } },
+      { variantId: 'a', baseItemId: 'sword', armor: { category: 'shield', base: 0, dexterity: false, bonus: 2, stealth: false, requiresAttunement: false } },
+    ] };
+    const result = npcItemCapabilities(entry, combined);
+    expect(result.chargeInfo?.max).toBe(5);
+    expect(result.capability?.weapon?.versatile).toBe(true);
+    expect(result.capability?.armor).toBeUndefined();
+    expect(npcItemSheetData('npc', entry, 'Staff', combined).activities?.map(row => row.id)).toEqual(['attack', 'spell:light']);
+    expect(npcItemCapabilities({ ...entry, baseItemId: 'unknown' }, combined).capability).toBeUndefined();
+  });
   it('does not expose actions for an unknown or mismatched definition', () => {
     expect(npcItemCapabilities({ ...entry, baseItemId: 'unknown' }, catalog).chargeInfo).toBeUndefined();
     expect(npcItemSheetData('npc', entry, 'Wand', { ...catalog, id: 'other' }).activities).toEqual([]);
