@@ -219,6 +219,20 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips immutable published homebrew definitions', () => {
+    const id = randomUUID();
+    const s = state({ publishedItemDefinitions: { [id]: { id, revision: 2, definition: {
+      id: 'homebrew_rope', name: 'Corda de teste', kind: 'gear', activation: 'carried',
+      effects: [], consumable: false, contents: [],
+    } } } });
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().publishedItemDefinitions).toEqual(s.publishedItemDefinitions);
+    db.save(state());
+    expect(db.load().publishedItemDefinitions).toBeUndefined();
+    db.close();
+  });
+
   it('round-trips private item definition drafts and revisions', () => {
     const id = randomUUID();
     const s = state({ itemDefinitionDrafts: { [id]: { id, revision: 3, definition: {

@@ -104,7 +104,7 @@ export function resolveTokenVisionProfile(
   if (token.characterId !== null) {
     const character = state.characters[token.characterId];
     if (character) {
-      const sheet = deps.characterSheet(character);
+      const sheet = deps.characterSheet(character, state);
       const activeConditions = outlined(character.conditions.active.map((c) => c.condition), character.adjustments);
       if (sheet) {
         const base =

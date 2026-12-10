@@ -1,8 +1,8 @@
-import { DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
 import { type SessionContext, violation } from './context';
 
-type DraftIntent = Extract<Intent, { kind: 'item_definition.create' | 'item_definition.patch' | 'item_definition.replace' | 'item_definition.remove' }>;
+type DraftIntent = Extract<Intent, { kind: 'item_definition.create' | 'item_definition.patch' | 'item_definition.replace' | 'item_definition.remove' | 'item_definition.publish' }>;
 
 /** Traduz apenas campos com correspondência inequívoca no schema do motor. */
 export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Item {
@@ -41,7 +41,7 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
   if (intent.kind === 'item_definition.create') {
     if (Object.keys(drafts).length >= MAX_ITEM_DEFINITION_DRAFTS) throw violation('Limite de rascunhos atingido');
     const definition = intent.data.definition;
-    if (ctx.deps.item(definition.id) || Object.values(drafts).some(d => d.definition.id === definition.id)) {
+    if (ctx.deps.item(definition.id) || Object.values(ctx.current.publishedItemDefinitions ?? {}).some(d => d.definition.id === definition.id) || Object.values(drafts).some(d => d.definition.id === definition.id)) {
       throw violation('Identificador de item já existe');
     }
     const id = ctx.deps.newId();
@@ -51,6 +51,20 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
   const current = drafts[draftId];
   if (!current || current.revision !== expectedRevision) throw violation('Rascunho alterado ou removido');
   const next = { ...drafts };
+  if (intent.kind === 'item_definition.publish') {
+    const published = ctx.current.publishedItemDefinitions ?? {};
+    if (Object.keys(published).length >= MAX_PUBLISHED_ITEM_DEFINITIONS) throw violation('Limite de itens publicados atingido');
+    if (ctx.deps.item(current.definition.id) || Object.values(published).some(d => d.definition.id === current.definition.id)) {
+      throw violation('Identificador de item já existe');
+    }
+    const validated = PublishedItemDefinitionSchema.safeParse(current.definition);
+    if (!validated.success) throw violation(validated.error.issues[0]?.message ?? 'Definição indisponível para publicação');
+    delete next[draftId];
+    return [
+      { op: 'add', path: '/itemDefinitionDrafts', value: next },
+      { op: 'add', path: '/publishedItemDefinitions', value: { ...published, [draftId]: { ...current, definition: validated.data } } },
+    ];
+  }
   if (intent.kind === 'item_definition.remove') {
     delete next[draftId];
   } else {

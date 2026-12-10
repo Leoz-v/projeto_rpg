@@ -7,10 +7,11 @@ import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema } from 'rules-engine/schemas';
-import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema } from '../shared/protocol';
+import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { characterSheet, creationOptions } from './character-sheet';
+import { campaignCompendium } from './campaign-compendium';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
@@ -79,7 +80,8 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (): Compendium => (compendium ??= loadSrdCompendium());
+const getCompendium = (state: SessionState | undefined = table?.view()?.state): Compendium =>
+  campaignCompendium(compendium ??= loadSrdCompendium(), state?.publishedItemDefinitions);
 let monsterIds: Set<string> | undefined;
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
 const creatureOf = (id: string) => resolveCreature(getCompendium().creatures, getCompendium().spells, id);
@@ -340,13 +342,13 @@ void app.whenReady().then(() => {
     campaigns: library,
     rng: cryptoRng,
     monsterExists,
-    pruneSteps: (steps) => pruneSelections(steps, getCompendium()),
-    characterSheet: (character) => characterSheet(character, getCompendium()).sheet ?? undefined,
+    pruneSteps: (steps, state) => pruneSelections(steps, getCompendium(state)),
+    characterSheet: (character, state) => characterSheet(character, getCompendium(state)).sheet ?? undefined,
     monsterHpMax: (id) => creatureOf(id)?.hp.average,
     creature: creatureOf,
-    item: (id) => getCompendium().items.find((i) => i.id === id),
+    item: (id, state) => getCompendium(state).items.find((i) => i.id === id),
     spell: (id) => getCompendium().spells.find((s) => s.id === id),
-    itemProblems: (entry) => inventoryEntryProblems(entry, getCompendium()),
+    itemProblems: (entry, state) => inventoryEntryProblems(entry, getCompendium(state)),
     resolve3dAssetMetrics: (key) => catalog3d.getEntry(key),
     addresses: localAddresses,
     emit,

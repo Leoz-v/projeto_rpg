@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch, type Intent, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
+import { campaignCompendium } from '../campaign-compendium';
+import { inventoryEntryProblems } from 'rules-engine';
 import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import gnomeRanger from '../../../packages/rules-engine/tests/fixtures/gnome-ranger-6.json';
@@ -3190,5 +3192,53 @@ describe('HostSession: private homebrew item definition drafts', () => {
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.remove', data: request }))).toBe('rule_violation');
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.remove', data: { ...request, expectedRevision: 2 } }))).toBe(true);
     expect(session.state.itemDefinitionDrafts).toEqual({});
+  });
+});
+
+describe('HostSession: publication of homebrew items', () => {
+  it('publishes an immutable native weapon atomically and exposes it to players', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = {
+      id: 'homebrew_wooden_sword', name: 'Wooden sword', kind: 'weapon' as const,
+      category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '1d6', type: 'bludgeoning' as const }, mastery: 'sap' as const,
+      properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
+    expect(session.deps.item(definition.id)).toBeUndefined();
+    expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, publish);
+    expect(applied(result)).toBe(true);
+    expect(session.state.itemDefinitionDrafts).toEqual({});
+    expect(session.deps.item(definition.id)).toEqual(definition);
+    expect(session.deps.itemProblems({ itemId: definition.id })).toEqual([]);
+    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]?.definition).toEqual(definition);
+    if (!result.change) throw new Error('missing change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(rejection(session.handle(GM.playerId, publish))).toBe('rule_violation');
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe('rule_violation');
+    expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
+  });
+  it('rejects out-of-scope or excessive damage definitions without consuming their draft', () => {
+    const session = setup();
+    const definition = {
+      id: 'homebrew_unsafe_weapon', name: 'Test', kind: 'weapon' as const,
+      category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '999999d6', type: 'slashing' as const }, mastery: 'sap' as const,
+      properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe('rule_violation');
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
+    expect(session.state.publishedItemDefinitions).toBeUndefined();
   });
 });
