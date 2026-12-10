@@ -20,6 +20,7 @@ import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
 import { ActorEffectsPanel } from './ActorEffectsPanel';
+import { actorEffectFavoriteEntries } from './actor-effect-presentation';
 import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
 import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
@@ -313,10 +314,11 @@ export function TidyCharacterSheetHost({
         );
       },
 
+      ...{ actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id)) },
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         return <>
-          <ActorEffectsPanel key={character.id} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} />
+          <ActorEffectsPanel key={character.id} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite} />
           <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} creationOnly />
           {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
             (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
