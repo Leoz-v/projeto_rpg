@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSrdCompendium, npcArmorDefense, npcArmorDefinition, type Inventory, type InventoryEntry } from '../../src';
+import { ItemSchema, loadSrdCompendium, npcArmorDefense, npcArmorDefinition, type Inventory, type InventoryEntry } from '../../src';
 
 const compendium = loadSrdCompendium();
 const base = compendium.creatures.find(c => c.id === 'goblin_warrior');
@@ -42,4 +42,23 @@ it('removes shield AC when untrained and reports armor speed penalty independent
   expect(result.walkPenalty).toBe(10);
   expect(result.reminders.join(' ')).toContain('Escudo sem treinamento');
   expect(npcArmorDefense(creature, inventory(shield), { armorId: null, shieldId: shield.instanceId, shieldTrained: false }, lookup).untrained).toBe(false);
+});
+
+describe('NPC fixed homebrew magical armor', () => {
+  const magic = (id: string, baseId: string, value: number) => ItemSchema.parse({
+    id, name: id, kind: 'magic_item', category: 'armor', rarity: 'uncommon', activation: 'equipped',
+    base: { kind: 'armor', ids: [baseId] }, effects: [{ type: 'flat_bonus', target: 'ac', value }],
+  });
+  it('derives armor and shield separately, rejecting mismatches and unsupported bonuses', () => {
+    const plate = magic('homebrew_plate', 'plate_armor', 2);
+    const shield = magic('homebrew_shield', 'shield', 1);
+    const find = (id: string) => [plate, shield].find(i => i.id === id) ?? lookup(id);
+    const a = entry(plate.id), s = entry(shield.id);
+    expect(npcArmorDefense(creature, inventory(a, s), { armorId: a.instanceId, shieldId: s.instanceId }, find).ac).toBe(23);
+    expect(npcArmorDefense(creature, inventory({ ...a, equipped: false }, s), { armorId: a.instanceId, shieldId: s.instanceId }, find).ac).toBe(17);
+    expect(npcArmorDefinition({ ...a, baseItemId: 'chain_mail' }, plate, find)).toBeUndefined();
+    expect(npcArmorDefinition({ ...s, variantId: 'plus_1' }, shield, find)).toBeUndefined();
+    expect(npcArmorDefinition(a, magic(plate.id, 'plate_armor', 4), find)).toBeUndefined();
+    expect(npcArmorDefinition(a, ItemSchema.parse({ ...plate, activation: 'carried' }), find)).toBeUndefined();
+  });
 });

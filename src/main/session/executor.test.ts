@@ -3325,3 +3325,58 @@ describe('HostSession: revision and copying of published homebrew items', () => 
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('HostSession: NPC published fixed magical equipment', () => {
+  it('uses campaign definitions for a native ranged attack and explicit armor selection', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Custom guard', 100], ['Target', 400]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 },
+        size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Custom guard' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Custom guard')?.id ?? '';
+    const targetTokenId = Object.values(session.state.tokens).find(t => t.name === 'Target')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const publish = (definition: ReturnType<typeof DraftItemDefinitionSchema.parse>) => {
+      expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+      const draft = Object.values(session.state.itemDefinitionDrafts ?? {}).find(d => d.definition.id === definition.id);
+      if (!draft) throw new Error('Missing draft');
+      expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+      expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === definition.id)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return instanceId;
+    };
+    const bow = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_bow', name: 'Guard bow', kind: 'magic_item',
+      category: 'weapon', rarity: 'uncommon', activation: 'equipped', base: { kind: 'weapon', ids: ['shortbow'] },
+      effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }] }));
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId: bow, proficient: true }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 1 }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.attack', instanceId: bow, targetTokenId, mode: 'ranged', twoHanded: false, visibility: 'public' }, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'attack_roll').at(-1)).toMatchObject({ label: 'Guard bow (Shortbow)', modifier: 6, range: 'ranged' });
+    expect(token().npcInventory?.inventory.items.some(e => e.itemId === 'arrows')).toBe(false);
+    const armorId = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_plate', name: 'Guard plate', kind: 'magic_item',
+      category: 'armor', rarity: 'uncommon', activation: 'equipped', base: { kind: 'armor', ids: ['plate_armor'] },
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] }));
+    const shieldId = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_shield', name: 'Guard shield', kind: 'magic_item',
+      category: 'armor', rarity: 'uncommon', activation: 'equipped', base: { kind: 'armor', ids: ['shield'] },
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }));
+    const original = session.blockOf(token())?.ac;
+    const select = { kind: 'armor.select' as const, loadout: { armorId, shieldId } };
+    expect(rejection(run(select, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run(select))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(23);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

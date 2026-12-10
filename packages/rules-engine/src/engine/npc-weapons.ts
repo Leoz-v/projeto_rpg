@@ -1,6 +1,7 @@
 import type { Creature } from '../schemas/creature';
 import type { InventoryEntry } from '../schemas/inventory';
 import type { Item, Weapon } from '../schemas/item';
+import { homebrewMagicEquipment } from '../schemas/homebrew-magic-equipment';
 import { abilityModifier } from './math';
 import { addFlat } from './spells';
 import { fitsBase } from './items';
@@ -33,7 +34,7 @@ export function npcWeaponDefinition(entry: Pick<InventoryEntry, 'itemId' | 'base
     if (entry.baseItemId !== undefined || entry.variantId !== undefined) return undefined;
     return { weapon: item, name: item.name, attackBonus: 0, damageBonus: 0, extraDamage: [], attunement: false, manual: false };
   }
-  if (item.kind !== 'magic_item' || !SIMPLE_MAGIC_WEAPONS.has(item.id) || item.base?.kind !== 'weapon' || item.consumable || item.charges || item.use || item.casting || item.summon) return undefined;
+  if (item.kind !== 'magic_item' || !(SIMPLE_MAGIC_WEAPONS.has(item.id) || (item.id.startsWith('homebrew_') && homebrewMagicEquipment(item))) || item.base?.kind !== 'weapon' || item.consumable || item.charges || item.use || item.casting || item.summon) return undefined;
   if (item.attunement && (item.attunement.by || item.attunement.classes.length || item.attunement.spellcaster)) return undefined;
   const baseId = entry.baseItemId ?? (item.base.ids.length === 1 ? item.base.ids[0] : undefined);
   const physical = baseId === undefined ? undefined : lookup(baseId);

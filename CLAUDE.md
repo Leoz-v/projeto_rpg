@@ -291,3 +291,5 @@ pnpm build
 - Óleos homebrew dão bônus iguais 1–3 de ataque/dano a uma arma própria não mágica elegível em combate; expiram no início do próximo turno, sem acumular aplicações do mesmo óleo (nota 0205).
 
 - Consumíveis homebrew de invocação fixa usam uma besta SRD de ND 0–1/4, uma ativa por fonte e invocador; o painel de atividades Tidy usa o formulário de posicionamento nativo (nota 0206). Duração acompanhada pelo mestre.
+
+- Equipamentos mágicos homebrew de bônus fixo compartilham o mesmo validador entre publicação e derivação NPC; treinamento e seleção de armadura continuam explícitos e a munição de ataques NPC segue o consumo nativo (nota 0207).

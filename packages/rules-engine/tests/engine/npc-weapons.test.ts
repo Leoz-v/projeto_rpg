@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSrdCompendium, npcWeaponAttack, npcWeaponDefinition, npcWeaponSupported, type InventoryEntry } from '../../src';
+import { ItemSchema, loadSrdCompendium, npcWeaponAttack, npcWeaponDefinition, npcWeaponSupported, type InventoryEntry } from '../../src';
 
 const compendium = loadSrdCompendium();
 const base = compendium.creatures.find(c => c.id === 'goblin_warrior');
@@ -75,5 +75,23 @@ describe('NPC magical weapons', () => {
     expect(npcWeaponAttack(creature, { ...ref, attuned: true }, frost, false, false, 'melee', lookup)?.damage).toEqual([{ dice: '1d6+3', type: 'slashing' }, { dice: '1d6', type: 'cold' }]);
     expect(npcWeaponDefinition(ref, frost, lookup)?.manual).toBe(true);
     expect(npcWeaponDefinition({ ...entry('energy_bow'), baseItemId: 'shortbow' }, item('energy_bow'), lookup)).toBeUndefined();
+  });
+});
+
+describe('NPC fixed homebrew magic weapons', () => {
+  const item = ItemSchema.parse({ id: 'homebrew_bow', name: 'Custom bow', kind: 'magic_item', category: 'weapon',
+    rarity: 'uncommon', activation: 'equipped', base: { kind: 'weapon', ids: ['shortbow'] },
+    effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }] });
+  const lookup = (id: string) => compendium.items.find(i => i.id === id);
+  it('uses the same bounded bonuses and fixed base as publication', () => {
+    const ref = entry(item.id);
+    expect(npcWeaponAttack(creature, ref, item, true, false, 'ranged', lookup)).toMatchObject({
+      toHit: 7, range: 80, longRange: 320, damage: [{ dice: '1d6+5', type: 'piercing' }],
+    });
+    expect(npcWeaponDefinition({ ...ref, baseItemId: 'longbow' }, item, lookup)).toBeUndefined();
+    expect(npcWeaponDefinition({ ...ref, variantId: 'plus_3' }, item, lookup)).toBeUndefined();
+    expect(npcWeaponAttack(creature, { ...ref, equipped: false }, item, true, false, 'ranged', lookup)).toBeUndefined();
+    expect(npcWeaponDefinition(ref, ItemSchema.parse({ ...item, effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 99 }] }), lookup)).toBeUndefined();
+    expect(npcWeaponDefinition(ref, ItemSchema.parse({ ...item, activation: 'carried' }), lookup)).toBeUndefined();
   });
 });
