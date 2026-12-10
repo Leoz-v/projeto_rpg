@@ -30,7 +30,19 @@ export const HomebrewHealingDiceSchema = z.string().regex(/^(?:[1-9]|1[0-9]|20)d
 export const HomebrewHealingSchema = z.strictObject({ dice: HomebrewHealingDiceSchema, temporary: z.boolean() });
 export const HomebrewArmorBonusSchema = z.int().min(1).max(3);
 
+// IDs estáveis do SRD com resolução já implementada pelo motor.
+export const HomebrewCastSpellSchema = z.enum(['magic_missile', 'hold_person', 'fireball']);
+export const HomebrewChargeRecoverySchema = z.string().regex(/^1d(?:4|6|8)(?:\+[1-3])?$/);
+export const HomebrewCastingSchema = z.strictObject({
+  spellId: HomebrewCastSpellSchema,
+  cost: z.int().min(1).max(10),
+  max: z.int().min(1).max(10),
+  regainDice: HomebrewChargeRecoverySchema,
+}).refine(value => value.cost <= value.max, { message: 'Custo maior que o máximo de cargas' });
+export type HomebrewCasting = z.infer<typeof HomebrewCastingSchema>;
+
 export const ItemDefinitionPatchSchema = z.strictObject({
+  chargedCasting: HomebrewCastingSchema.optional(),
   healing: HomebrewHealingSchema.optional(),
   armorClassBonus: HomebrewArmorBonusSchema.optional(),
   name: z.string().trim().min(1).max(200).optional(),
@@ -44,7 +56,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -72,7 +84,28 @@ export function homebrewArmorBonus(item: Item): number | undefined {
   return effect.value;
 }
 
-/** Publicação conservadora: somente perfis implementados e sem referências cruzadas.
+/** Apenas uma magia do SRD, sem escalonamento, com um reservatório por instância.
+ * A recuperação ao amanhecer usa a mesma fórmula limitada validada no Host. */
+export function homebrewChargedCasting(item: Item): HomebrewCasting | undefined {
+  if (item.kind !== 'magic_item' || !['wand', 'rod', 'staff'].includes(item.category) ||
+      item.consumable || item.effects.length !== 0 || item.use !== undefined ||
+      item.activation !== 'attuned' || !item.attunement ||
+      item.attunement.by !== undefined || item.attunement.classes.length !== 0 || item.attunement.spellcaster ||
+      item.base !== undefined || item.variants.length !== 0 || item.summon !== undefined ||
+      item.perPurchase !== undefined || item.rarity === undefined) return undefined;
+  const casting = item.casting;
+  const charges = item.charges;
+  const spell = casting?.spells[0];
+  if (!casting || casting.spells.length !== 1 || casting.saveDc !== undefined ||
+      casting.attackBonus !== undefined || casting.carried !== undefined ||
+      !spell || spell.level !== undefined || spell.maxCharges !== undefined ||
+      spell.note !== undefined || spell.noConcentration !== undefined ||
+      !charges || charges.lastCharge !== undefined || charges.regain !== undefined) return undefined;
+  const parsed = HomebrewCastingSchema.safeParse({ spellId: spell.spellId, cost: spell.charges, max: charges.max, regainDice: charges.regainDice });
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Publicação conservadora: somente perfis implementados e referências SRD permitidas.
  * Limites também valem ao carregar o banco e receber snapshots. */
 export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(item => {
   if (JSON.stringify(item).length > 4000 || item.name.length > 200 || item.id.length > 100 ||
@@ -86,6 +119,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
     ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined);
   if (item.kind === 'magic_item') {
+    if (homebrewChargedCasting(item) !== undefined) return true;
     if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
         item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
         item.perPurchase !== undefined) return false;
@@ -93,7 +127,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     return (item.category === 'potion' && homebrewHealing(item) !== undefined) || homebrewArmorBonus(item) !== undefined;
   }
   return false;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível e bônus passivo de CA validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, bônus passivo de CA e conjuração com cargas validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
