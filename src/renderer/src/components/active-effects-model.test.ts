@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TableView } from '../../../shared/ipc';
 import { NO_CONDITIONS, type SessionCharacter, type Token } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
-import { buildActiveEffects, resolveActiveEffectsToken } from './active-effects-model';
+import { buildActiveEffects, buildCharacterActiveEffects, resolveActiveEffectsToken } from './active-effects-model';
 
 const MAP_ID = '00000000-0000-4000-8000-000000000010';
 const OTHER_MAP_ID = '00000000-0000-4000-8000-000000000011';
@@ -193,5 +193,29 @@ describe('buildActiveEffects', () => {
     const bystanderGrouped = buildActiveEffects(bystanderView, goblin);
     expect(bystanderGrouped.temporary).toHaveLength(2);
     expect(bystanderGrouped.temporary.every((e) => e.action === undefined)).toBe(true);
+  });
+});
+
+describe('buildCharacterActiveEffects', () => {
+  it('shows character-owned effects without a map token and respects viewer permissions', () => {
+    const character = makeCharacter({ concentration: { spellId: 'bless', name: 'Bless' }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 } });
+    const owner = buildCharacterActiveEffects(makeView({ role: 'player', characters: [character] }), CHAR_ID);
+    expect(owner.temporary[0]?.action?.intent).toEqual({ kind: 'concentration.end', data: { characterId: CHAR_ID } });
+    expect(owner.passive.map(e => e.id)).toEqual(['condition:prone', 'exhaustion']);
+    const other = buildCharacterActiveEffects(makeView({ role: 'player', playerId: OTHER_PLAYER_ID, characters: [character] }), CHAR_ID);
+    expect([...other.temporary, ...other.passive].every(e => e.action === undefined)).toBe(true);
+    expect(buildCharacterActiveEffects(makeView(), CHAR_ID)).toEqual({ temporary: [], passive: [] });
+  });
+  it('includes timed effects only for an unambiguous active-map combat token', () => {
+    const character = makeCharacter();
+    const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, characterId: CHAR_ID });
+    const duplicate = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, characterId: CHAR_ID });
+    const combat: NonNullable<TableView['state']['combat']> = { round: 1, turn: 0, combatants: [{ tokenId: hero.id, initiative: 10, modifier: 0 }], effects: [
+      { id: 'vex', kind: 'vex', sourceTokenId: duplicate.id, targetTokenId: hero.id, until: { at: 'turn_end', tokenId: duplicate.id, round: 1 } },
+    ] };
+    const single = makeView({ characters: [character], tokens: [hero, duplicate], combat });
+    expect(buildCharacterActiveEffects(single, CHAR_ID).temporary.map(e => e.id)).toEqual(['timed:vex']);
+    const ambiguous = makeView({ characters: [character], tokens: [hero, duplicate], combat: { ...combat, combatants: [...combat.combatants, { tokenId: duplicate.id, initiative: 5, modifier: 0 }] } });
+    expect(buildCharacterActiveEffects(ambiguous, CHAR_ID).temporary).toEqual([]);
   });
 });

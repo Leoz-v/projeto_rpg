@@ -220,10 +220,10 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
  * Ajustes do mestre e efeitos de magia (nota 0060): estes têm `spell` e o dono
  * do personagem também pode tirá-los (Mage Armor ao vestir armadura).
  */
-export function Adjustments({ character, isGm, canEdit = false }: { character: SessionCharacter; isGm: boolean; canEdit?: boolean }) {
+export function Adjustments({ character, isGm, canEdit = false, creationOnly = false }: { character: SessionCharacter; isGm: boolean; canEdit?: boolean; creationOnly?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (character.adjustments.length === 0 && !isGm) return null;
+  if ((creationOnly || character.adjustments.length === 0) && !isGm) return null;
   return (
     <section className="adjustments" aria-label="Ajustes do mestre e efeitos de magia">
       <div className="row inventory-heading">
@@ -234,8 +234,8 @@ export function Adjustments({ character, isGm, canEdit = false }: { character: S
           </button>
         )}
       </div>
-      {character.adjustments.length === 0 && !adding && <p className="hint">Nenhum ajuste. Bênçãos, maldições e itens caseiros entram aqui, por cima da ficha.</p>}
-      <ul className="adjustment-list">
+      {!creationOnly && character.adjustments.length === 0 && !adding && <p className="hint">Nenhum ajuste. Bênçãos, maldições e itens caseiros entram aqui, por cima da ficha.</p>}
+      {!creationOnly && <ul className="adjustment-list">
         {character.adjustments.map((a) => (
           <li key={a.id}>
             <div>
@@ -258,7 +258,7 @@ export function Adjustments({ character, isGm, canEdit = false }: { character: S
             )}
           </li>
         ))}
-      </ul>
+      </ul>}
       {error && <p className="error">{error}</p>}
       {adding && <NewAdjustment characterId={character.id} onDone={() => { setAdding(false); }} />}
     </section>
