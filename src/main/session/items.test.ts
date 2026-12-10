@@ -348,3 +348,50 @@ describe('Published composed passive homebrew effects', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published linked temporary homebrew buff', () => {
+  const homebrew = ItemSchema.parse({ id: 'homebrew_timed_buff', name: 'Test potion', kind: 'magic_item', category: 'potion',
+    rarity: 'common', activation: 'carried', consumable: true, use: {
+      duration: 'Até o início do próximo turno', parts: [{ kind: 'buff', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }],
+    } });
+  it('refuses outside combat or on another target without consuming; expires automatically', () => {
+    const t = table([10], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { timedBuff: {
+      duration: 'Até o início do próximo turno', effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }],
+    } } });
+    const sheet = () => t.session.deps.characterSheet(t.character());
+    const baseline = sheet()?.ac.total ?? 0;
+    expect(rejection(t.use())).toBe('rule_violation');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.thorin, t.target] } }))).toBe(true);
+    if (t.session.state.combat?.combatants[t.session.state.combat.turn]?.tokenId !== t.thorin) {
+      expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    }
+    expect(rejection(t.use({ self: false, targetTokenIds: [t.target] }))).toBe('rule_violation');
+    expect(rejection(t.use({}, BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(sheet()?.ac.total).toBe(baseline + 2);
+    expect(t.character().adjustments[0]?.until).toMatchObject({ at: 'turn_start', tokenId: t.thorin });
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().adjustments).toHaveLength(1);
+    expect(sheet()?.ac.total).toBe(baseline + 2);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    expect(sheet()?.ac.total).toBe(baseline + 2);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    expect(t.character().adjustments).toEqual([]);
+    expect(sheet()?.ac.total).toBe(baseline);
+    expect(t.valid()).toBe(true);
+  });
+  it('removes a buff when combat ends', () => {
+    const t = table([10], { itemId: homebrew.id }, { homebrew, homebrewPatch: { timedBuff: {
+      duration: 'Até o fim do próximo turno', effects: [{ type: 'resistance', damageType: 'fire' }],
+    } } });
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.thorin, t.target] } }))).toBe(true);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().adjustments[0]?.until).toMatchObject({ at: 'turn_end', tokenId: t.thorin });
+    expect(t.session.deps.characterSheet(t.character())?.defenses.resistances.map(r => r.damageType)).toContain('fire');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.end', data: {} }))).toBe(true);
+    expect(t.character().adjustments).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+});
