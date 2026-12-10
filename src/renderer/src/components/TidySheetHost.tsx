@@ -20,7 +20,7 @@ import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
 import { ActorEffectsPanel } from './ActorEffectsPanel';
-import { actorEffectFavoriteEntries } from './actor-effect-presentation';
+import { actorEffectFavoriteEntries, effectPreferenceKey } from './actor-effect-presentation';
 import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
 import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
@@ -318,7 +318,7 @@ export function TidyCharacterSheetHost({
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         return <>
-          <ActorEffectsPanel key={character.id} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite} />
+          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite} />
           <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} creationOnly />
           {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
             (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
@@ -406,7 +406,7 @@ export function TidyNpcSheetHost({
       token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? <>
-        <ActorEffectsPanel key={token.id} groups={buildActiveEffects(view, token)} canEdit={control} />
+        <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} groups={buildActiveEffects(view, token)} canEdit={control} />
         {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||
           (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
           <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />}

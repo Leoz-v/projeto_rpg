@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VisualEffectEntry } from './active-effects-model';
-import { actorEffectSections, actorEffectFavoriteEntries, effectFavoriteId, visibleEffectColumns } from './actor-effect-presentation';
+import { actorEffectSections, actorEffectFavoriteEntries, effectFavoriteId, visibleEffectColumns, defaultEffectPreferences, parseEffectPreferences, effectPreferenceKey, isUniqueEffect } from './actor-effect-presentation';
 const row: VisualEffectEntry = { id: 'adjustment:a', name: 'Bless', category: 'temporary', icon: 'spell', tint: '#fff', sourceLabel: 'Magia', durationLabel: 'Concentração' };
 describe('actor effect presentation', () => {
   it('uses native widths and hides lower priority columns on narrow sheets', () => {
@@ -17,5 +17,26 @@ describe('actor effect presentation', () => {
     expect(actorEffectFavoriteEntries({ temporary: [row, row], passive: [] })).toEqual([]);
     expect(actorEffectFavoriteEntries({ temporary: [], passive: [] })).toEqual([]);
     expect(actorEffectFavoriteEntries({ temporary: [{ ...row, stateLabel: 'Suprimida' }], passive: [] })[0]?.description).toBe('Suprimida');
+  });
+});
+
+describe('actor effect interaction preferences', () => {
+  it('validates section preferences independently and preserves an explicit empty selection', () => {
+    expect(parseEffectPreferences('{')).toEqual(defaultEffectPreferences());
+    expect(parseEffectPreferences(JSON.stringify({ temporary: { collapsed: true, hidden: true, columns: ['duration', 'invalid', 'duration'] }, passive: { columns: [] } }))).toEqual({ temporary: { collapsed: true, hidden: true, columns: ['duration'] }, passive: { collapsed: false, hidden: false, columns: [] } });
+    expect(parseEffectPreferences(JSON.stringify({ temporary: { columns: null, hidden: 'yes' } }))).toEqual(defaultEffectPreferences());
+  });
+  it('respects explicit columns before responsive hiding', () => {
+    expect(visibleEffectColumns(480, 16, 4, ['source']).map(c => c.key)).toEqual(['source']);
+    expect(visibleEffectColumns(480, 16, 4, [])).toEqual([]);
+    expect(visibleEffectColumns(320, 16, 4, ['source'])).toEqual([]);
+    expect(visibleEffectColumns(352, 16, 4, ['source']).map(c => c.key)).toEqual(['source']);
+  });
+  it('isolates actor scopes and rejects ambiguous row actions', () => {
+    expect(effectPreferenceKey('a', 'b', 'character', 'c')).not.toBe(effectPreferenceKey('a', 'b', 'token', 'c'));
+    expect(effectPreferenceKey('a', 'b', 'character', 'c')).not.toBe(effectPreferenceKey('a', 'other', 'character', 'c'));
+    expect(isUniqueEffect({ temporary: [row], passive: [] }, row.id)).toBe(true);
+    expect(isUniqueEffect({ temporary: [row, row], passive: [] }, row.id)).toBe(false);
+    expect(isUniqueEffect({ temporary: [], passive: [] }, row.id)).toBe(false);
   });
 });
