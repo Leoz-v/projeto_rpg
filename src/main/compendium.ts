@@ -1,4 +1,4 @@
-import { chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -113,6 +113,17 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
     });
 }
 
+/** Shared presentation of engine-derived defenses, not a second rule implementation. */
+function defensePresentation(defenses: ReturnType<typeof creatureDefenses>['defenses']) {
+  return {
+    resistances: defenses.resistances.map(r => DAMAGE_NAME[r.damageType]),
+    vulnerabilities: defenses.vulnerabilities.map(r => DAMAGE_NAME[r.damageType]),
+    immunities: defenses.damageImmunities.map(r => DAMAGE_NAME[r.damageType]),
+    conditionImmunities: defenses.conditionImmunities.map(c => CONDITION_NAME[c.condition]),
+    damageReductions: defenses.damageReductions.map(r => ({ damageType: DAMAGE_NAME[r.damageType], amount: r.amount, source: r.source.name })),
+  };
+}
+
 /** Bloco inteiro de um monstro; `null` se não existe. */
 export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterBlockView | null {
   // O bloco dentro de uma magia (nota 0126) também: montado pelo id.
@@ -136,7 +147,15 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
       },
     ];
   });
-  return { creature, spells: spellList, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
+  const base = creatureDefenses(creature);
+  const vision = creatureVisionProfile(creature);
+  const senseEntries = [
+    { sense: 'darkvision', feet: vision.darkvisionFeet },
+    { sense: 'blindsight', feet: vision.blindsightFeet },
+    { sense: 'tremorsense', feet: vision.tremorsenseFeet },
+    { sense: 'truesight', feet: vision.truesightFeet },
+  ].filter(entry => entry.feet > 0);
+  return { creature, spells: spellList, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
 }
 
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */
@@ -189,10 +208,7 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
   const { defenses } = result;
   return {
     baseAc: creature.ac, ac: result.ac,
-    resistances: defenses.resistances.map(r => DAMAGE_NAME[r.damageType]),
-    vulnerabilities: defenses.vulnerabilities.map(r => DAMAGE_NAME[r.damageType]),
-    immunities: defenses.damageImmunities.map(r => DAMAGE_NAME[r.damageType]),
-    conditionImmunities: defenses.conditionImmunities.map(c => CONDITION_NAME[c.condition]),
+    ...defensePresentation(defenses),
     reminders: result.reminders,
   };
 }

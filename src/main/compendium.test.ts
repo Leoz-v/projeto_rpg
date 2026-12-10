@@ -77,6 +77,8 @@ describe('monsterBlock', () => {
     expect(block?.abilities).toMatchObject({ str: { modifier: 8, save: 8 }, dex: { modifier: 0, save: 6 } });
     expect(block?.spells.find((s) => s.spellId === 'fireball')).toMatchObject({ name: 'Fireball', structured: true, use: { id: 'spell_fireball', perDay: 1 } });
     expect(block?.creature.traits.map((t) => t.id)).toContain('legendary_resistance');
+    expect(block?.defenses?.immunities).toContain('Fogo');
+    expect(block?.defenses?.senseEntries.some(entry => entry.feet > 0)).toBe(true);
     expect(monsterBlock({ creatures: [], spells: [] }, 'x')).toBeNull();
   });
 });

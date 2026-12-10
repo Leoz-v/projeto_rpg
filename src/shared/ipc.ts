@@ -108,6 +108,12 @@ export interface ItemSummary {
 
 /** Ação de um monstro do compêndio que o mestre usa com o token: ataque ou salvaguarda. */
 /** Bloco de um monstro com os modificadores e salvaguardas calculados pelo motor. */
+export interface NpcDamageReductionView {
+  damageType: string;
+  amount: string;
+  source: string;
+}
+
 export interface NpcDefenseView {
   baseAc: number;
   ac: number;
@@ -115,11 +121,16 @@ export interface NpcDefenseView {
   vulnerabilities: string[];
   immunities: string[];
   conditionImmunities: string[];
+  damageReductions?: NpcDamageReductionView[];
   reminders: string[];
 }
 
 export interface MonsterBlockView {
   creature: Creature;
+  /** Published block only, without token equipment or situational effects. */
+  defenses?: Pick<NpcDefenseView, 'resistances' | 'vulnerabilities' | 'immunities' | 'conditionImmunities' | 'damageReductions' | 'reminders'> & {
+    senseEntries: { sense: string; feet: number }[];
+  };
   abilities: Record<Ability, { modifier: number; save: number }>;
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
   spells: {
