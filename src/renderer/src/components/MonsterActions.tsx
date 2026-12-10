@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { shiftedVariant } from 'rules-engine/forms';
 import { availableMonsterUses } from 'rules-engine/monster-uses';
-import type { MonsterAction } from '../../../shared/ipc';
+import type { MonsterAction, MonsterBlockView } from '../../../shared/ipc';
 import type { Token } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
@@ -11,7 +11,7 @@ import { SummonForm } from './Summons';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-labels';
 
 /** Ações do monstro do token selecionado: ataques contra um alvo e salvaguardas contra vários (o dano vira proposta no chat). */
-type LoadedActions = { key: string; actions: MonsterAction[]; error: string | null };
+type LoadedActions = { key: string; actions: MonsterAction[]; block: MonsterBlockView | null; error: string | null };
 
 export function useMonsterActionList(monsterId: string | null, shiftId: string | undefined, enabled = true) {
   const key = JSON.stringify([monsterId, shiftId, enabled]);
@@ -22,17 +22,17 @@ export function useMonsterActionList(monsterId: string | null, shiftId: string |
     void Promise.all([window.vtt.monsterActions(monsterId), window.vtt.monsterBlock(monsterId)]).then(([actions, block]) => {
       if (!current) return;
       if (!actions.ok || !block.ok || !block.value) {
-        setLoaded({ key, actions: [], error: !actions.ok ? actions.error.message : !block.ok ? block.error.message : 'Bloco indisponível.' });
+        setLoaded({ key, actions: [], block: null, error: !actions.ok ? actions.error.message : !block.ok ? block.error.message : 'Bloco indisponível.' });
         return;
       }
       const allowed = new Set(shiftedVariant(block.value.creature, shiftId).actions.map(action => action.id));
-      setLoaded({ key, actions: actions.value.filter(action => allowed.has(action.id)), error: null });
+      setLoaded({ key, actions: actions.value.filter(action => allowed.has(action.id)), block: block.value, error: null });
     }, (error: unknown) => {
-      if (current) setLoaded({ key, actions: [], error: error instanceof Error ? error.message : String(error) });
+      if (current) setLoaded({ key, actions: [], block: null, error: error instanceof Error ? error.message : String(error) });
     });
     return () => { current = false; };
   }, [monsterId, shiftId, enabled, key]);
-  return { actions: loaded?.key === key ? loaded.actions : [], loading: enabled && monsterId !== null && loaded?.key !== key,
+  return { actions: loaded?.key === key ? loaded.actions : [], block: loaded?.key === key ? loaded.block : null, loading: enabled && monsterId !== null && loaded?.key !== key,
     error: loaded?.key === key ? loaded.error : null };
 }
 

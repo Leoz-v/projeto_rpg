@@ -39,6 +39,7 @@ import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
 import { MonsterActionControls, useMonsterActionList } from './MonsterActions';
+import { MultiattackForm, multiattackRows } from './Multiattack';
 import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
@@ -349,15 +350,26 @@ export function TidyNpcSheetHost({
     !token.form && !token.shift && token.mapId === view.state.activeMapId;
   const combat = useMonsterActionList(token.monsterId, undefined, combatEnabled);
   const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
+  const block = combat.block;
+  const compound = block ? multiattackRows(block.creature.actions) : [];
   const combatActions = combatEnabled && !combat.loading && !combat.error ? {
-    actionIds: combat.actions.map(action => action.id),
+    actionIds: [...new Set([...combat.actions.map(action => action.id), ...compound.map(action => action.id)])],
     render: ({ actionId, pending, legendaryExhausted, execute }: {
       actionId: string; pending: boolean; legendaryExhausted: boolean;
       execute: (action: () => Promise<string | null>) => void;
-    }) => <MonsterActionControls key={actionId} tokenId={token.id} uses={token.uses}
-      targets={targets} actions={combat.actions.filter(action => action.id === actionId)}
-      pending={pending} legendaryExhausted={legendaryExhausted} execute={execute}
-      requireExplicitTarget onError={() => { /* Shared Tidy execute reports errors. SummonForm owns its errors. */ }} />,
+    }) => {
+      const multiattack = compound.find(action => action.id === actionId);
+      if (block && multiattack) {
+        return <MultiattackForm key={actionId} token={token} block={block} action={multiattack}
+          data={multiattack.multiattack} description={multiattack.description} targets={targets}
+          pending={pending || legendaryExhausted} execute={execute} requireExplicitTarget
+          onError={() => { /* Shared Tidy execute reports errors. */ }} />;
+      }
+      return <MonsterActionControls key={actionId} tokenId={token.id} uses={token.uses}
+        targets={targets} actions={combat.actions.filter(action => action.id === actionId)}
+        pending={pending} legendaryExhausted={legendaryExhausted} execute={execute}
+        requireExplicitTarget onError={() => { /* Shared Tidy execute reports errors. SummonForm owns its errors. */ }} />;
+    },
   } : undefined;
   return (
     <TidyNpcSheet
