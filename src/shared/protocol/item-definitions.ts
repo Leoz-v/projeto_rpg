@@ -436,6 +436,27 @@ export function homebrewScroll(item: Item): Extract<Item, { kind: 'magic_item' }
   return variant;
 }
 
+// Referências fechadas a bestas SRD de ND 0 ou 1/4; nunca blocos arbitrários.
+export const HomebrewSummonCreatureSchema = z.enum(['cat', 'owl', 'rat', 'raven', 'wolf']);
+export const HomebrewSummonSchema = z.strictObject({
+  options: z.tuple([z.strictObject({ monsterId: HomebrewSummonCreatureSchema, count: z.literal(1) })]),
+  range: z.literal(30),
+  initiative: z.literal('after'),
+  vanish: z.literal(true),
+  withSummoner: z.literal(true),
+  maxActive: z.literal(1),
+  duration: z.literal('1 hora (mestre acompanha)'),
+});
+export function homebrewSummon(item: Item): z.infer<typeof HomebrewSummonSchema> | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'wondrous' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.use !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const parsed = HomebrewSummonSchema.safeParse(item.summon);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Publicação conservadora: somente perfis implementados e referências SRD permitidas.
  * Limites também valem ao carregar o banco e receber snapshots. */
 export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(item => {
@@ -453,13 +474,13 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
     ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined || homebrewCombat(item) !== undefined);
-  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined || homebrewScroll(item) !== undefined) return true;
+  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined || homebrewScroll(item) !== undefined || homebrewSummon(item) !== undefined) return true;
   if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
       item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
       item.perPurchase !== undefined) return false;
   if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
   return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined || homebrewSlotRecovery(item) !== undefined || homebrewWeaponOil(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, óleos de arma, usos ofensivos e avanços fixos validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, óleos de arma, invocações fixas, usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

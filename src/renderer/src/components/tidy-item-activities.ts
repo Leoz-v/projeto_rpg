@@ -4,7 +4,7 @@ import type { TidyItemSheetData } from 'tidy5e-sheet';
 import { sharedActivityUses } from './activity-resources';
 type Activity = NonNullable<TidyItemSheetData['activities']>[number] & { uses?: ReturnType<typeof sharedActivityUses> };
 
-export type InventoryActivityAction = { kind: 'attack' | 'use' | 'scroll' } | { kind: 'spell'; spellId: string };
+export type InventoryActivityAction = { kind: 'attack' | 'use' | 'scroll' | 'summon' } | { kind: 'spell'; spellId: string };
 
 /** Apenas capacidades da instância derivadas pelo motor; nunca interpretar a descrição como regra. */
 export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['attacks'][number] | undefined): Activity[] {
@@ -18,6 +18,11 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
     const { use } = line;
     const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? `–${use.maxCharges}` : ''}.`;
     rows.push({ id: 'use', name: 'Usar item', type: 'utility', ...(use.charges !== undefined && use.charges > 0 && line.charges ? { uses: sharedActivityUses(line.charges) } : {}), description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
+  }
+  if (line.summon) {
+    rows.push({ id: 'summon', name: 'Invocar criatura', type: 'summon',
+      ...(line.charges ? { uses: sharedActivityUses(line.charges) } : {}),
+      description: `Até ${line.summon.range} ft${line.summon.duration ? ' · ' + line.summon.duration : ''}` });
   }
   if (line.scroll?.spell != null) {
     rows.push({ id: 'scroll', name: line.scroll.spell, type: 'cast', description: line.scroll.problem ?? 'Ler pergaminho' });
@@ -33,7 +38,7 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
 
 export function resolveInventoryActivity(line: InventoryLine, attack: DerivedSheet['attacks'][number] | undefined, id: string): InventoryActivityAction | undefined {
   if (!inventoryActivities(line, attack).some(row => row.id === id)) return undefined;
-  if (id === 'attack' || id === 'use' || id === 'scroll') return { kind: id };
+  if (id === 'attack' || id === 'use' || id === 'scroll' || id === 'summon') return { kind: id };
   if (id.startsWith('spell:')) return { kind: 'spell', spellId: id.slice(6) };
   return undefined;
 }
