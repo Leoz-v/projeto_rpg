@@ -205,6 +205,7 @@ function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionRe
   if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
     token = { ...token };
     delete token.npcJournal;
+    delete token.npcBiography;
     delete token.npcInventory;
   }
   if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
@@ -500,7 +501,7 @@ export function visibleProposals(state: SessionState, viewer: Viewer): SessionSt
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;

@@ -89,17 +89,28 @@ export function prepareWizardSpells(ctx: SessionContext, playerId: string, role:
 }
 
 /** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
-export function updateBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.biography'>): PatchOp[] {
-  const character = ctx.ownCharacter(playerId, role, data.characterId);
-  let biography = { ...character.biography };
-  for (const { field, expected } of data.edits) {
+export function applyBiographyEdits(previous: SessionCharacter['biography'], edits: IntentData<'character.biography'>['edits']) {
+  const biography = { ...previous };
+  for (const { field, expected } of edits) {
     if ((biography[field] ?? '') !== expected) throw violation('Biografia alterada por outro editor; revise os campos antes de salvar.');
   }
-  for (const { field, value } of data.edits) {
-    if (value === '') biography = Object.fromEntries(Object.entries(biography).filter(([key]) => key !== field));
+  for (const { field, value } of edits) {
+    if (value === '') delete biography[field];
     else biography[field] = value;
   }
-  return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: biography }];
+  return biography;
+}
+
+export function updateBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.biography'>): PatchOp[] {
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: applyBiographyEdits(character.biography, data.edits) }];
+}
+
+export function updateNpcBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.biography'>): PatchOp[] {
+  const token = ctx.token(data.tokenId);
+  if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
+  if (token.characterId !== null || token.monsterId === null) throw violation('Biografia disponível apenas para criaturas independentes');
+  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcBiography'), value: applyBiographyEdits(token.npcBiography, data.edits) }];
 }
 
 /**

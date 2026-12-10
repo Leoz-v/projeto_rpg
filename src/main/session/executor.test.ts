@@ -3127,3 +3127,30 @@ describe('HostSession: contextual NPC d20', () => {
     expect(str.input.bonusDice).toBeUndefined();
   });
 });
+
+
+describe('HostSession: private NPC biography', () => {
+  it('checks control, applies edits atomically and redacts private fields from views and patches', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
+      mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId],
+    } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')!.id;
+    const edit = (playerId: string, edits: Extract<Intent, { kind: 'npc.biography' }>['data']['edits']) =>
+      session.handle(playerId, { kind: 'npc.biography', data: { tokenId, edits } });
+    const first = [{ field: 'biography' as const, expected: '', value: 'Private history' }];
+    expect(rejection(edit(BRUNO.playerId, first))).toBe('not_allowed');
+    const saved = edit(ANA.playerId, first);
+    expect(applied(saved)).toBe(true);
+    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcBiography).toBeUndefined();
+    expect(JSON.stringify(session.patchFor(saved.change!, BRUNO.playerId).ops)).not.toContain('Private history');
+    expect(JSON.stringify(session.patchFor(saved.change!, ANA.playerId).ops)).toContain('Private history');
+    expect(applied(edit(GM.playerId, [{ field: 'appearance', expected: '', value: 'Green cloak' }, { field: 'biography', expected: '', value: 'Stale' }]))).toBe(false);
+    expect(session.state.tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    expect(applied(edit(GM.playerId, [{ field: 'biography', expected: 'Private history', value: '' }]))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcBiography).toEqual({});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

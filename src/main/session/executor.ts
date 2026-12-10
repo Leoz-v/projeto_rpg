@@ -3,7 +3,7 @@ import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type I
 import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
-import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareWizardSpells, updateBiography, updateCharacter, updateItem } from './characters';
+import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
@@ -248,6 +248,8 @@ export class HostSession extends SessionContext {
         return prepareWizardSpells(this, playerId, role, intent.data);
       case 'character.biography':
         return updateBiography(this, playerId, role, intent.data);
+      case 'npc.biography':
+        return updateNpcBiography(this, playerId, role, intent.data);
       case 'npc.inventory':
         return mutateNpcInventory(this, playerId, role, intent.data);
       case 'token.journal': {
