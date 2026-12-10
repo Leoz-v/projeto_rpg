@@ -12,17 +12,17 @@ export function changeNpcCharges(ctx: SessionContext, inventory: Inventory, entr
   if (change === 'restore') {
     if (amount > charged.max - available) throw violation('Não há tantas cargas gastas');
     entry.chargesSpent = charged.max - available - amount;
-    return [name + ': recuperou ' + amount + ', restam ' + (available + amount) + '/' + charged.max];
+    return [`${name}: recuperou ${amount}, restam ${available + amount}/${charged.max}`];
   }
   if (amount > available) throw violation(name + ': cargas insuficientes');
-  if (amount === 0) return [name + ': sem gasto de cargas, restam ' + available + '/' + charged.max];
+  if (amount === 0) return [`${name}: sem gasto de cargas, restam ${available}/${charged.max}`];
   const left = available - amount;
   entry.chargesSpent = charged.max - left;
-  const notes = [name + ': gastou ' + amount + ', restam ' + left + '/' + charged.max];
+  const notes = [`${name}: gastou ${amount}, restam ${left}/${charged.max}`];
   const rule = charged.item.charges?.lastCharge;
   if (left === 0 && rule !== undefined) {
     const d20 = rule === 'destroyed' ? undefined : rollDice('1d20', ctx.deps.rng).total;
-    if (d20 !== undefined) notes.push('Última carga: d20 = ' + d20);
+    if (d20 !== undefined) notes.push(`Última carga: d20 = ${d20}`);
     const outcome = lastChargeOutcome(rule, d20 ?? 0);
     if (outcome === 'destroyed') {
       inventory.items = inventory.items.filter(e => e.instanceId !== entry.instanceId);
@@ -51,7 +51,7 @@ export function npcDawnChargeRecovery(ctx: SessionContext, playerId: string): Pa
       if (spent === entry.chargesSpent) continue;
       entry.chargesSpent = spent;
       changed = true;
-      notes.push(usedItemName(charged.item, entry.variantId).slice(0, 100) + ': recuperou ' + (available - before) + ' (' + charged.regain + ': ' + rolled + '), restam ' + available + '/' + charged.max);
+      notes.push(`${usedItemName(charged.item, entry.variantId).slice(0, 100)}: recuperou ${available - before} (${charged.regain}: ${rolled}), restam ${available}/${charged.max}`);
     }
     if (changed) {
       ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'npcInventory'), value: { ...previous, revision: previous.revision + 1, inventory: validateTransferredInventory(inventory) } });

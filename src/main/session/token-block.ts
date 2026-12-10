@@ -1,4 +1,4 @@
-import { npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item } from 'rules-engine';
+import { npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item, type NamedEffects } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -39,7 +39,7 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
 }
 
 /** Efeitos de rolagem do equipamento, sem modificar o bloco ou spellEffects persistidos. */
-export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'weapon' | 'other'): import('rules-engine').NamedEffects[] {
+export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'weapon' | 'other'): NamedEffects[] {
   const current = token.npcInventory;
   if (!creature || !current || token.characterId !== null || token.summon !== null || token.form || token.shift) return [];
   const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item) : [];

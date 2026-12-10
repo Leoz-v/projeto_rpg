@@ -77,8 +77,8 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
   };
   if (action.kind === 'spell') return <ItemChargesControl character={character} line={line} charges={line.charges} spellId={action.spellId} showChargeAdjustments={false} />;
   if (action.kind === 'use') return <div className="stack">
-    <button type="button" className="button button-small" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Fechar uso' : 'Usar item'}</button>
-    {open && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => setOpen(false)} />}
+    <button type="button" className="button button-small" aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar item'}</button>
+    {open && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setOpen(false); }} />}
   </div>;
   if (action.kind === 'scroll') return <div className="stack">
     <button type="button" className="button button-small" disabled={busy || (line.scroll?.problem !== undefined && !ctx.isGm)} onClick={() => { if (window.confirm('Ler este pergaminho?')) void read(); }}>Ler pergaminho</button>
@@ -89,8 +89,8 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
   const roller = ctx.roller;
   return <div className="stack">
     <div className="row">
-      <button type="button" className="button button-small" onClick={() => roller.attack(current)}>Atacar</button>
-      <button type="button" className="button button-small" onClick={() => roller.damage(current.instanceId, false)}>Rolar dano</button>
+      <button type="button" className="button button-small" onClick={() => { roller.attack(current); }}>Atacar</button>
+      <button type="button" className="button button-small" onClick={() => { roller.damage(current.instanceId, false); }}>Rolar dano</button>
     </div>
     {ctx.rolls.error && <p className="error" role="alert">{ctx.rolls.error}</p>}
   </div>;

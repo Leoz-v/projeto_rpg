@@ -1,3 +1,4 @@
+import type { Token } from '../shared/protocol';
 import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
@@ -93,7 +94,7 @@ it('publishes exact-id NPC capabilities without changing normal searches', () =>
 
 it('derives effective NPC defenses without mutating the published statblock', () => {
   const compendium = loadSrdCompendium();
-  const token: import('../shared/protocol').Token = {
+  const token: Token = {
     id: '00000000-0000-4000-8000-000000000001', mapId: '00000000-0000-4000-8000-000000000002', name: 'Goblin', position: { x: 0, y: 0 }, size: 'small', monsterId: 'goblin_warrior', image: null, ownerIds: [], characterId: null,
     hp: { max: 10, damage: 0, temp: 0 }, conditions: { active: [], exhaustion: 0 }, spellEffects: [], concentration: null, uses: { spent: {}, lair: false },
     visionFeet: null, visionMode: null, visionStatuses: [], rotation: 0, elevation: 0, hidden: false, dead: false, summon: null, form: null, shift: null, mounted: null, underwater: false, resized: null,

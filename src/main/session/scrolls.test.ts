@@ -193,7 +193,7 @@ describe('HostSession: NPC scrolls', () => {
     expect(applied(t.read())).toBe(true);
     expect(t.token().npcInventory?.inventory.items).toEqual([]);
     expect(t.session.state.chat.some(e => e.kind === 'spell_cast')).toBe(false);
-    expect(t.session.state.chat.findLast(e => e.kind === 'monster_action')).toMatchObject({ notes: expect.arrayContaining([expect.stringContaining('Falha: pergaminho perdido')]) });
+    expect(t.session.state.chat.findLast(e => e.kind === 'monster_action')?.notes.some(note => note.includes('Falha: pergaminho perdido'))).toBe(true);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
   it('casts after a successful check and uses native concentration', () => {

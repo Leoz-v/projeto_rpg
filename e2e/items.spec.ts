@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
 import { chat, expect, type Person, test } from './support/app';
@@ -43,18 +44,34 @@ async function openInventory(player: Person, name: string) {
   return player.page.locator('.tidy-tab[data-tab="inventory"]');
 }
 
+/** Native Quadrone row containers include inline host controls after the row.
+ * Scope by the exact visible name rather than obsolete listitem/row roles. */
+function tidyRow(scope: Locator, name: string): Locator {
+  return scope.locator('.tidy-table-row-container[data-item-id]').filter({
+    has: scope.page().locator('.cell-name').and(scope.page().getByText(name, { exact: true })),
+  });
+}
+
+function attackRow(player: Person, name: string): Locator {
+  return tidyRow(player.page.locator('.tidy-tab[data-tab="actions"] [data-tidy-section-key="attacks"]'), name);
+}
+
 test('the player drinks a potion from the sheet: the Host rolls, heals and takes it from the inventory', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });
   await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 30 } } });
 
   const inventory = await openInventory(player, 'Thorin');
-  const potion = inventory.getByRole('listitem').filter({ hasText: 'Potion of Healing (greater)' });
-  await expect(potion).toContainText('× 2');
-  await potion.getByRole('button', { name: 'usar' }).click();
+  const potion = tidyRow(inventory, 'Potion of Healing (greater)');
+  // The quantity column may be hidden on a narrow sheet; the expanded row
+  // always exposes the same authoritative quantity.
+  await potion.getByRole('button', { name: 'Potion of Healing (greater)', exact: true }).click();
+  const quantity = potion.locator('[data-tidy-sheet-part="item-summary"]');
+  await expect(quantity).toContainText('× 2');
+  await potion.getByRole('button', { name: 'usar', exact: true }).click();
   await potion.getByRole('button', { name: 'Confirmar uso' }).click();
 
-  await expect(potion).not.toContainText('× 2');
+  await expect(quantity).toContainText('× 1');
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.hp.damage).toBeLessThan(30);
   // 4d4+4: entre 8 e 20.
   const healed = 30 - ((await stateOf(player)).characters[id]?.hp.damage ?? 0);
@@ -70,7 +87,7 @@ test('a wand: the player casts with charges, the GM resolves the damage and the 
   const id = await createCharacter(player, 'elf-wizard-7', 'Lia');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'wand_of_fireballs' } });
   const inventory = await openInventory(player, 'Lia');
-  const wand = inventory.getByRole('listitem').filter({ hasText: 'Wand of Fireballs' });
+  const wand = tidyRow(inventory, 'Wand of Fireballs');
   await expect(wand).toContainText('Cargas 7/7');
 
   // Sem sintonizar nem empunhar, o Host recusa.
@@ -100,11 +117,11 @@ test('Sneak Attack: the player marks it on the sheet, and the GM gets the damage
   await inventory.getByLabel('equipado').click();
   await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Zumbi' });
-  const sneak = player.page.getByLabel(/Sneak Attack/);
+  const sneak = player.page.getByRole('checkbox', { name: /Sneak Attack/ });
   // Até acertar: a caixa se desmarca a cada ataque.
   await expect(async () => {
     await sneak.check();
-    await player.page.getByRole('region', { name: 'Ataques' }).getByRole('row').filter({ hasText: 'Rapier' }).getByRole('button', { name: 'atacar' }).click();
+    await attackRow(player, 'Rapier').getByRole('button', { name: 'Usar Rapier', exact: true }).click();
     await expect(sneak).not.toBeChecked();
     await expect(chat(gm)).toContainText('Sneak Attack', { timeout: 1500 });
   }).toPass({ timeout: 30_000 });
@@ -164,7 +181,7 @@ test('Bardic Inspiration on a missed attack: the attack waits and the player add
   await inventory.getByLabel('equipado').click();
   await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
-  const attack = player.page.getByRole('region', { name: 'Ataques' }).getByRole('row').filter({ hasText: 'Longsword' }).getByRole('button', { name: 'atacar' });
+  const attack = attackRow(player, 'Longsword').getByRole('button', { name: 'Usar Longsword', exact: true });
   // Até errar (o 20 natural ainda acerta): no acerto o dado continua guardado.
   await expect(async () => {
     await attack.click();
@@ -222,11 +239,12 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
   const id = await createCharacter(player, 'dwarf-monk-6', 'Kai');
   await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Kai' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
-  const unarmed = player.page.getByRole('region', { name: 'Ataques' }).getByRole('row').filter({ hasText: 'Unarmed Strike' });
-  await expect(unarmed).toContainText('1d8');
+  const unarmed = attackRow(player, 'Unarmed Strike');
+  await unarmed.getByRole('button', { name: 'Unarmed Strike', exact: true }).click();
+  await expect(unarmed.locator('[data-tidy-sheet-part="item-summary"]')).toContainText('1d8');
   // Até acertar.
   await expect(async () => {
-    await unarmed.getByRole('button', { name: 'atacar' }).click();
+    await unarmed.getByRole('button', { name: 'Usar Unarmed Strike', exact: true }).click();
     await expect.poll(async () => (await stateOf(gm)).chat.findLast((e) => e.kind === 'attack_roll')?.hit, { timeout: 1500 }).toBe(true);
   }).toPass({ timeout: 30_000 });
   await player.page.getByRole('button', { name: 'Fechar ficha' }).click();
@@ -238,15 +256,17 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
 test('a spell scroll: the player picks the spell when adding it and reads it', async ({ table: { gm, player } }) => {
   await createCharacter(player, 'elf-wizard-7', 'Lia');
   const inventory = await openInventory(player, 'Lia');
-  await inventory.getByRole('button', { name: 'Adicionar item' }).first().click();
-  await inventory.getByLabel('Adicionar item do compêndio').fill('spell scroll');
+  const drawer = inventory.getByRole('button', { name: 'Adicionar item do compêndio', exact: true });
+  await drawer.click();
+  await inventory.getByRole('searchbox', { name: 'Adicionar item do compêndio', exact: true }).fill('spell scroll');
   await inventory.getByRole('button', { name: 'Spell Scroll', exact: true }).click();
   await inventory.getByLabel('Variante').selectOption({ label: 'Spell Scroll (Level 3)' });
   await inventory.getByLabel('Magia').selectOption({ label: 'Fireball' });
   await inventory.getByRole('button', { name: 'Adicionar', exact: true }).click();
-  await inventory.getByRole('button', { name: 'Fechar compêndio' }).click();
+  await drawer.click();
+  await expect(drawer).toHaveAttribute('aria-expanded', 'false');
 
-  const scroll = inventory.getByRole('listitem').filter({ hasText: 'Spell Scroll (Level 3): Fireball' });
+  const scroll = tidyRow(inventory, 'Spell Scroll (Level 3): Fireball');
   await scroll.getByRole('button', { name: 'ler' }).click();
   await expect(scroll).toHaveCount(0);
   await expect(chat(gm)).toContainText('Fireball');

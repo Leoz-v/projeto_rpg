@@ -197,7 +197,9 @@ describe('HostSession: Wizard spell preparation', () => {
     const t = table(wizard as Fixture);
     const cls = characterSheet(t.character(), compendium).sheet?.spellcasting.classes.find(c => c.classId === 'wizard');
     if (!cls) throw new Error('Wizard fixture missing spellcasting');
-    const spellIds = cls.spells.filter(id => id !== 'magic_missile' && id !== 'detect_magic').slice(0, cls.preparedSpells);
+    // Detect Magic is independently granted by this High Elf's lineage.
+    // Find Familiar is a ritual known only through the Wizard's spellbook.
+    const spellIds = cls.spells.filter(id => !['magic_missile', 'detect_magic', 'find_familiar'].includes(id)).slice(0, cls.preparedSpells);
     const prepare = (expectedRevision: number, ids: string[]) => t.session.handle(ANA.playerId, { kind: 'spell.prepare_wizard', data: { characterId: t.id, expectedRevision, spellIds: ids } });
     expect(applied(prepare(0, ['unknown_spell']))).toBe(false);
     expect(applied(prepare(0, spellIds))).toBe(true);
@@ -207,10 +209,20 @@ describe('HostSession: Wizard spell preparation', () => {
     const cast = (spellId: string, using: Extract<Intent, { kind: 'spell.cast' }>['data']['using']) => t.session.handle(ANA.playerId, { kind: 'spell.cast', data: { characterId: t.id, spellId, using } });
     const spent = t.character().spellSlotsSpent;
     expect(applied(cast('magic_missile', { slot: { level: 1 } }))).toBe(false);
-    expect(applied(cast('detect_magic', { slot: { level: 1 } }))).toBe(false);
+    expect(applied(cast('find_familiar', { slot: { level: 1 } }))).toBe(false);
     expect(t.character().spellSlotsSpent).toEqual(spent);
-    expect(applied(cast('detect_magic', 'ritual'))).toBe(true);
+    expect(applied(cast('find_familiar', 'ritual'))).toBe(true);
     expect(t.character().spellSlotsSpent).toEqual(spent);
+    expect(t.last('spell_cast')?.spellId).toBe('find_familiar');
+
+    // The independent High Elf grant remains usable without Wizard preparation.
+    expect(t.character().wizardPreparation?.spellIds).not.toContain('detect_magic');
+    expect(applied(cast('detect_magic', 'free'))).toBe(true);
+    expect(t.character().spellSlotsSpent).toEqual(spent);
+    expect(t.character().resourcesSpent.spell_detect_magic).toBe(1);
+    expect(applied(cast('detect_magic', { slot: { level: 1 } }))).toBe(true);
+    expect(t.character().spellSlotsSpent.byLevel['1']).toBe((spent.byLevel['1'] ?? 0) + 1);
+    expect(t.last('spell_cast')?.spellId).toBe('detect_magic');
     t.rest('short');
     expect(t.character().wizardPreparation?.canChange).toBe(false);
     t.rest('long');
