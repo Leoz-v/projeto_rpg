@@ -1,4 +1,4 @@
-import { chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
+import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
 import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary, NpcDefenseView } from '../shared/ipc';
 import type { Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
@@ -147,6 +147,12 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
       },
     ];
   });
+  const skillEntries = SKILLS.map(key => ({
+    key, ability: SKILL_ABILITY[key],
+    bonus: creature.skills[key] ?? abilityModifier(creature.abilities[SKILL_ABILITY[key]]),
+    listed: creature.skills[key] !== undefined,
+    ...(key === 'perception' ? { passive: creature.passivePerception } : {}),
+  }));
   const base = creatureDefenses(creature);
   const vision = creatureVisionProfile(creature);
   const senseEntries = [
@@ -155,7 +161,7 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
     { sense: 'tremorsense', feet: vision.tremorsenseFeet },
     { sense: 'truesight', feet: vision.truesightFeet },
   ].filter(entry => entry.feet > 0);
-  return { creature, spells: spellList, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
+  return { creature, spells: spellList, skillEntries, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
 }
 
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */

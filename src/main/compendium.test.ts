@@ -79,6 +79,9 @@ describe('monsterBlock', () => {
     expect(block?.creature.traits.map((t) => t.id)).toContain('legendary_resistance');
     expect(block?.defenses?.immunities).toContain('Fogo');
     expect(block?.defenses?.senseEntries.some(entry => entry.feet > 0)).toBe(true);
+    expect(block?.skillEntries).toHaveLength(18);
+    expect(block?.skillEntries?.find(entry => entry.key === 'perception')).toMatchObject({ ability: 'wis', passive: block?.creature.passivePerception });
+    expect(block?.skillEntries?.find(entry => entry.key === 'athletics')).toMatchObject({ ability: 'str', bonus: block?.creature.skills.athletics ?? 8 });
     expect(monsterBlock({ creatures: [], spells: [] }, 'x')).toBeNull();
   });
 });
