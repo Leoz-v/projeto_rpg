@@ -91,8 +91,8 @@ export class SessionContext {
     let cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
     let catalog: SessionState['publishedItemDefinitions'];
     const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {
-      if (catalog !== this.current?.publishedItemDefinitions) {
-        catalog = this.current?.publishedItemDefinitions;
+      if (catalog !== this.current.publishedItemDefinitions) {
+        catalog = this.current.publishedItemDefinitions;
         cache = new WeakMap();
       }
       if (!cache.has(character)) cache.set(character, deps.characterSheet(character, this.current));

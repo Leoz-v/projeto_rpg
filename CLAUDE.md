@@ -257,3 +257,5 @@ pnpm build
 - **Trabalho de interface com o Claude Code:** antes de criar, mudar ou revisar componentes, CSS, layout ou acessibilidade do renderer, carregar a skill `ui-ux-pro-max` (plugin compartilhado em `.claude/settings.json`). As recomendações dela seguem estas convenções: não trocam a stack (ex.: Tailwind ou shadcn/ui) sem a decisão do usuário.
 - **Estas restrições valem até serem mudadas:** qualquer uma pode ser revista a pedido do usuário, seguindo as regras de "Evolução do Projeto".
 - **Documentação modular:** manter especificações extensas em `docs/` para não inflar este arquivo.
+
+- Perfis homebrew executáveis de cura consumível e proteção passiva usam o motor existente (nota 0190); somente campos mapeados e fórmulas limitadas são aceitos.

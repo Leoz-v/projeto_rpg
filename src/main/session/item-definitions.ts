@@ -1,4 +1,4 @@
-import { DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
 import { type SessionContext, violation } from './context';
 
@@ -29,6 +29,23 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       range,
       mastery: d.mastery ?? item.mastery,
     };
+  }
+  if (patch.healing !== undefined || patch.armorClassBonus !== undefined) {
+    if (patch.details !== undefined || (patch.healing !== undefined && patch.armorClassBonus !== undefined)) {
+      throw violation('Combinação de automações não suportada');
+    }
+    if (patch.healing !== undefined) {
+      if (homebrewHealing(item) === undefined) throw violation('A definição não possui uma cura simples editável');
+      candidate = { ...item, ...metadata, use: { targets: 'one', parts: [{
+        kind: 'heal', dice: patch.healing.dice, ...(patch.healing.temporary ? { temporary: true } : {}),
+      }] } };
+    } else if (patch.armorClassBonus !== undefined) {
+      if (homebrewArmorBonus(item) === undefined) throw violation('A definição não possui um bônus simples de CA editável');
+      candidate = { ...item, ...metadata, effects: [{ type: 'flat_bonus', target: 'ac', value: patch.armorClassBonus }] };
+    }
+    const executable = PublishedItemDefinitionSchema.safeParse(candidate);
+    if (!executable.success) throw violation(executable.error.issues[0]?.message ?? 'Automação inválida');
+    return executable.data;
   }
   const parsed = DraftItemDefinitionSchema.safeParse(candidate);
   if (!parsed.success) throw violation('Definição de item inválida: ' + (parsed.error.issues[0]?.message ?? 'revise os campos'));

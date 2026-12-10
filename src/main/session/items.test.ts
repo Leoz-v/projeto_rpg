@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium } from 'rules-engine';
+import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
+import { ItemSchema, type Item } from 'rules-engine/schemas';
+import { campaignCompendium } from '../campaign-compendium';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
@@ -16,7 +18,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const rejection = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.code : undefined);
 
 /** Thorin (guerreiro anão 5, da Ana) com o item, um goblin e, se pedido, o token dele. */
-function table(rolls: number[], item: { itemId: string; variantId?: string; quantity?: number }, options: { token?: boolean; monster?: string } = {}) {
+function table(rolls: number[], item: { itemId: string; variantId?: string; quantity?: number }, options: { token?: boolean; monster?: string; homebrew?: Item } = {}) {
   let i = 0;
   const session = new HostSession({ id: randomUUID(), name: 'Mina' }, GM, {
     rng: { roll: () => rolls[i++ % rolls.length] ?? 1 },
@@ -25,11 +27,11 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: () => [],
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    itemProblems: (entry, state) => options.homebrew ? inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id) => compendium.items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -44,6 +46,12 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
     session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Thorin', position: { x: 0, y: 0 }, size: 'medium', characterId: id, ownerIds: [ANA.playerId] } });
   }
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Alvo', position: { x: 500, y: 0 }, size: 'small', monsterId: options.monster ?? 'goblin_warrior' } });
+  if (options.homebrew) {
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition: options.homebrew } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing homebrew draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+  }
   session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, ...item } });
   const character = (): SessionCharacter => session.state.characters[id] as SessionCharacter;
   const instanceId = character().inventory.items[0]?.instanceId ?? '';
@@ -235,5 +243,32 @@ describe('HostSession: items with an area (note 0102)', () => {
     expect(applied(beads.session.handle(GM.playerId, { kind: 'item.cast', data: { characterId: beads.id, instanceId: beadsId, spellId: 'fireball', charges: 3 } }))).toBe(true);
     expect(beads.session.state.chat.findLast((e) => e.kind === 'spell_cast')).toMatchObject({ spellName: 'Fireball', effect: { saveDc: 15, area: { shape: 'sphere', radius: 20 } } });
     expect(beads.character().inventory.items[0]?.chargesSpent).toBe(3);
+  });
+});
+
+describe('Published homebrew item execution', () => {
+  it('rolls native healing and consumes precisely one published potion', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_healing_test', name: 'Test potion', kind: 'magic_item',
+      category: 'potion', rarity: 'common', activation: 'carried', consumable: true,
+      use: { parts: [{ kind: 'heal', dice: '2d4+2' }] } });
+    const t = table([3, 4], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+    t.hurt(20);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().hp.damage).toBe(11);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+  it('activates a published passive AC bonus only when attuned', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_protection_test', name: 'Test ring', kind: 'magic_item',
+      category: 'ring', rarity: 'uncommon', activation: 'attuned', attunement: {},
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] });
+    const t = table([4], { itemId: homebrew.id }, { homebrew });
+    const baseline = t.session.deps.characterSheet(t.character())?.ac.total;
+    expect(baseline).toBeDefined();
+    const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, equipped: true, attuned: true } }))).toBe(true);
+    expect(t.session.deps.characterSheet(t.character())?.ac.total).toBe((baseline ?? 0) + 2);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: t.id, instanceId, attuned: false } }))).toBe(true);
+    expect(t.session.deps.characterSheet(t.character())?.ac.total).toBe(baseline);
   });
 });
