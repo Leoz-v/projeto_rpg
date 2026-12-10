@@ -194,6 +194,7 @@ export function TidyCharacterSheetHost({
             state={view.state}
             canEdit={ctx.canEdit}
             isGm={ctx.isGm}
+            scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
             renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />}
           />
         );

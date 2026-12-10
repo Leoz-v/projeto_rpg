@@ -22,6 +22,12 @@ body {
   margin: 0;
 }
 
+/* Keep floating app windows in their own stacking context. Tidy item and
+ * container modals are portaled to body and must stay above every app window. */
+#root {
+  isolation: isolate;
+}
+
 h1,
 h2 {
   margin: 0;
