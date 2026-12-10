@@ -187,6 +187,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         </form>}
       </>}
       {show('heal') && capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
+      {show('restore') && capability?.restoration && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para restaurar este NPC?')) void run({ kind: 'use.restore', instanceId: entry.instanceId }); }}>Restaurar em si</button>}
       {show('instance') && isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
         if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
       }}>{approved ? 'Retirar autorização defensiva' : 'Autorizar defesa adicional'}</button>}
@@ -357,7 +358,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     .sort((a, b) => (sort === 'quantity' ? b.quantity - a.quantity : 0) || label(a).localeCompare(label(b), 'pt-BR') || a.instanceId.localeCompare(b.instanceId));
   const targets = Object.values(view.state.tokens).filter(target => target.id !== token.id && target.mapId === token.mapId && (view.info.role === 'gm' || !target.hidden));
   const run: Run = async action => {
-    if ((action.kind === 'use.heal' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read' ? !canUse : action.kind === 'item.charges' ? view.info.role !== 'gm' || !controlled : !editable) || pending.current) return false;
+    if ((action.kind === 'use.heal' || action.kind === 'use.restore' || action.kind === 'weapon.attack' || action.kind === 'item.cast' || action.kind === 'scroll.read' ? !canUse : action.kind === 'item.charges' ? view.info.role !== 'gm' || !controlled : !editable) || pending.current) return false;
     pending.current = true; setBusy(true); setError(null);
     try {
       const result = await window.vtt.sendIntent({ kind: 'npc.inventory', data: { tokenId: token.id, expectedRevision: revision, action } });

@@ -32,6 +32,7 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
   const activities: Activity[] = [];
   if (capability?.weapon) activities.push({ id: 'attack', name: 'Atacar com arma', type: 'attack' });
   if (capability?.healing) activities.push({ id: 'heal', name: 'Usar em si', type: 'heal' });
+  if (capability?.restoration) activities.push({ id: 'restore', name: 'Restaurar em si', type: 'utility' });
   if (scrollSpell) activities.push({ id: 'scroll', name: scrollSpell.name, type: 'cast' });
   for (const spell of capability?.casting?.spells ?? []) {
     const id = `spell:${spell.spellId}`;
@@ -42,7 +43,7 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
     id: JSON.stringify(['npc', tokenId, entry.instanceId]),
     name,
     subtype: capability?.weapon || definition?.kind === 'weapon' ? 'weapon'
-      : definition?.kind === 'tool' ? 'tool' : capability?.healing || scrollSpell ? 'consumable' : 'equipment',
+      : definition?.kind === 'tool' ? 'tool' : capability?.healing || capability?.restoration || scrollSpell ? 'consumable' : 'equipment',
     description: 'Instância do inventário do NPC. O Host valida e resolve as ações suportadas. O bloco publicado não é alterado.',
     quantity: entry.quantity,
     equipped: entry.equipped,

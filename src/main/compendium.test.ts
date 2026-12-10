@@ -1,4 +1,4 @@
-import type { Token } from '../shared/protocol';
+import { DraftItemDefinitionSchema, type Token } from '../shared/protocol';
 import { npcBlockKey } from '../shared/ipc';
 import { loadSrdCompendium, shapeShiftOf } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
@@ -190,4 +190,14 @@ it('publishes NPC spell costs and charge recovery separately from attunement-res
   expect(restricted?.charges?.max).toBe(7);
   expect(restricted?.casting?.requiresSpellcaster).toBe(true);
   expect(searchItems(compendium, 'id:staff_of_fire')[0]?.npcCapabilities?.[0]?.casting).toBeUndefined();
+});
+
+it('publishes restoration only for a bounded homebrew definition, not from the item name', () => {
+  const compendium = loadSrdCompendium();
+  const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_restore', name: 'Restoration', kind: 'magic_item',
+    category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
+    use: { targets: 'one', parts: [{ kind: 'restore', conditions: ['poisoned'], exhaustion: true }] } });
+  expect(searchItems({ ...compendium, items: [...compendium.items, definition] }, 'id:homebrew_restore')[0]?.npcCapabilities)
+    .toEqual([{ healing: false, defense: false, restoration: true }]);
+  expect(searchItems(compendium, 'id:elixir_of_health')[0]?.npcCapabilities?.some(c => c.restoration)).not.toBe(true);
 });
