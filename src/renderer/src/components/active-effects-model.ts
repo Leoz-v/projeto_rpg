@@ -38,6 +38,8 @@ export interface VisualEffectEntry {
   badge?: { kind: 'clock' } | { kind: 'level'; text: string };
   durationLabel?: string;
   sourceLabel?: string;
+  /** Explicit host-projected state, not inferred disabled/suppressed status. */
+  stateLabel?: string;
   description?: string;
   action?: VisualEffectAction;
 }
@@ -239,6 +241,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       badge: { kind: 'clock' },
       durationLabel: untilLabel(effect.until, names),
       ...(sourceName ? { sourceLabel: sourceName } : {}),
+      ...(effect.kind === 'suppressed' ? { stateLabel: 'Ilusão temporariamente suprimida' } : {}),
       description: TIMED_DESCRIPTION[effect.kind],
     });
   }
