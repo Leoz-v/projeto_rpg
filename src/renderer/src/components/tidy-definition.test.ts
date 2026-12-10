@@ -49,7 +49,7 @@ describe('Tidy executable homebrew projections', () => {
       ok: true, intent: { data: { patch: { armorClassBonus: 3 } } },
     });
     expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, disabled: true }] } }).ok).toBe(false);
-    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, configuration: { ...edited.configuration, changes: [{ ...edited.configuration.changes[0]!, value: '999' }] } }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, configuration: { ...edited.configuration, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: '999' }] } }] } }).ok).toBe(false);
   });
 });
 
