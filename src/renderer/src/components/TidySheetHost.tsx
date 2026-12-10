@@ -300,7 +300,7 @@ export function TidyCharacterSheetHost({
         return <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} />;
       },
     };
-  }, [characterId, rolls, view.state]);
+  }, [characterId, rolls, view.state, view.info.playerId]);
 
   return (
     <TidyCharacterSheet

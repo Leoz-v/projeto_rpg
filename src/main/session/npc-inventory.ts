@@ -63,7 +63,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
       const result = rollD20({ ...check.input, dc: reading.checkDc }, ctx.deps.rng);
       const success = result.success === true;
       costs.push(ctx.appendChat({ kind: 'monster_action', ...ctx.entryBase(playerId), tokenId: token.id, monsterName: token.name, actionName: ('Teste de pergaminho: ' + spell.name).slice(0, 100), notes: [
-        'CD ' + reading.checkDc + ' · dados ' + result.dice.join(', ') + ' · modificador ' + check.input.modifier + ' · total ' + result.total + ' · ' + (success ? 'Sucesso' : 'Falha: pergaminho perdido'),
+        `CD ${reading.checkDc} · dados ${result.dice.join(', ')} · modificador ${check.input.modifier} · total ${result.total} · ${success ? 'Sucesso' : 'Falha: pergaminho perdido'}`,
         ...check.advantage.map(reason => ('Vantagem: ' + reason).slice(0, 200)),
         ...check.disadvantage.map(reason => ('Desvantagem: ' + reason).slice(0, 200)),
         ...d20StepNotes(result.steps), ...check.reminders,
@@ -153,7 +153,7 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const base = ctx.entryBase(playerId);
     const left = entry.quantity - 1;
     if (left === 0) inventory.items.splice(index, 1); else entry.quantity = left;
-    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: ['Item consumido; restante: ' + left] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
+    return [patch(inventory), ctx.appendChat({ kind: 'monster_action', ...base, tokenId: token.id, monsterName: token.name, actionName: name, target: { tokenId: token.id, name: token.name }, notes: [`Item consumido; restante: ${left}`] }), ...applyHealing(ctx, playerId, { casterName: token.name, label: name, spellOf: { entryId: base.id, part: 0 }, healing: part.dice, temporary: part.temporary === true, endConditions: [], targets: [token] })];
   }
   if (ctx.current.combat) throw violation('Organize o inventário fora de combate');
   if (action.kind === 'scroll.approve') {

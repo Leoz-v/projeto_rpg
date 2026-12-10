@@ -2864,7 +2864,8 @@ describe('HostSession: NPC ranged weapons', () => {
     expect(find('Archer').npcInventory?.revision).toBe(rev);
     expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(2);
     expect(applied(run(shot(bow, 'Long'), ANA.playerId))).toBe(true);
-    expect(roll()).toMatchObject({ label: 'Shortbow', range: 'ranged', disadvantage: expect.arrayContaining(['Alcance longo']) });
+    expect(roll()).toMatchObject({ label: 'Shortbow', range: 'ranged' });
+    expect(roll()?.disadvantage).toContain('Alcance longo');
     expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(1);
     expect(applied(run(shot(bow, 'Normal'), ANA.playerId, rev))).toBe(false);
     expect(applied(run(shot(bow, 'Close'), ANA.playerId))).toBe(true);

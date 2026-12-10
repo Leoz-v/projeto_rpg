@@ -10,7 +10,7 @@ export function useNpcDefenseView(token: Token, enabled: boolean): View {
     if (!enabled) return;
     let active = true;
     const finish = (value: NpcDefenseView | null) => { if (active) setLoaded({ token, value }); };
-    void window.vtt.npcDefenses(token.id).then(result => finish(result.ok ? result.value : null), () => finish(null));
+    void window.vtt.npcDefenses(token.id).then(result => { finish(result.ok ? result.value : null); }, () => { finish(null); });
     return () => { active = false; };
   }, [token, enabled]);
   if (!enabled) return {};

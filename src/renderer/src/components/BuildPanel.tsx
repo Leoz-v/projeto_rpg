@@ -713,13 +713,13 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
     </button>}
     {choices.length > 0 && <ul className="choices">{choices.map(choice => <ChoicePicker
       key={JSON.stringify([choice.stepIndex, choice.source.kind, choice.source.id, choice.choiceId, choice.candidates])}
-      choice={choice} view={view} busy={busy} onDetail={(title, text) => setDetail({ title, text })}
+      choice={choice} view={view} busy={busy} onDetail={(title, text) => { setDetail({ title, text }); }}
       onConfirm={picks => {
         const selected = selectionSource(choice);
         if (!busy && selected) apply(addSelection(record.steps, choice.stepIndex, { source: selected, choiceId: choice.choiceId, picks }));
       }} />)}</ul>}
     {choices.length === 0 && <p className="hint">Nenhuma escolha pendente desta fonte.</p>}
-    {detail && <div className="stack"><strong>{detail.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{detail.text}</p><button type="button" onClick={() => setDetail(null)}>Fechar detalhes</button></div>}
+    {detail && <div className="stack"><strong>{detail.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{detail.text}</p><button type="button" onClick={() => { setDetail(null); }}>Fechar detalhes</button></div>}
     {error && <p className="error" role="alert">{error}</p>}
   </section>;
   const extra = { initialTab: 'advancement' as const, advancementPanel: panel, instancePanel: panel };
@@ -752,7 +752,7 @@ export function BuildPanel({
     setError(null);
     void sendIntent({ kind: 'character.update', data: { characterId: record.id, steps } })
       .then(setError)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+      .catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); })
       .finally(() => { inFlight.current = false; setBusy(false); });
   };
 
@@ -764,9 +764,9 @@ export function BuildPanel({
       <h3>Construção</h3>
       {progressionScope && !!view.progressionSources?.length && <div className="stack">
         <h4>Fichas de progressão</h4>
-        <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => setSourceKey(JSON.stringify([entry.kind, entry.id]))}>{entry.name} · Nv. {entry.level}</button>)}</div>
+        <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
       </div>}
-      {source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} onClose={() => setSourceKey(null)} />}
+      {source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} onClose={() => { setSourceKey(null); }} />}
       {typeof options === 'string' && <p className="error">{options}</p>}
       {options === undefined && <p className="hint">Carregando o compêndio…</p>}
       {typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}

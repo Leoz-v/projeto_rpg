@@ -92,7 +92,7 @@ export function npcArmorDefense(creature: Creature, inventory: Inventory, loadou
   const ac = (armor ? armor.base + (armor.dexterity ? Math.min(dex, armor.dexCap ?? dex) : 0) + armor.bonus : 10 + dex) + (shield?.bonus ?? 0);
   const active = [armor, shield].filter((d): d is NpcArmorDefinition => d !== undefined);
   const reminders = ['CA do bloco substituída: ' + (armor?.name ?? 'Sem armadura (10 + DES)') + (shield ? ' + ' + shield.name : '')];
-  if (walkPenalty) reminders.push('Força insuficiente: deslocamento de caminhada ' + Math.max(0, creature.speed.walk - walkPenalty) + ' ft (base ' + creature.speed.walk + ' ft; apenas penalidade de armadura).');
+  if (walkPenalty) reminders.push(`Força insuficiente: deslocamento de caminhada ${Math.max(0, creature.speed.walk - walkPenalty)} ft (base ${creature.speed.walk} ft; apenas penalidade de armadura).`);
   if (selectedShield && !shield) reminders.push('Escudo sem treinamento: nenhum bônus de CA.');
   if (untrained) reminders.push('Armadura sem treinamento: Desvantagem em testes d20 de FOR/DES; conjuração proibida (mestre para ações do bloco).');
   if (armor?.stealth) reminders.push(armor.name + ': Desvantagem em Furtividade (mestre).');

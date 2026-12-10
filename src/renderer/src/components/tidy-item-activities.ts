@@ -11,11 +11,11 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
   if (attack?.instanceId === line.instanceId) {
     const bonus = attack.damage.bonus.total;
     rows.push({ id: 'attack', name: attack.name, type: 'attack',
-      damage: attack.damage.dice + (bonus === 0 ? '' : bonus > 0 ? '+' + bonus : String(bonus)) + ' ' + attack.damage.type });
+      damage: attack.damage.dice + (bonus === 0 ? '' : bonus > 0 ? `+${bonus}` : String(bonus)) + ' ' + attack.damage.type });
   }
   if (line.use) {
     const { use } = line;
-    const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? '–' + use.maxCharges : ''}.`;
+    const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? `–${use.maxCharges}` : ''}.`;
     rows.push({ id: 'use', name: 'Usar item', type: 'utility', description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
   }
   if (line.scroll?.spell != null) {
