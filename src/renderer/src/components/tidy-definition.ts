@@ -3,11 +3,20 @@ import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sh
 import { z } from 'zod';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
+  if (kind === 'armor-light' || kind === 'armor-medium' || kind === 'armor-heavy' || kind === 'shield') {
+    const category = kind === 'armor-light' ? 'light' : kind === 'armor-medium' ? 'medium' : kind === 'armor-heavy' ? 'heavy' : 'shield';
+    const effects = category === 'shield' ? [{ type: 'flat_bonus', target: 'ac', value: 2 }]
+      : [{ type: 'set_base_ac', base: category === 'light' ? 12 : category === 'medium' ? 14 : 16,
+        abilities: category === 'heavy' ? [] : ['dex'], ...(category === 'medium' ? { dexCap: 2 } : {}) }];
+    return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'armor', category, activation: 'equipped', effects,
+      ...(category === 'heavy' ? { strength: 13 } : {}),
+    });
+  }
   if (kind === 'damage' || kind === 'save' || kind === 'attack') {
     const damage = [{ dice: '2d6', type: 'acid' }];
     const part = kind === 'damage' ? { kind, damage } : kind === 'save' ? { kind, damage, ability: 'dex', dc: 13, onSuccess: 'half' } : { kind, damage, range: 'ranged', bonus: 5 };
@@ -52,6 +61,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const item = record.definition;
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
+  const armor = homebrewArmor(item);
   const passive = homebrewPassiveEffects(item);
   const advancement = homebrewAdvancement(item);
   const buff = homebrewTimedBuff(item);
@@ -73,6 +83,11 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         ...(item.range === undefined ? {} : { rangeNormal: item.range.normal, rangeLong: item.range.long }),
       },
     } : {}),
+    ...(armor ? { details: { armorType: armor.category, baseAc: armor.baseAc,
+      ...(armor.category === 'medium' ? { maxDex: armor.maxDex } : {}),
+      ...(armor.category === 'heavy' ? { strengthReq: armor.strengthReq } : {}),
+      ...(armor.category !== 'shield' ? { stealthDisadvantage: armor.stealthDisadvantage } : {}),
+    } } : {}),
     ...(item.kind === 'magic_item' && item.rarity !== undefined ? { rarity: item.rarity } : {}),
     ...(item.activation === 'attuned' ? { attunement: 'required' as const } : {}),
     ...(healing ? { activities: [{ id: 'heal', name: 'Cura', type: 'heal', configuration: {
@@ -180,8 +195,17 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   if (request.itemId !== record.id || request.expectedRevision !== record.revision) {
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
-  const { activities, effects, advancements, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[] } = {};
+  const { activities, effects, advancements, details, ...fields } = request.patch;
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[]; armor?: HomebrewArmor } = {};
+  const armor = homebrewArmor(record.definition);
+  if (armor && details !== undefined) {
+    if (activities !== undefined || effects !== undefined || advancements !== undefined) return { ok: false, message: 'Edite somente os detalhes da armadura.' };
+    const { armorType, ...changes } = details;
+    if (armorType !== undefined && armorType !== armor.category) return { ok: false, message: 'A categoria da armadura é imutável.' };
+    const parsed = HomebrewArmorSchema.safeParse({ ...armor, ...changes });
+    if (!parsed.success) return { ok: false, message: 'Detalhes da armadura inválidos ou não suportados.' };
+    automation = { armor: parsed.data };
+  }
   if (advancements !== undefined) {
     if (activities !== undefined || effects !== undefined || homebrewAdvancement(record.definition) === undefined) return { ok: false, message: 'Avanços fixos não suportados neste item.' };
     const native = parseAdvancement(advancements);
@@ -230,7 +254,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
       automation = { passiveEffects: native };
     }
   }
-  const parsed = ItemDefinitionPatchSchema.safeParse({ ...fields, ...automation });
+  const parsed = ItemDefinitionPatchSchema.safeParse({ ...fields, ...(!armor && details !== undefined ? { details } : {}), ...automation });
   if (!parsed.success) return { ok: false, message: 'Campos não suportados ou inválidos. Edite apenas os campos nativos indicados; descarte as demais alterações.' };
   if (parsed.data.details !== undefined && record.definition.kind !== 'weapon') {
     return { ok: false, message: 'Detalhes deste tipo de item ainda não são editáveis.' };

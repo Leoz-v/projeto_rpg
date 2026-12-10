@@ -228,3 +228,22 @@ describe('Published definition text revision', () => {
     expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { weight: 4 } })).toMatchObject({ ok: false });
   });
 });
+
+describe('Native mundane armor definitions', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects all four native categories', () => {
+    for (const [kind, category, baseAc] of [['armor-light', 'light', 12], ['armor-medium', 'medium', 14], ['armor-heavy', 'heavy', 16], ['shield', 'shield', 2]] as const) {
+      const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_armor', 'Armor', kind) };
+      expect(toTidyDefinition(record).details).toMatchObject({ armorType: category, baseAc });
+    }
+  });
+  it('translates bounded armor details and rejects unsupported fields', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_armor', 'Armor', 'armor-medium') };
+    const save = (details: NonNullable<ReturnType<typeof toTidyDefinition>['details']>) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details } });
+    expect(save({ baseAc: 15, maxDex: 3, stealthDisadvantage: true })).toMatchObject({ ok: true, intent: { data: { patch: { armor: { category: 'medium', baseAc: 15, maxDex: 3, stealthDisadvantage: true } } } } });
+    expect(save({ armorType: 'heavy' }).ok).toBe(false);
+    expect(save({ baseAc: 30 }).ok).toBe(false);
+    expect(save({ strengthReq: 12 }).ok).toBe(false);
+    expect(save({ magicalBonus: 1 }).ok).toBe(false);
+  });
+});

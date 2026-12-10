@@ -273,3 +273,5 @@ pnpm build
 - Manuais homebrew de avanços fixos são consumíveis de aplicação exclusiva do mestre, com ajustes permanentes nativos e teto de atributo (nota 0196).
 
 - Revisões de itens publicados alteram somente texto; cópias privadas têm outra identidade e permitem mudanças de regras sem migrar inventários (nota 0197).
+
+- Armaduras mundanas homebrew usam fórmulas de CA, requisitos e treinamento nativos com categoria fixa (nota 0198).

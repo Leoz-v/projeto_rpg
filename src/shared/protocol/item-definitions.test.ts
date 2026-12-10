@@ -78,3 +78,16 @@ describe('Published fixed advancement boundary', () => {
     expect(valid([{ type: 'grant_spell', spellId: 'fireball', ability: 'int', uses: 'at_will' }])).toBe(false);
   });
 });
+
+describe('Published mundane armor boundary', () => {
+  const base = { id: 'homebrew_armor', name: 'Armor', kind: 'armor', category: 'medium', activation: 'equipped' };
+  const ac = { type: 'set_base_ac', base: 14, abilities: ['dex'], dexCap: 2 };
+  it('rejects incompatible native formulas and extra effects', () => {
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [ac] }).success).toBe(true);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [{ ...ac, base: 30 }] }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [{ ...ac, abilities: ['dex', 'con'] }] }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [ac, { type: 'flat_bonus', target: 'ac', value: 3 }] }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, activation: 'carried', effects: [ac] }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...base, category: 'heavy', effects: [ac] }).success).toBe(false);
+  });
+});
