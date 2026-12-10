@@ -3172,7 +3172,7 @@ describe('HostSession: private homebrew item definition drafts', () => {
     const result = session.handle(GM.playerId, create);
     expect(applied(result)).toBe(true);
     expect(Object.values(session.state.itemDefinitionDrafts ?? {})).toHaveLength(1);
-    expect(session.viewFor(ANA.playerId).itemDefinitionDrafts).toEqual({});
+    expect(session.viewFor(ANA.playerId).itemDefinitionDrafts).toBeUndefined();
     if (!result.change) throw new Error('missing change');
     expect(session.patchFor(result.change, ANA.playerId).ops).toEqual([]);
     expect(rejection(session.handle(GM.playerId, create))).toBe('rule_violation');

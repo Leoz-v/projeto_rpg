@@ -448,8 +448,10 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     if (!map?.fog.autoEnabled) return !tok.hidden;
     return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
   };
+  const publicState = { ...state };
+  delete publicState.itemDefinitionDrafts;
   return {
-    ...state,
+    ...publicState,
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
@@ -457,7 +459,6 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
     ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
     ...(state.encounters === undefined ? {} : { encounters: {} }),
-    ...(state.itemDefinitionDrafts === undefined ? {} : { itemDefinitionDrafts: {} }),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.

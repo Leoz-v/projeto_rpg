@@ -375,3 +375,20 @@ describe('SessionState', () => {
     expect(ok(SessionStateSchema, { ...state, chat: [{ kind: 'hidden_roll', id: ID, at: 0, authorId: GM, total: 9 }] })).toBe(false);
   });
 });
+
+describe('homebrew item definition draft intents', () => {
+  const definition = { id: 'homebrew_test_rope', name: 'Rope', kind: 'gear' };
+  it('validates native definitions and rejects SRD IDs and unknown fields', () => {
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition } }).success).toBe(true);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, id: 'rope' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, script: 'anything' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, description: 'a'.repeat(16001) } } }).success).toBe(false);
+  });
+  it('requires revisions and rejects unmapped presentation fields', () => {
+    const data = { draftId: '123e4567-e89b-42d3-a456-426614174000', expectedRevision: 1 };
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { name: 'Edited' } } }).success).toBe(true);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, expectedRevision: 0, patch: { name: 'Edited' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { activities: [] } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { details: { proficient: true } } } }).success).toBe(false);
+  });
+});
