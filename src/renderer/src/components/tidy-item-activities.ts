@@ -1,7 +1,8 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { TidyItemSheetData } from 'tidy5e-sheet';
 
-type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+import { sharedActivityUses } from './activity-resources';
+type Activity = NonNullable<TidyItemSheetData['activities']>[number] & { uses?: ReturnType<typeof sharedActivityUses> };
 
 export type InventoryActivityAction = { kind: 'attack' | 'use' | 'scroll' } | { kind: 'spell'; spellId: string };
 
@@ -16,7 +17,7 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
   if (line.use) {
     const { use } = line;
     const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? `–${use.maxCharges}` : ''}.`;
-    rows.push({ id: 'use', name: 'Usar item', type: 'utility', description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
+    rows.push({ id: 'use', name: 'Usar item', type: 'utility', ...(use.charges && line.charges ? { uses: sharedActivityUses(line.charges) } : {}), description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
   }
   if (line.scroll?.spell != null) {
     rows.push({ id: 'scroll', name: line.scroll.spell, type: 'cast', description: line.scroll.problem ?? 'Ler pergaminho' });
@@ -25,7 +26,7 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
     const id = 'spell:' + spell.spellId;
     if (rows.some(row => row.id === id)) continue;
     const costs = spell.costs.map(cost => `${cost.level}º círculo — ${cost.charges} carga(s)`).join('; ');
-    rows.push({ id, name: spell.name, type: 'cast', description: [costs, spell.note].filter(Boolean).join('. ') });
+    rows.push({ id, name: spell.name, type: 'cast', ...(line.charges && spell.costs.some(cost => cost.charges > 0) ? { uses: sharedActivityUses(line.charges) } : {}), description: [costs, spell.note].filter(Boolean).join('. ') });
   }
   return rows;
 }

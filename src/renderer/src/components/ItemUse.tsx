@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { affordableUseCharges } from './activity-resources';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -27,6 +28,9 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   // As cargas à escolha (Ring of the Ram: 1 a 3; nota 0117).
   const minCharges = use.charges ?? 1;
   const [charges, setCharges] = useState(minCharges);
+  const costOptions = affordableUseCharges(use.charges, use.maxCharges, line.charges?.available ?? 0);
+  const canPay = use.charges === undefined || costOptions.includes(charges);
+  const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = [{ id: SELF, name: `${character.name} (quem usa)` }, ...others];
@@ -43,7 +47,8 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
   const picked = targets.filter((id) => available.some((t) => t.id === id));
 
   const send = (): void => {
-    setBusy(true);
+    if (pending.current || !canPay || picked.length === 0 || (use.weapon === true && weaponId === '')) return;
+    pending.current = true; setBusy(true); setError(null);
     void sendIntent({
       kind: 'item.use',
       data: {
@@ -57,10 +62,10 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         ...(use.maxCharges !== undefined ? { charges } : {}),
       },
     }).then((refused) => {
-      setBusy(false);
       setError(refused);
       if (!refused) onDone();
-    });
+    }).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); })
+      .finally(() => { pending.current = false; setBusy(false); });
   };
 
   return (
@@ -75,8 +80,9 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
       {use.maxCharges !== undefined && (
         <label>
           Cargas
-          <select value={charges} onChange={(e) => { setCharges(Number(e.target.value)); }}>
-            {Array.from({ length: use.maxCharges - minCharges + 1 }, (_, i) => minCharges + i).map((n) => (
+          <select value={canPay ? charges : ''} disabled={busy || costOptions.length === 0} onChange={(e) => { setCharges(Number(e.target.value)); }}>
+            {!canPay && <option value="" disabled>Selecione um custo disponível</option>}
+            {costOptions.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -84,6 +90,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
           </select>
         </label>
       )}
+      {use.charges !== undefined && <p className="hint">Cargas disponíveis: {line.charges?.available ?? 0}/{line.charges?.max ?? 0}{costOptions.length === 0 ? ' · Cargas insuficientes.' : ''}</p>}
       {use.weapon && (
         <label>
           Arma
@@ -162,7 +169,7 @@ export function ItemUseForm({ character, line, use, state, onDone }: Props) {
         </label>
       )}
       <div className="row">
-        <button type="submit" className="small" disabled={busy || picked.length === 0 || (use.weapon === true && weaponId === '')}>
+        <button type="submit" className="small" disabled={busy || !canPay || picked.length === 0 || (use.weapon === true && weaponId === '')}>
           Confirmar uso
         </button>
         <button type="button" className="link" onClick={onDone}>
