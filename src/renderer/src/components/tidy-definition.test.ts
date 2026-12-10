@@ -386,3 +386,16 @@ describe('Native temporary weapon oil definition editor', () => {
     expect(() => newHomebrewDefinition('homebrew_oil', 'Oil', 'weapon-oil', undefined, 1, undefined, 3, 4)).toThrow();
   });
 });
+
+describe('Native fixed summon definition editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects fixed summon details without executing them in the editor', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_summon', 'Charm', 'summon', 'owl') };
+    expect(toTidyDefinition(record)).toMatchObject({ subtype: 'consumable', details: {
+      'Criatura invocada': 'owl', 'Alcance (ft)': 30, 'Máximo ativo': 1,
+    }, activities: [{ id: 'summon', type: 'summon' }] });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'Updated' } }).ok).toBe(true);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [] } }).ok).toBe(false);
+    expect(() => newHomebrewDefinition('homebrew_summon', 'Charm', 'summon', 'adult_red_dragon')).toThrow();
+  });
+});

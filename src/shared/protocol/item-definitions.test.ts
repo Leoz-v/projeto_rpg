@@ -228,3 +228,23 @@ describe('Published bounded temporary weapon oils', () => {
     expect(valid({ ...oil, consumable: false })).toBe(false);
   });
 });
+
+describe('Published bounded fixed summoning items', () => {
+  const summon = { options: [{ monsterId: 'owl', count: 1 }], range: 30, initiative: 'after',
+    vanish: true, withSummoner: true, maxActive: 1, duration: '1 hora (mestre acompanha)' };
+  const item = { id: 'homebrew_summon', name: 'Charm', kind: 'magic_item', category: 'wondrous',
+    rarity: 'rare', activation: 'carried', consumable: true, summon };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  it('accepts only a fixed bounded SRD creature and rejects expanded capabilities', () => {
+    expect(valid(item)).toBe(true);
+    expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'wolf', count: 1 }] } })).toBe(true);
+    expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'adult_red_dragon', count: 1 }] } })).toBe(false);
+    expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'owl', count: 2 }] } })).toBe(false);
+    expect(valid({ ...item, summon: { ...summon, maxActive: 2 } })).toBe(false);
+    expect(valid({ ...item, summon: { ...summon, range: 60 } })).toBe(false);
+    expect(valid({ ...item, summon: { ...summon, withSummoner: undefined } })).toBe(false);
+    expect(valid({ ...item, summon: { ...summon, concentration: true } })).toBe(false);
+    expect(valid({ ...item, consumable: false })).toBe(false);
+    expect(valid({ ...item, charges: { max: 1 } })).toBe(false);
+  });
+});

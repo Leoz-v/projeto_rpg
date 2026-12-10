@@ -7,6 +7,7 @@ import type { Intent, SessionCharacter, SessionState } from '../../../shared/pro
 import { MAX_ITEM_QUANTITY } from '../../../shared/protocol';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
+import { SummonForm } from './Summons';
 import { toTidyItemSheetData } from './tidy-item';
 import { resolveInventoryActivity } from './tidy-item-activities';
 import { sendIntent } from '../store/table';
@@ -79,6 +80,11 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
   if (action.kind === 'use') return <div className="stack">
     <button type="button" className="button button-small" aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar uso' : 'Usar item'}</button>
     {open && line.use && <ItemUseForm character={character} line={line} use={line.use} state={state} onDone={() => { setOpen(false); }} />}
+  </div>;
+  if (action.kind === 'summon' && line.summon) return <div className="stack">
+    <button type="button" className="button button-small" aria-expanded={open} onClick={() => { setOpen(value => !value); }}>{open ? 'Fechar invocação' : 'Invocar criatura'}</button>
+    {open && <SummonForm offer={line.summon} label={line.name} from={{ characterId: character.id, instanceId: line.instanceId }}
+      mapId={state.activeMapId} onDone={() => { setOpen(false); }} />}
   </div>;
   if (action.kind === 'scroll') return <div className="stack">
     <button type="button" className="button button-small" disabled={busy || (line.scroll?.problem !== undefined && !ctx.isGm)} onClick={() => { if (window.confirm('Ler este pergaminho?')) void read(); }}>Ler pergaminho</button>

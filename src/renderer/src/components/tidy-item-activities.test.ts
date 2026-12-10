@@ -29,3 +29,13 @@ describe('inventory activity routing', () => {
     expect(inventoryActivities({ ...withSpell, charges: { max: 3, available: 0, spells: withSpell.spells ?? [] } }, undefined).map(a => a.id)).toEqual(['spell:light']);
   });
 });
+
+describe('Native item summon activity routing', () => {
+  it('exposes only an offered summon and shares live charges when present', () => {
+    const line: InventoryLine = { ...base, summon: { options: [{ monsterId: 'owl', name: 'Owl', size: 'tiny', count: 1 }],
+      range: 30, initiative: 'after' }, charges: { max: 3, available: 2, spells: [] } };
+    expect(inventoryActivities(line, undefined)).toMatchObject([{ id: 'summon', type: 'summon', uses: { available: 2, max: 3 } }]);
+    expect(resolveInventoryActivity(line, undefined, 'summon')).toEqual({ kind: 'summon' });
+    expect(resolveInventoryActivity(base, undefined, 'summon')).toBeUndefined();
+  });
+});
