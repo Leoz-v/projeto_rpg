@@ -247,3 +247,16 @@ describe('Native mundane armor definitions', () => {
     expect(save({ magicalBonus: 1 }).ok).toBe(false);
   });
 });
+
+describe('Native tool definitions', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_tool', 'Tool', 'tool') };
+  const save = (details: NonNullable<ReturnType<typeof toTidyDefinition>['details']>) => definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details } });
+  it('projects and translates Tidy categories to native tool categories', () => {
+    expect(toTidyDefinition(record)).toMatchObject({ subtype: 'tool', details: { toolType: 'artisan', ability: 'dex' } });
+    expect(save({ toolType: 'music', ability: 'CHA' })).toMatchObject({ ok: true, intent: { data: { patch: { tool: { category: 'musical_instrument', ability: 'cha' } } } } });
+    expect(save({ toolType: 'game' })).toMatchObject({ ok: true, intent: { data: { patch: { tool: { category: 'gaming_set', ability: 'dex' } } } } });
+    expect(save({ ability: 'invalid' }).ok).toBe(false);
+    expect(save({ bonus: '+99' }).ok).toBe(false);
+  });
+});

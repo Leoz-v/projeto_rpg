@@ -91,3 +91,14 @@ describe('Published mundane armor boundary', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...base, category: 'heavy', effects: [ac] }).success).toBe(false);
   });
 });
+
+describe('Published mundane tool boundary', () => {
+  const tool = { id: 'homebrew_tool', name: 'Tool', kind: 'tool', category: 'artisan', ability: 'dex', activation: 'carried', utilize: 'Test', craft: [] };
+  it('accepts native tool categories without automatic effects', () => {
+    expect(PublishedItemDefinitionSchema.safeParse(tool).success).toBe(true);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, ability: 'invalid' }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, craft: Array.from({ length: 11 }, () => 'Item') }).success).toBe(false);
+    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, perPurchase: 10 }).success).toBe(false);
+  });
+});

@@ -275,3 +275,5 @@ pnpm build
 - Revisões de itens publicados alteram somente texto; cópias privadas têm outra identidade e permitem mudanças de regras sem migrar inventários (nota 0197).
 
 - Armaduras mundanas homebrew usam fórmulas de CA, requisitos e treinamento nativos com categoria fixa (nota 0198).
+
+- Ferramentas mundanas homebrew usam categorias e atributos nativos, sem bônus automáticos ou proficiência por posse (nota 0199).

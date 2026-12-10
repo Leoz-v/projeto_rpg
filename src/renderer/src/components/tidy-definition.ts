@@ -1,13 +1,15 @@
 import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
 import { z } from 'zod';
+import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
+  if (kind === 'tool') return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'tool', category: 'artisan', ability: 'dex', activation: 'carried', utilize: 'O mestre decide a CD e o resultado do uso.', craft: [] });
   if (kind === 'armor-light' || kind === 'armor-medium' || kind === 'armor-heavy' || kind === 'shield') {
     const category = kind === 'armor-light' ? 'light' : kind === 'armor-medium' ? 'medium' : kind === 'armor-heavy' ? 'heavy' : 'shield';
     const effects = category === 'shield' ? [{ type: 'flat_bonus', target: 'ac', value: 2 }]
@@ -83,6 +85,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         ...(item.range === undefined ? {} : { rangeNormal: item.range.normal, rangeLong: item.range.long }),
       },
     } : {}),
+    ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
     ...(armor ? { details: { armorType: armor.category, baseAc: armor.baseAc,
       ...(armor.category === 'medium' ? { maxDex: armor.maxDex } : {}),
       ...(armor.category === 'heavy' ? { strengthReq: armor.strengthReq } : {}),
@@ -196,7 +199,14 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
   const { activities, effects, advancements, details, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[]; armor?: HomebrewArmor } = {};
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[]; armor?: HomebrewArmor; tool?: HomebrewTool } = {};
+  const tool = homebrewTool(record.definition);
+  if (tool && details !== undefined) {
+    if (activities !== undefined || effects !== undefined || advancements !== undefined) return { ok: false, message: 'Edite somente os detalhes da ferramenta.' };
+    const native = parseToolDetails(tool, details);
+    if (!native) return { ok: false, message: 'Categoria ou atributo da ferramenta inválidos; bônus arbitrários não são suportados.' };
+    automation = { tool: native };
+  }
   const armor = homebrewArmor(record.definition);
   if (armor && details !== undefined) {
     if (activities !== undefined || effects !== undefined || advancements !== undefined) return { ok: false, message: 'Edite somente os detalhes da armadura.' };
@@ -254,7 +264,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
       automation = { passiveEffects: native };
     }
   }
-  const parsed = ItemDefinitionPatchSchema.safeParse({ ...fields, ...(!armor && details !== undefined ? { details } : {}), ...automation });
+  const parsed = ItemDefinitionPatchSchema.safeParse({ ...fields, ...(!armor && !tool && details !== undefined ? { details } : {}), ...automation });
   if (!parsed.success) return { ok: false, message: 'Campos não suportados ou inválidos. Edite apenas os campos nativos indicados; descarte as demais alterações.' };
   if (parsed.data.details !== undefined && record.definition.kind !== 'weapon') {
     return { ok: false, message: 'Detalhes deste tipo de item ainda não são editáveis.' };
