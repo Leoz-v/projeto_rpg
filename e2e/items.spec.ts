@@ -56,6 +56,105 @@ function attackRow(player: Person, name: string): Locator {
   return tidyRow(player.page.locator('.tidy-tab[data-tab="actions"] [data-tidy-section-key="attacks"]'), name);
 }
 
+/** Open the native item sheet from its inventory row, not the legacy drawer. */
+async function openItemActivities(player: Person, inventory: Locator, rowName: string, itemName = rowName): Promise<Locator> {
+  const row = tidyRow(inventory, rowName);
+  await row.locator('button.item-name').click();
+  await row.getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
+  const dialog = player.page.getByRole('dialog', { name: itemName, exact: true });
+  await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
+  return dialog.locator('[data-tab="activities"]');
+}
+
+test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Caverna');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'longsword' } });
+  const inventory = await openInventory(player, 'Thorin');
+  const sword = tidyRow(inventory, 'Longsword');
+  await sword.getByRole('checkbox', { name: 'equipado', exact: true }).click();
+  await expect(sword.getByRole('checkbox', { name: 'equipado', exact: true })).toBeChecked();
+  const activities = await openItemActivities(player, inventory, 'Longsword');
+  const row = activities.locator('[data-activity-id="attack"]');
+  await row.getByRole('button', { name: 'Usar Longsword', exact: true }).click();
+  const panel = row.locator('[data-tidy-sheet-part="activity-use"]');
+  await panel.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
+  await panel.getByRole('button', { name: 'Atacar', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'attack_roll')).toMatchObject({
+    attackerName: 'Thorin', targetName: 'Goblin', label: 'Longsword',
+  });
+});
+
+test('native consumable activity applies healing and consumes the exact inventory instance', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 30 } } });
+  const instance = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'potion_of_healing')?.instanceId;
+  expect(instance).toBeDefined();
+  const inventory = await openInventory(player, 'Thorin');
+  const activities = await openItemActivities(player, inventory, 'Potion of Healing (greater)');
+  const row = activities.locator('[data-activity-id="use"]');
+  await row.getByRole('button', { name: 'Usar Usar item', exact: true }).click();
+  const panel = row.locator('[data-tidy-sheet-part="activity-use"]');
+  await panel.getByRole('button', { name: 'Usar item', exact: true }).click();
+  await panel.getByRole('button', { name: 'Confirmar uso', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instance)?.quantity).toBe(1);
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.hp.damage).toBeLessThan(30);
+  const healed = 30 - ((await stateOf(gm)).characters[id]?.hp.damage ?? 30);
+  expect(healed).toBeGreaterThanOrEqual(8);
+  expect(healed).toBeLessThanOrEqual(20);
+  await expect(chat(gm)).toContainText('usou Potion of Healing (greater)');
+});
+
+test('native item casting activity preserves Host eligibility checks and spends only item charges', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'wand_of_fireballs' } });
+  const inventory = await openInventory(player, 'Lia');
+  const activities = await openItemActivities(player, inventory, 'Wand of Fireballs');
+  const row = activities.locator('[data-activity-id="spell:fireball"]');
+  await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
+  const panel = row.locator('[data-tidy-sheet-part="activity-use"]');
+  await expect(panel).toContainText('Cargas 7/7');
+  await panel.getByRole('button', { name: 'Conjurar', exact: true }).click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel).toContainText('Cargas 7/7');
+  const dialog = player.page.getByRole('dialog', { name: 'Wand of Fireballs', exact: true });
+  await dialog.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  const wand = tidyRow(inventory, 'Wand of Fireballs');
+  await wand.getByRole('checkbox', { name: 'equipado', exact: true }).click();
+  await expect(wand.getByRole('checkbox', { name: 'equipado', exact: true })).toBeChecked();
+  await wand.getByRole('checkbox', { name: 'sintonizado', exact: true }).click();
+  await expect(wand.getByRole('checkbox', { name: 'sintonizado', exact: true })).toBeChecked();
+  // Reopen the already expanded inventory row.
+  await wand.getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
+  await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
+  const slotsBefore = (await stateOf(gm)).characters[id]?.spellSlotsSpent;
+  await panel.getByLabel('Magia de Wand of Fireballs').selectOption({ index: 2 });
+  await panel.getByRole('button', { name: 'Conjurar', exact: true }).click();
+  await expect(panel).toContainText('Cargas 4/7');
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', characterId: id });
+  expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
+});
+
+test('native scroll activity consumes its instance without spending a spell slot', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'spell_scroll', variantId: 'level_3', spellId: 'fireball' } });
+  const slotsBefore = (await stateOf(gm)).characters[id]?.spellSlotsSpent;
+  const instance = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'spell_scroll')?.instanceId;
+  expect(instance).toBeDefined();
+  const inventory = await openInventory(player, 'Lia');
+  const activities = await openItemActivities(player, inventory, 'Spell Scroll (Level 3): Fireball', 'Spell Scroll (Level 3)');
+  const row = activities.locator('[data-activity-id="scroll"]');
+  await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
+  player.page.once('dialog', dialog => { void dialog.accept(); });
+  await row.locator('[data-tidy-sheet-part="activity-use"]').getByRole('button', { name: 'Ler pergaminho', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(entry => entry.instanceId === instance)).toBe(false);
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', using: { item: 'Spell Scroll' } });
+  expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
+});
+
 test('the player drinks a potion from the sheet: the Host rolls, heals and takes it from the inventory', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });

@@ -87,10 +87,17 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
   const current = ctx.sheet.attacks.find(entry => entry.instanceId === line.instanceId);
   if (!current || !ctx.roller) return null;
   const roller = ctx.roller;
+  // Reuse the character's authoritative roll toolbar, including its shared
+  // target, roll mode, riders, mastery and visibility state.
+  const targets = Object.values(state.tokens)
+    .filter(token => token.mapId === state.activeMapId && token.characterId !== character.id)
+    .map(token => ({ id: token.id, name: token.name }));
   return <div className="stack">
+    {ctx.slots.rollToolbar?.({ ctx, targets })}
     <div className="row">
       <button type="button" className="button button-small" onClick={() => { roller.attack(current); }}>Atacar</button>
       <button type="button" className="button button-small" onClick={() => { roller.damage(current.instanceId, false); }}>Rolar dano</button>
+      <button type="button" className="button button-small" onClick={() => { roller.damage(current.instanceId, true); }}>Rolar dano crítico</button>
     </div>
     {ctx.rolls.error && <p className="error" role="alert">{ctx.rolls.error}</p>}
   </div>;
