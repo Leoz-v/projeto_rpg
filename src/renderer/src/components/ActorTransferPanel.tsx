@@ -28,10 +28,10 @@ export function ActorTransferPanel({ actor, view, busy, onTransfer }: {
   const stale = !!picked && (!selected || selected.quantity !== picked.expected);
   const itemIntent = source && destination && picked ? actorTransferIntent(source, destination, {
     kind: 'actor.transfer', instanceId: picked.id, quantity: amountOf(quantity), expectedQuantity: picked.expected,
-  }) : undefined;
+  }, actor.key) : undefined;
   const coinIntent = source && destination ? actorTransferIntent(source, destination, {
     kind: 'actor.coins', coin, quantity: amountOf(coinQuantity), expectedQuantity: source.inventory.currency[coin],
-  }) : undefined;
+  }, actor.key) : undefined;
   const reset = (): void => { setPicked(null); setQuantity('1'); setCoinQuantity('1'); };
   if (view.info.role !== 'gm' || view.state.combat) return null;
   return <details className="stack">

@@ -30,15 +30,17 @@ export function characterTransferEndpoint(character: SessionCharacter): Transfer
  * Always use the current NPC revision and the exact source stack/balance.
  * Ownership, permissions, capacity and atomic writes remain host decisions.
  */
-export function actorTransferIntent(source: TransferEndpoint, destination: TransferEndpoint, request: TransferRequest): TransferIntent | undefined {
+export function actorTransferIntent(source: TransferEndpoint, destination: TransferEndpoint, request: TransferRequest, preferredAnchorKey?: string): TransferIntent | undefined {
   if (source.key === destination.key || !Number.isSafeInteger(request.quantity) || request.quantity <= 0 || request.quantity > request.expectedQuantity) return undefined;
   if (request.kind === 'actor.transfer') {
     const item = source.inventory.items.find(entry => entry.instanceId === request.instanceId);
     if (!item || item.equipped || item.attuned || item.pact || item.quantity !== request.expectedQuantity) return undefined;
   } else if (source.inventory.currency[request.coin] !== request.expectedQuantity) return undefined;
-  const anchor = source.peer.kind === 'npc' ? source.peer : destination.peer.kind === 'npc' ? destination.peer : undefined;
-  if (!anchor) return undefined;
-  const outgoing = source.peer.kind === 'npc';
+  // On an NPC sheet keep the open NPC as the anchor in both directions.
+  // The NPC panel shares its own pending/revision guard with other actions.
+  const outgoing = source.peer.kind === 'npc' && !(destination.peer.kind === 'npc' && destination.key === preferredAnchorKey);
+  const anchor = outgoing ? source.peer : destination.peer;
+  if (anchor.kind !== 'npc') return undefined;
   const peer = outgoing ? destination.peer : source.peer;
   const action: Action = { ...request, peer, direction: outgoing ? 'withdraw' : 'deposit' };
   return { kind: 'npc.inventory', data: { tokenId: anchor.tokenId, expectedRevision: anchor.expectedRevision, action } };

@@ -23,6 +23,10 @@ describe('actor transfer intent routing', () => {
   it('preserves both revisions for NPC to NPC transfers', () => {
     expect(actorTransferIntent(npc, second, item)?.data).toEqual({ tokenId: 'npc', expectedRevision: 4, action: { ...item, peer: second.peer, direction: 'withdraw' } });
   });
+  it('keeps the open NPC as anchor when receiving from another NPC', () => {
+    expect(actorTransferIntent(second, npc, item, npc.key)?.data).toEqual({ tokenId: 'npc', expectedRevision: 4, action: { ...item, peer: second.peer, direction: 'deposit' } });
+    expect(actorTransferIntent(second, npc, coins, npc.key)?.data).toEqual({ tokenId: 'npc', expectedRevision: 4, action: { ...coins, peer: second.peer, direction: 'deposit' } });
+  });
   it('rejects same actor, unsupported PC to PC, stale stock and unavailable items', () => {
     expect(actorTransferIntent(pc, pc, item)).toBeUndefined();
     expect(actorTransferIntent(pc, { ...pc, key: 'character:other', peer: { kind: 'character', characterId: 'other' } }, item)).toBeUndefined();

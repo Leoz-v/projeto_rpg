@@ -405,6 +405,6 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <Containers key={token.id} inventory={inventory} label={label} editable={editable} busy={busy} run={run}
       tokenId={token.id} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} error={error} />
     {editable && view.info.role === 'gm' && <ActorTransferPanel key={token.id} actor={npcTransferEndpoint(token)} view={view} busy={busy}
-      onTransfer={intent => { void run(intent.data.action); }} />}
+      onTransfer={intent => { if (intent.data.tokenId === token.id && intent.data.expectedRevision === revision) void run(intent.data.action); }} />}
   </section>;
 }
