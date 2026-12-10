@@ -11,3 +11,7 @@ Bases dinâmicas e efeitos livres exigem validação e tradução adicionais; n�
 
 ## Consequências
 Protocolo 146, sem migração. Testes de publicação, limites e resolução do motor. A criação e substituição nativas de rascunhos já comportam o perfil; a interface Tidy de criação e edição mecânica precisa de uma etapa coordenada.
+
+## Integração do editor Tidy
+
+O catálogo do mestre permite escolher a base SRD ao criar um rascunho de arma, armadura ou escudo mágico. A ficha Tidy existente recebe a identidade da base (somente leitura) e o campo Bônus Mágico. O adaptador valida 1–3, recusa mudanças na base ou campos não mapeados e envia `item_definition.replace` com a revisão esperada e a definição nativa completa. O Host mantém a autoridade; itens publicados continuam com revisão apenas descritiva. Nenhum campo do protocolo ou do pacote Tidy foi alterado.

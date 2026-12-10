@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishedDefinitionSaveIntent, definitionSaveIntent, newHomebrewDefinition, toTidyDefinition } from './tidy-definition';
+import { publishedDefinitionSaveIntent, definitionSaveIntent, magicBaseOptions, newHomebrewDefinition, toTidyDefinition } from './tidy-definition';
 
 describe('Tidy homebrew definition adapter', () => {
   const id = '123e4567-e89b-42d3-a456-426614174000';
@@ -258,5 +258,55 @@ describe('Native tool definitions', () => {
     expect(save({ toolType: 'game' })).toMatchObject({ ok: true, intent: { data: { patch: { tool: { category: 'gaming_set', ability: 'dex' } } } } });
     expect(save({ ability: 'invalid' }).ok).toBe(false);
     expect(save({ bonus: '+99' }).ok).toBe(false);
+  });
+});
+
+describe('Native fixed magic equipment editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('creates weapons, armor and shields only from the corresponding SRD base list', () => {
+    expect(magicBaseOptions('magic-weapon')).toContain('longsword');
+    expect(magicBaseOptions('magic-weapon')).not.toContain('shield');
+    expect(magicBaseOptions('magic-armor')).toContain('shield');
+    expect(magicBaseOptions('gear')).toEqual([]);
+    expect(() => newHomebrewDefinition('homebrew_invalid', 'Invalid', 'magic-weapon', 'shield')).toThrow();
+    expect(() => newHomebrewDefinition('homebrew_invalid', 'Invalid', 'magic-armor', 'homebrew_other')).toThrow();
+    for (const [kind, baseItemId, subtype] of [['magic-weapon', 'longsword', 'weapon'], ['magic-armor', 'chain_mail', 'equipment'], ['magic-armor', 'shield', 'equipment']] as const) {
+      const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_magic', 'Magic', kind, baseItemId) };
+      expect(toTidyDefinition(record)).toMatchObject({ subtype, details: { baseItemId, magicalBonus: 1 } });
+      expect(toTidyDefinition(record).details?.proficient).toBeUndefined();
+      expect(toTidyDefinition(record).details?.damage).toBeUndefined();
+      expect(toTidyDefinition(record).details?.baseAc).toBeUndefined();
+    }
+  });
+  it('translates the full staged details into a bounded native replacement with the same revision and identity', () => {
+    const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_magic', 'Magic', 'magic-weapon', 'rapier') };
+    const projected = toTidyDefinition(record);
+    const result = definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: {
+      name: 'Updated', details: { ...projected.details, magicalBonus: 3 },
+    } });
+    expect(result).toMatchObject({ ok: true, intent: { kind: 'item_definition.replace', data: {
+      draftId: id, expectedRevision: 2, definition: { id: 'homebrew_magic', name: 'Updated',
+        base: { kind: 'weapon', ids: ['rapier'] }, effects: [
+          { type: 'flat_bonus', target: 'attack.weapon', value: 3 },
+          { type: 'flat_bonus', target: 'damage.weapon', value: 3 },
+        ] },
+    } } });
+    expect(record.definition.effects).toMatchObject([{ value: 1 }, { value: 1 }]);
+    const shield = { id, revision: 2, definition: newHomebrewDefinition('homebrew_shield', 'Shield', 'magic-armor', 'shield') };
+    expect(definitionSaveIntent(shield, { itemId: id, expectedRevision: 2, patch: { details: { magicalBonus: 2 } } })).toMatchObject({
+      ok: true, intent: { data: { definition: { base: { ids: ['shield'] }, effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] } } },
+    });
+  });
+  it('rejects stale revisions, invalid bonuses, base changes and unsupported simultaneous edits', () => {
+    const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_magic', 'Magic', 'magic-weapon', 'rapier') };
+    const save = (details: NonNullable<ReturnType<typeof toTidyDefinition>['details']>) =>
+      definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { details } });
+    for (const magicalBonus of [0, 4, 1.5, '2']) expect(save({ magicalBonus }).ok).toBe(false);
+    expect(save({ magicalBonus: 2, baseItemId: 'longsword' }).ok).toBe(false);
+    expect(save({ magicalBonus: 2, damage: '9d12' }).ok).toBe(false);
+    expect(save({ magicalBonus: 2, proficient: true }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { magicalBonus: 2 } } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { details: { magicalBonus: 2 }, effects: [] } }).ok).toBe(false);
+    expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { details: { magicalBonus: 2 } } }).ok).toBe(false);
   });
 });
