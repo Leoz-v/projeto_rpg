@@ -3248,3 +3248,53 @@ describe('HostSession: publication of homebrew items', () => {
     expect(session.state.publishedItemDefinitions).toBeUndefined();
   });
 });
+
+describe('HostSession: revision and copying of published homebrew items', () => {
+  it('updates public text and preserves identity, mechanics and existing inventory; forks private rules', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = {
+      id: 'homebrew_revision_sword', name: 'Sword', kind: 'weapon' as const, category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '1d6', type: 'slashing' as const }, mastery: 'sap' as const, properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id } }))).toBe(true);
+    const before = structuredClone(session.state.characters[characterId]?.inventory);
+    const revise: Intent = { kind: 'item_definition.revise', data: { publishedId: draft.id, expectedRevision: 1, patch: { name: 'Revised sword' } } };
+    expect(rejection(session.handle(ANA.playerId, revise))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, revise);
+    expect(applied(result)).toBe(true);
+    expect(session.state.characters[characterId]?.inventory).toEqual(before);
+    expect(session.deps.item(definition.id)).toEqual({ ...definition, name: 'Revised sword' });
+    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Revised sword' } });
+    if (!result.change) throw new Error('missing revision change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(rejection(session.handle(GM.playerId, revise))).toBe('rule_violation');
+    const fork: Intent = { kind: 'item_definition.fork', data: { publishedId: draft.id, expectedRevision: 2 } };
+    expect(rejection(session.handle(ANA.playerId, fork))).toBe('not_allowed');
+    expect(rejection(session.handle(GM.playerId, { ...fork, data: { ...fork.data, expectedRevision: 1 } }))).toBe('rule_violation');
+    const copied = session.handle(GM.playerId, fork);
+    expect(applied(copied)).toBe(true);
+    if (!copied.change) throw new Error('missing fork change');
+    expect(session.patchFor(copied.change, ANA.playerId).ops).toEqual([]);
+    const copy = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!copy) throw new Error('missing copied draft');
+    expect(copy.definition.id).not.toBe(definition.id);
+    expect(copy.revision).toBe(1);
+    expect(session.deps.item(copy.definition.id)).toBeUndefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { draftId: copy.id, expectedRevision: 1, patch: { details: { damage: '2d6' } } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: copy.id, expectedRevision: 2 } }))).toBe(true);
+    expect(session.deps.item(copy.definition.id)).toMatchObject({ damage: { dice: '2d6' } });
+    expect(session.deps.item(definition.id)).toMatchObject({ damage: { dice: '1d6' } });
+    expect(session.state.characters[characterId]?.inventory).toEqual(before);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

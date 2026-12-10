@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { definitionSaveIntent, newHomebrewDefinition, toTidyDefinition } from './tidy-definition';
+import { publishedDefinitionSaveIntent, definitionSaveIntent, newHomebrewDefinition, toTidyDefinition } from './tidy-definition';
 
 describe('Tidy homebrew definition adapter', () => {
   const id = '123e4567-e89b-42d3-a456-426614174000';
@@ -213,5 +213,18 @@ describe('Tidy fixed advancement manual', () => {
     expect(save(rows.map(row => ({ ...row, level: 1 })))).toMatchObject({ ok: false });
     expect(save(rows.map(row => row.configuration.kind === 'AbilityScoreImprovement' ? { ...row, configuration: { ...row.configuration, max: 30 } } : row))).toMatchObject({ ok: false });
     expect(save(rows.map(row => row.configuration.kind === 'Trait' ? { ...row, configuration: { ...row.configuration, grants: ['invalid_skill'] } } : row))).toMatchObject({ ok: false });
+  });
+});
+
+describe('Published definition text revision', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_wand', 'Wand', 'casting') };
+  it('maps only metadata and checks the current revision', () => {
+    expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { name: 'Updated', description: '' } })).toMatchObject({
+      ok: true, intent: { kind: 'item_definition.revise', data: { publishedId: id, expectedRevision: 2, patch: { name: 'Updated', description: '' } } },
+    });
+    expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'Stale' } })).toMatchObject({ ok: false });
+    expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [] } })).toMatchObject({ ok: false });
+    expect(publishedDefinitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { weight: 4 } })).toMatchObject({ ok: false });
   });
 });

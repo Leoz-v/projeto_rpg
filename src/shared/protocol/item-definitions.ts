@@ -95,6 +95,12 @@ export const HomebrewAdvancementSchema = z.array(HomebrewAdvancementEffectSchema
     effects.filter(e => e.type === 'grant_proficiency').length <= 2;
 }, { message: 'Avanços repetidos ou acima do limite' });
 
+/** Revisão descritiva de uma definição em uso. Nenhuma regra ou identidade muda. */
+export const PublishedItemMetadataPatchSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(12000).optional(),
+}).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
+
 export const ItemDefinitionPatchSchema = z.strictObject({
   advancement: HomebrewAdvancementSchema.optional(),
   timedBuff: HomebrewTimedBuffSchema.optional(),

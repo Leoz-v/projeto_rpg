@@ -4,7 +4,7 @@ import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, t
 import type { TableView } from '../../../shared/ipc';
 import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
-import { definitionSaveIntent, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
+import { publishedDefinitionSaveIntent, definitionSaveIntent, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
 
 async function submit(intent: Intent): Promise<TidyItemDefinitionSaveResult> {
   try {
@@ -22,6 +22,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<HomebrewItemKind>('gear');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editPublished, setEditPublished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -45,8 +46,8 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   }
 
   async function save(request: TidyItemDefinitionSaveRequest): Promise<TidyItemDefinitionSaveResult> {
-    if (!draft || pending.current) return { ok: false, message: 'Rascunho indisponível.' };
-    const translated = definitionSaveIntent(draft, request);
+    if (!record || (!draft && !editPublished) || pending.current) return { ok: false, message: 'Definição indisponível.' };
+    const translated = draft ? definitionSaveIntent(draft, request) : publishedDefinitionSaveIntent(record, request);
     if (!translated.ok) return translated;
     pending.current = true;
     try { return await submit(translated.intent); }
@@ -55,7 +56,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
 
   return <>
     <SidebarSection id="homebrew-items" title="Itens homebrew" className="panel" defaultOpen={false}>
-      <p className="hint">Rascunhos privados do mestre. Publique apenas depois de revisar: itens publicados são imutáveis e entram no compêndio da campanha.</p>
+      <p className="hint">Rascunhos privados do mestre. Itens publicados entram no compêndio da campanha. Revise nome e descrição sem mudar as regras; crie uma cópia para alterações mecânicas.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
@@ -100,9 +101,9 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
           <strong>{entry.definition.name}</strong>
           <span className="hint">Revisão {entry.revision}{!valid ? ' · publicação indisponível para esta definição' : ''}</span>
           <div className="row">
-            <button type="button" disabled={blocked} onClick={() => { setSelectedId(entry.id); }}>Editar ficha</button>
+            <button type="button" disabled={blocked} onClick={() => { setEditPublished(false); setSelectedId(entry.id); }}>Editar ficha</button>
             <button type="button" disabled={blocked || !valid || atPublishLimit} onClick={() => {
-              if (window.confirm('Publicar esta revisão? O item publicado não poderá ser alterado ou removido.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
+              if (window.confirm('Publicar esta revisão? As regras do item publicado não poderão ser alteradas; nome e descrição poderão ser revisados.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
             }}>Publicar</button>
             <button type="button" className="danger" disabled={blocked} onClick={() => {
               if (window.confirm('Excluir este rascunho?')) void run({ kind: 'item_definition.remove', data: { draftId: entry.id, expectedRevision: entry.revision } });
@@ -112,16 +113,20 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       })}
       <h3>Publicados ({Object.keys(published).length}/{MAX_PUBLISHED_ITEM_DEFINITIONS})</h3>
       {Object.values(published).map(entry => <div className="row" key={entry.id}>
-        <span>{entry.definition.name}</span>
-        <button type="button" disabled={blocked} onClick={() => { setSelectedId(entry.id); }}>Ver ficha</button>
+        <span>{entry.definition.name} · revisão {entry.revision}</span>
+        <button type="button" disabled={blocked} onClick={() => { setEditPublished(false); setSelectedId(entry.id); }}>Ver ficha</button>
+        <button type="button" disabled={blocked} onClick={() => { setEditPublished(true); setSelectedId(entry.id); }}>Revisar texto</button>
+        <button type="button" disabled={blocked || atDraftLimit} onClick={() => {
+          if (window.confirm('Criar cópia privada com novo identificador? O item original e seu inventário permanecem intactos.')) void run({ kind: 'item_definition.fork', data: { publishedId: entry.id, expectedRevision: entry.revision } });
+        }}>Copiar para rascunho</button>
       </div>)}
     </SidebarSection>
     {record && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
-        <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined}
-          {...(draft ? { definitionCommit: { revision: draft.revision, save } } : {})}
-          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
-          onClose={() => { if (!pending.current) setSelectedId(null); }} />
+        <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined || editPublished}
+          {...(draft || editPublished ? { definitionCommit: { revision: record.revision, save } } : {})}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
+          onClose={() => { if (!pending.current) { setSelectedId(null); setEditPublished(false); } }} />
       </TidySettingsScope>, document.body)}
   </>;
 }
