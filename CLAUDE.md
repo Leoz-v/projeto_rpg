@@ -287,3 +287,5 @@ pnpm build
 - Poções homebrew de restauração removem condições fixas ou Exaustão pela parte nativa `restore`, sem efeitos adicionais; configuração na criação e consulta na ficha Tidy (nota 0203).
 
 - Poções homebrew de recuperação de espaços recuperam um espaço gasto de até 3º círculo de quem usa, com a regra nativa de Pearl of Power e consumo de uma unidade (nota 0204).
+
+- Óleos homebrew dão bônus iguais 1–3 de ataque/dano a uma arma própria não mágica elegível em combate; expiram no início do próximo turno, sem acumular aplicações do mesmo óleo (nota 0205).

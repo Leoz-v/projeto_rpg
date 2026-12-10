@@ -208,3 +208,23 @@ describe('Published bounded spell-slot recovery', () => {
     expect(valid({ ...potion, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] })).toBe(false);
   });
 });
+
+describe('Published bounded temporary weapon oils', () => {
+  const part = { kind: 'buff', effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 },
+    { type: 'flat_bonus', target: 'damage.weapon', value: 2 }], weapon: { nonmagical: true, damageTypes: ['slashing', 'piercing'] } };
+  const oil = { id: 'homebrew_oil', name: 'Oil', kind: 'magic_item', category: 'potion', rarity: 'rare',
+    activation: 'carried', consumable: true, use: { targets: 'one', duration: 'Até o início do próximo turno', parts: [part] } };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  const withPart = (value: unknown) => ({ ...oil, use: { ...oil.use, parts: [value] } });
+  it('accepts only matching bounded weapon bonuses and a fixed native target restriction', () => {
+    expect(valid(oil)).toBe(true);
+    expect(valid(withPart({ ...part, effects: [{ ...part.effects[0], value: 4 }, part.effects[1]] }))).toBe(false);
+    expect(valid(withPart({ ...part, effects: [{ ...part.effects[0], value: 1 }, part.effects[1]] }))).toBe(false);
+    expect(valid(withPart({ ...part, weapon: { ...part.weapon, ranged: true } }))).toBe(false);
+    expect(valid(withPart({ ...part, weapon: { damageTypes: ['slashing', 'piercing'] } }))).toBe(false);
+    expect(valid(withPart({ ...part, weapon: { ...part.weapon, damageTypes: ['bludgeoning'] } }))).toBe(false);
+    expect(valid({ ...oil, use: { ...oil.use, duration: undefined } })).toBe(false);
+    expect(valid({ ...oil, use: { ...oil.use, targets: 'many' } })).toBe(false);
+    expect(valid({ ...oil, consumable: false })).toBe(false);
+  });
+});

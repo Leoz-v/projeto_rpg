@@ -239,6 +239,31 @@ export function homebrewAdvancement(item: Item): HomebrewAdvancementEffect[] | u
   return parsed.success ? parsed.data : undefined;
 }
 
+/** Óleo temporário de arma: um bônus igual de ataque e dano, sem efeitos extras. */
+export const HomebrewWeaponOilBonusSchema = z.int().min(1).max(3);
+export const HOMEBREW_WEAPON_OIL_DURATION = 'Até o início do próximo turno' as const;
+const WeaponOilPartSchema = z.strictObject({
+  kind: z.literal('buff'),
+  effects: z.tuple([
+    z.strictObject({ type: z.literal('flat_bonus'), target: z.literal('attack.weapon'), value: HomebrewWeaponOilBonusSchema }),
+    z.strictObject({ type: z.literal('flat_bonus'), target: z.literal('damage.weapon'), value: HomebrewWeaponOilBonusSchema }),
+  ]),
+  options: z.tuple([]),
+  weapon: z.strictObject({ nonmagical: z.literal(true), damageTypes: z.tuple([z.literal('slashing'), z.literal('piercing')]) }),
+}).refine(part => part.effects[0].value === part.effects[1].value);
+export function homebrewWeaponOil(item: Item): number | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.duration !== HOMEBREW_WEAPON_OIL_DURATION || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const parsed = WeaponOilPartSchema.safeParse(use.parts[0]);
+  return parsed.success ? parsed.data.effects[0].value : undefined;
+}
+
 /** Recupera um espaço gasto de até 3º círculo, como Pearl of Power, em um consumível. */
 export const HomebrewSlotRecoverySchema = z.strictObject({
   kind: z.literal('recover_slot'), maxLevel: z.int().min(1).max(3),
@@ -433,8 +458,8 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
       item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
       item.perPurchase !== undefined) return false;
   if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined || homebrewSlotRecovery(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, usos ofensivos e avanços fixos validados' });
+  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined || homebrewSlotRecovery(item) !== undefined || homebrewWeaponOil(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, óleos de arma, usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
