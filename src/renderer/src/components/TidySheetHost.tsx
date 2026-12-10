@@ -193,7 +193,8 @@ export function TidyCharacterSheetHost({
       inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
         {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
         <ContainerManager character={ctx.character as unknown as SessionCharacter}
-          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit} />
+          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
+          scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
       </>),
 
       inventoryItemSheet: ({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) =>

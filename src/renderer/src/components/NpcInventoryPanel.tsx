@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
 import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
+import { ContainerInspector } from './ContainerInspector';
 import { CONTAINER_RULES, type Inventory, type InventoryEntry } from 'rules-engine';
 import type { ItemSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type Token } from '../../../shared/protocol';
@@ -224,7 +225,10 @@ function CurrencyEditor({ currency, run, busy }: { currency: Inventory['currency
   </form>;
 }
 
-function Containers({ inventory, label, editable, busy, run }: { inventory: Inventory; label: (entry: InventoryEntry) => string; editable: boolean; busy: boolean; run: Run }) {
+function Containers({ inventory, label, editable, busy, run, tokenId, scope, error }: {
+  inventory: Inventory; label: (entry: InventoryEntry) => string; editable: boolean; busy: boolean; run: Run;
+  tokenId: string; scope: { campaignId: string; playerId: string }; error: string | null;
+}) {
   const containers = inventory.containers ?? [];
   const [source, setSource] = useState('');
   const [destination, setDestination] = useState('');
@@ -233,6 +237,8 @@ function Containers({ inventory, label, editable, busy, run }: { inventory: Inve
   const [coin, setCoin] = useState<(typeof COINS)[number]>('gp');
   const [coinQuantity, setCoinQuantity] = useState('1');
   const [moving, setMoving] = useState('');
+  const [inspectingId, setInspectingId] = useState<string | null>(null);
+  const inspecting = containers.find(c => c.shell.instanceId === inspectingId);
   const [parent, setParent] = useState('');
   const sourceStock = source === '' ? inventory : containers.find(c => c.shell.instanceId === source);
   const destinationValid = destination === '' || containers.some(c => c.shell.instanceId === destination);
@@ -247,13 +253,29 @@ function Containers({ inventory, label, editable, busy, run }: { inventory: Inve
   return <section className="stack">
     <h4>Recipientes</h4>
     {containers.map(c => <div key={c.shell.instanceId} className="stack">
-      <strong>{label(c.shell)} · {c.shell.instanceId.slice(0, 8)}</strong>
+      <button type="button" className="link" onClick={() => { setInspectingId(c.shell.instanceId); }}>{label(c.shell)} · {c.shell.instanceId.slice(0, 8)}</button>
       <span className="hint">{c.parentId === null ? 'Inventário principal' : 'Dentro de ' + nameOf(c.parentId)}</span>
       <ul>{c.items.map(item => <li key={item.instanceId}>{label(item)} × {item.quantity}</li>)}</ul>
       <span className="hint">{COINS.map(coin => `${coin.toUpperCase()}: ${c.currency[coin]}`).join(' · ')}</span>
       {editable && <button type="button" disabled={busy || c.parentId !== null || c.items.length > 0 || Object.values(c.currency).some(n => n > 0) || containers.some(child => child.parentId === c.shell.instanceId)}
         onClick={() => void run({ kind: 'container.close', containerId: c.shell.instanceId })}>Desativar vazio</button>}
     </div>)}
+    {inspecting && <ContainerInspector key={JSON.stringify([tokenId, inspecting.shell.instanceId])}
+      scope={scope} inventory={inventory} sourceId={inspecting.shell.instanceId} editable={editable} busy={busy} error={error}
+      onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
+      onTransfer={data => { void run({ kind: 'container.transfer', ...data }); }}
+      container={{
+        id: JSON.stringify(['npc', tokenId, inspecting.shell.instanceId]), name: label(inspecting.shell),
+        description: 'Capacidade e transferências verificadas pelo Host. Peso atual não disponível nesta ficha.',
+        currency: inspecting.currency,
+        weightlessContents: CONTAINER_RULES[inspecting.shell.itemId]?.weightless ?? false,
+        items: [
+          ...inspecting.items.map(item => ({ id: item.instanceId, name: label(item), quantity: item.quantity })),
+          ...containers.filter(child => child.parentId === inspecting.shell.instanceId).map(child => ({
+            id: child.shell.instanceId, name: label(child.shell) + ' (recipiente)', quantity: 1,
+          })),
+        ],
+      }} />}
     {editable && <fieldset disabled={busy} className="stack">
       <legend>Organizar recipientes</legend>
       <div className="row"><label>Origem<select value={source} onChange={event => { setSource(event.target.value); setInstance(''); }}>{options()}</select></label>
@@ -423,7 +445,8 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
       error={error} onClose={() => { setInspectedId(null); }} />}
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => `${c.toUpperCase()}: ${inventory.currency[c]}`).join(' · ')}</p>}
-    <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />
+    <Containers key={token.id} inventory={inventory} label={label} editable={editable} busy={busy} run={run}
+      tokenId={token.id} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} error={error} />
     {editable && view.info.role === 'gm' && <ActorTransfers token={token} view={view} inventory={inventory} run={run} busy={busy} />}
   </section>;
 }
