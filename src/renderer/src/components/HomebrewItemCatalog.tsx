@@ -1,0 +1,109 @@
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from 'tidy5e-sheet';
+import type { TableView } from '../../../shared/ipc';
+import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent } from '../../../shared/protocol';
+import { SidebarSection } from './SidebarSection';
+import { definitionSaveIntent, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
+
+async function submit(intent: Intent): Promise<TidyItemDefinitionSaveResult> {
+  try {
+    const result = await window.vtt.sendIntent(intent);
+    if (!result.ok) return { ok: false, message: result.error.message };
+    if (result.value.status === 'rejected') return { ok: false, message: result.value.message };
+    if (result.value.status !== 'applied') return { ok: false, message: 'Aguardando confirmação do Host.' };
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : 'Falha ao enviar alteração.' };
+  }
+}
+
+export function HomebrewItemCatalog({ view }: { view: TableView }) {
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<HomebrewItemKind>('gear');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  if (view.info.role !== 'gm') return null;
+  const drafts = view.state.itemDefinitionDrafts ?? {};
+  const published = view.state.publishedItemDefinitions ?? {};
+  const draft = selectedId ? drafts[selectedId] : undefined;
+  const record = draft ?? (selectedId ? published[selectedId] : undefined);
+  const blocked = busy || record !== undefined;
+  const atDraftLimit = Object.keys(drafts).length >= MAX_ITEM_DEFINITION_DRAFTS;
+  const atPublishLimit = Object.keys(published).length >= MAX_PUBLISHED_ITEM_DEFINITIONS;
+
+  async function run(intent: Intent, done?: () => void) {
+    if (pending.current || blocked) return;
+    pending.current = true; setBusy(true); setError('');
+    try {
+      const result = await submit(intent);
+      if (!result.ok) setError(result.message);
+      else done?.();
+    } finally { pending.current = false; setBusy(false); }
+  }
+
+  async function save(request: TidyItemDefinitionSaveRequest): Promise<TidyItemDefinitionSaveResult> {
+    if (!draft || pending.current) return { ok: false, message: 'Rascunho indisponível.' };
+    const translated = definitionSaveIntent(draft, request);
+    if (!translated.ok) return translated;
+    pending.current = true;
+    try { return await submit(translated.intent); }
+    finally { pending.current = false; }
+  }
+
+  return <>
+    <SidebarSection id="homebrew-items" title="Itens homebrew" className="panel" defaultOpen={false}>
+      <p className="hint">Rascunhos privados do mestre. Publique apenas depois de revisar: itens publicados são imutáveis e entram no compêndio da campanha.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+      <form className="stack" onSubmit={(event) => {
+        event.preventDefault();
+        if (blocked || atDraftLimit || !name.trim()) return;
+        try {
+          const definition = newHomebrewDefinition('homebrew_' + crypto.randomUUID().replaceAll('-', ''), name, kind);
+          void run({ kind: 'item_definition.create', data: { definition } }, () => { setName(''); });
+        } catch { setError('Definição inicial inválida.'); }
+      }}>
+        <fieldset className="stack" disabled={blocked || atDraftLimit}>
+          <label>Nome do novo item<input value={name} maxLength={200} required onChange={event => { setName(event.target.value); }} /></label>
+          <label>Tipo inicial<select value={kind} onChange={event => { setKind(event.target.value === 'weapon' ? 'weapon' : 'gear'); }}>
+            <option value="gear">Equipamento simples</option>
+            <option value="weapon">Arma simples corpo a corpo</option>
+          </select></label>
+          {kind === 'weapon' && <p className="hint">Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.</p>}
+          <button type="submit" disabled={!name.trim()}>Criar rascunho</button>
+        </fieldset>
+      </form>
+      <h3>Rascunhos ({Object.keys(drafts).length}/{MAX_ITEM_DEFINITION_DRAFTS})</h3>
+      {Object.values(drafts).map(entry => {
+        const valid = PublishedItemDefinitionSchema.safeParse(entry.definition).success;
+        return <div key={entry.id} className="stack">
+          <strong>{entry.definition.name}</strong>
+          <span className="hint">Revisão {entry.revision}{!valid ? ' · publicação indisponível para esta definição' : ''}</span>
+          <div className="row">
+            <button type="button" disabled={blocked} onClick={() => { setSelectedId(entry.id); }}>Editar ficha</button>
+            <button type="button" disabled={blocked || !valid || atPublishLimit} onClick={() => {
+              if (window.confirm('Publicar esta revisão? O item publicado não poderá ser alterado ou removido.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
+            }}>Publicar</button>
+            <button type="button" className="danger" disabled={blocked} onClick={() => {
+              if (window.confirm('Excluir este rascunho?')) void run({ kind: 'item_definition.remove', data: { draftId: entry.id, expectedRevision: entry.revision } });
+            }}>Excluir</button>
+          </div>
+        </div>;
+      })}
+      <h3>Publicados ({Object.keys(published).length}/{MAX_PUBLISHED_ITEM_DEFINITIONS})</h3>
+      {Object.values(published).map(entry => <div className="row" key={entry.id}>
+        <span>{entry.definition.name}</span>
+        <button type="button" disabled={blocked} onClick={() => { setSelectedId(entry.id); }}>Ver ficha</button>
+      </div>)}
+    </SidebarSection>
+    {record && createPortal(
+      <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
+        <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined}
+          {...(draft ? { definitionCommit: { revision: draft.revision, save } } : {})}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição e detalhes nativos de arma. Outros campos, atividades e efeitos ainda não são aceitos. Salve a definição e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
+          onClose={() => { if (!pending.current) setSelectedId(null); }} />
+      </TidySettingsScope>, document.body)}
+  </>;
+}

@@ -22,17 +22,17 @@ export interface SessionDeps {
   /** Resolve metadados do catálogo 3D (`rawBounds`, `unitsPerTile`, `anchor`) para extrair paredes com escala e orientação reais. */
   resolve3dAssetMetrics?: WallAssetMetricsResolver;
   /** Tira dos passos as seleções que nenhuma escolha usa mais (`pruneSelections` do motor, com o compêndio). */
-  pruneSteps(steps: SessionCharacter['steps']): SessionCharacter['steps'];
+  pruneSteps(steps: SessionCharacter['steps'], state?: Pick<SessionState, 'publishedItemDefinitions'>): SessionCharacter['steps'];
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
-  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }): string[];
+  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'publishedItemDefinitions'>): string[];
   /** Ficha calculada pelo motor; `undefined` sem ficha (atributos não definidos). */
-  characterSheet(character: SessionCharacter): DerivedSheet | undefined;
+  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'publishedItemDefinitions'>): DerivedSheet | undefined;
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
   monsterHpMax(monsterId: string): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
   creature(monsterId: string): Creature | undefined;
   /** Item do compêndio (usar um item, nota 0074). */
-  item(itemId: string): Item | undefined;
+  item(itemId: string, state?: Pick<SessionState, 'publishedItemDefinitions'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
   spell(spellId: string): Spell | undefined;
 }
@@ -88,12 +88,23 @@ export class SessionContext {
   constructor(deps: SessionDeps) {
     // A ficha do personagem, com as auras dos aliados que o alcançam no mapa (nota 0114).
     // O cálculo sem as auras fica guardado por objeto: o estado troca o objeto quando o personagem muda.
-    const cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
+    let cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
+    let catalog: SessionState['publishedItemDefinitions'];
     const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {
-      if (!cache.has(character)) cache.set(character, deps.characterSheet(character));
+      if (catalog !== this.current?.publishedItemDefinitions) {
+        catalog = this.current?.publishedItemDefinitions;
+        cache = new WeakMap();
+      }
+      if (!cache.has(character)) cache.set(character, deps.characterSheet(character, this.current));
       return cache.get(character);
     };
-    this.deps = { ...deps, characterSheet: (character) => raw(withAllyAuras(this.current, raw, character)) };
+    this.deps = {
+      ...deps,
+      pruneSteps: steps => deps.pruneSteps(steps, this.current),
+      itemProblems: entry => deps.itemProblems(entry, this.current),
+      item: id => deps.item(id, this.current),
+      characterSheet: character => raw(withAllyAuras(this.current, raw, character)),
+    };
     this.vision = createSessionVisionResolver(deps);
   }
 

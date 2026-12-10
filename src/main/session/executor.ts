@@ -101,6 +101,7 @@ export class HostSession extends SessionContext {
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
       ...(restored?.itemDefinitionDrafts === undefined ? {} : { itemDefinitionDrafts: restored.itemDefinitionDrafts }),
+      ...(restored?.publishedItemDefinitions === undefined ? {} : { publishedItemDefinitions: restored.publishedItemDefinitions }),
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
@@ -398,6 +399,7 @@ export class HostSession extends SessionContext {
       case 'item_definition.patch':
       case 'item_definition.replace':
       case 'item_definition.remove':
+      case 'item_definition.publish':
         return mutateItemDefinition(this, role, intent);
       case 'bastion.template.create':
       case 'bastion.template.update':

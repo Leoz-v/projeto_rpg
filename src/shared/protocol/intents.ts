@@ -70,6 +70,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.create'), data: z.strictObject({ definition: DraftItemDefinitionSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.patch'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), patch: ItemDefinitionPatchSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.replace'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), definition: DraftItemDefinitionSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.publish'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
