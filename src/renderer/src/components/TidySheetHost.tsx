@@ -38,6 +38,7 @@ import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
+import { MonsterActionControls, useMonsterActionList } from './MonsterActions';
 import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
@@ -342,10 +343,27 @@ export function TidyNpcSheetHost({
 }) {
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
   const defenses = useNpcDefenseView(token, control && token.characterId === null);
+  // Use only a matching published block and the current visible map snapshot.
+  // Transformed blocks remain in the host's existing dedicated combat panel.
+  const combatEnabled = control && token.characterId === null && token.monsterId !== null &&
+    !token.form && !token.shift && token.mapId === view.state.activeMapId;
+  const combat = useMonsterActionList(token.monsterId, undefined, combatEnabled);
+  const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
+  const combatActions = combatEnabled && !combat.loading && !combat.error ? {
+    actionIds: combat.actions.map(action => action.id),
+    render: ({ actionId, pending, legendaryExhausted, execute }: {
+      actionId: string; pending: boolean; legendaryExhausted: boolean;
+      execute: (action: () => Promise<string | null>) => void;
+    }) => <MonsterActionControls key={actionId} tokenId={token.id} uses={token.uses}
+      targets={targets} actions={combat.actions.filter(action => action.id === actionId)}
+      pending={pending} legendaryExhausted={legendaryExhausted} execute={execute}
+      requireExplicitTarget onError={() => { /* Shared Tidy execute reports errors. SummonForm owns its errors. */ }} />,
+  } : undefined;
   return (
     <TidyNpcSheet
       key={token.id}
       {...defenses}
+      {...{ combatActions }}
       token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
       isGm={view.info.role === 'gm'}
