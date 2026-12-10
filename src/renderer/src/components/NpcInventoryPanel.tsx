@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
 import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
 import { ContainerInspector } from './ContainerInspector';
+import { ActorTransferPanel } from './ActorTransferPanel';
+import { npcTransferEndpoint } from './actor-transfer-intent';
 import { CONTAINER_RULES, type Inventory, type InventoryEntry } from 'rules-engine';
 import type { ItemSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type Token } from '../../../shared/protocol';
@@ -299,51 +301,6 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   </section>;
 }
 
-function ActorTransfers({ token, view, inventory, run, busy }: { token: Token; view: TableView; inventory: Inventory; run: Run; busy: boolean }) {
-  const [peerKey, setPeerKey] = useState('');
-  const [direction, setDirection] = useState<'deposit' | 'withdraw'>('withdraw');
-  const [instance, setInstance] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [coin, setCoin] = useState<(typeof COINS)[number]>('gp');
-  const [coinQuantity, setCoinQuantity] = useState('1');
-  type Peer = Extract<Action, { kind: 'actor.transfer' }>['peer'];
-  const peers: { key: string; name: string; peer: Peer; inventory: Inventory }[] = [
-    ...Object.values(view.state.characters).filter(c => !c.form).map(c => ({
-      key: 'character:' + c.id, name: c.name + ' (personagem)', peer: { kind: 'character' as const, characterId: c.id }, inventory: c.inventory,
-    })),
-    ...Object.values(view.state.tokens).filter(t => t.id !== token.id && t.characterId === null && t.monsterId !== null && t.summon === null && !t.form && !t.shift).map(t => ({
-      key: 'npc:' + t.id, name: t.name + ' (NPC · ' + t.id.slice(0, 8) + ')', peer: { kind: 'npc' as const, tokenId: t.id, expectedRevision: t.npcInventory?.revision ?? 0 }, inventory: t.npcInventory?.inventory ?? empty(),
-    })),
-  ];
-  const selectedPeer = peers.find(p => p.key === peerKey);
-  const source = direction === 'withdraw' ? inventory : selectedPeer?.inventory;
-  const entries = (source?.items ?? []).filter(entry => !entry.equipped && !entry.attuned && !entry.pact);
-  const label = useInventoryLabels(entries);
-  const selected = entries.find(entry => entry.instanceId === instance);
-  return <details className="stack">
-    <summary>Transferir entre atores (mestre)</summary>
-    <p className="hint">Somente inventários principais. Desequipe e retire os itens de recipientes antes de transferir. O Host valida e atualiza os dois estoques juntos.</p>
-    <label>Outro ator<select value={peerKey} disabled={busy} onChange={event => { setPeerKey(event.target.value); setInstance(''); setQuantity('1'); }}><option value="">Selecionar…</option>{peers.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}</select></label>
-    <label>Direção<select value={direction} disabled={busy} onChange={event => { setDirection(event.target.value === 'deposit' ? 'deposit' : 'withdraw'); setInstance(''); setQuantity('1'); }}><option value="withdraw">Este NPC → outro ator</option><option value="deposit">Outro ator → este NPC</option></select></label>
-    <form className="row" onSubmit={event => {
-      event.preventDefault();
-      if (!busy && selectedPeer && selected && integer(quantity, 1, selected.quantity)) void run({ kind: 'actor.transfer', peer: selectedPeer.peer, direction, instanceId: selected.instanceId, quantity: Number(quantity), expectedQuantity: selected.quantity });
-    }}>
-      <label>Item<select value={instance} disabled={busy} onChange={event => { setInstance(event.target.value); setQuantity('1'); }}><option value="">Selecionar…</option>{entries.map(entry => <option key={entry.instanceId} value={entry.instanceId}>{label(entry)} × {entry.quantity}</option>)}</select></label>
-      <label>Quantidade<input type="number" min={1} max={selected?.quantity ?? 1} value={quantity} onChange={event => { setQuantity(event.target.value); }} /></label>
-      <button type="submit" disabled={busy || !selectedPeer || !selected || !integer(quantity, 1, selected.quantity)}>Transferir item</button>
-    </form>
-    <form className="row" onSubmit={event => {
-      event.preventDefault();
-      if (!busy && selectedPeer && source && integer(coinQuantity, 1, source.currency[coin])) void run({ kind: 'actor.coins', peer: selectedPeer.peer, direction, coin, quantity: Number(coinQuantity), expectedQuantity: source.currency[coin] });
-    }}>
-      <label>Moeda<select value={coin} onChange={event => { const next = COINS.find(c => c === event.target.value); if (next) setCoin(next); }}>{COINS.map(c => <option key={c} value={c}>{c.toUpperCase()} ({source?.currency[c] ?? 0})</option>)}</select></label>
-      <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 1} value={coinQuantity} onChange={event => { setCoinQuantity(event.target.value); }} /></label>
-      <button type="submit" disabled={busy || !selectedPeer || !source || !integer(coinQuantity, 1, source.currency[coin])}>Transferir moedas</button>
-    </form>
-  </details>;
-}
-
 function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }: {
   row: Omit<ItemRowProps, 'run'>;
   run: Run;
@@ -448,6 +405,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     {!editable && <p>{COINS.map(c => `${c.toUpperCase()}: ${inventory.currency[c]}`).join(' · ')}</p>}
     <Containers key={token.id} inventory={inventory} label={label} editable={editable} busy={busy} run={run}
       tokenId={token.id} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} error={error} />
-    {editable && view.info.role === 'gm' && <ActorTransfers token={token} view={view} inventory={inventory} run={run} busy={busy} />}
+    {editable && view.info.role === 'gm' && <ActorTransferPanel key={token.id} actor={npcTransferEndpoint(token)} view={view} busy={busy}
+      onTransfer={intent => { if (intent.data.tokenId === token.id && intent.data.expectedRevision === revision) void run(intent.data.action); }} />}
   </section>;
 }

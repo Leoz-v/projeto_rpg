@@ -62,8 +62,8 @@ async function openItemActivities(player: Person, inventory: Locator, rowName: s
   await row.locator('button.item-name').click();
   await row.locator('[data-tidy-sheet-part="item-summary"]').getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
   const dialog = player.page.getByRole('dialog', { name: itemName, exact: true });
-  await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
-  return dialog.locator('[data-tab="activities"]');
+  await dialog.getByRole('tab').and(dialog.locator('[data-tab-id="activities"]')).click();
+  return dialog.getByRole('tabpanel').and(dialog.locator('[data-tab="activities"]'));
 }
 
 test('native item attack activity targets a token and the Host resolves the attack', async ({ table: { gm, player } }) => {
@@ -128,7 +128,7 @@ test('native item casting activity preserves Host eligibility checks and spends 
   await expect(wand.getByRole('checkbox', { name: 'sintonizado', exact: true })).toBeChecked();
   // Reopen the already expanded inventory row.
   await wand.locator('[data-tidy-sheet-part="item-summary"]').getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
-  await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
+  await dialog.getByRole('tab').and(dialog.locator('[data-tab-id="activities"]')).click();
   await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
   const slotsBefore = (await stateOf(gm)).characters[id]?.spellSlotsSpent;
   await panel.getByLabel('Magia de Wand of Fireballs').selectOption({ index: 2 });
@@ -255,7 +255,10 @@ test('Bardic Inspiration: the Bard gives the die, the player adds it after seein
 
   await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin' }).click();
   await expect(player.page.getByRole('region', { name: 'Dado de inspiração' })).toContainText('1d8');
-  await player.page.getByRole('button', { name: 'Rolar História' }).click();
+  // Skills are also available on the Attributes tab, independent of sidebar preferences.
+  await player.page.getByRole('tab', { name: 'Atributos', exact: true }).click();
+  const attributes = player.page.getByRole('tabpanel').and(player.page.locator('[data-tab="attributes"]'));
+  await attributes.getByRole('button', { name: 'Rolar História', exact: true }).click();
   await player.page.getByRole('button', { name: 'Fechar ficha' }).click();
   await chat(player).getByRole('button', { name: 'Somar Bardic Inspiration (1d8)' }).click();
   await expect(chat(gm)).toContainText('novo total');

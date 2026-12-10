@@ -867,7 +867,7 @@ export function BuildPanel({
               choice={choice}
               view={view}
               busy={busy}
-              onDetail={settingsMode === undefined ? onDetail : (title,text) => setDetail({title,text})}
+              onDetail={settingsMode === undefined ? onDetail : (title, text) => { setDetail({ title, text }); }}
               onConfirm={(picks) => {
                 const source = selectionSource(choice);
                 if (source) apply(addSelection(record.steps, choice.stepIndex, { source, choiceId: choice.choiceId, picks }));
@@ -877,7 +877,7 @@ export function BuildPanel({
         </ul>
       )}
       {settingsMode !== undefined && choices.length === 0 && <p className="hint">Nenhuma escolha pendente nesta categoria.</p>}
-      {detail && settingsMode !== undefined && <section className="stack"><h4>{detail.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{detail.text}</p><button type="button" className="secondary" onClick={() => setDetail(null)}>Fechar detalhe</button></section>}
+      {detail && settingsMode !== undefined && <section className="stack"><h4>{detail.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{detail.text}</p><button type="button" className="secondary" onClick={() => { setDetail(null); }}>Fechar detalhe</button></section>}
       <MadeChoices record={record} names={view.names} apply={apply} busy={busy} {...(spellIds === undefined ? {} : {spellIds})} confirmUndo={settingsMode !== undefined} />
     </section>
   );

@@ -43,6 +43,7 @@ import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole, sendIntent } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
+import { CharacterActorTransfers } from './ActorTransferPanel';
 import { MonsterActionControls } from './MonsterActions';
 import { MultiattackForm, multiattackRows } from './Multiattack';
 import { TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
@@ -203,6 +204,7 @@ export function TidyCharacterSheetHost({
 
       inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
         {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
+        {ctx.isGm && ctx.canEdit && <CharacterActorTransfers key={ctx.character.id} characterId={ctx.character.id} view={view} />}
         <ContainerManager character={ctx.character as unknown as SessionCharacter}
           sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
           scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
@@ -312,7 +314,7 @@ export function TidyCharacterSheetHost({
         return <>
           <BuildPanel key={kind} record={character} view={ctx.sheetView as unknown as CharacterSheetView} sheet={ctx.sheet as unknown as DerivedSheet}
             progressionScope={{campaignId:view.state.campaign.id,playerId:view.info.playerId}} settingsMode={kind}
-            onDetail={(title,text) => ctx.setDetail({title,text})} />
+            onDetail={(title, text) => { ctx.setDetail({ title, text }); }} />
           {kind === 'traits' && view.info.role === 'gm' && <Adjustments character={character} isGm canEdit />}
         </>;
       }},
