@@ -2,7 +2,8 @@ import type { InventoryEntry } from 'rules-engine';
 import type { TidyItemSheetData } from 'tidy5e-sheet';
 import type { ItemSummary } from '../../../shared/ipc';
 
-type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+import { sharedActivityUses } from './activity-resources';
+type Activity = NonNullable<TidyItemSheetData['activities']>[number] & { uses?: ReturnType<typeof sharedActivityUses> };
 type Capability = NonNullable<ItemSummary['npcCapabilities']>[number];
 
 /** A capability must match the exact compendium item, variant and resolved base.
@@ -35,7 +36,7 @@ export function npcItemSheetData(tokenId: string, entry: InventoryEntry, name: s
   for (const spell of capability?.casting?.spells ?? []) {
     const id = `spell:${spell.spellId}`;
     if (activities.some(row => row.id === id)) continue;
-    activities.push({ id, name: spell.name, type: 'cast', description: spell.choices.map(choice => `${choice.level}º círculo — ${choice.charges} carga(s)`).join('; ') });
+    activities.push({ id, name: spell.name, type: 'cast', ...(chargeInfo && spell.choices.some(choice => choice.charges > 0) ? { uses: sharedActivityUses({ available: Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)), max: chargeInfo.max, regain: chargeInfo.regain }) } : {}), description: spell.choices.map(choice => `${choice.level}º círculo — ${choice.charges} carga(s)`).join('; ') });
   }
   return {
     id: JSON.stringify(['npc', tokenId, entry.instanceId]),
