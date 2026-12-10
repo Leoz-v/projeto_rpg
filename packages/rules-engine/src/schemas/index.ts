@@ -19,3 +19,4 @@ export * from './hazard';
 export * from './affliction';
 export * from './travel';
 export * from './crafting';
+export * from './homebrew-magic-equipment';
