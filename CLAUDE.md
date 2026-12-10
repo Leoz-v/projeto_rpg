@@ -269,3 +269,5 @@ pnpm build
 - Poções homebrew com efeito temporário vinculam uma atividade ao grupo nativo de efeitos e exigem expiração por turno (nota 0194).
 
 - Atividades compostas homebrew: cura seguida de buff em uma mudança, e até três partes de dano em ataques, dano direto e salvaguardas (nota 0195).
+
+- Manuais homebrew de avanços fixos são consumíveis de aplicação exclusiva do mestre, com ajustes permanentes nativos e teto de atributo (nota 0196).

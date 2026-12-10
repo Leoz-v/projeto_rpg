@@ -2,7 +2,7 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { homebrewTimedBuff, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { homebrewAdvancement, homebrewTimedBuff, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
@@ -109,6 +109,11 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const permanent = use.parts.some((p) => p.kind === 'permanent');
   if (permanent && (!self || targets.length !== 1)) throw violation(`${item.name}: só em quem usa`);
   if (permanent && character.adjustments.length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
+  if (item.id.startsWith('homebrew_') && homebrewAdvancement(item) !== undefined) {
+    // Jogadores podem adicionar itens do catálogo; ganhos permanentes exigem o mestre.
+    ctx.requireGm(role);
+    if (!ctx.deps.characterSheet(character)) throw violation('O personagem ainda não tem ficha');
+  }
 
   // O perfil homebrew tem expiração obrigatória, nunca um efeito indefinido.
   // Valida alvo, combate e capacidade antes de consumir a unidade.

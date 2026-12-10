@@ -1,4 +1,4 @@
-import { AbilitySchema, ConditionSchema, DamageTypeSchema, ItemSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, ConditionSchema, DamageTypeSchema, ItemSchema, SkillSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
 
@@ -82,7 +82,21 @@ export const HomebrewTimedBuffSchema = z.strictObject({
 });
 export type HomebrewTimedBuff = z.infer<typeof HomebrewTimedBuffSchema>;
 
+// Avanços fixos de um manual; não são escolhas de construção de personagem.
+export const HomebrewAdvancementEffectSchema = z.union([
+  z.strictObject({ type: z.literal('ability_increase'), ability: AbilitySchema, value: z.int().min(1).max(2), max: z.literal(20) }),
+  z.strictObject({ type: z.literal('grant_proficiency'), category: z.literal('skill'), id: SkillSchema }),
+]);
+export type HomebrewAdvancementEffect = z.infer<typeof HomebrewAdvancementEffectSchema>;
+export const HomebrewAdvancementSchema = z.array(HomebrewAdvancementEffectSchema).min(1).max(4).refine(effects => {
+  const keys = effects.map(e => e.type === 'ability_increase' ? 'ability:' + e.ability : 'skill:' + e.id);
+  return new Set(keys).size === keys.length &&
+    effects.reduce((sum, e) => sum + (e.type === 'ability_increase' ? e.value : 0), 0) <= 2 &&
+    effects.filter(e => e.type === 'grant_proficiency').length <= 2;
+}, { message: 'Avanços repetidos ou acima do limite' });
+
 export const ItemDefinitionPatchSchema = z.strictObject({
+  advancement: HomebrewAdvancementSchema.optional(),
   timedBuff: HomebrewTimedBuffSchema.optional(),
   passiveEffects: HomebrewPassiveEffectsSchema.optional(),
   combat: HomebrewCombatSchema.optional(),
@@ -100,7 +114,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -137,6 +151,22 @@ export function homebrewPassiveEffects(item: Item): HomebrewPassiveEffect[] | un
       item.rarity === undefined || (item.attunement && (item.attunement.by !== undefined ||
         item.attunement.classes.length !== 0 || item.attunement.spellcaster))) return undefined;
   const parsed = HomebrewPassiveEffectsSchema.safeParse(item.effects);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Manual consumível, uma parte permanente, sem referências ou efeitos adicionais. */
+export function homebrewAdvancement(item: Item): HomebrewAdvancementEffect[] | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'wondrous' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.duration !== undefined || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const part = use.parts[0];
+  if (part?.kind !== 'permanent') return undefined;
+  const parsed = HomebrewAdvancementSchema.safeParse(part.effects);
   return parsed.success ? parsed.data : undefined;
 }
 
@@ -213,10 +243,10 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
         item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
         item.perPurchase !== undefined) return false;
     if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-    return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined;
+    return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
   }
   return false;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas e usos ofensivos validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

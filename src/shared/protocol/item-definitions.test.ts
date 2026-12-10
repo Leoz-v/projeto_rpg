@@ -62,3 +62,19 @@ describe('Published composite profile boundary', () => {
     expect(valid([heal, { ...buff, options: [{ label: 'option', effects: buff.effects }] }])).toBe(false);
   });
 });
+
+describe('Published fixed advancement boundary', () => {
+  const item = { id: 'homebrew_training', name: 'Manual', kind: 'magic_item', category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true };
+  const valid = (effects: unknown[]) => PublishedItemDefinitionSchema.safeParse({ ...item, use: { parts: [{ kind: 'permanent', effects }] } }).success;
+  it('allows fixed capped increases and skill grants only', () => {
+    const increase = { type: 'ability_increase', ability: 'str', value: 2, max: 20 };
+    const skill = { type: 'grant_proficiency', category: 'skill', id: 'arcana' };
+    expect(valid([increase, skill])).toBe(true);
+    expect(valid([{ ...increase, max: 30 }])).toBe(false);
+    expect(valid([increase, { ...increase, ability: 'dex' }])).toBe(false);
+    expect(valid([skill, skill])).toBe(false);
+    expect(valid([skill, { ...skill, id: 'history' }, { ...skill, id: 'nature' }])).toBe(false);
+    expect(valid([{ ...skill, level: 'expertise' }])).toBe(false);
+    expect(valid([{ type: 'grant_spell', spellId: 'fireball', ability: 'int', uses: 'at_will' }])).toBe(false);
+  });
+});
