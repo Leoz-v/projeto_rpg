@@ -749,24 +749,49 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
   return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
 
+export type ProgressionRequest = Pick<ProgressionSource, 'kind' | 'id'>;
+
 export function BuildPanel({
   record,
   view,
   sheet,
   onDetail,
   progressionScope,
+  progressionRequest,
+  onProgressionRequestHandled,
+  panelActive = true,
 }: {
   record: SessionCharacter;
   view: CharacterSheetView;
   sheet: DerivedSheet;
   onDetail: (title: string, text: string) => void;
   progressionScope?: { campaignId: string; playerId: string };
+  progressionRequest?: ProgressionRequest;
+  onProgressionRequestHandled?: (request: ProgressionRequest) => void;
+  panelActive?: boolean;
 }) {
   const options = useCreationOptions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sourceKey, setSourceKey] = useState<string | null>(null);
   const inFlight = useRef(false);
+  // Reuse the same editor and in-flight mutation guard for identity-row requests.
+  // Adjust selection during render; acknowledge the external request after commit.
+  const [handledRequest, setHandledRequest] = useState<ProgressionRequest>();
+  if (panelActive && progressionRequest && progressionScope && handledRequest !== progressionRequest) {
+    setHandledRequest(progressionRequest);
+    const requested = view.progressionSources?.find(entry =>
+      entry.kind === progressionRequest.kind && entry.id === progressionRequest.id);
+    setSourceKey(requested ? JSON.stringify([requested.kind, requested.id]) : null);
+  }
+  if (!panelActive && sourceKey !== null) setSourceKey(null);
+  useEffect(() => {
+    if (panelActive && progressionRequest && handledRequest === progressionRequest) {
+      onProgressionRequestHandled?.(progressionRequest);
+    }
+  }, [panelActive, progressionRequest, handledRequest, onProgressionRequestHandled]);
+  // Hidden panels never render the progression portal. Reset its selection
+  // during the inactive render rather than during StrictMode effect cleanup.
   const source = view.progressionSources?.find(entry => JSON.stringify([entry.kind, entry.id]) === sourceKey);
   const apply = (steps: Steps): void => {
     if (inFlight.current) return;
@@ -789,7 +814,7 @@ export function BuildPanel({
         <h4>Fichas de progressão</h4>
         <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
       </div>}
-      {source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} onClose={() => { setSourceKey(null); }} />}
+      {panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} onClose={() => { setSourceKey(null); }} />}
       {typeof options === 'string' && <p className="error">{options}</p>}
       {options === undefined && <p className="hint">Carregando o compêndio…</p>}
       {typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}

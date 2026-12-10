@@ -15,7 +15,7 @@ import type { CharacterSheetView, TableView } from '../../../shared/ipc';
 import type { Intent, SessionCharacter, Token } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { Adjustments } from './Adjustments';
-import { BuildPanel } from './BuildPanel';
+import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
@@ -266,7 +266,13 @@ export function TidyCharacterSheetHost({
         return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
       },
 
-      buildPanel: ({ ctx }) => {
+      buildPanel: (props) => {
+        // Optional renderer-only extension: compatible with older installed Tidy versions.
+        const { ctx, progressionRequest, onProgressionRequestHandled, panelActive } = props as typeof props & {
+          progressionRequest?: ProgressionRequest;
+          onProgressionRequestHandled?: (request: ProgressionRequest) => void;
+          panelActive?: boolean;
+        };
         const character = ctx.character as unknown as SessionCharacter;
         const sheetView = ctx.sheetView as unknown as CharacterSheetView;
         const sheet = ctx.sheet as unknown as DerivedSheet;
@@ -276,6 +282,9 @@ export function TidyCharacterSheetHost({
             view={sheetView}
             sheet={sheet}
             progressionScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            progressionRequest={progressionRequest}
+            onProgressionRequestHandled={onProgressionRequestHandled}
+            panelActive={panelActive}
             onDetail={(title, text) => {
               ctx.setDetail({ title, text });
             }}
