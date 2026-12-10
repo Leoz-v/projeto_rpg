@@ -4,7 +4,7 @@ import { npcRollPreviews } from './npc-rolls';
 import { tokenEquipmentRollEffects } from './token-block';
 import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { applyPatch, type Intent, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, DraftItemDefinitionSchema, type Intent, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
@@ -3230,6 +3230,33 @@ describe('HostSession: publication of homebrew items', () => {
     expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
     expect(rejection(session.handle(GM.playerId, publish))).toBe('rule_violation');
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe('rule_violation');
+    expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
+  });
+  it('publishes fixed magic equipment with native base resolution and rejects a mismatched base', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = DraftItemDefinitionSchema.parse({
+      id: 'homebrew_enchanted_sword', name: 'Enchanted sword', kind: 'magic_item', category: 'weapon',
+      rarity: 'rare', activation: 'equipped', base: { kind: 'weapon', ids: ['longsword'] },
+      effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }],
+    });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
+    expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, publish))).toBe(true);
+    expect(session.deps.itemProblems({ itemId: definition.id })).toEqual([]);
+    expect(session.deps.itemProblems({ itemId: definition.id, baseItemId: 'handaxe' })).not.toEqual([]);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id, baseItemId: 'handaxe' } }))).toBe('rule_violation');
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id } }))).toBe(true);
+    expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
     expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
   });
   it('rejects out-of-scope or excessive damage definitions without consuming their draft', () => {

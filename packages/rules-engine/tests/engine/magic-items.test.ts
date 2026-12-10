@@ -90,6 +90,29 @@ describe('magic item schema', () => {
 });
 
 describe('magic weapons, armor and shields on the sheet', () => {
+  it('resolves fixed magic equipment without a variant or explicit base in inventory', () => {
+    const fixedWeapon: ItemInput = {
+      id: 'homebrew_fixed_weapon', name: 'Fixed sword', kind: 'magic_item', category: 'weapon',
+      rarity: 'rare', activation: 'equipped', base: { kind: 'weapon', ids: ['longsword'] },
+      effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }],
+    };
+    const fixedArmor: ItemInput = {
+      id: 'homebrew_fixed_armor', name: 'Fixed armor', kind: 'magic_item', category: 'armor',
+      rarity: 'rare', activation: 'equipped', base: { kind: 'armor', ids: ['chain_mail'] },
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }],
+    };
+    const fixed = compendiumWith([fixedWeapon, fixedArmor]);
+    const sheet = derive({ compendium: fixed, inventory: { items: [
+      { instanceId: 'sword', itemId: 'homebrew_fixed_weapon', equipped: true },
+      { instanceId: 'axe', itemId: 'handaxe', equipped: true },
+      { instanceId: 'mail', itemId: 'homebrew_fixed_armor', equipped: true },
+    ] } });
+    expect(errorsOf(sheet)).toEqual([]);
+    expect(sheet.attacks.find(a => a.instanceId === 'sword')?.attack.total).toBe(7);
+    expect(sheet.attacks.find(a => a.instanceId === 'sword')?.damage.bonus.total).toBe(5);
+    expect(sheet.attacks.find(a => a.instanceId === 'axe')?.attack.total).toBe(5);
+    expect(sheet.ac.total).toBe(18);
+  });
   it('adds the +N bonus only to attacks with that weapon', () => {
     const sheet = derive({
       compendium,

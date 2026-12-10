@@ -102,3 +102,32 @@ describe('Published mundane tool boundary', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...tool, perPurchase: 10 }).success).toBe(false);
   });
 });
+
+describe('Published fixed magic equipment boundary', () => {
+  const weapon = { id: 'homebrew_magic_weapon', name: 'Sword', kind: 'magic_item', category: 'weapon',
+    rarity: 'rare', activation: 'equipped', base: { kind: 'weapon', ids: ['longsword'] },
+    effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }] };
+  const armor = { ...weapon, id: 'homebrew_magic_armor', category: 'armor',
+    base: { kind: 'armor', ids: ['chain_mail'] }, effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] };
+  const valid = (definition: unknown) => PublishedItemDefinitionSchema.safeParse(definition).success;
+  it('accepts fixed SRD weapons, armor and shields without variants', () => {
+    expect(valid(weapon)).toBe(true);
+    expect(valid(armor)).toBe(true);
+    expect(valid({ ...armor, base: { kind: 'armor', ids: ['shield'] } })).toBe(true);
+  });
+  it('rejects unbounded bonuses, unrelated effects and ambiguous bases', () => {
+    expect(valid({ ...weapon, effects: [{ ...weapon.effects[0], value: 3 }, weapon.effects[1]] })).toBe(false);
+    expect(valid({ ...weapon, effects: [...weapon.effects, { type: 'flat_bonus', target: 'ac', value: 1 }] })).toBe(false);
+    expect(valid({ ...armor, effects: [{ ...armor.effects[0], value: 4 }] })).toBe(false);
+    expect(valid({ ...armor, effects: [{ ...armor.effects[0], when: { wearingArmor: true } }] })).toBe(false);
+    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['homebrew_other'] } })).toBe(false);
+    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['chain_mail'] } })).toBe(false);
+    expect(valid({ ...weapon, base: { kind: 'armor', ids: ['chain_mail'] } })).toBe(false);
+    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['longsword', 'handaxe'] } })).toBe(false);
+    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['longsword'], categories: ['simple'] } })).toBe(false);
+    expect(valid({ ...weapon, activation: 'carried' })).toBe(false);
+    expect(valid({ ...weapon, activation: 'attuned', attunement: {} })).toBe(false);
+    expect(valid({ ...weapon, charges: { max: 5 } })).toBe(false);
+    expect(valid({ ...weapon, consumable: true })).toBe(false);
+  });
+});
