@@ -38,6 +38,7 @@ import { toTidyIntentResult } from './tidy-intent';
 import { getTableViewerRole } from '../store/table';
 import { toTidyNpcToken } from './tidy-token';
 import { NpcInventoryPanel } from './NpcInventoryPanel';
+import { CharacterActorTransfers } from './ActorTransferPanel';
 import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
@@ -192,6 +193,7 @@ export function TidyCharacterSheetHost({
 
       inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
         {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
+        {ctx.isGm && ctx.canEdit && <CharacterActorTransfers key={ctx.character.id} characterId={ctx.character.id} view={view} />}
         <ContainerManager character={ctx.character as unknown as SessionCharacter}
           sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
           scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
@@ -310,7 +312,7 @@ export function TidyCharacterSheetHost({
         return <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} />;
       },
     };
-  }, [characterId, rolls, view.state, view.info.playerId]);
+  }, [characterId, rolls, view]);
 
   return (
     <TidyCharacterSheet
