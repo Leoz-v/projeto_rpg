@@ -686,15 +686,19 @@ function selectionSource(choice: PendingChoice): Selection['source'] | undefined
   return kind === 'item' || kind === 'adjustment' || kind === 'rule' ? undefined : { kind, id };
 }
 
-function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onClose, scope }: {
+function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onClose, scope, levelDelta, onLevelRequestDone }: {
   record: SessionCharacter; sheet: DerivedSheet; view: CharacterSheetView; source: ProgressionSource;
   apply: (steps: Steps) => void; busy: boolean; error: string | null; onClose: () => void;
   scope: { campaignId: string; playerId: string };
+  levelDelta?: -1 | 1;
+  onLevelRequestDone: () => void;
 }) {
   const [detail, setDetail] = useState<{ title: string; text: string } | null>(null);
   const { rows, otherPending } = bindProgressionChoices(source, sheet.pending, record.steps);
   const option = source.kind === 'class' ? sheet.levelUp.find(entry => entry.classId === source.id && !entry.multiclass) : undefined;
   const eligible = sheet.complete && option !== undefined && option.problems.length === 0;
+  const lastStep = record.steps.at(-1);
+  const canUndo = source.kind === 'class' && sheet.level > 1 && lastStep?.kind === 'class_level' && lastStep.classId === source.id;
   const item: TidyItemSheetData = {
     id: JSON.stringify([record.id, source.kind, source.id]),
     name: source.name, subtype: source.kind,
@@ -722,11 +726,25 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
   const panel = <section className="stack">
     <h3>Progressão atual · nível {source.level}</h3>
     <p className="hint">As definições são somente leitura. O Host resolve as escolhas e concessões.</p>
-    {source.kind === 'class' && <button type="button" disabled={busy || !eligible}
+    {source.kind === 'class' && levelDelta !== -1 && <button type="button" disabled={busy || !eligible}
       title={!sheet.complete ? 'Resolva as pendências antes de subir.' : option?.problems.join(' ') || undefined}
-      onClick={() => { if (eligible && !busy && window.confirm(`Subir o nível de ${source.name}?`)) apply(addClassLevel(record.steps, source.id)); }}>
-      Subir para o nível {source.level + 1} desta classe
+      onClick={() => {
+        if (!eligible || busy || !window.confirm(`Subir o nível de ${source.name}?`)) return;
+        apply(addClassLevel(record.steps, source.id));
+        onLevelRequestDone();
+      }}>
+      {levelDelta === 1 ? 'Confirmar: ' : ''}Subir para o nível {source.level + 1} desta classe
     </button>}
+    {source.kind === 'class' && levelDelta !== 1 && (canUndo || levelDelta === -1) && <button type="button" className="link danger"
+      disabled={busy || !canUndo} title={canUndo ? undefined : 'Somente o último nível do personagem pode ser desfeito.'}
+      onClick={() => {
+        if (!canUndo || busy || !window.confirm(`Desfazer o nível ${sheet.level} de ${source.name}? As escolhas feitas nele serão perdidas.`)) return;
+        apply(removeLastLevel(record.steps));
+        onLevelRequestDone();
+      }}>
+      {levelDelta === -1 ? 'Confirmar: ' : ''}{source.level === 1 ? 'Remover o último nível desta classe' : `Desfazer nível ${source.level} desta classe`}
+    </button>}
+    {levelDelta !== undefined && <button type="button" className="secondary" disabled={busy} onClick={onClose}>Cancelar alteração de nível</button>}
     {rows.filter(entry => entry.pending || entry.recorded).map(({ row, pending, recorded }) => <section key={row.id} className="stack" data-progression-row-id={row.id} aria-label={`Progressão: ${humanizeId(row.title)} · nível ${row.level}`}>
       <h4>Nível {row.level} · {humanizeId(row.title)}</h4>
       {pending && <ul className="choices">{picker(pending)}</ul>}
@@ -749,7 +767,7 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
   return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
 
-export type ProgressionRequest = Pick<ProgressionSource, 'kind' | 'id'>;
+export type ProgressionRequest = Pick<ProgressionSource, 'kind' | 'id'> & { levelDelta?: -1 | 1 };
 
 export function BuildPanel({
   record,
@@ -774,6 +792,7 @@ export function BuildPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sourceKey, setSourceKey] = useState<string | null>(null);
+  const [levelDelta, setLevelDelta] = useState<-1 | 1>();
   const inFlight = useRef(false);
   // Reuse the same editor and in-flight mutation guard for identity-row requests.
   // Adjust selection during render; acknowledge the external request after commit.
@@ -783,8 +802,12 @@ export function BuildPanel({
     const requested = view.progressionSources?.find(entry =>
       entry.kind === progressionRequest.kind && entry.id === progressionRequest.id);
     setSourceKey(requested ? JSON.stringify([requested.kind, requested.id]) : null);
+    setLevelDelta(requested?.kind === 'class' ? progressionRequest.levelDelta : undefined);
   }
-  if (!panelActive && sourceKey !== null) setSourceKey(null);
+  if (!panelActive && sourceKey !== null) {
+    setSourceKey(null);
+    setLevelDelta(undefined);
+  }
   useEffect(() => {
     if (panelActive && progressionRequest && handledRequest === progressionRequest) {
       onProgressionRequestHandled?.(progressionRequest);
@@ -812,9 +835,9 @@ export function BuildPanel({
       <h3>Construção</h3>
       {progressionScope && !!view.progressionSources?.length && <div className="stack">
         <h4>Fichas de progressão</h4>
-        <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
+        <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setLevelDelta(undefined); setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
       </div>}
-      {panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} onClose={() => { setSourceKey(null); }} />}
+      {panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} levelDelta={levelDelta} onLevelRequestDone={() => { setLevelDelta(undefined); }} onClose={() => { setLevelDelta(undefined); setSourceKey(null); }} />}
       {typeof options === 'string' && <p className="error">{options}</p>}
       {options === undefined && <p className="hint">Carregando o compêndio…</p>}
       {typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}
