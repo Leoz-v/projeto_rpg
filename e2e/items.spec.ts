@@ -68,7 +68,7 @@ test('the player drinks a potion from the sheet: the Host rolls, heals and takes
   await potion.getByRole('button', { name: 'Potion of Healing (greater)', exact: true }).click();
   const quantity = potion.locator('[data-tidy-sheet-part="item-summary"]');
   await expect(quantity).toContainText('× 2');
-  await potion.getByRole('button', { name: 'usar' }).click();
+  await potion.getByRole('button', { name: 'usar', exact: true }).click();
   await potion.getByRole('button', { name: 'Confirmar uso' }).click();
 
   await expect(quantity).toContainText('× 1');
