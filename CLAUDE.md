@@ -278,4 +278,4 @@ pnpm build
 
 - Ferramentas mundanas homebrew usam categorias e atributos nativos, sem bônus automáticos ou proficiência por posse (nota 0199).
 
-- Armas, armaduras e escudos mágicos homebrew de bônus fixo usam um único item base SRD e a resolução nativa de equipamento (nota 0200); a tradução editável na ficha fica para etapa posterior.
+- Armas, armaduras e escudos mágicos homebrew de bônus fixo usam um único item base SRD e a resolução nativa de equipamento (nota 0200); o catálogo do mestre escolhe a base SRD na criação e a ficha Tidy edita apenas o bônus mágico com revisão nativa.

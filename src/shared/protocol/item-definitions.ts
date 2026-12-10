@@ -294,6 +294,11 @@ const magicArmorBases = new Set([
   'scale_mail', 'breastplate', 'half_plate_armor', 'ring_mail', 'chain_mail', 'splint_armor',
   'plate_armor', 'shield',
 ]);
+/** Opções de criação no editor; a publicação continua usando a mesma lista fechada. */
+export function homebrewMagicBaseIds(category: 'weapon' | 'armor'): readonly string[] {
+  return [...(category === 'weapon' ? magicWeaponBases : magicArmorBases)];
+}
+
 const MagicEquipmentBonusSchema = z.strictObject({
   type: z.literal('flat_bonus'),
   target: z.enum(['attack.weapon', 'damage.weapon', 'ac']),

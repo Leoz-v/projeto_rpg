@@ -4,11 +4,24 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor';
 
-export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
+export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
+  return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
+    : kind === 'magic-armor' ? homebrewMagicBaseIds('armor') : [];
+}
+
+export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string): Item {
+  if (kind === 'magic-weapon' || kind === 'magic-armor') {
+    const category = kind === 'magic-weapon' ? 'weapon' : 'armor';
+    return PublishedItemDefinitionSchema.parse({
+      id, name: name.trim(), kind: 'magic_item', category, rarity: 'uncommon', activation: 'equipped',
+      base: { kind: category, ids: [baseItemId ?? (category === 'weapon' ? 'longsword' : 'chain_mail')] },
+      effects: magicEquipmentEffects(category, 1),
+    });
+  }
   if (kind === 'tool') return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'tool', category: 'artisan', ability: 'dex', activation: 'carried', utilize: 'O mestre decide a CD e o resultado do uso.', craft: [] });
   if (kind === 'armor-light' || kind === 'armor-medium' || kind === 'armor-heavy' || kind === 'shield') {
     const category = kind === 'armor-light' ? 'light' : kind === 'armor-medium' ? 'medium' : kind === 'armor-heavy' ? 'heavy' : 'shield';
@@ -58,9 +71,25 @@ export function newHomebrewDefinition(id: string, name: string, kind: HomebrewIt
   } : { id, name: name.trim(), kind, activation: 'carried' });
 }
 
+function magicEquipmentEffects(category: 'weapon' | 'armor', bonus: number) {
+  return category === 'weapon'
+    ? [{ type: 'flat_bonus', target: 'attack.weapon', value: bonus }, { type: 'flat_bonus', target: 'damage.weapon', value: bonus }]
+    : [{ type: 'flat_bonus', target: 'ac', value: bonus }];
+}
+
+function magicEquipmentDetails(item: Item): { category: 'weapon' | 'armor'; baseItemId: string; magicalBonus: number } | undefined {
+  if (item.kind !== 'magic_item' || (item.category !== 'weapon' && item.category !== 'armor') ||
+      !homebrewMagicEquipment(item)) return undefined;
+  const baseItemId = item.base?.ids[0];
+  const effect = item.effects[0];
+  if (baseItemId === undefined || effect?.type !== 'flat_bonus' || typeof effect.value !== 'number') return undefined;
+  return { category: item.category, baseItemId, magicalBonus: effect.value };
+}
+
 /** Definição do compêndio, não instância: não exibe cargas, quantidade ou proficiência derivadas. */
 export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData {
   const item = record.definition;
+  const magic = magicEquipmentDetails(item);
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const armor = homebrewArmor(item);
@@ -71,7 +100,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const combat = homebrewCombat(item);
   return {
     id: record.id, name: item.name,
-    subtype: item.kind === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
+    subtype: item.kind === 'weapon' || magic?.category === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
       : (item.kind === 'gear' || item.kind === 'magic_item') && item.consumable ? 'consumable' : 'equipment',
     ...(item.description === undefined ? {} : { description: item.description }),
     ...(item.weight === undefined ? {} : { weight: item.weight }),
@@ -86,6 +115,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
       },
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
+    ...(magic ? { details: { baseItemId: magic.baseItemId, magicalBonus: magic.magicalBonus } } : {}),
     ...(armor ? { details: { armorType: armor.category, baseAc: armor.baseAc,
       ...(armor.category === 'medium' ? { maxDex: armor.maxDex } : {}),
       ...(armor.category === 'heavy' ? { strengthReq: armor.strengthReq } : {}),
@@ -197,6 +227,29 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   { ok: true; intent: Intent } | { ok: false; message: string } {
   if (request.itemId !== record.id || request.expectedRevision !== record.revision) {
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
+  }
+  const magic = magicEquipmentDetails(record.definition);
+  if (magic && request.patch.details !== undefined) {
+    // A ficha envia todos os detalhes. O ID base é somente leitura; rejeite
+    // qualquer outro campo, em vez de descartar uma alteração não mapeada.
+    const parsed = z.strictObject({
+      name: z.string().trim().min(1).max(200).optional(),
+      description: z.string().max(12000).optional(),
+      details: z.strictObject({
+        baseItemId: z.literal(magic.baseItemId).optional(),
+        magicalBonus: HomebrewArmorBonusSchema,
+      }),
+    }).safeParse(request.patch);
+    if (!parsed.success) return { ok: false, message: 'Edite apenas o bônus mágico (1–3), nome e descrição; a base SRD é fixa.' };
+    const { details: edited, ...metadata } = parsed.data;
+    const definition = PublishedItemDefinitionSchema.safeParse({
+      ...record.definition, ...metadata,
+      effects: magicEquipmentEffects(magic.category, edited.magicalBonus),
+    });
+    if (!definition.success) return { ok: false, message: 'Definição mágica inválida.' };
+    return { ok: true, intent: { kind: 'item_definition.replace', data: {
+      draftId: record.id, expectedRevision: record.revision, definition: definition.data,
+    } } };
   }
   const { activities, effects, advancements, details, ...fields } = request.patch;
   let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[]; timedBuff?: HomebrewTimedBuff; advancement?: HomebrewAdvancementEffect[]; armor?: HomebrewArmor; tool?: HomebrewTool } = {};
