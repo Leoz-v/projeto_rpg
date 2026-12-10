@@ -1,9 +1,10 @@
 import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
 import { z } from 'zod';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, homebrewCombat, type HomebrewCombat, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
   if (kind === 'damage' || kind === 'save' || kind === 'attack') {
@@ -11,6 +12,10 @@ export function newHomebrewDefinition(id: string, name: string, kind: HomebrewIt
     const part = kind === 'damage' ? { kind, damage } : kind === 'save' ? { kind, damage, ability: 'dex', dc: 13, onSuccess: 'half' } : { kind, damage, range: 'ranged', bonus: 5 };
     return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'gear', activation: 'carried', consumable: true, use: { targets: 'one', parts: [part] } });
   }
+  if (kind === 'passive') return DraftItemDefinitionSchema.parse({
+    id, name: name.trim(), kind: 'magic_item', category: 'wondrous', rarity: 'uncommon', activation: 'attuned',
+    attunement: {}, effects: [{ type: 'resistance', damageType: 'fire' }, { type: 'flat_bonus', target: 'ac', value: 1, when: { wearingArmor: false } }],
+  });
   if (kind === 'casting') return DraftItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'wand', rarity: 'uncommon', activation: 'attuned',
     attunement: {}, charges: { max: 5, regainDice: '1d4+1' }, casting: { spells: [{ spellId: 'magic_missile', charges: 1 }] },
@@ -34,6 +39,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const item = record.definition;
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
+  const passive = homebrewPassiveEffects(item);
   const casting = homebrewChargedCasting(item);
   const combat = homebrewCombat(item);
   return {
@@ -64,7 +70,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     } }] } : {}),
     ...(combat ? { activities: [combatActivity(combat)] } : {}),
     effects: armorBonus === undefined
-      ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) }))
+      ? passive === undefined ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) })) : projectPassiveEffects(passive)
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
@@ -140,7 +146,7 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
   const { activities, effects, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat } = {};
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat; passiveEffects?: HomebrewPassiveEffect[] } = {};
   const combat = homebrewCombat(record.definition);
   if (activities !== undefined && combat !== undefined) {
     const parsed = parseCombatActivity(activities, combat);
@@ -160,11 +166,17 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     automation = { healing: { dice: part.formula, temporary: part.types[0] === 'temphp' } };
   }
   if (effects !== undefined) {
+    if (activities !== undefined || homebrewPassiveEffects(record.definition) === undefined) return { ok: false, message: 'Efeitos passivos não suportados neste item.' };
     const parsed = z.tuple([ArmorEffect]).safeParse(effects);
-    if (!parsed.success || homebrewArmorBonus(record.definition) === undefined || activities !== undefined) return { ok: false, message: 'Somente o valor (1 a 3) do efeito Bônus de CA pode ser alterado.' };
-    const value = Number(parsed.data[0].configuration.changes[0].value);
-    if (!HomebrewArmorBonusSchema.safeParse(value).success) return { ok: false, message: 'Bônus de CA inválido.' };
-    automation = { armorClassBonus: value };
+    if (parsed.success && homebrewArmorBonus(record.definition) !== undefined) {
+      const value = Number(parsed.data[0].configuration.changes[0].value);
+      if (!HomebrewArmorBonusSchema.safeParse(value).success) return { ok: false, message: 'Bônus de CA inválido.' };
+      automation = { armorClassBonus: value };
+    } else {
+      const native = parsePassiveEffects(effects, homebrewArmorBonus(record.definition) !== undefined);
+      if (!native) return { ok: false, message: 'Edite apenas modificações passivas permitidas (1–6), sem duração, vínculos ou efeitos desativados.' };
+      automation = { passiveEffects: native };
+    }
   }
   const parsed = ItemDefinitionPatchSchema.safeParse({ ...fields, ...automation });
   if (!parsed.success) return { ok: false, message: 'Campos não suportados ou inválidos. Edite apenas os campos nativos indicados; descarte as demais alterações.' };
