@@ -201,3 +201,13 @@ it('publishes restoration only for a bounded homebrew definition, not from the i
     .toEqual([{ healing: false, defense: false, restoration: true }]);
   expect(searchItems(compendium, 'id:elixir_of_health')[0]?.npcCapabilities?.some(c => c.restoration)).not.toBe(true);
 });
+
+it('advertises new homebrew passive capabilities separately from defense and saves', () => {
+  const compendium = loadSrdCompendium();
+  const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_passive', name: 'Charm', kind: 'magic_item',
+    category: 'wondrous', rarity: 'uncommon', activation: 'equipped',
+    effects: [{ type: 'flat_bonus', target: 'initiative', value: 2 }, { type: 'immunity', condition: 'poisoned' }] });
+  expect(searchItems({ ...compendium, items: [...compendium.items, definition] }, 'id:homebrew_passive')[0]?.npcCapabilities)
+    .toEqual([{ healing: false, defense: false, passive: true }]);
+  expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities?.some(c => c.passive)).not.toBe(true);
+});

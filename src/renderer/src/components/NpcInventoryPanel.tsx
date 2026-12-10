@@ -73,6 +73,7 @@ interface ItemRowProps {
   isGm: boolean;
   approved: boolean;
   saveApproved: boolean;
+  passiveApproved: boolean;
   proficient: boolean;
   loadout: NonNullable<Token['npcInventory']>['armorLoadout'];
   scrollPermission: NonNullable<NonNullable<Token['npcInventory']>['scrollPermissions']>[number] | undefined;
@@ -85,7 +86,7 @@ interface ItemRowProps {
   suppliedCatalog?: ItemSummary | null | undefined;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
+function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, passiveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -121,7 +122,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
   const [attackMode, setAttackMode] = useState<'melee' | 'ranged'>('melee');
   const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
   const actionControls = <>
-      {lookupError ? <p role="alert">{lookupError}</p> : definition === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {lookupError ? <p role="alert">{lookupError}</p> : definition === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved && !passiveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
       {show('scroll') && scrollSpell && <div className="stack">
         <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? `Elegibilidade confirmada pelo mestre; círculo máximo ${scrollPermission.maxLevel}` : 'Elegibilidade ainda não confirmada'}.</p>
         {isGm && editable && <form className="stack" onSubmit={event => {
@@ -194,6 +195,9 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
       {show('instance') && isGm && editable && (capability?.saveBonus || saveApproved) && <button type="button" disabled={busy} onClick={() => {
         if (saveApproved || window.confirm('Autorizar bônus de salvaguarda adicional, sem duplicar os bônus do bloco?')) void run({ kind: 'save.approve', instanceId: entry.instanceId, approved: !saveApproved });
       }}>{saveApproved ? 'Retirar autorização de salvaguarda' : 'Autorizar bônus de salvaguarda'}</button>}
+      {show('instance') && isGm && editable && (capability?.passive || passiveApproved) && <button type="button" disabled={busy} onClick={() => {
+        if (passiveApproved || window.confirm('Autorizar efeitos adicionais de iniciativa e imunidade a condições, sem duplicar o bloco?')) void run({ kind: 'passive.approve', instanceId: entry.instanceId, approved: !passiveApproved });
+      }}>{passiveApproved ? 'Retirar autorização passiva' : 'Autorizar iniciativa/imunidades'}</button>}
       {show('instance') && capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
   </>;
   const Root = mode === undefined ? 'li' : 'div';
@@ -202,6 +206,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
       <strong>{name} × {entry.quantity}</strong>
       <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
       {saveApproved && <span className="hint">Bônus de salvaguarda autorizado (quando ativo).</span>}
+      {passiveApproved && <span className="hint">Iniciativa/imunidades autorizadas (quando ativo).</span>}
       {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
       {onInspect && <button type="button" onClick={onInspect}>Abrir ficha do item</button>}
     </>}
@@ -371,6 +376,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     entry, name: label(entry), editable, canUse, isGm: view.info.role === 'gm',
     approved: token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false,
     saveApproved: token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false,
+    passiveApproved: token.npcInventory?.passiveItemIds?.includes(entry.instanceId) ?? false,
     proficient: token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false,
     loadout: token.npcInventory?.armorLoadout,
     scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),

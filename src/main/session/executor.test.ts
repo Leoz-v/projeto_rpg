@@ -3428,3 +3428,63 @@ describe('HostSession: NPC published homebrew restoration', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('HostSession: NPC published homebrew passive effects', () => {
+  it('requires separate GM approval and activation for initiative and condition immunity', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 },
+      size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_charm', name: 'Charm', kind: 'magic_item',
+      category: 'wondrous', rarity: 'uncommon', activation: 'equipped', effects: [
+        { type: 'flat_bonus', target: 'initiative', value: 2 }, { type: 'immunity', condition: 'poisoned' }, { type: 'flat_bonus', target: 'ac', value: 1 }] });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const equip = (equipped: boolean) => run({ kind: 'update', instanceId, quantity: 1, equipped, attuned: false });
+    const approve = { kind: 'passive.approve' as const, instanceId, approved: true };
+    const initiative = () => npcRollPreviews(session, token()).find(row => row.target.kind === 'initiative')?.modifier ?? 0;
+    const immune = () => session.creatureOf(token())?.defenses.conditionImmunities.some(row => row.condition === 'poisoned');
+    const initial = initiative(), ac = session.creatureOf(token())?.ac;
+    expect(applied(run(approve))).toBe(false);
+    expect(applied(equip(true))).toBe(true);
+    expect(applied(run({ kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(rejection(run(approve, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run(approve))).toBe(true);
+    expect(initiative()).toBe(initial + 2);
+    expect(immune()).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe((ac ?? 0) + 1);
+    expect(rejection(session.handle(ANA.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe('rule_violation');
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId, target: { kind: 'initiative' }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: initial + 2 });
+    expect(applied(equip(false))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(applied(equip(true))).toBe(true);
+    expect(applied(run({ ...approve, approved: false }))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(applied(run(approve))).toBe(true);
+    expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
+    expect(token().npcInventory?.passiveItemIds).toBeUndefined();
+    expect(session.blockOf(token())?.initiative).toBe(initial);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

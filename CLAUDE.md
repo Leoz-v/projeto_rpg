@@ -295,3 +295,5 @@ pnpm build
 - Equipamentos mágicos homebrew de bônus fixo compartilham o mesmo validador entre publicação e derivação NPC; treinamento e seleção de armadura continuam explícitos e a munição de ataques NPC segue o consumo nativo (nota 0207).
 
 - NPCs independentes podem usar em si a poção homebrew de restauração por `npc.inventory/use.restore`, com revisão, propriedade e capacidade de agir; mesma resolução de condições de personagens (nota 0208).
+
+- Iniciativa e imunidades a condições de acessórios homebrew NPC têm aprovação GM separada (`passive.approve`), com o mesmo validador de publicação e derivação nativa; não ampliam aprovações antigas (nota 0209).
