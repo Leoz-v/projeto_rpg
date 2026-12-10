@@ -261,3 +261,5 @@ pnpm build
 - Perfis homebrew executáveis de cura consumível e proteção passiva usam o motor existente (nota 0190); somente campos mapeados e fórmulas limitadas são aceitos.
 
 - Conjuração homebrew com cargas usa somente os perfis SRD permitidos e o reservatório nativo por instância (nota 0191).
+
+- Usos ofensivos homebrew reutilizam as partes nativas de dano, ataque e salvaguarda e o fluxo de propostas do mestre (nota 0192).

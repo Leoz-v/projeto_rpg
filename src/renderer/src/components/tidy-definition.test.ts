@@ -73,3 +73,33 @@ describe('Tidy charged casting profile', () => {
     expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ ...activity, configuration: { ...config, consumptionScaling: { allowed: true } } }] } }).ok).toBe(false);
   });
 });
+
+describe('Tidy offensive consumable profiles', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_acid', 'Acid', 'save') };
+  const activity = { id: 'save', type: 'save', name: 'Salvaguarda', configuration: { roll: {
+    kind: 'save' as const, abilities: ['con'], dc: { calculation: 'custom', formula: '15' },
+    onSave: 'none', parts: [{ formula: '3d6', types: ['fire'] }],
+  } } };
+  it('maps the edited save, damage and outcome', () => {
+    expect(toTidyDefinition(record).activities).toMatchObject([{ type: 'save', configuration: { roll: { dc: { formula: '13' }, parts: [{ formula: '2d6', types: ['acid'] }] } } }]);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [activity] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { combat: { kind: 'save', dc: 15, ability: 'con', onSuccess: 'none', damage: [{ dice: '3d6', type: 'fire' }], onFailConditions: [] } } } },
+    });
+  });
+  it('rejects invalid formulas, additional semantics and changed type', () => {
+    const save = (roll: typeof activity.configuration.roll) => definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ ...activity, configuration: { roll } }] } });
+    expect(save({ ...activity.configuration.roll, dc: { calculation: 'custom', formula: '41' } }).ok).toBe(false);
+    expect(save({ ...activity.configuration.roll, parts: [{ formula: '9999d6', types: ['fire'] }] }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ ...activity, configuration: { ...activity.configuration, target: { affects: { type: 'creature', count: '2' } } } }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ id: 'damage', name: 'Dano', type: 'damage', configuration: { roll: { kind: 'damage', parts: [{ formula: '1d6', types: ['acid'] }] } } }] } }).ok).toBe(false);
+  });
+  it('projects and translates damage and fixed attack profiles', () => {
+    for (const kind of ['damage', 'attack'] as const) {
+      const entry = { id, revision: 1, definition: newHomebrewDefinition('homebrew_' + kind, kind, kind) };
+      const activities = toTidyDefinition(entry).activities;
+      if (!activities) throw new Error('missing activity');
+      expect(definitionSaveIntent(entry, { itemId: id, expectedRevision: 1, patch: { activities } })).toMatchObject({ ok: true, intent: { data: { patch: { combat: { kind, damage: [{ dice: '2d6', type: 'acid' }] } } } } });
+    }
+  });
+});

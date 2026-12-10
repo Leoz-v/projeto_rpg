@@ -1,4 +1,4 @@
-import { ItemSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, DamageTypeSchema, ItemSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
 
@@ -41,7 +41,19 @@ export const HomebrewCastingSchema = z.strictObject({
 }).refine(value => value.cost <= value.max, { message: 'Custo maior que o máximo de cargas' });
 export type HomebrewCasting = z.infer<typeof HomebrewCastingSchema>;
 
+// Perfil nativo fechado de uso ofensivo: um alvo, uma parte, sem efeitos extras.
+export const HomebrewCombatDamageSchema = z.strictObject({ dice: HomebrewHealingDiceSchema, type: DamageTypeSchema });
+export const HomebrewCombatSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('damage'), damage: z.tuple([HomebrewCombatDamageSchema]) }),
+  z.strictObject({ kind: z.literal('save'), ability: AbilitySchema, dc: z.int().min(1).max(40),
+    damage: z.tuple([HomebrewCombatDamageSchema]), onSuccess: z.enum(['none', 'half']), onFailConditions: z.tuple([]) }),
+  z.strictObject({ kind: z.literal('attack'), range: z.enum(['melee', 'ranged']), bonus: z.int().min(-5).max(20),
+    damage: z.tuple([HomebrewCombatDamageSchema]), onHitConditions: z.tuple([]) }),
+]);
+export type HomebrewCombat = z.infer<typeof HomebrewCombatSchema>;
+
 export const ItemDefinitionPatchSchema = z.strictObject({
+  combat: HomebrewCombatSchema.optional(),
   chargedCasting: HomebrewCastingSchema.optional(),
   healing: HomebrewHealingSchema.optional(),
   armorClassBonus: HomebrewArmorBonusSchema.optional(),
@@ -56,7 +68,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
   }).optional(),
-}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined ||
+}).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
@@ -105,6 +117,18 @@ export function homebrewChargedCasting(item: Item): HomebrewCasting | undefined 
   return parsed.success ? parsed.data : undefined;
 }
 
+/** Apenas consumíveis mundanos com uma parte ofensiva, sem referências ou scripts. */
+export function homebrewCombat(item: Item): HomebrewCombat | undefined {
+  if (item.kind !== 'gear' || !item.consumable || item.activation !== 'carried' || item.effects.length !== 0 ||
+      item.contents.length !== 0 || item.focus !== undefined || item.mount !== undefined ||
+      item.vehicle !== undefined || item.service !== undefined || item.trinket !== undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.duration !== undefined || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const parsed = HomebrewCombatSchema.safeParse(use.parts[0]);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Publicação conservadora: somente perfis implementados e referências SRD permitidas.
  * Limites também valem ao carregar o banco e receber snapshots. */
 export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(item => {
@@ -117,7 +141,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
   if (item.kind === 'gear') return item.effects.length === 0 && item.activation !== 'attuned' &&
     item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
-    ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined);
+    ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined || homebrewCombat(item) !== undefined);
   if (item.kind === 'magic_item') {
     if (homebrewChargedCasting(item) !== undefined) return true;
     if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
@@ -127,7 +151,7 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     return (item.category === 'potion' && homebrewHealing(item) !== undefined) || homebrewArmorBonus(item) !== undefined;
   }
   return false;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, bônus passivo de CA e conjuração com cargas validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, bônus passivo de CA, conjuração com cargas e usos ofensivos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
