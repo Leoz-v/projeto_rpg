@@ -1,5 +1,5 @@
 import type { TableView } from '../../../shared/ipc';
-import type { CreatureTarget, Intent, TableCondition, TimedEffect, Token } from '../../../shared/protocol';
+import type { CreatureTarget, Intent, SessionCharacter, TableCondition, TimedEffect, Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { untilLabel } from './Conditions';
 import { describeEffect } from './effect-forms';
@@ -115,11 +115,29 @@ export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly
 
 /** Constrói a lista agrupada de efeitos ativos (temporários e passivos) para o token. */
 export function buildActiveEffects(view: TableView, token: Token): GroupedActiveEffects {
+  const character = token.characterId !== null ? view.state.characters[token.characterId] : undefined;
+  if (token.characterId !== null && !character) return { temporary: [], passive: [] };
+  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || character?.ownerId === view.info.playerId);
+}
+
+/** Character records exist independently of map tokens. Only a unique active
+ * combat token can contribute token-specific timed effects to this sheet. */
+export function buildCharacterActiveEffects(view: TableView, characterId: string): GroupedActiveEffects {
+  const character = view.state.characters[characterId];
+  if (!character) return { temporary: [], passive: [] };
+  const combatantIds = new Set(view.state.combat?.combatants.map(row => row.tokenId) ?? []);
+  const candidates = Object.values(view.state.tokens).filter(token =>
+    token.characterId === characterId && view.state.activeMapId !== null &&
+    token.mapId === view.state.activeMapId && combatantIds.has(token.id));
+  const token = candidates.length === 1 ? candidates[0] : undefined;
+  return buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+}
+
+function buildEffects(view: TableView, token: Token | undefined, character: SessionCharacter | undefined, canControl: boolean): GroupedActiveEffects {
   const { state, info } = view;
   const isGm = info.role === 'gm';
-  const character = token.characterId !== null ? state.characters[token.characterId] : undefined;
-  const canControl = isGm || token.ownerIds.includes(info.playerId) || character?.ownerId === info.playerId;
-  const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
+  const target: CreatureTarget | undefined = character ? { characterId: character.id } : token ? { tokenId: token.id } : undefined;
+  if (!target) return { temporary: [], passive: [] };
 
   const names = new Map<string, string>(combatantOptions(state).map((c) => [c.tokenId, c.name]));
   for (const t of Object.values(state.tokens)) {
@@ -130,11 +148,11 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   const passive: VisualEffectEntry[] = [];
 
   // 1. Concentração (personagem ou monstro)
-  const concentration = character ? character.concentration : token.concentration;
+  const concentration = character ? character.concentration : token?.concentration ?? null;
   if (concentration !== null) {
-    const endIntent: Intent = character
-      ? { kind: 'concentration.end', data: { characterId: character.id } }
-      : { kind: 'concentration.end', data: { tokenId: token.id } };
+    const endIntent: Intent = 'characterId' in target
+      ? { kind: 'concentration.end', data: { characterId: target.characterId } }
+      : { kind: 'concentration.end', data: { tokenId: target.tokenId } };
     temporary.push({
       id: `concentration:${concentration.spellId}`,
       name: concentration.name,
@@ -157,7 +175,8 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   }
 
   // 2. Condições e Exaustão
-  const conditions = tokenConditions(token, state.characters);
+  const conditions = character?.conditions ?? (token ? tokenConditions(token, state.characters) : undefined);
+  if (!conditions) return { temporary, passive };
   for (const { condition, until } of conditions.active) {
     const isTemp = until !== undefined;
     const entry: VisualEffectEntry = {
@@ -204,7 +223,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   }
 
   // 3. Efeitos temporários do combate (Sap, Vex, Slow, Resistance, etc.)
-  const timedEffects = (state.combat?.effects ?? []).filter((e) => e.targetTokenId === token.id);
+  const timedEffects = (state.combat?.effects ?? []).filter((e) => token !== undefined && e.targetTokenId === token.id);
   for (const effect of timedEffects) {
     const sourceName = names.get(effect.sourceTokenId);
     const name =
@@ -225,7 +244,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   }
 
   // 4. Efeitos de magia em tokens de monstros
-  if (token.characterId === null) {
+  if (token?.characterId === null) {
     for (const spellEffect of token.spellEffects) {
       const desc = spellEffect.effects.map(describeEffect).join(' · ');
       temporary.push({

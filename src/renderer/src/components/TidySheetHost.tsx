@@ -19,6 +19,9 @@ import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
+import { ActorEffectsPanel } from './ActorEffectsPanel';
+import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
+import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
 import { FeatureUses } from './FeatureUses';
 import { HeldInspiration } from './Inspiration';
@@ -312,10 +315,16 @@ export function TidyCharacterSheetHost({
 
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
-        return <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} />;
+        return <>
+          <ActorEffectsPanel key={character.id} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} />
+          <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} creationOnly />
+          {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
+            (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
+            (!ctx.canEdit || view.state.combat === null) && <ConditionsControl target={{ characterId: character.id }} state={character.conditions} canEdit={ctx.canEdit} />}
+        </>;
       },
     };
-  }, [characterId, rolls, view.state, view.info.playerId]);
+  }, [characterId, rolls, view]);
 
   return (
     <TidyCharacterSheet
@@ -388,6 +397,12 @@ export function TidyNpcSheetHost({
       {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
       token={toTidyNpcToken(token)}
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
+      {...{ actorEffectsPanel: token.characterId === null ? <>
+        <ActorEffectsPanel key={token.id} groups={buildActiveEffects(view, token)} canEdit={control} />
+        {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||
+          (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
+          <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />}
+      </> : null }}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}
