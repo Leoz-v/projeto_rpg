@@ -14,7 +14,8 @@ import {
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
 import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
-import { NewAdjustment } from './Adjustments';
+import { Adjustments, NewAdjustment } from './Adjustments';
+import type { CharacterSettingsMode } from './tidy-settings-choices';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
@@ -301,6 +302,19 @@ export function TidyCharacterSheetHost({
           />
         );
       },
+
+      // Optional slot is structurally compatible with older locked Tidy packages.
+      ...{ characterSettings: ({ctx,kind}: {ctx:TidyCharacterContext;kind:CharacterSettingsMode}) => {
+        if (!ctx.canEdit || ctx.character.id !== characterId) return null;
+        const character = view.state.characters[characterId];
+        if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) return null;
+        return <>
+          <BuildPanel key={kind} record={character} view={ctx.sheetView as unknown as CharacterSheetView} sheet={ctx.sheet as unknown as DerivedSheet}
+            progressionScope={{campaignId:view.state.campaign.id,playerId:view.info.playerId}} settingsMode={kind}
+            onDetail={(title,text) => ctx.setDetail({title,text})} />
+          {kind === 'traits' && view.info.role === 'gm' && <Adjustments character={character} isGm canEdit />}
+        </>;
+      }},
 
       conditionsControl: ({ ctx, combatants }) => {
         const character = ctx.character as unknown as SessionCharacter;
