@@ -148,8 +148,9 @@ function useTokenFormMutation({ onError, pending, execute }: TokenFormProps) {
     if (execute) { execute(() => sendIntent(intent)); return; }
     inFlight.current = true;
     setBusy(true);
-    void Promise.resolve().then(() => sendIntent(intent)).then(onError, (error: unknown) =>
-      onError(error instanceof Error ? error.message : String(error))).finally(() => {
+    void Promise.resolve().then(() => sendIntent(intent)).then(onError, (error: unknown) => {
+      onError(error instanceof Error ? error.message : String(error));
+    }).finally(() => {
       inFlight.current = false;
       setBusy(false);
     });

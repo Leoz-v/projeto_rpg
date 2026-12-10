@@ -281,11 +281,12 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit, isGm = false, renderItemSheet }: {
+export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet }: {
   character: SessionCharacter;
   sheet: DerivedSheet;
   state: SessionState;
   canEdit: boolean;
+  scope: { campaignId: string; playerId: string };
   isGm?: boolean;
   renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
 }) {
@@ -313,7 +314,7 @@ export function Inventory({ character, sheet, state, canEdit, isGm = false, rend
       <InventoryLoad load={sheet.inventoryLoad} />
       {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
-      <ContainerManager key={character.id} character={character} sheet={sheet} state={state} canEdit={canEdit} />
+      <ContainerManager key={character.id} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (

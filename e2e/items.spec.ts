@@ -60,7 +60,7 @@ function attackRow(player: Person, name: string): Locator {
 async function openItemActivities(player: Person, inventory: Locator, rowName: string, itemName = rowName): Promise<Locator> {
   const row = tidyRow(inventory, rowName);
   await row.locator('button.item-name').click();
-  await row.getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
+  await row.locator('[data-tidy-sheet-part="item-summary"]').getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
   const dialog = player.page.getByRole('dialog', { name: itemName, exact: true });
   await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
   return dialog.locator('[data-tab="activities"]');
@@ -127,7 +127,7 @@ test('native item casting activity preserves Host eligibility checks and spends 
   await wand.getByRole('checkbox', { name: 'sintonizado', exact: true }).click();
   await expect(wand.getByRole('checkbox', { name: 'sintonizado', exact: true })).toBeChecked();
   // Reopen the already expanded inventory row.
-  await wand.getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
+  await wand.locator('[data-tidy-sheet-part="item-summary"]').getByRole('button', { name: 'Abrir ficha do item', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Atividades', exact: true }).click();
   await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
   const slotsBefore = (await stateOf(gm)).characters[id]?.spellSlotsSpent;
@@ -148,7 +148,7 @@ test('native scroll activity consumes its instance without spending a spell slot
   const activities = await openItemActivities(player, inventory, 'Spell Scroll (Level 3): Fireball', 'Spell Scroll (Level 3)');
   const row = activities.locator('[data-activity-id="scroll"]');
   await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
-  player.page.once('dialog', dialog => { void dialog.accept(); });
+  // The shared app fixture accepts native confirmation dialogs.
   await row.locator('[data-tidy-sheet-part="activity-use"]').getByRole('button', { name: 'Ler pergaminho', exact: true }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(entry => entry.instanceId === instance)).toBe(false);
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', using: { item: 'Spell Scroll' } });

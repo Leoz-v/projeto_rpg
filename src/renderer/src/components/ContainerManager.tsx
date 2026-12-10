@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
-import { CONTAINER_RULES, type DerivedSheet, type ContainerView } from 'rules-engine';
+import { CONTAINER_RULES, type DerivedSheet } from 'rules-engine';
 import { ContainerInspector } from './ContainerInspector';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
 
@@ -84,21 +84,6 @@ export function ContainerManager({ character, sheet, state, canEdit, scope }: {
     void run({ kind: 'container.transfer', data: { characterId: character.id, instanceId: entry.instanceId, sourceId: value.sourceId, destinationId: targetId, quantity: entry.quantity, expectedQuantity: entry.quantity } });
   }
 
-  const viewContainer = (c: ContainerView) => <ContainerInspector key={c.id}
-    scope={scope} inventory={character.inventory} sourceId={c.id} editable={editable} busy={busy} error={error}
-    onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
-    onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}
-    container={{
-      id: JSON.stringify([character.id, c.id]), name: c.name,
-      description: [c.description, c.unknownItems > 0 ? 'Peso parcial: há itens sem peso conhecido.' : undefined].filter(Boolean).join('\n\n'),
-      currency: c.currency, weightlessContents: c.weightlessContents,
-      ...(c.capacity === undefined ? {} : { capacity: { type: 'weight' as const, value: c.contentWeight, max: c.capacity, units: 'lb' } }),
-      items: [...c.items, ...containers.filter((child) => child.parentId === c.id).map((child) => ({
-        id: child.id, name: child.name + ' (recipiente)', quantity: 1,
-        ...(child.carriedUnknown === 0 ? { weight: child.carriedWeight } : {}),
-      }))],
-    }} />;
-
   if (!containers.length && !openable.length) return null;
   return <details className="stack" style={{ gap: '0.5rem' }}>
     <summary>Recipientes ({containers.length})</summary>
@@ -160,6 +145,19 @@ export function ContainerManager({ character, sheet, state, canEdit, scope }: {
         </form>
       </>}
     </fieldset>}
-    {inspecting && viewContainer(inspecting)}
+    {inspecting && <ContainerInspector key={inspecting.id}
+    scope={scope} inventory={character.inventory} sourceId={inspecting.id} editable={editable} busy={busy} error={error}
+    onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
+    onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}
+    container={{
+      id: JSON.stringify([character.id, inspecting.id]), name: inspecting.name,
+      description: [inspecting.description, inspecting.unknownItems > 0 ? 'Peso parcial: há itens sem peso conhecido.' : undefined].filter(Boolean).join('\n\n'),
+      currency: inspecting.currency, weightlessContents: inspecting.weightlessContents,
+      ...(inspecting.capacity === undefined ? {} : { capacity: { type: 'weight' as const, value: inspecting.contentWeight, max: inspecting.capacity, units: 'lb' } }),
+      items: [...inspecting.items, ...containers.filter((child) => child.parentId === inspecting.id).map((child) => ({
+        id: child.id, name: child.name + ' (recipiente)', quantity: 1,
+        ...(child.carriedUnknown === 0 ? { weight: child.carriedWeight } : {}),
+      }))],
+    }} />}
   </details>;
 }
