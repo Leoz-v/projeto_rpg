@@ -372,3 +372,17 @@ describe('Native spell-slot recovery definition editor', () => {
     expect(() => newHomebrewDefinition('homebrew_recover', 'Recovery', 'slot-recovery', undefined, 1, undefined, 4)).toThrow();
   });
 });
+
+describe('Native temporary weapon oil definition editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects fixed bonuses and refuses arbitrary activity edits', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_oil', 'Oil', 'weapon-oil', undefined, 1, undefined, 3, 2) };
+    expect(toTidyDefinition(record)).toMatchObject({ subtype: 'consumable', details: {
+      consumableType: 'potion', 'Bônus de ataque e dano': 2,
+    }, activities: [{ id: 'weapon-oil', type: 'utility' }] });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { name: 'Updated' } }).ok).toBe(true);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { 'Bônus de ataque e dano': 4 } } }).ok).toBe(false);
+    expect(() => newHomebrewDefinition('homebrew_oil', 'Oil', 'weapon-oil', undefined, 1, undefined, 3, 4)).toThrow();
+  });
+});

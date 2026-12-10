@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, HomebrewSlotRecoverySchema, homebrewSlotRecovery, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, HomebrewSlotRecoverySchema, homebrewSlotRecovery, HomebrewWeaponOilBonusSchema, HOMEBREW_WEAPON_OIL_DURATION, homebrewWeaponOil, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration' | 'slot-recovery' | 'weapon-oil';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
@@ -18,7 +18,17 @@ export function ammunitionOptions(): readonly string[] {
 }
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1,
-  restoration: HomebrewRestoration = { kind: 'restore', conditions: ['poisoned'] }, recoveryMaxLevel = 3): Item {
+  restoration: HomebrewRestoration = { kind: 'restore', conditions: ['poisoned'] }, recoveryMaxLevel = 3, weaponOilBonus = 1): Item {
+  if (kind === 'weapon-oil') {
+    const value = HomebrewWeaponOilBonusSchema.parse(weaponOilBonus);
+    return PublishedItemDefinitionSchema.parse({
+      id, name: name.trim(), kind: 'magic_item', category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
+      use: { targets: 'one', duration: HOMEBREW_WEAPON_OIL_DURATION, parts: [{ kind: 'buff',
+        effects: [{ type: 'flat_bonus', target: 'attack.weapon', value }, { type: 'flat_bonus', target: 'damage.weapon', value }],
+        weapon: { nonmagical: true, damageTypes: ['slashing', 'piercing'] },
+      }] },
+    });
+  }
   if (kind === 'slot-recovery') return PublishedItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'potion', rarity: 'rare', activation: 'carried',
     consumable: true, use: { targets: 'one', parts: [HomebrewSlotRecoverySchema.parse({ kind: 'recover_slot', maxLevel: recoveryMaxLevel })] },
@@ -119,6 +129,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const scroll = homebrewScroll(item);
   const restoration = homebrewRestoration(item);
   const slotRecovery = homebrewSlotRecovery(item);
+  const weaponOil = homebrewWeaponOil(item);
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const armor = homebrewArmor(item);
@@ -146,6 +157,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
     ...(magic ? { details: { baseItemId: magic.baseItemId, magicalBonus: magic.magicalBonus } } : {}),
+    ...(weaponOil !== undefined ? { details: { consumableType: 'potion', 'Bônus de ataque e dano': weaponOil } } : {}),
     ...(slotRecovery ? { details: { consumableType: 'potion', 'Círculo máximo recuperado': slotRecovery.maxLevel } } : {}),
     ...(restoration ? { details: {
       consumableType: 'potion', 'Condições removidas': restoration.conditions.join(', ') || 'Nenhuma',
@@ -170,6 +182,9 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
       limitedUses: { max: String(casting.max), recovery: [{ period: 'dawn', type: 'formula', formula: casting.regainDice }] },
     } }] } : {}),
     ...(combat ? { activities: [combatActivity(combat)] } : {}),
+    ...(weaponOil !== undefined ? { activities: [{ id: 'weapon-oil', name: 'Óleo de arma', type: 'utility',
+      description: `+${weaponOil} ataque e dano, arma corpo a corpo não mágica cortante ou perfurante. ${HOMEBREW_WEAPON_OIL_DURATION}.`,
+    }] } : {}),
     ...(slotRecovery ? { activities: [{ id: 'recover-slot', name: 'Recuperar espaço de magia', type: 'utility',
       description: `Recupera o maior espaço gasto de até ${slotRecovery.maxLevel}º círculo de quem usa.`,
     }] } : {}),

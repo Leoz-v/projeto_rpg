@@ -2,7 +2,7 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { homebrewAdvancement, homebrewTimedBuff, homebrewSlotRecovery, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { homebrewAdvancement, homebrewTimedBuff, homebrewSlotRecovery, homebrewWeaponOil, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
@@ -119,11 +119,12 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   // Valida alvo, combate e capacidade antes de consumir a unidade.
   const timed = item.id.startsWith('homebrew_') ? homebrewTimedBuff(item) : undefined;
   let buffUntil: TurnExpiry | undefined;
-  if (timed) {
+  const weaponOil = item.id.startsWith('homebrew_') ? homebrewWeaponOil(item) : undefined;
+  if (timed || weaponOil !== undefined) {
     if (!self || targets.length !== 1) throw violation('Este efeito temporário só afeta quem usa');
     const combatant = ctx.current.combat?.combatants.find(c => ctx.current.tokens[c.tokenId]?.characterId === character.id);
     if (!combatant) throw violation('O efeito temporário exige quem usa no combate');
-    buffUntil = untilNextTurn(ctx, timed.duration === 'Até o início do próximo turno' ? 'turn_start' : 'turn_end', combatant.tokenId);
+    buffUntil = untilNextTurn(ctx, timed?.duration === 'Até o fim do próximo turno' ? 'turn_end' : 'turn_start', combatant.tokenId);
     if (character.adjustments.filter(a => a.spell?.spellId !== item.id).length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
   }
   if (item.id.startsWith('homebrew_') && homebrewSlotRecovery(item) !== undefined && (!self || targets.length !== 1)) {
@@ -145,6 +146,13 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
   else if (data.weaponId !== undefined) throw violation(`${item.name} não age numa arma`);
+  if (weaponOil !== undefined) {
+    // Não acumula óleos diferentes ou outros bônus de arma já ativos.
+    if (character.adjustments.some(a => a.weapon === data.weaponId && a.spell?.spellId !== item.id &&
+      a.effects.some(e => e.type === 'flat_bonus' && (e.target === 'attack.weapon' || e.target === 'damage.weapon')))) {
+      throw violation('A arma já possui um bônus temporário');
+    }
+  }
   // O item que dá o efeito para sempre perde a magia: sai do inventário (nota 0147).
   const consumed = isConsumed(item) || permanent;
   // A tabela do item (Wand of Wonder; nota 0147): a linha vai na entrada do uso.

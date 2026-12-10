@@ -214,3 +214,55 @@ describe('Published homebrew spell-slot recovery', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published homebrew temporary weapon oil', () => {
+  it('requires combat and an eligible owned weapon, limits bonuses to that instance, and expires', () => {
+    const t = table();
+    const sword = t.give('longsword');
+    const other = t.give('dagger');
+    const attack = (instanceId: string) => t.sheet()?.attacks.find(a => a.instanceId === instanceId)?.attack.total ?? 0;
+    const initial = attack(sword);
+    const otherInitial = attack(other);
+    const publish = (id: string) => {
+      const definition = DraftItemDefinitionSchema.parse({ id, name: 'Oil', kind: 'magic_item', category: 'potion',
+        rarity: 'rare', activation: 'carried', consumable: true, use: {
+          targets: 'one', duration: 'Até o início do próximo turno', parts: [{ kind: 'buff',
+            effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }],
+            weapon: { nonmagical: true, damageTypes: ['slashing', 'piercing'] },
+          }],
+        } });
+      expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+      const draft = Object.values(t.session.state.itemDefinitionDrafts ?? {})[0];
+      if (!draft) throw new Error('missing oil draft');
+      expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+      expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: id, quantity: 2 } }))).toBe(true);
+      return t.character().inventory.items.find(entry => entry.itemId === id)?.instanceId ?? '';
+    };
+    const oil = publish('homebrew_oil_one');
+    const second = publish('homebrew_oil_two');
+    const quantity = (instanceId: string) => t.character().inventory.items.find(entry => entry.instanceId === instanceId)?.quantity;
+    expect(applied(t.useItem(oil, { weaponId: sword }))).toBe(false);
+    expect(quantity(oil)).toBe(2);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.token('Herói'), t.token('Goblin')] } }))).toBe(true);
+    if (t.session.state.combat?.combatants[t.session.state.combat.turn]?.tokenId !== t.token('Herói')) {
+      expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    }
+    expect(applied(t.useItem(oil))).toBe(false);
+    expect(applied(t.useItem(oil, { weaponId: 'missing' }))).toBe(false);
+    expect(quantity(oil)).toBe(2);
+    expect(applied(t.useItem(oil, { weaponId: sword }))).toBe(true);
+    expect(attack(sword)).toBe(initial + 2);
+    expect(attack(other)).toBe(otherInitial);
+    expect(quantity(oil)).toBe(1);
+    expect(applied(t.useItem(second, { weaponId: sword }))).toBe(false);
+    expect(quantity(second)).toBe(2);
+    expect(applied(t.useItem(oil, { weaponId: sword }))).toBe(true);
+    expect(attack(sword)).toBe(initial + 2);
+    expect(t.character().adjustments).toHaveLength(1);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'combat.next', data: {} }))).toBe(true);
+    expect(attack(sword)).toBe(initial);
+    expect(t.character().adjustments).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+});
