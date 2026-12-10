@@ -3213,6 +3213,10 @@ describe('HostSession: publication of homebrew items', () => {
     if (!draft) throw new Error('missing draft');
     const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
     expect(session.deps.item(definition.id)).toBeUndefined();
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Test character' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const add: Intent = { kind: 'inventory.add', data: { characterId, itemId: definition.id } };
+    expect(rejection(session.handle(ANA.playerId, add))).toBe('rule_violation');
     expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
     const result = session.handle(GM.playerId, publish);
     expect(applied(result)).toBe(true);
@@ -3222,6 +3226,8 @@ describe('HostSession: publication of homebrew items', () => {
     expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]?.definition).toEqual(definition);
     if (!result.change) throw new Error('missing change');
     expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(applied(session.handle(ANA.playerId, add))).toBe(true);
+    expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
     expect(rejection(session.handle(GM.playerId, publish))).toBe('rule_violation');
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe('rule_violation');
     expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
