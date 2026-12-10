@@ -1,4 +1,4 @@
-import { homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
 import { type SessionContext, violation } from './context';
 
@@ -30,8 +30,9 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
       mastery: d.mastery ?? item.mastery,
     };
   }
-  if (patch.healing !== undefined || patch.armorClassBonus !== undefined) {
-    if (patch.details !== undefined || (patch.healing !== undefined && patch.armorClassBonus !== undefined)) {
+  if (patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined) {
+    const automationCount = [patch.healing, patch.armorClassBonus, patch.chargedCasting].filter(value => value !== undefined).length;
+    if (patch.details !== undefined || automationCount !== 1) {
       throw violation('Combinação de automações não suportada');
     }
     if (patch.healing !== undefined) {
@@ -42,6 +43,10 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
     } else if (patch.armorClassBonus !== undefined) {
       if (homebrewArmorBonus(item) === undefined) throw violation('A definição não possui um bônus simples de CA editável');
       candidate = { ...item, ...metadata, effects: [{ type: 'flat_bonus', target: 'ac', value: patch.armorClassBonus }] };
+    } else if (patch.chargedCasting !== undefined) {
+      if (homebrewChargedCasting(item) === undefined) throw violation('A definição não possui uma conjuração com cargas editável');
+      const { spellId, cost, max, regainDice } = patch.chargedCasting;
+      candidate = { ...item, ...metadata, charges: { max, regainDice }, casting: { spells: [{ spellId, charges: cost }] } };
     }
     const executable = PublishedItemDefinitionSchema.safeParse(candidate);
     if (!executable.success) throw violation(executable.error.issues[0]?.message ?? 'Automação inválida');
@@ -76,6 +81,8 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
     }
     const validated = PublishedItemDefinitionSchema.safeParse(current.definition);
     if (!validated.success) throw violation(validated.error.issues[0]?.message ?? 'Definição indisponível para publicação');
+    const casting = homebrewChargedCasting(validated.data);
+    if (casting && !ctx.deps.spell(casting.spellId)) throw violation('Magia do SRD indisponível');
     return [
       { op: 'add', path: '/itemDefinitionDrafts', value: next },
       { op: 'add', path: '/publishedItemDefinitions', value: { ...published, [draftId]: { ...current, definition: validated.data } } },
@@ -86,6 +93,8 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
     const definition = intent.kind === 'item_definition.patch'
       ? patchItemDefinition(current.definition, intent.data.patch)
       : intent.data.definition;
+    const casting = homebrewChargedCasting(definition);
+    if (casting && !ctx.deps.spell(casting.spellId)) throw violation('Magia do SRD indisponível');
     if (definition.id !== current.definition.id || definition.kind !== current.definition.kind) {
       throw violation('Identificador e tipo da definição são imutáveis');
     }

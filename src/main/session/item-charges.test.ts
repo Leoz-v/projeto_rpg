@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium } from 'rules-engine';
+import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
+import { ItemSchema, type Item } from 'rules-engine/schemas';
+import { campaignCompendium } from '../campaign-compendium';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import elfWizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { type ChatEntry, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { type ChatEntry, type ItemDefinitionPatch, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -17,7 +19,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const rejection = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.code : undefined);
 
 /** Um personagem da Ana (maga 7 ou guerreiro 5) com o item equipado e sintonizado, e um goblin. */
-function table(rolls: number[], itemId: string, options: { fighter?: boolean; ready?: boolean; quantity?: number } = {}) {
+function table(rolls: number[], itemId: string, options: { fighter?: boolean; ready?: boolean; quantity?: number; homebrew?: Item; homebrewPatch?: ItemDefinitionPatch } = {}) {
   let i = 0;
   const session = new HostSession({ id: randomUUID(), name: 'Mina' }, GM, {
     rng: { roll: () => rolls[i++ % rolls.length] ?? 1 },
@@ -26,11 +28,11 @@ function table(rolls: number[], itemId: string, options: { fighter?: boolean; re
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: () => [],
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    itemProblems: (entry, state) => options.homebrew ? inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id) => compendium.items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -42,6 +44,13 @@ function table(rolls: number[], itemId: string, options: { fighter?: boolean; re
   const fixture = (options.fighter ? dwarfFighter : elfWizard) as unknown as { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
   session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 500, y: 0 }, size: 'small', monsterId: 'goblin_warrior' } });
+  if (options.homebrew) {
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition: options.homebrew } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing homebrew draft');
+    if (options.homebrewPatch) expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { draftId: draft.id, expectedRevision: draft.revision, patch: options.homebrewPatch } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision + (options.homebrewPatch ? 1 : 0) } }))).toBe(true);
+  }
   session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId, ...(options.quantity ? { quantity: options.quantity } : {}) } });
   const character = (): SessionCharacter => session.state.characters[id] as SessionCharacter;
   const instanceId = character().inventory.items[0]?.instanceId ?? '';
@@ -211,5 +220,35 @@ describe('HostSession: items that cast spells (note 0115)', () => {
     const chime = table([1], 'chime_of_opening');
     for (let i = 0; i < 10; i++) expect(applied(chime.cast('knock'))).toBe(true);
     expect(chime.character().inventory.items).toHaveLength(0);
+  });
+});
+
+describe('Published homebrew charged spellcasting', () => {
+  const homebrew = ItemSchema.parse({ id: 'homebrew_casting_test', name: 'Test wand', kind: 'magic_item', category: 'wand',
+    rarity: 'uncommon', activation: 'attuned', attunement: {}, charges: { max: 5, regainDice: '1d4+1' },
+    casting: { spells: [{ spellId: 'magic_missile', charges: 1 }] } });
+  it('publishes the saved configuration, spends only item charges and recovers at dawn', () => {
+    const t = table([3], homebrew.id, { homebrew, homebrewPatch: { chargedCasting: { spellId: 'hold_person', cost: 2, max: 5, regainDice: '1d4+1' } } });
+    const before = structuredClone(t.character().spellSlotsSpent);
+    expect(rejection(t.cast('magic_missile'))).toBe('rule_violation');
+    expect(rejection(t.cast('hold_person', 1))).toBe('rule_violation');
+    expect(applied(t.cast('hold_person'))).toBe(true);
+    expect(t.spent()).toBe(2);
+    expect(t.character().concentration?.spellId).toBe('hold_person');
+    expect(t.last('spell_cast')).toMatchObject({ using: { item: 'Test wand' }, spellId: 'hold_person' });
+    expect(t.character().spellSlotsSpent).toEqual(before);
+    expect(applied(t.cast('hold_person'))).toBe(true);
+    expect(rejection(t.cast('hold_person'))).toBe('rule_violation');
+    expect(t.spent()).toBe(4);
+    expect(rejection(t.dawn(ANA.playerId))).toBe('not_allowed');
+    expect(applied(t.dawn())).toBe(true);
+    expect(t.spent()).toBe(0);
+    expect(t.valid()).toBe(true);
+  });
+  it('requires attunement and equipment, and rejects a non-owner', () => {
+    const t = table([3], homebrew.id, { homebrew, ready: false });
+    expect(rejection(t.cast('magic_missile'))).toBe('rule_violation');
+    expect(rejection(t.cast('magic_missile', 1, BRUNO.playerId))).toBe('not_allowed');
+    expect(t.spent()).toBe(0);
   });
 });

@@ -49,6 +49,27 @@ describe('Tidy executable homebrew projections', () => {
       ok: true, intent: { data: { patch: { armorClassBonus: 3 } } },
     });
     expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, disabled: true }] } }).ok).toBe(false);
-    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, configuration: { ...edited.configuration, changes: [{ ...edited.configuration.changes[0]!, value: '999' }] } }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, configuration: { ...edited.configuration, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: '999' }] } }] } }).ok).toBe(false);
+  });
+});
+
+describe('Tidy charged casting profile', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const record = { id, revision: 2, definition: newHomebrewDefinition('homebrew_wand', 'Wand', 'casting') };
+  const config = { special: { kind: 'cast' as const, spellId: 'hold_person' },
+    consumption: [{ type: 'itemUses', value: '2' }],
+    limitedUses: { max: '6', recovery: [{ period: 'dawn', type: 'formula', formula: '1d6+1' }] } };
+  const activity = { id: 'cast', name: 'Conjuração', type: 'cast', configuration: config };
+  it('projects the item pool without an instance balance', () => {
+    expect(toTidyDefinition(record).activities).toMatchObject([{ id: 'cast', configuration: { special: { spellId: 'magic_missile' }, consumption: [{ type: 'itemUses', value: '1' }], limitedUses: { max: '5' } } }]);
+    expect(toTidyDefinition(record).activities?.[0]?.uses).toBeUndefined();
+  });
+  it('maps exactly the canonical cast profile and rejects unsupported fields', () => {
+    const save = (configuration: typeof config) => definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ ...activity, configuration }] } });
+    expect(save(config)).toMatchObject({ ok: true, intent: { data: { patch: { chargedCasting: { spellId: 'hold_person', cost: 2, max: 6, regainDice: '1d6+1' } } } } });
+    expect(save({ ...config, special: { kind: 'cast', spellId: 'unknown_spell' } }).ok).toBe(false);
+    expect(save({ ...config, consumption: [{ type: 'itemUses', value: '7' }] }).ok).toBe(false);
+    expect(save({ ...config, limitedUses: { max: '6', recovery: [{ period: 'dawn', type: 'formula', formula: '999d6' }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 2, patch: { activities: [{ ...activity, configuration: { ...config, consumptionScaling: { allowed: true } } }] } }).ok).toBe(false);
   });
 });
