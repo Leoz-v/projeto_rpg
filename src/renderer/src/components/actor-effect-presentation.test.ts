@@ -45,7 +45,7 @@ it('resolves exact inventory instances only and rejects stale or ambiguous sourc
   const sword = { instanceId: 'sword', name: 'Sword' };
   const linked = { ...row, sourceInstanceId: 'sword' };
   expect(resolveEffectSource(linked, [sword])).toBe(sword);
-  expect(resolveEffectSource(linked, [])).toBeUndefined();
+  expect(resolveEffectSource<typeof sword>(linked, [])).toBeUndefined();
   expect(resolveEffectSource(linked, [sword, sword])).toBeUndefined();
   expect(resolveEffectSource(row, [sword])).toBeUndefined();
 });

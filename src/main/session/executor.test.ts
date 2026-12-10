@@ -3084,7 +3084,8 @@ describe('HostSession: contextual NPC d20', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe(true);
     expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 1 } }))).toBe(true);
     const before = session.state;
-    const token = before.tokens[tokenId]!;
+    const token = before.tokens[tokenId];
+    if (!token) throw new Error('Missing NPC token');
     const previews = npcRollPreviews(session, token);
     expect(previews).toHaveLength(31);
     expect(session.state).toBe(before);
@@ -3136,7 +3137,8 @@ describe('HostSession: private NPC biography', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
       mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId],
     } }))).toBe(true);
-    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')!.id;
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id;
+    if (!tokenId) throw new Error('Missing goblin token');
     const edit = (playerId: string, edits: Extract<Intent, { kind: 'npc.biography' }>['data']['edits']) =>
       session.handle(playerId, { kind: 'npc.biography', data: { tokenId, edits } });
     const first = [{ field: 'biography' as const, expected: '', value: 'Private history' }];
@@ -3145,8 +3147,9 @@ describe('HostSession: private NPC biography', () => {
     expect(applied(saved)).toBe(true);
     expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
     expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcBiography).toBeUndefined();
-    expect(JSON.stringify(session.patchFor(saved.change!, BRUNO.playerId).ops)).not.toContain('Private history');
-    expect(JSON.stringify(session.patchFor(saved.change!, ANA.playerId).ops)).toContain('Private history');
+    if (!saved.change) throw new Error('Missing biography change');
+    expect(JSON.stringify(session.patchFor(saved.change, BRUNO.playerId).ops)).not.toContain('Private history');
+    expect(JSON.stringify(session.patchFor(saved.change, ANA.playerId).ops)).toContain('Private history');
     expect(applied(edit(GM.playerId, [{ field: 'appearance', expected: '', value: 'Green cloak' }, { field: 'biography', expected: '', value: 'Stale' }]))).toBe(false);
     expect(session.state.tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
     expect(applied(edit(GM.playerId, [{ field: 'biography', expected: 'Private history', value: '' }]))).toBe(true);

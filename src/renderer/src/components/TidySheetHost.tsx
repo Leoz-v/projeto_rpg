@@ -80,7 +80,7 @@ export function TidyCharacterSheetHost({
           rolls.roller.roll(target);
         },
         // One-shot declaration preserves the host's selected visibility and uses its existing roller.
-        ...{ rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => rolls.roller.roll(target, mode) },
+        ...{ rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => { rolls.roller.roll(target, mode); } },
         attack: (attack) => {
           rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
         },

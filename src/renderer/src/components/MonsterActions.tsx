@@ -74,8 +74,9 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
     if (execute) { execute(action); return; }
     inFlight.current = true;
     setBusy(true);
-    void Promise.resolve().then(action).then(onError, (error: unknown) =>
-      onError(error instanceof Error ? error.message : String(error))).finally(() => {
+    void Promise.resolve().then(action).then(onError, (error: unknown) => {
+      onError(error instanceof Error ? error.message : String(error));
+    }).finally(() => {
       inFlight.current = false;
       setBusy(false);
     });

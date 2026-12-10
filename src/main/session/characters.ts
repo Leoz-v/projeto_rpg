@@ -90,12 +90,12 @@ export function prepareWizardSpells(ctx: SessionContext, playerId: string, role:
 
 /** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
 export function applyBiographyEdits(previous: SessionCharacter['biography'], edits: IntentData<'character.biography'>['edits']) {
-  const biography = { ...previous };
+  let biography = { ...previous };
   for (const { field, expected } of edits) {
     if ((biography[field] ?? '') !== expected) throw violation('Biografia alterada por outro editor; revise os campos antes de salvar.');
   }
   for (const { field, value } of edits) {
-    if (value === '') delete biography[field];
+    if (value === '') biography = Object.fromEntries(Object.entries(biography).filter(([key]) => key !== field));
     else biography[field] = value;
   }
   return biography;
