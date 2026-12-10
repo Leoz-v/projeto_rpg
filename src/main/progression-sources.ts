@@ -9,7 +9,7 @@ function grantRow(grant: Grant, level: number, id: string, names: ReadonlyMap<st
   switch (grant.kind) {
     case 'feature': return { id, level, title: grant.feature.name, type: 'feature', summary: grant.feature.description };
     case 'feat': return { id, level, title: names.get(grant.featId) ?? grant.featId, type: 'feat' };
-    case 'choice': return { id, level, title: grant.id, type: 'choice', summary: `Escolher ${grant.count} · ${grant.options.pick}` };
+    case 'choice': return { id, level, title: grant.id, type: 'choice', choiceId: grant.id, summary: `Escolher ${grant.count} · ${grant.options.pick}` };
     case 'ability_increase': return { id, level, title: `${grant.ability.toUpperCase()} +${grant.amount}`, type: 'ability_increase', summary: `Máximo ${grant.max}` };
     case 'effect': return { id, level, title: grant.effect.type, type: 'effect' };
   }

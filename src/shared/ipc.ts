@@ -221,7 +221,7 @@ export interface ProgressionSource {
   /** Nível na escala da fonte: classe ou personagem. */
   level: number;
   parentClassId?: string;
-  advancements: { id: string; level: number; title: string; type: string; summary?: string }[];
+  advancements: { id: string; level: number; title: string; type: string; summary?: string; choiceId?: string }[];
 }
 
 export interface CharacterSheetView {
