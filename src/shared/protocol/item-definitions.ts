@@ -149,6 +149,9 @@ export const PublishedItemMetadataPatchSchema = z.strictObject({
   description: z.string().max(12000).optional(),
 }).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
 
+// Somente munição física do SRD, nunca outra definição de campanha.
+export const HomebrewAmmunitionSchema = z.enum(['arrows', 'bolts', 'sling_bullets', 'needles', 'firearm_bullets']);
+
 export const ItemDefinitionPatchSchema = z.strictObject({
   tool: HomebrewToolSchema.optional(),
   armor: HomebrewArmorSchema.optional(),
@@ -169,6 +172,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
     rangeNormal: z.number().optional(),
     rangeLong: z.number().optional(),
     mastery: z.string().max(40).optional(),
+    ammunition: HomebrewAmmunitionSchema.optional(),
   }).optional(),
 }).refine(patch => patch.name !== undefined || patch.description !== undefined || patch.healing !== undefined || patch.armorClassBonus !== undefined || patch.chargedCasting !== undefined || patch.combat !== undefined || patch.passiveEffects !== undefined || patch.timedBuff !== undefined || patch.advancement !== undefined || patch.armor !== undefined || patch.tool !== undefined ||
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
@@ -377,7 +381,9 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
   if (item.kind === 'armor') return homebrewArmor(item) !== undefined;
   if (item.kind === 'weapon') return item.effects.length === 0 && item.activation !== 'attuned' && simpleDamage.test(item.damage.dice) &&
     (item.versatileDice === undefined || simpleDamage.test(item.versatileDice)) &&
-    item.ammunition === undefined && (item.range?.long ?? 0) <= 10000;
+    (item.ammunition === undefined || (HomebrewAmmunitionSchema.safeParse(item.ammunition).success &&
+      item.attackKind === 'ranged' && item.properties.includes('range') && item.range !== undefined &&
+      item.activation === 'equipped' && item.perPurchase === undefined)) && (item.range?.long ?? 0) <= 10000;
   if (item.kind === 'gear') return item.effects.length === 0 && item.activation !== 'attuned' &&
     item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&

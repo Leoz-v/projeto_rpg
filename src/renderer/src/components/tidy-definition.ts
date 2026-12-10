@@ -4,16 +4,25 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
     : kind === 'magic-armor' ? homebrewMagicBaseIds('armor') : [];
 }
 
+export function ammunitionOptions(): readonly string[] {
+  return HomebrewAmmunitionSchema.options;
+}
+
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1): Item {
+  if (kind === 'ranged-weapon') return PublishedItemDefinitionSchema.parse({
+    id, name: name.trim(), kind: 'weapon', category: 'simple', attackKind: 'ranged', activation: 'equipped',
+    damage: { dice: '1d6', type: 'piercing' }, mastery: 'vex', properties: ['ammunition', 'range'],
+    range: { normal: 80, long: 320 }, ammunition: HomebrewAmmunitionSchema.parse(baseItemId ?? 'arrows'),
+  });
   if (kind === 'scroll') {
     const variant = homebrewScrollVariant(scrollLevel);
     if (!variant) throw new Error('Círculo de pergaminho inválido.');
@@ -120,6 +129,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
         weaponType: (item.category === 'simple' ? 'simple' : 'martial') + (item.attackKind === 'melee' ? 'M' : 'R'),
         damage: item.damage.dice, damageType: item.damage.type, mastery: item.mastery,
         ...(item.versatileDice === undefined ? {} : { versatile: item.versatileDice }),
+        ...(item.ammunition === undefined ? {} : { ammunition: item.ammunition }),
         ...(item.range === undefined ? {} : { rangeNormal: item.range.normal, rangeLong: item.range.long }),
       },
     } : {}),
@@ -333,6 +343,13 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
   if (!parsed.success) return { ok: false, message: 'Campos não suportados ou inválidos. Edite apenas os campos nativos indicados; descarte as demais alterações.' };
   if (parsed.data.details !== undefined && record.definition.kind !== 'weapon') {
     return { ok: false, message: 'Detalhes deste tipo de item ainda não são editáveis.' };
+  }
+  if (record.definition.kind === 'weapon' && parsed.data.details) {
+    const edited = parsed.data.details;
+    if ((edited.ammunition !== undefined && edited.ammunition !== record.definition.ammunition) ||
+        (record.definition.ammunition !== undefined && edited.weaponType?.endsWith('M'))) {
+      return { ok: false, message: 'A munição é fixa e exige uma arma à distância.' };
+    }
   }
   return { ok: true, intent: { kind: 'item_definition.patch', data: { draftId: record.id, expectedRevision: record.revision, patch: parsed.data } } };
 }

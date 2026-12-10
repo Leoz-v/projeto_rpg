@@ -15,6 +15,8 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
     if (item.kind !== 'weapon') throw violation('Detalhes de arma exigem uma arma');
     const d = patch.details;
     const weaponType = d.weaponType;
+    if (d.ammunition !== undefined && d.ammunition !== item.ammunition) throw violation('A munição base é imutável');
+    if (item.ammunition !== undefined && weaponType?.endsWith('M')) throw violation('Arma de munição deve ser à distância');
     const range = d.rangeNormal !== undefined || d.rangeLong !== undefined
       ? { normal: d.rangeNormal ?? item.range?.normal, long: d.rangeLong ?? item.range?.long }
       : item.range;

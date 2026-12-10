@@ -326,3 +326,18 @@ describe('Native homebrew scroll definitions', () => {
     expect(() => newHomebrewDefinition('homebrew_scroll', 'Scroll', 'scroll', undefined, -1)).toThrow();
   });
 });
+
+describe('Native ranged homebrew weapon editor', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('projects fixed ammunition and translates native ranged details', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_bow', 'Bow', 'ranged-weapon', 'bolts') };
+    const projected = toTidyDefinition(record);
+    expect(projected).toMatchObject({ subtype: 'weapon', details: { weaponType: 'simpleR', ammunition: 'bolts', rangeNormal: 80, rangeLong: 320 } });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { ...projected.details, damage: '1d8', rangeLong: 400 } } })).toMatchObject({
+      ok: true, intent: { kind: 'item_definition.patch', data: { patch: { details: { damage: '1d8', ammunition: 'bolts', rangeLong: 400 } } } },
+    });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { ammunition: 'arrows' } } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { details: { weaponType: 'martialM' } } }).ok).toBe(false);
+    expect(() => newHomebrewDefinition('homebrew_bow', 'Bow', 'ranged-weapon', 'homebrew_arrows')).toThrow();
+  });
+});
