@@ -325,6 +325,48 @@ export function homebrewMagicEquipment(item: Item): boolean {
   return effects.length === 2 && attack !== undefined && damage !== undefined && attack.value === damage.value;
 }
 
+// Uma variante fixa segue a tabela SRD; a magia específica pertence à entrada
+// de inventário e passa pela validação de círculo e leitura do motor.
+const scrollStats = [
+  { level: 0, rarity: 'common', saveDc: 13, attackBonus: 5 },
+  { level: 1, rarity: 'common', saveDc: 13, attackBonus: 5 },
+  { level: 2, rarity: 'uncommon', saveDc: 13, attackBonus: 5 },
+  { level: 3, rarity: 'uncommon', saveDc: 15, attackBonus: 7 },
+  { level: 4, rarity: 'rare', saveDc: 15, attackBonus: 7 },
+  { level: 5, rarity: 'rare', saveDc: 17, attackBonus: 9 },
+  { level: 6, rarity: 'very_rare', saveDc: 17, attackBonus: 9 },
+  { level: 7, rarity: 'very_rare', saveDc: 18, attackBonus: 10 },
+  { level: 8, rarity: 'very_rare', saveDc: 18, attackBonus: 10 },
+  { level: 9, rarity: 'legendary', saveDc: 19, attackBonus: 11 },
+] as const;
+
+export function homebrewScrollVariant(level: number): Extract<Item, { kind: 'magic_item' }>['variants'][number] | undefined {
+  const stats = scrollStats.find(row => row.level === level);
+  if (!stats) return undefined;
+  return {
+    id: level === 0 ? 'cantrip' : `level_${level}`,
+    name: level === 0 ? 'Truque' : `${level}º círculo`,
+    rarity: stats.rarity, effects: [],
+    scroll: { level, saveDc: stats.saveDc, attackBonus: stats.attackBonus },
+  };
+}
+
+export function homebrewScroll(item: Item): Extract<Item, { kind: 'magic_item' }>['variants'][number] | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'scroll' || item.activation !== 'carried' ||
+      !item.consumable || item.effects.length !== 0 || item.variants.length !== 1 ||
+      item.base !== undefined || item.attunement !== undefined || item.casting !== undefined ||
+      item.charges !== undefined || item.use !== undefined || item.summon !== undefined ||
+      item.perPurchase !== undefined || item.rarity !== undefined) return undefined;
+  const variant = item.variants[0];
+  if (!variant?.scroll || variant.effects.length !== 0 || variant.use !== undefined ||
+      variant.summon !== undefined || variant.cost !== undefined) return undefined;
+  const expected = homebrewScrollVariant(variant.scroll.level);
+  if (!expected?.scroll || variant.id !== expected.id || variant.name !== expected.name ||
+      variant.rarity !== expected.rarity || variant.scroll.saveDc !== expected.scroll.saveDc ||
+      variant.scroll.attackBonus !== expected.scroll.attackBonus) return undefined;
+  return variant;
+}
+
 /** Publicação conservadora: somente perfis implementados e referências SRD permitidas.
  * Limites também valem ao carregar o banco e receber snapshots. */
 export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(item => {
@@ -340,13 +382,13 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
     ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined || homebrewCombat(item) !== undefined);
-  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined) return true;
+  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined || homebrewScroll(item) !== undefined) return true;
   if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
       item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
       item.perPurchase !== undefined) return false;
   if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
   return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas usos ofensivos e avanços fixos validados' });
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

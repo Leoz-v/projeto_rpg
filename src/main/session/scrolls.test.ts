@@ -4,8 +4,9 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import elfWizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { DraftItemDefinitionSchema, homebrewScrollVariant, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { campaignCompendium } from '../campaign-compendium';
 import { searchItems } from '../compendium';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -18,7 +19,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const rejection = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.code : undefined);
 
 /** Uma maga 7 (até o 4º círculo) ou um guerreiro 5 com o pergaminho. */
-function table(rolls: number[], scroll: { variantId: string; spellId?: string; quantity?: number }, fighter = false) {
+function table(rolls: number[], scroll: { variantId: string; spellId?: string; quantity?: number }, fighter = false, homebrewLevel?: number) {
   let i = 0;
   const session = new HostSession({ id: randomUUID(), name: 'Mina' }, GM, {
     rng: { roll: () => rolls[i++ % rolls.length] ?? 1 },
@@ -27,24 +28,37 @@ function table(rolls: number[], scroll: { variantId: string; spellId?: string; q
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: (entry) => inventoryEntryProblems(entry, compendium),
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id) => compendium.items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
   session.connect(BRUNO);
+  const itemId = homebrewLevel === undefined ? 'spell_scroll' : 'homebrew_scroll';
+  if (homebrewLevel !== undefined) {
+    const variant = homebrewScrollVariant(homebrewLevel);
+    if (!variant) throw new Error('invalid scroll fixture');
+    const definition = DraftItemDefinitionSchema.parse({ id: itemId, name: 'Custom scroll', kind: 'magic_item', category: 'scroll',
+      activation: 'carried', consumable: true, variants: [variant] });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing scroll draft');
+    const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } };
+    expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, publish))).toBe(true);
+  }
   session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Lia' } });
   const id = Object.keys(session.state.characters)[0] ?? '';
   const fixture = (fighter ? dwarfFighter : elfWizard) as unknown as { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
   session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
-  const add = (data: typeof scroll) => session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'spell_scroll', ...data } });
+  const add = (data: typeof scroll) => session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId, ...data } });
   const added = add(scroll);
   const character = (): SessionCharacter => session.state.characters[id] as SessionCharacter;
   const read = (playerId = ANA.playerId) => session.handle(playerId, { kind: 'item.read', data: { characterId: id, instanceId: character().inventory.items[0]?.instanceId ?? 'x' } });
-  const sheet = () => characterSheet(character(), compendium).sheet;
+  const sheet = () => characterSheet(character(), campaignCompendium(compendium, session.state.publishedItemDefinitions)).sheet;
   const last = <K extends ChatEntry['kind']>(kind: K) => session.state.chat.findLast((e): e is Extract<ChatEntry, { kind: K }> => e.kind === kind);
   const valid = () => SessionStateSchema.safeParse(session.state).success;
   return { session, id, added, add, character, read, sheet, last, valid };
@@ -204,5 +218,29 @@ describe('HostSession: NPC scrolls', () => {
     expect(t.session.state.chat.findLast(e => e.kind === 'spell_cast')).toMatchObject({ spellId: 'hold_person', concentration: true });
     expect(t.token().npcInventory?.inventory.items).toEqual([]);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+});
+
+describe('HostSession: published homebrew scrolls', () => {
+  it('matches the native SRD table at all ten levels', () => {
+    const srd = compendium.items.find(item => item.id === 'spell_scroll');
+    for (let level = 0; level <= 9; level++) {
+      const variant = homebrewScrollVariant(level);
+      expect(variant?.scroll).toEqual(scrollOf(srd, level === 0 ? 'cantrip' : `level_${level}`));
+      expect(variant?.scroll).toBeDefined();
+    }
+  });
+  it('publishes a scroll, validates the selected spell, and consumes it through native reading', () => {
+    const t = table([10], { variantId: 'level_3', spellId: 'fireball', quantity: 1 }, false, 3);
+    expect(applied(t.added)).toBe(true);
+    expect(rejection(t.add({ variantId: 'level_3', spellId: 'magic_missile' }))).toBe('rule_violation');
+    expect(rejection(t.add({ variantId: 'level_1', spellId: 'magic_missile' }))).toBe('rule_violation');
+    expect(rejection(t.add({ variantId: 'level_3' }))).toBe('rule_violation');
+    expect(rejection(t.read(BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(t.read())).toBe(true);
+    expect(t.last('spell_cast')).toMatchObject({ spellName: 'Fireball', using: { item: 'Custom scroll' }, effect: { saveDc: 15, attackBonus: 7 } });
+    expect(t.character().inventory.items).toEqual([]);
+    expect(t.character().spellSlotsSpent.byLevel).toEqual({});
+    expect(t.valid()).toBe(true);
   });
 });
