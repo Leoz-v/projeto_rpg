@@ -301,8 +301,9 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   </section>;
 }
 
-function NpcItemInspector({ row, tokenId, revision, scope, error, onClose }: {
-  row: ItemRowProps;
+function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }: {
+  row: Omit<ItemRowProps, 'run'>;
+  run: Run;
   tokenId: string;
   revision: number;
   scope: { campaignId: string; playerId: string };
@@ -328,7 +329,7 @@ function NpcItemInspector({ row, tokenId, revision, scope, error, onClose }: {
     {error && <p className="error" role="alert">{error}</p>}
     {lookupError && <p className="error" role="alert">{lookupError}</p>}
     {catalog === undefined ? <p className="hint">Consultando compêndio…</p> : <ItemRow
-      key={JSON.stringify([revision, mode])} {...row} mode={mode} suppliedCatalog={catalog} onInspect={undefined} />}
+      key={JSON.stringify([revision, mode])} {...row} run={run} mode={mode} suppliedCatalog={catalog} onInspect={undefined} />}
   </div>;
   const extra = {
     instancePanel: controls('instance'),
@@ -365,14 +366,14 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return false; }
     finally { pending.current = false; setBusy(false); }
   };
-  const rowProps = (entry: InventoryEntry): ItemRowProps => ({
+  const rowProps = (entry: InventoryEntry): Omit<ItemRowProps, 'run'> => ({
     entry, name: label(entry), editable, canUse, isGm: view.info.role === 'gm',
     approved: token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false,
     saveApproved: token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false,
     proficient: token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false,
     loadout: token.npcInventory?.armorLoadout,
     scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),
-    targets, busy, run,
+    targets, busy,
   });
   const inspected = controlled ? inventory.items.find(entry => entry.instanceId === inspectedId) : undefined;
   return <section className="stack">
@@ -396,9 +397,9 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => { setSearch(event.target.value); }} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => { setSort(event.target.value === 'quantity' ? 'quantity' : 'name'); }}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} {...rowProps(entry)} onInspect={() => { setInspectedId(entry.instanceId); }} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} {...rowProps(entry)} run={run} onInspect={() => { setInspectedId(entry.instanceId); }} />)}</ul>
     {inspected && <NpcItemInspector key={JSON.stringify([token.id, inspected.instanceId, inspected.itemId, inspected.variantId, inspected.baseItemId, inspected.spellId])}
-      row={rowProps(inspected)} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+      row={rowProps(inspected)} run={run} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       error={error} onClose={() => { setInspectedId(null); }} />}
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => `${c.toUpperCase()}: ${inventory.currency[c]}`).join(' · ')}</p>}

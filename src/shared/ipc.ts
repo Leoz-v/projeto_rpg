@@ -1,8 +1,8 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Trap } from 'rules-engine/schemas';
+import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
+import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
@@ -108,19 +108,60 @@ export interface ItemSummary {
 
 /** Ação de um monstro do compêndio que o mestre usa com o token: ataque ou salvaguarda. */
 /** Bloco de um monstro com os modificadores e salvaguardas calculados pelo motor. */
+export interface NpcDamageReductionView {
+  damageType: string;
+  amount: string;
+  source: string;
+}
+
+/** Identity of the block inputs, independent of HP and spent resources. */
+export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size'>): string {
+  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size]);
+}
+
+export interface NpcResolvedBlock {
+  key: string;
+  block: MonsterBlockView;
+  actions: MonsterAction[];
+  formLabel?: string;
+}
+
+export interface NpcRollPreview {
+  target: NpcRollTarget;
+  modifier: number;
+  mode: 'normal' | 'advantage' | 'disadvantage';
+  parts: { label: string; value: number }[];
+  advantage: string[];
+  disadvantage: string[];
+  bonusDice: { dice: string; subtract: boolean; source: string }[];
+  reminders: string[];
+  rules: { rule: string; source: string }[];
+}
+
 export interface NpcDefenseView {
+  /** Visible-snapshot predictions, never authoritative rolls. */
+  rollPreviews?: NpcRollPreview[];
+  /** Matched block and executable actions for the authorized visible token. */
+  resolved?: NpcResolvedBlock;
   baseAc: number;
   ac: number;
   resistances: string[];
   vulnerabilities: string[];
   immunities: string[];
   conditionImmunities: string[];
+  damageReductions?: NpcDamageReductionView[];
   reminders: string[];
 }
 
 export interface MonsterBlockView {
   creature: Creature;
+  /** Published block only, without token equipment or situational effects. */
+  defenses?: Pick<NpcDefenseView, 'resistances' | 'vulnerabilities' | 'immunities' | 'conditionImmunities' | 'damageReductions' | 'reminders'> & {
+    senseEntries: { sense: string; feet: number }[];
+  };
   abilities: Record<Ability, { modifier: number; save: number }>;
+  /** Published totals or base ability modifiers, not contextual token checks. */
+  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; passive?: number }[];
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
   spells: {
     spellId: string;

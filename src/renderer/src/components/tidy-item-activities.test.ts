@@ -12,6 +12,18 @@ describe('inventory activity routing', () => {
     expect(resolveInventoryActivity(base, undefined, 'attack')).toBeUndefined();
     expect(resolveInventoryActivity(base, undefined, 'use')).toBeUndefined();
   });
+  it('links only consuming activities to the same live item charge pool', () => {
+    const line: InventoryLine = { ...base, use: { targets: 'one', options: [], charges: 1 }, charges: {
+      max: 7, available: 2, regain: '1d6+1', spells: [
+        { spellId: 'fireball', name: 'Fireball', level: 3, costs: [{ level: 3, charges: 1 }] },
+        { spellId: 'light', name: 'Light', level: 0, costs: [{ level: 0, charges: 0 }] },
+      ],
+    } };
+    const rows = inventoryActivities(line, undefined);
+    expect(rows.find(row => row.id === 'use')?.uses).toEqual({ available: 2, max: 7, scope: 'item', recovery: 'Amanhecer: 1d6+1' });
+    expect(rows.find(row => row.id === 'spell:fireball')?.uses).toEqual(rows.find(row => row.id === 'use')?.uses);
+    expect(rows.find(row => row.id === 'spell:light')?.uses).toBeUndefined();
+  });
   it('keeps IDs stable across cost changes', () => {
     expect(inventoryActivities(withSpell, undefined).map(a => a.id)).toEqual(['spell:light']);
     expect(inventoryActivities({ ...withSpell, charges: { max: 3, available: 0, spells: withSpell.spells ?? [] } }, undefined).map(a => a.id)).toEqual(['spell:light']);

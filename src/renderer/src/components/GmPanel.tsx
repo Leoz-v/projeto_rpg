@@ -1,18 +1,15 @@
 import { type ChangeEvent, type SyntheticEvent, useEffect, useRef, useState } from 'react';
-import { shiftedVariant } from 'rules-engine/forms';
-import { availableMonsterUses } from 'rules-engine/monster-uses';
 import type { Size } from 'rules-engine/schemas';
-import type { ImportedAsset, MonsterAction, MonsterSummary, TableView } from '../../../shared/ipc';
+import type { ImportedAsset, MonsterSummary, TableView } from '../../../shared/ipc';
 import { type GameMap, MAX_VISION_FEET, MIN_VISION_FEET, type Token } from '../../../shared/protocol';
 import type { MapStageHandle } from '../canvas/MapStage';
 import type { FogTool } from '../canvas/fog-render';
 import { placeToken, tokenSide } from '../canvas/geometry';
 import { defaultCellPx, gridDimensionsForImage } from '../canvas/map-grid';
 import { parseMapDocument } from '../canvas3d/map/mapDocument';
-import { sendIntent, useTable } from '../store/table';
-import { startAreaPlacement } from '../store/area-placement';
+import { sendIntent } from '../store/table';
 import { isTokenDead, tokenHealth } from '../canvas/health';
-import { usesLabel } from './MonsterBlock';
+import { MonsterActions } from './MonsterActions';
 import { TokenForm, TokenShift } from './Forms';
 import { Multiattack } from './Multiattack';
 import { TokenConcentration } from './Concentration';
@@ -29,15 +26,14 @@ import { clearActiveMapDrag, type MapDragPayload, startMapDrag } from './map-dra
 import { countTokensByMap } from './map-preview';
 import { DawnPanel } from './ItemCharges';
 import { RestPanel } from './Rest';
-import { forceSave, SaveEffectForm, TargetChecklist, type TargetOption } from './SaveEffect';
+import { SaveEffectForm } from './SaveEffect';
 import { SidebarSection } from './SidebarSection';
-import { SummonForm } from './Summons';
 import { TrapPanel } from './Traps';
 import { HazardPanel } from './Hazards';
 import { AfflictionPanel } from './Afflictions';
 import { EncounterPanel } from './Encounters';
 import { TravelPanel } from './Travel';
-import { ABILITY_LABEL, CONDITION_LABEL, crLabel, DAMAGE_LABEL, signed } from './sheet-labels';
+import { crLabel } from './sheet-labels';
 import { nextTokenName } from './token-name';
 
 /** Painel do mestre: mapas (criar e mostrar) e tokens (colocar e remover). Tudo vira `Intent`. */
@@ -729,232 +725,6 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
         </button>
       </form>
     </SidebarSection>
-  );
-}
-
-/** Ações do monstro do token selecionado: ataques contra um alvo e salvaguardas contra vários (o dano vira proposta no chat). */
-function MonsterActions({ tokenId, uses, monsterId, shiftId, targets, onError }: { tokenId: string; uses: Token['uses']; monsterId: string; shiftId: string | undefined; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
-  const [all, setActions] = useState<MonsterAction[]>([]);
-  // Na forma do Shape-Shift (nota 0125), só as ações que valem nela.
-  const [allowed, setAllowed] = useState<ReadonlySet<string> | null>(null);
-  const [targetId, setTargetId] = useState('');
-  const [saveTargets, setSaveTargets] = useState<string[]>([]);
-  const [declared, setDeclared] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
-  const [summoning, setSummoning] = useState<string | null>(null);
-  const table = useTable();
-  useEffect(() => {
-    let current = true;
-    void window.vtt.monsterActions(monsterId).then((r) => {
-      if (current && r.ok) setActions(r.value);
-    });
-    void window.vtt.monsterBlock(monsterId).then((r) => {
-      if (current && r.ok && r.value) setAllowed(new Set(shiftedVariant(r.value.creature, shiftId).actions.map((a) => a.id)));
-    });
-    return () => {
-      current = false;
-    };
-  }, [monsterId, shiftId]);
-  const actions = allowed ? all.filter((a) => allowed.has(a.id)) : all;
-  if (actions.length === 0) return null;
-  const attacks = actions.filter((a) => a.kind === 'attack');
-  const saves = actions.filter((a) => a.kind === 'save');
-  const acts = actions.filter((a) => a.kind === 'act');
-  const summons = actions.filter((a) => a.kind === 'summon');
-  // Os gabaritos das ações deste monstro (nota 0099): a salvaguarda vai em quem está dentro.
-  const templateOf = (actionId: string) =>
-    table.status === 'table' ? Object.values(table.view.state.templates).find((t) => t.source !== undefined && 'tokenId' in t.source && t.source.tokenId === tokenId && t.source.actionId === actionId) : undefined;
-  const target = targets.find((t) => t.id === targetId) ?? targets[0];
-  const act = (actionId: string, onTarget: boolean): void => {
-    void sendIntent({ kind: 'monster.act', data: { tokenId, actionId, ...(onTarget && target ? { targetTokenId: target.id } : {}) } }).then(onError);
-  };
-  const damageText = (damage: Extract<MonsterAction, { kind: 'attack' }>['damage']): string => damage.map((d) => `${d.dice} ${DAMAGE_LABEL[d.type].toLowerCase()}`).join(' + ');
-
-  // O gasto da ação lendária por rodada é conferido pelo Host.
-  const spent = (a: MonsterAction): boolean => a.limit !== undefined && availableMonsterUses({ id: a.id, limit: a.limit }, uses) === 0;
-  const limitText = (a: MonsterAction): string => (a.limit !== undefined ? ` · ${usesLabel({ id: a.id, limit: a.limit }, uses)}` : '');
-
-  const attack = (actionId: string): void => {
-    if (!target) return;
-    void sendIntent({
-      kind: 'attack.make',
-      data: {
-        attacker: { tokenId, actionId },
-        targetTokenId: target.id,
-        ...(declared === 'advantage' ? { advantage: true } : {}),
-        ...(declared === 'disadvantage' ? { disadvantage: true } : {}),
-        visibility: 'public',
-      },
-    }).then(onError);
-  };
-
-  return (
-    <div className="monster-attacks stack">
-      {attacks.length > 0 && (
-        <>
-          <h3>Ataques</h3>
-          <label>
-            Alvo
-            <select
-              value={target?.id ?? ''}
-              onChange={(e) => {
-                setTargetId(e.target.value);
-              }}
-            >
-              {targets.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <select
-            aria-label="Vantagem ou Desvantagem"
-            value={declared}
-            onChange={(e) => {
-              setDeclared(e.target.value === 'advantage' ? 'advantage' : e.target.value === 'disadvantage' ? 'disadvantage' : 'normal');
-            }}
-          >
-            <option value="normal">Rolagem normal</option>
-            <option value="advantage">Com Vantagem</option>
-            <option value="disadvantage">Com Desvantagem</option>
-          </select>
-          <ul>
-            {attacks.map((a) => (
-              <li key={a.id}>
-                <button type="button" className="secondary small" disabled={!target || spent(a)} onClick={() => { attack(a.id); }}>
-                  {a.name}
-                </button>
-                <span className="hint">
-                  {signed(a.toHit)} · {damageText(a.damage)}{limitText(a)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {acts.length > 0 && (
-        <>
-          <h3>Efeitos</h3>
-          {attacks.length === 0 && (
-            <label>
-              Alvo
-              <select
-                value={target?.id ?? ''}
-                onChange={(e) => {
-                  setTargetId(e.target.value);
-                }}
-              >
-                {targets.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <ul>
-            {acts.map((a) => (
-              <li key={a.id}>
-                {a.target !== 'self' && (
-                  <button type="button" className="secondary small" disabled={!target || spent(a)} onClick={() => { act(a.id, true); }}>
-                    {a.name}
-                    {target ? ` em ${target.name}` : ''}
-                  </button>
-                )}
-                {a.target !== 'other' && (
-                  <button type="button" className="secondary small" disabled={spent(a)} onClick={() => { act(a.id, false); }}>
-                    {a.name} (em si)
-                  </button>
-                )}
-                <span className="hint">
-                  {a.summary}
-                  {limitText(a)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {summons.length > 0 && (
-        <>
-          <h3>Criaturas</h3>
-          <ul>
-            {summons.map((a) => (
-              <li key={a.id}>
-                {summoning === a.id ? (
-                  <SummonForm offer={a.offer} label={a.name} from={{ tokenId, actionId: a.id }} mapId={table.status === 'table' ? table.view.state.activeMapId : null} onDone={() => { setSummoning(null); }} />
-                ) : (
-                  <button type="button" className="secondary small" disabled={spent(a)} onClick={() => { setSummoning(a.id); }}>
-                    {a.name}
-                  </button>
-                )}
-                <span className="hint">
-                  {a.offer.options.map((o) => `${o.name} (até ${o.count})`).join(', ')}
-                  {a.offer.note !== undefined ? ` · ${a.offer.note}` : ''}
-                  {limitText(a)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {saves.length > 0 && (
-        <>
-          <h3>Salvaguardas</h3>
-          <TargetChecklist targets={targets} selected={saveTargets} onChange={setSaveTargets} />
-          <ul>
-            {saves.map((a) => {
-              const template = templateOf(a.id);
-              const area = a.area;
-              return (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    disabled={saveTargets.length === 0 || spent(a)}
-                    onClick={() => {
-                      void forceSave({ tokenId, actionId: a.id }, saveTargets, false).then(onError);
-                    }}
-                  >
-                    {a.name}
-                  </button>
-                  {area && (
-                    <button
-                      type="button"
-                      className="secondary small"
-                      disabled={spent(a)}
-                      onClick={() => {
-                        startAreaPlacement({ area, label: a.name, source: { tokenId, actionId: a.id }, fromTokenId: tokenId });
-                      }}
-                    >
-                      {template ? 'Área de novo' : 'Área no mapa'}
-                    </button>
-                  )}
-                  {template && (
-                    <button
-                      type="button"
-                      className="secondary small"
-                      disabled={template.targets.length === 0 || spent(a)}
-                      onClick={() => {
-                        void forceSave({ tokenId, actionId: a.id }, template.targets, false, template.id).then(onError);
-                      }}
-                    >
-                      Nos {template.targets.length} da área
-                    </button>
-                  )}
-                  <span className="hint">
-                    {ABILITY_LABEL[a.ability].short} CD {a.dc}
-                    {a.damage.length > 0 && ` · ${damageText(a.damage)}${a.onSuccess === 'half' ? ' (metade no sucesso)' : ''}`}
-                    {a.conditions.length > 0 && ` · ${a.conditions.map((c) => CONDITION_LABEL[c]).join(', ')}`}
-                    {limitText(a)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </div>
   );
 }
 

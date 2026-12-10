@@ -8,6 +8,7 @@ import { TidyFactionSheetHost } from './TidyFactionSheetHost';
 import type { TableView } from '../../../shared/ipc';
 import type { SyncedSheetPreferences } from '../../../shared/protocol';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
+import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 
 export type TidyWindowSpec =
   | { id: string; kind: 'character'; characterId: string }
@@ -318,7 +319,8 @@ export function TidyWindowLayer({
             <TidyWorldSettingsDialog
               key={JSON.stringify([view.state.campaign.id, view.info.playerId, win.spec.id])}
               persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
-              {...{ preferenceSync: view.state.sheetPreferences === undefined ? undefined : {
+              {...{ homebrewPanel: view.info.role === 'gm' ? <div className="stack"><p className="hint">A penalidade de deslocamento por carga é uma regra opcional por personagem, salva no host.</p>{Object.values(view.state.characters).map(character => <fieldset key={character.id}><legend>{character.name}</legend><EncumbranceRuleControl character={character}/></fieldset>)}</div> : undefined,
+                preferenceSync: view.state.sheetPreferences === undefined ? undefined : {
                 record: view.state.sheetPreferences[view.info.playerId] ?? null,
                 save: async (expectedRevision: number, settings: SyncedSheetPreferences): Promise<string | null> => {
                   const result = await window.vtt.sendIntent({ kind: 'preferences.sheet.save', data: { expectedRevision, settings } });

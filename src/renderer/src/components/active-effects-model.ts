@@ -1,8 +1,9 @@
 import type { TableView } from '../../../shared/ipc';
-import type { CreatureTarget, Intent, TableCondition, TimedEffect, Token } from '../../../shared/protocol';
+import { MAX_ADJUSTMENTS, type CreatureTarget, type Intent, type SessionAdjustment, type SessionCharacter, type TableCondition, type TimedEffect, type Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { untilLabel } from './Conditions';
 import { describeEffect } from './effect-forms';
+import { adjustmentSummaryPills, summarizeEffectChanges, type EffectSummaryChange, type EffectSummaryPill } from './actor-effect-summary';
 import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from './sheet-labels';
 
 /**
@@ -26,6 +27,8 @@ export type VisualEffectIconId =
 export interface VisualEffectAction {
   label: string;
   confirm?: string;
+  /** Structural sheet editing, not ordinary play-mode lifecycle controls. */
+  requiresUnlocked?: boolean;
   intent: Intent;
 }
 
@@ -38,8 +41,15 @@ export interface VisualEffectEntry {
   badge?: { kind: 'clock' } | { kind: 'level'; text: string };
   durationLabel?: string;
   sourceLabel?: string;
+  /** Explicit host-projected state, not inferred disabled/suppressed status. */
+  stateLabel?: string;
   description?: string;
+  changes?: readonly EffectSummaryChange[];
+  pills?: readonly EffectSummaryPill[];
   action?: VisualEffectAction;
+  duplicateAction?: VisualEffectAction;
+  /** Exact inventory instance supplied by the host; never inferred from the display label. */
+  sourceInstanceId?: string;
 }
 
 export interface GroupedActiveEffects {
@@ -115,11 +125,34 @@ export function resolveActiveEffectsToken(view: TableView, selectedIds: readonly
 
 /** Constrói a lista agrupada de efeitos ativos (temporários e passivos) para o token. */
 export function buildActiveEffects(view: TableView, token: Token): GroupedActiveEffects {
+  const character = token.characterId !== null ? view.state.characters[token.characterId] : undefined;
+  if (token.characterId !== null && !character) return { temporary: [], passive: [] };
+  return buildEffects(view, token, character, view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId) || character?.ownerId === view.info.playerId);
+}
+
+/** Character records exist independently of map tokens. Only a unique active
+ * combat token can contribute token-specific timed effects to this sheet. */
+export function buildCharacterActiveEffects(view: TableView, characterId: string): GroupedActiveEffects {
+  const character = view.state.characters[characterId];
+  if (!character) return { temporary: [], passive: [] };
+  const combatantIds = new Set(view.state.combat?.combatants.map(row => row.tokenId) ?? []);
+  const candidates = Object.values(view.state.tokens).filter(token =>
+    token.characterId === characterId && view.state.activeMapId !== null &&
+    token.mapId === view.state.activeMapId && combatantIds.has(token.id));
+  const token = candidates.length === 1 ? candidates[0] : undefined;
+  return buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+}
+
+/** Only standalone GM adjustments can be copied without losing lifecycle metadata. */
+export function isManualAdjustment(adjustment: SessionAdjustment): boolean {
+  return !adjustment.spell && !adjustment.feature && !adjustment.weapon && !adjustment.until && !adjustment.oneAttack;
+}
+
+function buildEffects(view: TableView, token: Token | undefined, character: SessionCharacter | undefined, canControl: boolean): GroupedActiveEffects {
   const { state, info } = view;
   const isGm = info.role === 'gm';
-  const character = token.characterId !== null ? state.characters[token.characterId] : undefined;
-  const canControl = isGm || token.ownerIds.includes(info.playerId) || character?.ownerId === info.playerId;
-  const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
+  const target: CreatureTarget | undefined = character ? { characterId: character.id } : token ? { tokenId: token.id } : undefined;
+  if (!target) return { temporary: [], passive: [] };
 
   const names = new Map<string, string>(combatantOptions(state).map((c) => [c.tokenId, c.name]));
   for (const t of Object.values(state.tokens)) {
@@ -130,11 +163,11 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   const passive: VisualEffectEntry[] = [];
 
   // 1. Concentração (personagem ou monstro)
-  const concentration = character ? character.concentration : token.concentration;
+  const concentration = character ? character.concentration : token?.concentration ?? null;
   if (concentration !== null) {
-    const endIntent: Intent = character
-      ? { kind: 'concentration.end', data: { characterId: character.id } }
-      : { kind: 'concentration.end', data: { tokenId: token.id } };
+    const endIntent: Intent = 'characterId' in target
+      ? { kind: 'concentration.end', data: { characterId: target.characterId } }
+      : { kind: 'concentration.end', data: { tokenId: target.tokenId } };
     temporary.push({
       id: `concentration:${concentration.spellId}`,
       name: concentration.name,
@@ -145,6 +178,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
       durationLabel: 'Concentração',
       sourceLabel: 'Magia',
       description: 'Mantida por Concentração. Sofrendo dano, exige salvaguarda de Constituição.',
+      pills: [{ label: 'Concentração' }, ...(concentration.advantage ? [{ label: 'Vantagem na salvaguarda de concentração' }] : [])],
       ...(canControl
         ? {
             action: {
@@ -157,8 +191,9 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   }
 
   // 2. Condições e Exaustão
-  const conditions = tokenConditions(token, state.characters);
-  for (const { condition, until } of conditions.active) {
+  const conditions = character?.conditions ?? (token ? tokenConditions(token, state.characters) : undefined);
+  if (!conditions) return { temporary, passive };
+  for (const { condition, until, spell, endsOnDamage, with: linkedCondition } of conditions.active) {
     const isTemp = until !== undefined;
     const entry: VisualEffectEntry = {
       id: `condition:${condition}`,
@@ -167,6 +202,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
       icon: condition,
       tint: CONDITION_TINT[condition],
       sourceLabel: 'Condição',
+      pills: [{ label: CONDITION_LABEL[condition] }, ...(spell ? [{ label: 'Origem: magia' }] : []), ...(endsOnDamage ? [{ label: 'Pode terminar ao sofrer dano' }] : []), ...(linkedCondition ? [{ label: 'Vinculada a: ' + CONDITION_LABEL[linkedCondition] }] : [])],
       ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: untilLabel(until, names) } : {}),
       ...(canControl
         ? {
@@ -204,7 +240,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
   }
 
   // 3. Efeitos temporários do combate (Sap, Vex, Slow, Resistance, etc.)
-  const timedEffects = (state.combat?.effects ?? []).filter((e) => e.targetTokenId === token.id);
+  const timedEffects = (state.combat?.effects ?? []).filter((e) => token !== undefined && e.targetTokenId === token.id);
   for (const effect of timedEffects) {
     const sourceName = names.get(effect.sourceTokenId);
     const name =
@@ -220,12 +256,13 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
       badge: { kind: 'clock' },
       durationLabel: untilLabel(effect.until, names),
       ...(sourceName ? { sourceLabel: sourceName } : {}),
+      ...(effect.kind === 'suppressed' ? { stateLabel: 'Ilusão temporariamente suprimida' } : {}),
       description: TIMED_DESCRIPTION[effect.kind],
     });
   }
 
   // 4. Efeitos de magia em tokens de monstros
-  if (token.characterId === null) {
+  if (token?.characterId === null) {
     for (const spellEffect of token.spellEffects) {
       const desc = spellEffect.effects.map(describeEffect).join(' · ');
       temporary.push({
@@ -235,8 +272,10 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
         icon: 'spell',
         tint: '#9ec0ff',
         badge: { kind: 'clock' },
-        durationLabel: 'Efeito de magia',
+        durationLabel: spellEffect.until ? untilLabel(spellEffect.until, names) : spellEffect.oneAttack ? 'Próximo ataque' : 'Efeito de magia',
         sourceLabel: 'Magia',
+        changes: summarizeEffectChanges(spellEffect.effects),
+        pills: adjustmentSummaryPills(spellEffect),
         ...(desc ? { description: desc } : {}),
         ...(canControl
           ? {
@@ -255,8 +294,8 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
     for (const adj of character.adjustments) {
       const isSpell = adj.spell !== undefined;
       const isFeature = adj.feature !== undefined;
-      const isTemp = isSpell || isFeature;
-      const canRemove = isGm || (isTemp && canControl);
+      const isTemp = isSpell || isFeature || adj.until !== undefined || adj.oneAttack === true;
+      const canRemove = isGm || ((isSpell || isFeature) && canControl);
       const desc = adj.effects.map(describeEffect).join(' · ');
       const entry: VisualEffectEntry = {
         id: `adjustment:${adj.id}`,
@@ -264,13 +303,25 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
         category: isTemp ? 'temporary' : 'passive',
         icon: isSpell ? 'spell' : isFeature ? 'feature' : 'adjustment',
         tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
-        ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
-        sourceLabel: isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: adj.until ? untilLabel(adj.until, names) : adj.oneAttack ? 'Próximo ataque' : isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
+        sourceLabel: adj.weapon ? 'Arma' : isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        changes: summarizeEffectChanges(adj.effects),
+        pills: adjustmentSummaryPills(adj),
+        ...(adj.weapon ? { sourceInstanceId: adj.weapon } : {}),
+        ...(isGm && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
+          duplicateAction: {
+            label: 'Duplicar ajuste',
+            requiresUnlocked: true,
+            confirm: `Duplicar o ajuste "${adj.name}"? Os efeitos da cópia também serão aplicados.`,
+            intent: { kind: 'adjustment.add', data: { characterId: character.id, name: ('Cópia de ' + adj.name).slice(0, 100), effects: adj.effects } },
+          },
+        } : {}),
         ...(desc ? { description: desc } : {}),
         ...(canRemove
           ? {
               action: {
                 label: isTemp ? 'Encerrar efeito' : 'Remover ajuste',
+                ...(isManualAdjustment(adj) ? { requiresUnlocked: true } : {}),
                 confirm: isTemp ? `Encerrar o efeito "${adj.name}"?` : `Remover o ajuste "${adj.name}"?`,
                 intent: { kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: adj.id } },
               },
