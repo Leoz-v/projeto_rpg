@@ -50,10 +50,8 @@ export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: Dr
   const { draftId, expectedRevision } = intent.data;
   const current = drafts[draftId];
   if (!current || current.revision !== expectedRevision) throw violation('Rascunho alterado ou removido');
-  const next = { ...drafts };
-  if (intent.kind === 'item_definition.remove') {
-    delete next[draftId];
-  } else {
+  const next = Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== draftId));
+  if (intent.kind !== 'item_definition.remove') {
     if (current.revision >= 1000000) throw violation('Limite de revisões atingido');
     const definition = intent.kind === 'item_definition.patch'
       ? patchItemDefinition(current.definition, intent.data.patch)
