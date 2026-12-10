@@ -1,8 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
-import { createPortal } from 'react-dom';
 import { CONTAINER_RULES, type DerivedSheet, type ContainerView } from 'rules-engine';
-import { TidyContainerSheet } from 'tidy5e-sheet';
+import { ContainerInspector } from './ContainerInspector';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
 
 const ROOT = '';
@@ -11,8 +10,9 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 
 type Coin = typeof COINS[number];
 const locationId = (value: string): string | null => value === ROOT ? null : value;
 
-export function ContainerManager({ character, sheet, state, canEdit }: {
+export function ContainerManager({ character, sheet, state, canEdit, scope }: {
   character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean;
+  scope: { campaignId: string; playerId: string };
 }) {
   const containers = sheet.containers ?? [];
   const stored = character.inventory.containers ?? [];
@@ -84,8 +84,11 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
     void run({ kind: 'container.transfer', data: { characterId: character.id, instanceId: entry.instanceId, sourceId: value.sourceId, destinationId: targetId, quantity: entry.quantity, expectedQuantity: entry.quantity } });
   }
 
-  const viewContainer = (c: ContainerView) => createPortal(
-    <TidyContainerSheet key={c.id} canEdit={false} onClose={() => { setInspectingId(null); }} container={{
+  const viewContainer = (c: ContainerView) => <ContainerInspector key={c.id}
+    scope={scope} inventory={character.inventory} sourceId={c.id} editable={editable} busy={busy} error={error}
+    onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
+    onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}
+    container={{
       id: JSON.stringify([character.id, c.id]), name: c.name,
       description: [c.description, c.unknownItems > 0 ? 'Peso parcial: há itens sem peso conhecido.' : undefined].filter(Boolean).join('\n\n'),
       currency: c.currency, weightlessContents: c.weightlessContents,
@@ -94,7 +97,7 @@ export function ContainerManager({ character, sheet, state, canEdit }: {
         id: child.id, name: child.name + ' (recipiente)', quantity: 1,
         ...(child.carriedUnknown === 0 ? { weight: child.carriedWeight } : {}),
       }))],
-    }} />, document.body);
+    }} />;
 
   if (!containers.length && !openable.length) return null;
   return <details className="stack" style={{ gap: '0.5rem' }}>

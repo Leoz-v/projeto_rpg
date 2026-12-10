@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Inventory } from 'rules-engine';
+import { TidyContainerSheet, TidyItemSheet, TidySettingsScope, type TidyContainerSheetData, type TidyItemSheetData } from 'tidy5e-sheet';
+import { containedTransfer, type ContainerTransfer } from './contained-transfer';
+
+interface Props {
+  scope: { campaignId: string; playerId: string };
+  container: TidyContainerSheetData;
+  inventory: Inventory;
+  sourceId: string;
+  editable: boolean;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onOpenContainer: (id: string) => void;
+  onTransfer: (data: ContainerTransfer) => void;
+}
+
+/** One native sheet at a time. Stored items cannot execute root inventory
+ * activities. Moving them uses the same host transfer operation as the manager.
+ */
+export function ContainerInspector(props: Props) {
+  const { scope, container, inventory, sourceId, editable, busy, error, onClose, onOpenContainer, onTransfer } = props;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ expected: number; text: string } | null>(null);
+  const [destination, setDestination] = useState('');
+  const source = inventory.containers?.find(c => c.shell.instanceId === sourceId);
+  const selected = source?.items.find(item => item.instanceId === selectedId);
+  const display = container.items.find(item => item.id === selectedId);
+  const children = inventory.containers ?? [];
+  const open = (id: string): void => {
+    if (children.some(child => child.parentId === sourceId && child.shell.instanceId === id)) {
+      onOpenContainer(id);
+      return;
+    }
+    const entry = source?.items.find(item => item.instanceId === id);
+    if (!entry) return;
+    setSelectedId(id);
+    setDraft({ expected: entry.quantity, text: '1' });
+    setDestination('');
+  };
+  const back = (): void => { setSelectedId(null); setDraft(null); setDestination(''); };
+  const transfer = selected && draft ? containedTransfer(inventory, sourceId, selected.instanceId, destination === '' ? null : destination, draft.expected, draft.text) : undefined;
+  const item: TidyItemSheetData | undefined = selected && display ? {
+    id: JSON.stringify([container.id, selected.instanceId]), name: display.name,
+    subtype: display.kind === 'weapon' ? 'weapon' : display.kind === 'tool' ? 'tool' : 'equipment',
+    description: 'Item guardado. Retire para o inventário principal antes de usar, equipar ou sintonizar.',
+    quantity: selected.quantity,
+    equipped: false,
+    attunement: 'none',
+    ...(display.weight === undefined ? {} : { weight: display.weight / selected.quantity }),
+  } : undefined;
+  const panel = item && selected && draft ? <section className="stack">
+    <h3>Transferir item guardado</h3>
+    {error && <p className="error" role="alert">{error}</p>}
+    {editable ? <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      if (!busy && transfer) onTransfer(transfer);
+    }}>
+      <label>Destino<select value={destination} onChange={event => { setDestination(event.target.value); }} disabled={busy}>
+        <option value="">Inventário principal</option>
+        {children.filter(child => child.shell.instanceId !== sourceId).map(child => <option key={child.shell.instanceId} value={child.shell.instanceId}>{child.shell.itemId.replaceAll('_', ' ')} · {child.shell.instanceId.slice(0, 8)}</option>)}
+      </select></label>
+      <label>Quantidade<input type="number" min={1} max={selected.quantity} step={1} value={draft.text} disabled={busy} onChange={event => { setDraft({ ...draft, text: event.target.value }); }} /></label>
+      {draft.expected !== selected.quantity && <div className="stack"><p role="alert">Quantidade alterada. Revise a pilha atual antes de transferir.</p>
+        <button type="button" disabled={busy} onClick={() => { setDraft({ expected: selected.quantity, text: '1' }); }}>Revisar quantidade</button></div>}
+      <button type="submit" disabled={busy || !transfer}>Transferir item</button>
+    </form> : <p className="hint">Organização indisponível no momento.</p>}
+    <button type="button" onClick={back}>Voltar ao recipiente</button>
+  </section> : undefined;
+  if (!source) return null;
+  const extra = { instancePanel: panel };
+  return createPortal(<TidySettingsScope scope={scope}>
+    {item ? <TidyItemSheet key={item.id} item={item} canEdit={false} onClose={back} {...extra} />
+      : <TidyContainerSheet key={container.id} container={container} canEdit={false} onOpenItem={open} onClose={onClose} />}
+  </TidySettingsScope>, document.body);
+}
