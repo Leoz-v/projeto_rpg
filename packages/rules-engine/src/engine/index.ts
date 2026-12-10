@@ -190,7 +190,7 @@ export { bastionSpecialSlots } from './bastions';
 
 export { validWizardPreparation, effectiveWizardPreparation } from './wizard-preparation';
 
-export { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, npcInventoryDefenses, npcAccessorySaveEffects, npcInventorySaveEffects } from './npc-items';
+export { npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, npcInventoryDefenses, npcAccessorySaveEffects, npcInventorySaveEffects, npcAccessoryPassiveEffects, npcInventoryPassiveEffects } from './npc-items';
 
 export { npcWeaponSupported, npcWeaponDefinition, npcWeaponAttack, type NpcWeaponAttack, type NpcWeaponDefinition } from './npc-weapons';
 

@@ -1,4 +1,4 @@
-import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
+import { npcScrollReading, scrollOf, creatureD20, rollD20, d20StepNotes, npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices, npcArmorDefense, isConsumed, npcAccessorySaveEffects, npcAccessoryPassiveEffects, npcArmorDefinition, npcArmorActive, npcWeaponAttack, npcWeaponDefinition, npcHealingUse, npcAccessoryDefenses, npcAccessoryActive, usedItemName, chargedItem, MAX_ATTUNED_ITEMS, type Inventory, type InventoryEntry } from 'rules-engine';
 import { homebrewRestoration, toPointer, type IntentData, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 import { makeAttack } from './attacks';
@@ -21,8 +21,9 @@ function inventoryValue(previous: Token['npcInventory'], revision: number, inven
   const shieldId = active(selected?.shieldId ?? null);
   const armorLoadout = selected ? { armorId, shieldId, ...(armorId !== null && selected.armorTrained !== undefined ? { armorTrained: selected.armorTrained } : {}), ...(shieldId !== null && selected.shieldTrained !== undefined ? { shieldTrained: selected.shieldTrained } : {}) } : undefined;
   const saveItemIds = (previous?.saveItemIds ?? []).filter(id => inventory.items.some(entry => entry.instanceId === id));
+  const passiveItemIds = (previous?.passiveItemIds ?? []).filter(id => inventory.items.some(entry => entry.instanceId === id));
   const scrollPermissions = (previous?.scrollPermissions ?? []).filter(row => inventory.items.some(entry => entry.instanceId === row.instanceId));
-  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}), ...(saveItemIds.length ? { saveItemIds } : {}), ...(scrollPermissions.length ? { scrollPermissions } : {}) };
+  return { revision, inventory, ...(defensiveItemIds.length ? { defensiveItemIds } : {}), ...(weaponProficientIds.length ? { weaponProficientIds } : {}), ...(armorLoadout ? { armorLoadout } : {}), ...(saveItemIds.length ? { saveItemIds } : {}), ...(passiveItemIds.length ? { passiveItemIds } : {}), ...(scrollPermissions.length ? { scrollPermissions } : {}) };
 }
 
 /** Inventário da instância, separado das ações e atributos do bloco. */
@@ -216,6 +217,20 @@ export function mutateNpcInventory(ctx: SessionContext, playerId: string, role: 
     const ids = (current?.weaponProficientIds ?? []).filter(id => id !== action.instanceId);
     if (action.proficient) ids.push(action.instanceId);
     return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: inventoryValue(current, data.expectedRevision + 1, inventory, current?.defensiveItemIds ?? [], ids) }];
+  }
+  if (action.kind === 'passive.approve') {
+    ctx.requireGm(role);
+    const entry = inventory.items.find(e => e.instanceId === action.instanceId);
+    const item = entry ? ctx.deps.item(entry.itemId) : undefined;
+    if (!entry) throw violation('Item não encontrado na raiz');
+    if (action.approved && (!item || ctx.deps.itemProblems(entry).length || !npcAccessoryActive(item, entry) ||
+        !npcAccessoryPassiveEffects(item, entry.variantId).length || entry.pact)) throw violation('Acessório passivo não suportado ou inativo');
+    const ids = (current?.passiveItemIds ?? []).filter(id => id !== action.instanceId);
+    if (action.approved) ids.push(action.instanceId);
+    const value = inventoryValue(current, data.expectedRevision + 1, validateTransferredInventory(inventory));
+    if (ids.length) value.passiveItemIds = ids;
+    else delete value.passiveItemIds;
+    return [{ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value }];
   }
   if (action.kind === 'save.approve') {
     ctx.requireGm(role);

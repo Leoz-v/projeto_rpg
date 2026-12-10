@@ -1,4 +1,4 @@
-import { npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item, type NamedEffects } from 'rules-engine';
+import { npcInventoryPassiveEffects, npcInventorySaveEffects, npcArmorDefense, conditionDefenses, creatureAc, creatureDefenses, npcInventoryDefenses, shiftedCreature, shiftedVariant, withEffectDefenses, type Condition, type Item, type NamedEffects } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import type { Token } from '../../shared/protocol';
 
@@ -28,13 +28,15 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
     ? npcInventoryDefenses(token.npcInventory.inventory, token.npcInventory.defensiveItemIds ?? [], item) : [];
   const replacement = token.npcInventory?.armorLoadout && token.characterId === null && token.summon === null && !token.form && !token.shift
     ? npcArmorDefense(creature, token.npcInventory.inventory, token.npcInventory.armorLoadout, item) : undefined;
-  const effects = [...token.spellEffects, ...accessories, ...(replacement?.effects ?? [])];
+  const passive = token.npcInventory && token.characterId === null && token.summon === null && !token.form && !token.shift
+    ? npcInventoryPassiveEffects(token.npcInventory.inventory, token.npcInventory.passiveItemIds ?? [], item) : [];
+  const effects = [...token.spellEffects, ...accessories, ...passive, ...(replacement?.effects ?? [])];
   const saveEffects = tokenEquipmentRollEffects(creature, token, item, 'save').filter(source => source.effects.some(effect => effect.type === 'flat_bonus'));
   return {
     creature,
     ac: creatureAc(replacement?.ac ?? creature.ac, effects),
     defenses: withEffectDefenses(conditionDefenses(conditions, defenses), effects),
-    reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name), ...saveEffects.map(source => 'Bônus de salvaguarda adicional: ' + source.name)],
+    reminders: [...reminders, ...(replacement?.reminders ?? []), ...accessories.map(accessory => 'Acessório defensivo adicional: ' + accessory.name), ...saveEffects.map(source => 'Bônus de salvaguarda adicional: ' + source.name), ...passive.map(source => 'Efeito passivo adicional: ' + source.name)],
   };
 }
 
@@ -42,7 +44,8 @@ export function tokenCombatDefenses(creature: Creature, token: Token, conditions
 export function tokenEquipmentRollEffects(creature: Creature | undefined, token: Token, item: (id: string) => Item | undefined, roll: 'save' | 'initiative' | 'check' | 'weapon' | 'other'): NamedEffects[] {
   const current = token.npcInventory;
   if (!creature || !current || token.characterId !== null || token.summon !== null || token.form || token.shift) return [];
-  const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item) : [];
+  const result = roll === 'save' ? npcInventorySaveEffects(current.inventory, current.saveItemIds ?? [], item)
+    : roll === 'initiative' ? npcInventoryPassiveEffects(current.inventory, current.passiveItemIds ?? [], item) : [];
   const armor = current.armorLoadout ? npcArmorDefense(creature, current.inventory, current.armorLoadout, item) : undefined;
   if (armor?.untrained) {
     if (roll === 'save') result.push({ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'save.str' }, { type: 'disadvantage', target: 'save.dex' }] });

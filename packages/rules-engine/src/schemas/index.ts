@@ -20,3 +20,4 @@ export * from './affliction';
 export * from './travel';
 export * from './crafting';
 export * from './homebrew-magic-equipment';
+export * from './homebrew-passive-effects';

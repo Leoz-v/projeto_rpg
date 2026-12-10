@@ -1,4 +1,5 @@
 import type { Item } from '../schemas/item';
+import { homebrewPassiveEffects } from '../schemas/homebrew-passive-effects';
 import type { Inventory, InventoryEntry } from '../schemas/inventory';
 import type { Effect } from '../schemas/effect';
 import type { ItemUsePart } from '../schemas/item-use';
@@ -70,6 +71,30 @@ export function npcInventorySaveEffects(inventory: Inventory, approvedIds: reado
     const item = lookup(entry.itemId);
     if (!item || !npcAccessoryActive(item, entry)) continue;
     const effects = npcAccessorySaveEffects(item, entry.variantId);
+    if (!effects.length) continue;
+    seen.add(entry.itemId);
+    result.push({ name: usedItemName(item, entry.variantId), effects });
+  }
+  return result;
+}
+
+/** Autorização nova e explícita; não amplia aprovações defensivas ou de salvaguarda antigas. */
+export function npcAccessoryPassiveEffects(item: Item, variantId?: string): Effect[] {
+  if (!item.id.startsWith('homebrew_') || variantId !== undefined) return [];
+  return (homebrewPassiveEffects(item) ?? []).filter(effect =>
+    (effect.type === 'flat_bonus' && effect.target === 'initiative') ||
+    (effect.type === 'immunity' && 'condition' in effect));
+}
+
+export function npcInventoryPassiveEffects(inventory: Inventory, approvedIds: readonly string[], lookup: (id: string) => Item | undefined): NamedEffects[] {
+  const approved = new Set(approvedIds);
+  const seen = new Set<string>();
+  const result: NamedEffects[] = [];
+  for (const entry of inventory.items) {
+    if (!approved.has(entry.instanceId) || seen.has(entry.itemId) || entry.pact || entry.baseItemId !== undefined || entry.spellId !== undefined) continue;
+    const item = lookup(entry.itemId);
+    if (!item || !npcAccessoryActive(item, entry)) continue;
+    const effects = npcAccessoryPassiveEffects(item, entry.variantId);
     if (!effects.length) continue;
     seen.add(entry.itemId);
     result.push({ name: usedItemName(item, entry.variantId), effects });
