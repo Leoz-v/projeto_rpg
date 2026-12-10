@@ -21,6 +21,7 @@ import { RegisteredFactions } from './TidyFactionSheetHost';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
+import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { SidebarSection } from './SidebarSection';
@@ -238,6 +239,7 @@ export function TableScreen({ view }: { view: TableView }) {
             onOpen3dEditor={open3dEditor}
           />
         )}
+        {view.info.role === 'gm' && <HomebrewItemCatalog key={view.state.campaign.id} view={view} />}
         <HostAddresses view={view} />
       </aside>
       {is3dEditorOpen ? (

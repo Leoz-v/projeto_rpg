@@ -80,7 +80,7 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (state: SessionState | undefined = table?.view()?.state): Compendium =>
+const getCompendium = (state: Pick<SessionState, 'publishedItemDefinitions'> | undefined = table?.view()?.state): Compendium =>
   campaignCompendium(compendium ??= loadSrdCompendium(), state?.publishedItemDefinitions);
 let monsterIds: Set<string> | undefined;
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */

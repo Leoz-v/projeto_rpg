@@ -22,17 +22,17 @@ export interface SessionDeps {
   /** Resolve metadados do catálogo 3D (`rawBounds`, `unitsPerTile`, `anchor`) para extrair paredes com escala e orientação reais. */
   resolve3dAssetMetrics?: WallAssetMetricsResolver;
   /** Tira dos passos as seleções que nenhuma escolha usa mais (`pruneSelections` do motor, com o compêndio). */
-  pruneSteps(steps: SessionCharacter['steps'], state?: SessionState): SessionCharacter['steps'];
+  pruneSteps(steps: SessionCharacter['steps'], state?: Pick<SessionState, 'publishedItemDefinitions'>): SessionCharacter['steps'];
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
-  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: SessionState): string[];
+  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'publishedItemDefinitions'>): string[];
   /** Ficha calculada pelo motor; `undefined` sem ficha (atributos não definidos). */
-  characterSheet(character: SessionCharacter, state?: SessionState): DerivedSheet | undefined;
+  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'publishedItemDefinitions'>): DerivedSheet | undefined;
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
   monsterHpMax(monsterId: string): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
   creature(monsterId: string): Creature | undefined;
   /** Item do compêndio (usar um item, nota 0074). */
-  item(itemId: string, state?: SessionState): Item | undefined;
+  item(itemId: string, state?: Pick<SessionState, 'publishedItemDefinitions'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
   spell(spellId: string): Spell | undefined;
 }

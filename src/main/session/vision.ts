@@ -85,7 +85,7 @@ function creatureHasPoisonousAttack(creature: ReturnType<SessionDeps['creature']
 }
 
 export function resolveTokenVisionProfile(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'shift' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
     readonly visionMode?: Token['visionMode'];
     readonly visionStatuses?: Token['visionStatuses'];
@@ -180,7 +180,7 @@ export function resolveTokenVisionProfile(
 
 /** Resolve os atributos de alvo (`TargetVisionActor`) para testes de detecção `vision-5e`. */
 export function resolveTargetVisionActor(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   token: Token,
   profile: VisionProfile,
   deps: Pick<SessionDeps, 'creature'>,
@@ -204,7 +204,7 @@ export function resolveTargetVisionActor(
  * a visão dos tokens dos demais jogadores.
  */
 export function resolvePlayerObserverTokenIds(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   map: Pick<GameMap, 'id' | 'fog'>,
   tokens: readonly Token[],
   playerId: string,

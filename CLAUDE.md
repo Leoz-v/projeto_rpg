@@ -165,7 +165,7 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 
 - **Base:** **SRD 5.2.1** (regras de D&D 2024, licença CC-BY 4.0). O compêndio do SRD vem embutido no app, com a atribuição exigida pela CC-BY 4.0 visível na tela "Sobre" (`components/About.tsx`) e no `NOTICE`.
 - **Licenças (nota 0046):** código sob **MIT** (`LICENSE`); o conteúdo do SRD (`srd/data/`, `srd-source/`) continua sob CC-BY 4.0. Textos para o público dizem "compatível com a 5ª edição / SRD 5.2.1": a licença do SRD não cobre as marcas da Wizards of the Coast.
-- Rascunhos de itens homebrew são privados do mestre, validados pelo schema nativo e persistidos com revisão na campanha (nota 0187). A publicação explícita de armas mundanas e equipamentos simples acrescenta definições imutáveis ao compêndio da campanha (nota 0188); os rascunhos não publicados nunca entram no motor.
+- Rascunhos de itens homebrew são privados do mestre, validados pelo schema nativo e persistidos com revisão na campanha (nota 0187). A publicação explícita de armas mundanas e equipamentos simples acrescenta definições imutáveis ao compêndio da campanha (nota 0188); os rascunhos não publicados nunca entram no motor. O painel de itens homebrew do mestre conecta a ficha Tidy ao salvamento com revisão e à publicação (nota 0189).
 - **Nunca** incluir no app ou no repositório conteúdo de livros oficiais fora do SRD. Conteúdo adicional é homebrew que o usuário cria no app (inclusive de livros que tiver); as automações dele são dados declarativos, sem scripts (nota 0084).
 - **Modelagem específica de D&D 2024:**
   - Antecedentes (*Backgrounds*) concedem os aumentos de atributo (ASI) e um Talento de Origem (*Origin Feat*); Espécies não concedem ASI.
