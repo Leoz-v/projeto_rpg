@@ -314,7 +314,7 @@ export function TidyCharacterSheetHost({
         return <>
           <BuildPanel key={kind} record={character} view={ctx.sheetView as unknown as CharacterSheetView} sheet={ctx.sheet as unknown as DerivedSheet}
             progressionScope={{campaignId:view.state.campaign.id,playerId:view.info.playerId}} settingsMode={kind}
-            onDetail={(title,text) => ctx.setDetail({title,text})} />
+            onDetail={(title, text) => { ctx.setDetail({ title, text }); }} />
           {kind === 'traits' && view.info.role === 'gm' && <Adjustments character={character} isGm canEdit />}
         </>;
       }},
