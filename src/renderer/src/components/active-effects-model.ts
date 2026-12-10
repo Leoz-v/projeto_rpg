@@ -27,6 +27,8 @@ export type VisualEffectIconId =
 export interface VisualEffectAction {
   label: string;
   confirm?: string;
+  /** Structural sheet editing, not ordinary play-mode lifecycle controls. */
+  requiresUnlocked?: boolean;
   intent: Intent;
 }
 
@@ -309,6 +311,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         ...(isGm && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
           duplicateAction: {
             label: 'Duplicar ajuste',
+            requiresUnlocked: true,
             confirm: `Duplicar o ajuste "${adj.name}"? Os efeitos da cópia também serão aplicados.`,
             intent: { kind: 'adjustment.add', data: { characterId: character.id, name: ('Cópia de ' + adj.name).slice(0, 100), effects: adj.effects } },
           },
@@ -318,6 +321,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
           ? {
               action: {
                 label: isTemp ? 'Encerrar efeito' : 'Remover ajuste',
+                ...(isManualAdjustment(adj) ? { requiresUnlocked: true } : {}),
                 confirm: isTemp ? `Encerrar o efeito "${adj.name}"?` : `Remover o ajuste "${adj.name}"?`,
                 intent: { kind: 'adjustment.remove', data: { characterId: character.id, adjustmentId: adj.id } },
               },
