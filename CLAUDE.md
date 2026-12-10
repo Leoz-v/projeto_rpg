@@ -285,3 +285,5 @@ pnpm build
 - Armas homebrew à distância podem usar uma referência fixa de munição SRD com alcance nativo; gasto manual como no SRD (nota 0202, conforme nota 0116).
 
 - Poções homebrew de restauração removem condições fixas ou Exaustão pela parte nativa `restore`, sem efeitos adicionais; configuração na criação e consulta na ficha Tidy (nota 0203).
+
+- Poções homebrew de recuperação de espaços recuperam um espaço gasto de até 3º círculo de quem usa, com a regra nativa de Pearl of Power e consumo de uma unidade (nota 0204).

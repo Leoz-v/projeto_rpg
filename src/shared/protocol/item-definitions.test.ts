@@ -191,3 +191,20 @@ describe('Published bounded restoration potions', () => {
     expect(valid({ ...potion, charges: { max: 2 } })).toBe(false);
   });
 });
+
+describe('Published bounded spell-slot recovery', () => {
+  const potion = { id: 'homebrew_recover_slot', name: 'Recovery', kind: 'magic_item', category: 'potion', rarity: 'rare',
+    activation: 'carried', consumable: true, use: { targets: 'one', parts: [{ kind: 'recover_slot', maxLevel: 3 }] } };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  const withLevel = (maxLevel: number) => ({ ...potion, use: { targets: 'one', parts: [{ kind: 'recover_slot', maxLevel }] } });
+  it('limits recovery to one native part and circles 1–3', () => {
+    for (const level of [1, 2, 3]) expect(valid(withLevel(level))).toBe(true);
+    for (const level of [0, 4, 9, 1.5]) expect(valid(withLevel(level))).toBe(false);
+    expect(valid({ ...potion, consumable: false })).toBe(false);
+    expect(valid({ ...potion, activation: 'equipped' })).toBe(false);
+    expect(valid({ ...potion, use: { ...potion.use, targets: 'many' } })).toBe(false);
+    expect(valid({ ...potion, use: { ...potion.use, parts: [...potion.use.parts, ...potion.use.parts] } })).toBe(false);
+    expect(valid({ ...potion, use: { ...potion.use, charges: 1 } })).toBe(false);
+    expect(valid({ ...potion, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] })).toBe(false);
+  });
+});

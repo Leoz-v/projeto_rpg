@@ -2,7 +2,7 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { homebrewAdvancement, homebrewTimedBuff, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { homebrewAdvancement, homebrewTimedBuff, homebrewSlotRecovery, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
@@ -125,6 +125,9 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (!combatant) throw violation('O efeito temporário exige quem usa no combate');
     buffUntil = untilNextTurn(ctx, timed.duration === 'Até o início do próximo turno' ? 'turn_start' : 'turn_end', combatant.tokenId);
     if (character.adjustments.filter(a => a.spell?.spellId !== item.id).length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
+  }
+  if (item.id.startsWith('homebrew_') && homebrewSlotRecovery(item) !== undefined && (!self || targets.length !== 1)) {
+    throw violation('A recuperação de espaço só afeta quem usa');
   }
   const options = use.parts.flatMap((p) => (p.kind === 'buff' ? p.options : []));
   if (options.length === 0 && data.option !== undefined) throw violation('Este item não tem opções');
