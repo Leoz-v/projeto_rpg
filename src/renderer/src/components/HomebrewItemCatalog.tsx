@@ -67,11 +67,15 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       }}>
         <fieldset className="stack" disabled={blocked || atDraftLimit}>
           <label>Nome do novo item<input value={name} maxLength={200} required onChange={event => { setName(event.target.value); }} /></label>
-          <label>Tipo inicial<select value={kind} onChange={event => { setKind(event.target.value === 'weapon' ? 'weapon' : 'gear'); }}>
+          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' ? value : 'gear'); }}>
             <option value="gear">Equipamento simples</option>
             <option value="weapon">Arma simples corpo a corpo</option>
+            <option value="healing">Poção mágica de cura</option>
+            <option value="protection">Anel mágico de proteção</option>
           </select></label>
           {kind === 'weapon' && <p className="hint">Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.</p>}
+          {kind === 'healing' && <p className="hint">Modelo: cura 2d4+2, um alvo, consome uma unidade.</p>}
+          {kind === 'protection' && <p className="hint">Modelo: +1 CA, exige sintonização.</p>}
           <button type="submit" disabled={!name.trim()}>Criar rascunho</button>
         </fieldset>
       </form>
@@ -102,7 +106,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
         <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined}
           {...(draft ? { definitionCommit: { revision: draft.revision, save } } : {})}
-          instancePanel={draft ? <p className="hint">Edite nome, descrição e detalhes nativos de arma. Outros campos, atividades e efeitos ainda não são aceitos. Salve a definição e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
           onClose={() => { if (!pending.current) setSelectedId(null); }} />
       </TidySettingsScope>, document.body)}
   </>;

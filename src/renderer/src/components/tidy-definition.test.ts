@@ -24,3 +24,31 @@ describe('Tidy homebrew definition adapter', () => {
     expect(definitionSaveIntent(gear, { itemId: id, expectedRevision: 1, patch: { details: { damage: '1d6' } } }).ok).toBe(false);
   });
 });
+
+describe('Tidy executable homebrew projections', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  it('maps a changed healing roll without accepting other activity semantics', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_heal', 'Potion', 'healing') };
+    const activities = toTidyDefinition(record).activities;
+    expect(activities).toMatchObject([{ type: 'heal', configuration: { roll: { part: { formula: '2d4+2', types: ['healing'] } } } }]);
+    const activity = activities?.[0];
+    if (!activity) throw new Error('missing activity');
+    const edited = { ...activity, configuration: { roll: { kind: 'heal' as const, part: { formula: '3d6+5', types: ['temphp'] } } } };
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [edited] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { healing: { dice: '3d6+5', temporary: true } } } },
+    });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [{ ...edited, configuration: { ...edited.configuration, range: { units: 'ft', value: '30' } } }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { activities: [{ ...edited, configuration: { roll: { kind: 'heal', part: { formula: '99999d6', types: ['healing'] } } } }] } }).ok).toBe(false);
+  });
+  it('maps only the native passive AC bonus', () => {
+    const record = { id, revision: 1, definition: newHomebrewDefinition('homebrew_ring', 'Ring', 'protection') };
+    const effect = toTidyDefinition(record).effects?.[0];
+    if (!effect) throw new Error('missing effect');
+    const edited = { ...effect, configuration: { kind: 'base' as const, magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: '3' }] } };
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [edited] } })).toMatchObject({
+      ok: true, intent: { data: { patch: { armorClassBonus: 3 } } },
+    });
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, disabled: true }] } }).ok).toBe(false);
+    expect(definitionSaveIntent(record, { itemId: id, expectedRevision: 1, patch: { effects: [{ ...edited, configuration: { ...edited.configuration, changes: [{ ...edited.configuration.changes[0]!, value: '999' }] } }] } }).ok).toBe(false);
+  });
+});
