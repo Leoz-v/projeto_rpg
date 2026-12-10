@@ -446,7 +446,6 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await expect.poll(async () => Object.values((await stateOf(gm)).itemDefinitionDrafts ?? {})[0]).toMatchObject({ revision: 2, definition: { name: 'Corda revisada' } });
   await expect(edited.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
   await edited.getByRole('button', { name: 'Fechar ficha' }).click();
-  gm.page.once('dialog', dialog => { void dialog.accept(); });
   await catalog.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]?.definition.name).toBe('Corda revisada');
   const result = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda revisada'));

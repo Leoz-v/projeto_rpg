@@ -5,7 +5,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
-import { type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { type ItemDefinitionPatch, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -18,7 +18,7 @@ const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
 const rejection = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.code : undefined);
 
 /** Thorin (guerreiro anão 5, da Ana) com o item, um goblin e, se pedido, o token dele. */
-function table(rolls: number[], item: { itemId: string; variantId?: string; quantity?: number }, options: { token?: boolean; monster?: string; homebrew?: Item } = {}) {
+function table(rolls: number[], item: { itemId: string; variantId?: string; quantity?: number }, options: { token?: boolean; monster?: string; homebrew?: Item; homebrewPatch?: ItemDefinitionPatch } = {}) {
   let i = 0;
   const session = new HostSession({ id: randomUUID(), name: 'Mina' }, GM, {
     rng: { roll: () => rolls[i++ % rolls.length] ?? 1 },
@@ -50,7 +50,10 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition: options.homebrew } }))).toBe(true);
     const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
     if (!draft) throw new Error('missing homebrew draft');
-    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    if (options.homebrewPatch) {
+      expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { draftId: draft.id, expectedRevision: draft.revision, patch: options.homebrewPatch } }))).toBe(true);
+    }
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision + (options.homebrewPatch ? 1 : 0) } }))).toBe(true);
   }
   session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, ...item } });
   const character = (): SessionCharacter => session.state.characters[id] as SessionCharacter;
@@ -250,8 +253,8 @@ describe('Published homebrew item execution', () => {
   it('rolls native healing and consumes precisely one published potion', () => {
     const homebrew = ItemSchema.parse({ id: 'homebrew_healing_test', name: 'Test potion', kind: 'magic_item',
       category: 'potion', rarity: 'common', activation: 'carried', consumable: true,
-      use: { parts: [{ kind: 'heal', dice: '2d4+2' }] } });
-    const t = table([3, 4], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+      use: { parts: [{ kind: 'heal', dice: '1d4' }] } });
+    const t = table([3, 4], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { healing: { dice: '2d4+2', temporary: false } } });
     t.hurt(20);
     expect(applied(t.use())).toBe(true);
     expect(t.character().hp.damage).toBe(11);
@@ -261,8 +264,8 @@ describe('Published homebrew item execution', () => {
   it('activates a published passive AC bonus only when attuned', () => {
     const homebrew = ItemSchema.parse({ id: 'homebrew_protection_test', name: 'Test ring', kind: 'magic_item',
       category: 'ring', rarity: 'uncommon', activation: 'attuned', attunement: {},
-      effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] });
-    const t = table([4], { itemId: homebrew.id }, { homebrew });
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] });
+    const t = table([4], { itemId: homebrew.id }, { homebrew, homebrewPatch: { armorClassBonus: 2 } });
     const baseline = t.session.deps.characterSheet(t.character())?.ac.total;
     expect(baseline).toBeDefined();
     const instanceId = t.character().inventory.items[0]?.instanceId ?? '';
