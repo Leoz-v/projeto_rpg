@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';
 import { projectPassiveEffects, parsePassiveEffects } from './tidy-passive-effects';
-import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, PublishedItemDefinitionSchema, homebrewMagicEquipment, homebrewMagicBaseIds, homebrewScroll, homebrewScrollVariant, HomebrewAmmunitionSchema, HomebrewRestorationSchema, homebrewRestoration, type HomebrewRestoration, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewArmorSchema, homebrewTool, type HomebrewTool, homebrewArmor, type HomebrewArmor, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, HomebrewBuffDurationSchema, homebrewAdvancement, type HomebrewAdvancementEffect, homebrewTimedBuff, type HomebrewTimedBuff, homebrewCombat, type HomebrewCombat, homebrewPassiveEffects, type HomebrewPassiveEffect, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack' | 'passive' | 'buff' | 'composite' | 'advancement' | 'armor-light' | 'armor-medium' | 'armor-heavy' | 'shield' | 'tool' | 'magic-weapon' | 'magic-armor' | 'scroll' | 'ranged-weapon' | 'restoration';
 
 export function magicBaseOptions(kind: HomebrewItemKind): readonly string[] {
   return kind === 'magic-weapon' ? homebrewMagicBaseIds('weapon')
@@ -17,7 +17,12 @@ export function ammunitionOptions(): readonly string[] {
   return HomebrewAmmunitionSchema.options;
 }
 
-export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1): Item {
+export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind, baseItemId?: string, scrollLevel = 1,
+  restoration: HomebrewRestoration = { kind: 'restore', conditions: ['poisoned'] }): Item {
+  if (kind === 'restoration') return PublishedItemDefinitionSchema.parse({
+    id, name: name.trim(), kind: 'magic_item', category: 'potion', rarity: 'rare', activation: 'carried',
+    consumable: true, use: { targets: 'one', parts: [HomebrewRestorationSchema.parse(restoration)] },
+  });
   if (kind === 'ranged-weapon') return PublishedItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'weapon', category: 'simple', attackKind: 'ranged', activation: 'equipped',
     damage: { dice: '1d6', type: 'piercing' }, mastery: 'vex', properties: ['ammunition', 'range'],
@@ -108,6 +113,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const item = record.definition;
   const magic = magicEquipmentDetails(item);
   const scroll = homebrewScroll(item);
+  const restoration = homebrewRestoration(item);
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const armor = homebrewArmor(item);
@@ -135,6 +141,10 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
     } : {}),
     ...(item.kind === 'tool' ? { details: toolDetails(item) } : {}),
     ...(magic ? { details: { baseItemId: magic.baseItemId, magicalBonus: magic.magicalBonus } } : {}),
+    ...(restoration ? { details: {
+      consumableType: 'potion', 'Condições removidas': restoration.conditions.join(', ') || 'Nenhuma',
+      'Remove Exaustão': restoration.exhaustion === true,
+    } } : {}),
     ...(scroll?.scroll ? { rarity: scroll.rarity, details: {
       consumableType: 'scroll', 'Círculo': scroll.scroll.level, 'CD': scroll.scroll.saveDc, 'Bônus de ataque': scroll.scroll.attackBonus,
     } } : {}),
@@ -154,6 +164,9 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
       limitedUses: { max: String(casting.max), recovery: [{ period: 'dawn', type: 'formula', formula: casting.regainDice }] },
     } }] } : {}),
     ...(combat ? { activities: [combatActivity(combat)] } : {}),
+    ...(restoration ? { activities: [{ id: 'restore', name: 'Restauração', type: 'utility',
+      description: [...restoration.conditions, ...(restoration.exhaustion ? ['exhaustion'] : [])].join(', '),
+    }] } : {}),
     ...(buff ? { activities: [buffActivity(buff)] } : {}),
     ...(advancement ? { advancements: projectAdvancement(advancement) } : {}),
     effects: buff ? projectPassiveEffects(buff.effects) : armorBonus === undefined

@@ -505,3 +505,24 @@ describe('Published mundane homebrew tools', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Published restoration homebrew', () => {
+  it('consumes one unit, removes only selected conditions and exhaustion through the Host', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_restore', name: 'Restore', kind: 'magic_item', category: 'potion',
+      rarity: 'rare', activation: 'carried', consumable: true, use: { targets: 'one',
+        parts: [{ kind: 'restore', conditions: ['blinded', 'poisoned'], exhaustion: true }] } });
+    const t = table([4], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+    for (const condition of ['blinded', 'poisoned', 'prone'] as const) {
+      expect(applied(t.session.handle(GM.playerId, { kind: 'condition.add', data: { target: { characterId: t.id }, condition } }))).toBe(true);
+    }
+    expect(applied(t.session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { characterId: t.id }, level: 3 } }))).toBe(true);
+    expect(rejection(t.use({}, BRUNO.playerId))).toBe('not_allowed');
+    expect(rejection(t.use({ targetTokenIds: [t.target] }))).toBe('rule_violation');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().conditions.active).toEqual([{ condition: 'prone' }]);
+    expect(t.character().conditions.exhaustion).toBe(0);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+});

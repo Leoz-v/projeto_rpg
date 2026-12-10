@@ -150,6 +150,15 @@ export const PublishedItemMetadataPatchSchema = z.strictObject({
 }).refine(patch => patch.name !== undefined || patch.description !== undefined, { message: 'Nada para alterar' });
 
 // Somente munição física do SRD, nunca outra definição de campanha.
+export const HomebrewRestoreConditionSchema = z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned']);
+export const HomebrewRestorationSchema = z.strictObject({
+  kind: z.literal('restore'),
+  conditions: z.array(HomebrewRestoreConditionSchema).max(4),
+  exhaustion: z.literal(true).optional(),
+}).refine(part => new Set(part.conditions).size === part.conditions.length &&
+  (part.conditions.length > 0 || part.exhaustion === true), { message: 'Escolha condições distintas ou Exaustão' });
+export type HomebrewRestoration = z.infer<typeof HomebrewRestorationSchema>;
+
 export const HomebrewAmmunitionSchema = z.enum(['arrows', 'bolts', 'sling_bullets', 'needles', 'firearm_bullets']);
 
 export const ItemDefinitionPatchSchema = z.strictObject({
@@ -227,6 +236,20 @@ export function homebrewAdvancement(item: Item): HomebrewAdvancementEffect[] | u
   const part = use.parts[0];
   if (part?.kind !== 'permanent') return undefined;
   const parsed = HomebrewAdvancementSchema.safeParse(part.effects);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Restauração imediata de um alvo, sem efeitos adicionais, conforme os usos SRD. */
+export function homebrewRestoration(item: Item): HomebrewRestoration | undefined {
+  if (item.kind !== 'magic_item' || item.category !== 'potion' || !item.consumable ||
+      item.activation !== 'carried' || item.effects.length !== 0 || item.attunement !== undefined ||
+      item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.perPurchase !== undefined ||
+      item.rarity === undefined) return undefined;
+  const use = item.use;
+  if (!use || use.targets !== 'one' || use.duration !== undefined || use.area !== undefined ||
+      use.charges !== undefined || use.maxCharges !== undefined || use.parts.length !== 1) return undefined;
+  const parsed = HomebrewRestorationSchema.safeParse(use.parts[0]);
   return parsed.success ? parsed.data : undefined;
 }
 
@@ -393,8 +416,8 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
       item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
       item.perPurchase !== undefined) return false;
   if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, usos ofensivos e avanços fixos validados' });
+  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
+}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),

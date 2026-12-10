@@ -283,3 +283,5 @@ pnpm build
 - Pergaminhos homebrew têm um único círculo fixo com estatísticas da tabela SRD e magia escolhida no inventário; a leitura, permissão e consumo usam o motor nativo (nota 0201). Talentos por progressão continuam fora dos manuais de ajustes.
 
 - Armas homebrew à distância podem usar uma referência fixa de munição SRD com alcance nativo; gasto manual como no SRD (nota 0202, conforme nota 0116).
+
+- Poções homebrew de restauração removem condições fixas ou Exaustão pela parte nativa `restore`, sem efeitos adicionais; configuração na criação e consulta na ficha Tidy (nota 0203).
