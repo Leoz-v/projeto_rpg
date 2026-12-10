@@ -138,6 +138,23 @@ test('native item casting activity preserves Host eligibility checks and spends 
   expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
 });
 
+test('native scroll activity consumes its instance without spending a spell slot', async ({ table: { gm, player } }) => {
+  const id = await createCharacter(player, 'elf-wizard-7', 'Lia');
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'spell_scroll', variantId: 'level_3', spellId: 'fireball' } });
+  const slotsBefore = (await stateOf(gm)).characters[id]?.spellSlotsSpent;
+  const instance = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'spell_scroll')?.instanceId;
+  expect(instance).toBeDefined();
+  const inventory = await openInventory(player, 'Lia');
+  const activities = await openItemActivities(player, inventory, 'Spell Scroll (Level 3): Fireball', 'Spell Scroll (Level 3)');
+  const row = activities.locator('[data-activity-id="scroll"]');
+  await row.getByRole('button', { name: 'Usar Fireball', exact: true }).click();
+  player.page.once('dialog', dialog => { void dialog.accept(); });
+  await row.locator('[data-tidy-sheet-part="activity-use"]').getByRole('button', { name: 'Ler pergaminho', exact: true }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(entry => entry.instanceId === instance)).toBe(false);
+  await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', using: { item: 'Spell Scroll' } });
+  expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
+});
+
 test('the player drinks a potion from the sheet: the Host rolls, heals and takes it from the inventory', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });
