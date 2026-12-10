@@ -1,11 +1,16 @@
-import type { Item } from 'rules-engine/schemas';
+import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
 import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
 import { z } from 'zod';
-import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, HomebrewHealingDiceSchema, HomebrewArmorBonusSchema, HomebrewCastSpellSchema, HomebrewChargeRecoverySchema, HomebrewCastingSchema, HomebrewCombatSchema, homebrewCombat, type HomebrewCombat, homebrewHealing, homebrewArmorBonus, homebrewChargedCasting, type HomebrewCasting, type Intent, type ItemDefinitionDraft } from '../../../shared/protocol';
 
-export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting';
+export type HomebrewItemKind = 'gear' | 'weapon' | 'healing' | 'protection' | 'casting' | 'damage' | 'save' | 'attack';
 
 export function newHomebrewDefinition(id: string, name: string, kind: HomebrewItemKind): Item {
+  if (kind === 'damage' || kind === 'save' || kind === 'attack') {
+    const damage = [{ dice: '2d6', type: 'acid' }];
+    const part = kind === 'damage' ? { kind, damage } : kind === 'save' ? { kind, damage, ability: 'dex', dc: 13, onSuccess: 'half' } : { kind, damage, range: 'ranged', bonus: 5 };
+    return DraftItemDefinitionSchema.parse({ id, name: name.trim(), kind: 'gear', activation: 'carried', consumable: true, use: { targets: 'one', parts: [part] } });
+  }
   if (kind === 'casting') return DraftItemDefinitionSchema.parse({
     id, name: name.trim(), kind: 'magic_item', category: 'wand', rarity: 'uncommon', activation: 'attuned',
     attunement: {}, charges: { max: 5, regainDice: '1d4+1' }, casting: { spells: [{ spellId: 'magic_missile', charges: 1 }] },
@@ -30,6 +35,7 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
   const healing = homebrewHealing(item);
   const armorBonus = homebrewArmorBonus(item);
   const casting = homebrewChargedCasting(item);
+  const combat = homebrewCombat(item);
   return {
     id: record.id, name: item.name,
     subtype: item.kind === 'weapon' ? 'weapon' : item.kind === 'tool' ? 'tool'
@@ -56,12 +62,50 @@ export function toTidyDefinition(record: ItemDefinitionDraft): TidyItemSheetData
       consumption: [{ type: 'itemUses', value: String(casting.cost) }],
       limitedUses: { max: String(casting.max), recovery: [{ period: 'dawn', type: 'formula', formula: casting.regainDice }] },
     } }] } : {}),
+    ...(combat ? { activities: [combatActivity(combat)] } : {}),
     effects: armorBonus === undefined
       ? item.effects.map((effect, i) => ({ id: String(i), name: effect.type, summary: JSON.stringify(effect) }))
       : [{ id: 'ac', name: 'Bônus de CA', configuration: {
         kind: 'base', magical: true, changes: [{ id: 'ac:0', key: 'ac', type: 'flat_bonus', value: String(armorBonus) }],
       } }],
   };
+}
+
+const combatLabels = { damage: 'Dano', save: 'Salvaguarda', attack: 'Ataque' } as const;
+function combatActivity(combat: HomebrewCombat): NonNullable<TidyItemSheetData['activities']>[number] {
+  const parts = combat.damage.map(damage => ({ formula: damage.dice, types: [damage.type] }));
+  const roll = combat.kind === 'damage' ? { kind: 'damage' as const, parts }
+    : combat.kind === 'save' ? { kind: 'save' as const, parts, abilities: [combat.ability],
+      dc: { calculation: 'custom', formula: String(combat.dc) }, onSave: combat.onSuccess }
+      : { kind: 'attack' as const, parts, attackType: combat.range, bonus: String(combat.bonus), flat: true };
+  return { id: combat.kind, name: combatLabels[combat.kind], type: combat.kind, configuration: { roll } };
+}
+
+const CombatRollPart = z.strictObject({ formula: HomebrewHealingDiceSchema, types: z.tuple([DamageTypeSchema]) });
+const CombatRoll = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('damage'), parts: z.tuple([CombatRollPart]) }),
+  z.strictObject({ kind: z.literal('save'), parts: z.tuple([CombatRollPart]), abilities: z.tuple([AbilitySchema]),
+    dc: z.strictObject({ calculation: z.literal('custom'), formula: z.string().regex(/^(?:[1-9]|[1-3][0-9]|40)$/) }),
+    onSave: z.enum(['none', 'half']) }),
+  z.strictObject({ kind: z.literal('attack'), parts: z.tuple([CombatRollPart]), attackType: z.enum(['melee', 'ranged']),
+    bonus: z.string().regex(/^(?:-[1-5]|[0-9]|1[0-9]|20)$/), flat: z.literal(true) }),
+]);
+const CombatActivity = z.strictObject({
+  id: z.enum(['damage', 'save', 'attack']), name: z.string(), type: z.enum(['damage', 'save', 'attack']),
+  configuration: z.strictObject({ roll: CombatRoll }),
+});
+function parseCombatActivity(activities: unknown, current: HomebrewCombat): HomebrewCombat | undefined {
+  const parsed = z.tuple([CombatActivity]).safeParse(activities);
+  if (!parsed.success) return undefined;
+  const activity = parsed.data[0], roll = activity.configuration.roll;
+  if (activity.id !== current.kind || activity.type !== current.kind || roll.kind !== current.kind ||
+      activity.name !== combatLabels[current.kind]) return undefined;
+  const damage = roll.parts.map(part => ({ dice: part.formula, type: part.types[0] }));
+  const candidate = roll.kind === 'damage' ? { kind: roll.kind, damage }
+    : roll.kind === 'save' ? { kind: roll.kind, damage, ability: roll.abilities[0], dc: Number(roll.dc.formula), onSuccess: roll.onSave, onFailConditions: [] }
+      : { kind: roll.kind, damage, range: roll.attackType, bonus: Number(roll.bonus), onHitConditions: [] };
+  const native = HomebrewCombatSchema.safeParse(candidate);
+  return native.success ? native.data : undefined;
 }
 
 // Aceita somente as projeções canônicas. Campos extras não são descartados.
@@ -96,8 +140,13 @@ export function definitionSaveIntent(record: ItemDefinitionDraft, request: TidyI
     return { ok: false, message: 'Rascunho alterado. Abra a versão atual.' };
   }
   const { activities, effects, ...fields } = request.patch;
-  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting } = {};
-  if (activities !== undefined && homebrewChargedCasting(record.definition) !== undefined) {
+  let automation: { healing?: { dice: string; temporary: boolean }; armorClassBonus?: number; chargedCasting?: HomebrewCasting; combat?: HomebrewCombat } = {};
+  const combat = homebrewCombat(record.definition);
+  if (activities !== undefined && combat !== undefined) {
+    const parsed = parseCombatActivity(activities, combat);
+    if (!parsed) return { ok: false, message: 'Edite somente a fórmula, tipo de dano, atributo/CD/sucesso da salvaguarda ou tipo/bônus fixo de ataque, conforme a atividade.' };
+    automation = { combat: parsed };
+  } else if (activities !== undefined && homebrewChargedCasting(record.definition) !== undefined) {
     const parsed = z.tuple([CastingActivity]).safeParse(activities);
     if (!parsed.success) return { ok: false, message: 'Edite somente o ID de magia permitido, custo, máximo e recuperação ao amanhecer.' };
     const config = parsed.data[0].configuration;

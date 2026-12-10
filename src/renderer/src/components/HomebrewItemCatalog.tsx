@@ -67,17 +67,21 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       }}>
         <fieldset className="stack" disabled={blocked || atDraftLimit}>
           <label>Nome do novo item<input value={name} maxLength={200} required onChange={event => { setName(event.target.value); }} /></label>
-          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' ? value : 'gear'); }}>
+          <label>Tipo inicial<select value={kind} onChange={event => { const value = event.target.value; setKind(value === 'weapon' || value === 'healing' || value === 'protection' || value === 'casting' || value === 'damage' || value === 'save' || value === 'attack' ? value : 'gear'); }}>
             <option value="gear">Equipamento simples</option>
             <option value="weapon">Arma simples corpo a corpo</option>
             <option value="healing">Poção mágica de cura</option>
             <option value="protection">Anel mágico de proteção</option>
             <option value="casting">Varinha de conjuração com cargas</option>
+            <option value="damage">Consumível de dano direto</option>
+            <option value="save">Consumível com salvaguarda</option>
+            <option value="attack">Consumível com ataque</option>
           </select></label>
           {kind === 'weapon' && <p className="hint">Modelo inicial: 1d6 contundente, maestria Sap, sem propriedades especiais.</p>}
           {kind === 'healing' && <p className="hint">Modelo: cura 2d4+2, um alvo, consome uma unidade.</p>}
           {kind === 'protection' && <p className="hint">Modelo: +1 CA, exige sintonização.</p>}
           {kind === 'casting' && <p className="hint">Modelo: magic_missile, 5 cargas, custo 1, recuperação 1d4+1 ao amanhecer, exige sintonização.</p>}
+          {(kind === 'damage' || kind === 'save' || kind === 'attack') && <p className="hint">Modelo: 2d6 ácido, um alvo no mapa, uma unidade consumida. Dano sujeito à aprovação do mestre.</p>}
           <button type="submit" disabled={!name.trim()}>Criar rascunho</button>
         </fieldset>
       </form>
@@ -108,7 +112,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
         <TidyItemSheet key={record.id} item={toTidyDefinition(record)} canEdit={draft !== undefined}
           {...(draft ? { definitionCommit: { revision: draft.revision, save } } : {})}
-          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
+          instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite somente o dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">Definição publicada; somente leitura.</p>}
           onClose={() => { if (!pending.current) setSelectedId(null); }} />
       </TidySettingsScope>, document.body)}
   </>;

@@ -275,3 +275,43 @@ describe('Published homebrew item execution', () => {
     expect(t.session.deps.characterSheet(t.character())?.ac.total).toBe(baseline);
   });
 });
+
+describe('Published offensive homebrew consumables', () => {
+  it('proposes damage without directly changing HP and consumes one unit', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_direct_damage', name: 'Test acid', kind: 'gear', activation: 'carried',
+      consumable: true, use: { parts: [{ kind: 'damage', damage: [{ dice: '1d6', type: 'acid' }] }] } });
+    const t = table([3], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { combat: { kind: 'damage', damage: [{ dice: '2d6', type: 'acid' }] } } });
+    const hp = structuredClone(t.session.state.tokens[t.target]?.hp);
+    expect(rejection(t.use({ self: true, targetTokenIds: [t.target] }))).toBe('rule_violation');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(applied(t.use({ self: false, targetTokenIds: [t.target] }))).toBe(true);
+    expect(Object.values(t.session.state.proposals).map(p => p.amount)).toEqual([6]);
+    expect(t.session.state.tokens[t.target]?.hp).toEqual(hp);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+  it('uses the saved DC and applies a failed save through the native proposal path', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_save_damage', name: 'Test flask', kind: 'gear', activation: 'carried',
+      consumable: true, use: { parts: [{ kind: 'save', ability: 'dex', dc: 13, damage: [{ dice: '1d6', type: 'acid' }] }] } });
+    const t = table([1], { itemId: homebrew.id }, { homebrew, homebrewPatch: { combat: {
+      kind: 'save', ability: 'dex', dc: 15, onSuccess: 'half', onFailConditions: [], damage: [{ dice: '2d6', type: 'acid' }],
+    } } });
+    expect(applied(t.use({ self: false, targetTokenIds: [t.target] }))).toBe(true);
+    expect(t.session.state.chat.findLast(e => e.kind === 'save_roll')).toMatchObject({ dc: 15, onSuccess: 'half' });
+    expect(Object.values(t.session.state.proposals).map(p => p.amount)).toEqual([2]);
+    expect(t.character().inventory.items).toEqual([]);
+    expect(t.valid()).toBe(true);
+  });
+  it('uses a native attack roll and does not consume on authorization failure', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_attack_damage', name: 'Test dart', kind: 'gear', activation: 'carried',
+      consumable: true, use: { parts: [{ kind: 'attack', range: 'ranged', bonus: 5, damage: [{ dice: '1d6', type: 'piercing' }] }] } });
+    const t = table([19, 3], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+    expect(rejection(t.use({ self: false, targetTokenIds: [t.target] }, BRUNO.playerId))).toBe('not_allowed');
+    expect(t.character().inventory.items[0]?.quantity).toBe(2);
+    expect(applied(t.use({ self: false, targetTokenIds: [t.target] }))).toBe(true);
+    expect(t.session.state.chat.findLast(e => e.kind === 'attack_roll')).toMatchObject({ label: 'Test dart', range: 'ranged', hit: true });
+    expect(Object.values(t.session.state.proposals)).toHaveLength(1);
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+});
