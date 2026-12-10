@@ -32,6 +32,14 @@ describe('NPC melee weapon derivation', () => {
 
 
 describe('NPC ranged weapon derivation', () => {
+  it('derives a native homebrew ranged weapon exactly as an SRD weapon', () => {
+    const bow = item('shortbow');
+    if (bow.kind !== 'weapon') throw new Error('missing bow');
+    const custom = { ...bow, id: 'homebrew_bow', name: 'Custom bow', damage: { ...bow.damage, dice: '1d8' } };
+    expect(npcWeaponAttack(creature, entry(custom.id), custom, true, false)).toMatchObject({
+      attackKind: 'ranged', toHit: 5, range: 80, longRange: 320, damage: [{ dice: '1d8+3', type: 'piercing' }],
+    });
+  });
   it('uses Dexterity for bows, Strength for thrown melee weapons, and Finesse for daggers', () => {
     expect(npcWeaponAttack(creature, entry('shortbow'), item('shortbow'), true, false)).toMatchObject({
       attackKind: 'ranged', toHit: 5, range: 80, longRange: 320, damage: [{ dice: '1d6+3', type: 'piercing' }],

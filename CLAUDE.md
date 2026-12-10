@@ -281,3 +281,5 @@ pnpm build
 - Armas, armaduras e escudos mágicos homebrew de bônus fixo usam um único item base SRD e a resolução nativa de equipamento (nota 0200); o catálogo do mestre escolhe a base SRD na criação e a ficha Tidy edita apenas o bônus mágico com revisão nativa.
 
 - Pergaminhos homebrew têm um único círculo fixo com estatísticas da tabela SRD e magia escolhida no inventário; a leitura, permissão e consumo usam o motor nativo (nota 0201). Talentos por progressão continuam fora dos manuais de ajustes.
+
+- Armas homebrew à distância podem usar uma referência fixa de munição SRD com alcance nativo; gasto manual como no SRD (nota 0202, conforme nota 0116).

@@ -150,3 +150,21 @@ describe('Published fixed spell scroll boundary', () => {
     expect(valid({ ...definition, use: { parts: [{ kind: 'heal', dice: '1d4' }] } })).toBe(false);
   });
 });
+
+describe('Published ranged weapons with SRD ammunition', () => {
+  const bow = { id: 'homebrew_bow', name: 'Bow', kind: 'weapon', category: 'simple', attackKind: 'ranged',
+    activation: 'equipped', damage: { dice: '1d6', type: 'piercing' }, mastery: 'vex',
+    properties: ['ammunition', 'range'], range: { normal: 80, long: 320 }, ammunition: 'arrows' };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  it('accepts only the fixed SRD ammunition references for ranged weapons', () => {
+    for (const ammunition of ['arrows', 'bolts', 'sling_bullets', 'needles', 'firearm_bullets']) expect(valid({ ...bow, ammunition })).toBe(true);
+    expect(valid({ ...bow, ammunition: 'homebrew_arrows' })).toBe(false);
+    expect(valid({ ...bow, ammunition: 'rope' })).toBe(false);
+    expect(valid({ ...bow, attackKind: 'melee' })).toBe(false);
+    expect(valid({ ...bow, properties: ['range'] })).toBe(false);
+    expect(valid({ ...bow, properties: ['ammunition'], range: undefined })).toBe(false);
+    expect(valid({ ...bow, range: { normal: 100, long: 99 } })).toBe(false);
+    expect(valid({ ...bow, range: { normal: 100, long: 10001 } })).toBe(false);
+    expect(valid({ ...bow, activation: 'carried' })).toBe(false);
+  });
+});

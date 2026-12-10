@@ -29,6 +29,7 @@ export function toTidyItemSheetData(
     detail.rangeNormal = base.range?.normal;
     detail.rangeLong = base.range?.long;
     detail.mastery = base.mastery;
+    if (base.ammunition !== undefined) detail.ammunition = base.ammunition;
     detail.proficient = attack?.proficient;
   }
   if (base?.kind === 'tool') Object.assign(detail, toolDetails(base));
