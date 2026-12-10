@@ -360,7 +360,7 @@ export function TidyNpcSheetHost({
   onClose: () => void;
 }) {
   const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
-  const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null);
+  const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
   const isGm = view.info.role === 'gm';
   const formEnabled = control && token.characterId === null && token.monsterId !== null;
   const shiftBlock = useTokenShiftBlock(token, formEnabled);

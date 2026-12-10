@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { saveOf } from './attacks';
+import { npcRollPreviews } from './npc-rolls';
 import { tokenEquipmentRollEffects } from './token-block';
 import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
@@ -3082,7 +3083,18 @@ describe('HostSession: contextual NPC d20', () => {
     expect(rejection(roll(BRUNO.playerId, { kind: 'ability', ability: 'str' }))).toBe('not_allowed');
     expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe(true);
     expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 1 } }))).toBe(true);
+    const before = session.state;
+    const token = before.tokens[tokenId]!;
+    const previews = npcRollPreviews(session, token);
+    expect(previews).toHaveLength(31);
+    expect(session.state).toBe(before);
+    const preview = previews.find(row => row.target.kind === 'skill' && row.target.skill === 'stealth');
+    expect(preview).toMatchObject({
+      mode: 'disadvantage', modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,
+    });
+    expect(preview?.parts.some(part => part.value === -2)).toBe(true);
     expect(applied(roll(ANA.playerId, { kind: 'skill', skill: 'stealth' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ modifier: preview?.modifier, mode: preview?.mode, parts: preview?.parts });
     expect(session.state.chat.at(-1)).toMatchObject({
       kind: 'npc_d20_roll', tokenId, mode: 'disadvantage',
       modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,

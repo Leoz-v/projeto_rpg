@@ -14,6 +14,8 @@ import { characterSheet, creationOptions } from './character-sheet';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
+import { SessionContext } from './session/context';
+import { npcRollPreviews } from './session/npc-rolls';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
 
@@ -231,7 +233,28 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     const view = table.view();
     const token = view?.state.tokens[id];
     if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
-    return npcDefenseView(getCompendium(), token);
+    const compendium = getCompendium();
+    const defenses = npcDefenseView(compendium, token);
+    if (!defenses?.resolved) return defenses;
+    // Derive from the already-filtered local snapshot; no hidden state, RNG,
+    // mutation or chat entry is available to this preview context.
+    const unavailable = (): never => { throw new Error('Operação indisponível em prévia'); };
+    const ctx = new SessionContext({
+      rng: { roll: unavailable }, now: unavailable, newId: unavailable,
+      monsterExists: id => !!creatureOf(id), assetExists: () => false,
+      pruneSteps: unavailable, itemProblems: unavailable,
+      characterSheet: character => characterSheet(character, compendium).sheet ?? undefined,
+      monsterHpMax: id => creatureOf(id)?.hp.average,
+      creature: creatureOf, item: id => compendium.items.find(item => item.id === id),
+      spell: id => compendium.spells.find(spell => spell.id === id),
+    });
+    ctx.current = view.state;
+    try {
+      return { ...defenses, rollPreviews: npcRollPreviews(ctx, token) };
+    } catch (error) {
+      console.warn('Prévia de rolagens do NPC indisponível', error);
+      return defenses;
+    }
   });
   handle(IpcChannel.traps, () => getCompendium().traps);
   handle(IpcChannel.hazards, () => getCompendium().hazards);

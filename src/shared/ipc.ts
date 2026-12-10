@@ -2,7 +2,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token } from './protocol';
+import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
@@ -126,7 +126,21 @@ export interface NpcResolvedBlock {
   formLabel?: string;
 }
 
+export interface NpcRollPreview {
+  target: NpcRollTarget;
+  modifier: number;
+  mode: 'normal' | 'advantage' | 'disadvantage';
+  parts: { label: string; value: number }[];
+  advantage: string[];
+  disadvantage: string[];
+  bonusDice: { dice: string; subtract: boolean; source: string }[];
+  reminders: string[];
+  rules: { rule: string; source: string }[];
+}
+
 export interface NpcDefenseView {
+  /** Visible-snapshot predictions, never authoritative rolls. */
+  rollPreviews?: NpcRollPreview[];
   /** Matched block and executable actions for the authorized visible token. */
   resolved?: NpcResolvedBlock;
   baseAc: number;
