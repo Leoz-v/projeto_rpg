@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
+import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
 import { CONTAINER_RULES, type Inventory, type InventoryEntry } from 'rules-engine';
 import type { ItemSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_ITEM_QUANTITY, type IntentData, type Token } from '../../../shared/protocol';
@@ -59,7 +62,27 @@ function CatalogPicker({ run, busy }: { run: Run; busy: boolean }) {
   </form>;
 }
 
-function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, scrollPermission, targets, busy, run }: { entry: InventoryEntry; name: string; editable: boolean; canUse: boolean; isGm: boolean; approved: boolean; saveApproved: boolean; proficient: boolean; loadout: NonNullable<Token['npcInventory']>['armorLoadout']; scrollPermission: NonNullable<NonNullable<Token['npcInventory']>['scrollPermissions']>[number] | undefined; targets: Token[]; busy: boolean; run: Run }) {
+interface ItemRowProps {
+  entry: InventoryEntry;
+  name: string;
+  editable: boolean;
+  canUse: boolean;
+  isGm: boolean;
+  approved: boolean;
+  saveApproved: boolean;
+  proficient: boolean;
+  loadout: NonNullable<Token['npcInventory']>['armorLoadout'];
+  scrollPermission: NonNullable<NonNullable<Token['npcInventory']>['scrollPermissions']>[number] | undefined;
+  targets: Token[];
+  busy: boolean;
+  run: Run;
+  onInspect?: (() => void) | undefined;
+  /** Undefined retains the inline inventory controls; instance or a specific activity embeds only that part. */
+  mode?: string | undefined;
+  suppliedCatalog?: ItemSummary | null | undefined;
+}
+
+function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, proficient, loadout, scrollPermission, targets, busy, run, onInspect, mode, suppliedCatalog }: ItemRowProps) {
   const [quantity, setQuantity] = useState(String(entry.quantity));
   const [equipped, setEquipped] = useState(entry.equipped);
   const [attuned, setAttuned] = useState(entry.attuned);
@@ -68,7 +91,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
   const [catalog, setCatalog] = useState<ItemSummary | null | undefined>(undefined);
   const [lookupError, setLookupError] = useState<string | null>(null);
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || suppliedCatalog !== undefined) return;
     let alive = true;
     void window.vtt.searchItems('id:' + entry.itemId).then(result => {
       if (!alive) return;
@@ -76,32 +99,27 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
       setLookupError(result.ok ? null : result.error.message);
     }, (cause: unknown) => { if (alive) setLookupError(String(cause)); });
     return () => { alive = false; };
-  }, [expanded, entry.itemId]);
-  const baseItemId = entry.baseItemId ?? (catalog?.bases.length === 1 ? catalog.bases[0]?.id : undefined);
-  const capability = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.baseItemId === baseItemId);
-  const scrollSpell = catalog?.variants.find(v => v.id === entry.variantId)?.spells?.find(s => s.id === entry.spellId);
+  }, [expanded, entry.itemId, suppliedCatalog]);
+  const definition = suppliedCatalog === undefined ? catalog : suppliedCatalog;
+  const { capability, scrollSpell, chargeInfo } = npcItemCapabilities(entry, definition);
+  const show = (id: string): boolean => mode === undefined || mode === id;
+  const fixedSpell = mode?.startsWith('spell:') ? mode.slice(6) : undefined;
   const [scrollAbility, setScrollAbility] = useState<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>(scrollPermission?.ability ?? 'int');
   const [scrollMax, setScrollMax] = useState(String(scrollPermission?.maxLevel ?? 0));
-  const chargeInfo = catalog?.npcCapabilities?.find(c => c.variantId === entry.variantId && c.charges)?.charges;
   const available = chargeInfo ? Math.max(0, chargeInfo.max - (entry.chargesSpent ?? 0)) : 0;
   const [chargeAmount, setChargeAmount] = useState('1');
-  const [spellId, setSpellId] = useState('');
+  const [pickedSpell, setSpellId] = useState('');
+  const spellId = fixedSpell ?? pickedSpell;
   const [castCost, setCastCost] = useState('');
   const selectedSpell = capability?.casting?.spells.find(s => s.spellId === spellId);
   const [targetId, setTargetId] = useState('');
   const [twoHanded, setTwoHanded] = useState(false);
-  const [mode, setMode] = useState('normal');
+  const [rollMode, setRollMode] = useState('normal');
   const [attackMode, setAttackMode] = useState<'melee' | 'ranged'>('melee');
   const weaponMode = capability?.weapon?.reach === undefined ? 'ranged' : capability.weapon.range ? attackMode : 'melee';
-  return <li className="stack">
-    <strong>{name} × {entry.quantity}</strong>
-    <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
-    {saveApproved && <span className="hint">Bônus de salvaguarda autorizado (quando ativo).</span>}
-    {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
-    {(canUse || (isGm && editable)) && <details onToggle={event => { setExpanded(event.currentTarget.open); }}>
-      <summary>Ações do item</summary>
-      {lookupError ? <p role="alert">{lookupError}</p> : catalog === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
-      {scrollSpell && <div className="stack">
+  const actionControls = <>
+      {lookupError ? <p role="alert">{lookupError}</p> : definition === undefined ? <p className="hint">Consultando compêndio…</p> : !capability && !chargeInfo && !scrollSpell && !approved && !saveApproved ? <p className="hint">Sem ação de item suportada.</p> : null}
+      {show('scroll') && scrollSpell && <div className="stack">
         <p>Pergaminho: {scrollSpell.name} · {scrollPermission ? `Elegibilidade confirmada pelo mestre; círculo máximo ${scrollPermission.maxLevel}` : 'Elegibilidade ainda não confirmada'}.</p>
         {isGm && editable && <form className="stack" onSubmit={event => {
           event.preventDefault();
@@ -114,7 +132,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         </form>}
         {scrollPermission && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Ler e consumir um pergaminho? Um teste pode ser necessário e a falha também consome.')) void run({ kind: 'scroll.read', instanceId: entry.instanceId }); }}>Ler pergaminho</button>}
       </div>}
-      {chargeInfo && <div className="stack">
+      {show('instance') && chargeInfo && <div className="stack">
         <p>Cargas: {available}/{chargeInfo.max}{chargeInfo.regain ? ' · Amanhecer: ' + chargeInfo.regain : ' · Sem recuperação automática'}.</p>
         {isGm && (editable || canUse) && entry.quantity === 1 && <div className="row">
           <label>Quantidade de cargas<input type="number" min={1} max={chargeInfo.max} value={chargeAmount} onChange={event => { setChargeAmount(event.target.value); }} /></label>
@@ -122,17 +140,17 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
           <button type="button" disabled={busy || !integer(chargeAmount, 1, chargeInfo.max - available)} onClick={() => void run({ kind: 'item.charges', instanceId: entry.instanceId, change: 'restore', amount: Number(chargeAmount) })}>Recuperar</button>
         </div>}
       </div>}
-      {capability?.casting && canUse && <form className="stack" onSubmit={event => {
+      {(mode === undefined || fixedSpell !== undefined) && capability?.casting && canUse && <form className="stack" onSubmit={event => {
         event.preventDefault();
         if (!busy && selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)) void run({ kind: 'item.cast', instanceId: entry.instanceId, spellId, charges: Number(castCost) });
       }}>
-        <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label>
+        {fixedSpell === undefined ? <label>Magia do item<select value={spellId} onChange={event => { setSpellId(event.target.value); setCastCost(''); }}><option value="">Selecionar…</option>{capability.casting.spells.map(spell => <option key={spell.spellId} value={spell.spellId}>{spell.name}</option>)}</select></label> : <p className="hint">{selectedSpell?.name}{chargeInfo ? ` · Cargas: ${available}/${chargeInfo.max}` : ' · Sem cargas'}</p>}
         <label>Custo<select value={castCost} onChange={event => { setCastCost(event.target.value); }}><option value="">Selecionar…</option>{selectedSpell?.choices.map(choice => <option key={choice.charges} value={String(choice.charges)} disabled={choice.charges > available}>{choice.charges} carga(s) · círculo {choice.level}</option>)}</select></label>
         <button type="submit" disabled={busy || (capability.casting.requiresAttunement && !entry.attuned) || (capability.casting.requiresEquipped && !entry.equipped) || !selectedSpell?.choices.some(c => String(c.charges) === castCost && c.charges <= available)}>Conjurar pelo item</button>
         {capability.casting.requiresSpellcaster && <p className="hint">Exige Spellcasting no bloco do NPC.</p>}
         <p className="hint">O Host valida sintonização, equipamento, armadura e cargas. Efeitos resolvidos pelo registro de magia no chat.</p>
       </form>}
-      {capability?.armor && <>
+      {show('instance') && capability?.armor && <>
         <p className="hint">{capability.armor.category === 'shield' ? `Escudo: +${capability.armor.bonus} CA` : `Armadura: ${capability.armor.base}` + (capability.armor.dexterity ? ' + DES' + (capability.armor.dexCap !== undefined ? ` (máx. ${capability.armor.dexCap})` : '') : '') + (capability.armor.bonus ? ` + ${capability.armor.bonus}` : '')}.</p>
         {capability.armor.strength !== undefined && <p className="hint">Força mínima {capability.armor.strength} para evitar penalidade de deslocamento.</p>}
         {capability.armor.stealth && <p className="hint">Desvantagem em Furtividade (mestre).</p>}
@@ -144,7 +162,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
           void run({ kind: 'armor.select', loadout: next });
         }}>{loadout?.armorId === entry.instanceId || loadout?.shieldId === entry.instanceId ? 'Retirar da CA efetiva' : 'Usar na CA efetiva'}</button>}
       </>}
-      {capability?.weapon && <>
+      {show('attack') && capability?.weapon && <>
         <p className="hint">Ataque adicional à ficha · {capability.weapon.reach !== undefined && `Corpo a corpo: ${capability.weapon.reach} ft · `}{capability.weapon.range && `Distância: ${capability.weapon.range.normal}/${capability.weapon.range.long} ft · `}{proficient ? 'Proficiente' : 'Sem proficiência'}.</p>
         {isGm && editable && <button type="button" disabled={busy} onClick={() => void run({ kind: 'weapon.proficiency', instanceId: entry.instanceId, proficient: !proficient })}>{proficient ? 'Retirar proficiência' : 'Autorizar proficiência'}</button>}
         {(capability.weapon.attackBonus !== undefined || capability.weapon.damageBonus !== undefined) && <p className="hint">Bônus mágico: ataque {capability.weapon.attackBonus ?? 0} · dano {capability.weapon.damageBonus ?? 0}.</p>}
@@ -153,10 +171,10 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
         {capability.weapon.requiresAttunement && !entry.attuned && <p className="hint">Sintonização exigida para atacar com esta arma.</p>}
         {canUse && entry.equipped && entry.quantity === 1 && (!capability.weapon.requiresAttunement || entry.attuned) && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: mode === 'advantage', disadvantage: mode === 'disadvantage', visibility: 'public' });
+          if (!busy && targets.some(target => target.id === targetId)) void run({ kind: 'weapon.attack', instanceId: entry.instanceId, targetTokenId: targetId, mode: weaponMode, twoHanded: weaponMode === 'melee' && capability.weapon?.versatile === true && twoHanded, advantage: rollMode === 'advantage', disadvantage: rollMode === 'disadvantage', visibility: 'public' });
         }}>
           <label>Alvo<select value={targetId} onChange={event => { setTargetId(event.target.value); }}><option value="">Selecionar…</option>{targets.map(target => <option key={target.id} value={target.id}>{target.name} · {target.id.slice(0, 8)}</option>)}</select></label>
-          <label>Rolagem<select value={mode} onChange={event => { setMode(event.target.value); }}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
+          <label>Rolagem<select value={rollMode} onChange={event => { setRollMode(event.target.value); }}><option value="normal">Normal</option><option value="advantage">Vantagem</option><option value="disadvantage">Desvantagem</option></select></label>
           {capability.weapon.reach !== undefined && capability.weapon.range && <label>Tipo de ataque<select value={weaponMode} onChange={event => { setAttackMode(event.target.value === 'ranged' ? 'ranged' : 'melee'); }}><option value="melee">Corpo a corpo</option><option value="ranged">Arremessar</option></select></label>}
           {weaponMode === 'ranged' && capability.weapon.ammunition && <p className="hint">Munição: {capability.weapon.ammunition} (1 unidade do inventário principal por disparo).</p>}
           {weaponMode === 'ranged' && capability.weapon.thrown && <p className="hint">Arremessar remove esta instância do inventário. Recuperação pelo mestre.</p>}
@@ -165,16 +183,28 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
           <p className="hint">O Host confere alcance e munição. O mestre controla mãos livres, recarga, outros inimigos próximos e economia de ações; não aplica maestria.</p>
         </form>}
       </>}
-      {capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
-      {isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
+      {show('heal') && capability?.healing && canUse && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Consumir uma unidade para curar este NPC?')) void run({ kind: 'use.heal', instanceId: entry.instanceId }); }}>Usar em si</button>}
+      {show('instance') && isGm && editable && (capability?.defense || approved) && <button type="button" disabled={busy} onClick={() => {
         if (approved || window.confirm('Este acessório é adicional ao bloco, sem duplicar bônus existentes?')) void run({ kind: 'defense.approve', instanceId: entry.instanceId, approved: !approved });
       }}>{approved ? 'Retirar autorização defensiva' : 'Autorizar defesa adicional'}</button>}
-      {isGm && editable && (capability?.saveBonus || saveApproved) && <button type="button" disabled={busy} onClick={() => {
+      {show('instance') && isGm && editable && (capability?.saveBonus || saveApproved) && <button type="button" disabled={busy} onClick={() => {
         if (saveApproved || window.confirm('Autorizar bônus de salvaguarda adicional, sem duplicar os bônus do bloco?')) void run({ kind: 'save.approve', instanceId: entry.instanceId, approved: !saveApproved });
       }}>{saveApproved ? 'Retirar autorização de salvaguarda' : 'Autorizar bônus de salvaguarda'}</button>}
-      {capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
-    </details>}
-    {editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
+      {show('instance') && capability?.defense && <p className="hint">Apenas CA e defesas de dano; outros efeitos ficam com o mestre. Ative o equipamento/sintonização exigidos antes de autorizar.</p>}
+  </>;
+  const Root = mode === undefined ? 'li' : 'div';
+  return <Root className="stack">
+    {show('instance') && <>
+      <strong>{name} × {entry.quantity}</strong>
+      <span className="hint">{entry.equipped ? 'Equipado' : 'Não equipado'} · {entry.attuned ? 'Sintonizado' : 'Não sintonizado'}</span>
+      {saveApproved && <span className="hint">Bônus de salvaguarda autorizado (quando ativo).</span>}
+      {approved && <span className="hint">Defesa adicional autorizada (ativa conforme equipamento/sintonização).</span>}
+      {onInspect && <button type="button" onClick={onInspect}>Abrir ficha do item</button>}
+    </>}
+    {(canUse || (isGm && editable)) && (mode === undefined
+      ? <details onToggle={event => { setExpanded(event.currentTarget.open); }}><summary>Ações do item</summary>{actionControls}</details>
+      : actionControls)}
+    {show('instance') && editable && <form className="row" onSubmit={event => { event.preventDefault(); if (!busy && dirty && integer(quantity, 1, MAX_ITEM_QUANTITY)) void run({ kind: 'update', instanceId: entry.instanceId, quantity: Number(quantity), equipped, attuned }); }}>
       <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity} onChange={event => { setQuantity(event.target.value); }} /></label>
       <label className="check"><input type="checkbox" checked={equipped} onChange={event => { setEquipped(event.target.checked); }} />Equipado</label>
       <label className="check"><input type="checkbox" checked={attuned} onChange={event => { setAttuned(event.target.checked); }} />Sintonizado</label>
@@ -182,7 +212,7 @@ function ItemRow({ entry, name, editable, canUse, isGm, approved, saveApproved, 
       <button type="button" disabled={busy} className="danger" onClick={() => { if (window.confirm('Remover esta entrada?')) void run({ kind: 'remove', instanceId: entry.instanceId }); }}>Remover</button>
       {Object.hasOwn(CONTAINER_RULES, entry.itemId) && !entry.equipped && !entry.attuned && <button type="button" disabled={busy} onClick={() => void run({ kind: 'container.open', instanceId: entry.instanceId })}>Ativar recipiente</button>}
     </form>}
-  </li>;
+  </Root>;
 }
 
 function CurrencyEditor({ currency, run, busy }: { currency: Inventory['currency']; run: Run; busy: boolean }) {
@@ -292,6 +322,42 @@ function ActorTransfers({ token, view, inventory, run, busy }: { token: Token; v
   </details>;
 }
 
+function NpcItemInspector({ row, tokenId, revision, scope, error, onClose }: {
+  row: ItemRowProps;
+  tokenId: string;
+  revision: number;
+  scope: { campaignId: string; playerId: string };
+  error: string | null;
+  onClose: () => void;
+}) {
+  const [catalog, setCatalog] = useState<ItemSummary | null | undefined>(undefined);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void window.vtt.searchItems('id:' + row.entry.itemId).then(result => {
+      if (!alive) return;
+      setCatalog(result.ok ? result.value.find(item => item.id === row.entry.itemId) ?? null : null);
+      setLookupError(result.ok ? null : result.error.message);
+    }, (cause: unknown) => {
+      if (alive) { setCatalog(null); setLookupError(String(cause)); }
+    });
+    return () => { alive = false; };
+  }, [row.entry.itemId]);
+  const item = npcItemSheetData(tokenId, row.entry, row.name, catalog);
+  type Activity = NonNullable<TidyItemSheetData['activities']>[number];
+  const controls = (mode: string) => <div className="stack">
+    {error && <p className="error" role="alert">{error}</p>}
+    {lookupError && <p className="error" role="alert">{lookupError}</p>}
+    {catalog === undefined ? <p className="hint">Consultando compêndio…</p> : <ItemRow
+      key={JSON.stringify([revision, mode])} {...row} mode={mode} suppliedCatalog={catalog} onInspect={undefined} />}
+  </div>;
+  const extra = {
+    instancePanel: controls('instance'),
+    renderActivityControls: (activity: Activity) => row.canUse || (row.isGm && row.editable && (activity.id === 'attack' || activity.id === 'scroll')) ? controls(activity.id) : null,
+  };
+  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+}
+
 export function NpcInventoryPanel({ token, view }: { token: Token; view: TableView }) {
   const inventory = token.npcInventory?.inventory ?? empty();
   const revision = token.npcInventory?.revision ?? 0;
@@ -301,6 +367,7 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<'name' | 'quantity'>('name');
   const pending = useRef(false);
   const label = useInventoryLabels([...inventory.items, ...(inventory.containers ?? []).flatMap(c => [c.shell, ...c.items])]);
@@ -319,6 +386,16 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return false; }
     finally { pending.current = false; setBusy(false); }
   };
+  const rowProps = (entry: InventoryEntry): ItemRowProps => ({
+    entry, name: label(entry), editable, canUse, isGm: view.info.role === 'gm',
+    approved: token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false,
+    saveApproved: token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false,
+    proficient: token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false,
+    loadout: token.npcInventory?.armorLoadout,
+    scrollPermission: token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId),
+    targets, busy, run,
+  });
+  const inspected = controlled ? inventory.items.find(entry => entry.instanceId === inspectedId) : undefined;
   return <section className="stack">
     <h3>Inventário da instância</h3>
     <p className="hint">Itens persistentes deste NPC, separados do equipamento do bloco. O mestre pode autorizar acessórios defensivos adicionais; a CA e as defesas efetivas são usadas pelo Host em combate. O bloco publicado e seus ataques não são alterados. Equipamento do bloco não é convertido automaticamente.</p>
@@ -340,7 +417,10 @@ export function NpcInventoryPanel({ token, view }: { token: Token; view: TableVi
     <div className="row"><input type="search" aria-label="Buscar inventário" value={search} onChange={event => { setSearch(event.target.value); }} />
       <select aria-label="Ordenar inventário" value={sort} onChange={event => { setSort(event.target.value === 'quantity' ? 'quantity' : 'name'); }}><option value="name">Nome</option><option value="quantity">Quantidade</option></select></div>
     {rows.length === 0 && <p className="hint">{inventory.items.length ? 'Nenhum item encontrado.' : 'Inventário principal vazio.'}</p>}
-    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} entry={entry} name={label(entry)} editable={editable} canUse={canUse} isGm={view.info.role === 'gm'} approved={token.npcInventory?.defensiveItemIds?.includes(entry.instanceId) ?? false} saveApproved={token.npcInventory?.saveItemIds?.includes(entry.instanceId) ?? false} proficient={token.npcInventory?.weaponProficientIds?.includes(entry.instanceId) ?? false} loadout={token.npcInventory?.armorLoadout} scrollPermission={token.npcInventory?.scrollPermissions?.find(row => row.instanceId === entry.instanceId)} targets={targets} busy={busy} run={run} />)}</ul>
+    <ul>{rows.map(entry => <ItemRow key={JSON.stringify([revision, entry.instanceId])} {...rowProps(entry)} onInspect={() => { setInspectedId(entry.instanceId); }} />)}</ul>
+    {inspected && <NpcItemInspector key={JSON.stringify([token.id, inspected.instanceId, inspected.itemId, inspected.variantId, inspected.baseItemId, inspected.spellId])}
+      row={rowProps(inspected)} tokenId={token.id} revision={revision} scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+      error={error} onClose={() => { setInspectedId(null); }} />}
     {editable && <><CatalogPicker run={run} busy={busy} /><CurrencyEditor key={revision} currency={inventory.currency} run={run} busy={busy} /></>}
     {!editable && <p>{COINS.map(c => `${c.toUpperCase()}: ${inventory.currency[c]}`).join(' · ')}</p>}
     <Containers inventory={inventory} label={label} editable={editable} busy={busy} run={run} />
