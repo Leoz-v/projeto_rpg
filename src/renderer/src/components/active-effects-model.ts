@@ -150,9 +150,9 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
   // 1. Concentração (personagem ou monstro)
   const concentration = character ? character.concentration : token?.concentration ?? null;
   if (concentration !== null) {
-    const endIntent: Intent = character
-      ? { kind: 'concentration.end', data: { characterId: character.id } }
-      : { kind: 'concentration.end', data: { tokenId: token?.id ?? '' } };
+    const endIntent: Intent = 'characterId' in target
+      ? { kind: 'concentration.end', data: { characterId: target.characterId } }
+      : { kind: 'concentration.end', data: { tokenId: target.tokenId } };
     temporary.push({
       id: `concentration:${concentration.spellId}`,
       name: concentration.name,

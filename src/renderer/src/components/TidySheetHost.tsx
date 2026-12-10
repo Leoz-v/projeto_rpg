@@ -319,7 +319,7 @@ export function TidyCharacterSheetHost({
           <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} creationOnly />
           {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
             (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
-            view.state.combat === null && <ConditionsControl target={{ characterId: character.id }} state={character.conditions} canEdit={ctx.canEdit} />}
+            (!ctx.canEdit || view.state.combat === null) && <ConditionsControl target={{ characterId: character.id }} state={character.conditions} canEdit={ctx.canEdit} />}
         </>;
       },
     };
@@ -388,7 +388,9 @@ export function TidyNpcSheetHost({
       {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
       {...{ actorEffectsPanel: token.characterId === null ? <>
         <ActorEffectsPanel key={token.id} groups={buildActiveEffects(view, token)} canEdit={control} />
-        <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />
+        {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||
+          (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
+          <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />}
       </> : null }}
       isGm={view.info.role === 'gm'}
       persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
