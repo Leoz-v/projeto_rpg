@@ -17,7 +17,7 @@ export function inventoryActivities(line: InventoryLine, attack: DerivedSheet['a
   if (line.use) {
     const { use } = line;
     const cost = use.charges === undefined ? '' : `Cargas: ${use.charges}${use.maxCharges !== undefined ? `–${use.maxCharges}` : ''}.`;
-    rows.push({ id: 'use', name: 'Usar item', type: 'utility', ...(use.charges && line.charges ? { uses: sharedActivityUses(line.charges) } : {}), description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
+    rows.push({ id: 'use', name: 'Usar item', type: 'utility', ...(use.charges !== undefined && use.charges > 0 && line.charges ? { uses: sharedActivityUses(line.charges) } : {}), description: [cost, use.options.length ? 'Opções: ' + use.options.join(', ') : ''].filter(Boolean).join(' ') });
   }
   if (line.scroll?.spell != null) {
     rows.push({ id: 'scroll', name: line.scroll.spell, type: 'cast', description: line.scroll.problem ?? 'Ler pergaminho' });
