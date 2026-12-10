@@ -6,6 +6,7 @@ import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS,
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema } from './item-definitions';
 import { WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
@@ -66,6 +67,10 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const IntentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('item_definition.create'), data: z.strictObject({ definition: DraftItemDefinitionSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.patch'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), patch: ItemDefinitionPatchSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.replace'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), definition: DraftItemDefinitionSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
   z.strictObject({
