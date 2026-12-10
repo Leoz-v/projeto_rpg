@@ -335,15 +335,12 @@ export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(it
     item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
     item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
     ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined || homebrewCombat(item) !== undefined);
-  if (item.kind === 'magic_item') {
-    if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined) return true;
-    if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
-        item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
-        item.perPurchase !== undefined) return false;
-    if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-    return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-  }
-  return false;
+  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined) return true;
+  if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
+      item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
+      item.perPurchase !== undefined) return false;
+  if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
+  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
 }, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas usos ofensivos e avanços fixos validados' });
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
