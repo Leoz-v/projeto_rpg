@@ -12,7 +12,7 @@ import {
   type InventoryLine as TidyInventoryLine,
 } from 'tidy5e-sheet';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import type { Intent, SessionCharacter, Token } from '../../../shared/protocol';
+import type { Intent, SessionCharacter, Token, SheetRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
 import { Adjustments } from './Adjustments';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
@@ -72,6 +72,8 @@ export function TidyCharacterSheetHost({
         roll: (target) => {
           rolls.roller.roll(target);
         },
+        // One-shot declaration preserves the host's selected visibility and uses its existing roller.
+        ...{ rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => rolls.roller.roll(target, mode) },
         attack: (attack) => {
           rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
         },

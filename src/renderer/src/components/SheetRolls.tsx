@@ -11,7 +11,7 @@ import { DAMAGE_LABEL, MASTERY_LABEL } from './sheet-labels';
  */
 
 export interface Roller {
-  roll: (target: SheetRollTarget) => void;
+  roll: (target: SheetRollTarget, mode?: Declared) => void;
   /** Ataque com a arma: contra o alvo escolhido (CA, dano proposto) ou, sem alvo, só a rolagem. */
   attack: (attack: DerivedSheet['attacks'][number]) => void;
   damage: (instanceId: string, critical: boolean) => void;
@@ -108,13 +108,14 @@ export function useRoller(characterId: string): RollState {
         setRiderOptions(new Map());
       });
     },
-    roll: (target) => {
+    roll: (target, mode = declared) => {
+      const flags = mode === 'advantage' ? { advantage: true } : mode === 'disadvantage' ? { disadvantage: true } : {};
       void sendIntent({
         kind: 'roll.d20',
         data: {
           characterId,
           target,
-          ...declaredFlags,
+          ...flags,
           visibility,
         },
       }).then((refused) => {
