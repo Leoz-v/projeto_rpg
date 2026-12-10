@@ -8,6 +8,7 @@ import type { SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { type AbilityIncreases, type CustomBackground, addClassLevel, addSelection, removeLastLevel, removeSelection, setBackground, setFirstClass, setSpecies } from './build-steps';
 import { ABILITY_LABEL, humanizeId, nameOf, SIZE_LABEL, SKILL_LABEL } from './sheet-labels';
+import { bindProgressionChoices } from './progression-choices';
 
 /**
  * Construção do personagem: origem (espécie, antecedente, classe inicial) e as
@@ -691,18 +692,33 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
   scope: { campaignId: string; playerId: string };
 }) {
   const [detail, setDetail] = useState<{ title: string; text: string } | null>(null);
-  const choices = sheet.pending.filter(choice => choice.source.kind === source.kind && choice.source.id === source.id);
+  const { rows, otherPending } = bindProgressionChoices(source, sheet.pending, record.steps);
   const option = source.kind === 'class' ? sheet.levelUp.find(entry => entry.classId === source.id && !entry.multiclass) : undefined;
   const eligible = sheet.complete && option !== undefined && option.problems.length === 0;
   const item: TidyItemSheetData = {
     id: JSON.stringify([record.id, source.kind, source.id]),
     name: source.name, subtype: source.kind,
     description: source.description ?? 'Progressão do compêndio.',
-    advancements: source.advancements.map(row => ({
-      ...row,
-      summary: [row.level <= source.level ? 'Nível alcançado (escolhas podem estar pendentes)' : 'Nível futuro', row.summary].filter(Boolean).join(' · '),
+    advancements: rows.map(({ row, pending, recorded }) => ({
+      id: row.id, level: row.level, type: row.type, title: row.title,
+      summary: [
+        row.level > source.level ? 'Nível futuro'
+          : pending ? 'Escolha pendente'
+          : recorded ? 'Escolha registrada'
+          : row.choiceId !== undefined ? 'Nível alcançado · confira as escolhas da fonte'
+          : 'Nível alcançado',
+        recorded ? recorded.selection.picks.map(id => labelOf(id, view.names)).join(', ') : undefined,
+        row.summary,
+      ].filter(Boolean).join(' · '),
     })),
   };
+  const picker = (choice: PendingChoice) => <ChoicePicker
+    key={JSON.stringify([choice.stepIndex, choice.source.kind, choice.source.id, choice.choiceId, choice.candidates])}
+    choice={choice} view={view} busy={busy} onDetail={(title, text) => { setDetail({ title, text }); }}
+    onConfirm={picks => {
+      const selected = selectionSource(choice);
+      if (!busy && selected) apply(addSelection(record.steps, choice.stepIndex, { source: selected, choiceId: choice.choiceId, picks }));
+    }} />;
   const panel = <section className="stack">
     <h3>Progressão atual · nível {source.level}</h3>
     <p className="hint">As definições são somente leitura. O Host resolve as escolhas e concessões.</p>
@@ -711,14 +727,21 @@ function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onC
       onClick={() => { if (eligible && !busy && window.confirm(`Subir o nível de ${source.name}?`)) apply(addClassLevel(record.steps, source.id)); }}>
       Subir para o nível {source.level + 1} desta classe
     </button>}
-    {choices.length > 0 && <ul className="choices">{choices.map(choice => <ChoicePicker
-      key={JSON.stringify([choice.stepIndex, choice.source.kind, choice.source.id, choice.choiceId, choice.candidates])}
-      choice={choice} view={view} busy={busy} onDetail={(title, text) => { setDetail({ title, text }); }}
-      onConfirm={picks => {
-        const selected = selectionSource(choice);
-        if (!busy && selected) apply(addSelection(record.steps, choice.stepIndex, { source: selected, choiceId: choice.choiceId, picks }));
-      }} />)}</ul>}
-    {choices.length === 0 && <p className="hint">Nenhuma escolha pendente desta fonte.</p>}
+    {rows.filter(entry => entry.pending || entry.recorded).map(({ row, pending, recorded }) => <section key={row.id} className="stack" data-progression-row-id={row.id} aria-label={`Progressão: ${humanizeId(row.title)} · nível ${row.level}`}>
+      <h4>Nível {row.level} · {humanizeId(row.title)}</h4>
+      {pending && <ul className="choices">{picker(pending)}</ul>}
+      {recorded && <div className="row">
+        <span>Escolha registrada: {recorded.selection.picks.map(id => labelOf(id, view.names)).join(', ')}</span>
+        <button type="button" className="link danger" disabled={busy} onClick={() => {
+          if (!busy && window.confirm('Desfazer esta escolha? Escolhas dependentes podem ser removidas pelo Host.')) apply(removeSelection(record.steps, recorded.stepIndex, recorded.index));
+        }}>Desfazer escolha</button>
+      </div>}
+    </section>)}
+    {otherPending.length > 0 && <section className="stack">
+      <h4>Outras escolhas da fonte</h4>
+      <ul className="choices">{otherPending.map(picker)}</ul>
+    </section>}
+    {!rows.some(entry => entry.pending) && otherPending.length === 0 && <p className="hint">Nenhuma escolha pendente desta fonte.</p>}
     {detail && <div className="stack"><strong>{detail.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{detail.text}</p><button type="button" onClick={() => { setDetail(null); }}>Fechar detalhes</button></div>}
     {error && <p className="error" role="alert">{error}</p>}
   </section>;

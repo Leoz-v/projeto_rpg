@@ -126,6 +126,9 @@ describe('characterSheet progression sources', () => {
     expect(fighter?.level).toBe(1);
     expect(fighter?.advancements.some(row => row.level > 1)).toBe(true);
     expect(fighter?.advancements.some(row => row.type === 'choice')).toBe(true);
+    expect(fighter?.advancements.find(row => row.choiceId === 'skills')).toMatchObject({ level: 1, type: 'choice' });
+    expect(fighter?.advancements.find(row => row.choiceId === 'subclass')).toMatchObject({ level: 3, type: 'choice' });
+    expect(fighter?.advancements.filter(row => row.type !== 'choice').every(row => row.choiceId === undefined)).toBe(true);
     expect(new Set(fighter?.advancements.map(row => row.id)).size).toBe(fighter?.advancements.length);
     expect(result.progressionSources?.some(source => source.id === 'wizard')).toBe(false);
   });
