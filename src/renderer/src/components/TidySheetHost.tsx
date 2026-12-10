@@ -12,15 +12,15 @@ import {
   type InventoryLine as TidyInventoryLine,
 } from 'tidy5e-sheet';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import type { Intent, SessionCharacter, Token, SheetRollTarget, NpcRollTarget } from '../../../shared/protocol';
+import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
-import { Adjustments } from './Adjustments';
+import { NewAdjustment } from './Adjustments';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
 import { ActorEffectsPanel } from './ActorEffectsPanel';
-import { actorEffectFavoriteEntries, effectPreferenceKey } from './actor-effect-presentation';
+import { actorEffectFavoriteEntries, effectPreferenceKey, resolveEffectSource } from './actor-effect-presentation';
 import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
 import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
@@ -318,8 +318,13 @@ export function TidyCharacterSheetHost({
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         return <>
-          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite} />
-          <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} creationOnly />
+          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite}
+            {...(ctx.isGm && character.adjustments.length < MAX_ADJUSTMENTS ? { renderCreate: (onClose: () => void) => <NewAdjustment characterId={character.id} onDone={onClose} /> } : {})}
+            canOpenSource={row => !!resolveEffectSource(row, ctx.sheet.inventory)}
+            renderSource={(row, onClose) => {
+              const line = resolveEffectSource(row, ctx.sheet.inventory);
+              return line ? <TidyInventoryItemSheet key={line.instanceId} ctx={ctx} line={line} onClose={onClose} /> : null;
+            }} />
           {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
             (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
             (!ctx.canEdit || view.state.combat === null) && <ConditionsControl target={{ characterId: character.id }} state={character.conditions} canEdit={ctx.canEdit} />}

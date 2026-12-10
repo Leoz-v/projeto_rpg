@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ActiveEffectIcon } from './active-effects-icons';
 import type { GroupedActiveEffects, VisualEffectEntry } from './active-effects-model';
 import { actorEffectSections, effectFavoriteId, visibleEffectColumns, EFFECT_COLUMNS, defaultEffectPreferences, parseEffectPreferences, isUniqueEffect, type EffectSectionKey, type EffectSectionPreference } from './actor-effect-presentation';
 
 /** Native table presentation of the existing host effect projection.
  * No local effect toggles, attribute writes or speculative expiry. */
-export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, preferenceKey }: {
+export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, preferenceKey, renderCreate, canOpenSource, renderSource }: {
   groups: GroupedActiveEffects; canEdit: boolean; favorites?: ReadonlySet<string>; toggleFavorite?: (id: string) => void; preferenceKey: string;
+  renderCreate?: (onClose: () => void) => ReactNode;
+  canOpenSource?: (row: VisualEffectEntry) => boolean;
+  renderSource?: (row: VisualEffectEntry, onClose: () => void) => ReactNode;
 }) {
   const tableRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -22,6 +25,24 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
     setPreferences(previous => ({ ...previous, [key]: update(previous[key]) }));
   };
   const [menu, setMenu] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [sourceRow, setSourceRow] = useState<{ id: string; instanceId: string } | null>(null);
+  const selectedSource = sourceRow && isUniqueEffect(groups, sourceRow.id)
+    ? [...groups.temporary, ...groups.passive].find(row => row.id === sourceRow.id && row.sourceInstanceId === sourceRow.instanceId)
+    : undefined;
+  const sourceAvailable = !!selectedSource && !!canOpenSource?.(selectedSource) && !!renderSource;
+  useEffect(() => {
+    if (!sourceAvailable) setSourceRow(null);
+  }, [sourceAvailable]);
+  useEffect(() => {
+    if (!renderCreate || !canEdit) setCreating(false);
+  }, [renderCreate, canEdit]);
+  const openSource = (row: VisualEffectEntry) => {
+    if (row.sourceInstanceId && canOpenSource?.(row) && isUniqueEffect(groups, row.id)) {
+      setSourceRow({ id: row.id, instanceId: row.sourceInstanceId });
+      setMenu(null);
+    }
+  };
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (menu !== null && (!isUniqueEffect(groups, menu) || !menuRef.current)) setMenu(null);
@@ -66,14 +87,15 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
     if (isUniqueEffect(latest.current.groups, row.id)) latest.current.toggleFavorite?.(effectFavoriteId(row));
     setMenu(null);
   };
-  const trigger = async (expected: VisualEffectEntry): Promise<void> => {
-    if (pending.current || !latest.current.canEdit || !expected.action) return;
+  const trigger = async (expected: VisualEffectEntry, kind: 'action' | 'duplicateAction' = 'action'): Promise<void> => {
+    const action = expected[kind];
+    if (pending.current || !latest.current.canEdit || !action) return;
     const current = [...latest.current.groups.temporary, ...latest.current.groups.passive].filter(row => row.id === expected.id);
     if (current.length !== 1 || JSON.stringify(current[0]) !== JSON.stringify(expected)) { setError('O efeito mudou. Revise o estado atual.'); return; }
-    if (expected.action.confirm && !window.confirm(expected.action.confirm)) return;
+    if (action.confirm && !window.confirm(action.confirm)) return;
     pending.current = true; setBusy(true); setError(null);
     try {
-      const result = await window.vtt.sendIntent(expected.action.intent);
+      const result = await window.vtt.sendIntent(action.intent);
       if (!result.ok) setError(result.error.message);
       else if (result.value.status === 'rejected') setError(result.value.message);
       else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
@@ -82,6 +104,8 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
   };
   return <div ref={tableRef} className="tidy-table-container" data-tidy-sheet-part="actor-effect-tables">
     {error && <p className="error" role="alert">{error}</p>}
+    {creating && canEdit && renderCreate?.(() => setCreating(false))}
+    {sourceAvailable && selectedSource && renderSource?.(selectedSource, () => setSourceRow(null))}
     <details className="tidy-table">
       <summary>Preferências de efeitos</summary>
       {actorEffectSections(groups).map(section => <fieldset key={section.key}>
@@ -100,7 +124,8 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
     </details>
     {actorEffectSections(groups).filter(section => !preferences[section.key].hidden).map(section => {
       const preference = preferences[section.key];
-      const columns = visibleEffectColumns(width, rootFont, actionWidth, preference.columns);
+      const sectionActionWidth = Math.max(actionWidth, section.key === 'passive' && renderCreate && canEdit ? 2 : 0);
+      const columns = visibleEffectColumns(width, rootFont, sectionActionWidth, preference.columns);
       return <section key={section.key} className="tidy-table" data-tidy-section-key={'effects-' + section.key}>
       <header className={'tidy-table-header-row theme-dark' + (section.rows.length ? '' : ' diminished')} data-tidy-sheet-part="table-header-row">
         <div className="tidy-table-header-cell header-label-cell primary">
@@ -111,7 +136,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
           <h3>{section.name}</h3><span className="table-header-count">{section.rows.length}</span>
         </div>
         {columns.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
-        {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)} />}
+        {actionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(sectionActionWidth)}>{section.key === 'passive' && renderCreate && canEdit && !creating && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label="Criar ajuste" title="Criar ajuste" onClick={() => { setCreating(true); setMenu(null); }}><i className="fas fa-plus" aria-hidden="true" /></button>}</div>}
       </header>
       {!preference.collapsed && <div className="item-table-body">
         {section.rows.length === 0 && <div className="empty-state-container">Nenhum efeito.</div>}
@@ -119,6 +144,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
           const unique = isUniqueEffect(groups, row.id);
           const open = unique && expanded.has(row.id);
           const menuOpen = unique && menu === row.id;
+          const hasSource = unique && !!renderSource && !!canOpenSource?.(row);
           const closeMenu = () => {
             menuRef.current?.parentElement?.querySelector<HTMLButtonElement>('[data-effect-menu-trigger]')?.focus();
             setMenu(null);
@@ -131,7 +157,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
                 <span className="cell-text"><span className="cell-name">{row.name}</span></span>
                 <span className={'row-detail-expand-indicator ' + (open ? 'expanded' : 'collapsed')}><i className="fas fa-angle-right expand-indicator" aria-hidden="true" /></span>
               </button></div>
-              {columns.map(column => { const value = column.key === 'source' ? row.sourceLabel : row.durationLabel; return <div key={column.key} className="tidy-table-cell text-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}><span className={'truncate' + (value ? '' : ' color-text-disabled')} title={value}>{value ?? '—'}</span></div>; })}
+              {columns.map(column => { const value = column.key === 'source' ? row.sourceLabel : row.durationLabel; return <div key={column.key} className="tidy-table-cell text-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.key === 'source' && hasSource ? <button type="button" className="unbutton truncate" title="Ver item de origem" onClick={() => openSource(row)}>{value}</button> : <span className={'truncate' + (value ? '' : ' color-text-disabled')} title={value}>{value ?? '—'}</span>}</div>; })}
               {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" style={widthStyle(actionWidth)}>
                 {unique && favorites && toggleFavorite && <button type="button" className="button button-borderless button-icon-only" aria-pressed={favorites.has(effectFavoriteId(row))} aria-label={(favorites.has(effectFavoriteId(row)) ? 'Remover dos favoritos: ' : 'Fixar nos favoritos: ') + row.name} onClick={() => { favorite(row); }}><i className={(favorites.has(effectFavoriteId(row)) ? 'fas color-text-gold' : 'far color-text-lightest') + ' fa-star'} aria-hidden="true" /></button>}
                 {unique && canEdit && row.action && <button type="button" className="tidy-table-button button button-borderless button-icon-only" disabled={busy} title={row.action.label} aria-label={row.action.label + ': ' + row.name} onClick={() => { void trigger(row); }}><i className="fas fa-times" aria-hidden="true" /></button>}
@@ -146,11 +172,13 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
             }}>
               <button type="button" className="button" onClick={() => { toggleExpanded(row.id); closeMenu(); }}>{open ? 'Recolher detalhes' : 'Ver detalhes'}</button>
               {favorites && toggleFavorite && <button type="button" className="button" onClick={() => { favorite(row); closeMenu(); }}>{favorites.has(effectFavoriteId(row)) ? 'Remover dos favoritos' : 'Fixar nos favoritos'}</button>}
+              {hasSource && <button type="button" className="button" onClick={() => { closeMenu(); openSource(row); }}>Ver item de origem</button>}
+              {canEdit && row.duplicateAction && <button type="button" className="button" disabled={busy} onClick={() => { closeMenu(); void trigger(row, 'duplicateAction'); }}>{row.duplicateAction.label}</button>}
               {canEdit && row.action && <button type="button" className="button" disabled={busy} onClick={() => { closeMenu(); void trigger(row); }}>{row.action.label}</button>}
             </div>}
             {open && <div className="editor-rendered-content" data-tidy-sheet-part="effect-summary">
               {row.durationLabel && <p>Duração: {row.durationLabel}</p>}
-              {row.sourceLabel && <p>Fonte: {row.sourceLabel}</p>}
+              {row.sourceLabel && <p>Fonte: {hasSource ? <button type="button" className="unbutton" onClick={() => openSource(row)}>{row.sourceLabel}</button> : row.sourceLabel}</p>}
               {row.stateLabel && <p>Estado: {row.stateLabel}</p>}
               {row.description && <p>{row.description}</p>}
               {!row.action && <p className="hint">Encerramento gerenciado pelo Host.</p>}

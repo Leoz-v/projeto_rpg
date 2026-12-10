@@ -60,3 +60,10 @@ export function actorEffectFavoriteEntries(groups: GroupedActiveEffects) {
 export function isUniqueEffect(groups: GroupedActiveEffects, id: string): boolean {
   return !!id && [...groups.temporary, ...groups.passive].filter(row => row.id === id).length === 1;
 }
+
+/** A source link must resolve exactly once in the currently visible inventory. */
+export function resolveEffectSource<T extends { instanceId: string }>(row: VisualEffectEntry, inventory: readonly T[]): T | undefined {
+  if (!row.sourceInstanceId) return undefined;
+  const matches = inventory.filter(item => item.instanceId === row.sourceInstanceId);
+  return matches.length === 1 ? matches[0] : undefined;
+}

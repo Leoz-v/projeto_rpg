@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ABILITIES, type Effect, SENSES, SKILLS } from 'rules-engine/schemas';
-import type { SessionCharacter } from '../../../shared/protocol';
+import { MAX_ADJUSTMENT_EFFECTS, type SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import {
   BONUS_TARGETS,
@@ -136,18 +136,20 @@ function EffectFields({ form, set }: { form: EffectForm; set: (f: Partial<Effect
   }
 }
 
-function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: () => void }) {
+export function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: () => void }) {
   const [name, setName] = useState('');
   const [form, setForm] = useState<EffectForm>(DEFAULT_FORM);
   const [effects, setEffects] = useState<Effect[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const set = (patch: Partial<EffectForm>): void => {
     setForm({ ...form, ...patch });
     setError(null);
   };
 
   const addEffect = (): void => {
+    if (busy || effects.length >= MAX_ADJUSTMENT_EFFECTS) return;
     const built = buildEffect(form);
     if (!built.ok) {
       setError(built.message);
@@ -156,13 +158,17 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
     setEffects([...effects, built.effect]);
   };
 
-  const apply = (): void => {
-    setBusy(true);
-    void sendIntent({ kind: 'adjustment.add', data: { characterId, name: name.trim(), effects } }).then((refused) => {
-      setBusy(false);
-      setError(refused);
-      if (!refused) onDone();
-    });
+  const apply = async (): Promise<void> => {
+    if (pending.current || !name.trim() || effects.length === 0 || effects.length > MAX_ADJUSTMENT_EFFECTS) return;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const result = await window.vtt.sendIntent({ kind: 'adjustment.add', data: { characterId, name: name.trim(), effects } });
+      if (!result.ok) setError(result.error.message);
+      else if (result.value.status === 'rejected') setError(result.value.message);
+      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
+      else onDone();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { pending.current = false; setBusy(false); }
   };
 
   return (
@@ -195,7 +201,7 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
           }}
         />
         <EffectFields form={form} set={set} />
-        <button type="button" className="secondary" onClick={addEffect}>
+        <button type="button" className="secondary" disabled={busy || effects.length >= MAX_ADJUSTMENT_EFFECTS} onClick={addEffect}>
           Adicionar efeito
         </button>
       </div>
@@ -205,10 +211,10 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
         </p>
       )}
       <div className="row editor-actions">
-        <button type="button" className="secondary" onClick={onDone}>
+        <button type="button" className="secondary" disabled={busy} onClick={onDone}>
           Cancelar
         </button>
-        <button type="button" disabled={busy || name.trim() === '' || effects.length === 0} onClick={apply}>
+        <button type="button" disabled={busy || name.trim() === '' || effects.length === 0} onClick={() => { void apply(); }}>
           Aplicar ajuste
         </button>
       </div>

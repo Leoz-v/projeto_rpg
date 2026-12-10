@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VisualEffectEntry } from './active-effects-model';
-import { actorEffectSections, actorEffectFavoriteEntries, effectFavoriteId, visibleEffectColumns, defaultEffectPreferences, parseEffectPreferences, effectPreferenceKey, isUniqueEffect } from './actor-effect-presentation';
+import { actorEffectSections, actorEffectFavoriteEntries, effectFavoriteId, visibleEffectColumns, defaultEffectPreferences, parseEffectPreferences, effectPreferenceKey, isUniqueEffect, resolveEffectSource } from './actor-effect-presentation';
 const row: VisualEffectEntry = { id: 'adjustment:a', name: 'Bless', category: 'temporary', icon: 'spell', tint: '#fff', sourceLabel: 'Magia', durationLabel: 'Concentração' };
 describe('actor effect presentation', () => {
   it('uses native widths and hides lower priority columns on narrow sheets', () => {
@@ -39,4 +39,13 @@ describe('actor effect interaction preferences', () => {
     expect(isUniqueEffect({ temporary: [row, row], passive: [] }, row.id)).toBe(false);
     expect(isUniqueEffect({ temporary: [], passive: [] }, row.id)).toBe(false);
   });
+});
+
+it('resolves exact inventory instances only and rejects stale or ambiguous source links', () => {
+  const sword = { instanceId: 'sword', name: 'Sword' };
+  const linked = { ...row, sourceInstanceId: 'sword' };
+  expect(resolveEffectSource(linked, [sword])).toBe(sword);
+  expect(resolveEffectSource(linked, [])).toBeUndefined();
+  expect(resolveEffectSource(linked, [sword, sword])).toBeUndefined();
+  expect(resolveEffectSource(row, [sword])).toBeUndefined();
 });

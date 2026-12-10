@@ -219,3 +219,16 @@ describe('buildCharacterActiveEffects', () => {
     expect(buildCharacterActiveEffects(ambiguous, CHAR_ID).temporary).toEqual([]);
   });
 });
+
+describe('effect document actions', () => {
+  it('offers duplication only for standalone GM adjustments, without dropping linked lifecycle metadata', () => {
+    const plain = { id: 'manual', name: 'Blessing', effects: [{ type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
+    const character = makeCharacter({ adjustments: [plain, { ...plain, id: 'weapon', weapon: 'sword-instance', oneAttack: true }, { ...plain, id: 'spell', spell: { characterId: CHAR_ID, spellId: 'bless' } }] });
+    const gm = buildCharacterActiveEffects(makeView({ characters: [character] }), CHAR_ID);
+    expect(gm.passive[0]?.duplicateAction?.intent).toEqual({ kind: 'adjustment.add', data: { characterId: CHAR_ID, name: 'Cópia de Blessing', effects: plain.effects } });
+    expect(gm.temporary.find(row => row.id === 'adjustment:weapon')).toMatchObject({ sourceInstanceId: 'sword-instance', durationLabel: 'Próximo ataque' });
+    expect(gm.temporary.every(row => !row.duplicateAction)).toBe(true);
+    const player = buildCharacterActiveEffects(makeView({ role: 'player', characters: [character] }), CHAR_ID);
+    expect([...player.temporary, ...player.passive].every(row => !row.duplicateAction)).toBe(true);
+  });
+});

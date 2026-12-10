@@ -1,5 +1,5 @@
 import type { TableView } from '../../../shared/ipc';
-import type { CreatureTarget, Intent, SessionCharacter, TableCondition, TimedEffect, Token } from '../../../shared/protocol';
+import { MAX_ADJUSTMENTS, type CreatureTarget, type Intent, type SessionAdjustment, type SessionCharacter, type TableCondition, type TimedEffect, type Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { untilLabel } from './Conditions';
 import { describeEffect } from './effect-forms';
@@ -42,6 +42,9 @@ export interface VisualEffectEntry {
   stateLabel?: string;
   description?: string;
   action?: VisualEffectAction;
+  duplicateAction?: VisualEffectAction;
+  /** Exact inventory instance supplied by the host; never inferred from the display label. */
+  sourceInstanceId?: string;
 }
 
 export interface GroupedActiveEffects {
@@ -133,6 +136,11 @@ export function buildCharacterActiveEffects(view: TableView, characterId: string
     token.mapId === view.state.activeMapId && combatantIds.has(token.id));
   const token = candidates.length === 1 ? candidates[0] : undefined;
   return buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+}
+
+/** Only standalone GM adjustments can be copied without losing lifecycle metadata. */
+export function isManualAdjustment(adjustment: SessionAdjustment): boolean {
+  return !adjustment.spell && !adjustment.feature && !adjustment.weapon && !adjustment.until && !adjustment.oneAttack;
 }
 
 function buildEffects(view: TableView, token: Token | undefined, character: SessionCharacter | undefined, canControl: boolean): GroupedActiveEffects {
@@ -277,8 +285,8 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
     for (const adj of character.adjustments) {
       const isSpell = adj.spell !== undefined;
       const isFeature = adj.feature !== undefined;
-      const isTemp = isSpell || isFeature;
-      const canRemove = isGm || (isTemp && canControl);
+      const isTemp = isSpell || isFeature || adj.until !== undefined || adj.oneAttack === true;
+      const canRemove = isGm || ((isSpell || isFeature) && canControl);
       const desc = adj.effects.map(describeEffect).join(' · ');
       const entry: VisualEffectEntry = {
         id: `adjustment:${adj.id}`,
@@ -286,8 +294,16 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         category: isTemp ? 'temporary' : 'passive',
         icon: isSpell ? 'spell' : isFeature ? 'feature' : 'adjustment',
         tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
-        ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
-        sourceLabel: isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: adj.until ? untilLabel(adj.until, names) : adj.oneAttack ? 'Próximo ataque' : isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
+        sourceLabel: adj.weapon ? 'Arma' : isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
+        ...(adj.weapon ? { sourceInstanceId: adj.weapon } : {}),
+        ...(isGm && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
+          duplicateAction: {
+            label: 'Duplicar ajuste',
+            confirm: `Duplicar o ajuste "${adj.name}"? Os efeitos da cópia também serão aplicados.`,
+            intent: { kind: 'adjustment.add', data: { characterId: character.id, name: ('Cópia de ' + adj.name).slice(0, 100), effects: adj.effects } },
+          },
+        } : {}),
         ...(desc ? { description: desc } : {}),
         ...(canRemove
           ? {
