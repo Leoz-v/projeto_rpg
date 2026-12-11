@@ -11,3 +11,7 @@ Descartadas: marcar todas as magias da lista como preparadas, inventar uma lista
 ## Atalhos no grimório
 
 A lupa consulta o compêndio da campanha pelo círculo do cabeçalho, sem mudar a ficha. No modo de edição, o mestre pode usar o + para conceder uma magia do compêndio, escolhendo explicitamente o atributo de conjuração. Usa-se o ajuste do mestre já validado pelo Host (`adjustment.add`), sem criar uma magia independente no catálogo nem alterar o conjunto preparado. Truques são concedidos à vontade, e magias de círculo 1+ usam espaços. A consulta é IPC local e não muda a versão do protocolo de rede.
+
+## Controles de características
+
+A ficha deriva também o identificador da característica que contém cada efeito de uso. O ícone de uma característica ativa abre os controles existentes de uso apenas para os IDs correspondentes; Wild Shape abre o seletor de formas. O motor mantém as validações e o gasto após a confirmação. Não há novo comando de rede.

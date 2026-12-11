@@ -47,7 +47,7 @@ import { NpcInventoryPanel } from './NpcInventoryPanel';
 import { CharacterActorTransfers } from './ActorTransferPanel';
 import { MonsterActionControls } from './MonsterActions';
 import { MultiattackForm, multiattackRows } from './Multiattack';
-import { TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
+import { FormControl, TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
 import { useNpcDefenseView } from './use-npc-defense-view';
 
 // A versão atual do Tidy entende os três resultados do protocolo. Preservamos
@@ -174,6 +174,20 @@ export function TidyCharacterSheetHost({
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
         return <FeatureUses character={character} sheet={sheet} state={view.state} />;
+      },
+
+      featureActivityOptions: ({ ctx, activityIds, wildShape }) => {
+        if (!ctx.canEdit) return null;
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return wildShape
+          ? <FormControl character={character} sheet={sheet} state={view.state} />
+          : <FeatureUses key={JSON.stringify(activityIds)} character={character} sheet={sheet} state={view.state} onlyIds={activityIds} />;
+      },
+      canOpenWildShape: (ctx) => {
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        const character = ctx.character as unknown as SessionCharacter;
+        return sheet.knownForms.length > 0 || character.form?.sourceName === 'Wild Shape';
       },
 
       saveEffectForm: ({ ctx, targets }) => {

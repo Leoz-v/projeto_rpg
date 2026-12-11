@@ -1202,7 +1202,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     inventoryLoad,
 
     featureUses: resolveFeatureUses(
-      effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
+      effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e), originFeatureId: e.originFeatureId })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       featureNumbers,
       effectsOf('feature_use_cost').map((e) => e.effect),

@@ -12,13 +12,17 @@ import { CONDITION_LABEL, DAMAGE_LABEL } from './sheet-labels';
 
 const SELF = 'self';
 
-export function FeatureUses({ character, sheet, state }: { character: SessionCharacter; sheet: DerivedSheet; state: SessionState }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+export function FeatureUses({ character, sheet, state, onlyIds }: {
+  character: SessionCharacter; sheet: DerivedSheet; state: SessionState; onlyIds?: readonly string[];
+}) {
+  const [openId, setOpenId] = useState<string | null>(() => onlyIds?.length === 1 ? onlyIds[0] ?? null : null);
   const [error, setError] = useState<string | null>(null);
-  // A forma (Wild Shape; nota 0121) vem junto dos usos das características.
-  if (sheet.featureUses.length === 0) return <FormControl character={character} sheet={sheet} state={state} />;
+  // A forma (Wild Shape; nota 0121) vem junto no painel completo de Ações, não no controle de uma atividade alheia.
+  if (sheet.featureUses.length === 0 && !onlyIds) return <FormControl character={character} sheet={sheet} state={state} />;
   // Os usos só do descanso curto aparecem durante ele (Sorcerous Restoration; nota 0109).
   const resting = state.rest?.kind === 'short' && state.rest.characterIds.includes(character.id);
+  const available = sheet.featureUses.filter(use => (onlyIds === undefined || onlyIds.includes(use.id)) &&
+    use.onHit === undefined && (use.during !== 'short_rest' || resting));
   const run = (intent: Parameters<typeof sendIntent>[0], done?: () => void): void => {
     void sendIntent(intent).then((refused) => {
       setError(refused);
@@ -27,11 +31,12 @@ export function FeatureUses({ character, sheet, state }: { character: SessionCha
   };
   return (
     <>
-    <FormControl character={character} sheet={sheet} state={state} />
+    {!onlyIds && <FormControl character={character} sheet={sheet} state={state} />}
     <section className="feature-uses" aria-label="Características">
       <h3>Usar características</h3>
+      {onlyIds && !available.length && <p className="hint">Esta atividade não está disponível agora.</p>}
       <ul className="items">
-        {sheet.featureUses.filter((use) => use.onHit === undefined && (use.during !== 'short_rest' || resting)).map((use) => {
+        {available.map((use) => {
           const active = character.adjustments.find((a) => a.feature?.id === use.id);
           const resource = use.cost ? sheet.resources.find((r) => r.id === use.cost?.resourceId) : undefined;
           const left = resource ? availableUses(resource.max, character.resourcesSpent, resource.id) : undefined;
