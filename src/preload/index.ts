@@ -21,6 +21,7 @@ const api: VttApi = {
   characterSheet: (characterId) => ipcRenderer.invoke(IpcChannel.characterSheet, characterId),
   chatHistory: (before, limit) => ipcRenderer.invoke(IpcChannel.chatHistory, { before, limit }),
   creationOptions: () => ipcRenderer.invoke(IpcChannel.creationOptions),
+  spellCatalog: (level) => ipcRenderer.invoke(IpcChannel.spellCatalog, level),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),
   inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),
   groupSheetSnapshot: (id) => ipcRenderer.invoke(IpcChannel.groupSheetSnapshot, id),

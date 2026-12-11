@@ -28,6 +28,7 @@ export const IpcChannel = {
   characterSheet: 'table:character-sheet',
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
+  spellCatalog: 'compendium:spell-catalog',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
@@ -300,6 +301,16 @@ export interface CharacterSheetView {
   progressionSources?: ProgressionSource[];
 }
 
+/** Entrada pública do compêndio, sem estado ou permissões do personagem. */
+export interface SpellCatalogEntry {
+  id: string;
+  name: string;
+  level: number;
+  castingTime: string;
+  range: string;
+  description: string;
+}
+
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */
 export interface CreationOptions {
   species: { id: string; name: string; sizes: Size[]; speed: number; traits: string[] }[];
@@ -395,6 +406,7 @@ export interface VttApi {
   tokenVisionProfiles(): Promise<IpcResult<Record<string, VisionProfile>>>;
   /** Espécies, antecedentes e classes do compêndio. */
   creationOptions(): Promise<IpcResult<CreationOptions>>;
+  spellCatalog(level: number): Promise<IpcResult<SpellCatalogEntry[]>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

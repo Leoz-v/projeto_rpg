@@ -1,5 +1,5 @@
 import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
-import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView } from '../shared/ipc';
+import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
 import { homebrewRestoration, type Token } from '../shared/protocol';
 import { tokenBlock, tokenCombatDefenses } from './session/token-block';
 
@@ -242,4 +242,12 @@ export function npcDefenseView(compendium: Compendium, token: Token): NpcDefense
     ...defensePresentation(defenses),
     reminders: result.reminders,
   };
+}
+
+
+/** Apenas entradas do círculo solicitado, sem alterar o catálogo ou a ficha. */
+export function spellCatalog(compendium: Compendium, level: number): SpellCatalogEntry[] {
+  return compendium.spells.filter(spell => spell.level === level)
+    .map(({ id, name, level, castingTime, range, description }) => ({ id, name, level, castingTime, range, description }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id));
 }

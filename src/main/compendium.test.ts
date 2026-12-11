@@ -2,7 +2,7 @@ import { DraftItemDefinitionSchema, type Token } from '../shared/protocol';
 import { npcBlockKey } from '../shared/ipc';
 import { loadSrdCompendium, shapeShiftOf } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
+import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters, spellCatalog } from './compendium';
 
 describe('searchMonsters (SRD compendium)', () => {
   const { creatures } = loadSrdCompendium();
@@ -210,4 +210,15 @@ it('advertises new homebrew passive capabilities separately from defense and sav
   expect(searchItems({ ...compendium, items: [...compendium.items, definition] }, 'id:homebrew_passive')[0]?.npcCapabilities)
     .toEqual([{ healing: false, defense: false, passive: true }]);
   expect(searchItems(compendium, 'id:ring_of_protection')[0]?.npcCapabilities?.some(c => c.passive)).not.toBe(true);
+});
+
+describe('spellCatalog', () => {
+  it('returns only spells from the requested circle, including read-only display data', () => {
+    const data = loadSrdCompendium();
+    const levelOne = spellCatalog(data, 1);
+    expect(levelOne.every(spell => spell.level === 1)).toBe(true);
+    expect(levelOne.find(spell => spell.id === 'healing_word')).toMatchObject({ name: 'Healing Word', castingTime: 'Bonus Action', level: 1 });
+    expect(levelOne.some(spell => spell.id === 'poison_spray')).toBe(false);
+    expect(spellCatalog(data, 0).some(spell => spell.id === 'poison_spray')).toBe(true);
+  });
 });

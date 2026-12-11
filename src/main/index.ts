@@ -13,7 +13,7 @@ import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dCont
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { campaignCompendium } from './campaign-compendium';
-import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
+import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
 import { SessionContext } from './session/context';
@@ -227,6 +227,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return table.chatHistory(before, limit);
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
+  handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);

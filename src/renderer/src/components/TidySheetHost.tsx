@@ -18,6 +18,7 @@ import { Adjustments, NewAdjustment } from './Adjustments';
 import type { CharacterSettingsMode } from './tidy-settings-choices';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
+import { SpellCatalogPanel } from './SpellCatalogPanel';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
 import { ActorEffectsPanel } from './ActorEffectsPanel';
@@ -275,6 +276,10 @@ export function TidyCharacterSheetHost({
         );
       },
 
+      canGrantSpell: (ctx) => ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS,
+      spellbookCatalog: ({ ctx, level, mode, onDone }) =>
+        <SpellCatalogPanel key={`${ctx.character.id}:${level}:${mode}`} characterId={ctx.character.id} level={level}
+          allowGrant={mode === 'grant' && ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS} onDone={onDone} />,
       castSpellForm: ({ ctx, spellId }: Parameters<NonNullable<TidyHostSlots['castSpellForm']>>[0] & { spellId?: string }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
