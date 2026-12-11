@@ -455,6 +455,7 @@ export class HostSession extends SessionContext {
       case 'group.transfer':
       case 'group.coins':
       case 'group.rest':
+      case 'group.roll':
         return mutateGroup(this, playerId, role, intent);
       case 'rest.start':
         this.requireGm(role);

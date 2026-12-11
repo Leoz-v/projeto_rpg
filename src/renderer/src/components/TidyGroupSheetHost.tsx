@@ -202,7 +202,15 @@ function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProp
     void run({ kind: 'group.update', data: { groupId: group.id, expectedRevision: group.revision,
       name: group.name, description: group.description, memberIds: group.memberIds.filter(memberId => memberId !== id) } });
   } : undefined;
+  const onGroupRoll: TidyGroupSheetProps['onGroupRoll'] = gm ? async request => {
+    if (busy || request.groupId !== group.id || request.expectedRevision !== group.revision || !request.memberIds.length ||
+        new Set(request.memberIds).size !== request.memberIds.length || request.memberIds.some(id => !group.memberIds.includes(id))) return 'Seleção inválida ou grupo atualizado.';
+    const target = request.target.kind === 'skill' ? { kind: 'skill' as const, skill: request.target.skill }
+      : request.target.kind === 'save' ? { kind: 'save' as const, ability: request.target.ability } : { kind: 'ability' as const, ability: request.target.ability };
+    return run({ kind: 'group.roll', data: { groupId: group.id, expectedRevision: request.expectedRevision, memberIds: [...request.memberIds], target, mode: request.mode, visibility: request.visibility } });
+  } : undefined;
   const extra = {
+    onGroupRoll,
     presentationActions,
     onRemoveMember: removeMember,
     supportsBastions: true, restDisabled: busy || !!view.state.combat || !!rest,

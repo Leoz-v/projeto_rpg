@@ -150,3 +150,22 @@ describe('HostSession: native ability checks', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('HostSession: group rolls', () => {
+  it('validates membership, revision and GM before publishing native rolls', () => {
+    const t = table();
+    t.session.handle(GM.playerId, { kind:'group.create', data:{name:'Grupo',description:'',memberIds:[t.id]} });
+    const group = Object.values(t.session.state.groups ?? {})[0];
+    if (!group) throw new Error('grupo ausente');
+    const data = { groupId:group.id, expectedRevision:group.revision, memberIds:[t.id], target:{kind:'skill' as const,skill:'stealth' as const}, mode:'advantage' as const,visibility:'gm' as const };
+    t.queue.push(4,17);
+    const before = t.session.state.chat.length;
+    expect(t.session.handle(ANA.playerId,{kind:'group.roll',data}).result.status).toBe('rejected');
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data:{...data,expectedRevision:group.revision+1}}).result.status).toBe('rejected');
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data:{...data,memberIds:[t.id,randomUUID()]}}).result.status).toBe('rejected');
+    expect(t.session.state.chat.length).toBe(before);
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data}).result.status).toBe('applied');
+    expect(t.last('d20_roll')).toMatchObject({characterId:t.id,target:data.target,visibility:'gm',mode:'advantage',natural:17});
+    expect(t.valid()).toBe(true);
+  });
+});

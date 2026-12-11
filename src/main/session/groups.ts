@@ -2,8 +2,9 @@ import { MAX_PARTY_GROUPS, toPointer, type Intent, type PatchOp, type PartyGroup
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 import { type SessionContext, violation, notAllowed } from './context';
 import { startRest } from './rest';
+import { rollFromSheet } from './attacks';
 
-type GroupIntent = Extract<Intent, { kind: 'group.create' | 'group.update' | 'group.remove' | 'group.transfer' | 'group.coins' | 'group.rest' }>;
+type GroupIntent = Extract<Intent, { kind: 'group.create' | 'group.update' | 'group.remove' | 'group.transfer' | 'group.coins' | 'group.rest' | 'group.roll' }>;
 
 export function mutateGroup(ctx: SessionContext, playerId: string, role: Role, intent: GroupIntent): PatchOp[] {
   if (role !== 'gm') throw notAllowed('Somente o mestre organiza grupos e estoque coletivo');
@@ -34,6 +35,17 @@ export function mutateGroup(ctx: SessionContext, playerId: string, role: Role, i
   if (intent.kind === 'group.rest') {
     if (!group.memberIds.length) throw violation('Grupo sem membros');
     return startRest(ctx, playerId, { kind: intent.data.kind, characterIds: group.memberIds });
+  }
+  if (intent.kind === 'group.roll') {
+    const { memberIds, target, mode, visibility } = intent.data;
+    if (!memberIds.length || new Set(memberIds).size !== memberIds.length ||
+        memberIds.some(id => !group.memberIds.includes(id))) throw violation('Seleção de membros inválida');
+    // Validate every participant before consuming any dice or creating chat entries.
+    for (const id of memberIds) ctx.sheetOf(playerId, role, id);
+    return memberIds.map(characterId => ctx.appendChat(rollFromSheet(ctx, playerId, role, {
+      characterId, target, visibility,
+      ...(mode === 'advantage' ? { advantage: true } : mode === 'disadvantage' ? { disadvantage: true } : {}),
+    })));
   }
   const data = intent.data;
   const character = ctx.current.characters[data.characterId];

@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, SkillSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -586,6 +586,16 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     groupId: UuidSchema, characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']),
     expectedRevision: z.int().positive(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']),
     quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.roll'), data: z.strictObject({
+    groupId: UuidSchema, expectedRevision: z.int().positive(),
+    memberIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine(ids => new Set(ids).size === ids.length, { message: 'personagem repetido' }),
+    target: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
+      z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
+      z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+    ]),
+    mode: z.enum(['normal', 'advantage', 'disadvantage']), visibility: VisibilitySchema,
   }) }),
   z.strictObject({ kind: z.literal('group.rest'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['short', 'long']) }) }),
   z.strictObject({ kind: z.literal('rest.start'), data: z.strictObject({ kind: z.enum(['short', 'long']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine((ids) => new Set(ids).size === ids.length, { message: 'personagem repetido' }) }) }),
