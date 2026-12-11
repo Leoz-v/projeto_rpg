@@ -22,11 +22,12 @@ Wizards of the Coast LLC.
 
 Tidy 5e Sheets
 --------------
-The Quadrone character sheet CSS, visual assets (badges, textures, fonts),
-and layout structure in src/renderer/src/styles/tidy5e/ and
-src/renderer/src/components/tidy-sheet/ are adapted from Tidy 5e Sheets
-(https://github.com/kgar/foundry-vtt-tidy-5e-sheets), licensed under the
-MIT License.
+The React port of Quadrone, CSS and visual assets in src/renderer/src/tidy/
+are adapted from Tidy 5e Sheets (https://github.com/kgar/foundry-vtt-tidy-5e-sheets)
+via https://github.com/MOTHblank/tidy-5e-sheets. Preserve the original MIT
+notice in src/renderer/src/tidy/LICENSE.txt. See src/renderer/src/tidy/
+ASSET_LICENSES.md and assets/fonts/LICENSES.md for artwork
+and font attributions; assets may have different licenses.
 
 Visual Active Effects
 ---------------------

@@ -1,3 +1,4 @@
+import type { ContainerView } from './containers';
 import type { AttackRider } from './attack-riders';
 import type { SheetFeatureUse } from './feature-uses';
 import type { SheetDamageReaction, SheetRollReaction } from './damage-reactions';
@@ -134,6 +135,8 @@ export interface GrantedSpell {
   uses: z.infer<typeof SpellUsesSchema>;
   /** Usos sem espaço de magia já resolvidos (proficiência, tabela por nível); ausente para `at_will`/`slot`. */
   count?: number | undefined;
+  /** Magia sempre preparada pela característica, fora do limite de seleção. */
+  alwaysPrepared?: true;
   saveDc: number;
   attackBonus: number;
   source: SourceLabel;
@@ -149,6 +152,8 @@ export interface ClassSpellcasting {
   cantrips: string[];
   /** Magias de nível 1+ conhecidas (no grimório, para o Mago). */
   spells: string[];
+  /** Lista efetiva da preparação de Mago ou Druida, quando projetada. */
+  preparedSpellIds?: string[] | undefined;
 }
 
 export interface Spellcasting {
@@ -175,6 +180,8 @@ export interface SpellCaster {
   ability: Ability;
   saveDc: number;
   attack: Stat;
+  /** A magia não preparada do grimório só pode ser usada como ritual por esta fonte. */
+  ritualOnly?: true | undefined;
 }
 
 /** Uma magia conjurável: o círculo (0 = truque), as tags e as formas de conjurar. */
@@ -208,6 +215,9 @@ export interface InventoryLine {
   /** Tipo do item físico (o item base, num item mágico genérico); ausente se a entrada é inválida. */
   kind?: 'weapon' | 'armor' | 'tool' | 'gear' | 'magic_item' | undefined;
   quantity: number;
+  /** Peso em libras por unidade e da pilha; ausentes se não conhecido. */
+  unitWeight?: number | undefined;
+  totalWeight?: number | undefined;
   equipped: boolean;
   attuned: boolean;
   /** O item exige sintonização para funcionar. */
@@ -309,7 +319,22 @@ export interface AttacksAgainst {
   source: SourceLabel;
 }
 
+/** Carga derivada: soma conhecida, sem inventar pesos ausentes. */
+export interface InventoryLoad {
+  itemWeight: number;
+  coinWeight: number;
+  weight: number;
+  unknownItems: number;
+  capacity?: number | undefined;
+  pushDragLift?: number | undefined;
+  melded: boolean;
+  /** Ausente se a regra opcional estiver desativada. */
+  movementPenalty?: number | undefined;
+  status: 'within' | 'overloaded' | 'unknown';
+}
+
 export interface DerivedSheet {
+  containers?: ContainerView[];
   /** Sem escolhas pendentes nem erros. */
   complete: boolean;
   pending: PendingChoice[];
@@ -317,6 +342,7 @@ export interface DerivedSheet {
   /** Opções do próximo nível (todas as classes do compêndio); vazio sem classe ou no nível 20. */
   levelUp: LevelUpOption[];
   inventory: InventoryLine[];
+  inventoryLoad: InventoryLoad;
   /** Itens sintonizados e o limite (3 mais efeitos `attunement_slots`). */
   attunement: { used: number; limit: number };
 

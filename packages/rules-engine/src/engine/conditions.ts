@@ -1,4 +1,4 @@
-import type { Ability, Condition, DamageType } from '../schemas/common';
+import type { Ability, Condition, DamageType, Skill } from '../schemas/common';
 import { DAMAGE_TYPES } from '../schemas/common';
 import { type CreatureTraitRoll, creatureRollEffects, type NamedEffects } from './creature-effects';
 import type { D20RollInput } from './d20';
@@ -55,7 +55,7 @@ const AUTO_CRITICAL_WITHIN_5: readonly Condition[] = ['paralyzed', 'unconscious'
 /** Distância em que o Caído e o crítico automático mudam ("within 5 feet"). */
 export const CLOSE_RANGE_FT = 5;
 
-export type ConditionRoll = { kind: 'attack'; attackKind?: 'melee' | 'ranged' | 'spell' | undefined } | { kind: 'check' } | { kind: 'initiative' } | { kind: 'save'; ability?: Ability | undefined };
+export type ConditionRoll = { kind: 'attack'; attackKind?: 'melee' | 'ranged' | 'spell' | undefined } | { kind: 'check'; ability?: Ability; skill?: Skill } | { kind: 'initiative' } | { kind: 'save'; ability?: Ability | undefined };
 
 export interface ConditionRollEffects {
   advantage: SourceLabel[];

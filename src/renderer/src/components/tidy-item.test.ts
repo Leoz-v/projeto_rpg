@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import type { InventoryLine } from 'rules-engine';
+import { toTidyItemSheetData } from './tidy-item';
+
+const line: InventoryLine = {
+  instanceId: 'one', itemId: 'sword', name: 'Sword', kind: 'weapon',
+  quantity: 2, equipped: true, attuned: false, requiresAttunement: true, active: false,
+};
+
+describe('Tidy inventory item inspection', () => {
+  it('uses per-character, per-instance identity and current inventory state', () => {
+    const item = toTidyItemSheetData('a', line, undefined, undefined);
+    expect(item).toMatchObject({ name: 'Sword', subtype: 'weapon', quantity: 2, equipped: true, attunement: 'required' });
+    expect(item.id).not.toBe(toTidyItemSheetData('b', line, undefined, undefined).id);
+    expect(item.id).not.toBe(toTidyItemSheetData('a', { ...line, instanceId: 'two' }, undefined, undefined).id);
+    expect(item.description).toContain('indisponíveis');
+    expect(item.weight).toBeUndefined();
+  });
+  it('uses the actual scroll and charges when present', () => {
+    const item = toTidyItemSheetData('a', { ...line, kind: 'magic_item', scroll: { spell: 'Shield' }, charges: { max: 5, available: 2, spells: [] } }, undefined, undefined);
+    expect(item.subtype).toBe('consumable');
+    expect(item.details).toMatchObject({ consumableType: 'scroll', usesValue: 2, usesMax: 5 });
+    expect(item.description).toContain('Shield');
+  });
+});
+
+
+describe('Tidy authoritative item activities', () => {
+  it('publishes executable uses and spell costs from derived instance data, not prose', () => {
+    const derived: InventoryLine = { ...line, use: { targets: 'one', options: ['Heal'], charges: 1 }, charges: {
+      max: 5, available: 2, spells: [{ spellId: 'shield', name: 'Shield', level: 1, costs: [{ charges: 1, level: 1 }] }],
+    } };
+    const item = toTidyItemSheetData('a', derived, undefined, undefined);
+    expect(item.activities).toMatchObject([{ id: 'use', type: 'utility' }, { id: 'spell:shield', type: 'cast', name: 'Shield' }]);
+    expect(item.activities?.[1]?.description).toContain('1 carga(s)');
+    expect(toTidyItemSheetData('a', line, undefined, undefined).activities).toEqual([]);
+  });
+  it('exposes scroll problems and supports zero-charge spells', () => {
+    const item = toTidyItemSheetData('a', { ...line, scroll: { spell: 'Shield', problem: 'Fora da lista' },
+      spells: [{ spellId: 'light', name: 'Light', level: 0, costs: [{ charges: 0, level: 0 }] }] }, undefined, undefined);
+    expect(item.activities).toMatchObject([{ id: 'scroll', description: 'Fora da lista' }, { id: 'spell:light', name: 'Light' }]);
+  });
+});

@@ -268,3 +268,38 @@ describe('HostSession: hidden tokens and dead indicator', () => {
     expect(views[ANA.playerId]?.characters[charId]?.deathSaves.dead).toBe(false);
   });
 });
+
+
+describe('independent monster token HP', () => {
+  it('changes HP and conditions only for the selected instance of ten identical monsters', () => {
+    const session = setup();
+    const views: Record<string, SessionState> = {
+      [GM.playerId]: session.viewFor(GM.playerId),
+      [ANA.playerId]: session.viewFor(ANA.playerId),
+    };
+    const gm = (intent: Intent): void => {
+      applyAndCheckViews(session, GM.playerId, intent, views);
+    };
+    gm({ kind: 'map.create', data: { name: 'Arena', width: 20, height: 10 } });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    for (let i = 0; i < 10; i++) {
+      gm({ kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: i * 200, y: 0 }, size: 'small', monsterId: 'goblin' } });
+    }
+    const tokens = Object.values(session.state.tokens);
+    expect(tokens).toHaveLength(10);
+    expect(new Set(tokens.map((token) => token.id)).size).toBe(10);
+    const targetId = tokens[0]?.id ?? '';
+    const before = structuredClone(session.state.tokens);
+    gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'damage', amount: 3 } } });
+    gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'temp', amount: 4 } } });
+    gm({ kind: 'hp.change', data: { target: { tokenId: targetId }, change: { kind: 'max', amount: 20 } } });
+    gm({ kind: 'condition.add', data: { target: { tokenId: targetId }, condition: 'prone' } });
+    gm({ kind: 'exhaustion.set', data: { target: { tokenId: targetId }, level: 1 } });
+    expect(session.state.tokens[targetId]?.hp).toEqual({ max: 20, damage: 3, temp: 4 });
+    expect(session.state.tokens[targetId]?.conditions.active.map((entry) => entry.condition)).toContain('prone');
+    expect(session.state.tokens[targetId]?.conditions.exhaustion).toBe(1);
+    for (const token of tokens.slice(1)) {
+      expect(session.state.tokens[token.id]).toEqual(before[token.id]);
+    }
+  });
+});

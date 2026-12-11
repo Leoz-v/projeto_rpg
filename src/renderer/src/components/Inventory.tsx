@@ -1,4 +1,8 @@
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { InventoryLoad } from './InventoryLoad';
+import { EncumbranceRuleControl } from './EncumbranceRuleControl';
+import { ContainerManager } from './ContainerManager';
+import { writeContainerDrag } from './container-drag';
+import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import type { ItemSummary } from '../../../shared/ipc';
 import { MAX_SERVICE_UNITS, type SessionCharacter, type SessionState } from '../../../shared/protocol';
@@ -277,7 +281,18 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit }: { character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean }) {
+export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet, inheritCharacterTheme = false }: {
+  character: SessionCharacter;
+  sheet: DerivedSheet;
+  state: SessionState;
+  canEdit: boolean;
+  scope: { campaignId: string; playerId: string };
+  isGm?: boolean;
+  renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
+  inheritCharacterTheme?: boolean;
+}) {
+  const [inspectingId, setInspectingId] = useState<string | null>(null);
+  const inspectedItem = sheet.inventory.find((line) => line.instanceId === inspectingId);
   const [usingId, setUsingId] = useState<string | null>(null);
   const [summoningId, setSummoningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -297,19 +312,28 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
           Sintonizados: {sheet.attunement.used} de {sheet.attunement.limit}
         </span>
       </div>
+      <InventoryLoad load={sheet.inventoryLoad} />
+      {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
+      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (
         <ul className="items">
           {sheet.inventory.map((line) => (
-            <li key={line.instanceId} className={line.active ? 'active' : ''}>
+            <li key={line.instanceId} className={line.active ? 'active' : ''} draggable={canEdit && !state.combat && !character.form && !line.equipped && !line.attuned && sheet.pactWeapon?.instanceId !== line.instanceId} onDragStart={(event) => {
+              if (!canEdit || state.combat || character.form || line.equipped || line.attuned || sheet.pactWeapon?.instanceId === line.instanceId) { event.preventDefault(); return; }
+              writeContainerDrag(event.dataTransfer, { characterId: character.id, instanceId: line.instanceId, sourceId: null, quantity: line.quantity, kind: 'item' });
+            }}>
               <span className="item-name">
-                {line.name}
+                {renderItemSheet ? (
+                  <button type="button" className="link" title="Abrir ficha do item" onClick={() => { setInspectingId(line.instanceId); }}>{line.name}</button>
+                ) : line.name}
                 {line.scroll?.spell != null && `: ${line.scroll.spell}`}
                 {line.scroll?.problem !== undefined && <span className="tag">{line.scroll.problem}</span>}
                 {line.scroll?.checkDc !== undefined && <span className="hint"> teste CD {line.scroll.checkDc}</span>}
                 {line.quantity > 1 && <span className="hint"> × {line.quantity}</span>}
+                <span className="hint" title="Peso da pilha"> · {line.totalWeight === undefined ? 'peso não informado' : `${line.totalWeight.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} lb`}</span>
                 {(line.equipped || line.attuned) && !line.active && <span className="tag">sem efeito</span>}
               </span>
               {canEdit ? (
@@ -446,6 +470,7 @@ export function Inventory({ character, sheet, state, canEdit }: { character: Ses
         </div>
       )}
       <CraftingSection character={character} sheet={sheet} state={state} canEdit={canEdit} onError={setError} />
+      {inspectedItem && renderItemSheet?.(inspectedItem, () => { setInspectingId(null); })}
     </section>
   );
 }

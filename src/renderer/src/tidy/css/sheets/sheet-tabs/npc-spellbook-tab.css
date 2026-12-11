@@ -1,0 +1,54 @@
+.tidy5e-sheet:where(.application.npc) {
+  .spellbook-footer {
+    .info {
+      > * {
+        display: flex;
+        align-items: center;
+        flex-direction: row;
+        gap: var(--t5e-size-1x);
+      }
+    }
+
+    /* Both card variants are always rendered, so target the compact card itself. */
+    .spellcasting-class-card.compact {
+      align-content: center;
+      padding: 0 var(--t5e-size-3x) 0 var(--t5e-size-2x);
+
+      .spellcasting-ability select {
+        text-transform: uppercase;
+      }
+    }
+
+    .spellcasting-ability {
+      select {
+        height: 1.5rem;
+      }
+    }
+
+    .spellcasting-ability,
+    .attack,
+    .save {
+      vertical-align: middle;
+
+      span {
+        line-height: var(--t5e-lineheight-longform);
+      }
+    }
+
+    .level {
+      input[type="number"] {
+        height: 1.5rem;
+        max-width: 2.5rem;
+      }
+    }
+
+    .pill.borderless {
+      padding: 0;
+      border: none;
+
+      &.level {
+        padding-left: 0.5rem;
+      }
+    }
+  }
+}

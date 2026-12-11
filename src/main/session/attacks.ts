@@ -1,4 +1,5 @@
-import { type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
+import { tokenEquipmentRollEffects } from './token-block';
+import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, type DerivedSheet, type AttackRider, type ChosenRider, chosenRiderProblems, ridersOnHit, sneakAttackAllowed, applyDamage, attackedByEffects, attacksPerAction, lightAttackDamageBonus, attackedConditions, type AttacksAgainst, cleaveDamageBonus, creatureAttacksAgainst, creatureD20, type CreatureType, type Condition, CONDITION_NAME, creatureSaveBonus, d20Mode, d20StepNotes, damageNotes, type DamageType, type Defenses, grazeDamage, type HitPointResult, type ImposedConditions, type Swallow, MASTERY_NAME, masteryOutcome, nextTurnRound, resolveAttack, resolveSave, rollActionDamage, type RollAgainst, type Rng, rollD20, rollWeaponDamage, saveDamage, sheetD20, type SheetD20, type TargetDamage, targetDamage, TIMED_MASTERY_UNTIL, timedMastery, timedMasteryNote, toppleDc, underwaterAttack } from 'rules-engine';
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
 import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { drainOnDamage } from './restoration';
@@ -420,14 +421,16 @@ export function makeAttack(
   resume?: { roll: D20RollResult; notes: string[]; /** Acerta mesmo errando (Peerless Aim; nota 0105). */ hit?: boolean },
   /** O ataque de uma magia com a arma (True Strike; nota 0143): a parte da magia, na entrada. */
   spellOf?: { entryId: string; part: number },
+  /** Ação de arma derivada exclusivamente pelo Host após validar o inventário do NPC. */
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
 ): PatchOp[] {
-  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf);
+  if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf, npcWeapon);
   const target = ctx.token(data.targetTokenId);
   const attacker = 'tokenId' in data.attacker ? ctx.current.tokens[data.attacker.tokenId] : characterTokenOn(ctx, data.attacker.characterId, target.mapId);
   // Sanctuary (nota 0141): quem ataca a criatura protegida faz a salvaguarda; quem está protegido e ataca perde a proteção.
   const sanctuary = sanctuaryCheck(ctx, playerId, attacker, target, data.visibility);
   if (!sanctuary.passed) return sanctuary.ops;
-  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf, undefined, spellOf)]);
+  return ctx.inSequence([...sanctuary.ops, ...sanctuaryBroken(ctx, playerId, attacker)], [() => rollAttack(ctx, playerId, role, data, cleaveOf, undefined, spellOf, npcWeapon)]);
 }
 
 /** O token do personagem no mapa, se houver. */
@@ -442,6 +445,7 @@ function rollAttack(
   cleaveOf?: string,
   resume?: { roll: D20RollResult; notes: string[]; hit?: boolean },
   spellOf?: { entryId: string; part: number },
+  npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
 ): PatchOp[] {
   const target = ctx.token(data.targetTokenId);
   const declared = { advantage: data.advantage, disadvantage: data.disadvantage };
@@ -558,15 +562,15 @@ function rollAttack(
     const form = token.characterId !== null ? ctx.current.characters[token.characterId]?.form : undefined;
     const creature = form ? ctx.deps.creature(form.monsterId) : ctx.blockOf(token);
     const actionId = data.attacker.actionId;
-    const action = creature?.actions.find((a) => a.id === actionId);
+    const action = npcWeapon?.action ?? creature?.actions.find((a) => a.id === actionId);
     if (!creature || action?.kind !== 'attack') throw violation('Ação de ataque não encontrada no bloco do monstro');
-    useOps = form ? [] : spendMonsterUse(ctx, token, action.id);
-    monsterAction = form ? undefined : { token, id: action.id, name: action.name };
+    useOps = npcWeapon ? npcWeapon.costs : form ? [] : spendMonsterUse(ctx, token, action.id);
+    monsterAction = form || npcWeapon ? undefined : { token, id: action.id, name: action.name };
     onHit = action.imposes.length > 0 ? { imposes: action.imposes, actor: token } : undefined;
     // Bônus do bloco, com a Exaustão, as condições do monstro (Envenenado, Caído…) e os traços (Pack Tactics; nota 0093).
     incoming = action.attackKind !== 'melee_or_ranged' ? { kind: action.attackKind, range: action.attackKind } : undefined;
     const roll = { kind: 'attack', ...(action.attackKind !== 'melee_or_ranged' ? { attackKind: action.attackKind } : {}) } as const;
-    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, token.spellEffects, monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
+    d20 = creatureD20({ label: 'Bônus de ataque', modifier: action.toHit }, ctx.conditionsOf(token), roll, declared, [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), npcWeapon ? 'weapon' : 'other')], monsterTraitRoll(ctx, token, roll, { attack: incoming, target }));
     attackerToken = token;
     // Corpo a corpo ou à distância: a de arremesso, pela distância até o alvo (além do alcance, à distância).
     const distance = ctx.distanceBetween(token, target);
@@ -587,6 +591,7 @@ function rollAttack(
       ? { ...targetDefenses, defenses: { ...targetDefenses.defenses, resistances: targetDefenses.defenses.resistances.filter((r) => !ignoreResistance.includes(r.damageType)) } }
       : targetDefenses;
   const around = attackCircumstances(ctx, attackerToken, target, new Set(), incoming);
+  if (npcWeapon) around.disadvantage.push(...npcWeapon.disadvantages);
   // Debaixo d'água (nota 0136): a arma de quem está submerso.
   if (attackerToken?.underwater) {
     const wet = underwaterAttack({ ...weaponUnderwater, swims: swims(ctx, attackerToken), distanceFeet: ctx.distanceBetween(attackerToken, target) });
@@ -746,6 +751,7 @@ function rollAttack(
     disadvantage: d20.disadvantage,
     notes: [
       ...counted.notes,
+      ...(npcWeapon?.notes ?? []),
       ...(resume?.notes ?? []),
       ...d20StepNotes(result.roll.steps),
       ...autoCriticalNote,
@@ -1243,7 +1249,7 @@ export function saveOf(
   const traits = monsterTraitRoll(ctx, token, { kind: 'save', ability }, { against });
   // As auras dos personagens aliados que alcançam o monstro (Aura of Protection; nota 0114).
   const auras = characterAurasOnToken(ctx.current, (c) => ctx.deps.characterSheet(c), token);
-  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras], traits);
+  const roll = creatureD20({ label: 'Salvaguarda do bloco', modifier: creatureSaveBonus(creature, ability) }, state, { kind: 'save', ability }, declared, [...token.spellEffects, ...auras, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), 'save')], traits);
   // Evasion do bloco (o Assassin), menos Incapacitado (nota 0086).
   const evasion = !state.conditions.has('incapacitated') && creature.traits.some((t) => t.effects.some((e) => e.type === 'evasion' && e.ability === ability));
   return { ...roll, reminders: [...roll.reminders, ...reminders], defenses: withTimedResistance(ctx, token, defenses), evasion };

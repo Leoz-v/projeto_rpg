@@ -65,7 +65,7 @@ export function resolveSelfInspirations(
 }
 
 /** O tipo de Teste d20 de um alvo de rolagem da ficha: perícia e iniciativa são testes de atributo. */
-export function inspirationRollOf(target: { kind: 'skill' | 'save' | 'initiative' | 'death_save' | 'attack' }): InspirationRoll {
+export function inspirationRollOf(target: { kind: 'ability' | 'skill' | 'save' | 'initiative' | 'death_save' | 'attack' }): InspirationRoll {
   if (target.kind === 'attack') return 'attack';
   if (target.kind === 'save' || target.kind === 'death_save') return 'save';
   return 'check';

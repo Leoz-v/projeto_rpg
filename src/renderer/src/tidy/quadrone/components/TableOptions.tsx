@@ -1,0 +1,48 @@
+import { useState } from 'react';
+import { DocumentSheetDialog } from '../applications/Dialogs';
+import { SortableConfigurationList } from './SortableConfigurationList';
+import { GoldHeaderUnderline } from './GoldHeaderUnderline';
+import { ATTACK_ROW_ACTIONS, FEATURE_ROW_ACTIONS, INVENTORY_ROW_ACTIONS, SPELL_ROW_ACTIONS } from '../features/row-actions';
+import { ACTION_LABELS, COLUMN_OPTIONS, DOMAIN_LABELS, emptyList, emptyTableLayout, orderedEntries, mergeLayoutOrder, type LayoutEntry, type LayoutList, type TableDomain, type TableLayout } from '../features/table-layout';
+
+const ACTION_OPTIONS: Record<TableDomain, LayoutEntry[]> = {
+  attack: ATTACK_ROW_ACTIONS.map(({key}) => ({key,label:ACTION_LABELS[key] ?? key})),
+  inventory: INVENTORY_ROW_ACTIONS.map(({key}) => ({key,label:ACTION_LABELS[key] ?? key})),
+  feature: FEATURE_ROW_ACTIONS.map(({key}) => ({key,label:key === 'menu' ? 'Menu da característica' : ACTION_LABELS[key] ?? key})),
+  spell: SPELL_ROW_ACTIONS.map(({key}) => ({key,label:ACTION_LABELS[key] ?? key})),
+  container: [],
+};
+const TAB_DOMAINS: Record<string, TableDomain[]> = {
+  actions:['attack','inventory','spell','feature'], inventory:['inventory','container'], 'group-inventory':['container'], features:['feature'], spellbook:['spell'],
+};
+/** Native SortableListbox hierarchy, with keyboard/button and drag reordering.
+ * Visibility is a local presentation preference, never document permissions. */
+function SortableList({ entries, value, onChange, visibility }: { entries: readonly LayoutEntry[]; value: LayoutList; onChange: (value: LayoutList) => void; visibility: boolean }) {
+  const rows = orderedEntries(entries, value, true).map(row => ({id:row.key,title:row.label,show:!value.hidden.includes(row.key)}));
+  return <SortableConfigurationList rows={rows} label="Ordem" onReorder={ids => onChange({...value,order:mergeLayoutOrder(ids,value.order)})}
+    onToggle={visibility ? id => onChange({...value,hidden:value.hidden.includes(id) ? value.hidden.filter(key => key !== id) : [...value.hidden,id]}) : undefined} />;
+}
+
+/** SheetTabOptions.svelte section options + standalone column/action partitions.
+ * The latter are local adapters to the upstream column and row action runtimes. */
+export function TableOptions({ tab, sections, layout, onSave, onClose }: {tab:string; sections:readonly LayoutEntry[]; layout:TableLayout; onSave:(value:TableLayout)=>void; onClose:()=>void}) {
+  const [draft,setDraft] = useState(layout);
+  const columnOptions = (domain: TableDomain) => tab === 'group-inventory' && domain === 'container' ? [...COLUMN_OPTIONS.container, {key:'uses',label:'Usos'}, {key:'time',label:'Tempo'}, {key:'price',label:'Preço'}, {key:'capacityTracker',label:'Capacidade'}, {key:'capacityBar',label:'Barra de capacidade'}] : COLUMN_OPTIONS[domain];
+  return <DocumentSheetDialog title="Configurar aba" iconClass="fas fa-gear" dialogClass="sheet-tab-configuration"
+    confirmLabel="Salvar" cancelLabel="Cancelar" onClose={onClose} onConfirm={() => {onSave(draft);onClose();}}>
+    <fieldset className="section-config-container">
+      <legend>Seções<GoldHeaderUnderline /></legend>
+      <SortableList entries={sections} value={draft.sections} visibility onChange={sections => setDraft(previous => ({...previous,sections}))} />
+    </fieldset>
+    {(TAB_DOMAINS[tab] ?? []).map(domain => <fieldset key={domain}>
+      <legend>{DOMAIN_LABELS[domain]}<GoldHeaderUnderline /></legend>
+      {columnOptions(domain).length > 0 && <><h3 className="font-title-small">Colunas</h3>
+        <SortableList entries={columnOptions(domain)} value={draft.columns[domain] ?? emptyList()} visibility
+          onChange={value => setDraft(previous => ({...previous,columns:{...previous.columns,[domain]:value}}))} /></>}
+      {ACTION_OPTIONS[domain].length > 0 && <><h3 className="font-title-small">Ordem das ações</h3>
+        <SortableList entries={ACTION_OPTIONS[domain]} value={draft.actions[domain] ?? emptyList()} visibility={false}
+          onChange={value => setDraft(previous => ({...previous,actions:{...previous.actions,[domain]:value}}))} /></>}
+    </fieldset>)}
+    <button type="button" className="button button-secondary" onClick={() => setDraft(emptyTableLayout())}>Restaurar padrões</button>
+  </DocumentSheetDialog>;
+}

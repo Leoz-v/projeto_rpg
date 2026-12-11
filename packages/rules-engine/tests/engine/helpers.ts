@@ -59,6 +59,7 @@ export function derive(options: {
   compendium?: Compendium;
   conditions?: TableConditions;
   form?: SheetForm;
+  wizardPreparedSpells?: readonly string[];
 }): DerivedSheet {
   return deriveSheet({
     character: CharacterSchema.parse({ id: 'test', name: 'Teste', baseScores: options.baseScores ?? STANDARD, steps: options.steps ?? fighterSteps() }),
@@ -67,6 +68,7 @@ export function derive(options: {
     compendium: options.compendium ?? loadSrdCompendium(),
     conditions: options.conditions,
     form: options.form,
+    wizardPreparedSpells: options.wizardPreparedSpells,
   });
 }
 

@@ -23,6 +23,7 @@ import {
   MapSchema,
   type PatchOp,
   type Role,
+  type SessionCharacter,
   type SessionState,
   type TerrainHeightfield,
   type Token,
@@ -135,7 +136,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
     if (viewer.role === 'gm') return entry;
     return { ...entry, results: entry.results.filter((r) => seesInitiative(tokens[r.tokenId], viewer)) };
   }
-  if (entry.kind === 'recharge_roll') {
+  if (entry.kind === 'recharge_roll' || (entry.kind === 'monster_action' && entry.privateInventory)) {
     const token = tokens[entry.tokenId];
     if (viewer.role === 'gm' || (token && seesTokenHp(token, viewer))) return entry;
     return { kind: 'hidden_roll', id: entry.id, at: entry.at, authorId: entry.authorId };
@@ -143,6 +144,7 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
   const secret =
     entry.kind === 'roll' ||
     entry.kind === 'd20_roll' ||
+    entry.kind === 'npc_d20_roll' ||
     entry.kind === 'damage_roll' ||
     entry.kind === 'attack_roll' ||
     entry.kind === 'save_roll' ||
@@ -200,6 +202,12 @@ function redactCombat(
 }
 
 function redactToken(token: Token, viewer: Viewer, detection?: TargetDetectionResult): Token {
+  if (!seesTokenHp(token, viewer) || (viewer.role !== 'gm' && detection?.level === DETECTION_LEVELS.IMPRECISE)) {
+    token = { ...token };
+    delete token.npcJournal;
+    delete token.npcBiography;
+    delete token.npcInventory;
+  }
   if (viewer.role !== 'gm' && detection && detection.level === DETECTION_LEVELS.IMPRECISE) {
     return {
       ...token,
@@ -390,6 +398,36 @@ function detectionSignature(det: TargetDetectionResult): string {
 }
 
 /** O estado que esse cliente pode ver. */
+function redactCharacterNotes(character: SessionCharacter, viewer: Viewer): SessionCharacter {
+  if (viewer.role === 'gm' || character.ownerId === viewer.playerId) return character;
+  const publicCharacter = { ...character };
+  delete publicCharacter.biography;
+  if (character.journal !== undefined) publicCharacter.journal = character.journal.filter((entry) => entry.visibility === 'shared');
+  return publicCharacter;
+}
+
+/** A lista filtrada também remove relações com facções que o jogador não conhece. */
+export function visibleFactions(state: SessionState, viewer: Viewer): NonNullable<SessionState['factions']> {
+  const factions = state.factions ?? {};
+  if (viewer.role === 'gm') return factions;
+  const owns = (characterId: string) => state.characters[characterId]?.ownerId === viewer.playerId;
+  const visible = Object.values(factions).filter((faction) => {
+    const visibility = faction.visibility ?? 'public';
+    return visibility === 'public' || (visibility === 'members' && faction.members.some((member) => owns(member.characterId)));
+  });
+  const ids = new Set(visible.map((faction) => faction.id));
+  return Object.fromEntries(visible.map((faction) => [faction.id, {
+    ...faction,
+    members: faction.memberVisibility === 'self' ? faction.members.filter((member) => owns(member.characterId)) : faction.members,
+    relationships: Object.fromEntries(Object.entries(faction.relationships).filter(([id]) => ids.has(id))),
+  }]));
+}
+
+function ownSheetPreferences(state: SessionState, playerId: string): NonNullable<SessionState['sheetPreferences']> {
+  const record = state.sheetPreferences?.[playerId];
+  return record ? { [playerId]: record } : {};
+}
+
 export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
   if (viewer.role === 'gm') return state;
   const visionCache = visionCacheFor(state, vision);
@@ -410,11 +448,17 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
     if (!map?.fog.autoEnabled) return !tok.hidden;
     return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
   };
+  const publicState = { ...state };
+  delete publicState.itemDefinitionDrafts;
   return {
-    ...state,
+    ...publicState,
     chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
+    characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
+    ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
+    ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
+    ...(state.encounters === undefined ? {} : { encounters: {} }),
     proposals: visibleProposals(state, viewer),
     pendingSaves: {},
     // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
@@ -459,7 +503,7 @@ export function visibleProposals(state: SessionState, viewer: Viewer): SessionSt
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
-const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses)(?:\/|$)/;
+const TOKEN_HP_PATH = /^\/tokens\/([^/]+)\/(?:hp|uses|npcJournal|npcInventory|npcBiography)(?:\/|$)/;
 const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
@@ -529,6 +573,36 @@ export function opsFor(
   };
 
   const filtered = ops.flatMap((op): PatchOp[] => {
+    // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
+    if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
+    if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
+    if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
+    if (op.path === '/itemDefinitionDrafts' || op.path.startsWith('/itemDefinitionDrafts/')) return [];
+    // Não transmitir a biografia privada nem em um patch de personagem inteiro.
+    if (op.path === '/characters' && op.op !== 'remove') {
+      return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];
+    }
+    const characterPath = /^\/characters\/([^/]+)(?:\/(.*))?$/.exec(op.path);
+    if (characterPath?.[1] !== undefined) {
+      const character = state.characters[characterPath[1]];
+      const field = characterPath[2];
+      if (field === undefined && op.op !== 'remove') {
+        return character ? [{ ...op, value: redactCharacterNotes(character, viewer) }] : [];
+      }
+      if (field === 'biography' || field?.startsWith('biography/')) {
+        return character?.ownerId === viewer.playerId ? [op] : [];
+      }
+      if (field === 'journal' || field?.startsWith('journal/')) {
+        if (!character) return [];
+        if (character.ownerId === viewer.playerId) return [op];
+        const after = redactCharacterNotes(character, viewer).journal ?? [];
+        const beforeCharacter = prevState?.characters[characterPath[1]];
+        const before = beforeCharacter ? redactCharacterNotes(beforeCharacter, viewer).journal ?? [] : undefined;
+        if (before !== undefined && JSON.stringify(before) === JSON.stringify(after)) return [];
+        // Reenvia somente a lista pública; uma mudança shared -> private remove a entrada do cliente.
+        return [{ op: 'add', path: toPointer('characters', character.id, 'journal'), value: after }];
+      }
+    }
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.
     if (prevState && (op.path === '/combat' || op.path === '/targets' || op.path.startsWith('/targets/'))) return [];
     if (!prevState && (op.path === '/targets' || op.path.startsWith('/targets/'))) {
@@ -620,6 +694,15 @@ export function opsFor(
     return [op];
   });
 
+  if (ops.some((op) => op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/'))) {
+    const after = ownSheetPreferences(state, viewer.playerId);
+    if (!prevState || JSON.stringify(ownSheetPreferences(prevState, viewer.playerId)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/sheetPreferences', value: after });
+  }
+  const factionOps = ops.some((op) => op.path === '/factions' || op.path.startsWith('/factions/'));
+  if (state.factions !== undefined && (factionOps || (prevState && JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(visibleFactions(state, viewer))))) {
+    const after = visibleFactions(state, viewer);
+    if (!prevState || prevState.factions === undefined || JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/factions', value: after });
+  }
   if (!prevState) return filtered;
 
   const combatBefore = redactCombat(prevState.combat, viewer, prevState.tokens, wasPreciseForCombat);
@@ -648,7 +731,7 @@ export function opsFor(
       if (token) filtered.push({ op: 'add', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
     } else if (before.visible && !after.visible) {
       filtered.push({ op: 'remove', path: toPointer('tokens', id) });
-    } else if (before.visible && after.visible && detectionSignature(before) !== detectionSignature(after)) {
+    } else if (before.visible && after.visible && (detectionSignature(before) !== detectionSignature(after) || (prevState.tokens[id] && state.tokens[id] && seesTokenHp(prevState.tokens[id], viewer) !== seesTokenHp(state.tokens[id], viewer)))) {
       const token = state.tokens[id];
       if (token) filtered.push({ op: 'replace', path: toPointer('tokens', id), value: redactToken(token, viewer, after) });
     }

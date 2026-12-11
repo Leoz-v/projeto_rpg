@@ -1,10 +1,12 @@
+import { waysToCast } from './sheet-availability';
+import { spellStateBlock } from '../../../shared/spell-state';
+import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, type ReactNode, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import { availableSpellSlots } from 'rules-engine/spell-slots';
-import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
+import type { ChatEntry, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
 import type { ChatViewer } from './Chat';
@@ -23,39 +25,16 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
  * alvos de cada uma (`spell.effect`, nota 0055).
  */
 
-type Using = IntentData<'spell.cast'>['using'];
 
 const levelLabel = (level: number): string => (level === 0 ? 'truque' : `${level}º`);
 
-/** As formas de conjurar que a magia permite agora, com o rótulo para a tela. */
-function waysToCast(sheet: DerivedSheet, character: SessionCharacter, spellId: string): { key: string; label: string; using: Using }[] {
-  const castable = sheet.spellcasting.castable.find((c) => c.spellId === spellId);
-  if (!castable) return [];
-  const ways: { key: string; label: string; using: Using }[] = [];
-  const { free } = castable;
-  if (free === 'cantrip') ways.push({ key: 'free', label: 'Truque', using: 'free' });
-  else if (free === 'at_will') ways.push({ key: 'free', label: 'À vontade', using: 'free' });
-  else if (free) {
-    const resource = sheet.resources.find((r) => r.id === free.resourceId);
-    const left = resource ? availableUses(resource.max, character.resourcesSpent, resource.id) : 0;
-    if (resource && left > 0) ways.push({ key: 'free', label: `Uso gratuito (${left}/${resource.max})`, using: 'free' });
-  }
-  if (castable.slots) {
-    const { levels, pact } = availableSpellSlots(sheet.spellcasting, character.spellSlotsSpent);
-    for (const pool of levels) {
-      if (pool.level >= castable.level && pool.available > 0) ways.push({ key: `slot-${pool.level}`, label: `Espaço de ${pool.level}º (${pool.available}/${pool.total})`, using: { slot: { level: pool.level } } });
-    }
-    if (pact && pact.level >= castable.level && pact.available > 0) ways.push({ key: 'pact', label: `Espaço de Pacto ${pact.level}º (${pact.available}/${pact.total})`, using: { slot: 'pact' } });
-  }
-  if (castable.ritual && castable.level > 0) ways.push({ key: 'ritual', label: 'Ritual (sem espaço, +10 min)', using: 'ritual' });
-  return ways;
-}
-
-export function CastSpellForm({ character, sheet, names }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string> }) {
+export function CastSpellForm({ character, sheet, names, initialSpellId }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string }) {
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
-  const [spellId, setSpellId] = useState('');
+  const [selectedSpellId, setSpellId] = useState(() => initialSpellId ?? '');
+  const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
   const [wayKey, setWayKey] = useState('');
   const [ability, setAbility] = useState<Ability | ''>('');
+  const [classId,setClassId] = useState('');
   const [metamagic, setMetamagic] = useState<MetamagicOption[]>([]);
   const [transmuteTo, setTransmuteTo] = useState<DamageType | ''>('');
   const [overchannel, setOverchannel] = useState(false);
@@ -74,8 +53,11 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
   const ways = spellId ? waysToCast(sheet, character, spellId) : [];
   const way = ways.find((w) => w.key === wayKey) ?? ways[0];
   // Magia de duas fontes com atributos diferentes: quem conjura escolhe (sem escolha, o Host usa a de maior CD).
-  const casters = castable.find((c) => c.spellId === spellId)?.casters ?? [];
+  const casters = (castable.find((c) => c.spellId === spellId)?.casters ?? []).filter(c => way?.using === 'ritual' || !c.ritualOnly);
   const caster = casters.find((c) => c.ability === ability);
+  const mode = way === undefined ? undefined : typeof way.using === 'object' ? 'slots' : way.using;
+  const classOptions = spellClassOptions(sheet.spellcasting,spellId).filter(option=>mode!==undefined && option.modes.includes(mode));
+  const chosenClass = mode === undefined ? undefined : classSourceForCast(sheet.spellcasting,spellId,mode,classId || character.spellClassSources?.[spellId]);
   // Overchannel (nota 0110): com espaço de 1º até o máximo; do segundo uso, o dano em quem conjura.
   const slotLevel = way && typeof way.using === 'object' ? (way.using.slot === 'pact' ? sheet.spellcasting.pactSlots?.level : way.using.slot.level) : undefined;
   const overchannelFits = sheet.overchannel !== undefined && slotLevel !== undefined && slotLevel <= sheet.overchannel.maxSlotLevel;
@@ -86,7 +68,7 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
     setBusy(true);
     const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
     const over = overchannel && overchannelFits ? { overchannel: true as const } : {};
-    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(caster ? { ability: caster.ability } : {}), ...meta, ...over } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(chosenClass ? { classId:chosenClass.classId } : caster ? { ability: caster.ability } : {}), ...meta, ...over } }).then((refused) => {
       setBusy(false);
       setError(refused);
       if (!refused) {
@@ -105,6 +87,7 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
           setSpellId(e.target.value);
           setWayKey('');
           setAbility('');
+          setClassId('');
           setMetamagic([]);
           setTransmuteTo('');
           setOverchannel(false);
@@ -130,7 +113,10 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
                 </option>
               ))}
             </select>
-            {casters.length > 1 && (
+            {classOptions.length > 1 && <select aria-label="Classe de conjuração" value={chosenClass?.classId ?? ''} onChange={e=>{setClassId(e.target.value);}}>
+              {classOptions.map(option=><option key={option.classId} value={option.classId}>{names[option.classId] ?? option.classId} — {ABILITY_LABEL[option.ability].long}</option>)}
+            </select>}
+            {!chosenClass && casters.length > 1 && (
               <select aria-label="Atributo de conjuração" value={caster?.ability ?? ''} onChange={(e) => { setAbility(casters.find((c) => c.ability === e.target.value)?.ability ?? ''); }}>
                 {casters.map((c, i) => (
                   <option key={c.ability} value={i === 0 ? '' : c.ability}>
@@ -175,7 +161,7 @@ export function CastSpellForm({ character, sheet, names }: { character: SessionC
             )}
           </>
         ) : (
-          <span className="hint">Sem espaço ou uso disponível.</span>
+          <span className="hint">{spellStateBlock(character) ?? (sheet.spellcasting.canCast ? 'Sem espaço ou uso disponível.' : 'Não pode conjurar com a armadura atual.')}</span>
         ))}
       {!sheet.spellcasting.canCast && <span className="hint">Armadura sem treinamento: não pode conjurar.</span>}
       {error && (

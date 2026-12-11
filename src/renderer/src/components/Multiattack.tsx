@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Creature, Multiattack as MultiattackData } from 'rules-engine/schemas';
 import { availableMonsterUses, LEGENDARY_ACTIONS_ID, monsterSpellUseId } from 'rules-engine/monster-uses';
 import { multiattackFits, multiattackSlots } from 'rules-engine/multiattack';
@@ -19,7 +19,21 @@ interface Row {
   mode: Mode;
 }
 
-function MultiattackForm({ token, block, action, data, description, targets, onError }: { token: Token; block: MonsterBlockView; action: Creature['actions'][number]; data: MultiattackData; description: string; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
+type CompoundAction = Extract<Creature['actions'][number], { kind: 'text' }> & { multiattack: MultiattackData };
+
+/** The protocol selects the first non-legendary multiattack when actionId is
+ * absent. Never advertise a second ordinary row as a different executable action. */
+export function multiattackRows(actions: readonly Creature['actions'][number][]): CompoundAction[] {
+  const compound = actions.filter((action): action is CompoundAction => action.kind === 'text' && action.multiattack !== undefined);
+  const normal = compound.find(action => action.activation !== 'legendary');
+  return compound.filter(action => action === normal || action.activation === 'legendary');
+}
+
+export function MultiattackForm({ token, block, action, data, description, targets, onError, pending = false, execute, requireExplicitTarget = false }: {
+  token: Token; block: MonsterBlockView; action: Creature['actions'][number]; data: MultiattackData;
+  description: string; targets: readonly TargetOption[]; onError: (m: string | null) => void;
+  pending?: boolean; execute?: (action: () => Promise<string | null>) => void; requireExplicitTarget?: boolean;
+}) {
   const [option, setOption] = useState(0);
   const { creature } = block;
   const legendary = action.activation === 'legendary';
@@ -44,9 +58,10 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
   const initial = (o: number): Row[] => multiattackSlots(data, o).map((s) => ({ actionId: s.actions.find((id) => !spent(id)) ?? '', target: '', saveTargets: [], mode: 'normal' }));
   const [rows, setRows] = useState<Row[]>(() => initial(0));
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const slots = multiattackSlots(data, option);
-  // Sem alvo escolhido, vale o primeiro da lista.
-  const targetOf = (row: Row): string => (targets.some((t) => t.id === row.target) ? row.target : (targets[0]?.id ?? ''));
+  // The GM panel retains its default target; inline sheet rows require a deliberate choice.
+  const targetOf = (row: Row): string => targets.some(t => t.id === row.target) ? row.target : requireExplicitTarget ? '' : (targets[0]?.id ?? '');
   const used = rows.filter((r) => r.actionId !== '');
   const ready =
     used.length > 0 &&
@@ -56,8 +71,8 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
     setRows(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   };
   const send = (): void => {
-    setBusy(true);
-    void sendIntent({
+    if (pending || busy || inFlight.current || !ready || blocked) return;
+    const request = () => sendIntent({
       kind: 'attack.multi',
       data: {
         tokenId: token.id,
@@ -70,10 +85,13 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
         })),
         visibility: 'public',
       },
-    }).then((refused) => {
-      setBusy(false);
-      onError(refused);
     });
+    if (execute) { execute(request); return; }
+    inFlight.current = true;
+    setBusy(true);
+    void Promise.resolve().then(request).then(onError, (error: unknown) => {
+      onError(error instanceof Error ? error.message : String(error));
+    }).finally(() => { inFlight.current = false; setBusy(false); });
   };
   const label = (o: number): string => multiattackSlots(data, o).map((s) => s.actions.map(nameOf).join(' ou ')).join(', ');
   return (
@@ -118,6 +136,7 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
             {row.actionId !== '' && !isSave(row) && !spellOf(row.actionId) && (
               <>
                 <select aria-label={`Alvo ${i + 1}`} value={targetOf(row)} onChange={(e) => { change(i, { target: e.target.value }); }}>
+                  {requireExplicitTarget && <option value="">Escolha um alvo</option>}
                   {targets.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -143,7 +162,7 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
           Até {data.replace.max} troca(s){data.replace.cost > 1 ? `, cada uma no lugar de ${data.replace.cost} ataques: marque "não usar" nos outros` : ''}.
         </p>
       )}
-      <button type="button" className="secondary" disabled={busy || !ready || blocked} onClick={send}>
+      <button type="button" className="secondary" disabled={pending || busy || !ready || blocked} onClick={send}>
         {blocked ? 'Sem usos' : legendary ? 'Usar ação lendária' : 'Rolar Multiattack'}
       </button>
     </div>
@@ -153,12 +172,13 @@ function MultiattackForm({ token, block, action, data, description, targets, onE
 export function Multiattack({ token, targets, onError }: { token: Token; targets: readonly TargetOption[]; onError: (m: string | null) => void }) {
   // Numa forma (nota 0124), o Multiattack da forma.
   const monsterId = token.form?.monsterId ?? token.monsterId;
-  const [block, setBlock] = useState<MonsterBlockView | null>(null);
+  const [loaded, setLoaded] = useState<{ monsterId: string; block: MonsterBlockView | null } | null>(null);
+  const block = loaded?.monsterId === monsterId ? loaded.block : null;
   useEffect(() => {
     let alive = true;
     if (monsterId !== null) {
       void window.vtt.monsterBlock(monsterId).then((r) => {
-        if (alive && r.ok) setBlock(r.value);
+        if (alive && r.ok) setLoaded({ monsterId, block: r.value });
       });
     }
     return () => {
@@ -168,8 +188,7 @@ export function Multiattack({ token, targets, onError }: { token: Token; targets
   if (!block) return null;
   return (
     <>
-      {shiftedVariant(block.creature, token.shift?.formId).actions.map((a) =>
-        a.kind === 'text' && a.multiattack !== undefined ? (
+      {multiattackRows(shiftedVariant(block.creature, token.shift?.formId).actions).map((a) =>
           a.activation === 'legendary' ? (
             <details key={a.id}>
               <summary>Ação lendária: {a.name}</summary>
@@ -177,8 +196,7 @@ export function Multiattack({ token, targets, onError }: { token: Token; targets
             </details>
           ) : (
             <MultiattackForm key={a.id} token={token} block={block} action={a} data={a.multiattack} description={a.description} targets={targets} onError={onError} />
-          )
-        ) : null,
+          ),
       )}
     </>
   );

@@ -319,3 +319,21 @@ describe('spellcasting', () => {
     expect(sheet.pending.map((p) => p.choiceId)).toEqual(['spellcasting_ability']);
   });
 });
+
+
+describe('Wizard prepared spells', () => {
+  it('keeps legacy casting unchanged and restricts slots after explicit preparation', () => {
+    const legacy = derive({ steps: wizardSteps });
+    expect(legacy.spellcasting.castable.find(s => s.spellId === 'magic_missile')?.slots).toBe(true);
+    const sheet = derive({ steps: wizardSteps, wizardPreparedSpells: ['mage_armor', 'sleep', 'thunderwave', 'feather_fall'] });
+    expect(sheet.spellcasting.classes.find(c => c.classId === 'wizard')?.preparedSpellIds).toEqual(['mage_armor', 'sleep', 'thunderwave', 'feather_fall']);
+    expect(sheet.spellcasting.castable.find(s => s.spellId === 'magic_missile')).toBeUndefined();
+    expect(sheet.spellcasting.castable.find(s => s.spellId === 'detect_magic')).toMatchObject({ ritual: true, slots: false, casters: [{ ritualOnly: true }] });
+    expect(sheet.spellcasting.castable.find(s => s.spellId === 'fire_bolt')?.free).toBe('cantrip');
+    expect(sheet.spellcasting.castable.find(s => s.spellId === 'shield')).toBeDefined();
+  });
+  it('never enables unknown spells or exceeds the class limit after build changes', () => {
+    const sheet = derive({ steps: wizardSteps, wizardPreparedSpells: ['unknown', 'mage_armor', 'mage_armor', 'sleep', 'thunderwave', 'feather_fall', 'magic_missile'] });
+    expect(sheet.spellcasting.classes.find(c => c.classId === 'wizard')?.preparedSpellIds).toEqual(['mage_armor', 'sleep', 'thunderwave', 'feather_fall']);
+  });
+});

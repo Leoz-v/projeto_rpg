@@ -1,5 +1,7 @@
-import { abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, monsterSpells, resolveCreature, scrollSpells, summonView } from 'rules-engine';
-import type { ItemSummary, MonsterAction, MonsterBlockView, MonsterSummary } from '../shared/ipc';
+import { SKILLS, SKILL_ABILITY, chargedItem, npcItemCastingSupported, npcItemSpellChoices, npcArmorDefinition, npcWeaponDefinition, CONDITION_NAME, DAMAGE_NAME, effectiveConditions, withoutRevealed, npcHealingUse, npcAccessoryDefenses, npcAccessorySaveEffects, npcAccessoryPassiveEffects, abilityModifier, baseItemOptions, type Compendium, type Creature, creatureSaveBonus, creatureDefenses, creatureVisionProfile, monsterSpells, resolveCreature, scrollSpells, shapeShiftOf, summonView } from 'rules-engine';
+import { npcBlockKey, type ItemSummary, type MonsterAction, type MonsterBlockView, type MonsterSummary, type NpcDefenseView, type SpellCatalogEntry } from '../shared/ipc';
+import { homebrewRestoration, type Token } from '../shared/protocol';
+import { tokenBlock, tokenCombatDefenses } from './session/token-block';
 
 /**
  * Consultas ao compêndio para a tela. O compêndio fica no processo main (o
@@ -29,14 +31,63 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
   if (q === '') return [];
   return compendium.items
     .map((item) => ({ item, name: normalize(item.name) }))
-    .filter(({ name }) => name.includes(q))
+    .filter(({ item, name }) => q.startsWith('id:') ? item.id === query.trim().slice(3) : name.includes(q))
     .sort((a, b) => Number(b.name.startsWith(q)) - Number(a.name.startsWith(q)) || a.item.name.localeCompare(b.item.name, 'en'))
     .slice(0, limit)
     .map(({ item }): ItemSummary => {
+      const variants = item.kind === 'magic_item' && item.variants.length > 0 ? item.variants.map(v => v.id) : [undefined];
+      const npcCapabilities = variants.flatMap(variantId => {
+        const healing = npcHealingUse(item, variantId) !== undefined;
+        const restoration = item.id.startsWith('homebrew_') ? homebrewRestoration(item) : undefined;
+        const defense = npcAccessoryDefenses(item, variantId).length > 0;
+        const variantRef = variantId === undefined ? {} : { variantId };
+        const capabilities: NonNullable<ItemSummary['npcCapabilities']> = [];
+        const saveBonus = npcAccessorySaveEffects(item, variantId).length > 0;
+        const passive = npcAccessoryPassiveEffects(item, variantId).length > 0;
+        const charged = chargedItem(item);
+        const casting = npcItemCastingSupported(item) ? { requiresAttunement: item.attunement !== undefined, requiresEquipped: item.casting.carried !== true, ...(item.attunement?.spellcaster ? { requiresSpellcaster: true } : {}), spells: item.casting.spells.flatMap(known => {
+          const spell = compendium.spells.find(s => s.id === known.spellId);
+          if (!spell) return [];
+          const choices = npcItemSpellChoices(item, spell.id, spell.level);
+          return choices.length ? [{ spellId: spell.id, name: spell.name, choices }] : [];
+        }) } : undefined;
+        const basic = { ...variantRef, healing, defense, ...(restoration ? { restoration: true } : {}), ...(saveBonus ? { saveBonus } : {}), ...(passive ? { passive: true } : {}), ...(charged ? { charges: { max: charged.max, ...(charged.regain ? { regain: charged.regain } : {}) } } : {}), ...(casting?.spells.length ? { casting } : {}) };
+        if (healing || restoration || defense || saveBonus || passive || charged || casting?.spells.length) capabilities.push(basic);
+        const bases = item.kind === 'magic_item' && (item.base?.kind === 'weapon' || item.base?.kind === 'armor') ? baseItemOptions(item, compendium).map(base => base.id) : [undefined];
+        for (const baseItemId of bases) {
+          const baseRef = baseItemId === undefined ? {} : { baseItemId };
+          const ref = { itemId: item.id, ...variantRef, ...baseRef };
+          const lookup = (id: string) => compendium.items.find(candidate => candidate.id === id);
+          const armor = npcArmorDefinition(ref, item, lookup);
+          if (armor) capabilities.push({ ...variantRef, ...baseRef, armor: {
+            category: armor.category, base: armor.base, dexterity: armor.dexterity, bonus: armor.bonus, stealth: armor.stealth, requiresAttunement: armor.attunement,
+            ...(armor.dexCap !== undefined ? { dexCap: armor.dexCap } : {}),
+            ...(armor.strength !== undefined ? { strength: armor.strength } : {}),
+          } });
+          const definition = npcWeaponDefinition(ref, item, lookup);
+          if (!definition) continue;
+          const weapon = definition.weapon;
+          capabilities.push({ ...variantRef, ...baseRef, healing: false, defense: false, weapon: {
+            versatile: !!weapon.versatileDice,
+            ...(weapon.attackKind === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : {}),
+            ...(weapon.range ? { range: weapon.range } : {}),
+            ...(weapon.ammunition ? { ammunition: weapon.ammunition } : {}),
+            ...(weapon.properties.includes('thrown') ? { thrown: true } : {}),
+            ...(definition.attunement ? { requiresAttunement: true } : {}),
+            ...(definition.manual ? { manual: true } : {}),
+            ...(definition.attackBonus ? { attackBonus: definition.attackBonus } : {}),
+            ...(definition.damageBonus ? { damageBonus: definition.damageBonus } : {}),
+            ...(definition.extraDamage.length ? { extraDamage: definition.extraDamage.map(d => d.dice + ' ' + DAMAGE_NAME[d.type]) } : {}),
+          } });
+        }
+        return capabilities;
+      });
+      const npc = npcCapabilities.length ? { npcCapabilities } : {};
       if (item.kind !== 'magic_item') {
         const gear = item.kind === 'gear' ? item : undefined;
         const mount = gear?.mount;
         return {
+          ...npc,
           id: item.id,
           name: item.name,
           kind: item.kind,
@@ -51,6 +102,7 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
       const rarities = item.rarity ? [item.rarity] : item.variants.map((v) => v.rarity);
       const rarity = [...new Set(rarities)].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
       return {
+        ...npc,
         id: item.id,
         name: item.name,
         kind: item.kind,
@@ -63,11 +115,25 @@ export function searchItems(compendium: Compendium, query: string, limit = 30): 
     });
 }
 
+/** Shared presentation of engine-derived defenses, not a second rule implementation. */
+function defensePresentation(defenses: ReturnType<typeof creatureDefenses>['defenses']) {
+  return {
+    resistances: defenses.resistances.map(r => DAMAGE_NAME[r.damageType]),
+    vulnerabilities: defenses.vulnerabilities.map(r => DAMAGE_NAME[r.damageType]),
+    immunities: defenses.damageImmunities.map(r => DAMAGE_NAME[r.damageType]),
+    conditionImmunities: defenses.conditionImmunities.map(c => CONDITION_NAME[c.condition]),
+    damageReductions: defenses.damageReductions.map(r => ({ damageType: DAMAGE_NAME[r.damageType], amount: r.amount, source: r.source.name })),
+  };
+}
+
 /** Bloco inteiro de um monstro; `null` se não existe. */
 export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterBlockView | null {
   // O bloco dentro de uma magia (nota 0126) também: montado pelo id.
   const creature = resolveCreature(creatures, spells, monsterId);
-  if (!creature) return null;
+  return creature ? presentMonsterBlock(creature, spells) : null;
+}
+
+function presentMonsterBlock(creature: Creature, spells: Compendium['spells']): MonsterBlockView {
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);
@@ -86,13 +152,30 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
       },
     ];
   });
-  return { creature, spells: spellList, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
+  const skillEntries = SKILLS.map(key => ({
+    key, ability: SKILL_ABILITY[key],
+    bonus: creature.skills[key] ?? abilityModifier(creature.abilities[SKILL_ABILITY[key]]),
+    listed: creature.skills[key] !== undefined,
+    ...(key === 'perception' ? { passive: creature.passivePerception } : {}),
+  }));
+  const base = creatureDefenses(creature);
+  const vision = creatureVisionProfile(creature);
+  const senseEntries = [
+    { sense: 'darkvision', feet: vision.darkvisionFeet },
+    { sense: 'blindsight', feet: vision.blindsightFeet },
+    { sense: 'tremorsense', feet: vision.tremorsenseFeet },
+    { sense: 'truesight', feet: vision.truesightFeet },
+  ].filter(entry => entry.feet > 0);
+  return { creature, spells: spellList, skillEntries, defenses: { ...defensePresentation(base.defenses), reminders: base.reminders, senseEntries }, abilities: { str: stat('str'), dex: stat('dex'), con: stat('con'), int: stat('int'), wis: stat('wis'), cha: stat('cha') } };
 }
 
 /** Ações de ataque e de salvaguarda de um monstro (as de texto e Spellcasting ficam no bloco, para o mestre). */
 export function monsterActions({ creatures, spells }: Pick<Compendium, 'creatures' | 'spells'>, monsterId: string): MonsterAction[] {
   const creature = resolveCreature(creatures, spells, monsterId);
-  if (!creature) return [];
+  return creature ? presentMonsterActions(creatures, creature) : [];
+}
+
+function presentMonsterActions(creatures: Compendium['creatures'], creature: Creature): MonsterAction[] {
   return creature.actions.flatMap((a): MonsterAction[] => {
     const damage = a.kind === 'attack' || a.kind === 'save' ? a.damage.map((d) => ({ dice: d.dice, type: d.type })) : [];
     if (a.kind === 'attack') {
@@ -127,4 +210,44 @@ export function monsterActions({ creatures, spells }: Pick<Compendium, 'creature
     }
     return [];
   });
+}
+
+/** Calculado somente sobre o token já visível no snapshot local; não revela o inventário de terceiros. */
+export function npcDefenseView(compendium: Compendium, token: Token): NpcDefenseView | null {
+  if (token.characterId !== null) return null;
+  const creature = tokenBlock(id => resolveCreature(compendium.creatures, compendium.spells, id), token);
+  if (!creature) return null;
+  const conditions = withoutRevealed(effectiveConditions(token.conditions.active.map(c => c.condition)), token.spellEffects.flatMap(a => a.effects));
+  const result = tokenCombatDefenses(creature, token, conditions, id => compendium.items.find(item => item.id === id));
+  const { defenses } = result;
+  // Do not present a fallback catalog block as a known active form.
+  const shape = token.form ? resolveCreature(compendium.creatures, compendium.spells, token.form.monsterId) : undefined;
+  const variantBase = token.form ? (token.form.swap ? shape : undefined)
+    : token.monsterId !== null ? resolveCreature(compendium.creatures, compendium.spells, token.monsterId) : undefined;
+  const shiftDefinition = variantBase ? shapeShiftOf(variantBase)?.shift : undefined;
+  const shift = token.shift && shiftDefinition
+    ? [shiftDefinition.trueForm, ...shiftDefinition.forms].find(form => form.id === token.shift?.formId) : undefined;
+  const formLabel = [token.form?.name, shift?.name].filter(Boolean).join(' · ');
+  const missingForm = !!token.form && !shape;
+  const missingShift = !!token.shift && !!variantBase && !shift;
+  const resolved = missingForm || missingShift ? undefined : {
+    key: npcBlockKey(token),
+    block: presentMonsterBlock({ ...creature, size: [token.size] }, compendium.spells),
+    actions: presentMonsterActions(compendium.creatures, creature),
+    ...(formLabel ? { formLabel } : {}),
+  };
+  return {
+    ...(resolved ? { resolved } : {}),
+    baseAc: creature.ac, ac: result.ac,
+    ...defensePresentation(defenses),
+    reminders: result.reminders,
+  };
+}
+
+
+/** Apenas entradas do círculo solicitado, sem alterar o catálogo ou a ficha. */
+export function spellCatalog(compendium: Compendium, level: number): SpellCatalogEntry[] {
+  return compendium.spells.filter(spell => spell.level === level)
+    .map(({ id, name, level, castingTime, range, description }) => ({ id, name, level, castingTime, range, description }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id));
 }

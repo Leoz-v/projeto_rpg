@@ -22,6 +22,12 @@ body {
   margin: 0;
 }
 
+/* Keep floating app windows in their own stacking context. Tidy item and
+ * container modals are portaled to body and must stay above every app window. */
+#root {
+  isolation: isolate;
+}
+
 h1,
 h2 {
   margin: 0;
@@ -3062,4 +3068,11 @@ button.map-card-preview:hover .map-card-image {
   background: var(--accent);
   color: #14121c;
   border-color: var(--accent);
+}
+
+.tidy5e-sheet .tidy-actor-effects-compact .inactive-effect-row .cell-name {
+  color: var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet .tidy-actor-effects-compact button[role="switch"][aria-checked="false"] {
+  opacity: 0.75;
 }

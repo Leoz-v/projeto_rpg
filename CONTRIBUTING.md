@@ -46,6 +46,10 @@ Valeu por ajudar! O objetivo do projeto é um VTT **sólido e previsível**: pou
 - Toda regra, condição, maestria ou efeito novo vem **com teste**.
 - **Nos testes, tokens saem do `makeToken`** (`src/shared/protocol/test-fixtures.ts`), informando só o que importa. Um campo novo do token entra lá.
 
+## Fichas Tidy
+
+Edite `src/renderer/src/tidy` para mudanças nas fichas e `src/renderer/src/components/TidySheetHost.tsx` para integração com regras e estado da mesa. A ficha é compilada com o restante do renderer. `pnpm test src/renderer/src/tidy` roda só os testes da ficha; `pnpm test` também os inclui. Preserve os avisos e licenças dos assets importados.
+
 ## Como sai uma versão nova
 
 Só o dono do repositório cria releases.

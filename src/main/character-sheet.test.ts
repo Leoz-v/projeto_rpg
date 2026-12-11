@@ -52,6 +52,28 @@ describe('characterSheet', () => {
     expect(names).toMatchObject({ dwarf: 'Dwarf', fighter: 'Fighter' });
   });
 
+  it('publishes descriptions of known spells after the choice is resolved', () => {
+    const { sheet, details, spellDetails } = characterSheet(draft({ steps: [{
+      kind: 'class_level', classId: 'wizard',
+      selections: [{ source: { kind: 'class', id: 'wizard' }, choiceId: 'cantrips', picks: ['fire_bolt', 'light', 'mage_hand'] }],
+    }] }), compendium);
+    expect(sheet?.spellcasting.classes[0]?.cantrips).toContain('fire_bolt');
+    expect(spellDetails?.fire_bolt).toMatchObject({ level: 0, school: 'evocation', ritual: false });
+    expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
+  });
+
+  it('projects the real Entangle body, duration, area and save into the read-only item view', () => {
+    const { spellDetails } = characterSheet(draft({ steps: [{
+      kind: 'class_level', classId: 'druid', selections: [],
+    }] }), compendium);
+    const spell = compendium.spells.find(entry => entry.id === 'entangle');
+    if (!spell) throw new Error('Entangle ausente do compêndio de teste');
+    expect(spellDetails?.entangle).toMatchObject({
+      body: spell.description, duration: spell.duration, target: 'Cubo de 20 ft', components: 'V, S',
+      resolutions: [{ kind: 'save', saveAbility: 'str' }],
+    });
+  });
+
   it('names and describes the candidates of pending choices', () => {
     const { sheet, names, details } = characterSheet(draft({ steps: [{ kind: 'class_level', classId: 'wizard', selections: [] }] }), compendium);
     const cantrips = sheet?.pending.find((p) => p.choiceId === 'cantrips');
@@ -62,6 +84,20 @@ describe('characterSheet', () => {
 });
 
 describe('characterSheet inventory', () => {
+  it('publishes compendium metadata for each inventory instance without sharing identity', () => {
+    const result = characterSheet(draft({ inventory: {
+      currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+      items: [
+        { instanceId: 'first', itemId: 'chain_mail', quantity: 1, equipped: true, attuned: false },
+        { instanceId: 'second', itemId: 'chain_mail', quantity: 2, equipped: false, attuned: false },
+        { instanceId: 'missing', itemId: 'unknown_item', quantity: 1, equipped: false, attuned: false },
+      ],
+    } }), compendium);
+    expect(result.inventoryDetails?.first?.definition).toMatchObject({ id: 'chain_mail', kind: 'armor' });
+    expect(result.inventoryDetails?.second?.definition.id).toBe('chain_mail');
+    expect(result.inventoryDetails?.missing).toBeUndefined();
+  });
+
   it('uses the character inventory', () => {
     const { sheet } = characterSheet(
       draft({ inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [{ instanceId: 'mail', itemId: 'chain_mail', quantity: 1, equipped: true, attuned: false }] } }),
@@ -87,5 +123,37 @@ describe('creationOptions', () => {
     expect(options.backgrounds.find((b) => b.id === 'soldier')).toMatchObject({ abilityOptions: ['str', 'dex', 'con'], traits: ['Talento: Savage Attacker'] });
     expect(options.classes.find((c) => c.id === 'fighter')).toMatchObject({ hitDie: 10, primaryAbilities: ['str', 'dex'] });
     expect(options.classes).toHaveLength(12);
+  });
+});
+
+
+describe('characterSheet progression sources', () => {
+  it('publishes only owned sources and distinguishes future levels from the current level', () => {
+    const result = characterSheet(draft({ steps: [
+      { kind: 'species', speciesId: 'dwarf', selections: [] },
+      { kind: 'class_level', classId: 'fighter', selections: [] },
+    ] }), compendium);
+    expect(result.progressionSources?.map(source => [source.kind, source.id])).toEqual([['class', 'fighter'], ['species', 'dwarf']]);
+    const fighter = result.progressionSources?.find(source => source.kind === 'class');
+    expect(fighter?.level).toBe(1);
+    expect(fighter?.advancements.some(row => row.level > 1)).toBe(true);
+    expect(fighter?.advancements.some(row => row.type === 'choice')).toBe(true);
+    expect(fighter?.advancements.find(row => row.choiceId === 'skills')).toMatchObject({ level: 1, type: 'choice' });
+    expect(fighter?.advancements.find(row => row.choiceId === 'subclass')).toMatchObject({ level: 3, type: 'choice' });
+    expect(fighter?.advancements.filter(row => row.type !== 'choice').every(row => row.choiceId === undefined)).toBe(true);
+    expect(new Set(fighter?.advancements.map(row => row.id)).size).toBe(fighter?.advancements.length);
+    expect(result.progressionSources?.some(source => source.id === 'wizard')).toBe(false);
+  });
+  it('uses class level rather than character level and distinguishes starting from multiclass grants', () => {
+    const result = characterSheet(draft({ baseScores: { method: 'standard_array', scores: { str: 15, dex: 13, con: 12, int: 14, wis: 10, cha: 8 } }, steps: [
+      { kind: 'class_level', classId: 'fighter', selections: [] },
+      { kind: 'class_level', classId: 'wizard', selections: [] },
+    ] }), compendium);
+    const fighter = result.progressionSources?.find(source => source.id === 'fighter');
+    const wizard = result.progressionSources?.find(source => source.id === 'wizard');
+    expect(fighter?.level).toBe(1);
+    expect(wizard?.level).toBe(1);
+    const definition = compendium.classes.find(source => source.id === 'wizard');
+    expect(wizard?.advancements.filter(row => row.id.startsWith('initial:')).length).toBe(definition?.multiclassGrants.length);
   });
 });

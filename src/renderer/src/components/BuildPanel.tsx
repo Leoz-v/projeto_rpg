@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
 import type { DerivedSheet, PendingChoice } from 'rules-engine';
 import { type Ability, ABILITIES, CUSTOM_BACKGROUND_ID, type Selection, type Skill, SKILLS } from 'rules-engine/schemas';
-import type { CharacterSheetView, CreationOptions } from '../../../shared/ipc';
+import type { CharacterSheetView, CreationOptions, ProgressionSource } from '../../../shared/ipc';
 import type { SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { type AbilityIncreases, type CustomBackground, addClassLevel, addSelection, removeLastLevel, removeSelection, setBackground, setFirstClass, setSpecies } from './build-steps';
 import { ABILITY_LABEL, humanizeId, nameOf, SIZE_LABEL, SKILL_LABEL } from './sheet-labels';
+import { bindProgressionChoices } from './progression-choices';
+import { knownSpellSelection, settingsChoiceVisible, type CharacterSettingsMode } from './tidy-settings-choices';
 
 /**
  * Construção do personagem: origem (espécie, antecedente, classe inicial) e as
@@ -14,6 +18,8 @@ import { ABILITY_LABEL, humanizeId, nameOf, SIZE_LABEL, SKILL_LABEL } from './sh
  */
 
 type Steps = SessionCharacter['steps'];
+// The settings and Features renderers share the same in-flight guard.
+const pendingBuilds = new Set<string>();
 
 let optionsRequest: Promise<CreationOptions | string> | undefined;
 
@@ -647,8 +653,9 @@ function LevelUp({ record, sheet, options, apply, busy }: { record: SessionChara
 }
 
 /** Escolhas já feitas, com a opção de desfazer. */
-function MadeChoices({ record, names, apply, busy }: { record: SessionCharacter; names: Readonly<Record<string, string>>; apply: (steps: Steps) => void; busy: boolean }) {
-  const made = record.steps.flatMap((step, stepIndex) => step.selections.map((sel, index) => ({ sel, stepIndex, index })));
+function MadeChoices({ record, names, apply, busy, spellIds, confirmUndo = false }: { record: SessionCharacter; names: Readonly<Record<string, string>>; apply: (steps: Steps) => void; busy: boolean; spellIds?: ReadonlySet<string>; confirmUndo?: boolean }) {
+  const made = record.steps.flatMap((step, stepIndex) => step.selections.map((sel, index) => ({ sel, stepIndex, index })))
+    .filter(({sel}) => spellIds === undefined || knownSpellSelection(sel.picks, spellIds));
   if (made.length === 0) return null;
   return (
     <details className="made-choices">
@@ -665,6 +672,7 @@ function MadeChoices({ record, names, apply, busy }: { record: SessionCharacter;
               className="link danger"
               disabled={busy}
               onClick={() => {
+                if (confirmUndo && !window.confirm('Desfazer esta escolha? Escolhas dependentes podem precisar ser refeitas.')) return;
                 apply(removeSelection(record.steps, stepIndex, index));
               }}
             >
@@ -683,39 +691,169 @@ function selectionSource(choice: PendingChoice): Selection['source'] | undefined
   return kind === 'item' || kind === 'adjustment' || kind === 'rule' ? undefined : { kind, id };
 }
 
+function ProgressionSheet({ record, sheet, view, source, apply, busy, error, onClose, scope, levelDelta, onLevelRequestDone }: {
+  record: SessionCharacter; sheet: DerivedSheet; view: CharacterSheetView; source: ProgressionSource;
+  apply: (steps: Steps) => void; busy: boolean; error: string | null; onClose: () => void;
+  scope: { campaignId: string; playerId: string };
+  levelDelta?: -1 | 1;
+  onLevelRequestDone: () => void;
+}) {
+  const [detail, setDetail] = useState<{ title: string; text: string } | null>(null);
+  const { rows, otherPending } = bindProgressionChoices(source, sheet.pending, record.steps);
+  const option = source.kind === 'class' ? sheet.levelUp.find(entry => entry.classId === source.id && !entry.multiclass) : undefined;
+  const eligible = sheet.complete && option !== undefined && option.problems.length === 0;
+  const lastStep = record.steps.at(-1);
+  const canUndo = source.kind === 'class' && sheet.level > 1 && lastStep?.kind === 'class_level' && lastStep.classId === source.id;
+  const item: TidyItemSheetData = {
+    id: JSON.stringify([record.id, source.kind, source.id]),
+    name: source.name, subtype: source.kind,
+    description: source.description ?? 'Progressão do compêndio.',
+    advancements: rows.map(({ row, pending, recorded }) => ({
+      id: row.id, level: row.level, type: row.type, title: row.title,
+      summary: [
+        row.level > source.level ? 'Nível futuro'
+          : pending ? 'Escolha pendente'
+          : recorded ? 'Escolha registrada'
+          : row.choiceId !== undefined ? 'Nível alcançado · confira as escolhas da fonte'
+          : 'Nível alcançado',
+        recorded ? recorded.selection.picks.map(id => labelOf(id, view.names)).join(', ') : undefined,
+        row.summary,
+      ].filter(Boolean).join(' · '),
+    })),
+  };
+  const picker = (choice: PendingChoice) => <ChoicePicker
+    key={JSON.stringify([choice.stepIndex, choice.source.kind, choice.source.id, choice.choiceId, choice.candidates])}
+    choice={choice} view={view} busy={busy} onDetail={(title, text) => { setDetail({ title, text }); }}
+    onConfirm={picks => {
+      const selected = selectionSource(choice);
+      if (!busy && selected) apply(addSelection(record.steps, choice.stepIndex, { source: selected, choiceId: choice.choiceId, picks }));
+    }} />;
+  const panel = <section className="stack">
+    <h3>Progressão atual · nível {source.level}</h3>
+    <p className="hint">As definições são somente leitura. O Host resolve as escolhas e concessões.</p>
+    {source.kind === 'class' && levelDelta !== -1 && <button type="button" disabled={busy || !eligible}
+      title={!sheet.complete ? 'Resolva as pendências antes de subir.' : option?.problems.join(' ') || undefined}
+      onClick={() => {
+        if (!eligible || busy || !window.confirm(`Subir o nível de ${source.name}?`)) return;
+        apply(addClassLevel(record.steps, source.id));
+        onLevelRequestDone();
+      }}>
+      {levelDelta === 1 ? 'Confirmar: ' : ''}Subir para o nível {source.level + 1} desta classe
+    </button>}
+    {source.kind === 'class' && levelDelta !== 1 && (canUndo || levelDelta === -1) && <button type="button" className="link danger"
+      disabled={busy || !canUndo} title={canUndo ? undefined : 'Somente o último nível do personagem pode ser desfeito.'}
+      onClick={() => {
+        if (!canUndo || busy || !window.confirm(`Desfazer o nível ${sheet.level} de ${source.name}? As escolhas feitas nele serão perdidas.`)) return;
+        apply(removeLastLevel(record.steps));
+        onLevelRequestDone();
+      }}>
+      {levelDelta === -1 ? 'Confirmar: ' : ''}{source.level === 1 ? 'Remover o último nível desta classe' : `Desfazer nível ${source.level} desta classe`}
+    </button>}
+    {levelDelta !== undefined && <button type="button" className="secondary" disabled={busy} onClick={onClose}>Cancelar alteração de nível</button>}
+    {rows.filter(entry => entry.pending || entry.recorded).map(({ row, pending, recorded }) => <section key={row.id} className="stack" data-progression-row-id={row.id} aria-label={`Progressão: ${humanizeId(row.title)} · nível ${row.level}`}>
+      <h4>Nível {row.level} · {humanizeId(row.title)}</h4>
+      {pending && <ul className="choices">{picker(pending)}</ul>}
+      {recorded && <div className="row">
+        <span>Escolha registrada: {recorded.selection.picks.map(id => labelOf(id, view.names)).join(', ')}</span>
+        <button type="button" className="link danger" disabled={busy} onClick={() => {
+          if (!busy && window.confirm('Desfazer esta escolha? Escolhas dependentes podem ser removidas pelo Host.')) apply(removeSelection(record.steps, recorded.stepIndex, recorded.index));
+        }}>Desfazer escolha</button>
+      </div>}
+    </section>)}
+    {otherPending.length > 0 && <section className="stack">
+      <h4>Outras escolhas da fonte</h4>
+      <ul className="choices">{otherPending.map(picker)}</ul>
+    </section>}
+    {!rows.some(entry => entry.pending) && otherPending.length === 0 && <p className="hint">Nenhuma escolha pendente desta fonte.</p>}
+    {detail && <div className="stack"><strong>{detail.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{detail.text}</p><button type="button" onClick={() => { setDetail(null); }}>Fechar detalhes</button></div>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </section>;
+  const extra = { initialTab: 'advancement' as const, advancementPanel: panel, instancePanel: panel };
+  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+}
+
+export type ProgressionRequest = Pick<ProgressionSource, 'kind' | 'id'> & { levelDelta?: -1 | 1 };
+
 export function BuildPanel({
   record,
   view,
   sheet,
   onDetail,
+  progressionScope,
+  progressionRequest,
+  onProgressionRequestHandled,
+  panelActive = true,
+  settingsMode,
 }: {
   record: SessionCharacter;
   view: CharacterSheetView;
   sheet: DerivedSheet;
   onDetail: (title: string, text: string) => void;
+  progressionScope?: { campaignId: string; playerId: string };
+  progressionRequest?: ProgressionRequest;
+  onProgressionRequestHandled?: (request: ProgressionRequest) => void;
+  panelActive?: boolean;
+  settingsMode?: CharacterSettingsMode;
 }) {
   const options = useCreationOptions();
+  const [detail,setDetail] = useState<{title:string;text:string} | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const [sourceKey, setSourceKey] = useState<string | null>(null);
+  const [levelDelta, setLevelDelta] = useState<-1 | 1>();
+  const inFlight = useRef(false);
+  // Reuse the same editor and in-flight mutation guard for identity-row requests.
+  // Adjust selection during render; acknowledge the external request after commit.
+  const [handledRequest, setHandledRequest] = useState<ProgressionRequest>();
+  if (panelActive && progressionRequest && progressionScope && handledRequest !== progressionRequest) {
+    setHandledRequest(progressionRequest);
+    const requested = view.progressionSources?.find(entry =>
+      entry.kind === progressionRequest.kind && entry.id === progressionRequest.id);
+    setSourceKey(requested ? JSON.stringify([requested.kind, requested.id]) : null);
+    setLevelDelta(requested?.kind === 'class' ? progressionRequest.levelDelta : undefined);
+  }
+  if (!panelActive && sourceKey !== null) {
+    setSourceKey(null);
+    setLevelDelta(undefined);
+  }
+  useEffect(() => {
+    if (panelActive && progressionRequest && handledRequest === progressionRequest) {
+      onProgressionRequestHandled?.(progressionRequest);
+    }
+  }, [panelActive, progressionRequest, handledRequest, onProgressionRequestHandled]);
+  // Hidden panels never render the progression portal. Reset its selection
+  // during the inactive render rather than during StrictMode effect cleanup.
+  const source = view.progressionSources?.find(entry => JSON.stringify([entry.kind, entry.id]) === sourceKey);
   const apply = (steps: Steps): void => {
+    const key = JSON.stringify([progressionScope?.campaignId, record.id]);
+    if (inFlight.current || pendingBuilds.has(key)) { setError('Aguarde a alteração anterior.'); return; }
+    pendingBuilds.add(key);
+    inFlight.current = true;
     setBusy(true);
-    void sendIntent({ kind: 'character.update', data: { characterId: record.id, steps } }).then((refused) => {
-      setBusy(false);
-      setError(refused);
-    });
+    setError(null);
+    void sendIntent({ kind: 'character.update', data: { characterId: record.id, steps } })
+      .then(setError)
+      .catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); })
+      .finally(() => { pendingBuilds.delete(key); inFlight.current = false; setBusy(false); });
   };
 
   // Na ordem do motor; as escolhas de dentro de uma opção aparecem depois de confirmá-la.
-  const choices = sheet.pending;
+  const choices = sheet.pending.filter(choice => settingsChoiceVisible(settingsMode, choice.options.pick));
+  const spellIds = settingsMode === 'spells' ? new Set(Object.keys(view.spellDetails ?? {})) : undefined;
 
   return (
     <section className="build-panel" aria-label="Construção do personagem">
-      <h3>Construção</h3>
-      {typeof options === 'string' && <p className="error">{options}</p>}
-      {options === undefined && <p className="hint">Carregando o compêndio…</p>}
-      {typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}
-      {typeof options === 'object' && <LevelUp record={record} sheet={sheet} options={options} apply={apply} busy={busy} />}
+      <h3>{settingsMode === 'spells' ? 'Escolhas de magia' : settingsMode === 'traits' ? 'Origem e escolhas de traços' : 'Construção'}</h3>
+      {settingsMode === 'spells' && <p className="hint">Escolha apenas entre as opções liberadas pelo motor. Para alterar uma escolha já feita, desfaça-a e selecione novamente; concessões fixas não podem mudar de classe.</p>}
+      {settingsMode === undefined && progressionScope && !!view.progressionSources?.length && <div className="stack">
+        <h4>Fichas de progressão</h4>
+        <div className="row">{view.progressionSources.map(entry => <button type="button" key={JSON.stringify([entry.kind, entry.id])} className="secondary small" onClick={() => { setLevelDelta(undefined); setSourceKey(JSON.stringify([entry.kind, entry.id])); }}>{entry.name} · Nv. {entry.level}</button>)}</div>
+      </div>}
+      {settingsMode === undefined && panelActive && source && progressionScope && <ProgressionSheet key={JSON.stringify([record.id, source.kind, source.id])} record={record} sheet={sheet} view={view} source={source} apply={apply} busy={busy} error={error} scope={progressionScope} levelDelta={levelDelta} onLevelRequestDone={() => { setLevelDelta(undefined); }} onClose={() => { setLevelDelta(undefined); setSourceKey(null); }} />}
+      {settingsMode !== 'spells' && typeof options === 'string' && <p className="error">{options}</p>}
+      {settingsMode !== 'spells' && options === undefined && <p className="hint">Carregando o compêndio…</p>}
+      {settingsMode !== 'spells' && typeof options === 'object' && <Origin record={record} options={options} apply={apply} busy={busy} />}
+      {settingsMode === undefined && typeof options === 'object' && <LevelUp record={record} sheet={sheet} options={options} apply={apply} busy={busy} />}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -729,7 +867,7 @@ export function BuildPanel({
               choice={choice}
               view={view}
               busy={busy}
-              onDetail={onDetail}
+              onDetail={settingsMode === undefined ? onDetail : (title, text) => { setDetail({ title, text }); }}
               onConfirm={(picks) => {
                 const source = selectionSource(choice);
                 if (source) apply(addSelection(record.steps, choice.stepIndex, { source, choiceId: choice.choiceId, picks }));
@@ -738,7 +876,9 @@ export function BuildPanel({
           ))}
         </ul>
       )}
-      <MadeChoices record={record} names={view.names} apply={apply} busy={busy} />
+      {settingsMode !== undefined && choices.length === 0 && <p className="hint">Nenhuma escolha pendente nesta categoria.</p>}
+      {detail && settingsMode !== undefined && <section className="stack"><h4>{detail.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{detail.text}</p><button type="button" className="secondary" onClick={() => { setDetail(null); }}>Fechar detalhe</button></section>}
+      <MadeChoices record={record} names={view.names} apply={apply} busy={busy} {...(spellIds === undefined ? {} : {spellIds})} confirmUndo={settingsMode !== undefined} />
     </section>
   );
 }

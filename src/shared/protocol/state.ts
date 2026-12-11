@@ -1,12 +1,13 @@
 import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
 import { SELECTABLE_VISION_MODE_IDS, TOGGLEABLE_VISION_STATUSES } from 'rules-engine/vision';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { MapFogSchema, VisionFeetSchema } from './fog';
+import { ItemDefinitionDraftsSchema, PublishedItemDefinitionsSchema } from './item-definitions';
 
 export const SelectableVisionModeSchema = z.enum(SELECTABLE_VISION_MODE_IDS);
 export const ToggleableVisionStatusSchema = z.enum(TOGGLEABLE_VISION_STATUSES);
@@ -296,7 +297,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     /** Entrada sobre um token oculto: ocupa a posição no log, mas não aparece na tela (nota 0071). */
     silent: z.boolean().optional(),
   }),
-  /** Teste d20 a partir da ficha (`roll.d20`): perícia, salvaguarda, iniciativa, morte ou ataque. */
+  /** Teste d20 a partir da ficha (`roll.d20`): atributo, perícia, salvaguarda, iniciativa, morte ou ataque. */
   z.strictObject({
     kind: z.literal('d20_roll'),
     ...entryBase,
@@ -321,6 +322,17 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     notes: LogList,
     /** O que pode valer e a ficha não decide sozinha (circunstâncias). */
     reminders: LogList,
+  }),
+  /** Teste d20 avulso de um NPC, sem CD nem consequência de combate. */
+  z.strictObject({
+    kind: z.literal('npc_d20_roll'),
+    ...entryBase,
+    tokenId: UuidSchema,
+    actorName: NameSchema,
+    target: NpcRollTargetSchema,
+    visibility: VisibilitySchema,
+    ...d20Fields,
+    parts: z.array(z.strictObject({ label: LogText, value: z.int() })).max(50),
   }),
   /** Dano de uma arma da ficha (`roll.damage`). */
   z.strictObject({
@@ -628,6 +640,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     tokenId: UuidSchema.optional(),
     /** A magia do compêndio (nota 0138): o Counterspell confere os componentes. */
     spellId: IdSchema.optional(),
+    /** Classe escolhida nesta conjuração; preservada no registro. */
+    classId: IdSchema.optional(),
     /** Nome de quem conjurou. */
     characterName: NameSchema,
     spellName: NameSchema,
@@ -963,6 +977,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('monster_action'),
     ...entryBase,
+    /** Correções e recuperação de cargas: log visível somente ao mestre e dono do NPC. */
+    privateInventory: z.literal(true).optional(),
     tokenId: UuidSchema,
     monsterName: NameSchema,
     actionName: LabelSchema,
@@ -1282,7 +1298,11 @@ export type GameMap = z.infer<typeof MapSchema>;
 export const SessionAdjustmentSchema = z.strictObject({
   id: UuidSchema,
   name: NameSchema,
-  effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS),
+  effects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS),
+  /** Set only by adjustment.add. Legacy/generated records stay non-toggleable. */
+  gmManual: z.literal(true).optional(),
+  /** Payload retained in place while disabled; only effects contribute to rules. */
+  suspendedEffects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS).optional(),
   /** Efeito de magia (nota 0060): quem conjurou e a magia. Com Concentração, sai quando ela acaba; o dono do personagem também pode tirar. */
   spell: ConditionSpellSchema.optional(),
   /** Arma do inventário a que os efeitos pertencem (nota 0063). */
@@ -1293,7 +1313,11 @@ export const SessionAdjustmentSchema = z.strictObject({
   until: TurnExpirySchema.optional(),
   /** Vale só no próximo ataque com a arma `weapon`, acerte ou erre (True Strike; nota 0143). */
   oneAttack: z.literal(true).optional(),
-});
+}).refine(adjustment => {
+  const standalone = !adjustment.spell && !adjustment.feature && !adjustment.weapon && !adjustment.until && !adjustment.oneAttack;
+  if (adjustment.gmManual && !standalone) return false;
+  return adjustment.suspendedEffects ? adjustment.gmManual === true && adjustment.effects.length === 0 : adjustment.effects.length > 0;
+}, 'Estado de ajuste inválido');
 export type SessionAdjustment = z.infer<typeof SessionAdjustmentSchema>;
 
 /**
@@ -1377,6 +1401,32 @@ export const CreatureFormSchema = z.strictObject({
 });
 export type CreatureForm = z.infer<typeof CreatureFormSchema>;
 
+export const NpcInventorySchema = z.strictObject({ revision: z.int().positive(), inventory: InventorySchema, defensiveItemIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), weaponProficientIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), scrollPermissions: z.array(z.strictObject({ instanceId: InstanceIdSchema, ability: AbilitySchema, maxLevel: z.int().min(0).max(9) })).max(500).refine(rows => new Set(rows.map(row => row.instanceId)).size === rows.length).optional(), saveItemIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), passiveItemIds: z.array(InstanceIdSchema).max(500).refine(ids => new Set(ids).size === ids.length).optional(), armorLoadout: z.strictObject({ armorId: InstanceIdSchema.nullable(), shieldId: InstanceIdSchema.nullable(), armorTrained: z.boolean().optional(), shieldTrained: z.boolean().optional() }).optional() });
+
+/** Biografia privada de personagem ou NPC: dono e mestre. Campos omitidos equivalem a texto vazio. */
+export const BIOGRAPHY_FIELDS = ['appearance', 'biography', 'trait', 'ideal', 'bond', 'flaw', 'alignment', 'gender', 'age', 'height', 'weight', 'eyes', 'skin', 'hair', 'faith'] as const;
+export const BiographyFieldSchema = z.enum(BIOGRAPHY_FIELDS);
+export type BiographyField = z.infer<typeof BiographyFieldSchema>;
+const BiographyLongText = z.string().max(4000);
+const BiographyShortText = z.string().max(120);
+export const CharacterBiographySchema = z.strictObject({
+  appearance: BiographyLongText.optional(), biography: BiographyLongText.optional(),
+  trait: BiographyLongText.optional(), ideal: BiographyLongText.optional(),
+  bond: BiographyLongText.optional(), flaw: BiographyLongText.optional(),
+  alignment: BiographyShortText.optional(), gender: BiographyShortText.optional(),
+  age: BiographyShortText.optional(), height: BiographyShortText.optional(),
+  weight: BiographyShortText.optional(), eyes: BiographyShortText.optional(),
+  skin: BiographyShortText.optional(), hair: BiographyShortText.optional(), faith: BiographyShortText.optional(),
+});
+export type CharacterBiography = z.infer<typeof CharacterBiographySchema>;
+export const BiographyEditsSchema = z.array(z.strictObject({
+  field: BiographyFieldSchema, expected: BiographyLongText, value: BiographyLongText,
+})).min(1).max(BIOGRAPHY_FIELDS.length)
+  .refine((edits) => new Set(edits.map((e) => e.field)).size === edits.length, 'campo repetido')
+  .refine((edits) => edits.every(({ field, expected, value }) =>
+    CharacterBiographySchema.safeParse({ [field]: value }).success &&
+    CharacterBiographySchema.safeParse({ [field]: expected }).success), 'texto excede o limite do campo');
+
 export const TokenSchema = z.strictObject({
   id: UuidSchema,
   mapId: UuidSchema,
@@ -1386,6 +1436,9 @@ export const TokenSchema = z.strictObject({
   monsterId: z.string().min(1).nullable(),
   image: Sha256Schema.nullable(),
   ownerIds: z.array(UuidSchema),
+  npcInventory: NpcInventorySchema.optional(),
+  npcBiography: CharacterBiographySchema.optional(),
+  npcJournal: z.strictObject({ text: z.string().max(4000), revision: z.int().nonnegative() }).optional(),
   /** Personagem representado pelo token, ou `null` (monstro, objeto). */
   characterId: UuidSchema.nullable(),
   /**
@@ -1448,6 +1501,7 @@ export type SessionRest = z.infer<typeof SessionRestSchema>;
  * dobram em grande altitude, e as de galope). O "Amanhecer" começa outro dia.
  */
 export const SessionTravelSchema = TravelSetupSchema.extend({
+  vehicleId: UuidSchema.optional(),
   characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS),
   hours: z.int().min(0).max(MAX_TRAVEL_HOURS),
   exertion: z.int().min(0).max(2 * MAX_TRAVEL_HOURS),
@@ -1469,6 +1523,25 @@ export type InspirationDie = z.infer<typeof InspirationDieSchema>;
 
 /** O alvo que uma característica marcou (Quivering Palm, nota 0085). */
 export const CharacterMarkSchema = z.strictObject({ tokenId: UuidSchema, targetName: NameSchema });
+
+/** Diário do personagem: privado (dono/mestre) ou compartilhado com a mesa. */
+export const MAX_JOURNAL_ENTRIES = 20;
+export const JournalDraftSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  content: z.string().max(4000),
+  visibility: z.enum(['private', 'shared']),
+});
+export const JournalEntrySchema = JournalDraftSchema.extend({
+  id: UuidSchema,
+  revision: z.int().positive(),
+  updatedAt: z.int().nonnegative(),
+});
+export const CharacterJournalSchema = z.array(JournalEntrySchema).max(MAX_JOURNAL_ENTRIES)
+  .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'entrada repetida');
+export type CharacterJournalEntry = z.infer<typeof JournalEntrySchema>;
+
+export const WizardPreparationIdsSchema = z.array(IdSchema).max(100).refine(ids => new Set(ids).size === ids.length, 'magia repetida');
+export const WizardPreparationSchema = z.strictObject({ spellIds: WizardPreparationIdsSchema, revision: z.int().positive(), canChange: z.boolean() });
 
 export const SessionCharacterSchema = z.strictObject({
   id: UuidSchema,
@@ -1493,6 +1566,10 @@ export const SessionCharacterSchema = z.strictObject({
   hitDiceSpent: HitDiceSpentSchema,
   /** Espaços de magia gastos; os descansos devolvem (nota 0051). */
   spellSlotsSpent: SpellSlotsSpentSchema,
+  wizardPreparation: WizardPreparationSchema.optional(),
+  druidPreparation: WizardPreparationSchema.optional(),
+  /** Preferred class for already-known, independently acquired spells. */
+  spellClassSources: z.record(IdSchema, IdSchema).optional(),
   /** Usos gastos dos recursos da ficha; os descansos devolvem (nota 0052). */
   resourcesSpent: ResourcesSpentSchema,
   /** Dado de inspiração guardado (Bardic Inspiration, nota 0079): um de cada vez. */
@@ -1507,6 +1584,11 @@ export const SessionCharacterSchema = z.strictObject({
   portrait: Sha256Schema.nullable().default(null),
   /** Os projetos de fabricação em andamento (nota 0135). */
   crafting: z.array(CraftingProjectSchema).max(MAX_CRAFTING_PROJECTS).default([]),
+  /** Ausente na visão de terceiros; presente (mesmo vazio) para dono/mestre. */
+  biography: CharacterBiographySchema.optional(),
+  movementEncumbrance: z.boolean().optional(),
+  /** Lista filtrada para cada jogador. Ausente em estados anteriores à migração. */
+  journal: CharacterJournalSchema.optional(),
 });
 export type SessionCharacter = z.infer<typeof SessionCharacterSchema>;
 
@@ -1718,7 +1800,169 @@ export const AreaTemplateSchema = z.strictObject({
 });
 export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;
 
+export const MAX_PARTY_GROUPS = 20;
+export const GroupMemberIdsSchema = z.array(UuidSchema).max(MAX_COMBATANTS)
+  .refine((ids) => new Set(ids).size === ids.length, 'membro repetido');
+export const GroupDetailsSchema = z.strictObject({
+  name: NameSchema, description: z.string().max(4000), memberIds: GroupMemberIdsSchema,
+});
+export const PartyGroupSchema = GroupDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(),
+  inventory: InventorySchema.refine((inventory) =>
+    (inventory.containers?.length ?? 0) === 0 && inventory.items.length <= 500 &&
+    inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact), 'estoque coletivo inválido'),
+});
+export type PartyGroup = z.infer<typeof PartyGroupSchema>;
+
+export const MAX_REGISTERED_VEHICLES = 20;
+export const VehicleOccupantSchema = z.strictObject({
+  characterId: UuidSchema, role: z.enum(['crew', 'passenger']), station: z.string().max(100),
+});
+export const VehicleDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(4000),
+  occupants: z.array(VehicleOccupantSchema).max(MAX_COMBATANTS)
+    .refine((entries) => new Set(entries.map((e) => e.characterId)).size === entries.length, 'ocupante repetido'),
+  hiredCrew: z.int().min(0).max(1000),
+});
+export const VehicleRecordSchema = VehicleDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(), itemId: IdSchema, typeName: NameSchema,
+  speedMph: z.number().positive().max(100), crewRequired: z.int().nonnegative().max(1000),
+  passengerCapacity: z.int().nonnegative().max(1000), cargoTons: z.number().nonnegative(),
+  ac: z.int().min(1).max(40), hpMax: z.int().positive().max(MAX_HIT_POINTS),
+  hp: z.int().nonnegative().max(MAX_HIT_POINTS), damageThreshold: z.int().positive().optional(),
+  cargo: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
+    inventory.items.length <= 500 && inventory.items.every((e) => !e.equipped && !e.attuned && !e.pact)),
+  cargoWeight: z.number().nonnegative(),
+  cargoUnknown: z.int().nonnegative(),
+}).refine((vehicle) => vehicle.hp <= vehicle.hpMax, 'PV acima do máximo');
+export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
+
+export const MAX_SAVED_ENCOUNTERS = 40;
+export const EncounterDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100), description: z.string().max(4000),
+  mapId: UuidSchema, tokenIds: z.array(UuidSchema).max(MAX_COMBATANTS)
+    .refine((ids) => new Set(ids).size === ids.length, 'token repetido'),
+});
+export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
+  id: UuidSchema, revision: z.int().positive(),
+  inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
+    inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),
+});
+export type SavedEncounter = z.infer<typeof SavedEncounterSchema>;
+
+export const MAX_FACTIONS = 30;
+export const FactionMemberSchema = z.strictObject({
+  characterId: UuidSchema, rank: z.string().trim().max(100), renown: z.int().min(0).max(10000),
+});
+export const FactionRelationSchema = z.enum(['allied', 'neutral', 'hostile']);
+export const FactionDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  motto: z.string().max(200), description: z.string().max(4000),
+  visibility: z.enum(['public', 'members', 'gm']).optional(),
+  memberVisibility: z.enum(['all', 'self']).optional(),
+  members: z.array(FactionMemberSchema).max(MAX_COMBATANTS)
+    .refine((entries) => new Set(entries.map((e) => e.characterId)).size === entries.length, 'membro repetido'),
+});
+export const FactionRecordSchema = FactionDetailsSchema.extend({
+  id: UuidSchema, revision: z.int().positive(),
+  relationships: z.record(UuidSchema, FactionRelationSchema),
+});
+export type RegisteredFaction = z.infer<typeof FactionRecordSchema>;
+export type FactionRelation = z.infer<typeof FactionRelationSchema>;
+
+export const MAX_BASTION_FACILITIES = 24;
+export const BASTION_ORDERS = ['Craft', 'Empower', 'Harvest', 'Maintain', 'Recruit', 'Research', 'Trade'] as const;
+export const BastionOrderSchema = z.enum(BASTION_ORDERS);
+export const BastionFacilityDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(['basic', 'special']),
+  size: z.enum(['cramped', 'roomy', 'vast']),
+  hirelings: z.int().min(0).max(100), defenders: z.int().min(0).max(100),
+  disabled: z.boolean(), notes: z.string().max(2000),
+});
+export const MAX_BASTION_TEMPLATES = 40;
+export const BastionRewardSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('manual') }),
+  z.strictObject({ kind: z.literal('gold'), gp: z.int().positive().max(1000000) }),
+  z.strictObject({ kind: z.literal('defenders'), count: z.int().positive().max(100) }),
+  z.strictObject({ kind: z.literal('item'), itemId: IdSchema, quantity: z.int().positive().max(9999) }),
+]);
+export const BastionTemplateDetailsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(['basic', 'special']), size: z.enum(['cramped', 'roomy', 'vast']),
+  minimumLevel: z.int().min(1).max(20), hirelings: z.int().min(0).max(100),
+  costGp: z.int().min(0).max(1000000), days: z.int().min(0).max(3650),
+  order: BastionOrderSchema.nullable(), orderCostGp: z.int().min(0).max(1000000),
+  reward: BastionRewardSchema,
+}).refine((rule) => rule.kind === 'basic'
+  ? rule.order === null && rule.reward.kind === 'manual' && rule.orderCostGp === 0
+  : rule.minimumLevel >= 5 && rule.hirelings > 0 && rule.order !== null &&
+    (rule.reward.kind !== 'defenders' || rule.order === 'Recruit'), 'definição de instalação inválida');
+export const BastionTemplateSchema = BastionTemplateDetailsSchema.safeExtend({ id: UuidSchema, revision: z.int().positive() });
+export type BastionTemplate = z.infer<typeof BastionTemplateSchema>;
+
+export const BastionFacilitySchema = BastionFacilityDetailsSchema.extend({
+  id: UuidSchema, costGp: z.int().min(0).max(1000000),
+  daysRemaining: z.int().min(0).max(3650),
+  order: BastionOrderSchema.nullable(),
+  /** Cópia imutável da regra na aquisição; editar o catálogo não altera instalações existentes. */
+  template: BastionTemplateSchema.optional(),
+});
+export const BastionTurnResultSchema = z.strictObject({
+  facilityId: UuidSchema, outcome: z.string().trim().min(1).max(500),
+});
+export const BastionRecordSchema = z.strictObject({
+  id: UuidSchema, characterId: UuidSchema, revision: z.int().positive(),
+  name: z.string().trim().min(1).max(100), description: z.string().max(4000),
+  turn: z.int().min(0).max(1000000), days: z.int().min(0).max(7000000),
+  facilities: z.array(BastionFacilitySchema).max(MAX_BASTION_FACILITIES)
+    .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, 'instalação repetida'),
+  history: z.array(z.strictObject({
+    turn: z.int().positive(), at: z.int().nonnegative(),
+    notes: z.string().max(1000),
+    results: z.array(z.strictObject({
+      facilityId: UuidSchema, facilityName: z.string().max(100),
+      order: BastionOrderSchema, outcome: z.string().max(500),
+    })).max(MAX_BASTION_FACILITIES),
+    completed: z.array(z.string().max(100)).max(MAX_BASTION_FACILITIES),
+  })).max(12),
+});
+export type RegisteredBastion = z.infer<typeof BastionRecordSchema>;
+export type BastionOrder = z.infer<typeof BastionOrderSchema>;
+
+/** Preferências exclusivamente visuais; nunca configurações de autoridade ou regras. */
+export const SyncedSheetPreferencesSchema = z.strictObject({
+  colorScheme: z.enum(['theme-dark', 'theme-light']),
+  useContextMenu: z.boolean(),
+  swapAbilityScoreAndBonus: z.boolean(),
+  inlineActivitiesPosition: z.enum(['top', 'bottom']),
+  characterSheetTabOrganization: z.enum(['default', 'compact']),
+  referenceTooltipCondition: z.boolean(),
+  referenceTooltipCreatureType: z.boolean(),
+  referenceTooltipFavorite: z.boolean(),
+  referenceTooltipSkill: z.boolean(),
+  referenceTooltipTool: z.boolean(),
+  referenceTooltipMastery: z.boolean(),
+  referenceTooltipProperty: z.boolean(),
+});
+export const SyncedSheetPreferenceRecordSchema = z.strictObject({
+  revision: z.int().positive(), settings: SyncedSheetPreferencesSchema,
+});
+export type SyncedSheetPreferences = z.infer<typeof SyncedSheetPreferencesSchema>;
+
+/** Optional campaign-level selection of existing limited-use resources. */
+export const BankedInspirationSchema = z.strictObject({
+  enabled: z.boolean(),
+  gmOnly: z.boolean(),
+  sources: z.record(UuidSchema, IdSchema),
+});
+export type BankedInspiration = z.infer<typeof BankedInspirationSchema>;
+
 export const SessionStateSchema = z.strictObject({
+  itemDefinitionDrafts: ItemDefinitionDraftsSchema.optional(),
+  publishedItemDefinitions: PublishedItemDefinitionsSchema.optional(),
+  bankedInspiration: BankedInspirationSchema.optional(),
   campaign: z.strictObject({ id: UuidSchema, name: NameSchema }),
   players: z.record(UuidSchema, PlayerSchema),
   chat: z.array(ChatEntrySchema),
@@ -1726,6 +1970,17 @@ export const SessionStateSchema = z.strictObject({
   activeMapId: UuidSchema.nullable(),
   tokens: z.record(UuidSchema, TokenSchema),
   characters: z.record(UuidSchema, SessionCharacterSchema),
+  /** Estoque e membros públicos da mesa; somente o mestre altera. */
+  groups: z.record(UuidSchema, PartyGroupSchema).optional(),
+  vehicles: z.record(UuidSchema, VehicleRecordSchema).optional(),
+  /** Registro público da mesa, com relações recíprocas. */
+  factions: z.record(UuidSchema, FactionRecordSchema).optional(),
+  /** Bastiões públicos da mesa, com um registro por proprietário. */
+  bastions: z.record(UuidSchema, BastionRecordSchema).optional(),
+  bastionCatalog: z.record(UuidSchema, BastionTemplateSchema).optional(),
+  sheetPreferences: z.record(UuidSchema, SyncedSheetPreferenceRecordSchema).optional(),
+  /** Registro e saque do mestre; não compartilhado automaticamente. */
+  encounters: z.record(UuidSchema, SavedEncounterSchema).optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

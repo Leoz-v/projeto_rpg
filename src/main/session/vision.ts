@@ -85,7 +85,7 @@ function creatureHasPoisonousAttack(creature: ReturnType<SessionDeps['creature']
 }
 
 export function resolveTokenVisionProfile(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   token: Pick<Token, 'characterId' | 'monsterId' | 'form' | 'shift' | 'conditions' | 'visionFeet' | 'dead' | 'elevation'> & {
     readonly visionMode?: Token['visionMode'];
     readonly visionStatuses?: Token['visionStatuses'];
@@ -104,7 +104,7 @@ export function resolveTokenVisionProfile(
   if (token.characterId !== null) {
     const character = state.characters[token.characterId];
     if (character) {
-      const sheet = deps.characterSheet(character);
+      const sheet = deps.characterSheet(character, state);
       const activeConditions = outlined(character.conditions.active.map((c) => c.condition), character.adjustments);
       if (sheet) {
         const base =
@@ -118,7 +118,7 @@ export function resolveTokenVisionProfile(
             ...sheet.features.map((f) => ({ name: f.feature.name, description: f.feature.description })),
             ...sheet.feats.map((f) => ({ name: f.source.name })),
           ],
-          activeEffects: character.adjustments.map((a) => ({ name: a.name })),
+          activeEffects: character.adjustments.filter((a) => !a.suspendedEffects).map((a) => ({ name: a.name })),
           hasVisibleMagicItem: character.inventory.items.some((i) => i.equipped && i.attuned),
           hasActiveSpellEffect: character.adjustments.some((a) => a.spell !== undefined),
           speaksLanguageOrTelepathy: sheet.proficiencies.languages.length > 0,
@@ -180,7 +180,7 @@ export function resolveTokenVisionProfile(
 
 /** Resolve os atributos de alvo (`TargetVisionActor`) para testes de detecção `vision-5e`. */
 export function resolveTargetVisionActor(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   token: Token,
   profile: VisionProfile,
   deps: Pick<SessionDeps, 'creature'>,
@@ -204,7 +204,7 @@ export function resolveTargetVisionActor(
  * a visão dos tokens dos demais jogadores.
  */
 export function resolvePlayerObserverTokenIds(
-  state: Pick<SessionState, 'characters'>,
+  state: Pick<SessionState, 'characters' | 'publishedItemDefinitions'>,
   map: Pick<GameMap, 'id' | 'fog'>,
   tokens: readonly Token[],
   playerId: string,

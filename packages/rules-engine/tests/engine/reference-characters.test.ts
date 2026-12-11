@@ -134,6 +134,13 @@ describe('reference character details not covered by the projection', () => {
       compendium: loadSrdCompendium(),
     });
 
+  it('preserves the exact owning feature of a projected class activity', () => {
+    const uses = derived(woodElfDruid).featureUses;
+    expect(uses.find(use => use.id === 'lands_aid')).toMatchObject({
+      originFeatureId: 'lands_aid', source: { kind: 'subclass', id: 'circle_of_the_land' },
+    });
+  });
+
   it('gnome-ranger-6 casts Hunters Mark 3 times for free at Ranger level 6 and Speak with Animals PB times', () => {
     const counts = Object.fromEntries(derived(gnomeRanger).spellcasting.granted.map((g) => [g.spellId, g.count]));
     expect(counts).toEqual({ hunters_mark: 3, minor_illusion: undefined, speak_with_animals: 3 });

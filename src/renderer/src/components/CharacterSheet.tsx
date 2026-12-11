@@ -218,6 +218,7 @@ function Abilities({ sheet, roller, onSelect }: { sheet: DerivedSheet; roller: R
               <span className="ability-mod">{signed(stat.modifier)}</span>
               <span className="ability-score">{stat.total}</span>
             </StatButton>
+            {roller && <RollButton label={`Rolar teste de ${ABILITY_LABEL[a].long}`} onClick={() => { roller.roll({ kind: 'ability', ability: a }); }} />}
             <StatButton title={`Salvaguarda de ${ABILITY_LABEL[a].long}`} stat={save} signedTotal onSelect={onSelect}>
               <small>
                 <span className={`prof-dot${save.proficient ? ' on' : ''}`} aria-label={save.proficient ? 'proficiente' : undefined} /> TR {signed(save.total)}
@@ -755,7 +756,8 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
                       .map((t) => ({ id: t.id, name: t.name }))}
                   />
                 )}
-                <Inventory character={record} sheet={load.view.sheet} state={view.state} canEdit={canEdit} />
+                <Inventory character={record} sheet={load.view.sheet} state={view.state} canEdit={canEdit} isGm={isGm}
+                  scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
                 <Adjustments character={record} isGm={isGm} canEdit={canEdit} />
               </>
             )}

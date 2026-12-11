@@ -45,6 +45,7 @@ function initial(travel: SessionTravel | null) {
     pace: travel && travel.mode.kind !== 'vessel' ? travel.mode.pace : 'normal',
     speed: travel?.mode.kind === 'speed' ? String(travel.mode.speed) : '300',
     vesselId: travel?.mode.kind === 'vessel' ? travel.mode.itemId : '',
+    registeredVehicleId: travel?.vehicleId ?? '',
     road: travel?.road ?? false,
     flying: travel?.flying ?? false,
     slower: travel?.slower ?? false,
@@ -71,7 +72,9 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
     setForm((f) => ({ ...f, ...patch }));
   };
   const characters = Object.values(state.characters);
-  const vessel = vessels.find((v) => v.id === form.vesselId) ?? vessels[0];
+  const registered = Object.values(state.vehicles ?? {});
+  const linked = registered.find((v) => v.id === form.registeredVehicleId);
+  const vessel = linked ? { id: linked.itemId, name: linked.name, mph: linked.speedMph } : vessels.find((v) => v.id === form.vesselId) ?? vessels[0];
   const speed = Math.trunc(Number(form.speed));
   const mode: TravelModeChoice =
     form.kind === 'vessel' ? { kind: 'vessel', itemId: vessel?.id ?? '' } : form.kind === 'speed' ? { kind: 'speed', pace: form.pace, speed } : { kind: 'pace', pace: form.pace };
@@ -79,6 +82,8 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
   const max = maxTravelPace(setup);
   const previewMode = mode.kind === 'vessel' ? (vessel ? { kind: 'vessel' as const, itemId: vessel.id, name: vessel.name, mph: vessel.mph } : undefined) : mode;
   const problem =
+    form.kind === 'vessel' && form.registeredVehicleId && !linked ? 'Veículo cadastrado indisponível' :
+    form.kind === 'vessel' && linked && (linked.hp === 0 || linked.hiredCrew + linked.occupants.filter((o) => o.role === 'crew').length < linked.crewRequired || linked.cargoUnknown > 0 || linked.cargoWeight > linked.cargoTons * 2000) ? 'Veículo sem condições de viagem' :
     form.characterIds.length === 0
       ? 'Marque quem viaja'
       : mode.kind === 'speed' && !(speed >= 1 && speed <= 1000)
@@ -91,7 +96,7 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
     void sendIntent(intent).then(onError);
   };
   const start = (): void => {
-    send({ kind: 'travel.set', data: { travel: { ...setup, mode, characterIds: form.characterIds } } });
+    send({ kind: 'travel.set', data: { travel: { ...setup, mode, characterIds: form.characterIds, ...(mode.kind === 'vessel' && linked ? { vehicleId: linked.id } : {}) } } });
   };
   return (
     <div className="stack">
@@ -142,7 +147,7 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
         {form.kind === 'vessel' && (
           <label>
             Navio{' '}
-            <select value={vessel?.id ?? ''} onChange={(e) => { update({ vesselId: e.target.value }); }}>
+            <select disabled={!!linked} value={vessel?.id ?? ''} onChange={(e) => { update({ vesselId: e.target.value }); }}>
               {vessels.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name} ({String(v.mph).replace('.', ',')} mph)
@@ -152,6 +157,10 @@ function TravelForm({ state, onError }: { state: SessionState; onError: (message
           </label>
         )}
       </div>
+      {form.kind === 'vessel' && registered.length > 0 && <label>Veículo cadastrado<select value={form.registeredVehicleId} onChange={(e) => {
+        const v = registered.find((entry) => entry.id === e.target.value);
+        update({ registeredVehicleId: v?.id ?? '', ...(v ? { vesselId: v.itemId, characterIds: v.occupants.map((o) => o.characterId) } : {}) });
+      }}><option value="">Navio genérico / contratado</option>{registered.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.typeName})</option>)}</select></label>}
       {form.kind !== 'vessel' && (
         <div className="row">
           <label className="check">

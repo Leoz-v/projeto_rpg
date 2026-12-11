@@ -1,9 +1,10 @@
-import { type Condition, conditionDefenses, type Creature, creatureAc, creatureDefenses, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withEffectDefenses, withoutRevealed } from 'rules-engine';
+import { spellStateBlock } from '../../shared/spell-state';
+import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
-import { tokenBlock } from './token-block';
+import { tokenBlock, tokenCombatDefenses } from './token-block';
 
 export type IntentResultPayload = z.infer<typeof IntentResultSchema>['payload'];
 
@@ -22,17 +23,17 @@ export interface SessionDeps {
   /** Resolve metadados do catálogo 3D (`rawBounds`, `unitsPerTile`, `anchor`) para extrair paredes com escala e orientação reais. */
   resolve3dAssetMetrics?: WallAssetMetricsResolver;
   /** Tira dos passos as seleções que nenhuma escolha usa mais (`pruneSelections` do motor, com o compêndio). */
-  pruneSteps(steps: SessionCharacter['steps']): SessionCharacter['steps'];
+  pruneSteps(steps: SessionCharacter['steps'], state?: Pick<SessionState, 'publishedItemDefinitions'>): SessionCharacter['steps'];
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
-  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }): string[];
+  itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'publishedItemDefinitions'>): string[];
   /** Ficha calculada pelo motor; `undefined` sem ficha (atributos não definidos). */
-  characterSheet(character: SessionCharacter): DerivedSheet | undefined;
+  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'publishedItemDefinitions'>): DerivedSheet | undefined;
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
   monsterHpMax(monsterId: string): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
   creature(monsterId: string): Creature | undefined;
   /** Item do compêndio (usar um item, nota 0074). */
-  item(itemId: string): Item | undefined;
+  item(itemId: string, state?: Pick<SessionState, 'publishedItemDefinitions'>): Item | undefined;
   /** Magia do compêndio (nome, círculo, texto): Concentração e conjurar. */
   spell(spellId: string): Spell | undefined;
 }
@@ -88,12 +89,23 @@ export class SessionContext {
   constructor(deps: SessionDeps) {
     // A ficha do personagem, com as auras dos aliados que o alcançam no mapa (nota 0114).
     // O cálculo sem as auras fica guardado por objeto: o estado troca o objeto quando o personagem muda.
-    const cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
+    let cache = new WeakMap<SessionCharacter, ReturnType<SessionDeps['characterSheet']>>();
+    let catalog: SessionState['publishedItemDefinitions'];
     const raw = (character: SessionCharacter): ReturnType<SessionDeps['characterSheet']> => {
-      if (!cache.has(character)) cache.set(character, deps.characterSheet(character));
+      if (catalog !== this.current.publishedItemDefinitions) {
+        catalog = this.current.publishedItemDefinitions;
+        cache = new WeakMap();
+      }
+      if (!cache.has(character)) cache.set(character, deps.characterSheet(character, this.current));
       return cache.get(character);
     };
-    this.deps = { ...deps, characterSheet: (character) => raw(withAllyAuras(this.current, raw, character)) };
+    this.deps = {
+      ...deps,
+      pruneSteps: steps => deps.pruneSteps(steps, this.current),
+      itemProblems: entry => deps.itemProblems(entry, this.current),
+      item: id => deps.item(id, this.current),
+      characterSheet: character => raw(withAllyAuras(this.current, raw, character)),
+    };
     this.vision = createSessionVisionResolver(deps);
   }
 
@@ -212,13 +224,7 @@ export class SessionContext {
   creatureOf(token: Token): { creature: Creature; ac: number; defenses: Defenses; reminders: string[] } | undefined {
     const creature = this.blockOf(token);
     if (!creature) return undefined;
-    const { defenses, reminders } = creatureDefenses(creature);
-    return {
-      creature,
-      ac: creatureAc(creature.ac, token.spellEffects),
-      defenses: withEffectDefenses(conditionDefenses(this.conditionsOf(token).conditions, defenses), token.spellEffects),
-      reminders,
-    };
+    return tokenCombatDefenses(creature, token, this.conditionsOf(token).conditions, id => this.deps.item(id));
   }
 
   /** Distância em pés entre dois tokens do mesmo mapa (motor); `undefined` sem o atacante no mapa do alvo. */
@@ -230,10 +236,8 @@ export class SessionContext {
 
   /** Um estado impede conjurar e se concentrar (Rage; nota 0078). */
   requireCanCastNow(character: SessionCharacter): void {
-    const state = character.adjustments.find((a) => a.feature?.noSpells);
-    if (state) throw violation(`${character.name} não pode conjurar: ${state.name}`);
-    // Na forma que não conjura (Wild Shape; nota 0121).
-    if (character.form && !character.form.spells) throw violation(`${character.name} não pode conjurar na forma de ${character.form.name}`);
+    const block = spellStateBlock(character);
+    if (block) throw violation(block);
   }
 
   /** Tira o personagem do descanso em andamento (dano interrompe; SRD 5.2.1, "Short Rest"); o último a sair encerra o descanso. */

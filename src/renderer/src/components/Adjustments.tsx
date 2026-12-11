@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ABILITIES, type Effect, SENSES, SKILLS } from 'rules-engine/schemas';
-import type { SessionCharacter } from '../../../shared/protocol';
+import { MAX_ADJUSTMENT_EFFECTS, type SessionAdjustment, type SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import {
   BONUS_TARGETS,
   buildEffect,
+  effectToForm,
   CONDITION_OPTIONS,
   DAMAGE_OPTIONS,
   DEFAULT_FORM,
@@ -136,47 +137,76 @@ function EffectFields({ form, set }: { form: EffectForm; set: (f: Partial<Effect
   }
 }
 
-function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: () => void }) {
-  const [name, setName] = useState('');
+export function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: () => void }) {
+  return <AdjustmentEditor characterId={characterId} onDone={onDone} />;
+}
+
+export function AdjustmentEditor({ characterId, initial, onDone }: { characterId: string; initial?: SessionAdjustment; onDone: () => void }) {
+  const [original] = useState(initial);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (original) nameInput.current?.focus();
+  }, [original]);
+  const [name, setName] = useState(original?.name ?? '');
   const [form, setForm] = useState<EffectForm>(DEFAULT_FORM);
-  const [effects, setEffects] = useState<Effect[]>([]);
+  const [effects, setEffects] = useState<Effect[]>(original?.suspendedEffects ?? original?.effects ?? []);
+  const [editingEffect, setEditingEffect] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const set = (patch: Partial<EffectForm>): void => {
     setForm({ ...form, ...patch });
     setError(null);
   };
 
   const addEffect = (): void => {
+    if (busy || (editingEffect === null && effects.length >= MAX_ADJUSTMENT_EFFECTS)) return;
     const built = buildEffect(form);
     if (!built.ok) {
       setError(built.message);
       return;
     }
-    setEffects([...effects, built.effect]);
+    setEffects(editingEffect === null ? [...effects, built.effect] : effects.map((current, i) => i === editingEffect ? built.effect : current));
+    if (editingEffect !== null) setForm(DEFAULT_FORM);
+    setEditingEffect(null);
+    setError(null);
   };
 
-  const apply = (): void => {
-    setBusy(true);
-    void sendIntent({ kind: 'adjustment.add', data: { characterId, name: name.trim(), effects } }).then((refused) => {
-      setBusy(false);
-      setError(refused);
-      if (!refused) onDone();
-    });
+  const apply = async (): Promise<void> => {
+    if (pending.current || editingEffect !== null || !name.trim() || effects.length === 0 || effects.length > MAX_ADJUSTMENT_EFFECTS) return;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const result = await window.vtt.sendIntent(original ? { kind: 'adjustment.update', data: {
+        characterId, adjustmentId: original.id, name: name.trim(), effects,
+        expected: { name: original.name, effects: original.suspendedEffects ?? original.effects, enabled: !original.suspendedEffects },
+      } } : { kind: 'adjustment.add', data: { characterId, name: name.trim(), effects } });
+      if (!result.ok) setError(result.error.message);
+      else if (result.value.status === 'rejected') setError(result.value.message);
+      else if (result.value.status === 'pending_gm') setError('Ação pendente de aprovação do mestre.');
+      else onDone();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { pending.current = false; setBusy(false); }
   };
 
   return (
-    <div className="new-adjustment stack">
+    <section className="new-adjustment stack" aria-label={original ? 'Editar ajuste' : 'Novo ajuste'}>
+      {original && <h3>Editar ajuste</h3>}
+      {original?.suspendedEffects && <p className="hint">Este ajuste continua inativo até ser reativado.</p>}
       <label>
         Nome do ajuste
-        <input value={name} maxLength={100} placeholder="ex.: Bênção do Templo, Maldição da Múmia" onChange={(e) => { setName(e.target.value); }} />
+        <input ref={nameInput} value={name} maxLength={100} placeholder="ex.: Bênção do Templo, Maldição da Múmia" onChange={(e) => { setName(e.target.value); }} />
       </label>
       {effects.length > 0 && (
         <ul className="effect-list">
           {effects.map((effect, i) => (
             <li key={i}>
               {describeEffect(effect)}
-              <button type="button" className="link danger" onClick={() => { setEffects(effects.filter((_, j) => j !== i)); }}>
+              {original && <button type="button" className="link" disabled={busy || editingEffect !== null}
+                aria-label={`Editar modificador ${i + 1}: ${describeEffect(effect)}`}
+                onClick={() => { setEditingEffect(i); setForm(effectToForm(effect)); setError(null); }}>
+                Editar
+              </button>}
+              <button type="button" className="link danger" disabled={busy || editingEffect !== null} onClick={() => { setEffects(effects.filter((_, j) => j !== i)); }}>
                 tirar
               </button>
             </li>
@@ -195,9 +225,12 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
           }}
         />
         <EffectFields form={form} set={set} />
-        <button type="button" className="secondary" onClick={addEffect}>
-          Adicionar efeito
+        <button type="button" className="secondary" disabled={busy || (editingEffect === null && effects.length >= MAX_ADJUSTMENT_EFFECTS)} onClick={addEffect}>
+          {editingEffect === null ? 'Adicionar efeito' : 'Salvar modificador'}
         </button>
+        {editingEffect !== null && <button type="button" className="secondary" disabled={busy} onClick={() => {
+          setEditingEffect(null); setForm(DEFAULT_FORM); setError(null);
+        }}>Cancelar modificador</button>}
       </div>
       {error && (
         <p className="error" role="alert">
@@ -205,14 +238,14 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
         </p>
       )}
       <div className="row editor-actions">
-        <button type="button" className="secondary" onClick={onDone}>
+        <button type="button" className="secondary" disabled={busy} onClick={onDone}>
           Cancelar
         </button>
-        <button type="button" disabled={busy || name.trim() === '' || effects.length === 0} onClick={apply}>
-          Aplicar ajuste
+        <button type="button" disabled={busy || editingEffect !== null || name.trim() === '' || effects.length === 0} onClick={() => { void apply(); }}>
+          {original ? 'Salvar ajuste' : 'Aplicar ajuste'}
         </button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -220,10 +253,10 @@ function NewAdjustment({ characterId, onDone }: { characterId: string; onDone: (
  * Ajustes do mestre e efeitos de magia (nota 0060): estes têm `spell` e o dono
  * do personagem também pode tirá-los (Mage Armor ao vestir armadura).
  */
-export function Adjustments({ character, isGm, canEdit = false }: { character: SessionCharacter; isGm: boolean; canEdit?: boolean }) {
+export function Adjustments({ character, isGm, canEdit = false, creationOnly = false }: { character: SessionCharacter; isGm: boolean; canEdit?: boolean; creationOnly?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (character.adjustments.length === 0 && !isGm) return null;
+  if ((creationOnly || character.adjustments.length === 0) && !isGm) return null;
   return (
     <section className="adjustments" aria-label="Ajustes do mestre e efeitos de magia">
       <div className="row inventory-heading">
@@ -234,15 +267,16 @@ export function Adjustments({ character, isGm, canEdit = false }: { character: S
           </button>
         )}
       </div>
-      {character.adjustments.length === 0 && !adding && <p className="hint">Nenhum ajuste. Bênçãos, maldições e itens caseiros entram aqui, por cima da ficha.</p>}
-      <ul className="adjustment-list">
+      {!creationOnly && character.adjustments.length === 0 && !adding && <p className="hint">Nenhum ajuste. Bênçãos, maldições e itens caseiros entram aqui, por cima da ficha.</p>}
+      {!creationOnly && <ul className="adjustment-list">
         {character.adjustments.map((a) => (
           <li key={a.id}>
             <div>
               <strong>{a.name}</strong>
               {a.spell && <span className="tag">magia</span>}
               {a.feature && <span className="tag">característica</span>}
-              <p className="hint">{a.effects.map(describeEffect).join(' · ')}</p>
+              {a.suspendedEffects && <span className="tag">inativo</span>}
+              <p className="hint">{(a.suspendedEffects ?? a.effects).map(describeEffect).join(' · ')}</p>
             </div>
             {(isGm || ((a.spell !== undefined || a.feature !== undefined) && canEdit)) && (
               <button
@@ -258,7 +292,7 @@ export function Adjustments({ character, isGm, canEdit = false }: { character: S
             )}
           </li>
         ))}
-      </ul>
+      </ul>}
       {error && <p className="error">{error}</p>}
       {adding && <NewAdjustment characterId={character.id} onDone={() => { setAdding(false); }} />}
     </section>

@@ -1,6 +1,9 @@
 import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
-import type { CharacterSheetView, CreationOptions } from '../shared/ipc';
+import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
+import { progressionSources } from './progression-sources';
+import { featureConditionReferences, spellConditionReferences } from './sheet-condition-reference';
+import { spellClassChoices } from '../shared/spell-class-sources';
 
 /**
  * Ficha de um personagem da mesa para a tela. O processo main só orquestra:
@@ -81,6 +84,7 @@ function referencedIds(sheet: DerivedSheet): string[] {
   for (const t of sheet.proficiencies.tools) ids.push(t.id);
   for (const c of sheet.spellcasting.classes) ids.push(c.classId, ...c.cantrips, ...c.spells);
   for (const g of sheet.spellcasting.granted) ids.push(g.spellId);
+  ids.push(...sheet.spellcasting.castable.map((spell) => spell.spellId));
   ids.push(...sheet.weaponMasteries, ...sheet.knownForms.map((f) => f.monsterId), sheet.form?.monsterId);
   for (const p of sheet.pending) if (p.options.pick !== 'option') ids.push(...p.candidates);
   return ids.filter((id): id is string => id !== undefined);
@@ -93,11 +97,11 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
   if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
-  const adjustments = record.adjustments.map((a, i) => ({ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }));
+  const adjustments = record.adjustments.flatMap((a, i) => a.suspendedEffects ? [] : [{ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }]);
   // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
   const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
   const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
-  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, ...(form ? { form } : {}) });
+  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) });
   const index = indexOf(compendium);
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).
@@ -115,7 +119,64 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
       if (text) details[id] = text;
     }
   }
-  return { sheet, names, details };
+  // Inclui as magias já conhecidas, concedidas e conjuráveis, não só as escolhas pendentes.
+  const spellIds = new Set([
+    ...sheet.spellcasting.classes.flatMap((c) => [...c.cantrips, ...c.spells]),
+    ...sheet.spellcasting.granted.map((g) => g.spellId),
+    ...sheet.spellcasting.castable.map((s) => s.spellId),
+  ]);
+  const templateLabel = (area: NonNullable<(typeof compendium.spells)[number]['area']>): string => {
+    switch (area.shape) {
+      case 'cube': return `Cubo de ${area.size} ft`;
+      case 'cone': return `Cone de ${area.length} ft`;
+      case 'cylinder': return `Cilindro de ${area.radius} ft de raio × ${area.height} ft de altura`;
+      case 'sphere': return `Esfera de ${area.radius} ft de raio`;
+      case 'emanation': return `Emanação de ${area.radius} ft de raio`;
+      case 'line': return `Linha de ${area.length} × ${area.width} ft`;
+    }
+  };
+  const spellDetails: Record<string, SpellPresentation> = {};
+  for (const spell of compendium.spells) {
+    if (!spellIds.has(spell.id)) continue;
+    const { level, ritual, concentration, school, castingTime, range } = spell;
+    const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
+    const target = spell.area ? ('count' in spell.area && spell.area.count ? `${spell.area.count} × ` : '') + templateLabel(spell.area) : undefined;
+    const conditions = spellConditionReferences(spell.resolution);
+    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components,
+      duration: spell.duration, body: spell.description,
+      ...(conditions.length ? { conditionReferences: conditions } : {}),
+      ...(target !== undefined ? { target } : {}),
+      ...(spell.components.material ? { materials: spell.components.material } : {}),
+      resolutions: spell.resolution.map(part => ({
+        kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
+      })),
+    };
+  }
+  for (const id of spellIds) {
+    const description = index.details.get(`spell:${id}`);
+    if (description !== undefined) details[id] ??= description;
+  }
+  // A ficha já validou/resolveu as entradas; só publica metadados das cópias presentes nela.
+  const inventoryDetails = new Map<string, InventoryItemDetail>();
+  const definitions = new Map(compendium.items.map((item) => [item.id, item]));
+  const entries = new Map(record.inventory.items.map((entry) => [entry.instanceId, entry]));
+  for (const line of sheet.inventory) {
+    const entry = entries.get(line.instanceId);
+    const definition = entry && definitions.get(entry.itemId);
+    if (!entry || !definition || line.kind === undefined) continue;
+    const baseId = definition.kind === 'magic_item' && definition.base
+      ? entry.baseItemId ?? (definition.base.ids.length === 1 ? definition.base.ids[0] : undefined)
+      : undefined;
+    const base = baseId === undefined ? undefined : definitions.get(baseId);
+    inventoryDetails.set(line.instanceId, {
+      definition,
+      ...(base === undefined ? {} : { base }),
+      ...(entry.variantId === undefined ? {} : { variantId: entry.variantId }),
+    });
+  }
+  const progression = progressionSources(record, sheet, compendium);
+  const featureReferences = featureConditionReferences(sheet);
+  return { sheet, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */

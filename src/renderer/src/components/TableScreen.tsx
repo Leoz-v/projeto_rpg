@@ -13,10 +13,15 @@ import {
   type TargetingSettings,
 } from '../canvas/targeting';
 import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
+import { canInspectToken } from './tidy-actor-access';
 import { Characters } from './Characters';
+import { PartyGroups } from './TidyGroupSheetHost';
+import { RegisteredVehicles } from './TidyVehicleSheetHost';
+import { RegisteredFactions } from './TidyFactionSheetHost';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
+import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { SidebarSection } from './SidebarSection';
@@ -80,23 +85,14 @@ function HostAddresses({ view }: { view: TableView }) {
   );
 }
 
-/** Token selecionado que representa um personagem: atalho para a ficha. */
-function SelectedCharacter({ view, tokenId, onOpen }: { view: TableView; tokenId: string; onOpen: (id: string) => void }) {
-  const characterId = view.state.tokens[tokenId]?.characterId;
-  const character = characterId ? view.state.characters[characterId] : undefined;
-  if (!character) return null;
+/** Atalho para a ficha do token selecionado, respeitando a visão do jogador. */
+function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: string; onOpen: (id: string) => void }) {
+  const token = view.state.tokens[tokenId];
+  if (!token || !canInspectToken(view, token)) return null;
   return (
     <p className="selected">
-      <span>
-        Token de <strong>{character.name}</strong>
-      </span>
-      <button
-        type="button"
-        className="link"
-        onClick={() => {
-          onOpen(character.id);
-        }}
-      >
+      <span>Token de <strong>{token.name}</strong></span>
+      <button type="button" className="link" onClick={() => { onOpen(token.id); }}>
         Abrir ficha
       </button>
     </p>
@@ -168,17 +164,12 @@ export function TableScreen({ view }: { view: TableView }) {
   const sheetWindows = useTidyWindowManager();
   const openTokenSheet = useCallback(
     (tokenId: string) => {
-      const chId = view.state.tokens[tokenId]?.characterId;
-      if (chId) sheetWindows.openCharacter(chId);
-      else {
-        // Monstro: o bloco, para o mestre e os donos do token.
-        const token = view.state.tokens[tokenId];
-        if (token && token.monsterId !== null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId))) {
-          sheetWindows.openNpc(tokenId);
-        }
-      }
+      const token = view.state.tokens[tokenId];
+      if (!token || !canInspectToken(view, token)) return;
+      if (token.characterId !== null && view.state.characters[token.characterId]) sheetWindows.openCharacter(token.characterId);
+      else sheetWindows.openNpc(token.id);
     },
-    [view.state.tokens, view.info.role, view.info.playerId, sheetWindows],
+    [view, sheetWindows],
   );
   const [editor3d, setEditor3d] = useState<{ map: GameMap | null } | null>(null);
   const is3dEditorOpen = view.info.role === 'gm' && editor3d !== null;
@@ -193,6 +184,7 @@ export function TableScreen({ view }: { view: TableView }) {
     setViewerByMap((prev) => ({ ...prev, [mapId]: mode }));
   }, []);
 
+  const campaignId = view.state.campaign.id;
   const activeMap = view.state.activeMapId !== null ? (view.state.maps[view.state.activeMapId] ?? null) : null;
   const activeViewerMode: MapViewerMode = activeMap
     ? (viewerByMap[activeMap.id] ?? (activeMap.scene3d !== null ? '3d' : '2d'))
@@ -218,6 +210,11 @@ export function TableScreen({ view }: { view: TableView }) {
         <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
           Temas Tidy 5e
         </button>
+        {view.info.role === 'gm' && activeMap && (
+          <button type="button" className="secondary" onClick={() => { sheetWindows.openEncounter(activeMap.id); }}>
+            Ficha de encontro
+          </button>
+        )}
         <AboutButton className="secondary about-button" />
         <button type="button" onClick={() => void leave()} disabled={leaving}>
           {isHost ? 'Encerrar mesa' : 'Sair da mesa'}
@@ -227,7 +224,10 @@ export function TableScreen({ view }: { view: TableView }) {
         <CombatTracker view={view} onSelect={selectSingle} />
         <Players view={view} />
         <Characters view={view} onOpen={sheetWindows.openCharacter} />
-        {selectedId !== null && <SelectedCharacter view={view} tokenId={selectedId} onOpen={sheetWindows.openCharacter} />}
+        <PartyGroups key={`groups:${campaignId}`} view={view} onOpen={sheetWindows.openGroup} />
+        <RegisteredVehicles key={`vehicles:${campaignId}`} view={view} onOpen={sheetWindows.openVehicle} />
+        <RegisteredFactions key={`factions:${campaignId}`} view={view} onOpen={sheetWindows.openFaction} />
+        {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
         {view.info.role === 'gm' && (
           <GmPanel
             view={view}
@@ -240,6 +240,7 @@ export function TableScreen({ view }: { view: TableView }) {
             onOpen3dEditor={open3dEditor}
           />
         )}
+        {view.info.role === 'gm' && <HomebrewItemCatalog key={`homebrew:${campaignId}`} view={view} />}
         <HostAddresses view={view} />
       </aside>
       {is3dEditorOpen ? (

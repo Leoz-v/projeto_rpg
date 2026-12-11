@@ -7,13 +7,17 @@ import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema } from 'rules-engine/schemas';
-import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema } from '../shared/protocol';
+import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { characterSheet, creationOptions } from './character-sheet';
-import { monsterActions, monsterBlock, searchItems, searchMonsters } from './compendium';
+import { groupSheetSnapshot } from './group-sheet-snapshot';
+import { campaignCompendium } from './campaign-compendium';
+import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
+import { SessionContext } from './session/context';
+import { npcRollPreviews } from './session/npc-rolls';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
 
@@ -77,7 +81,8 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (): Compendium => (compendium ??= loadSrdCompendium());
+const getCompendium = (state: Pick<SessionState, 'publishedItemDefinitions'> | undefined = table?.view()?.state): Compendium =>
+  campaignCompendium(compendium ??= loadSrdCompendium(), state?.publishedItemDefinitions);
 let monsterIds: Set<string> | undefined;
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
 const creatureOf = (id: string) => resolveCreature(getCompendium().creatures, getCompendium().spells, id);
@@ -222,9 +227,38 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return table.chatHistory(before, limit);
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
+  handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);
+  });
+  handle(IpcChannel.npcDefenses, (payload) => {
+    const id = parse(UuidSchema, payload);
+    const view = table.view();
+    const token = view?.state.tokens[id];
+    if (!view || !token || token.characterId !== null || (view.info.role !== 'gm' && !token.ownerIds.includes(view.info.playerId))) return null;
+    const compendium = getCompendium();
+    const defenses = npcDefenseView(compendium, token);
+    if (!defenses?.resolved) return defenses;
+    // Derive from the already-filtered local snapshot; no hidden state, RNG,
+    // mutation or chat entry is available to this preview context.
+    const unavailable = (): never => { throw new Error('Operação indisponível em prévia'); };
+    const ctx = new SessionContext({
+      rng: { roll: unavailable }, now: unavailable, newId: unavailable,
+      monsterExists: id => !!creatureOf(id), assetExists: () => false,
+      pruneSteps: unavailable, itemProblems: unavailable,
+      characterSheet: character => characterSheet(character, compendium).sheet ?? undefined,
+      monsterHpMax: id => creatureOf(id)?.hp.average,
+      creature: creatureOf, item: id => compendium.items.find(item => item.id === id),
+      spell: id => compendium.spells.find(spell => spell.id === id),
+    });
+    ctx.current = view.state;
+    try {
+      return { ...defenses, rollPreviews: npcRollPreviews(ctx, token) };
+    } catch (error) {
+      console.warn('Prévia de rolagens do NPC indisponível', error);
+      return defenses;
+    }
   });
   handle(IpcChannel.traps, () => getCompendium().traps);
   handle(IpcChannel.hazards, () => getCompendium().hazards);
@@ -253,6 +287,27 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     });
   });
   handle(IpcChannel.searchItems, (payload) => searchItems(getCompendium(), parse(z.string().max(100), payload)));
+  handle(IpcChannel.inventoryLabels, (payload) => {
+    const ref = z.string().min(1).max(200);
+    const entries = parse(z.array(z.strictObject({ itemId: ref, variantId: ref.optional(), baseItemId: ref.optional(), spellId: ref.optional() })).max(500), payload);
+    const compendium = getCompendium();
+    const items = new Map(compendium.items.map((i) => [i.id, i]));
+    const spells = new Map(compendium.spells.map((s) => [s.id, s.name]));
+    return entries.map((entry) => {
+      const item = items.get(entry.itemId);
+      const variant = item?.kind === 'magic_item' ? item.variants.find((v) => v.id === entry.variantId) : undefined;
+      const base = entry.baseItemId === undefined ? undefined : items.get(entry.baseItemId)?.name ?? entry.baseItemId;
+      const spell = entry.spellId === undefined ? undefined : spells.get(entry.spellId) ?? entry.spellId;
+      return [variant?.name ?? item?.name ?? entry.itemId, base, spell].filter(Boolean).join(' · ');
+    });
+  });
+  handle(IpcChannel.groupSheetSnapshot, (payload) => {
+    const id = parse(UuidSchema, payload);
+    const view = table.view();
+    const group = view?.state.groups?.[id];
+    if (!view || !group) throw new TableError('Grupo não encontrado');
+    return groupSheetSnapshot(view, group, getCompendium(view.state));
+  });
   handle(IpcChannel.characterSheet, (payload) => {
     const record = table.view()?.state.characters[parse(UuidSchema, payload)];
     if (!record) throw new TableError('Personagem não encontrado');
@@ -296,13 +351,13 @@ void app.whenReady().then(() => {
     campaigns: library,
     rng: cryptoRng,
     monsterExists,
-    pruneSteps: (steps) => pruneSelections(steps, getCompendium()),
-    characterSheet: (character) => characterSheet(character, getCompendium()).sheet ?? undefined,
+    pruneSteps: (steps, state) => pruneSelections(steps, getCompendium(state)),
+    characterSheet: (character, state) => characterSheet(character, getCompendium(state)).sheet ?? undefined,
     monsterHpMax: (id) => creatureOf(id)?.hp.average,
     creature: creatureOf,
-    item: (id) => getCompendium().items.find((i) => i.id === id),
+    item: (id, state) => getCompendium(state).items.find((i) => i.id === id),
     spell: (id) => getCompendium().spells.find((s) => s.id === id),
-    itemProblems: (entry) => inventoryEntryProblems(entry, getCompendium()),
+    itemProblems: (entry, state) => inventoryEntryProblems(entry, getCompendium(state)),
     resolve3dAssetMetrics: (key) => catalog3d.getEntry(key),
     addresses: localAddresses,
     emit,

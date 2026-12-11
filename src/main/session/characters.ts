@@ -1,4 +1,6 @@
-import { chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
+import { isDeepStrictEqual } from 'node:util';
+import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustment-state';
+import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
 import { leaveTravel } from './travel';
@@ -36,7 +38,7 @@ export function createCharacter(ctx: SessionContext, playerId: string, role: Rol
     ctx.requireGm(role);
     if (ctx.current.players[ownerId] === undefined) throw violation('Dono do personagem não está na mesa');
   }
-  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [] };
+  const character: SessionCharacter = { id: ctx.deps.newId(), ownerId, name: data.name, baseScores: null, rolledScores: null, steps: [], inventory: EMPTY_INVENTORY, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: NO_CONDITIONS, deathSaves: NO_DEATH_SAVES, concentration: null, hitDiceSpent: {}, spellSlotsSpent: NO_SPELL_SLOTS_SPENT, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [], biography: {}, journal: [] };
   return [{ op: 'add', path: toPointer('characters', character.id), value: character }];
 }
 
@@ -75,6 +77,56 @@ export function updateCharacter(ctx: SessionContext, playerId: string, role: Rol
   return withCharacterExploredOps(ctx, character.id, ops);
 }
 
+/** Seleção explícita do grimório; o Host valida identidade, limite e janela de preparação. */
+export function prepareWizardSpells(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.prepare_wizard'>): PatchOp[] {
+  const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
+  const previous = character.wizardPreparation;
+  const wizard = sheet.spellcasting.classes.find(c => c.classId === 'wizard');
+  if (!wizard) throw violation('O personagem não tem grimório de Mago');
+  if ((previous?.revision ?? 0) !== data.expectedRevision) throw violation('A preparação mudou; atualize a ficha');
+  if (ctx.current.combat !== null) throw violation('Não é possível preparar magias em combate');
+  if (previous && !previous.canChange && role !== 'gm') throw violation('Aguarde o próximo descanso longo para preparar magias');
+  if (!validWizardPreparation(wizard.spells, wizard.preparedSpells, data.spellIds)) throw violation('Escolha magias distintas do grimório até o limite de preparação');
+  return [{ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { spellIds: data.spellIds, revision: (previous?.revision ?? 0) + 1, canChange: false } }];
+}
+
+export function prepareDruidSpells(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.prepare_druid'>): PatchOp[] {
+  const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
+  const previous = character.druidPreparation;
+  const druid = sheet.spellcasting.classes.find(c => c.classId === 'druid');
+  if (!druid) throw violation('O personagem não é Druida');
+  if ((previous?.revision ?? 0) !== data.expectedRevision) throw violation('A preparação mudou; atualize a ficha');
+  if (ctx.current.combat !== null) throw violation('Não é possível preparar magias em combate');
+  if (previous && !previous.canChange && role !== 'gm') throw violation('Aguarde o próximo descanso longo para preparar magias');
+  if (!validWizardPreparation(druid.spells, druid.preparedSpells, data.spellIds)) throw violation('Escolha magias distintas da lista de Druida até o limite de preparação');
+  return [{ op: 'add', path: toPointer('characters', character.id, 'druidPreparation'), value: { spellIds: data.spellIds, revision: (previous?.revision ?? 0) + 1, canChange: false } }];
+}
+
+/** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
+export function applyBiographyEdits(previous: SessionCharacter['biography'], edits: IntentData<'character.biography'>['edits']) {
+  let biography = { ...previous };
+  for (const { field, expected } of edits) {
+    if ((biography[field] ?? '') !== expected) throw violation('Biografia alterada por outro editor; revise os campos antes de salvar.');
+  }
+  for (const { field, value } of edits) {
+    if (value === '') biography = Object.fromEntries(Object.entries(biography).filter(([key]) => key !== field));
+    else biography[field] = value;
+  }
+  return biography;
+}
+
+export function updateBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'character.biography'>): PatchOp[] {
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  return [{ op: 'add', path: toPointer('characters', character.id, 'biography'), value: applyBiographyEdits(character.biography, data.edits) }];
+}
+
+export function updateNpcBiography(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'npc.biography'>): PatchOp[] {
+  const token = ctx.token(data.tokenId);
+  if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
+  if (token.characterId !== null || token.monsterId === null) throw violation('Biografia disponível apenas para criaturas independentes');
+  return [{ op: 'add', path: toPointer('tokens', token.id, 'npcBiography'), value: applyBiographyEdits(token.npcBiography, data.edits) }];
+}
+
 /**
  * O Host rola os atributos (4d6, descarta o menor, seis vezes) e publica no
  * chat. O dono rola uma vez; o mestre pode mandar rolar de novo, o que
@@ -95,10 +147,25 @@ export function rollScores(ctx: SessionContext, playerId: string, role: Role, ch
 /** Remove o personagem; os tokens dele continuam no mapa, sem a ligação. */
 export function removeCharacter(ctx: SessionContext, playerId: string, role: Role, characterId: string): PatchOp[] {
   ctx.ownCharacter(playerId, role, characterId);
+  if (Object.values(ctx.current.bastions ?? {}).some((b) => b.characterId === characterId)) throw violation('Remova o bastião do personagem antes de excluí-lo');
   const unlink = Object.values(ctx.current.tokens)
     .filter((t) => t.characterId === characterId)
     .map((t): PatchOp => ({ op: 'replace', path: toPointer('tokens', t.id, 'characterId'), value: null }));
-  return [...unlink, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), { op: 'remove', path: toPointer('characters', characterId) }];
+  const groups: PatchOp[] = Object.values(ctx.current.groups ?? {}).filter((g) => g.memberIds.includes(characterId)).map((g) => ({
+    op: 'replace', path: toPointer('groups', g.id),
+    value: { ...g, revision: g.revision + 1, memberIds: g.memberIds.filter((id) => id !== characterId) },
+  }));
+  const vehicles: PatchOp[] = Object.values(ctx.current.vehicles ?? {}).filter((v) => v.occupants.some((o) => o.characterId === characterId)).map((v) => ({
+    op: 'replace', path: toPointer('vehicles', v.id),
+    value: { ...v, revision: v.revision + 1, occupants: v.occupants.filter((o) => o.characterId !== characterId) },
+  }));
+  const factions: PatchOp[] = Object.values(ctx.current.factions ?? {}).filter((f) => f.members.some((m) => m.characterId === characterId)).map((f) => ({
+    op: 'replace', path: toPointer('factions', f.id),
+    value: { ...f, revision: f.revision + 1, members: f.members.filter((m) => m.characterId !== characterId) },
+  }));
+  const banked: PatchOp[] = ctx.current.bankedInspiration && Object.hasOwn(ctx.current.bankedInspiration.sources, characterId)
+    ? [{op:'remove',path:toPointer('bankedInspiration','sources',characterId)}] : [];
+  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), ...banked, { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {
@@ -129,7 +196,7 @@ export function addItem(ctx: SessionContext, playerId: string, role: Role, data:
     if (total > MAX_ITEM_QUANTITY) throw violation(`No máximo ${MAX_ITEM_QUANTITY} unidades por item`);
     return [{ op: 'replace', path: toPointer('characters', character.id, 'inventory', 'items', String(same), 'quantity'), value: total }];
   }
-  if (items.length >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
+  if (items.length + (character.inventory.containers ?? []).reduce((sum, c) => sum + 1 + c.items.length, 0) >= MAX_INVENTORY_ITEMS) throw violation(`No máximo ${MAX_INVENTORY_ITEMS} itens no inventário`);
   const entry: InventoryEntry = {
     instanceId: ctx.deps.newId(),
     itemId: data.itemId,
@@ -200,6 +267,47 @@ function pactOps(ctx: SessionContext, character: SessionCharacter, instanceId: s
 export function addAdjustment(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'adjustment.add'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
   if (character.adjustments.length >= MAX_ADJUSTMENTS) throw violation(`No máximo ${MAX_ADJUSTMENTS} ajustes por personagem`);
-  const adjustment = { id: ctx.deps.newId(), name: data.name, effects: data.effects };
+  const adjustment = { id: ctx.deps.newId(), name: data.name, effects: data.effects, gmManual: true as const };
   return withCharacterExploredOps(ctx, character.id, [{ op: 'add', path: toPointer('characters', character.id, 'adjustments', '-'), value: adjustment }]);
+}
+
+/** Keep the original UUID and position so disabling does not reorder stacked overrides. */
+export function setAdjustmentEnabled(ctx: SessionContext, playerId: string, role: Role,
+  data: IntentData<'adjustment.set_enabled'>): PatchOp[] {
+  ctx.requireGm(role);
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  const matches = character.adjustments.filter(record => record.id === data.adjustmentId);
+  const adjustment = matches[0];
+  if (matches.length !== 1 || !adjustment || !isToggleableAdjustment(adjustment)) {
+    throw violation('Apenas ajustes manuais do mestre podem ser ativados ou desativados.');
+  }
+  if (adjustmentEnabled(adjustment) !== data.expectedEnabled) throw violation('O estado do ajuste mudou. Revise antes de tentar novamente.');
+  if (data.enabled === data.expectedEnabled) return [];
+  const { suspendedEffects, ...original } = adjustment;
+  const replacement = suspendedEffects ? { ...original, effects: suspendedEffects } : { ...original, effects: [], suspendedEffects: original.effects };
+  const index = character.adjustments.indexOf(adjustment);
+  return withCharacterExploredOps(ctx, character.id, [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(index)), value: replacement }]);
+}
+
+/** Updates the original standalone GM record; inactive edits never enter the live rules. */
+export function updateAdjustment(ctx: SessionContext, playerId: string, role: Role,
+  data: IntentData<'adjustment.update'>): PatchOp[] {
+  ctx.requireGm(role);
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  const matches = character.adjustments.filter(record => record.id === data.adjustmentId);
+  const adjustment = matches[0];
+  if (matches.length !== 1 || !adjustment || !isToggleableAdjustment(adjustment)) {
+    throw violation('Apenas ajustes manuais do mestre podem ser editados.');
+  }
+  const enabled = adjustmentEnabled(adjustment);
+  const effects = adjustment.suspendedEffects ?? adjustment.effects;
+  if (enabled !== data.expected.enabled || adjustment.name !== data.expected.name || !isDeepStrictEqual(effects, data.expected.effects)) {
+    throw violation('O ajuste mudou. Feche o editor e abra novamente para revisar o estado atual.');
+  }
+  if (adjustment.name === data.name && isDeepStrictEqual(effects, data.effects)) return [];
+  const replacement = enabled
+    ? { ...adjustment, name: data.name, effects: data.effects }
+    : { ...adjustment, name: data.name, suspendedEffects: data.effects };
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(character.adjustments.indexOf(adjustment))), value: replacement }];
+  return enabled ? withCharacterExploredOps(ctx, character.id, ops) : ops;
 }

@@ -2,12 +2,13 @@ import { applyDamage, availableSpellSlots, damageNotes, multiplyDice, resolveAtt
 import { mirrorImage } from './spell-defenses';
 import { damagePenaltyOf, withDamagePenalty } from './spell-modifiers';
 import { spendUseCharges } from './item-charges';
-import { type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
+import { homebrewAdvancement, homebrewTimedBuff, homebrewSlotRecovery, homebrewWeaponOil, type ChatEntry, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { destroyCreature, rollItemTable } from './item-wonders';
 import { rollSaves, targetOf, withDefenseAgainst } from './attacks';
 import { inventoryEntry } from './characters';
+import { untilNextTurn } from './conditions';
 import { type SessionContext, violation } from './context';
-import { applyBuff, applyConditionPart, applyHealing, ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
+import { applyBuff, applyConditionPart, applyHealing, applyRestoration, ConditionLedger, imposeConditions } from './spell-effects';
 import { proposalOp } from './proposals';
 import { changeSpellSlot } from './spell-slots';
 import { worthProposing } from './monster-damage';
@@ -36,6 +37,7 @@ interface Using {
   weaponId?: string | undefined;
   /** As cargas gastas no uso, para o dano por carga (Ring of the Ram; nota 0117). */
   charges: number;
+  buffUntil?: TurnExpiry | undefined;
 }
 
 /**
@@ -107,7 +109,27 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const permanent = use.parts.some((p) => p.kind === 'permanent');
   if (permanent && (!self || targets.length !== 1)) throw violation(`${item.name}: só em quem usa`);
   if (permanent && character.adjustments.length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
+  if (item.id.startsWith('homebrew_') && homebrewAdvancement(item) !== undefined) {
+    // Jogadores podem adicionar itens do catálogo; ganhos permanentes exigem o mestre.
+    ctx.requireGm(role);
+    if (!ctx.deps.characterSheet(character)) throw violation('O personagem ainda não tem ficha');
+  }
 
+  // O perfil homebrew tem expiração obrigatória, nunca um efeito indefinido.
+  // Valida alvo, combate e capacidade antes de consumir a unidade.
+  const timed = item.id.startsWith('homebrew_') ? homebrewTimedBuff(item) : undefined;
+  let buffUntil: TurnExpiry | undefined;
+  const weaponOil = item.id.startsWith('homebrew_') ? homebrewWeaponOil(item) : undefined;
+  if (timed || weaponOil !== undefined) {
+    if (!self || targets.length !== 1) throw violation('Este efeito temporário só afeta quem usa');
+    const combatant = ctx.current.combat?.combatants.find(c => ctx.current.tokens[c.tokenId]?.characterId === character.id);
+    if (!combatant) throw violation('O efeito temporário exige quem usa no combate');
+    buffUntil = untilNextTurn(ctx, timed?.duration === 'Até o fim do próximo turno' ? 'turn_end' : 'turn_start', combatant.tokenId);
+    if (character.adjustments.filter(a => a.spell?.spellId !== item.id).length >= MAX_ADJUSTMENTS) throw violation('Ajustes demais no personagem');
+  }
+  if (item.id.startsWith('homebrew_') && homebrewSlotRecovery(item) !== undefined && (!self || targets.length !== 1)) {
+    throw violation('A recuperação de espaço só afeta quem usa');
+  }
   const options = use.parts.flatMap((p) => (p.kind === 'buff' ? p.options : []));
   if (options.length === 0 && data.option !== undefined) throw violation('Este item não tem opções');
   if (options.length > 0 && (data.option === undefined || !options[data.option])) throw violation('Escolha uma das opções do item');
@@ -119,11 +141,18 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   if (data.charges !== undefined && (use.charges === undefined || use.maxCharges === undefined || data.charges < use.charges || data.charges > use.maxCharges)) {
     throw violation(use.maxCharges !== undefined ? `${item.name}: de ${use.charges ?? 1} a ${use.maxCharges} cargas` : `${item.name} não deixa escolher as cargas`);
   }
-  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1 };
+  const using: Using = { playerId, character, itemId: item.id, name, entryId: base.id, targets, option: data.option, weaponId: data.weaponId, charges: charges ?? 1, buffUntil };
   // A arma escolhida (Oil of Sharpness; nota 0116): só no uso que age numa arma, conferida antes de gastar.
   const weaponRule = use.parts.find((p) => p.kind === 'buff' && p.weapon !== undefined);
   if (weaponRule?.kind === 'buff' && weaponRule.weapon) requireItemWeapon(ctx, weaponRule.weapon, targets, data.weaponId);
   else if (data.weaponId !== undefined) throw violation(`${item.name} não age numa arma`);
+  if (weaponOil !== undefined) {
+    // Não acumula óleos diferentes ou outros bônus de arma já ativos.
+    if (character.adjustments.some(a => a.weapon === data.weaponId && a.spell?.spellId !== item.id &&
+      a.effects.some(e => e.type === 'flat_bonus' && (e.target === 'attack.weapon' || e.target === 'damage.weapon')))) {
+      throw violation('A arma já possui um bônus temporário');
+    }
+  }
   // O item que dá o efeito para sempre perde a magia: sai do inventário (nota 0147).
   const consumed = isConsumed(item) || permanent;
   // A tabela do item (Wand of Wonder; nota 0147): a linha vai na entrada do uso.
@@ -145,7 +174,17 @@ export function useItem(ctx: SessionContext, playerId: string, role: Role, data:
   const spend: PatchOp[] = !consumed ? [] : [left > 0 ? { op: 'replace', path: `${path}/quantity`, value: left } : { op: 'remove', path }];
   // As cargas do uso (nota 0102): sem cargas, recusa antes de agir.
   if (charges !== undefined) spend.push(...spendUseCharges(ctx, playerId, character, data.instanceId, charges));
-  return [ctx.appendChat(used), ...spend, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
+  const first = [ctx.appendChat(used), ...spend];
+  if (timed && use.parts.length > 1) {
+    // Cada parte observa o resultado da anterior; se falhar, nada é aplicado.
+    return ctx.inSequence(first, use.parts.map((part, i) => () => {
+      const current = ctx.current.characters[character.id];
+      if (!current) throw violation('Personagem não encontrado');
+      const refreshed = targets.map(target => ctx.current.tokens[target.id] ?? target);
+      return resolvePart(ctx, { ...using, character: current, targets: refreshed }, part, { entryId: base.id, part: i });
+    }));
+  }
+  return [...first, ...use.parts.flatMap((part, i) => resolvePart(ctx, using, part, { entryId: base.id, part: i }))];
 }
 
 function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spellOf: SpellOf): PatchOp[] {
@@ -155,7 +194,7 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
     case 'heal':
       return applyHealing(ctx, playerId, { ...common, healing: part.dice, temporary: part.temporary === true, endConditions: [] });
     case 'restore':
-      return restore(ctx, using, part, spellOf);
+      return applyRestoration(ctx, playerId, { ...common, spellOf, conditions: part.conditions, exhaustion: part.exhaustion });
     case 'condition':
       return applyConditionPart(ctx, playerId, { ...common, conditions: part.conditions, timing: {} });
     case 'buff': {
@@ -168,7 +207,7 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
         endConditions: [],
         // O id do item no lugar do da magia: o mesmo item não se acumula, e o dono do personagem tira o efeito.
         link: { characterId: using.character.id, spellId: using.itemId },
-        timing: {},
+        timing: { ...(using.buffUntil === undefined ? {} : { until: using.buffUntil }) },
         ...(part.weapon && using.weaponId !== undefined ? { weapon: using.weaponId } : {}),
       });
     }
@@ -190,29 +229,6 @@ function resolvePart(ctx: SessionContext, using: Using, part: ItemUsePart, spell
   }
 }
 
-/** Condições que terminam e a Exaustão que sai (Potion of Vitality). */
-function restore(ctx: SessionContext, using: Using, part: Extract<ItemUsePart, { kind: 'restore' }>, spellOf: SpellOf): PatchOp[] {
-  const ledger = new ConditionLedger(ctx);
-  const ops: PatchOp[] = [];
-  const results = using.targets.map((target) => {
-    const lifted = liftConditions(ctx, using.playerId, ledger, target, part.conditions, using.name);
-    ops.push(...lifted.ops);
-    const notes = [...lifted.notes];
-    const holder = part.exhaustion ? ledger.holder(target) : undefined;
-    if (holder && holder.state.exhaustion > 0) {
-      const from = holder.state.exhaustion;
-      const state = { ...holder.state, exhaustion: 0 };
-      ledger.set(holder.path, state);
-      ops.push(
-        { op: 'replace', path: holder.path, value: state },
-        ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(using.playerId), target: holder.logTarget, targetName: holder.name, change: { kind: 'exhaustion', from, to: 0 }, notes: [using.name.slice(0, 200)] }),
-      );
-      notes.push('Sem Exaustão');
-    }
-    return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) };
-  });
-  return [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(using.playerId), spellOf, casterName: using.character.name, label: using.name.slice(0, 100), results }), ...ops];
-}
 
 /** Dano sem salvaguarda (Potion of Poison), com as defesas de cada alvo, como proposta. */
 function directDamage(ctx: SessionContext, using: Using, part: Extract<ItemUsePart, { kind: 'damage' }>, spellOf: SpellOf): PatchOp[] {

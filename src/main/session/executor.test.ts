@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium, seededRng } from 'rules-engine';
+import { saveOf } from './attacks';
+import { npcRollPreviews } from './npc-rolls';
+import { tokenEquipmentRollEffects } from './token-block';
+import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { applyPatch, type Intent, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, DraftItemDefinitionSchema, type Intent, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
+import { campaignCompendium } from '../campaign-compendium';
+import { inventoryEntryProblems } from 'rules-engine';
 import { HostSession, type IntentOutcome, type SessionDeps } from './executor';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import gnomeRanger from '../../../packages/rules-engine/tests/fixtures/gnome-ranger-6.json';
@@ -289,7 +294,7 @@ describe('HostSession: characters', () => {
   it('creates an empty draft owned by whoever asked', () => {
     const session = setup();
     const id = create(session, ANA.playerId);
-    expect(session.state.characters[id]).toEqual({ id, ownerId: ANA.playerId, name: 'Thorin', baseScores: null, rolledScores: null, steps: [], inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [] }, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: { active: [], exhaustion: 0 }, deathSaves: { successes: 0, failures: 0, stable: false, dead: false }, concentration: null, hitDiceSpent: {}, spellSlotsSpent: { byLevel: {}, pact: 0 }, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [] });
+    expect(session.state.characters[id]).toEqual({ id, ownerId: ANA.playerId, name: 'Thorin', baseScores: null, rolledScores: null, steps: [], inventory: { currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [] }, hp: { damage: 0, temp: 0 }, adjustments: [], conditions: { active: [], exhaustion: 0 }, deathSaves: { successes: 0, failures: 0, stable: false, dead: false }, concentration: null, hitDiceSpent: {}, spellSlotsSpent: { byLevel: {}, pact: 0 }, resourcesSpent: {}, inspiration: null, marks: {}, heroicInspiration: false, form: null, portrait: null, crafting: [], biography: {}, journal: [] });
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
@@ -491,6 +496,88 @@ describe('HostSession: GM adjustments', () => {
     expect(applied(session.handle(GM.playerId, remove))).toBe(true);
     expect(session.state.characters[id]?.adjustments).toEqual([]);
     expect(rejection(session.handle(GM.playerId, remove))).toBe('rule_violation');
+  });
+
+  it('suspends and restores a GM adjustment in place with no stale or owner override', () => {
+    const session = setup();
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const id = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    expect(applied(session.handle(GM.playerId, { kind: 'character.update',
+      data: { characterId: id, baseScores: fixture.baseScores, steps: fixture.steps } }))).toBe(true);
+    const get = () => {
+      const character = session.state.characters[id];
+      if (!character) throw new Error('Missing fixture character');
+      return character;
+    };
+    const ac = () => characterSheet(get(), compendium).sheet?.ac.total ?? NaN;
+    const baseline = ac();
+    const add = (name: string, value: number) => session.handle(GM.playerId, { kind: 'adjustment.add',
+      data: { characterId: id, name, effects: [{ type: 'flat_bonus', target: 'ac', value }] } });
+    expect(applied(add('A', 2))).toBe(true);
+    expect(applied(add('B', 1))).toBe(true);
+    const original = get().adjustments.slice();
+    const [prior] = original;
+    if (!prior) throw new Error('Missing fixture adjustment');
+    const change = (expectedEnabled: boolean, enabled: boolean, by = GM.playerId) =>
+      session.handle(by, { kind: 'adjustment.set_enabled', data: { characterId: id, adjustmentId: prior.id, expectedEnabled, enabled } });
+    expect(ac()).toBe(baseline + 3);
+    expect(rejection(change(true, false, ANA.playerId))).toBe('not_allowed');
+    expect(applied(change(true, false))).toBe(true);
+    expect(ac()).toBe(baseline + 1);
+    expect(get().adjustments[0]).toMatchObject({ id: prior.id, effects: [], suspendedEffects: prior.effects });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(rejection(change(true, false))).toBe('rule_violation');
+    expect(applied(change(false, true))).toBe(true);
+    expect(ac()).toBe(baseline + 3);
+    expect(get().adjustments).toEqual(original);
+  });
+  it('edits active and suspended GM adjustments in place, rejecting stale drafts', () => {
+    const session = setup();
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    session.handle(GM.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+    const current = () => {
+      const character = session.state.characters[characterId];
+      if (!character) throw new Error('Missing fixture character');
+      return character;
+    };
+    const ac = () => characterSheet(current(), compendium).sheet?.ac.total ?? NaN;
+    const baseline = ac();
+    const effects = (value: number) => [{ type: 'flat_bonus' as const, target: 'ac' as const, value }];
+    for (const name of ['Primeiro', 'Segundo']) {
+      expect(applied(session.handle(GM.playerId, { kind: 'adjustment.add', data: { characterId, name, effects: effects(1) } }))).toBe(true);
+    }
+    const [first, second] = current().adjustments;
+    if (!first || !second) throw new Error('Missing fixture adjustments');
+    const adjustmentId = first.id;
+    const toggle = (enabled: boolean) => session.handle(GM.playerId, { kind: 'adjustment.set_enabled',
+      data: { characterId, adjustmentId, enabled, expectedEnabled: !enabled } });
+    const activeDraft = { name: 'Primeiro', enabled: true, effects: effects(1) };
+    const update = (expected = activeDraft, by = GM.playerId, id = adjustmentId) => session.handle(by, { kind: 'adjustment.update',
+      data: { characterId, adjustmentId: id, expected, name: 'Revisado', effects: effects(3) } });
+
+    expect(rejection(update(activeDraft, ANA.playerId))).toBe('not_allowed');
+    expect(rejection(update(activeDraft, GM.playerId, randomUUID()))).toBe('rule_violation');
+    expect(applied(toggle(false))).toBe(true);
+    expect(rejection(update())).toBe('rule_violation');
+    const inactiveDraft = { ...activeDraft, enabled: false };
+    expect(applied(update(inactiveDraft))).toBe(true);
+    expect(current().adjustments).toEqual([
+      { ...first, name: 'Revisado', effects: [], suspendedEffects: effects(3) }, second,
+    ]);
+    expect(ac()).toBe(baseline + 1);
+    expect(rejection(update(inactiveDraft))).toBe('rule_violation');
+    expect(applied(toggle(true))).toBe(true);
+    expect(ac()).toBe(baseline + 4);
+    const latestDraft = { name: 'Revisado', enabled: true, effects: effects(3) };
+    expect(applied(session.handle(GM.playerId, { kind: 'adjustment.update', data: {
+      characterId, adjustmentId, expected: latestDraft, name: 'Revisado ativo', effects: effects(5),
+    } }))).toBe(true);
+    expect(ac()).toBe(baseline + 6);
+    expect(current().adjustments).toEqual([{ ...first, name: 'Revisado ativo', effects: effects(5) }, second]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
 
@@ -2632,5 +2719,854 @@ describe('HostSession: token.update (rotation & elevation)', () => {
     expect(rejection(session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId: goblinToken.id, rotation: 90 } }))).toBe('not_allowed');
     expect(applied(session.handle(GM.playerId, { kind: 'token.update', data: { tokenId: goblinToken.id, rotation: 270, elevation: -10 } }))).toBe(true);
     expect(session.state.tokens[goblinToken.id]).toMatchObject({ rotation: 270, elevation: -10 });
+  });
+});
+
+
+describe('HostSession: NPC inventory', () => {
+  it('persists distinct instance identity, restricts owners, and rejects stale revisions', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id) });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id ?? '';
+    const run = (playerId: string, expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(rejection(run(BRUNO.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe(true);
+    const entry = session.state.tokens[tokenId]?.npcInventory?.inventory.items[0];
+    if (!entry) throw new Error('missing NPC inventory entry');
+    expect(entry.quantity).toBe(2);
+    expect(applied(run(ANA.playerId, 0, { kind: 'remove', instanceId: entry.instanceId }))).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId: entry.instanceId, quantity: 3, equipped: false, attuned: false }))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcInventory?.inventory.items[0]).toMatchObject({ instanceId: entry.instanceId, quantity: 3 });
+    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcInventory).toBeUndefined();
+    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcInventory?.revision).toBe(2);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('shares validated container operations without affecting character inventories', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [] });
+    const { mapId } = withMap(session);
+    session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin' } });
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id ?? '';
+    const run = (expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) => session.handle(GM.playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(0, { kind: 'add', itemId: 'backpack', quantity: 1 }))).toBe(true);
+    expect(applied(run(1, { kind: 'add', itemId: 'rope', quantity: 2 }))).toBe(true);
+    const items = session.state.tokens[tokenId]?.npcInventory?.inventory.items ?? [];
+    const bag = items.find(item => item.itemId === 'backpack')?.instanceId ?? '';
+    const rope = items.find(item => item.itemId === 'rope')?.instanceId ?? '';
+    expect(applied(run(2, { kind: 'container.open', instanceId: bag }))).toBe(true);
+    expect(applied(run(3, { kind: 'container.transfer', instanceId: rope, sourceId: null, destinationId: bag, quantity: 1, expectedQuantity: 2 }))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcInventory?.inventory.containers?.[0]?.items[0]?.quantity).toBe(1);
+    expect(applied(run(4, { kind: 'container.move', containerId: bag, destinationId: bag }))).toBe(false);
+    expect(applied(run(4, { kind: 'container.close', containerId: bag }))).toBe(false);
+    expect(session.state.characters).toEqual({});
+  });
+});
+
+describe('HostSession: NPC actor transfers', () => {
+  it('transfers items and coins atomically, conserves quantities, and rejects other owners and stale state', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id) });
+    const { mapId } = withMap(session);
+    for (const name of ['First', 'Second']) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x: name === 'First' ? 100 : 200, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId] } }))).toBe(true);
+    }
+    expect(applied(session.handle(BRUNO.playerId, { kind: 'character.create', data: { name: 'Hero' } }))).toBe(true);
+    const first = Object.values(session.state.tokens).find(token => token.name === 'First')?.id ?? '';
+    const second = Object.values(session.state.tokens).find(token => token.name === 'Second')?.id ?? '';
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const run = (playerId: string, revision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId: first, expectedRevision: revision, action } });
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'rope', quantity: 4 }))).toBe(true);
+    const entry = session.state.tokens[first]?.npcInventory?.inventory.items[0];
+    if (!entry) throw new Error('missing rope');
+    const action = { kind: 'actor.transfer' as const, peer: { kind: 'character' as const, characterId }, direction: 'withdraw' as const, instanceId: entry.instanceId, quantity: 2, expectedQuantity: 4 };
+    expect(rejection(run(ANA.playerId, 1, action))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 1, action))).toBe(true);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.items[0]?.quantity).toBe(2);
+    expect(session.state.characters[characterId]?.inventory.items[0]?.quantity).toBe(2);
+    expect(session.state.characters[characterId]?.inventory.items[0]?.instanceId).not.toBe(entry.instanceId);
+    const after = session.state;
+    expect(applied(run(GM.playerId, 2, action))).toBe(false);
+    expect(session.state).toEqual(after);
+    expect(applied(run(GM.playerId, 2, { ...action, expectedQuantity: 2, peer: { kind: 'npc', tokenId: second, expectedRevision: 0 } }))).toBe(true);
+    expect(session.state.tokens[second]?.npcInventory?.inventory.items[0]?.instanceId).toBe(entry.instanceId);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.items).toEqual([]);
+    expect(applied(run(GM.playerId, 3, { kind: 'currency', currency: { cp: 0, sp: 0, ep: 0, gp: 5, pp: 0 } }))).toBe(true);
+    const coins = { kind: 'actor.coins' as const, peer: { kind: 'npc' as const, tokenId: second, expectedRevision: 0 }, direction: 'withdraw' as const, coin: 'gp' as const, quantity: 3, expectedQuantity: 5 };
+    expect(applied(run(GM.playerId, 4, coins))).toBe(false);
+    expect(applied(run(GM.playerId, 4, { ...coins, peer: { ...coins.peer, expectedRevision: 1 } }))).toBe(true);
+    expect(session.state.tokens[first]?.npcInventory?.inventory.currency.gp).toBe(2);
+    expect(session.state.tokens[second]?.npcInventory?.inventory.currency.gp).toBe(3);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC consumables and defensive accessories', () => {
+  function npc() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin_warrior')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('missing NPC');
+      return value;
+    };
+    const run = (playerId: string, revision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(playerId, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    return { session, token, run, tokenId };
+  }
+  it('consumes one supported healing potion, logs the use, and rejects stale or unauthorized requests', () => {
+    const { session, token, run, tokenId } = npc();
+    expect(applied(session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId }, change: { kind: 'damage', amount: 4 } } }))).toBe(true);
+    expect(token().hp?.damage).toBe(4);
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'potion_of_healing', variantId: 'healing', quantity: 2 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const use = { kind: 'use.heal' as const, instanceId };
+    expect(rejection(run(BRUNO.playerId, 1, use))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 1, use))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.quantity).toBe(1);
+    expect(token().hp?.damage).toBe(0);
+    expect(session.state.chat.slice(-2).map(entry => entry.kind)).toEqual(['monster_action', 'spell_applied']);
+    expect(applied(run(ANA.playerId, 1, use))).toBe(false);
+    expect(applied(run(ANA.playerId, 2, use))).toBe(true);
+    expect(token().npcInventory?.inventory.items).toEqual([]);
+    expect(applied(run(ANA.playerId, 3, use))).toBe(false);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('uses explicit GM approval for additional armor-class effects and preserves the original block', () => {
+    const { session, token, run } = npc();
+    const original = session.creatureOf(token())?.ac;
+    expect(original).toBeDefined();
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'ring_of_protection', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    const approve = { kind: 'defense.approve' as const, instanceId, approved: true };
+    expect(rejection(run(ANA.playerId, 2, approve))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 2, approve))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe((original ?? 0) + 1);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    expect(applied(run(GM.playerId, 3, { ...approve, approved: false }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(original);
+  });
+  it('applies variant damage resistance only when approved and active', () => {
+    const { session, token, run } = npc();
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'ring_of_resistance', variantId: 'acid', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const resistsAcid = () => session.creatureOf(token())?.defenses.resistances.some(r => r.damageType === 'acid');
+    expect(resistsAcid()).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    expect(applied(run(GM.playerId, 2, { kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(resistsAcid()).toBe(true);
+    expect(applied(run(GM.playerId, 3, { kind: 'update', instanceId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(resistsAcid()).toBe(false);
+  });
+});
+
+
+describe('HostSession: NPC equipped weapon attacks', () => {
+  it('validates ownership, proficiency, reach, equipped state and revisions before rolling', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Attacker', 100], ['Near', 200], ['Far', 700]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Attacker' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const find = (name: string) => {
+      const token = Object.values(session.state.tokens).find(t => t.name === name);
+      if (!token) throw new Error('Missing token ' + name);
+      return token;
+    };
+    const tokenId = find('Attacker').id;
+    const targetTokenId = find('Near').id;
+    const run = (who: string, expectedRevision: number, action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action']) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision, action } });
+    expect(applied(run(GM.playerId, 0, { kind: 'add', itemId: 'scimitar', quantity: 1 }))).toBe(true);
+    const instanceId = find('Attacker').npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const attack = { kind: 'weapon.attack' as const, instanceId, targetTokenId, twoHanded: false, visibility: 'public' as const };
+    expect(applied(run(ANA.playerId, 1, attack))).toBe(false);
+    expect(applied(run(GM.playerId, 1, { kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    const proficiency = { kind: 'weapon.proficiency' as const, instanceId, proficient: true };
+    expect(rejection(run(ANA.playerId, 2, proficiency))).toBe('not_allowed');
+    expect(applied(run(GM.playerId, 2, proficiency))).toBe(true);
+    const before = session.state.chat.length;
+    expect(rejection(run(BRUNO.playerId, 3, attack))).toBe('not_allowed');
+    expect(applied(run(ANA.playerId, 2, attack))).toBe(false);
+    expect(applied(run(ANA.playerId, 3, { ...attack, targetTokenId: find('Far').id }))).toBe(false);
+    expect(applied(run(ANA.playerId, 3, { ...attack, twoHanded: true }))).toBe(false);
+    expect(session.state.chat.length).toBe(before);
+    const uses = find('Attacker').uses;
+    expect(applied(run(ANA.playerId, 3, attack))).toBe(true);
+    const roll = session.state.chat.slice(before).find(entry => entry.kind === 'attack_roll');
+    expect(roll).toMatchObject({ label: 'Scimitar', attackerTokenId: tokenId, targetTokenId, modifier: 4 });
+    expect(find('Attacker').uses).toEqual(uses);
+    expect(find('Attacker').npcInventory?.revision).toBe(3);
+    expect(applied(session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { tokenId, actionId: 'npc_inventory_weapon' }, targetTokenId, visibility: 'public' } }))).toBe(false);
+    expect(applied(session.handle(ANA.playerId, { kind: 'attack.make', data: { attacker: { tokenId, actionId: 'scimitar' }, targetTokenId, visibility: 'public' } }))).toBe(true);
+    expect(applied(run(GM.playerId, 3, { kind: 'remove', instanceId }))).toBe(true);
+    expect(find('Attacker').npcInventory?.weaponProficientIds).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC ranged weapons', () => {
+  function encounter() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Range', width: 100, height: 10 } });
+    const mapId = Object.keys(session.state.maps)[0] ?? '';
+    for (const [name, x] of [['Archer', 100], ['Close', 200], ['Normal', 400], ['Long', 2000], ['Too far', 7000]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Archer' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const find = (name: string) => {
+      const token = Object.values(session.state.tokens).find(t => t.name === name);
+      if (!token) throw new Error('Missing ' + name);
+      return token;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = find('Archer').npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId: find('Archer').id, expectedRevision: revision, action } });
+    const inventory = () => find('Archer').npcInventory?.inventory.items ?? [];
+    const equip = (itemId: string) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1 }))).toBe(true);
+      const id = inventory().find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId: id, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return id;
+    };
+    const roll = () => session.state.chat.filter(entry => entry.kind === 'attack_roll').at(-1);
+    const shot = (instanceId: string, target: string) => ({ kind: 'weapon.attack' as const, instanceId, targetTokenId: find(target).id, mode: 'ranged' as const, twoHanded: false, visibility: 'public' as const });
+    return { session, find, run, inventory, equip, roll, shot };
+  }
+  it('requires compatible ammunition, rejects excessive range without consuming, and deducts on hit or miss', () => {
+    const { run, inventory, equip, roll, shot, find } = encounter();
+    const bow = equip('shortbow');
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'add', itemId: 'bolts', quantity: 1 }))).toBe(true);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 2 }))).toBe(true);
+    const rev = find('Archer').npcInventory?.revision ?? 0;
+    expect(applied(run(shot(bow, 'Too far'), ANA.playerId))).toBe(false);
+    expect(find('Archer').npcInventory?.revision).toBe(rev);
+    expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(2);
+    expect(applied(run(shot(bow, 'Long'), ANA.playerId))).toBe(true);
+    expect(roll()).toMatchObject({ label: 'Shortbow', range: 'ranged' });
+    expect(roll()?.disadvantage).toContain('Alcance longo');
+    expect(inventory().find(i => i.itemId === 'arrows')?.quantity).toBe(1);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId, rev))).toBe(false);
+    expect(applied(run(shot(bow, 'Close'), ANA.playerId))).toBe(true);
+    expect(roll()?.disadvantage).toContain('Ataque à distância contra alvo adjacente');
+    expect(inventory().some(i => i.itemId === 'arrows')).toBe(false);
+    expect(inventory().find(i => i.itemId === 'bolts')?.quantity).toBe(1);
+    expect(inventory().some(i => i.instanceId === bow)).toBe(true);
+    expect(applied(run(shot(bow, 'Normal'), ANA.playerId))).toBe(false);
+  });
+  it('removes a thrown instance and its proficiency approval only for a valid ranged attack', () => {
+    const { run, inventory, equip, shot, find, roll } = encounter();
+    const spear = equip('javelin');
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId: spear, proficient: true }))).toBe(true);
+    expect(applied(run(shot(spear, 'Too far'), ANA.playerId))).toBe(false);
+    expect(inventory().some(i => i.instanceId === spear)).toBe(true);
+    expect(applied(run(shot(spear, 'Normal'), ANA.playerId))).toBe(true);
+    expect(roll()).toMatchObject({ label: 'Javelin', range: 'ranged' });
+    expect(inventory().some(i => i.instanceId === spear)).toBe(false);
+    expect(find('Archer').npcInventory?.weaponProficientIds).toBeUndefined();
+    expect(applied(run(shot(spear, 'Normal'), ANA.playerId))).toBe(false);
+  });
+});
+
+
+describe('HostSession: NPC magic weapon attacks', () => {
+  it('derives enhancement from the selected base and variant and consumes base weapon ammunition', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Mage archer', 100], ['Target', 400]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Mage archer' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Mage archer')?.id ?? '';
+    const targetTokenId = Object.values(session.state.tokens).find(t => t.name === 'Target')?.id ?? '';
+    const inv = () => session.state.tokens[tokenId]?.npcInventory;
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: inv()?.revision ?? 0, action } });
+    expect(applied(run({ kind: 'add', itemId: 'weapon_plus', baseItemId: 'shortbow', variantId: 'plus_2', quantity: 1 }))).toBe(true);
+    const instanceId = inv()?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId, proficient: true }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 1 }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.attack', instanceId, targetTokenId, mode: 'ranged', twoHanded: false, visibility: 'public' }, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'attack_roll').at(-1)).toMatchObject({ label: 'Weapon, +2 (Shortbow)', modifier: 6, range: 'ranged' });
+    expect(inv()?.inventory.items.map(e => e.itemId)).toEqual(['weapon_plus']);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC armor loadout', () => {
+  it('requires GM selection, replaces rather than stacks AC, and clears inactive slots', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const id = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[id];
+      if (!t) throw new Error('Missing token');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) => session.handle(who, { kind: 'npc.inventory', data: { tokenId: id, expectedRevision: revision, action } });
+    const original = session.blockOf(token())?.ac;
+    const dex = session.blockOf(token())?.abilities.dex ?? 10;
+    const unarmored = 10 + Math.floor((dex - 10) / 2);
+    const add = (itemId: string, extra: { baseItemId?: string; variantId?: string } = {}) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1, ...extra }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return instanceId;
+    };
+    const armorId = add('armor_plus', { baseItemId: 'plate_armor', variantId: 'plus_2' });
+    const shieldId = add('shield_plus', { variantId: 'plus_1' });
+    const select = { kind: 'armor.select' as const, loadout: { armorId, shieldId } };
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    expect(rejection(run(select, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run({ ...select, loadout: { armorId: shieldId, shieldId: armorId } }))).toBe(false);
+    expect(applied(run(select))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(23);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    const trainedDex = saveOf(session, token(), 'dex', undefined);
+    expect(applied(run({ ...select, loadout: { armorId, shieldId, armorTrained: false, shieldTrained: false } }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(20);
+    expect(saveOf(session, token(), 'dex', undefined).disadvantage).toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'str', undefined).disadvantage).toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'wis', undefined).disadvantage).not.toContain('Armadura sem treinamento');
+    expect(saveOf(session, token(), 'dex', undefined).input.modifier).toBe(trainedDex.input.modifier);
+    const item = (key: string) => compendium.items.find(i => i.id === key);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'initiative')).toEqual([{ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'initiative' }] }]);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'weapon')).toEqual([{ name: 'Armadura sem treinamento', effects: [{ type: 'disadvantage', target: 'attack.all' }] }]);
+    expect(tokenEquipmentRollEffects(session.blockOf(token()), token(), item, 'other')).toEqual([]);
+    expect(applied(run(select))).toBe(true);
+    expect(applied(run({ kind: 'update', instanceId: armorId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(token().npcInventory?.armorLoadout).toEqual({ armorId: null, shieldId });
+    expect(session.creatureOf(token())?.ac).toBe(unarmored + 3);
+    expect(applied(run({ kind: 'remove', instanceId: shieldId }))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(unarmored);
+    expect(applied(run({ kind: 'armor.select', loadout: null }))).toBe(true);
+    expect(token().npcInventory?.armorLoadout).toBeUndefined();
+    expect(session.creatureOf(token())?.ac).toBe(original);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC saving throw equipment', () => {
+  it('requires a separate GM approval and only applies active distinct equipment bonuses', () => {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const id = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[id];
+      if (!t) throw new Error('Missing token');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) => session.handle(who, { kind: 'npc.inventory', data: { tokenId: id, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const modifier = () => saveOf(session, token(), 'wis', undefined).input.modifier;
+    const initial = modifier();
+    expect(applied(run({ kind: 'add', itemId: 'ring_of_protection', quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(applied(run({ kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(modifier()).toBe(initial);
+    expect(rejection(run({ kind: 'save.approve', instanceId, approved: true }, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run({ kind: 'save.approve', instanceId, approved: true }))).toBe(true);
+    expect(modifier()).toBe(initial + 1);
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: false, attuned: false }))).toBe(true);
+    expect(modifier()).toBe(initial);
+    expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
+    expect(token().npcInventory?.saveItemIds).toBeUndefined();
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: NPC item spells and charges', () => {
+  function fixture() {
+    const session = setup({ item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7 });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Caster', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Caster')?.id ?? '';
+    const token = () => {
+      const t = session.state.tokens[tokenId];
+      if (!t) throw new Error('Missing NPC');
+      return t;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) => session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    const add = (itemId: string, attuned = false) => {
+      expect(applied(run({ kind: 'add', itemId, quantity: 1 }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === itemId)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned }))).toBe(true);
+      return instanceId;
+    };
+    return { session, tokenId, token, run, add };
+  }
+  it('casts with fixed item attack bonus and recovers charges at dawn without revealing private inventory', () => {
+    const { session, tokenId, token, run, add } = fixture();
+    const instanceId = add('circlet_of_blasting');
+    const cast = { kind: 'item.cast' as const, instanceId, spellId: 'scorching_ray', charges: 1 };
+    const rev = token().npcInventory?.revision ?? 0;
+    expect(rejection(run(cast, BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(run({ ...cast, charges: 0 }, ANA.playerId))).toBe(false);
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'spell_cast').at(-1)).toMatchObject({ tokenId, spellId: 'scorching_ray', using: { item: 'Circlet of Blasting' }, effect: { attackBonus: 5 } });
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(1);
+    expect(applied(run(cast, ANA.playerId, rev))).toBe(false);
+    expect(applied(run(cast, ANA.playerId))).toBe(false);
+    expect(rejection(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 1 }, ANA.playerId))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'items.dawn', data: {} }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(0);
+    const recovery = session.state.chat.findLast(e => e.kind === 'monster_action' && e.privateInventory);
+    expect(recovery).toMatchObject({ actionName: 'Cargas ao amanhecer', tokenId });
+    expect(session.viewFor(BRUNO.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('hidden_roll');
+    expect(session.viewFor(ANA.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('monster_action');
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('requires attunement, preserves concentration and supports GM charge corrections', () => {
+    const { session, token, run, add } = fixture();
+    const instanceId = add('wand_of_binding');
+    const cast = { kind: 'item.cast' as const, instanceId, spellId: 'hold_person', charges: 2 };
+    expect(applied(run(cast, ANA.playerId))).toBe(false);
+    expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: true }))).toBe(true);
+    expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(token().concentration?.spellId).toBe('hold_person');
+    expect(session.state.chat.filter(e => e.kind === 'spell_cast').at(-1)).toMatchObject({ effect: { saveDc: 17 }, concentration: true });
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(2);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 3 }))).toBe(false);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'restore', amount: 1 }))).toBe(true);
+    expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(1);
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'spend', amount: 7 }))).toBe(false);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+
+describe('HostSession: contextual NPC d20', () => {
+  it('resolves the current block and conditions, checks ownership and preserves secret roll visibility', () => {
+    const creature = compendium.creatures.find(c => c.id === 'goblin_warrior');
+    if (!creature) throw new Error('Goblin Warrior ausente');
+    const session = setup({
+      monsterExists: id => id === creature.id,
+      monsterHpMax: id => id === creature.id ? creature.hp.average : undefined,
+      creature: id => id === creature.id ? creature : undefined,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
+      mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small',
+      monsterId: creature.id, ownerIds: [ANA.playerId],
+    } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.monsterId === creature.id)?.id ?? '';
+    const roll = (playerId: string, target: Extract<Intent, { kind: 'roll.npc_d20' }>['data']['target'], advantage = false, visibility: 'public' | 'gm' = 'public') =>
+      session.handle(playerId, { kind: 'roll.npc_d20', data: { tokenId, target, advantage, visibility } });
+    expect(rejection(roll(BRUNO.playerId, { kind: 'ability', ability: 'str' }))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 1 } }))).toBe(true);
+    const before = session.state;
+    const token = before.tokens[tokenId];
+    if (!token) throw new Error('Missing NPC token');
+    const previews = npcRollPreviews(session, token);
+    expect(previews).toHaveLength(31);
+    expect(session.state).toBe(before);
+    const preview = previews.find(row => row.target.kind === 'skill' && row.target.skill === 'stealth');
+    expect(preview).toMatchObject({
+      mode: 'disadvantage', modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,
+    });
+    expect(preview?.parts.some(part => part.value === -2)).toBe(true);
+    expect(applied(roll(ANA.playerId, { kind: 'skill', skill: 'stealth' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ modifier: preview?.modifier, mode: preview?.mode, parts: preview?.parts });
+    expect(session.state.chat.at(-1)).toMatchObject({
+      kind: 'npc_d20_roll', tokenId, mode: 'disadvantage',
+      modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,
+    });
+    expect(applied(roll(ANA.playerId, { kind: 'ability', ability: 'str' }, true, 'gm'))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', tokenId, mode: 'normal', visibility: 'gm' });
+    expect(session.viewFor(BRUNO.playerId).chat.at(-1)?.kind).toBe('hidden_roll');
+    expect(session.viewFor(ANA.playerId).chat.at(-1)?.kind).toBe('npc_d20_roll');
+    expect(applied(roll(GM.playerId, { kind: 'save', ability: 'dex' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({
+      kind: 'npc_d20_roll', modifier: (creature.saves.dex ?? abilityModifier(creature.abilities.dex)) - 2,
+      critical: false, fumble: false,
+    });
+    expect(applied(roll(GM.playerId, { kind: 'initiative' }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: creature.initiative - 2 });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('applies ability- and skill-specific effects without leaking them into unrelated checks', () => {
+    const effects = [{ name: 'Teste', effects: [
+      { type: 'flat_bonus' as const, target: 'check.dex' as const, value: 2 },
+      { type: 'advantage' as const, target: 'skill.stealth' as const },
+      { type: 'd20_bonus' as const, target: 'skill.stealth' as const, dice: '1d4' },
+    ] }];
+    const state = { conditions: new Set<never>(), exhaustion: 0 };
+    const dex = creatureD20({ label: 'base', modifier: 1 }, state, { kind: 'check', ability: 'dex', skill: 'stealth' }, {}, effects);
+    expect(dex.input).toMatchObject({ modifier: 3, mode: 'advantage', bonusDice: [{ dice: '1d4' }] });
+    const str = creatureD20({ label: 'base', modifier: 1 }, state, { kind: 'check', ability: 'str', skill: 'athletics' }, {}, effects);
+    expect(str.input).toMatchObject({ modifier: 1, mode: 'normal' });
+    expect(str.input.bonusDice).toBeUndefined();
+  });
+});
+
+
+describe('HostSession: private NPC biography', () => {
+  it('checks control, applies edits atomically and redacts private fields from views and patches', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: {
+      mapId, name: 'Goblin', position: { x: 100, y: 0 }, size: 'small', monsterId: 'goblin', ownerIds: [ANA.playerId],
+    } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(token => token.monsterId === 'goblin')?.id;
+    if (!tokenId) throw new Error('Missing goblin token');
+    const edit = (playerId: string, edits: Extract<Intent, { kind: 'npc.biography' }>['data']['edits']) =>
+      session.handle(playerId, { kind: 'npc.biography', data: { tokenId, edits } });
+    const first = [{ field: 'biography' as const, expected: '', value: 'Private history' }];
+    expect(rejection(edit(BRUNO.playerId, first))).toBe('not_allowed');
+    const saved = edit(ANA.playerId, first);
+    expect(applied(saved)).toBe(true);
+    expect(session.viewFor(ANA.playerId).tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    expect(session.viewFor(BRUNO.playerId).tokens[tokenId]?.npcBiography).toBeUndefined();
+    if (!saved.change) throw new Error('Missing biography change');
+    expect(JSON.stringify(session.patchFor(saved.change, BRUNO.playerId).ops)).not.toContain('Private history');
+    expect(JSON.stringify(session.patchFor(saved.change, ANA.playerId).ops)).toContain('Private history');
+    expect(applied(edit(GM.playerId, [{ field: 'appearance', expected: '', value: 'Green cloak' }, { field: 'biography', expected: '', value: 'Stale' }]))).toBe(false);
+    expect(session.state.tokens[tokenId]?.npcBiography).toEqual({ biography: 'Private history' });
+    expect(applied(edit(GM.playerId, [{ field: 'biography', expected: 'Private history', value: '' }]))).toBe(true);
+    expect(session.state.tokens[tokenId]?.npcBiography).toEqual({});
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('HostSession: private homebrew item definition drafts', () => {
+  const definition = {
+    id: 'homebrew_training_sword', name: 'Training sword', kind: 'weapon' as const,
+    category: 'martial' as const, attackKind: 'melee' as const,
+    damage: { dice: '1d8', type: 'slashing' as const }, mastery: 'sap' as const,
+    properties: ['versatile' as const], versatileDice: '1d10', activation: 'equipped' as const, effects: [],
+  };
+  it('authorizes only the GM and never sends private draft operations to players', () => {
+    const session = setup();
+    const create: Intent = { kind: 'item_definition.create', data: { definition } };
+    expect(rejection(session.handle(ANA.playerId, create))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, create);
+    expect(applied(result)).toBe(true);
+    expect(Object.values(session.state.itemDefinitionDrafts ?? {})).toHaveLength(1);
+    expect(session.viewFor(ANA.playerId).itemDefinitionDrafts).toBeUndefined();
+    if (!result.change) throw new Error('missing change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toEqual([]);
+    expect(rejection(session.handle(GM.playerId, create))).toBe('rule_violation');
+  });
+  it('validates translated native fields, preserves unedited data and rejects stale writes', () => {
+    const session = setup();
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const request = { draftId: draft.id, expectedRevision: 1 };
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { details: { damage: 'invalid' } } } }))).toBe('rule_violation');
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { name: 'Edited', details: { damage: '2d6', mastery: 'graze' } } } }))).toBe(true);
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Edited', damage: { dice: '2d6', type: 'slashing' }, versatileDice: '1d10', mastery: 'graze' } });
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.remove', data: request }))).toBe('rule_violation');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.remove', data: { ...request, expectedRevision: 2 } }))).toBe(true);
+    expect(session.state.itemDefinitionDrafts).toEqual({});
+  });
+});
+
+describe('HostSession: publication of homebrew items', () => {
+  it('publishes an immutable native weapon atomically and exposes it to players', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = {
+      id: 'homebrew_wooden_sword', name: 'Wooden sword', kind: 'weapon' as const,
+      category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '1d6', type: 'bludgeoning' as const }, mastery: 'sap' as const,
+      properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
+    expect(session.deps.item(definition.id)).toBeUndefined();
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Test character' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const add: Intent = { kind: 'inventory.add', data: { characterId, itemId: definition.id } };
+    expect(rejection(session.handle(ANA.playerId, add))).toBe('rule_violation');
+    expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, publish);
+    expect(applied(result)).toBe(true);
+    expect(session.state.itemDefinitionDrafts).toEqual({});
+    expect(session.deps.item(definition.id)).toEqual(definition);
+    expect(session.deps.itemProblems({ itemId: definition.id })).toEqual([]);
+    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]?.definition).toEqual(definition);
+    if (!result.change) throw new Error('missing change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(applied(session.handle(ANA.playerId, add))).toBe(true);
+    expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
+    expect(rejection(session.handle(GM.playerId, publish))).toBe('rule_violation');
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe('rule_violation');
+    expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
+  });
+  it('publishes fixed magic equipment with native base resolution and rejects a mismatched base', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = DraftItemDefinitionSchema.parse({
+      id: 'homebrew_enchanted_sword', name: 'Enchanted sword', kind: 'magic_item', category: 'weapon',
+      rarity: 'rare', activation: 'equipped', base: { kind: 'weapon', ids: ['longsword'] },
+      effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }],
+    });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
+    expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
+    expect(applied(session.handle(GM.playerId, publish))).toBe(true);
+    expect(session.deps.itemProblems({ itemId: definition.id })).toEqual([]);
+    expect(session.deps.itemProblems({ itemId: definition.id, baseItemId: 'handaxe' })).not.toEqual([]);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(rejection(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id, baseItemId: 'handaxe' } }))).toBe('rule_violation');
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id } }))).toBe(true);
+    expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(compendium.items.some(item => item.id === definition.id)).toBe(false);
+  });
+  it('rejects out-of-scope or excessive damage definitions without consuming their draft', () => {
+    const session = setup();
+    const definition = {
+      id: 'homebrew_unsafe_weapon', name: 'Test', kind: 'weapon' as const,
+      category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '999999d6', type: 'slashing' as const }, mastery: 'sap' as const,
+      properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe('rule_violation');
+    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
+    expect(session.state.publishedItemDefinitions).toBeUndefined();
+  });
+});
+
+describe('HostSession: revision and copying of published homebrew items', () => {
+  it('updates public text and preserves identity, mechanics and existing inventory; forks private rules', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    });
+    const definition = {
+      id: 'homebrew_revision_sword', name: 'Sword', kind: 'weapon' as const, category: 'simple' as const, attackKind: 'melee' as const,
+      damage: { dice: '1d6', type: 'slashing' as const }, mastery: 'sap' as const, properties: [], activation: 'equipped' as const, effects: [],
+    };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: definition.id } }))).toBe(true);
+    const before = structuredClone(session.state.characters[characterId]?.inventory);
+    const revise: Intent = { kind: 'item_definition.revise', data: { publishedId: draft.id, expectedRevision: 1, patch: { name: 'Revised sword' } } };
+    expect(rejection(session.handle(ANA.playerId, revise))).toBe('not_allowed');
+    const result = session.handle(GM.playerId, revise);
+    expect(applied(result)).toBe(true);
+    expect(session.state.characters[characterId]?.inventory).toEqual(before);
+    expect(session.deps.item(definition.id)).toEqual({ ...definition, name: 'Revised sword' });
+    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Revised sword' } });
+    if (!result.change) throw new Error('missing revision change');
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(rejection(session.handle(GM.playerId, revise))).toBe('rule_violation');
+    const fork: Intent = { kind: 'item_definition.fork', data: { publishedId: draft.id, expectedRevision: 2 } };
+    expect(rejection(session.handle(ANA.playerId, fork))).toBe('not_allowed');
+    expect(rejection(session.handle(GM.playerId, { ...fork, data: { ...fork.data, expectedRevision: 1 } }))).toBe('rule_violation');
+    const copied = session.handle(GM.playerId, fork);
+    expect(applied(copied)).toBe(true);
+    if (!copied.change) throw new Error('missing fork change');
+    expect(session.patchFor(copied.change, ANA.playerId).ops).toEqual([]);
+    const copy = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!copy) throw new Error('missing copied draft');
+    expect(copy.definition.id).not.toBe(definition.id);
+    expect(copy.revision).toBe(1);
+    expect(session.deps.item(copy.definition.id)).toBeUndefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { draftId: copy.id, expectedRevision: 1, patch: { details: { damage: '2d6' } } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: copy.id, expectedRevision: 2 } }))).toBe(true);
+    expect(session.deps.item(copy.definition.id)).toMatchObject({ damage: { dice: '2d6' } });
+    expect(session.deps.item(definition.id)).toMatchObject({ damage: { dice: '1d6' } });
+    expect(session.state.characters[characterId]?.inventory).toEqual(before);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('HostSession: NPC published fixed magical equipment', () => {
+  it('uses campaign definitions for a native ranged attack and explicit armor selection', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    for (const [name, x] of [['Custom guard', 100], ['Target', 400]] as const) {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: { x, y: 0 },
+        size: 'small', monsterId: 'goblin_warrior', ownerIds: name === 'Custom guard' ? [ANA.playerId] : [] } }))).toBe(true);
+    }
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Custom guard')?.id ?? '';
+    const targetTokenId = Object.values(session.state.tokens).find(t => t.name === 'Target')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const publish = (definition: ReturnType<typeof DraftItemDefinitionSchema.parse>) => {
+      expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+      const draft = Object.values(session.state.itemDefinitionDrafts ?? {}).find(d => d.definition.id === definition.id);
+      if (!draft) throw new Error('Missing draft');
+      expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+      expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);
+      const instanceId = token().npcInventory?.inventory.items.find(e => e.itemId === definition.id)?.instanceId ?? '';
+      expect(applied(run({ kind: 'update', instanceId, quantity: 1, equipped: true, attuned: false }))).toBe(true);
+      return instanceId;
+    };
+    const bow = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_bow', name: 'Guard bow', kind: 'magic_item',
+      category: 'weapon', rarity: 'uncommon', activation: 'equipped', base: { kind: 'weapon', ids: ['shortbow'] },
+      effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }] }));
+    expect(applied(run({ kind: 'weapon.proficiency', instanceId: bow, proficient: true }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: 'arrows', quantity: 1 }))).toBe(true);
+    expect(applied(run({ kind: 'weapon.attack', instanceId: bow, targetTokenId, mode: 'ranged', twoHanded: false, visibility: 'public' }, ANA.playerId))).toBe(true);
+    expect(session.state.chat.filter(e => e.kind === 'attack_roll').at(-1)).toMatchObject({ label: 'Guard bow (Shortbow)', modifier: 6, range: 'ranged' });
+    expect(token().npcInventory?.inventory.items.some(e => e.itemId === 'arrows')).toBe(false);
+    const armorId = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_plate', name: 'Guard plate', kind: 'magic_item',
+      category: 'armor', rarity: 'uncommon', activation: 'equipped', base: { kind: 'armor', ids: ['plate_armor'] },
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }] }));
+    const shieldId = publish(DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_shield', name: 'Guard shield', kind: 'magic_item',
+      category: 'armor', rarity: 'uncommon', activation: 'equipped', base: { kind: 'armor', ids: ['shield'] },
+      effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }));
+    const original = session.blockOf(token())?.ac;
+    const select = { kind: 'armor.select' as const, loadout: { armorId, shieldId } };
+    expect(rejection(run(select, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run(select))).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe(23);
+    expect(session.blockOf(token())?.ac).toBe(original);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('HostSession: NPC published homebrew restoration', () => {
+  it('uses a bounded restoration on self, preserving unrelated conditions and rejecting stale or unauthorized use', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 },
+      size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId, revision = token().npcInventory?.revision ?? 0) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: revision, action } });
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_npc_restore', name: 'Restore', kind: 'magic_item',
+      category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
+      use: { targets: 'one', parts: [{ kind: 'restore', conditions: ['poisoned'], exhaustion: true }] } });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 2 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const use = { kind: 'use.restore' as const, instanceId };
+    const quantity = () => token().npcInventory?.inventory.items.find(e => e.instanceId === instanceId)?.quantity;
+    for (const condition of ['poisoned', 'prone'] as const) expect(applied(session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'exhaustion.set', data: { target: { tokenId }, level: 2 } }))).toBe(true);
+    const revision = token().npcInventory?.revision ?? 0;
+    expect(rejection(run(use, BRUNO.playerId))).toBe('not_allowed');
+    expect(applied(run(use, ANA.playerId, revision - 1))).toBe(false);
+    expect(applied(run({ kind: 'use.heal', instanceId }, ANA.playerId))).toBe(false);
+    expect(quantity()).toBe(2);
+    const hp = token().hp;
+    expect(applied(run(use, ANA.playerId))).toBe(true);
+    expect(quantity()).toBe(1);
+    expect(token().conditions.active.map(c => c.condition)).toEqual(['prone']);
+    expect(token().conditions.exhaustion).toBe(0);
+    expect(token().hp).toEqual(hp);
+    expect(applied(run(use, ANA.playerId, revision))).toBe(false);
+    expect(quantity()).toBe(1);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('HostSession: NPC published homebrew passive effects', () => {
+  it('requires separate GM approval and activation for initiative and condition immunity', () => {
+    const session = setup({
+      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
+    });
+    const { mapId } = withMap(session);
+    expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Guard', position: { x: 100, y: 0 },
+      size: 'small', monsterId: 'goblin_warrior', ownerIds: [ANA.playerId] } }))).toBe(true);
+    const tokenId = Object.values(session.state.tokens).find(t => t.name === 'Guard')?.id ?? '';
+    const token = () => {
+      const value = session.state.tokens[tokenId];
+      if (!value) throw new Error('Missing guard');
+      return value;
+    };
+    const run = (action: Extract<Intent, { kind: 'npc.inventory' }>['data']['action'], who = GM.playerId) =>
+      session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: token().npcInventory?.revision ?? 0, action } });
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_guard_charm', name: 'Charm', kind: 'magic_item',
+      category: 'wondrous', rarity: 'uncommon', activation: 'equipped', effects: [
+        { type: 'flat_bonus', target: 'initiative', value: 2 }, { type: 'immunity', condition: 'poisoned' }, { type: 'flat_bonus', target: 'ac', value: 1 }] });
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('Missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);
+    const instanceId = token().npcInventory?.inventory.items[0]?.instanceId ?? '';
+    const equip = (equipped: boolean) => run({ kind: 'update', instanceId, quantity: 1, equipped, attuned: false });
+    const approve = { kind: 'passive.approve' as const, instanceId, approved: true };
+    const initiative = () => npcRollPreviews(session, token()).find(row => row.target.kind === 'initiative')?.modifier ?? 0;
+    const immune = () => session.creatureOf(token())?.defenses.conditionImmunities.some(row => row.condition === 'poisoned');
+    const initial = initiative(), ac = session.creatureOf(token())?.ac;
+    expect(applied(run(approve))).toBe(false);
+    expect(applied(equip(true))).toBe(true);
+    expect(applied(run({ kind: 'defense.approve', instanceId, approved: true }))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(rejection(run(approve, ANA.playerId))).toBe('not_allowed');
+    expect(applied(run(approve))).toBe(true);
+    expect(initiative()).toBe(initial + 2);
+    expect(immune()).toBe(true);
+    expect(session.creatureOf(token())?.ac).toBe((ac ?? 0) + 1);
+    expect(rejection(session.handle(ANA.playerId, { kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' } }))).toBe('rule_violation');
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.npc_d20', data: { tokenId, target: { kind: 'initiative' }, visibility: 'public' } }))).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'npc_d20_roll', modifier: initial + 2 });
+    expect(applied(equip(false))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(applied(equip(true))).toBe(true);
+    expect(applied(run({ ...approve, approved: false }))).toBe(true);
+    expect(initiative()).toBe(initial);
+    expect(immune()).toBe(false);
+    expect(applied(run(approve))).toBe(true);
+    expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
+    expect(token().npcInventory?.passiveItemIds).toBeUndefined();
+    expect(session.blockOf(token())?.initiative).toBe(initial);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

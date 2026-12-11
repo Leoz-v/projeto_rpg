@@ -353,3 +353,44 @@ describe('HostSession: saves waiting for the inspiration (note 0080)', () => {
     expect(t.valid()).toBe(true);
   });
 });
+
+describe('Banked Inspiration: existing resource projection', () => {
+  it('enforces GM configuration, owner permissions and source validity', () => {
+    const t = table();
+    const configure = (who:string,gmOnly:boolean) => t.session.handle(who,{kind:'banked_inspiration.configure',data:{enabled:true,gmOnly}});
+    const source = (who:string,resourceId:string|null) => t.session.handle(who,{kind:'banked_inspiration.source',data:{characterId:t.bard,resourceId}});
+    expect(applied(source(ANA.playerId,'bardic_inspiration'))).toBe(false);
+    expect(applied(configure(ANA.playerId,false))).toBe(false);
+    expect(applied(configure(GM.playerId,true))).toBe(true);
+    expect(applied(source(ANA.playerId,'bardic_inspiration'))).toBe(false);
+    expect(applied(source(GM.playerId,'not_a_resource'))).toBe(false);
+    expect(applied(configure(GM.playerId,false))).toBe(true);
+    expect(applied(source(BRUNO.playerId,'bardic_inspiration'))).toBe(false);
+    expect(applied(source(ANA.playerId,'bardic_inspiration'))).toBe(true);
+    expect(t.session.state.bankedInspiration?.sources[t.bard]).toBe('bardic_inspiration');
+    expect(t.valid()).toBe(true);
+  });
+  it('shares the pool with feature use and rejects stale or unauthorized adjustments', () => {
+    const t = table();
+    const s=t.session;
+    expect(applied(s.handle(GM.playerId,{kind:'banked_inspiration.configure',data:{enabled:true,gmOnly:false}}))).toBe(true);
+    expect(applied(s.handle(ANA.playerId,{kind:'banked_inspiration.source',data:{characterId:t.bard,resourceId:'bardic_inspiration'}}))).toBe(true);
+    const max=characterSheet(t.character(t.bard),compendium).sheet?.resources.find(r=>r.id==='bardic_inspiration')?.max??0;
+    expect(max).toBeGreaterThan(0);
+    const change=(who:string,direction:'spend'|'restore',expectedAvailable:number,resourceId='bardic_inspiration')=>s.handle(who,{kind:'banked_inspiration.change',data:{characterId:t.bard,resourceId,direction,expectedAvailable}});
+    expect(applied(change(ANA.playerId,'restore',max))).toBe(false);
+    expect(applied(change(BRUNO.playerId,'spend',max))).toBe(false);
+    expect(applied(change(ANA.playerId,'spend',max,'wrong'))).toBe(false);
+    expect(applied(change(ANA.playerId,'spend',max))).toBe(true);
+    expect(t.character(t.bard).resourcesSpent.bardic_inspiration).toBe(1);
+    expect(applied(change(ANA.playerId,'spend',max))).toBe(false);
+    expect(applied(s.handle(GM.playerId,{kind:'banked_inspiration.configure',data:{enabled:true,gmOnly:true}}))).toBe(true);
+    expect(applied(change(ANA.playerId,'restore',max-1))).toBe(false);
+    expect(applied(change(GM.playerId,'restore',max-1))).toBe(true);
+    expect(t.character(t.bard).resourcesSpent.bardic_inspiration).toBeUndefined();
+    expect(applied(s.handle(GM.playerId,{kind:'banked_inspiration.configure',data:{enabled:false,gmOnly:true}}))).toBe(true);
+    expect(applied(change(GM.playerId,'spend',max))).toBe(false);
+    expect(t.character(t.bard).heroicInspiration).toBe(false);
+    expect(t.valid()).toBe(true);
+  });
+});

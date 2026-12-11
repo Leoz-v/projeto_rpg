@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -10,21 +10,22 @@ import { ABILITY_LABEL, signed } from './sheet-labels';
 type Charges = NonNullable<InventoryLine['charges']>;
 
 /** As cargas e as magias do item; sem cargas (nota 0115), só as magias que custam 0. */
-export function ItemChargesControl({ character, line, charges }: { character: SessionCharacter; line: InventoryLine; charges: Charges | undefined }) {
+export function ItemChargesControl({ character, line, charges, spellId, showChargeAdjustments = true }: { character: SessionCharacter; line: InventoryLine; charges: Charges | undefined; spellId?: string; showChargeAdjustments?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState('');
+  const pending = useRef(false);
   const available = charges?.available ?? 0;
-  const spells = charges?.spells ?? line.spells ?? [];
+  const spells = (charges?.spells ?? line.spells ?? []).filter(spell => spellId === undefined || spell.spellId === spellId);
   const options = spells.flatMap((s) => s.costs.map((c) => ({ key: `${s.spellId}:${c.charges}`, spellId: s.spellId, charges: c.charges, label: `${s.name}${c.level > s.level ? ` (${c.level}º círculo)` : ''}${charges ? ` · ${c.charges} carga(s)` : ''}${s.note !== undefined ? ` · ${s.note}` : ''}` })));
-  const option = options.find((o) => o.key === picked) ?? options[0];
+  const option = options.find((o) => o.key === picked) ?? options.find(o => o.charges <= available) ?? options[0];
 
   const send = (intent: Parameters<typeof sendIntent>[0]): void => {
-    setBusy(true);
-    void sendIntent(intent).then((refused) => {
-      setBusy(false);
-      setError(refused);
-    });
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError(null);
+    void sendIntent(intent).then(setError)
+      .catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); })
+      .finally(() => { pending.current = false; setBusy(false); });
   };
   const change = (kind: 'spend' | 'restore'): void => {
     send({ kind: 'item.charges', data: { characterId: character.id, instanceId: line.instanceId, change: kind, amount: 1 } });
@@ -37,12 +38,14 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
           <span className="hint" title={charges.regain !== undefined ? `Recupera ${charges.regain} ao amanhecer` : 'Não recupera cargas'}>
             Cargas {charges.available}/{charges.max}
           </span>
+          {showChargeAdjustments && <>
           <button type="button" className="small secondary" aria-label={`Gastar uma carga de ${line.name}`} disabled={busy || charges.available === 0} onClick={() => { change('spend'); }}>
             −1
           </button>
           <button type="button" className="small secondary" aria-label={`Devolver uma carga de ${line.name}`} disabled={busy || charges.available === charges.max} onClick={() => { change('restore'); }}>
             +1
           </button>
+          </>}
         </>
       )}
       {option && (
@@ -50,6 +53,7 @@ export function ItemChargesControl({ character, line, charges }: { character: Se
           <select
             aria-label={`Magia de ${line.name}`}
             value={option.key}
+            disabled={busy}
             onChange={(e) => {
               setPicked(e.target.value);
             }}

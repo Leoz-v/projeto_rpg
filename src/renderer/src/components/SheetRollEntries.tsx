@@ -7,12 +7,14 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, MASTERY_LABEL, signed, SK
 
 /** Entradas do chat das rolagens da ficha (`d20_roll`, `damage_roll`). */
 
-type D20Entry = Extract<ChatEntry, { kind: 'd20_roll' }>;
+type D20Entry = Extract<ChatEntry, { kind: 'd20_roll' | 'npc_d20_roll' }>;
 type DamageEntry = Extract<ChatEntry, { kind: 'damage_roll' }>;
 
 /** Nome da rolagem em pt-BR. */
 export function rollTargetLabel(target: SheetRollTarget, attackName?: string): string {
   switch (target.kind) {
+    case 'ability':
+      return `Teste de ${ABILITY_LABEL[target.ability].long}`;
     case 'skill':
       return SKILL_LABEL[target.skill];
     case 'save':
@@ -36,7 +38,7 @@ export function D20RollBody({ entry, header }: { entry: D20Entry; header: ReactN
     <li className={`entry roll${entry.visibility === 'gm' ? ' secret' : ''}${entry.critical ? ' critical' : ''}`}>
       {header}
       <p>
-        <span className="roll-label">{rollTargetLabel(entry.target, entry.label)}</span> · {entry.characterName}
+        <span className="roll-label">{rollTargetLabel(entry.target, entry.kind === 'd20_roll' ? entry.label : undefined)}</span> · {entry.kind === 'npc_d20_roll' ? entry.actorName : entry.characterName}
         {entry.mode !== 'normal' && <span className="tag">{MODE_LABEL[entry.mode]}</span>}
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>

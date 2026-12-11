@@ -1,3 +1,4 @@
+import { classSourceForCast, spellClassOptions } from '../../shared/spell-class-sources';
 import {
   CONDITION_NAME,
   addFlat,
@@ -75,7 +76,19 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   if (!castable || !spell) throw violation(`${character.name} não conhece essa magia`);
 
   // Quem conjura: o atributo pedido, ou o de maior CD (uma magia pode vir de duas classes).
-  const caster = data.ability !== undefined ? castable.casters.find((c) => c.ability === data.ability) : castable.casters[0];
+  const eligibleCasters = castable.casters.filter(c => data.using === 'ritual' || !c.ritualOnly);
+  const mode = typeof data.using === 'object' ? 'slots' : data.using;
+  const preferred = character.spellClassSources?.[spell.id];
+  const options = spellClassOptions(spellcasting, spell.id);
+  if (data.classId !== undefined && !options.some(option => option.classId === data.classId && option.modes.includes(mode) && (data.ability === undefined || data.ability === option.ability))) {
+    throw violation('Esta classe não pode conjurar a magia desta forma');
+  }
+  // A preferência só é usada se ainda for válida. Escolhas e preparação
+  // continuam sendo a autoridade, e magias concedidas não são reatribuídas.
+  const selected = data.classId !== undefined || preferred !== undefined
+    ? classSourceForCast(spellcasting, spell.id, mode, data.classId ?? preferred, data.ability) : undefined;
+  const caster = selected ? { ability: selected.ability, saveDc: selected.saveDc.total, attack: selected.attack }
+    : data.ability !== undefined ? eligibleCasters.find((c) => c.ability === data.ability) : eligibleCasters[0];
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
   const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
@@ -125,7 +138,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     notes.push(...meta.notes);
   }
   const partsLevel = castLevel + (meta?.levelBonus ?? 0);
-  const classIds = spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
+  const classIds = selected ? [selected.classId] : spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || (c.spells.includes(spell.id) && (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spell.id) || (using === 'ritual' && c.classId === 'wizard')))).map((c) => c.classId);
   const base = ctx.entryBase(playerId);
   // Overchannel (nota 0110): com o espaço gasto (o círculo dele, antes do Twinned).
   const over = data.overchannel ? castOverchannel(ctx, character, sheet, spell, { classIds, ...(typeof using === 'object' ? { slotLevel: castLevel } : {}) }, ops, base.id) : undefined;
@@ -159,6 +172,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
       ...base,
       characterId: character.id,
       spellId: spell.id,
+      ...(selected ? { classId: selected.classId } : {}),
       characterName: character.name,
       spellName: spell.name.slice(0, 100),
       level: castable.level,
@@ -190,6 +204,9 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     }),
     ...ops,
   ];
+  // Após a primeira conjuração, não se troca a preparação restante do descanso.
+  if (character.wizardPreparation?.canChange) castOps.push({ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { ...character.wizardPreparation, revision: character.wizardPreparation.revision + 1, canChange: false } });
+  if (character.druidPreparation?.canChange) castOps.push({ op: 'add', path: toPointer('characters', character.id, 'druidPreparation'), value: { ...character.druidPreparation, revision: character.druidPreparation.revision + 1, canChange: false } });
   // O Sanctuary de quem conjura acaba (nota 0141).
   const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
@@ -486,6 +503,7 @@ function monsterCast(
   token: Token,
   cast: { known: ReturnType<typeof monsterSpells>[number]; spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>; cr: number },
   order: string | undefined,
+  source?: { itemName: string; notes: string[] },
 ): PatchOp[] {
   const { known, spell } = cast;
   const current = ctx.token(token.id);
@@ -502,7 +520,7 @@ function monsterCast(
       characterName: token.name,
       spellName: spell.name.slice(0, 100),
       level: spell.level,
-      using: 'free',
+      using: source ? { item: source.itemName } : 'free',
       castingTime: spell.castingTime.slice(0, 100),
       range: spell.range.slice(0, 100),
       duration: spell.duration.slice(0, 100),
@@ -510,6 +528,7 @@ function monsterCast(
       description: spell.description.slice(0, 6000),
       // Os usos que restam são só do mestre: ficam no bloco.
       notes: [
+        ...(source?.notes ?? []),
         ...(known.action ? [`Por ${known.action.name}${order !== undefined ? ` (${order})` : ''}`.slice(0, 200)] : []),
         ...(level > spell.level ? [`Conjurada em círculo maior (${level}º)`] : []),
         ...(known.note !== undefined ? [known.note.slice(0, 200)] : []),
@@ -531,6 +550,11 @@ function monsterCast(
     }),
     ...concentrationOps,
   ];
+}
+
+/** Usa o mesmo registro e resolução de partes do monstro, sem gastar usos do bloco. */
+export function castNpcItemSpell(ctx: SessionContext, playerId: string, token: Token, cast: Parameters<typeof monsterCast>[3], source: { itemName: string; notes: string[] }, costs: PatchOp[]): PatchOp[] {
+  return ctx.inSequence([...costs, ...sanctuaryBroken(ctx, playerId, token)], [() => monsterCast(ctx, playerId, token, cast, undefined, source)]);
 }
 
 /** Quem usa uma parte de magia: um personagem, ou um monstro pelo token (nota 0067). */
@@ -861,7 +885,7 @@ function metamagicTargets(
     const sculpting = sheet?.sculptSpells;
     const spell = entry.effect ? ctx.deps.spell(entry.effect.spellId) : undefined;
     if (!sheet || !sculpting || !spell) throw violation('Quem conjurou não tem Sculpt Spells');
-    const classIds = sheet.spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
+    const classIds = entry.classId !== undefined ? [entry.classId] : sheet.spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || c.spells.includes(spell.id)).map((c) => c.classId);
     if (!spellMatches(sculpting.spell, spell, { classIds })) throw violation(`${sculpting.name} não vale em ${entry.spellName}`);
     if (new Set(sculpt).size !== sculpt.length) throw violation(`${sculpting.name}: alvo repetido`);
     if (sculpt.some((id) => !ids.has(id))) throw violation(`${sculpting.name}: escolha entre os alvos da salvaguarda`);

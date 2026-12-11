@@ -1,3 +1,4 @@
+import { tokenEquipmentRollEffects } from './token-block';
 import { creatureD20, creatureReminders, currentHitPoints, type D20RollInput, d20Mode, d20StepNotes, expiresAt, isDying, isBloodied, nextTurn, resourcesAtTurnStart, rollD20, sheetD20, sortWithFollowers, type TriggerMoment, type TurnExpiry, turnAfterRemoval, withoutDependents } from 'rules-engine';
 import { monsterTurnStart } from './monster-damage';
 import { digest } from './monster-actions';
@@ -43,7 +44,7 @@ export function rollInitiatives(ctx: SessionContext, data: IntentData<'combat.st
     } else {
       if (!creature) notes.push(token.characterId !== null ? 'Personagem sem ficha: iniciativa +0' : 'Sem ficha nem bloco de monstro: iniciativa +0');
       // Bônus do bloco (ou +0), com a Exaustão e as condições (Incapacitado, Invisível).
-      const own = creatureD20({ label: 'Iniciativa', modifier: creature?.initiative ?? 0 }, ctx.conditionsOf(token), { kind: 'initiative' }, {}, token.spellEffects, monsterTraitRoll(ctx, token, { kind: 'initiative' }));
+      const own = creatureD20({ label: 'Iniciativa', modifier: creature?.initiative ?? 0 }, ctx.conditionsOf(token), { kind: 'initiative' }, {}, [...token.spellEffects, ...tokenEquipmentRollEffects(creature, token, id => ctx.deps.item(id), 'initiative')], monsterTraitRoll(ctx, token, { kind: 'initiative' }));
       bonusDice = own.input.bonusDice;
       rules = own.input.rules;
       modifier = own.input.modifier;

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium } from 'rules-engine';
+import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { campaignCompendium } from '../campaign-compendium';
 import { HostSession, type IntentOutcome } from './executor';
 
 /**
@@ -36,11 +37,11 @@ function table() {
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: () => [],
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    itemProblems: (entry, state) => state?.publishedItemDefinitions ? inventoryEntryProblems(entry, campaignCompendium(compendium, state.publishedItemDefinitions)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id) => compendium.items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -194,5 +195,39 @@ describe('HostSession: items that summon (note 0119)', () => {
     const t = table();
     t.session.handle(GM.playerId, { kind: 'token.remove', data: { tokenId: t.token('Elara')?.id ?? '' } });
     expect(reason(t.place({ characterId: t.id, instanceId: t.give('staff_of_the_python') }, [{ monsterId: 'giant_constrictor_snake', at: cell(6, 5) }]))).toBe('Ponha um token de Elara neste mapa para invocar');
+  });
+});
+
+describe('Published fixed homebrew summon', () => {
+  it('validates ownership, creature, range and active limit before spending the item', () => {
+    const t = table();
+    const definition = DraftItemDefinitionSchema.parse({ id: 'homebrew_summon', name: 'Charm', kind: 'magic_item',
+      category: 'wondrous', rarity: 'rare', activation: 'carried', consumable: true,
+      summon: { options: [{ monsterId: 'owl', count: 1 }], range: 30, initiative: 'after', vanish: true,
+        withSummoner: true, maxActive: 1, duration: '1 hora (mestre acompanha)' } });
+    expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
+    const draft = Object.values(t.session.state.itemDefinitionDrafts ?? {})[0];
+    if (!draft) throw new Error('missing summon draft');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: definition.id, quantity: 2 } }))).toBe(true);
+    const instanceId = t.character().inventory.items.find(e => e.itemId === definition.id)?.instanceId ?? '';
+    const from = { characterId: t.id, instanceId };
+    const quantity = () => t.character().inventory.items.find(e => e.instanceId === instanceId)?.quantity;
+    expect(applied(t.place(from, [{ monsterId: 'owl', at: cell(6, 5) }], BIA.playerId))).toBe(false);
+    expect(applied(t.place(from, [{ monsterId: 'wolf', at: cell(6, 5) }]))).toBe(false);
+    expect(applied(t.place(from, [{ monsterId: 'owl', at: cell(18, 18) }]))).toBe(false);
+    expect(quantity()).toBe(2);
+    expect(t.summoned()).toEqual([]);
+    expect(applied(t.place(from, [{ monsterId: 'owl', at: cell(6, 5) }]))).toBe(true);
+    expect(quantity()).toBe(1);
+    expect(t.summoned()).toMatchObject([{ monsterId: 'owl', ownerIds: [ANA.playerId],
+      summon: { key: definition.id, vanish: true, withSummoner: true } }]);
+    expect(applied(t.place(from, [{ monsterId: 'owl', at: cell(7, 5) }]))).toBe(false);
+    expect(quantity()).toBe(1);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'summon.dismiss', data: { tokenId: t.summoned()[0]?.id ?? '' } }))).toBe(true);
+    expect(applied(t.place(from, [{ monsterId: 'owl', at: cell(7, 5) }]))).toBe(true);
+    expect(quantity()).toBeUndefined();
+    expect(t.summoned()).toHaveLength(1);
+    expect(t.valid()).toBe(true);
   });
 });

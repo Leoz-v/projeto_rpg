@@ -1,3 +1,4 @@
+import { effectiveWizardPreparation } from './wizard-preparation';
 import {
   ABILITIES,
   type Ability,
@@ -25,6 +26,8 @@ import { resolveSelfInspirations } from './inspiration';
 import { itemUse, itemUseOptions } from './item-use';
 import { itemSummon, summonView } from './summons';
 import { type MagicPart, resolveInventory } from './items';
+import { deriveInventoryLoad, inventoryUnitWeight, encumbranceSpeedPenalty } from './carrying';
+import { containerViews } from './containers';
 import { isWeaponProficient } from './proficiency';
 import { deriveVisionProfile } from './vision';
 import {
@@ -79,6 +82,10 @@ export interface SheetInput {
   conditions?: TableConditions | undefined;
   /** A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha. */
   form?: SheetForm | undefined;
+  movementEncumbrance?: boolean | undefined;
+  /** Ausente preserva o comportamento legado até a primeira preparação explícita. */
+  wizardPreparedSpells?: readonly string[] | undefined;
+  druidPreparedSpells?: readonly string[] | undefined;
 }
 
 /** Condições ativas de uma criatura na mesa, como o estado da sessão guarda (Exaustão à parte, 0 a 6). */
@@ -861,6 +868,23 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       ...exhaustionPart(),
     ]);
 
+  const usesCount = (uses: GrantedSpell['uses'], classId: string | undefined): number | undefined => {
+    if (typeof uses === 'string') return undefined;
+    const { count } = uses;
+    if (typeof count === 'number') return count;
+    if ('proficiency' in count) return count.proficiency * pb;
+    return count.byLevel[Math.max(1, scaleLevel(classId)) - 1];
+  };
+  const granted: GrantedSpell[] = effectsOf('grant_spell').flatMap(({ effect, source, refKey, classId }) => {
+    const ability = typeof effect.ability === 'string' ? effect.ability : build.abilityChoices.get(refKey)?.get(effect.ability.choice);
+    if (!ability) return []; // escolha de atributo pendente (já listada em `pending`)
+    // O Círculo da Terra e Druidic concedem magias sempre preparadas.
+    // Wild Companion e concessões de espécie/ajustes têm suas próprias rotas.
+    const alwaysPrepared = (source.kind === 'subclass' && source.id === 'circle_of_the_land' && effect.uses === 'slot') ||
+      (source.kind === 'class' && source.id === 'druid' && effect.spellId === 'speak_with_animals');
+    return [{ ...(alwaysPrepared ? { alwaysPrepared: true as const } : {}), spellId: effect.spellId, ability, uses: effect.uses, count: usesCount(effect.uses, classId), saveDc: spellDc(ability).total, attackBonus: spellAttack(ability).total, source }];
+  });
+
   let casterLevel = 0;
   let pactSlots: { count: number; level: number } | undefined;
   const casterClasses: ClassSpellcasting[] = [];
@@ -874,29 +898,29 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       casterLevel += casterLevelContribution(progression, classLevel);
     }
     const chosen = build.classSpells.get(classId) ?? { cantrips: [], spells: [] };
+    const limit = preparedSpells[classLevel - 1] ?? 0;
+    const alwaysPrepared = new Set(granted.filter(g => g.alwaysPrepared &&
+      ((g.source.kind === 'class' && g.source.id === classId) ||
+        (g.source.kind === 'subclass' && g.source.id === build.classes.find(c => c.classId === classId)?.subclassId))).map(g => g.spellId));
+    // O multiclassing dá espaços de círculos mais altos, não acesso à lista de círculos ainda desconhecidos.
+    const maxDruidLevel = classId === 'druid' && progression !== 'pact' ? spellSlots(casterLevelContribution(progression, classLevel)).filter(n => n > 0).length : 0;
+    const known = classId === 'druid' ? compendium.spells.filter(spell =>
+      spell.level > 0 && spell.level <= maxDruidLevel && spell.classes.includes('druid') && !alwaysPrepared.has(spell.id)).map(spell => spell.id) : chosen.spells;
+
     casterClasses.push({
       classId,
       ability,
       saveDc: spellDc(ability),
       attack: spellAttack(ability),
-      preparedSpells: preparedSpells[classLevel - 1] ?? 0,
+      preparedSpells: limit,
       cantrips: chosen.cantrips,
-      spells: chosen.spells,
+      spells: known,
+      ...(classId === 'wizard' && input.wizardPreparedSpells !== undefined ? {
+        preparedSpellIds: effectiveWizardPreparation(known, limit, input.wizardPreparedSpells),
+      } : {}),
+      ...(classId === 'druid' ? { preparedSpellIds: effectiveWizardPreparation(known, limit, input.druidPreparedSpells ?? chosen.spells) } : {}),
     });
   }
-  const usesCount = (uses: GrantedSpell['uses'], classId: string | undefined): number | undefined => {
-    if (typeof uses === 'string') return undefined;
-    const { count } = uses;
-    if (typeof count === 'number') return count;
-    if ('proficiency' in count) return count.proficiency * pb;
-    return count.byLevel[Math.max(1, scaleLevel(classId)) - 1];
-  };
-  const granted: GrantedSpell[] = effectsOf('grant_spell').flatMap(({ effect, source, refKey, classId }) => {
-    const ability = typeof effect.ability === 'string' ? effect.ability : build.abilityChoices.get(refKey)?.get(effect.ability.choice);
-    if (!ability) return []; // escolha de atributo pendente (já listada em `pending`)
-    return [{ spellId: effect.spellId, ability, uses: effect.uses, count: usesCount(effect.uses, classId), saveDc: spellDc(ability).total, attackBonus: spellAttack(ability).total, source }];
-  });
-
   // Sintonização: até 3 itens, mais os efeitos `attunement_slots`.
   const attunementLimit = MAX_ATTUNED_ITEMS + total(bonuses(['attunement_slots']));
   const attuned = inventory.items.filter((i) => i.attuned).length;
@@ -925,6 +949,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   };
   const inventoryLines: InventoryLine[] = inventory.items.map((entry) => {
     const r = resolved.get(entry.instanceId);
+    const unitWeight = inventoryUnitWeight(r);
     const item = find(compendium.items, entry.itemId);
     const magicItem = item?.kind === 'magic_item' ? item : undefined;
     const base = r && r.magic && r.item.id !== r.magic.item.id ? ` (${r.item.name})` : '';
@@ -939,6 +964,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
       name: r?.magic ? `${r.magic.name}${base}` : (item?.name ?? entry.itemId),
       kind: r?.item.kind,
       quantity: entry.quantity,
+      ...(unitWeight === undefined ? {} : { unitWeight, totalWeight: unitWeight * entry.quantity }),
       equipped: entry.equipped,
       attuned: entry.attuned,
       requiresAttunement: magicItem?.attunement !== undefined || item?.activation === 'attuned',
@@ -1016,13 +1042,16 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   // --- Magias conjuráveis (nota 0053) -----------------------------------------
 
   const castableMap = new Map<string, CastableSpell>();
-  const addCastable = (spellId: string, slots: boolean, free: CastableSpell['free'], ability: Ability): void => {
+  const addCastable = (spellId: string, slots: boolean, free: CastableSpell['free'], ability: Ability, ritualOnly = false): void => {
     const spell = find(compendium.spells, spellId);
     if (!spell) return;
     const known = castableMap.get(spellId);
     const casters = known?.casters ?? [];
-    if (!casters.some((c) => c.ability === ability)) {
-      casters.push({ ability, saveDc: spellDc(ability).total, attack: spellAttack(ability) });
+    const existing = casters.findIndex((c) => c.ability === ability);
+    if (existing === -1 || (!ritualOnly && casters[existing]?.ritualOnly)) {
+      const caster = { ability, saveDc: spellDc(ability).total, attack: spellAttack(ability), ...(ritualOnly ? { ritualOnly: true as const } : {}) };
+      if (existing === -1) casters.push(caster);
+      else casters[existing] = caster;
       casters.sort((a, b) => b.saveDc - a.saveDc || b.attack.total - a.attack.total);
     }
     castableMap.set(spellId, {
@@ -1037,7 +1066,10 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
   };
   for (const c of casterClasses) {
     for (const id of c.cantrips) addCastable(id, false, 'cantrip', c.ability);
-    for (const id of c.spells) addCastable(id, true, undefined, c.ability);
+    for (const id of c.spells) {
+      if (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(id)) addCastable(id, true, undefined, c.ability);
+      else if (c.classId === 'wizard' && find(compendium.spells, id)?.ritual) addCastable(id, false, undefined, c.ability, true);
+    }
   }
   for (const g of granted) {
     const spellLevel = find(compendium.spells, g.spellId)?.level ?? 0;
@@ -1060,7 +1092,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
 
   /** Magias do personagem que exigem Concentração (truques, conhecidas, concedidas), sem repetir. */
   const concentrationSpells = [
-    ...new Set([...casterClasses.flatMap((c) => [...c.cantrips, ...c.spells]), ...granted.map((g) => g.spellId)]),
+    ...new Set([...casterClasses.flatMap((c) => [...c.cantrips, ...(c.classId === 'druid' ? c.preparedSpellIds ?? [] : c.spells)]), ...granted.map((g) => g.spellId)]),
   ].filter((id) => find(compendium.spells, id)?.concentration === true);
   const keepConcentration = [...new Set(effectsOf('keep_concentration').map(({ effect }) => effect.spellId))];
 
@@ -1144,14 +1176,33 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     const max = Math.max(1, ...effectsOf('rider_option_limit').flatMap((e) => (e.effect.rider === rider.id ? [e.effect.max] : [])));
     return { ...rider, options: { max, list: [...found.values()] } };
   };
+  const containers = containerViews(inventory, (id) => compendium.items.find((item) => item.id === id));
+  const rawLoad = deriveInventoryLoad(
+      inventoryLines, inventory.currency, scores.str, form ? form.creature.size[0] : build.size,
+      // Powerful Build do catálogo atual conta como uma categoria maior. Não
+      // aplica traços da espécie original à capacidade física de outra forma.
+      (form ? 0 : Number(build.features.some((f) => f.source.kind === 'species' && f.feature.id === 'powerful_build'))) +
+        effectsOf('size_change').reduce((steps, e) => steps + e.effect.steps, 0), melded, containers,
+    );
+  const penalty = input.movementEncumbrance ? encumbranceSpeedPenalty(rawLoad) : 0;
+  const inventoryLoad = { ...rawLoad, ...(input.movementEncumbrance ? { movementPenalty: penalty } : {}) };
+  const penalize = (value: Stat): Stat => {
+    const reduction = Math.min(value.total, penalty);
+    if (reduction <= 0) return value;
+    return { total: value.total - reduction, parts: [...value.parts, { label: 'Carga (regra opcional)', value: -reduction, source: RULE('encumbrance', 'Carga') }] };
+  };
+  const adjustedSpeed = { walk: penalize(speed.walk), fly: penalize(speed.fly), swim: penalize(speed.swim), climb: penalize(speed.climb), burrow: penalize(speed.burrow) };
   return {
+    containers,
     complete: build.pending.length === 0 && errors.length === 0,
     pending: build.pending,
     issues,
     levelUp: build.levelUp,
     inventory: inventoryLines,
+    inventoryLoad,
+
     featureUses: resolveFeatureUses(
-      effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
+      effectsOf('feature_use').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e), originFeatureId: e.originFeatureId })),
       effectsOf('feature_use_part').map((e) => ({ effect: e.effect, classId: e.classId, source: namedSource(e) })),
       featureNumbers,
       effectsOf('feature_use_cost').map((e) => e.effect),
@@ -1260,7 +1311,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     ac,
     initiative,
     deathSave,
-    speed,
+    speed: adjustedSpeed,
     saves,
     skills,
     checks,

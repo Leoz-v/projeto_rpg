@@ -1,28 +1,38 @@
+import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import 'tidy5e-sheet/styles.css';
+import '../tidy/css/foundry-bridge.css';
 import {
   createWindowVttBridge,
   tidy5eProjetoRpgApi,
   TidyCharacterSheet,
   TidyNpcSheet,
   type RollState as TidyRollState,
-  type SessionToken as TidySessionToken,
-  type TableView as TidyTableView,
   type TidyHostSlots,
-} from 'tidy5e-sheet';
+  type TidyCharacterContext,
+  type InventoryLine as TidyInventoryLine,
+} from '../tidy';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
-import type { Intent, SessionCharacter, Token } from '../../../shared/protocol';
+import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
-import { Adjustments } from './Adjustments';
-import { BuildPanel } from './BuildPanel';
+import { AdjustmentEditor, Adjustments, NewAdjustment } from './Adjustments';
+import type { CharacterSettingsMode } from './tidy-settings-choices';
+import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
+import { SpellCatalogPanel } from './SpellCatalogPanel';
 import { ConcentrationControl } from './Concentration';
 import { ConditionsControl } from './Conditions';
+import { ActorEffectsPanel } from './ActorEffectsPanel';
+import { actorEffectFavoriteEntries, effectPreferenceKey, resolveEffectSource } from './actor-effect-presentation';
+import { buildActiveEffects, buildCharacterActiveEffects } from './active-effects-model';
+import { combatantOptions } from '../canvas/conditions';
 import { DeathSavesPanel } from './DeathSaves';
 import { FeatureUses } from './FeatureUses';
 import { HeldInspiration } from './Inspiration';
 import { Inventory } from './Inventory';
+import { ContainerManager } from './ContainerManager';
+import { EncumbranceRuleControl } from './EncumbranceRuleControl';
+import { TidyInventoryItemSheet } from './TidyInventoryItemSheet';
 import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
 import { ResourcesControl } from './Resources';
@@ -30,13 +40,23 @@ import { HitDiceControl } from './Rest';
 import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
 import { SpellSlotsControl } from './SpellSlots';
+import { WizardPreparationControl } from './WizardPreparationControl';
 import { toTidyIntentResult } from './tidy-intent';
+import { getTableViewerRole, sendIntent } from '../store/table';
+import { toTidyNpcToken } from './tidy-token';
+import { NpcInventoryPanel } from './NpcInventoryPanel';
+import { CharacterActorTransfers } from './ActorTransferPanel';
+import { MonsterActionControls } from './MonsterActions';
+import { MultiattackForm, multiattackRows } from './Multiattack';
+import { FormControl, TokenForm, TokenShiftControls, tokenShiftOptions, useTokenShiftBlock } from './Forms';
+import { useNpcDefenseView } from './use-npc-defense-view';
 
-// A ponte padrão da ficha lê `window.vtt`, mas espera outro formato na resposta das
-// Intents: sem a tradução, toda ação da ficha mostrava "Ação recusada pelo Host.".
-// A Intent segue como veio: o processo main a valida com Zod.
+// A versão atual do Tidy entende os três resultados do protocolo. Preservamos
+// o estado pendente e consultamos o papel atual da mesa, não o da última ficha aberta.
+// O processo main continua validando toda Intent com Zod.
 tidy5eProjetoRpgApi.setHostBridge({
   ...createWindowVttBridge(),
+  getViewerRole: getTableViewerRole,
   sendIntent: async (intent) => toTidyIntentResult(await window.vtt.sendIntent(intent as Intent)),
 });
 
@@ -63,6 +83,8 @@ export function TidyCharacterSheetHost({
         roll: (target) => {
           rolls.roller.roll(target);
         },
+        // One-shot declaration preserves the host's selected visibility and uses its existing roller.
+        ...{ rollWithMode: (target: SheetRollTarget, mode: 'normal' | 'advantage' | 'disadvantage') => { rolls.roller.roll(target, mode); } },
         attack: (attack) => {
           rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
         },
@@ -155,6 +177,25 @@ export function TidyCharacterSheetHost({
         return <FeatureUses character={character} sheet={sheet} state={view.state} />;
       },
 
+      featureActivityAvailable: (ctx, id) => featureActivityAvailable(ctx.sheet as unknown as DerivedSheet,
+        ctx.character as unknown as SessionCharacter, view.state, id, (ctx.sheetView as unknown as CharacterSheetView).inventoryDetails),
+      wildShapeAvailable: ctx => wildShapeAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter),
+      spellRowAvailable: (ctx, row) => spellRowAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter, row),
+
+      featureActivityOptions: ({ ctx, activityIds, wildShape }) => {
+        if (!ctx.canEdit) return null;
+        const character = ctx.character as unknown as SessionCharacter;
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        return wildShape
+          ? <FormControl character={character} sheet={sheet} state={view.state} />
+          : <FeatureUses key={JSON.stringify(activityIds)} character={character} sheet={sheet} state={view.state} onlyIds={activityIds} />;
+      },
+      canOpenWildShape: (ctx) => {
+        const sheet = ctx.sheet as unknown as DerivedSheet;
+        const character = ctx.character as unknown as SessionCharacter;
+        return sheet.knownForms.length > 0 || character.form?.sourceName === 'Wild Shape';
+      },
+
       saveEffectForm: ({ ctx, targets }) => {
         const sheet = ctx.sheet as unknown as DerivedSheet;
         return (
@@ -175,9 +216,24 @@ export function TidyCharacterSheetHost({
             sheet={sheet}
             state={view.state}
             canEdit={ctx.canEdit}
+            isGm={ctx.isGm}
+            scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            inheritCharacterTheme
+            renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />}
           />
         );
       },
+
+      inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
+        {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
+        {ctx.isGm && ctx.canEdit && <CharacterActorTransfers key={ctx.character.id} characterId={ctx.character.id} view={view} />}
+        <ContainerManager inheritCharacterTheme character={ctx.character as unknown as SessionCharacter}
+          sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
+          scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
+      </>),
+
+      inventoryItemSheet: ({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) =>
+        <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />,
 
       itemChargesControl: ({ ctx, line }) => {
         const character = ctx.character as unknown as SessionCharacter;
@@ -225,7 +281,9 @@ export function TidyCharacterSheetHost({
       spellSlotsControl: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
+        const wizard = sheet.spellcasting.classes.find(c => c.classId === 'wizard');
         return (
+          <>
           <SpellSlotsControl
             character={character}
             spellcasting={sheet.spellcasting}
@@ -233,16 +291,28 @@ export function TidyCharacterSheetHost({
             conversion={sheet.slotConversion}
             resources={sheet.resources}
           />
+          {ctx.canEdit && wizard && <WizardPreparationControl character={character} wizard={wizard} names={ctx.sheetView.names} isGm={ctx.isGm} inCombat={view.state.combat !== null} />}
+          </>
         );
       },
 
-      castSpellForm: ({ ctx }) => {
+      canGrantSpell: (ctx) => ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS,
+      spellbookCatalog: ({ ctx, level, mode, onDone }) =>
+        <SpellCatalogPanel key={`${ctx.character.id}:${level}:${mode}`} characterId={ctx.character.id} level={level}
+          allowGrant={mode === 'grant' && ctx.isGm && ctx.canEdit && ctx.unlocked && ctx.character.adjustments.length < MAX_ADJUSTMENTS} onDone={onDone} />,
+      castSpellForm: ({ ctx, spellId }: Parameters<NonNullable<TidyHostSlots['castSpellForm']>>[0] & { spellId?: string }) => {
         const character = ctx.character as unknown as SessionCharacter;
         const sheet = ctx.sheet as unknown as DerivedSheet;
-        return <CastSpellForm character={character} sheet={sheet} names={ctx.sheetView.names} />;
+        return <CastSpellForm key={spellId ?? 'all'} character={character} sheet={sheet} names={ctx.sheetView.names} {...(spellId === undefined ? {} : { initialSpellId: spellId })} />;
       },
 
-      buildPanel: ({ ctx }) => {
+      buildPanel: (props) => {
+        // Optional renderer-only extension: compatible with older installed Tidy versions.
+        const { ctx, progressionRequest, onProgressionRequestHandled, panelActive } = props as typeof props & {
+          progressionRequest?: ProgressionRequest;
+          onProgressionRequestHandled?: (request: ProgressionRequest) => void;
+          panelActive?: boolean;
+        };
         const character = ctx.character as unknown as SessionCharacter;
         const sheetView = ctx.sheetView as unknown as CharacterSheetView;
         const sheet = ctx.sheet as unknown as DerivedSheet;
@@ -251,12 +321,29 @@ export function TidyCharacterSheetHost({
             record={character}
             view={sheetView}
             sheet={sheet}
+            progressionScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            progressionRequest={progressionRequest}
+            onProgressionRequestHandled={onProgressionRequestHandled}
+            panelActive={panelActive}
             onDetail={(title, text) => {
               ctx.setDetail({ title, text });
             }}
           />
         );
       },
+
+      // Optional slot is structurally compatible with older locked Tidy packages.
+      ...{ characterSettings: ({ctx,kind}: {ctx:TidyCharacterContext;kind:CharacterSettingsMode}) => {
+        if (!ctx.canEdit || ctx.character.id !== characterId) return null;
+        const character = view.state.characters[characterId];
+        if (!character || (view.info.role !== 'gm' && character.ownerId !== view.info.playerId)) return null;
+        return <>
+          <BuildPanel key={kind} record={character} view={ctx.sheetView as unknown as CharacterSheetView} sheet={ctx.sheet as unknown as DerivedSheet}
+            progressionScope={{campaignId:view.state.campaign.id,playerId:view.info.playerId}} settingsMode={kind}
+            onDetail={(title, text) => { ctx.setDetail({ title, text }); }} />
+          {kind === 'traits' && view.info.role === 'gm' && <Adjustments character={character} isGm canEdit />}
+        </>;
+      }},
 
       conditionsControl: ({ ctx, combatants }) => {
         const character = ctx.character as unknown as SessionCharacter;
@@ -270,16 +357,32 @@ export function TidyCharacterSheetHost({
         );
       },
 
+      ...{ actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id, ctx.sheet as unknown as DerivedSheet)) },
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
-        return <Adjustments character={character} isGm={ctx.isGm} canEdit={ctx.canEdit} />;
+        return <>
+          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id, ctx.sheet as unknown as DerivedSheet)} characterLayout canEdit={ctx.canEdit} unlocked={ctx.unlocked} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite}
+            {...(ctx.isGm && character.adjustments.length < MAX_ADJUSTMENTS ? { renderCreate: (onClose: () => void) => <NewAdjustment characterId={character.id} onDone={onClose} /> } : {})}
+            {...(ctx.isGm ? { renderEdit: (adjustmentId: string, onClose: () => void) => {
+              const record = view.state.characters[character.id]?.adjustments.find(adjustment => adjustment.id === adjustmentId);
+              return record ? <AdjustmentEditor key={record.id} characterId={character.id} initial={record} onDone={onClose} /> : null;
+            } } : {})}
+            canOpenSource={row => !!resolveEffectSource(row, ctx.sheet.inventory)}
+            renderSource={(row, onClose) => {
+              const line = resolveEffectSource(row, ctx.sheet.inventory);
+              return line ? <TidyInventoryItemSheet key={line.instanceId} ctx={ctx} line={line} onClose={onClose} /> : null;
+            }} />
+          {((character.conditions.ongoing ?? []).length > 0 || (character.conditions.afflictions ?? []).length > 0 ||
+            (character.conditions.repeats ?? []).length > 0 || character.conditions.exhaustionFrom?.dehydration || character.conditions.exhaustionFrom?.malnutrition) &&
+            (!ctx.canEdit || view.state.combat === null) && <ConditionsControl target={{ characterId: character.id }} state={character.conditions} canEdit={ctx.canEdit} />}
+        </>;
       },
     };
-  }, [characterId, rolls, view.state]);
+  }, [characterId, rolls, view]);
 
   return (
     <TidyCharacterSheet
-      view={view as unknown as TidyTableView}
+      view={view}
       characterId={characterId}
       floating={floating}
       onClose={onClose}
@@ -294,19 +397,75 @@ export function TidyCharacterSheetHost({
  */
 export function TidyNpcSheetHost({
   token,
-  isGm,
+  view,
   floating = false,
   onClose,
 }: {
   token: Token;
-  isGm: boolean;
+  view: TableView;
   floating?: boolean;
   onClose: () => void;
 }) {
+  const control = view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId);
+  const { resolved, ...defenses } = useNpcDefenseView(token, control && token.characterId === null, view.state);
+  const isGm = view.info.role === 'gm';
+  const formEnabled = control && token.characterId === null && token.monsterId !== null;
+  const shiftBlock = useTokenShiftBlock(token, formEnabled);
+  const { found, swaps } = tokenShiftOptions(token, shiftBlock, isGm);
+  const formControls = formEnabled && (token.form || found || swaps.length > 0) ? {
+    render: ({ pending, execute }: { pending: boolean; execute: (action: () => Promise<string | null>) => void }) => <>
+      <TokenForm token={token} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
+      <TokenShiftControls token={token} block={shiftBlock} isGm={isGm} pending={pending} execute={execute} onError={() => { /* Shared sheet guard reports errors. */ }} />
+    </>,
+  } : undefined;
+  const onNpcRoll = control && token.characterId === null && resolved ? (
+    request: { target: NpcRollTarget; mode: 'normal' | 'advantage' | 'disadvantage'; visibility: 'public' | 'gm' },
+  ) => sendIntent({ kind: 'roll.npc_d20', data: {
+    tokenId: token.id, target: request.target, visibility: request.visibility,
+    ...(request.mode === 'advantage' ? { advantage: true } : request.mode === 'disadvantage' ? { disadvantage: true } : {}),
+  } }) : undefined;
+  const combatEnabled = control && token.characterId === null && !!resolved && token.mapId === view.state.activeMapId;
+  const targets = Object.values(view.state.tokens).filter(target => target.mapId === token.mapId && target.id !== token.id);
+  const block = resolved?.block;
+  const actions = resolved?.actions ?? [];
+  const compound = block ? multiattackRows(block.creature.actions) : [];
+  const combatActions = combatEnabled ? {
+    actionIds: [...new Set([...actions.map(action => action.id), ...compound.map(action => action.id)])],
+    render: ({ actionId, pending, legendaryExhausted, execute }: {
+      actionId: string; pending: boolean; legendaryExhausted: boolean;
+      execute: (action: () => Promise<string | null>) => void;
+    }) => {
+      const multiattack = compound.find(action => action.id === actionId);
+      if (block && multiattack) {
+        return <MultiattackForm key={actionId} token={token} block={block} action={multiattack}
+          data={multiattack.multiattack} description={multiattack.description} targets={targets}
+          pending={pending || legendaryExhausted} execute={execute} requireExplicitTarget
+          onError={() => { /* Shared Tidy execute reports errors. */ }} />;
+      }
+      return <MonsterActionControls key={actionId} tokenId={token.id} uses={token.uses}
+        targets={targets} actions={actions.filter(action => action.id === actionId)}
+        pending={pending} legendaryExhausted={legendaryExhausted} execute={execute}
+        requireExplicitTarget onError={() => { /* Shared Tidy execute reports errors. SummonForm owns its errors. */ }} />;
+    },
+  } : undefined;
   return (
     <TidyNpcSheet
-      token={token as unknown as TidySessionToken}
-      isGm={isGm}
+      key={token.id}
+      {...defenses}
+      {...{ combatActions, formControls, onNpcRoll, resolvedBlockKey: resolved?.key, formLabel: resolved?.formLabel,
+        blockStatus: defenses.effectiveDefensesStatus }}
+      {...(resolved ? { block: resolved.block } : (control && token.characterId === null && token.monsterId !== null) || token.form || token.shift ? { block: null } : {})}
+      token={toTidyNpcToken(token)}
+      {...{ npcBiography: control && token.characterId === null && token.monsterId !== null ? token.npcBiography ?? {} : undefined }}
+      {...{ canControlToken: view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId), inventoryPanel: token.characterId === null && token.monsterId !== null && token.summon === null && (view.info.role === 'gm' || token.ownerIds.includes(view.info.playerId)) ? <NpcInventoryPanel key={token.id} token={token} view={view} /> : null }}
+      {...{ actorEffectsPanel: token.characterId === null ? <>
+        <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'token', token.id)} groups={buildActiveEffects(view, token)} canEdit={control} />
+        {(view.state.combat !== null || (token.conditions.ongoing ?? []).length > 0 || (token.conditions.afflictions ?? []).length > 0 ||
+          (token.conditions.repeats ?? []).length > 0 || token.conditions.exhaustionFrom?.dehydration || token.conditions.exhaustionFrom?.malnutrition) &&
+          <ConditionsControl target={{ tokenId: token.id }} state={token.conditions} canEdit={control} combatants={combatantOptions(view.state)} />}
+      </> : null }}
+      isGm={view.info.role === 'gm'}
+      persistenceScope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
       floating={floating}
       onClose={onClose}
     />

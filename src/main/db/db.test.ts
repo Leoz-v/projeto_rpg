@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultMapFog, defaultMapLighting, type SessionState } from '../../shared/protocol';
 import { APP_DB_SCHEMA_VERSION, AppDb } from './app-db';
-import { CAMPAIGN_DB_SCHEMA_VERSION, CampaignDb, CampaignDbError } from './campaign-db';
+import { CAMPAIGN_DB_MIGRATIONS, CAMPAIGN_DB_SCHEMA_VERSION, CampaignDb, CampaignDbError } from './campaign-db';
 import { CampaignLibrary, CampaignNotFoundError } from './library';
 import { DatabaseTooNewError, migrate } from './migrate';
 import { openDatabase, userVersion } from './sqlite';
@@ -131,6 +131,7 @@ describe('CampaignDb', () => {
     combat: null,
     rest: null,
     travel: null,
+    groups: {}, vehicles: {}, factions: {}, bastions: {}, bastionCatalog: {}, sheetPreferences: {}, encounters: {},
     campaign: { id: randomUUID(), name: 'A Mina Perdida' },
     players: { [GM]: { displayName: 'Mestre', role: 'gm', connected: true }, [ANA]: { displayName: 'Ana', role: 'player', connected: true } },
     chat: [
@@ -156,7 +157,7 @@ describe('CampaignDb', () => {
     maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] } },
     activeMapId: MAP,
     tokens: {
-      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
+      [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', npcJournal: { text: '', revision: 0 }, npcBiography: { biography: 'História privada', appearance: 'Capa verde' }, npcInventory: { revision: 1, inventory: { items: [{ instanceId: 'rope', itemId: 'rope', quantity: 1, equipped: false, attuned: false }], currency: { cp: 0, sp: 0, ep: 0, gp: 2, pp: 0 } } }, hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
       [HERO_TOKEN]: makeToken({ id: HERO_TOKEN, mapId: MAP, name: 'Thorin', position: { x: 0, y: 0 }, size: 'medium', ownerIds: [ANA], characterId: HERO, visionFeet: 120 }),
     },
     characters: {
@@ -185,6 +186,11 @@ describe('CampaignDb', () => {
         form: null,
         portrait: 'a'.repeat(64),
         crafting: [],
+        biography: {},
+        journal: [],
+        movementEncumbrance: false,
+        wizardPreparation: { spellIds: ['magic_missile'], revision: 2, canChange: true },
+        druidPreparation: { spellIds: ['healing_word'], revision: 4, canChange: false },
       },
     },
     ...overrides,
@@ -200,6 +206,55 @@ describe('CampaignDb', () => {
       ...s,
       players: { [GM]: { displayName: 'Mestre', role: 'gm', connected: false }, [ANA]: { displayName: 'Ana', role: 'player', connected: false } },
     });
+    db.close();
+  });
+
+  it('round-trips optional preferred spell classes in character build data', () => {
+    const s = state();
+    const hero = s.characters[HERO];
+    if (!hero) throw new Error('missing fixture');
+    s.characters[HERO] = {...hero,spellClassSources:{fire_bolt:'wizard'}};
+    const db = CampaignDb.create(':memory:',s.campaign,0);
+    db.save(s);
+    expect(db.load().characters[HERO]?.spellClassSources).toEqual({fire_bolt:'wizard'});
+    db.close();
+  });
+
+  it('round-trips immutable published homebrew definitions', () => {
+    const id = randomUUID();
+    const s = state({ publishedItemDefinitions: { [id]: { id, revision: 2, definition: {
+      id: 'homebrew_rope', name: 'Corda de teste', kind: 'gear', activation: 'carried',
+      effects: [], consumable: false, contents: [],
+    } } } });
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().publishedItemDefinitions).toEqual(s.publishedItemDefinitions);
+    db.save(state());
+    expect(db.load().publishedItemDefinitions).toBeUndefined();
+    db.close();
+  });
+
+  it('round-trips private item definition drafts and revisions', () => {
+    const id = randomUUID();
+    const s = state({ itemDefinitionDrafts: { [id]: { id, revision: 3, definition: {
+      id: 'homebrew_rope', name: 'Corda de teste', kind: 'gear', activation: 'carried',
+      effects: [], consumable: false, contents: [],
+    } } } });
+    const db = CampaignDb.create(':memory:', s.campaign, 0);
+    db.save(s);
+    expect(db.load().itemDefinitionDrafts).toEqual(s.itemDefinitionDrafts);
+    db.save(state());
+    expect(db.load().itemDefinitionDrafts).toBeUndefined();
+    db.close();
+  });
+
+  it('round-trips campaign banked inspiration without changing the resource pool', () => {
+    const s = state({bankedInspiration:{enabled:true,gmOnly:false,sources:{[HERO]:'rage'}}});
+    const db = CampaignDb.create(':memory:',s.campaign,0);
+    db.save(s);
+    const loaded = db.load();
+    expect(loaded.bankedInspiration).toEqual(s.bankedInspiration);
+    expect(loaded.characters[HERO]?.resourcesSpent).toEqual(s.characters[HERO]?.resourcesSpent);
     db.close();
   });
 
@@ -232,6 +287,21 @@ describe('CampaignDb', () => {
     db.save({ ...s, characters: {} });
     expect(db.load().characters).toEqual({});
     db.close();
+  });
+
+  it('round-trips a suspended GM adjustment beside older unmarked records', () => {
+    const s = state();
+    const old = { id: randomUUID(), name: 'Legado', effects: [{ type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
+    const suspended = { id: randomUUID(), name: 'Bênção', gmManual: true as const, effects: [], suspendedEffects: old.effects };
+    const hero = s.characters[HERO];
+    if (!hero) throw new Error('Personagem ausente na mesa de teste');
+    const file = join(tempDir(), 'ajuste-pausado.db');
+    const db = CampaignDb.create(file, s.campaign, 0);
+    db.save({ ...s, characters: { ...s.characters, [HERO]: { ...hero, adjustments: [old, suspended] } } });
+    db.close();
+    const reopened = CampaignDb.open(file);
+    expect(reopened.load().characters[HERO]?.adjustments).toEqual([old, suspended]);
+    reopened.close();
   });
 
   it('appends only new chat entries and removes maps and tokens that left the state', () => {
@@ -300,6 +370,7 @@ describe('CampaignDb', () => {
     expect(loaded.characters[HERO]?.concentration).toBeNull();
     expect(loaded.characters[HERO]?.hitDiceSpent).toEqual({});
     expect(loaded.characters[HERO]?.spellSlotsSpent).toEqual({ byLevel: {}, pact: 0 });
+    expect(loaded.characters[HERO]?.wizardPreparation).toBeUndefined();
     expect(loaded.characters[HERO]?.resourcesSpent).toEqual({});
     expect(loaded.tokens[TOKEN]?.hp).toBeNull();
     expect(loaded.tokens[TOKEN]?.characterId).toBeNull();
@@ -366,18 +437,20 @@ describe('CampaignDb', () => {
 
   it('migrates a character form Concentration to the caster link and adds the token form and shift (notes 0124 and 0125)', () => {
     const path = join(tempDir(), 'forms.db');
-    const s = state();
-    const db = CampaignDb.create(path, s.campaign, 0);
-    db.save(s);
-    db.close();
+    // A versão 28 é a última antes da migração de forma (nota 0124).
+    // Criar o schema histórico de verdade, sem depender da versão mais recente.
+    const legacyVersion = 28;
     const legacy = openDatabase(path);
+    expect(migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, legacyVersion))).toEqual({ from: 0, to: legacyVersion });
     const form = { monsterId: 'brown_bear', name: 'Brown Bear', source: { spellId: 'shapechange', entryId: TOKEN }, sourceName: 'Shapechange', keepItems: false, keepMental: true, spells: true, concentration: 'shapechange', vanishTempHp: true };
-    legacy.prepare('UPDATE characters SET form = ? WHERE id = ?').run(JSON.stringify(form), HERO);
-    // Antes das notas 0124 (form), 0125 (shift), 0128 (traps nos mapas), 0134 (a viagem), 0135 (a fabricação), 0136 (a montaria e debaixo d'água) e 0143 (o tamanho mudado).
-    legacy.exec(`ALTER TABLE maps DROP COLUMN prop_light_settings; ALTER TABLE tokens DROP COLUMN resized; ALTER TABLE tokens DROP COLUMN mounted; ALTER TABLE tokens DROP COLUMN underwater; ALTER TABLE characters DROP COLUMN crafting; ALTER TABLE campaign DROP COLUMN travel; ALTER TABLE maps DROP COLUMN traps; ALTER TABLE tokens DROP COLUMN shift; ALTER TABLE tokens DROP COLUMN form; PRAGMA user_version = ${CAMPAIGN_DB_SCHEMA_VERSION - 8};`);
+    legacy.prepare('INSERT INTO campaign (id, name, created_at, active_map_id) VALUES (?, ?, ?, ?)').run(randomUUID(), 'Legada', 0, MAP);
+    legacy.prepare('INSERT INTO players (id, display_name, role) VALUES (?, ?, ?)').run(ANA, 'Ana', 'player');
+    legacy.prepare('INSERT INTO maps (id, name, width, height, background) VALUES (?, ?, ?, ?, ?)').run(MAP, 'Caverna', 30, 20, null);
+    legacy.prepare('INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, owner_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(TOKEN, MAP, 'Goblin 1', 300, 500, 'small', 'goblin', '[]');
+    legacy.prepare('INSERT INTO characters (id, owner_id, name, build, form) VALUES (?, ?, ?, ?, ?)').run(HERO, ANA, 'Thorin', JSON.stringify({ baseScores: null, rolledScores: null, steps: [] }), JSON.stringify(form));
     legacy.close();
     const migrated = CampaignDb.open(path);
-    expect(migrated.migration.from).toBe(CAMPAIGN_DB_SCHEMA_VERSION - 8);
+    expect(migrated.migration).toEqual({ from: legacyVersion, to: CAMPAIGN_DB_SCHEMA_VERSION, backup: `${path}.bak` });
     const loaded = migrated.load();
     expect(loaded.characters[HERO]?.form?.concentration).toEqual({ characterId: HERO, spellId: 'shapechange' });
     expect(loaded.tokens[TOKEN]?.form).toBeNull();
@@ -385,7 +458,9 @@ describe('CampaignDb', () => {
     expect(loaded.maps[MAP]?.traps).toEqual([]);
     expect(loaded.travel).toBeNull();
     expect(loaded.characters[HERO]?.crafting).toEqual([]);
-    expect(loaded.tokens[TOKEN]).toMatchObject({ mounted: null, underwater: false, resized: null });
+    expect(loaded.tokens[TOKEN]).toMatchObject({ mounted: null, underwater: false, resized: null, npcJournal: { text: '', revision: 0 } });
+    expect(loaded.characters[HERO]).toMatchObject({ biography: {}, journal: [], movementEncumbrance: false });
+    expect(loaded).toMatchObject({ groups: {}, vehicles: {}, factions: {}, bastions: {}, bastionCatalog: {}, sheetPreferences: {}, encounters: {} });
     // A viagem em andamento vai e volta do banco (nota 0134).
     const travel = { terrainId: 'forest', mode: { kind: 'pace' as const, pace: 'normal' as const }, road: true, flying: false, slower: false, gear: false, highAltitude: false, characterIds: [HERO], hours: 9, exertion: 9, gallopHours: 1 };
     migrated.save({ ...loaded, travel });

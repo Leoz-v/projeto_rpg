@@ -544,3 +544,31 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
   ops.push(...removeSpellLights(ctx, link));
   return ops;
 }
+
+/** Condições que terminam e a Exaustão que sai (Potion of Vitality). */
+export function applyRestoration(ctx: SessionContext, playerId: string, options: {
+  targets: Token[]; casterName: string; label: string; spellOf: { entryId: string; part: number };
+  conditions: readonly Condition[]; exhaustion?: boolean | undefined;
+}): PatchOp[] {
+  const ledger = new ConditionLedger(ctx);
+  const ops: PatchOp[] = [];
+  const results = options.targets.map((target) => {
+    const lifted = liftConditions(ctx, playerId, ledger, target, options.conditions, options.label);
+    ops.push(...lifted.ops);
+    const notes = [...lifted.notes];
+    const holder = options.exhaustion ? ledger.holder(target) : undefined;
+    if (holder && holder.state.exhaustion > 0) {
+      const from = holder.state.exhaustion;
+      const state = { ...holder.state, exhaustion: 0 };
+      ledger.set(holder.path, state);
+      ops.push(
+        { op: 'replace', path: holder.path, value: state },
+        ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: holder.logTarget, targetName: holder.name, change: { kind: 'exhaustion', from, to: 0 }, notes: [options.label.slice(0, 200)] }),
+      );
+      notes.push('Sem Exaustão');
+    }
+    return { targetTokenId: target.id, targetName: target.name, notes: notes.slice(0, 50) };
+  });
+  return [ctx.appendChat({ kind: 'spell_applied', ...ctx.entryBase(playerId), spellOf: options.spellOf, casterName: options.casterName, label: options.label.slice(0, 100), results }), ...ops];
+}
+

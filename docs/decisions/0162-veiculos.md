@@ -1,0 +1,5 @@
+# 0162 — Veículos persistidos e viagens
+
+Registrar navios e dirigíveis do catálogo em JSON da campanha, com identidade própria, revisão, estatísticas do modelo, tripulação, passageiros, PV e carga. Cadastro pelo mestre representa aquisição/arbitragem, sem cobrança automática. Tripulantes contratados são uma contagem declarada pelo mestre; personagens têm função e estação textual. Impedir personagem em dois veículos e passageiros acima do limite. Carga armazena cópias do inventário principal e moedas; tonelada do catálogo equivale a 2000 lb, 50 moedas por libra. Transferências atômicas, sem equipamento ativo nem divisão de itens com cargas. Pesos ausentes impedem embarcar carga; retirada sempre permitida. Dano manual aplica limiar por ocorrência e reparo não excede PV máximos.
+
+A viagem pode vincular um veículo cadastrado, conferindo passageiros, tripulação mínima, PV, carga e viajantes ao começar ou avançar. O modo genérico continua para transporte contratado ou não cadastrado. Não incluir combate naval, ações de estação automáticas, salários, materiais de reparo, peso dos ocupantes ou veículo como token de combate. Protocolo 111 e migração SQL.

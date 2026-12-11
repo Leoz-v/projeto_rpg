@@ -258,3 +258,27 @@ export function describeEffect(effect: Effect): string {
       return `${humanizeId(effect.type)}: ${JSON.stringify(effect)}`;
   }
 }
+
+/** Only expose guided fields if they reconstruct the complete effect losslessly. */
+export function effectToForm(effect: Effect): EffectForm {
+  const guided = (fields: Partial<EffectForm>): EffectForm => ({ ...DEFAULT_FORM, ...fields });
+  let candidate: EffectForm | undefined;
+  const hasTarget = (options: typeof BONUS_TARGETS, target: string) => options.some(option => option.value === target);
+  if (effect.type === 'flat_bonus' && typeof effect.value === 'number' && Math.abs(effect.value) <= 30 && hasTarget(BONUS_TARGETS, effect.target)) {
+    candidate = guided({ kind: 'bonus', target: effect.target, value: effect.value });
+  } else if ((effect.type === 'advantage' || effect.type === 'disadvantage') && hasTarget(ROLL_TARGETS, effect.target)) {
+    candidate = guided({ kind: effect.type, target: effect.target });
+  } else if (effect.type === 'resistance' || effect.type === 'vulnerability') {
+    candidate = guided({ kind: effect.type, damageType: effect.damageType });
+  } else if (effect.type === 'immunity' && effect.damageType) {
+    candidate = guided({ kind: 'immunity_damage', damageType: effect.damageType });
+  } else if (effect.type === 'immunity' && effect.condition) {
+    candidate = guided({ kind: 'immunity_condition', condition: effect.condition });
+  }
+  if (candidate) {
+    const rebuilt = buildEffect(candidate);
+    const normalized = EffectSchema.parse(effect);
+    if (rebuilt.ok && JSON.stringify(rebuilt.effect) === JSON.stringify(normalized)) return candidate;
+  }
+  return guided({ kind: 'json', json: JSON.stringify(effect, null, 2) });
+}

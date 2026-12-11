@@ -1,12 +1,13 @@
-import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, SkillSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
-import { InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
+import { WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -37,7 +38,44 @@ const CombatJoinSchema = z
   .refine((d) => (d.surprisedTokenIds ?? []).every((id) => d.tokenIds.includes(id)), { message: 'surpreso fora da lista de tokens' });
 const CoinsSchema = z.int().min(0).max(MAX_COINS);
 
+const NpcTransferPeerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('character'), characterId: UuidSchema }),
+  z.strictObject({ kind: z.literal('npc'), tokenId: UuidSchema, expectedRevision: z.int().nonnegative() }),
+]);
+const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('scroll.approve'), instanceId: InstanceIdSchema, permission: z.strictObject({ ability: AbilitySchema, maxLevel: z.int().min(0).max(9) }).nullable() }),
+  z.strictObject({ kind: z.literal('scroll.read'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('item.cast'), instanceId: InstanceIdSchema, spellId: IdSchema, charges: z.int().nonnegative().max(1000) }),
+  z.strictObject({ kind: z.literal('item.charges'), instanceId: InstanceIdSchema, change: z.enum(['spend', 'restore']), amount: z.int().positive().max(1000) }),
+  z.strictObject({ kind: z.literal('armor.select'), loadout: z.strictObject({ armorId: InstanceIdSchema.nullable(), shieldId: InstanceIdSchema.nullable(), armorTrained: z.boolean().optional(), shieldTrained: z.boolean().optional() }).nullable() }),
+  z.strictObject({ kind: z.literal('weapon.proficiency'), instanceId: InstanceIdSchema, proficient: z.boolean() }),
+  z.strictObject({ kind: z.literal('weapon.attack'), instanceId: InstanceIdSchema, targetTokenId: UuidSchema, twoHanded: z.boolean(), mode: z.enum(['melee', 'ranged']).optional(), advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
+  z.strictObject({ kind: z.literal('use.heal'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('use.restore'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('save.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
+  z.strictObject({ kind: z.literal('passive.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
+  z.strictObject({ kind: z.literal('defense.approve'), instanceId: InstanceIdSchema, approved: z.boolean() }),
+  z.strictObject({ kind: z.literal('actor.transfer'), peer: NpcTransferPeerSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }),
+  z.strictObject({ kind: z.literal('actor.coins'), peer: NpcTransferPeerSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }),
+  z.strictObject({ kind: z.literal('add'), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }),
+  z.strictObject({ kind: z.literal('remove'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('update'), instanceId: InstanceIdSchema, quantity: QuantitySchema, equipped: z.boolean(), attuned: z.boolean() }),
+  z.strictObject({ kind: z.literal('currency'), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }),
+  z.strictObject({ kind: z.literal('container.open'), instanceId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('container.close'), containerId: InstanceIdSchema }),
+  z.strictObject({ kind: z.literal('container.move'), containerId: InstanceIdSchema, destinationId: InstanceIdSchema.nullable() }),
+  z.strictObject({ kind: z.literal('container.transfer'), instanceId: InstanceIdSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), quantity: QuantitySchema, expectedQuantity: QuantitySchema }),
+  z.strictObject({ kind: z.literal('container.coins'), sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }),
+]);
+
 export const IntentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('item_definition.revise'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive(), patch: PublishedItemMetadataPatchSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.fork'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('item_definition.create'), data: z.strictObject({ definition: DraftItemDefinitionSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.patch'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), patch: ItemDefinitionPatchSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.replace'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), definition: DraftItemDefinitionSchema }) }),
+  z.strictObject({ kind: z.literal('item_definition.publish'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
   z.strictObject({
@@ -124,6 +162,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       })
       .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
+  z.strictObject({ kind: z.literal('spell.prepare_wizard'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
+  z.strictObject({ kind: z.literal('spell.prepare_druid'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
+  z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
+  z.strictObject({ kind: z.literal('npc.biography'), data: z.strictObject({ tokenId: UuidSchema, edits: BiographyEditsSchema }) }),
+  z.strictObject({ kind: z.literal('npc.inventory'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), action: NpcInventoryActionSchema }) }),
+  z.strictObject({ kind: z.literal('token.journal'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), text: z.string().max(4000) }) }),
+  z.strictObject({ kind: z.literal('journal.create'), data: z.strictObject({ characterId: UuidSchema, entry: JournalDraftSchema }) }),
+  z.strictObject({ kind: z.literal('journal.update'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive(), entry: JournalDraftSchema }) }),
+  z.strictObject({ kind: z.literal('journal.remove'), data: z.strictObject({ characterId: UuidSchema, entryId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('character.roll_scores'), data: z.strictObject({ characterId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('character.remove'), data: z.strictObject({ characterId: UuidSchema }) }),
   z.strictObject({
@@ -138,6 +185,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       quantity: QuantitySchema.optional(),
     }),
   }),
+  z.strictObject({
+    kind: z.literal('container.open'),
+    data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }),
+  }),
+  z.strictObject({ kind: z.literal('container.close'), data: z.strictObject({ characterId: UuidSchema, containerId: InstanceIdSchema }) }),
+  z.strictObject({ kind: z.literal('container.move'), data: z.strictObject({ characterId: UuidSchema, containerId: InstanceIdSchema, destinationId: InstanceIdSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('container.transfer'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('container.coins'), data: z.strictObject({ characterId: UuidSchema, sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: z.int().min(0).max(MAX_COINS) }) }),
   z.strictObject({
     kind: z.literal('inventory.remove'),
     data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema, quantity: QuantitySchema.optional() }),
@@ -184,6 +239,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   }),
   /** Dá ou tira a Inspiração Heroica (nota 0112). */
   z.strictObject({ kind: z.literal('heroic.set'), data: z.strictObject({ characterId: UuidSchema, value: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.configure'), data: z.strictObject({ enabled: z.boolean(), gmOnly: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.source'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('banked_inspiration.change'), data: z.strictObject({ characterId: UuidSchema, resourceId: IdSchema, direction: z.enum(['spend', 'restore']), expectedAvailable: z.int().nonnegative() }) }),
   z.strictObject({ kind: z.literal('item.read'), data: z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }) }),
   z.strictObject({
     kind: z.literal('item.cast'),
@@ -260,7 +318,19 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({
+    characterId: UuidSchema, adjustmentId: UuidSchema, expectedEnabled: z.boolean(), enabled: z.boolean(),
+  }) }),
+  z.strictObject({ kind: z.literal('adjustment.update'), data: z.strictObject({
+    characterId: UuidSchema, adjustmentId: UuidSchema,
+    expected: z.strictObject({ name: NameSchema, effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS), enabled: z.boolean() }),
+    name: NameSchema, effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS),
+  }) }),
   z.strictObject({ kind: z.literal('adjustment.remove'), data: z.strictObject({ characterId: UuidSchema, adjustmentId: UuidSchema }) }),
+  z.strictObject({
+    kind: z.literal('roll.npc_d20'),
+    data: z.strictObject({ tokenId: UuidSchema, target: NpcRollTargetSchema, advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
+  }),
   z.strictObject({
     kind: z.literal('roll.d20'),
     data: z.strictObject({
@@ -383,6 +453,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       characterId: UuidSchema,
       spellId: IdSchema,
       using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual')]),
+      classId: IdSchema.optional(),
       /** Atributo de conjuração, se a magia vem de mais de uma fonte (sem isso, o de maior CD). */
       ability: AbilitySchema.optional(),
       /** Metamagic (nota 0109): as opções, sem repetir, e o tipo novo do Transmuted Spell. */
@@ -472,6 +543,70 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   /** Font of Magic (nota 0109): o espaço vira pontos, ou os pontos criam um espaço deste círculo. */
   z.strictObject({ kind: z.literal('spell_slot.convert'), data: z.strictObject({ characterId: UuidSchema, slot: SpellSlotRefSchema }) }),
   z.strictObject({ kind: z.literal('spell_slot.create'), data: z.strictObject({ characterId: UuidSchema, level: z.int().min(1).max(9) }) }),
+  z.strictObject({ kind: z.literal('bastion.template.create'), data: BastionTemplateDetailsSchema }),
+  z.strictObject({ kind: z.literal('bastion.template.update'), data: z.strictObject({ templateId: UuidSchema, expectedRevision: z.int().positive(), definition: BastionTemplateDetailsSchema }) }),
+  z.strictObject({ kind: z.literal('bastion.template.remove'), data: z.strictObject({ templateId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('bastion.build.template'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), templateId: UuidSchema, templateRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('bastion.create'), data: z.strictObject({ characterId: UuidSchema, name: z.string().trim().min(1).max(100) }) }),
+  z.strictObject({ kind: z.literal('bastion.update'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), name: z.string().trim().min(1).max(100), description: z.string().max(4000) }) }),
+  z.strictObject({ kind: z.literal('bastion.remove'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('bastion.build'), data: BastionFacilityDetailsSchema.extend({ bastionId: UuidSchema, expectedRevision: z.int().positive(), costGp: z.int().min(0).max(1000000), days: z.int().min(0).max(3650) }) }),
+  z.strictObject({ kind: z.literal('bastion.facility.update'), data: BastionFacilityDetailsSchema.extend({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('bastion.facility.remove'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('bastion.order'), data: z.strictObject({ bastionId: UuidSchema, expectedRevision: z.int().positive(), facilityId: UuidSchema, order: BastionOrderSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('bastion.turn'), data: z.strictObject({
+    bastionId: UuidSchema, expectedRevision: z.int().positive(), notes: z.string().max(1000),
+    results: z.array(BastionTurnResultSchema).max(MAX_BASTION_FACILITIES)
+      .refine((entries) => new Set(entries.map((entry) => entry.facilityId)).size === entries.length, 'resultado repetido'),
+  }) }),
+  z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
+  z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.start'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.add'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
+  z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
+  z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('encounter.coins'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
+  z.strictObject({ kind: z.literal('spell.class_source'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema, classId: IdSchema.nullable(), expectedClassId: IdSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('preferences.sheet.save'), data: z.strictObject({ expectedRevision: z.int().nonnegative(), settings: SyncedSheetPreferencesSchema }) }),
+  z.strictObject({ kind: z.literal('faction.create'), data: FactionDetailsSchema }),
+  z.strictObject({ kind: z.literal('faction.update'), data: FactionDetailsSchema.extend({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('faction.remove'), data: z.strictObject({ factionId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('faction.relation'), data: z.strictObject({
+    factionId: UuidSchema, otherId: UuidSchema, expectedRevision: z.int().positive(),
+    otherExpectedRevision: z.int().positive(), relation: FactionRelationSchema.nullable(),
+  }) }),
+  z.strictObject({ kind: z.literal('vehicle.create'), data: z.strictObject({ itemId: IdSchema, name: z.string().trim().min(1).max(100) }) }),
+  z.strictObject({ kind: z.literal('vehicle.update'), data: VehicleDetailsSchema.extend({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('vehicle.remove'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('vehicle.hp'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['damage', 'repair']), amount: z.int().positive().max(MAX_HIT_POINTS) }) }),
+  z.strictObject({ kind: z.literal('vehicle.transfer'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['load', 'unload']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({ kind: z.literal('vehicle.coins'), data: z.strictObject({ vehicleId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['load', 'unload']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
+  z.strictObject({ kind: z.literal('group.create'), data: GroupDetailsSchema }),
+  z.strictObject({ kind: z.literal('group.update'), data: GroupDetailsSchema.extend({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('group.remove'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('group.transfer'), data: z.strictObject({
+    groupId: UuidSchema, characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']),
+    expectedRevision: z.int().positive(), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.coins'), data: z.strictObject({
+    groupId: UuidSchema, characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']),
+    expectedRevision: z.int().positive(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']),
+    quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.roll'), data: z.strictObject({
+    groupId: UuidSchema, expectedRevision: z.int().positive(),
+    memberIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine(ids => new Set(ids).size === ids.length, { message: 'personagem repetido' }),
+    target: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
+      z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
+      z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+    ]),
+    mode: z.enum(['normal', 'advantage', 'disadvantage']), visibility: VisibilitySchema,
+  }) }),
+  z.strictObject({ kind: z.literal('group.rest'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['short', 'long']) }) }),
   z.strictObject({ kind: z.literal('rest.start'), data: z.strictObject({ kind: z.enum(['short', 'long']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine((ids) => new Set(ids).size === ids.length, { message: 'personagem repetido' }) }) }),
   z.strictObject({ kind: z.literal('rest.finish'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),
@@ -834,7 +969,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
    */
   z.strictObject({
     kind: z.literal('travel.set'),
-    data: z.strictObject({ travel: TravelSetupSchema.extend({ mode: TravelModeChoiceSchema, characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS) }).nullable() }),
+    data: z.strictObject({ travel: TravelSetupSchema.extend({ mode: TravelModeChoiceSchema, characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS), vehicleId: UuidSchema.optional() }).nullable() }),
   }),
   /** Passam horas de viagem (só o mestre): depois da 8ª, uma por vez, com as salvaguardas de CON; `gallop` dobra a hora (montados). */
   z.strictObject({ kind: z.literal('travel.advance'), data: z.strictObject({ hours: z.int().min(1).max(MAX_TRAVEL_HOURS), gallop: z.literal(true).optional() }) }),

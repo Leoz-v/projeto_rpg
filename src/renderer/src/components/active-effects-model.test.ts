@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TableView } from '../../../shared/ipc';
 import { NO_CONDITIONS, type SessionCharacter, type Token } from '../../../shared/protocol';
 import { makeToken } from '../../../shared/protocol/test-fixtures';
-import { buildActiveEffects, resolveActiveEffectsToken } from './active-effects-model';
+import { buildActiveEffects, buildCharacterActiveEffects, resolveActiveEffectsToken } from './active-effects-model';
 
 const MAP_ID = '00000000-0000-4000-8000-000000000010';
 const OTHER_MAP_ID = '00000000-0000-4000-8000-000000000011';
@@ -168,6 +168,28 @@ describe('buildActiveEffects', () => {
     });
   });
 
+  it('shows spell-bound conditions as temporary and labels concentration only for the actual caster', () => {
+    const char = makeCharacter({
+      concentration: { spellId: 'invisibility', name: 'Invisibility' },
+      conditions: { exhaustion: 0, active: [
+        { condition: 'invisible', spell: { characterId: CHAR_ID, spellId: 'invisibility' } },
+        { condition: 'restrained', spell: { tokenId: GOBLIN_TOKEN_ID, spellId: 'entangle' } },
+        { condition: 'blinded', spell: { tokenId: GOBLIN_TOKEN_ID, spellId: 'invisibility' } },
+        { condition: 'poisoned' },
+      ] },
+    });
+    const caster = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, name: 'Outro conjurador', concentration: { spellId: 'entangle', name: 'Entangle' } });
+    const view = makeView({ characters: [char], tokens: [caster] });
+    const grouped = buildCharacterActiveEffects(view, CHAR_ID);
+    expect(grouped.temporary.map(({ id, durationLabel }) => [id, durationLabel])).toEqual([
+      ['concentration:invisibility', 'Concentração'],
+      ['condition:invisible', 'Concentração'],
+      ['condition:restrained', 'Concentração'],
+      ['condition:blinded', 'Até a magia acabar'],
+    ]);
+    expect(grouped.passive.map(row => row.id)).toEqual(['condition:poisoned']);
+  });
+
   it('handles monster token concentration and spell effects with tokenId intents and permission gating', () => {
     const goblin = makeToken({
       id: GOBLIN_TOKEN_ID,
@@ -193,5 +215,55 @@ describe('buildActiveEffects', () => {
     const bystanderGrouped = buildActiveEffects(bystanderView, goblin);
     expect(bystanderGrouped.temporary).toHaveLength(2);
     expect(bystanderGrouped.temporary.every((e) => e.action === undefined)).toBe(true);
+  });
+});
+
+describe('buildCharacterActiveEffects', () => {
+  it('shows character-owned effects without a map token and respects viewer permissions', () => {
+    const character = makeCharacter({ concentration: { spellId: 'bless', name: 'Bless' }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 } });
+    const owner = buildCharacterActiveEffects(makeView({ role: 'player', characters: [character] }), CHAR_ID);
+    expect(owner.temporary[0]?.action?.intent).toEqual({ kind: 'concentration.end', data: { characterId: CHAR_ID } });
+    expect(owner.passive.map(e => e.id)).toEqual(['condition:prone', 'exhaustion']);
+    const other = buildCharacterActiveEffects(makeView({ role: 'player', playerId: OTHER_PLAYER_ID, characters: [character] }), CHAR_ID);
+    expect([...other.temporary, ...other.passive].every(e => e.action === undefined)).toBe(true);
+    expect(buildCharacterActiveEffects(makeView(), CHAR_ID)).toEqual({ temporary: [], passive: [] });
+  });
+  it('includes timed effects only for an unambiguous active-map combat token', () => {
+    const character = makeCharacter();
+    const hero = makeToken({ id: HERO_TOKEN_ID, mapId: MAP_ID, characterId: CHAR_ID });
+    const duplicate = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, characterId: CHAR_ID });
+    const combat: NonNullable<TableView['state']['combat']> = { round: 1, turn: 0, combatants: [{ tokenId: hero.id, initiative: 10, modifier: 0 }], effects: [
+      { id: 'vex', kind: 'vex', sourceTokenId: duplicate.id, targetTokenId: hero.id, until: { at: 'turn_end', tokenId: duplicate.id, round: 1 } },
+    ] };
+    const single = makeView({ characters: [character], tokens: [hero, duplicate], combat });
+    expect(buildCharacterActiveEffects(single, CHAR_ID).temporary.map(e => e.id)).toEqual(['timed:vex']);
+    const ambiguous = makeView({ characters: [character], tokens: [hero, duplicate], combat: { ...combat, combatants: [...combat.combatants, { tokenId: duplicate.id, initiative: 5, modifier: 0 }] } });
+    expect(buildCharacterActiveEffects(ambiguous, CHAR_ID).temporary).toEqual([]);
+  });
+});
+
+describe('effect document actions', () => {
+  it('offers duplication only for standalone GM adjustments, without dropping linked lifecycle metadata', () => {
+    const plain = { id: 'manual', name: 'Blessing', effects: [{ type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
+    const character = makeCharacter({ adjustments: [plain, { ...plain, id: 'weapon', weapon: 'sword-instance', oneAttack: true }, { ...plain, id: 'spell', spell: { characterId: CHAR_ID, spellId: 'bless' } }] });
+    const gm = buildCharacterActiveEffects(makeView({ characters: [character] }), CHAR_ID);
+    expect(gm.passive[0]?.duplicateAction?.intent).toEqual({ kind: 'adjustment.add', data: { characterId: CHAR_ID, name: 'Cópia de Blessing', effects: plain.effects } });
+    expect(gm.temporary.find(row => row.id === 'adjustment:weapon')).toMatchObject({ sourceInstanceId: 'sword-instance', durationLabel: 'Próximo ataque' });
+    expect(gm.temporary.every(row => !row.duplicateAction)).toBe(true);
+    const player = buildCharacterActiveEffects(makeView({ role: 'player', characters: [character] }), CHAR_ID);
+    expect([...player.temporary, ...player.passive].every(row => !row.duplicateAction)).toBe(true);
+  });
+});
+
+describe('structured effect summaries', () => {
+  it('projects current declarative changes and lifecycle pills without synthetic Foundry fields', () => {
+    const character = makeCharacter({ adjustments: [{ id: 'rage', name: 'Rage', effects: [{ type: 'flat_bonus', target: 'ac', value: 2 }, { type: 'resistance', damageType: 'fire' }], feature: { id: 'rage', endsOn: ['incapacitated', 'heavy_armor'], noSpells: true } }] });
+    const groups = buildCharacterActiveEffects(makeView({ characters: [character] }), CHAR_ID);
+    const row = groups.temporary[0];
+    expect(row?.changes?.map(change => change.key)).toEqual(['flat_bonus', 'resistance']);
+    expect(row?.changes?.[0]?.value).toContain('target: ac');
+    expect(row?.changes?.[0]?.value).toContain('value: 2');
+    expect(row?.pills?.map(pill => pill.label)).toEqual(['Característica ativa', 'Termina: Incapacitado', 'Termina: Armadura pesada', 'Impede conjuração']);
+    expect(buildCharacterActiveEffects(makeView({ characters: [makeCharacter()] }), CHAR_ID).temporary).toEqual([]);
   });
 });

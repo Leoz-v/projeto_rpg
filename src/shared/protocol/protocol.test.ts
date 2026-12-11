@@ -10,6 +10,7 @@ import {
   IntentSchema,
   type SessionState,
   SessionStateSchema,
+  SessionAdjustmentSchema,
 } from './index';
 import { makeToken } from './test-fixtures';
 
@@ -215,6 +216,9 @@ describe('intents', () => {
     expect(intent('adjustment.add', { characterId: HERO, name: 'Bênção', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }, { type: 'resistance', damageType: 'fire' }] })).toBe(true);
     expect(intent('adjustment.remove', { characterId: HERO, adjustmentId: ROLL })).toBe(true);
     expect(intent('hp.change', { target: { characterId: HERO }, change: { kind: 'damage', amount: 7 } })).toBe(true);
+    expect(intent('roll.d20', { characterId: HERO, target: { kind: 'ability', ability: 'dex' }, advantage: true, visibility: 'public' })).toBe(true);
+    expect(intent('roll.d20', { characterId: HERO, target: { kind: 'ability', ability: 'luck' }, visibility: 'public' })).toBe(false);
+    expect(intent('roll.d20', { characterId: HERO, target: { kind: 'ability', ability: 'dex', modifier: 99 }, visibility: 'public' })).toBe(false);
     expect(intent('roll.d20', { characterId: HERO, target: { kind: 'skill', skill: 'stealth' }, advantage: true, visibility: 'public' })).toBe(true);
     expect(intent('roll.d20', { characterId: HERO, target: { kind: 'attack', instanceId: 'sword' }, visibility: 'gm' })).toBe(true);
     expect(intent('roll.d20', { characterId: HERO, target: { kind: 'skill', skill: 'luck' }, visibility: 'public' })).toBe(false);
@@ -371,4 +375,40 @@ describe('SessionState', () => {
   it('keeps hidden rolls without formula or result', () => {
     expect(ok(SessionStateSchema, { ...state, chat: [{ kind: 'hidden_roll', id: ID, at: 0, authorId: GM, total: 9 }] })).toBe(false);
   });
+});
+
+describe('homebrew item definition draft intents', () => {
+  const definition = { id: 'homebrew_test_rope', name: 'Rope', kind: 'gear' };
+  it('validates native definitions and rejects SRD IDs and unknown fields', () => {
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition } }).success).toBe(true);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, id: 'rope' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, script: 'anything' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, description: 'a'.repeat(16001) } } }).success).toBe(false);
+  });
+  it('requires revisions and rejects unmapped presentation fields', () => {
+    const data = { draftId: '123e4567-e89b-42d3-a456-426614174000', expectedRevision: 1 };
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { name: 'Edited' } } }).success).toBe(true);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, expectedRevision: 0, patch: { name: 'Edited' } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { activities: [] } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { details: { proficient: true } } } }).success).toBe(false);
+  });
+});
+
+it('accepts suspended effects only for a standalone GM adjustment with no active payload', () => {
+  const active = { id: ROLL, name: 'Bênção', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] };
+  const paused = { ...active, gmManual: true, effects: [], suspendedEffects: active.effects };
+  expect(SessionAdjustmentSchema.safeParse(active).success).toBe(true);
+  expect(SessionAdjustmentSchema.safeParse(paused).success).toBe(true);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, gmManual: undefined }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, oneAttack: true }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, effects: active.effects }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...active, effects: [] }).success).toBe(false);
+  const toggle = { kind: 'adjustment.set_enabled', data: { characterId: HERO, adjustmentId: ROLL, expectedEnabled: true, enabled: false } };
+  expect(IntentSchema.safeParse(toggle).success).toBe(true);
+  expect(IntentSchema.safeParse({ ...toggle, data: { ...toggle.data, expectedEnabled: undefined } }).success).toBe(false);
+  const data = { characterId: HERO, adjustmentId: ROLL, expected: { name: active.name, effects: active.effects, enabled: false }, name: 'Revisado', effects: active.effects };
+  expect(IntentSchema.safeParse({ kind: 'adjustment.update', data }).success).toBe(true);
+  for (const changed of [{ effects: [] }, { expected: { ...data.expected, enabled: undefined } }, { gmManual: true }, { name: 'X'.repeat(101) }]) {
+    expect(IntentSchema.safeParse({ kind: 'adjustment.update', data: { ...data, ...changed } }).success).toBe(false);
+  }
 });

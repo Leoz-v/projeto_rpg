@@ -56,6 +56,7 @@ export type ResolvedFeaturePart =
 
 export interface SheetFeatureUse {
   id: string;
+  originFeatureId?: string | undefined;
   name: string;
   /** "Ação Bônus", "Ação de Magia". */
   action?: string | undefined;
@@ -102,6 +103,7 @@ export interface SheetFeatureUse {
 
 interface Sourced<T> {
   effect: T;
+  originFeatureId?: string | undefined;
   classId?: string | undefined;
   source: SourceLabel;
 }
@@ -193,10 +195,11 @@ export function resolveFeatureUses(
   costs: readonly Extract<Effect, { type: 'feature_use_cost' }>[] = [],
 ): SheetFeatureUse[] {
   const found = new Map<string, SheetFeatureUse>();
-  for (const { effect, classId, source } of uses) {
+  for (const { effect, classId, source, originFeatureId } of uses) {
     const fallback = costs.findLast((c) => c.use === effect.id);
     found.set(effect.id, {
       id: effect.id,
+      ...(originFeatureId !== undefined ? { originFeatureId } : {}),
       name: effect.name,
       ...(effect.action !== undefined ? { action: effect.action } : {}),
       ...(effect.cost

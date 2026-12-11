@@ -1,9 +1,10 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Size, Trap } from 'rules-engine/schemas';
+import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer } from './protocol';
+import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
+import type { SpellClassOption } from './spell-class-sources';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 
@@ -27,10 +28,14 @@ export const IpcChannel = {
   characterSheet: 'table:character-sheet',
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
+  spellCatalog: 'compendium:spell-catalog',
+  inventoryLabels: 'compendium:inventory-labels',
+  groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
   tokenVisionProfiles: 'table:token-vision-profiles',
   monsterActions: 'compendium:monster-actions',
   monsterBlock: 'compendium:monster-block',
+  npcDefenses: 'table:npc-defenses',
   traps: 'compendium:traps',
   hazards: 'compendium:hazards',
   afflictions: 'compendium:afflictions',
@@ -81,6 +86,30 @@ export interface MonsterSummary {
 }
 
 /** Um item do compêndio, para o inventário. Item mágico genérico: escolher `variants` e `bases`. */
+export interface GroupInventoryRow {
+  id: string;
+  name: string;
+  quantity: number;
+  kind?: 'weapon' | 'equipment' | 'tool' | 'consumable' | 'container';
+  weight?: number;
+  price?: { value: number; denomination: string };
+  rarity?: string;
+  uses?: { value: number; max: number };
+}
+export interface GroupInventoryView { revision: number; items: GroupInventoryRow[] }
+/** One local-table snapshot, with derived sheets only for authorized members. */
+export interface GroupSheetSnapshot {
+  campaignId: string;
+  playerId: string;
+  role: Role;
+  groupId: string;
+  viewRevision: number;
+  inventory: GroupInventoryView;
+  members: { id: string; snapshot: CharacterSheetView }[];
+}
+
+export interface InventoryLabelRef { itemId: string; variantId?: string; baseItemId?: string; spellId?: string }
+
 export interface ItemSummary {
   id: string;
   name: string;
@@ -89,6 +118,8 @@ export interface ItemSummary {
   rarity?: string[];
   attunement: boolean;
   attunementBy?: string;
+  /** Capacidades de NPC estritamente suportadas, por variante. */
+  npcCapabilities?: { variantId?: string; baseItemId?: string; healing?: boolean; restoration?: boolean; defense?: boolean; saveBonus?: boolean; passive?: boolean; charges?: { max: number; regain?: string }; casting?: { requiresAttunement: boolean; requiresEquipped: boolean; requiresSpellcaster?: boolean; spells: { spellId: string; name: string; choices: { charges: number; level: number }[] }[] }; armor?: { category: 'light' | 'medium' | 'heavy' | 'shield'; base: number; dexterity: boolean; dexCap?: number; bonus: number; strength?: number; stealth: boolean; requiresAttunement: boolean }; weapon?: { versatile: boolean; reach?: number; range?: { normal: number; long: number }; ammunition?: string; thrown?: boolean; requiresAttunement?: boolean; manual?: boolean; attackBonus?: number; damageBonus?: number; extraDamage?: string[] } }[];
   /** `spells`: as magias que cabem, na variante de um pergaminho (nota 0076). */
   variants: { id: string; name: string; spells?: { id: string; name: string }[] }[];
   bases: { id: string; name: string }[];
@@ -102,9 +133,60 @@ export interface ItemSummary {
 
 /** Ação de um monstro do compêndio que o mestre usa com o token: ataque ou salvaguarda. */
 /** Bloco de um monstro com os modificadores e salvaguardas calculados pelo motor. */
+export interface NpcDamageReductionView {
+  damageType: string;
+  amount: string;
+  source: string;
+}
+
+/** Identity of the block inputs, independent of HP and spent resources. */
+export function npcBlockKey(token: Pick<Token, 'id' | 'monsterId' | 'form' | 'shift' | 'size'>): string {
+  return JSON.stringify([token.id, token.monsterId, token.form, token.shift, token.size]);
+}
+
+export interface NpcResolvedBlock {
+  key: string;
+  block: MonsterBlockView;
+  actions: MonsterAction[];
+  formLabel?: string;
+}
+
+export interface NpcRollPreview {
+  target: NpcRollTarget;
+  modifier: number;
+  mode: 'normal' | 'advantage' | 'disadvantage';
+  parts: { label: string; value: number }[];
+  advantage: string[];
+  disadvantage: string[];
+  bonusDice: { dice: string; subtract: boolean; source: string }[];
+  reminders: string[];
+  rules: { rule: string; source: string }[];
+}
+
+export interface NpcDefenseView {
+  /** Visible-snapshot predictions, never authoritative rolls. */
+  rollPreviews?: NpcRollPreview[];
+  /** Matched block and executable actions for the authorized visible token. */
+  resolved?: NpcResolvedBlock;
+  baseAc: number;
+  ac: number;
+  resistances: string[];
+  vulnerabilities: string[];
+  immunities: string[];
+  conditionImmunities: string[];
+  damageReductions?: NpcDamageReductionView[];
+  reminders: string[];
+}
+
 export interface MonsterBlockView {
   creature: Creature;
+  /** Published block only, without token equipment or situational effects. */
+  defenses?: Pick<NpcDefenseView, 'resistances' | 'vulnerabilities' | 'immunities' | 'conditionImmunities' | 'damageReductions' | 'reminders'> & {
+    senseEntries: { sense: string; feet: number }[];
+  };
   abilities: Record<Ability, { modifier: number; save: number }>;
+  /** Published totals or base ability modifiers, not contextual token checks. */
+  skillEntries?: { key: Skill; ability: Ability; bonus: number; listed: boolean; passive?: number }[];
   /** Magias do bloco (nota 0067), com o nome e o que a mesa resolve. */
   spells: {
     spellId: string;
@@ -179,11 +261,69 @@ export interface ImportedAsset {
  * atributos não foram definidos. `names`: nome no compêndio dos ids que a
  * ficha cita (espécie, classes, magias, ferramentas).
  */
+/** Definições do compêndio de uma entrada válida do inventário, indexadas por instanceId. */
+export interface InventoryItemDetail {
+  definition: Item;
+  base?: Item;
+  variantId?: string;
+}
+
+/** Read-only, typed dictionary entry for local sheet presentation. */
+export interface SheetConditionReference {
+  id: Condition;
+  name: string;
+  terms: readonly string[];
+  summary: string;
+}
+
+export interface SpellPresentation {
+  level: number;
+  ritual: boolean;
+  concentration: boolean;
+  components: string;
+  school: string;
+  castingTime: string;
+  range: string;
+  duration?: string;
+  target?: string;
+  materials?: string;
+  body?: string;
+  conditionReferences?: readonly SheetConditionReference[];
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
+}
+
+/** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */
+export interface ProgressionSource {
+  kind: 'class' | 'subclass' | 'species' | 'background';
+  id: string;
+  name: string;
+  description?: string;
+  /** Nível na escala da fonte: classe ou personagem. */
+  level: number;
+  parentClassId?: string;
+  advancements: { id: string; level: number; title: string; type: string; summary?: string; choiceId?: string }[];
+}
+
 export interface CharacterSheetView {
   sheet: DerivedSheet | null;
   names: Record<string, string>;
   /** Texto de apoio dos candidatos de talento, magia e subclasse nas escolhas pendentes, por id. */
   details: Record<string, string>;
+  inventoryDetails?: Record<string, InventoryItemDetail>;
+  spellDetails?: Record<string, SpellPresentation>;
+  featureConditionReferences?: Record<string, readonly SheetConditionReference[]>;
+  spellClassChoices?: Record<string, SpellClassOption[]>;
+  progressionSources?: ProgressionSource[];
+}
+
+/** Entrada pública do compêndio, sem estado ou permissões do personagem. */
+export interface SpellCatalogEntry {
+  id: string;
+  name: string;
+  level: number;
+  castingTime: string;
+  range: string;
+  description: string;
 }
 
 /** Primeiros passos da criação: o que cada espécie, antecedente e classe oferece, para escolher. */
@@ -257,10 +397,14 @@ export interface VttApi {
   characterSheet(characterId: string): Promise<IpcResult<CharacterSheetView>>;
   /** Itens do compêndio cujo nome contém o texto (até 30). */
   searchItems(query: string): Promise<IpcResult<ItemSummary[]>>;
+  inventoryLabels(entries: readonly InventoryLabelRef[]): Promise<IpcResult<string[]>>;
+  groupSheetSnapshot(groupId: string): Promise<IpcResult<GroupSheetSnapshot>>;
   /** Ações de ataque e de salvaguarda do bloco de estatísticas de um monstro. */
   monsterActions(monsterId: string): Promise<IpcResult<MonsterAction[]>>;
   /** Bloco de estatísticas inteiro de um monstro; `null` se não existe. */
   monsterBlock(monsterId: string): Promise<IpcResult<MonsterBlockView | null>>;
+  /** Defesas do NPC controlado no snapshot visível da mesa. */
+  npcDefenses(tokenId: string): Promise<IpcResult<NpcDefenseView | null>>;
   /** As armadilhas de exemplo do compêndio (nota 0128), para o painel do mestre. */
   traps(): Promise<IpcResult<Trap[]>>;
   /** Os perigos, o ambiente e o medo do compêndio (nota 0132), para o painel do mestre. */
@@ -277,6 +421,7 @@ export interface VttApi {
   tokenVisionProfiles(): Promise<IpcResult<Record<string, VisionProfile>>>;
   /** Espécies, antecedentes e classes do compêndio. */
   creationOptions(): Promise<IpcResult<CreationOptions>>;
+  spellCatalog(level: number): Promise<IpcResult<SpellCatalogEntry[]>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

@@ -1,6 +1,6 @@
 # Sistema de RPG (VTT Próprio)
 
-Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa um fork dedicado do Tidy 5e Sheets sob controle do projeto (nota 0118).
+Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa o port do Tidy 5e Sheets integrado diretamente ao renderer (nota 0215).
 
 ## Evolução do Projeto
 
@@ -20,7 +20,7 @@ Este documento é **vivo**: a direção do projeto pode mudar e novas funcionali
 2. O Host é a autoridade da sessão (estado, regras e dados rolados).
 3. Regras de D&D vivem só no motor de regras (`packages/rules-engine`), isolado de UI, Electron e Node; o resto do app só orquestra e faz I/O.
 4. Conteúdo, regras e efeitos são dados declarativos e validados, interpretados por um único motor.
-5. Sem dependência de nuvem para jogar nem de módulos externos do Foundry; bibliotecas e o fork dedicado da ficha fazem parte da distribuição do app.
+5. Sem dependência de nuvem para jogar nem de módulos externos do Foundry; bibliotecas e a ficha integrada fazem parte da distribuição do app.
 6. O app só distribui conteúdo oficial do SRD (licença CC-BY 4.0). Outro conteúdo entra pelo usuário, à mão no editor de conteúdo, como homebrew da campanha dele (nota 0084).
 
 ## Problemas que o Projeto Precisa Resolver
@@ -74,13 +74,11 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Integração das fichas (Tidy 5e Sheets)
 
-A decisão [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md) substitui a 0108: o fork [MOTHblank/tidy-5e-sheets](https://github.com/MOTHblank/tidy-5e-sheets) é o sistema de fichas do VTT, não apenas uma referência visual. O pacote `tidy5e-sheet` é consumido diretamente (ESM, tipos, CSS Quadrone e assets compatíveis com a CSP).
+O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).
 
-- **No fork:** componentes das fichas, layout/CSS, adaptação da API do Foundry e interações de apresentação. Não duplicar essas implementações no VTT.
-- **No `projeto_rpg`:** motor de regras, dados autoritativos, permissões, persistência, protocolo, IPC e painéis específicos da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra `TidyCharacterSheet` e `TidyNpcSheet`, injeta `TidyHostSlots` e usa `useRoller` para as rolagens dos personagens.
-- **Contrato:** a ponte `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`; `tidy-intent.ts` adapta o resultado das intenções. O Host valida as `Intent` e decide o resultado. Os tipos e schemas de `src/shared/` são a referência do contrato do VTT; mudanças incompatíveis devem ser coordenadas nos dois repositórios, sem contornar permissões ou duplicar regras na UI.
-- **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. A ponte deve preservar a identidade da instância em todas as leituras, edições e atualizações; o id do compêndio não substitui o id da instância.
-- **Atualização:** a dependência raiz aponta para `github:MOTHblank/tidy-5e-sheets#main`. Após integrar a mudança no fork, executar `pnpm update:tidy` no VTT, revisar a revisão resolvida no `pnpm-lock.yaml` e versionar o lockfile. Validar typecheck, lint, testes e E2E das fichas/mesa quando a integração mudar. Não assumir que todas as fichas exportadas pelo pacote já estejam habilitadas no VTT.
+- `src/renderer/src/components/TidySheetHost.tsx` integra as fichas. O Host valida as `Intent` e controla regras, permissões e persistência; os contratos ficam em `src/shared/`.
+- Fichas de personagem usam `characterId`; fichas de monstros usam a identidade do token selecionado, não o ID do compêndio.
+- Os fluxos de ficha, inventário e NPCs, o catálogo homebrew do mestre e a preparação diária do Druida estão documentados nas [decisões do projeto](docs/decisions/) (0153–0215).
 
 ## Estrutura do Repositório
 

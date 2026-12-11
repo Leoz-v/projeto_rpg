@@ -3,13 +3,24 @@ import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type I
 import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
-import { addAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, updateCharacter, updateItem } from './characters';
+import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
+import { mutateJournal } from './journal';
+import { mutateContainer } from './containers';
+import { mutateNpcInventory } from './npc-inventory';
+import { mutateGroup } from './groups';
+import { mutateVehicle } from './vehicles';
+import { mutateFaction } from './factions';
+import { mutateEncounter } from './encounters';
+import { mutateBastion } from './bastions';
+import { mutateItemDefinition } from './item-definitions';
 import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
 import { changeSpellSlot, convertSpellSlot } from './spell-slots';
 import { changeResource } from './resources';
+import { mutateBankedInspiration } from './banked-inspiration';
 import { castMonsterSpell, castSpell, useSpellEffect } from './casting';
+import { assignSpellClassSource } from './spell-class-sources';
 import { clearFogMemory, configureFog, fillManualFog, paintManualFog, rectManualFog, setTokenVision, setTokenVisionMode, setTokenVisionStatus } from './fog';
 import { removeTokenEffect } from './spell-effects';
 import { endTokenConcentration } from './monster-concentration';
@@ -25,6 +36,7 @@ import { orphanRepeats, repeatSaveNow } from './repeat-saves';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
+import { rollNpcD20 } from './npc-rolls';
 import { rollTrinket } from './trinkets';
 import { advanceTravel, rollTravel, setTravel } from './travel';
 import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
@@ -83,6 +95,16 @@ export class HostSession extends SessionContext {
       activeMapId: restored?.activeMapId ?? null,
       tokens: restored?.tokens ?? {},
       characters: restored?.characters ?? {},
+      groups: restored?.groups ?? {},
+      vehicles: restored?.vehicles ?? {},
+      factions: restored?.factions ?? {},
+      bastions: restored?.bastions ?? {},
+      bastionCatalog: restored?.bastionCatalog ?? {},
+      ...(restored?.itemDefinitionDrafts === undefined ? {} : { itemDefinitionDrafts: restored.itemDefinitionDrafts }),
+      ...(restored?.publishedItemDefinitions === undefined ? {} : { publishedItemDefinitions: restored.publishedItemDefinitions }),
+      sheetPreferences: restored?.sheetPreferences ?? {},
+      ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
+      encounters: restored?.encounters ?? {},
       proposals: {},
       pendingSaves: {},
       pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
@@ -228,6 +250,29 @@ export class HostSession extends SessionContext {
         return createCharacter(this, playerId, role, intent.data);
       case 'character.update':
         return updateCharacter(this, playerId, role, intent.data);
+      case 'spell.class_source':
+        return assignSpellClassSource(this, playerId, role, intent.data);
+      case 'spell.prepare_druid':
+        return prepareDruidSpells(this, playerId, role, intent.data);
+      case 'spell.prepare_wizard':
+        return prepareWizardSpells(this, playerId, role, intent.data);
+      case 'character.biography':
+        return updateBiography(this, playerId, role, intent.data);
+      case 'npc.biography':
+        return updateNpcBiography(this, playerId, role, intent.data);
+      case 'npc.inventory':
+        return mutateNpcInventory(this, playerId, role, intent.data);
+      case 'token.journal': {
+        const token = this.token(intent.data.tokenId);
+        if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+        if (token.characterId !== null || token.monsterId === null) throw violation('Diário disponível apenas para criaturas independentes');
+        if ((token.npcJournal?.revision ?? 0) !== intent.data.expectedRevision) throw violation('Diário alterado; revise a versão atual');
+        return [{ op: 'add', path: toPointer('tokens', token.id, 'npcJournal'), value: { text: intent.data.text, revision: intent.data.expectedRevision + 1 } }];
+      }
+      case 'journal.create':
+      case 'journal.update':
+      case 'journal.remove':
+        return mutateJournal(this, playerId, role, intent);
       case 'character.roll_scores':
         return rollScores(this, playerId, role, intent.data.characterId);
       case 'character.remove':
@@ -265,6 +310,10 @@ export class HostSession extends SessionContext {
         return useInspiration(this, playerId, role, intent.data);
       case 'inspiration.discard':
         return discardInspiration(this, playerId, role, intent.data);
+      case 'banked_inspiration.configure':
+      case 'banked_inspiration.source':
+      case 'banked_inspiration.change':
+        return mutateBankedInspiration(this, playerId, role, intent);
       case 'heroic.set': {
         // Inspiração Heroica: o mestre dá ou tira (nota 0112).
         this.requireGm(role);
@@ -290,6 +339,10 @@ export class HostSession extends SessionContext {
         return setMonsterLair(this, intent.data);
       case 'token.effect_remove':
         return removeTokenEffect(this, playerId, role, intent.data);
+      case 'adjustment.set_enabled':
+        return setAdjustmentEnabled(this, playerId, role, intent.data);
+      case 'adjustment.update':
+        return updateAdjustment(this, playerId, role, intent.data);
       case 'adjustment.remove': {
         const character = this.ownCharacter(playerId, role, intent.data.characterId);
         const index = character.adjustments.findIndex((a) => a.id === intent.data.adjustmentId);
@@ -306,6 +359,8 @@ export class HostSession extends SessionContext {
             : []),
         ];
       }
+      case 'roll.npc_d20':
+        return [this.appendChat(rollNpcD20(this, playerId, role, intent.data))];
       case 'roll.d20': {
         // Salvaguarda contra a Morte de quem está morrendo conta (fora do combate; no combate, o Host rola no início do turno).
         if (intent.data.target.kind === 'death_save') {
@@ -346,6 +401,68 @@ export class HostSession extends SessionContext {
       case 'spell_slot.convert':
       case 'spell_slot.create':
         return convertSpellSlot(this, playerId, role, intent);
+      case 'item_definition.revise':
+      case 'item_definition.fork':
+      case 'item_definition.create':
+      case 'item_definition.patch':
+      case 'item_definition.replace':
+      case 'item_definition.remove':
+      case 'item_definition.publish':
+        return mutateItemDefinition(this, role, intent);
+      case 'bastion.template.create':
+      case 'bastion.template.update':
+      case 'bastion.template.remove':
+      case 'bastion.build.template':
+      case 'bastion.create':
+      case 'bastion.update':
+      case 'bastion.remove':
+      case 'bastion.build':
+      case 'bastion.facility.update':
+      case 'bastion.facility.remove':
+      case 'bastion.order':
+      case 'bastion.turn':
+        return mutateBastion(this, playerId, role, intent);
+      case 'encounter.create':
+      case 'encounter.update':
+      case 'encounter.remove':
+      case 'encounter.start':
+      case 'encounter.loot.add':
+      case 'encounter.loot.remove':
+      case 'encounter.loot.currency':
+      case 'encounter.transfer':
+      case 'encounter.coins':
+        return mutateEncounter(this, playerId, role, intent);
+      case 'character.encumbrance': {
+        this.requireGm(role);
+        const character = this.ownCharacter(playerId, role, intent.data.characterId);
+        return [{ op: 'add', path: toPointer('characters', character.id, 'movementEncumbrance'), value: intent.data.enabled }];
+      }
+      case 'preferences.sheet.save': {
+        const current = this.current.sheetPreferences ?? {};
+        const revision = current[playerId]?.revision ?? 0;
+        if (revision !== intent.data.expectedRevision) throw violation('Preferências alteradas em outro dispositivo');
+        return [{ op: 'add', path: '/sheetPreferences', value: { ...current, [playerId]: { revision: revision + 1, settings: intent.data.settings } } }];
+      }
+      case 'faction.create':
+      case 'faction.update':
+      case 'faction.remove':
+      case 'faction.relation':
+        return mutateFaction(this, role, intent);
+      case 'vehicle.create':
+      case 'vehicle.update':
+      case 'vehicle.remove':
+      case 'vehicle.hp':
+      case 'vehicle.transfer':
+      case 'vehicle.coins':
+        return mutateVehicle(this, role, intent);
+      case 'group.create':
+      case 'group.update':
+      case 'group.remove':
+      case 'group.transfer':
+      case 'group.coins':
+      case 'group.rest':
+      case 'group.roll':
+        return mutateGroup(this, playerId, role, intent);
       case 'rest.start':
         this.requireGm(role);
         return startRest(this, playerId, intent.data);
@@ -464,6 +581,12 @@ export class HostSession extends SessionContext {
         return careForAffliction(this, playerId, role, intent.data);
       case 'trinket.roll':
         return rollTrinket(this, playerId, role, intent.data.characterId);
+      case 'container.open':
+      case 'container.close':
+      case 'container.move':
+      case 'container.transfer':
+      case 'container.coins':
+        return mutateContainer(this, playerId, role, intent);
       case 'inventory.pay':
         return payService(this, playerId, role, intent.data);
       case 'inventory.currency':

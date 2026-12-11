@@ -130,3 +130,42 @@ describe('HostSession: Savage Attacker (note 0086)', () => {
     expect(t.session.state.combat?.usedRiders?.map((u) => u.riderId)).toEqual(['damage_twice']);
   });
 });
+
+describe('HostSession: native ability checks', () => {
+  it('uses the derived check modifier and host RNG, with effects and declared circumstances', () => {
+    const t = table();
+    const target = { kind: 'ability' as const, ability: 'dex' as const };
+    t.queue.push(10);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'public' } });
+    const initial = t.last('d20_roll');
+    expect(initial).toMatchObject({ target, natural: 10, critical: false, fumble: false });
+    if (!initial) throw new Error('rolagem ausente');
+    t.adjust([{ type: 'flat_bonus', target: 'check.dex', value: 3 }, { type: 'advantage', target: 'check.dex' }]);
+    t.queue.push(7, 16);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'gm' } });
+    expect(t.last('d20_roll')).toMatchObject({ target, mode: 'advantage', dice: [7, 16], natural: 16, modifier: initial.modifier + 3, visibility: 'gm' });
+    t.queue.push(20);
+    t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target, visibility: 'public', disadvantage: true } });
+    expect(t.last('d20_roll')).toMatchObject({ mode: 'normal', natural: 20, critical: false, fumble: false });
+    expect(t.valid()).toBe(true);
+  });
+});
+
+describe('HostSession: group rolls', () => {
+  it('validates membership, revision and GM before publishing native rolls', () => {
+    const t = table();
+    t.session.handle(GM.playerId, { kind:'group.create', data:{name:'Grupo',description:'',memberIds:[t.id]} });
+    const group = Object.values(t.session.state.groups ?? {})[0];
+    if (!group) throw new Error('grupo ausente');
+    const data = { groupId:group.id, expectedRevision:group.revision, memberIds:[t.id], target:{kind:'skill' as const,skill:'stealth' as const}, mode:'advantage' as const,visibility:'gm' as const };
+    t.queue.push(4,17);
+    const before = t.session.state.chat.length;
+    expect(t.session.handle(ANA.playerId,{kind:'group.roll',data}).result.status).toBe('rejected');
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data:{...data,expectedRevision:group.revision+1}}).result.status).toBe('rejected');
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data:{...data,memberIds:[t.id,randomUUID()]}}).result.status).toBe('rejected');
+    expect(t.session.state.chat.length).toBe(before);
+    expect(t.session.handle(GM.playerId,{kind:'group.roll',data}).result.status).toBe('applied');
+    expect(t.last('d20_roll')).toMatchObject({characterId:t.id,target:data.target,visibility:'gm',mode:'advantage',natural:17});
+    expect(t.valid()).toBe(true);
+  });
+});

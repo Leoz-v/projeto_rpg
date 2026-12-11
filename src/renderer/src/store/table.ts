@@ -42,6 +42,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Papel consultado pela ponte Tidy no momento da ação; sem mesa, não é mestre. */
+export function getTableViewerRole(): TableView['info']['role'] {
+  return snapshot.status === 'table' ? snapshot.view.info.role : 'player';
+}
+
 export function useTable(): TableSnapshot {
   return useSyncExternalStore(subscribe, () => snapshot);
 }

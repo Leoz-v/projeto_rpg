@@ -16,13 +16,9 @@ export default defineConfig({
     },
   },
   renderer: {
-    server: {
-      fs: {
-        allow: [
-          resolve(import.meta.dirname),
-          resolve(import.meta.dirname, '../tidy-5e-sheets'),
-        ],
-      },
+    build: {
+      // Preserve local Tidy assets and fonts as files under the renderer CSP.
+      assetsInlineLimit: path => /\.(?:woff2?|ttf|otf)$/i.test(path) || path.replaceAll('\\', '/').includes('/src/renderer/src/tidy/assets/') ? false : undefined,
     },
     resolve: {
       alias: { '@renderer': resolve(import.meta.dirname, 'src/renderer/src') },

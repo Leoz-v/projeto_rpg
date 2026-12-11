@@ -24,6 +24,8 @@ export interface SourcedEffect {
   refKey: string;
   /** Traço ou opção de onde o efeito veio (ex.: "Dwarven Toughness", "High Elf"). */
   detail?: string | undefined;
+  /** Identidade da característica que contém diretamente o efeito. */
+  originFeatureId?: string | undefined;
   /** Classe da escala da fonte (classe/subclasse), para `perLevel` contar o nível da classe. */
   classId?: string | undefined;
 }
@@ -147,7 +149,7 @@ export function resolveBuild(character: Character, compendium: Compendium): Reso
           break;
         case 'feature':
           features.push({ feature: grant.feature, source });
-          for (const effect of grant.feature.effects) effects.push({ effect, source, refKey, detail: grant.feature.name, classId: classOf(scale) });
+          for (const effect of grant.feature.effects) effects.push({ effect, source, refKey, detail: grant.feature.name, originFeatureId: grant.feature.id, classId: classOf(scale) });
           break;
         case 'feat':
           acquireFeat(grant.featId, source);

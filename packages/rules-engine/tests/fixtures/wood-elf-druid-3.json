@@ -102,7 +102,7 @@
           "attack": 5,
           "preparedSpells": 6,
           "cantrips": ["guidance", "shillelagh", "produce_flame"],
-          "spellCount": 0
+          "spellCount": 38
         }
       ],
       "slots": [4, 2, 0, 0, 0, 0, 0, 0, 0],
