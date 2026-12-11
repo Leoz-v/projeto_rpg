@@ -1,0 +1,81 @@
+:root {
+  --bg: #131418;
+  --panel: #1d1e23;
+  --raised: #2b2c33;
+  --border: #45434a;
+  --field-border: #69676e;
+  --text: #f5f0e6;
+  --ink: var(--text);
+  --muted: #c0bbb5;
+  --accent: #edbe7e;
+  --accent-soft: #583329;
+  --ok: #77d5ae;
+  --error: #ff9386;
+  --crit: #ffd38d;
+  --display: 'Girassol', Georgia, serif;
+  --body: 'Signika Negative', system-ui, sans-serif;
+  --radius: 5px;
+  --brass: #9b784d;
+  --gilt: linear-gradient(165deg, #ffdfa0, #d9a35f);
+  --banner: linear-gradient(105deg, #823b2a, #51241f);
+  --press: 120ms ease-out;
+  --reveal: 180ms ease-out;
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button {
+  transition: background-color var(--press), color var(--press), border-color var(--press), filter var(--press);
+}
+
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button:enabled:hover {
+  filter: brightness(1.15);
+}
+
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button:enabled:active {
+  filter: brightness(0.88);
+}
+
+:is(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) :focus-visible {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--field-border) transparent;
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) :is(input, textarea, select) {
+  border-color: var(--field-border);
+  min-width: 0;
+  color: var(--text);
+  accent-color: var(--accent);
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:is(.tool-drawer, .feed) :is(input[type='checkbox'], input[type='radio']) {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) button.secondary {
+  background: var(--raised);
+  border-color: var(--field-border);
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) button.link {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+:is(.tool-drawer, .feed, .lobby-panel) button.danger {
+  color: var(--error);
+}

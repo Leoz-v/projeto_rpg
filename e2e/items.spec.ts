@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { chat, expect, type Person, test } from './support/app';
+import { chat, expect, openTool, type Person, test } from './support/app';
 import { createMap, placeMonster, stateOf } from './support/map';
 
 /** Prepara a mesa pela API do preload; o que o teste confere passa pela tela. */
@@ -207,6 +207,7 @@ test('a wand: the player casts with charges, the GM resolves the damage and the 
   await expect(chat(gm)).toContainText('Fireball');
   await expect(chat(gm)).toContainText('Conjurada em círculo maior (5º)');
 
+  await openTool(gm, 'Jornada');
   await gm.page.getByRole('region', { name: 'Amanhecer' }).getByRole('button', { name: 'Amanhecer' }).click();
   await expect(chat(player)).toContainText('Amanheceu.');
   await expect(charges).toBeVisible();
@@ -255,7 +256,8 @@ test('Bardic Inspiration: the Bard gives the die, the player adds it after seein
   const mapId = (await stateOf(gm)).activeMapId ?? '';
   await send(gm, { kind: 'token.create', data: { mapId, name: 'Thorin', position: { x: 100, y: 0 }, size: 'medium', characterId: fighter } });
 
-  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Lia' }).click();
+  await openTool(gm, 'Fichas');
+  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Lia', exact: true }).click();
   const features = gm.page.getByRole('region', { name: 'Características', exact: true });
   await features.getByRole('button', { name: 'Usar Bardic Inspiration', exact: true }).click();
   await features.getByRole('form', { name: 'Usar Bardic Inspiration' }).getByRole('button', { name: 'Confirmar' }).click();
@@ -442,8 +444,9 @@ test('Cutting Words: the Bard cuts the damage of an enemy roll from the chat, be
 });
 
 test('GM creates, edits and publishes a homebrew item through the Tidy sheet', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Homebrew');
   const catalog = gm.page.getByRole('region', { name: 'Itens homebrew' });
-  await catalog.getByRole('button', { name: 'Itens homebrew' }).click();
+  await expect(catalog.getByRole('button', { name: 'Itens homebrew' })).toHaveAttribute('aria-expanded', 'true');
   await catalog.getByLabel('Nome do novo item').fill('Corda de teste');
   await catalog.getByRole('button', { name: 'Criar rascunho' }).click();
   await expect(catalog.getByText('Corda de teste', { exact: true })).toBeVisible();

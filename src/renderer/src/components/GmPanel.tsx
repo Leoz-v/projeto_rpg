@@ -21,6 +21,7 @@ import { FogPanel } from './FogPanel';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 import { MapCard } from './MapCard';
 import { MapGridModal } from './MapGridModal';
+import type { TableTool } from './TableScreen';
 import type { MapViewerMode } from './MapView';
 import { clearActiveMapDrag, type MapDragPayload, startMapDrag } from './map-drag';
 import { countTokensByMap } from './map-preview';
@@ -122,7 +123,10 @@ function Maps({
   onOpen3dEditor: (map: GameMap | null) => void;
 }) {
   const { maps, activeMapId, tokens } = view.state;
-  const mapList = Object.values(maps);
+  const [search, setSearch] = useState('');
+  const mapList = Object.values(maps).sort((a, b) => Number(b.id === activeMapId) - Number(a.id === activeMapId)
+    || a.name.localeCompare(b.name, 'pt-BR'));
+  const visibleMaps = mapList.filter((map) => map.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
   const tokenCounts = countTokensByMap(tokens);
   const [name, setName] = useState('');
   const [width, setWidth] = useState('30');
@@ -206,6 +210,7 @@ function Maps({
     onError(refused);
     if (refused) return;
     setName('');
+    setSearch('');
     setBackground(null);
     setPreviewOpen(false);
     setOpen(false);
@@ -219,30 +224,12 @@ function Maps({
   return (
     <SidebarSection
       id="maps"
-      title="Mapas"
+      title="Cenas da campanha"
       ariaLabel="Mapas"
-      className="panel"
+      className="panel scenes"
       badge={mapList.length > 0 ? <span className="tag">{mapList.length}</span> : undefined}
       defaultOpen
     >
-      {mapList.length > 0 ? (
-        <ul className="map-cards">
-          {mapList.map((m) => (
-            <MapCard
-              key={m.id}
-              map={m}
-              tokenCount={tokenCounts[m.id] ?? 0}
-              isActive={m.id === activeMapId}
-              activeViewerMode={activeViewerMode}
-              onActivate={activateMap}
-              onSwitchViewerMode={onSelectViewerMode}
-              onOpen3dEditor={onOpen3dEditor}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="hint map-cards-empty">Nenhum mapa criado ainda.</p>
-      )}
       {open ? (
         <form className="stack" onSubmit={(e) => void create(e)}>
           <label>
@@ -256,7 +243,7 @@ function Maps({
               maxLength={100}
             />
           </label>
-          <span className="hint">Imagem de fundo (opcional) — define o grid por pixels sem distorcer:</span>
+          <span className="hint">Imagem de fundo (opcional)</span>
           <ImagePicker value={background?.asset ?? null} onChange={handleBackgroundChange} onError={onError} />
           {background && backgroundDims ? (
             <div className="grid-config-card">
@@ -332,7 +319,7 @@ function Maps({
                 setOpen(true);
               }}
             >
-              Novo mapa 2D
+              <i className="fa-solid fa-map" aria-hidden /> Novo mapa 2D
             </button>
             <button
               type="button"
@@ -341,7 +328,7 @@ function Maps({
                 onOpen3dEditor(null);
               }}
             >
-              Novo mapa 3D
+              <i className="fa-solid fa-cubes" aria-hidden /> Novo mapa 3D
             </button>
           </div>
           <button
@@ -363,6 +350,26 @@ function Maps({
               void handleImport3dFile(e);
             }}
           />
+        </div>
+      )}
+      {!open && mapList.length > 0 && (
+        <div className="scene-directory">
+          <input type="search" placeholder="Buscar mapa" aria-label="Buscar mapa" value={search} onChange={(e) => { setSearch(e.target.value); }} />
+          {visibleMaps.length === 0 && <p className="hint">Nenhum mapa encontrado.</p>}
+          <ul className="map-cards">
+            {visibleMaps.map((m) => (
+              <MapCard
+                key={m.id}
+                map={m}
+                tokenCount={tokenCounts[m.id] ?? 0}
+                isActive={m.id === activeMapId}
+                activeViewerMode={activeViewerMode}
+                onActivate={activateMap}
+                onSwitchViewerMode={onSelectViewerMode}
+                onOpen3dEditor={onOpen3dEditor}
+              />
+            ))}
+          </ul>
         </div>
       )}
       {previewOpen && background && (
@@ -490,7 +497,7 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
   return (
     <SidebarSection
       id="tokens"
-      title="Tokens"
+      title="Monstros e tokens avulsos"
       ariaLabel="Tokens"
       className="panel"
       badge={namesOnMap.length > 0 ? <span className="tag">{namesOnMap.length}</span> : undefined}
@@ -852,6 +859,7 @@ function TokenVisionControl({ token, defaultFeet, onError }: { token: Token; def
 }
 
 export function GmPanel({
+  tool,
   view,
   stage,
   selectedId,
@@ -861,6 +869,7 @@ export function GmPanel({
   onSelectViewerMode,
   onOpen3dEditor,
 }: {
+  tool: TableTool | null;
   view: TableView;
   stage: MapStageHandle | null;
   selectedId: string | null;
@@ -878,38 +887,47 @@ export function GmPanel({
           {error}
         </p>
       )}
-      <Maps
-        view={view}
-        activeViewerMode={activeViewerMode}
-        onSelectViewerMode={onSelectViewerMode}
-        onError={setError}
-        onOpen3dEditor={onOpen3dEditor}
-      />
-      <FogPanel view={view} fogTool={fogTool} onFogTool={onFogTool} onError={setError} />
-      <RestPanel state={view.state} />
-      <DawnPanel />
-      <CharacterTokens view={view} stage={stage} onError={setError} />
-      <Tokens view={view} stage={stage} selectedId={selectedId} onError={setError} />
-      {view.state.activeMapId !== null && (
-        <SidebarSection id="save-effect" title="Efeito com salvaguarda" ariaLabel="Efeito com salvaguarda" className="panel" defaultOpen={false}>
-          <SaveEffectForm targets={Object.values(view.state.tokens).filter((t) => t.mapId === view.state.activeMapId)} />
+      <div className="tool-panel" hidden={tool !== 'maps'}>
+        <Maps
+          view={view}
+          activeViewerMode={activeViewerMode}
+          onSelectViewerMode={onSelectViewerMode}
+          onError={setError}
+          onOpen3dEditor={onOpen3dEditor}
+        />
+        <FogPanel view={view} fogTool={fogTool} onFogTool={onFogTool} onError={setError} />
+      </div>
+      <div className="tool-panel" hidden={tool !== 'tokens'}>
+        {view.state.activeMapId === null && <p className="hint">Abra um mapa em Mapas para colocar personagens ou monstros.</p>}
+        <CharacterTokens view={view} stage={stage} onError={setError} />
+        <Tokens view={view} stage={stage} selectedId={selectedId} onError={setError} />
+      </div>
+      <div className="tool-panel" hidden={tool !== 'encounters'}>
+        {view.state.activeMapId !== null && (
+          <SidebarSection id="save-effect" title="Efeito com salvaguarda" ariaLabel="Efeito com salvaguarda" className="panel" defaultOpen={false}>
+            <SaveEffectForm targets={Object.values(view.state.tokens).filter((t) => t.mapId === view.state.activeMapId)} />
+          </SidebarSection>
+        )}
+        <SidebarSection id="encounter" title="Encontro" ariaLabel="Cálculo de encontro" className="panel" defaultOpen={false}>
+          <EncounterPanel state={view.state} />
         </SidebarSection>
-      )}
-      <SidebarSection id="encounter" title="Encontro" ariaLabel="Cálculo de encontro" className="panel" defaultOpen={false}>
-        <EncounterPanel state={view.state} />
-      </SidebarSection>
-      <SidebarSection id="traps" title="Armadilhas" ariaLabel="Armadilhas" className="panel" defaultOpen={false}>
-        <TrapPanel state={view.state} onError={setError} />
-      </SidebarSection>
-      <SidebarSection id="hazards" title="Perigos" ariaLabel="Perigos, ambiente e medo" className="panel" defaultOpen={false}>
-        <HazardPanel state={view.state} onError={setError} />
-      </SidebarSection>
-      <SidebarSection id="afflictions" title="Maldições e contágios" ariaLabel="Maldições e contágios" className="panel" defaultOpen={false}>
-        <AfflictionPanel state={view.state} onError={setError} />
-      </SidebarSection>
-      <SidebarSection id="travel" title="Viagem" ariaLabel="Viagem" className="panel" defaultOpen={false}>
-        <TravelPanel state={view.state} onError={setError} />
-      </SidebarSection>
+      </div>
+      <div className="tool-panel" hidden={tool !== 'journey'}>
+        <RestPanel state={view.state} />
+        <DawnPanel />
+        <SidebarSection id="traps" title="Armadilhas" ariaLabel="Armadilhas" className="panel" defaultOpen={false}>
+          <TrapPanel state={view.state} onError={setError} />
+        </SidebarSection>
+        <SidebarSection id="hazards" title="Perigos" ariaLabel="Perigos, ambiente e medo" className="panel" defaultOpen={false}>
+          <HazardPanel state={view.state} onError={setError} />
+        </SidebarSection>
+        <SidebarSection id="afflictions" title="Maldições e contágios" ariaLabel="Maldições e contágios" className="panel" defaultOpen={false}>
+          <AfflictionPanel state={view.state} onError={setError} />
+        </SidebarSection>
+        <SidebarSection id="travel" title="Viagem" ariaLabel="Viagem" className="panel" defaultOpen={false}>
+          <TravelPanel state={view.state} onError={setError} />
+        </SidebarSection>
+      </div>
     </>
   );
 }

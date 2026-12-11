@@ -49,7 +49,7 @@ export function RegisteredVehicles({ view, onOpen }: { view: TableView; onOpen: 
     }, (failure: unknown) => { if (active) setCatalogError(String(failure)); });
     return () => { active = false; };
   }, [gm]);
-  return <SidebarSection id="registered-vehicles" title="Veículos" badge={<span className="tag">{vehicles.length}</span>}>
+  return <SidebarSection defaultOpen={false} id="registered-vehicles" title="Veículos" badge={<span className="tag">{vehicles.length}</span>}>
     <ul>{vehicles.map((v) => <li key={v.id}><button type="button" className="link" onClick={() => { onOpen(v.id); }}>{v.name} · {v.hp}/{v.hpMax} PV</button></li>)}</ul>
     {gm && vehicles.length < MAX_REGISTERED_VEHICLES && <form className="stack" onSubmit={(e) => {
       e.preventDefault();

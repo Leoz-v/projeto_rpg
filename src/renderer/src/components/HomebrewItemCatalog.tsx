@@ -63,7 +63,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   }
 
   return <>
-    <SidebarSection id="homebrew-items" title="Itens homebrew" className="panel" defaultOpen={false}>
+    <SidebarSection id="homebrew-items" title="Itens homebrew" className="panel" defaultOpen>
       <p className="hint">Rascunhos privados do mestre. Itens publicados entram no compêndio da campanha. Revise nome e descrição sem mudar as regras; crie uma cópia para alterações mecânicas.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <form className="stack" onSubmit={(event) => {

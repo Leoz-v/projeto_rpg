@@ -40,7 +40,7 @@ export function PartyGroups({ view, onOpen }: { view: TableView; onOpen: (id: st
   const groups = Object.values(view.state.groups ?? {});
   const [name, setName] = useState('');
   const { busy, error, run } = useGroupAction();
-  return <SidebarSection id="party-groups" title="Grupos" badge={<span className="tag">{groups.length}</span>}>
+  return <SidebarSection id="party-groups" title="Grupos" defaultOpen={groups.length > 0} autoExpandWhen={groups.length > 0} badge={<span className="tag">{groups.length}</span>}>
     {groups.length === 0 && <p className="hint">Nenhum grupo cadastrado.</p>}
     <ul>{groups.map((group) => <li key={group.id}><button type="button" className="link" onClick={() => { onOpen(group.id); }}>{group.name} ({group.memberIds.length})</button></li>)}</ul>
     {view.info.role === 'gm' && groups.length < MAX_PARTY_GROUPS && <form className="row" onSubmit={(e) => {

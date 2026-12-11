@@ -72,6 +72,10 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
     - **Windows:** aviso do SmartScreen na instalação inicial é esperado.
     - **Mac:** a atualização automática exige app assinado; sem assinatura, usuários de Mac atualizam manualmente baixando a release.
 
+## Interface da mesa
+
+A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis. Consulte a [decisão 0216](docs/decisions/0216-interface-da-mesa.md) e o [guia de navegação e estilos](design/DESIGN.md).
+
 ## Integração das fichas (Tidy 5e Sheets)
 
 O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).

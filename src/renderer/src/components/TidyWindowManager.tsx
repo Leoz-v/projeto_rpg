@@ -128,6 +128,7 @@ export function useTidyWindowManager() {
 
   return {
     windows,
+    openWindow,
     openFaction,
     openVehicle,
     openCharacter,
@@ -140,6 +141,51 @@ export function useTidyWindowManager() {
     moveWindow,
     toggleMinimize,
   };
+}
+
+function windowLabel(view: TableView, spec: TidyWindowSpec): string | undefined {
+  const state = view.state;
+  switch (spec.kind) {
+    case 'character': return state.characters[spec.characterId]?.name;
+    case 'npc': {
+      const token = state.tokens[spec.tokenId];
+      return token && canInspectToken(view, token) ? token.name : undefined;
+    }
+    case 'encounter': return view.info.role === 'gm' && spec.mapId === state.activeMapId ? 'Encontro' : undefined;
+    case 'group': return state.groups?.[spec.groupId]?.name;
+    case 'vehicle': return state.vehicles?.[spec.vehicleId]?.name;
+    case 'faction': return state.factions?.[spec.factionId]?.name;
+    case 'world-settings': return 'Temas e regras da ficha';
+  }
+}
+
+export function OpenWindows({ view, manager }: { view: TableView; manager: ReturnType<typeof useTidyWindowManager> }) {
+  const menu = useRef<HTMLDivElement>(null);
+  const visible = manager.windows.flatMap((win) => {
+    const label = windowLabel(view, win.spec);
+    return label ? [{ ...win, label }] : [];
+  });
+  if (!visible.length) return null;
+  return (
+    <>
+      <button type="button" popoverTarget="open-windows" aria-label="Janelas abertas" title="Janelas abertas">
+        <i className="fa-solid fa-window-restore" aria-hidden /> {visible.length}
+      </button>
+      <div popover="auto" ref={menu} id="open-windows">
+        <strong>Janelas abertas</strong>
+        {visible.map(({ spec, label, minimized }) => (
+          <button type="button" key={spec.id} onClick={() => {
+            manager.openWindow(spec);
+            menu.current?.hidePopover();
+          }}>
+            <i className={minimized ? 'fa-solid fa-window-restore' : 'fa-solid fa-window-maximize'} aria-hidden />
+            {label}
+            {minimized && <small>Minimizada</small>}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function FloatingFrame({
@@ -197,7 +243,7 @@ function FloatingFrame({
         flexDirection: 'column',
         resize: win.minimized ? 'none' : 'both',
         overflow: 'hidden',
-        borderRadius: '7px',
+        borderRadius: 'var(--radius)',
         boxShadow: '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
       }}
       onPointerDown={onFocus}
@@ -208,23 +254,10 @@ function FloatingFrame({
         onPointerMove={onPointerMoveBar}
         onPointerUp={onPointerUpBar}
         onDoubleClick={onToggleMinimize}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem',
-          padding: '0.2rem 0.55rem',
-          background: '#111318',
-          borderBottom: '1px solid rgba(159, 146, 117, 0.3)',
-          color: '#d8ccb0',
-          fontSize: '0.72rem',
-          cursor: 'grab',
-          userSelect: 'none',
-          flexShrink: 0,
-        }}
+        className="sheet-handle"
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          ⋮⋮ {label}
+          <i className="fa-solid fa-grip-vertical" aria-hidden /> {label}
         </span>
         <div style={{ display: 'flex', gap: '0.25rem' }}>
           <button
@@ -232,30 +265,16 @@ function FloatingFrame({
             title={win.minimized ? 'Restaurar janela' : 'Minimizar janela'}
             aria-label={win.minimized ? 'Restaurar janela' : 'Minimizar janela'}
             onClick={onToggleMinimize}
-            style={{
-              background: 'transparent',
-              color: 'inherit',
-              padding: '0.1rem 0.35rem',
-              borderRadius: '3px',
-              fontSize: '0.72rem',
-            }}
           >
-            {win.minimized ? '▢' : '—'}
+            <i className={win.minimized ? 'fa-solid fa-window-restore' : 'fa-solid fa-minus'} aria-hidden />
           </button>
           <button
             type="button"
             title="Fechar janela"
             aria-label="Fechar janela"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              color: 'inherit',
-              padding: '0.1rem 0.35rem',
-              borderRadius: '3px',
-              fontSize: '0.72rem',
-            }}
           >
-            ×
+            <i className="fa-solid fa-xmark" aria-hidden />
           </button>
         </div>
       </div>

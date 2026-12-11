@@ -494,7 +494,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       {map && (
         <>
           <div className="map3d-hud" role="toolbar" aria-label="Ferramentas do mapa">
-            <span className="map3d-badge">2D · {map.name}</span>
             <div className="map3d-hud-group" role="group" aria-label="Visualizador">
               <button type="button" className="active" aria-pressed="true">
                 2D
@@ -529,7 +528,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 });
               }}
             >
-              {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+              <i className="fa-solid fa-crosshairs" aria-hidden /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
             </button>
             {targetedIds.length > 0 && (
               <button
@@ -559,7 +558,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 });
               }}
             >
-              Régua
+              <i className="fa-solid fa-ruler" aria-hidden /> Régua
             </button>
             <button
               type="button"
@@ -578,7 +577,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 setLightingHudOpen(!lightingHudOpen);
               }}
             >
-              Luz
+              <i className="fa-solid fa-lightbulb" aria-hidden /> Luz
             </button>
             {isGm && (
               <>
@@ -600,7 +599,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                     }
                   }}
                 >
-                  Paredes
+                  <i className="fa-solid fa-door-open" aria-hidden /> Paredes
                 </button>
                 <button
                   type="button"
@@ -620,7 +619,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                     }
                   }}
                 >
-                  Névoa
+                  <i className="fa-solid fa-cloud" aria-hidden /> Névoa
                 </button>
               </>
             )}
@@ -705,7 +704,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
           <ActiveEffectsHud view={view} selectedIds={selectedIds} />
         </>
       )}
-      {!map && <p className="map-empty hint">{isGm ? 'Crie um mapa no painel ao lado para começar.' : 'O mestre ainda não mostrou um mapa.'}</p>}
       {rendering3d && <p className="map-empty hint">Renderizando vista 2D do mapa 3D…</p>}
       {visibleError && (
         <p className="map-error error" role="alert">

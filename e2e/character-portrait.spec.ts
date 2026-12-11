@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent, IntentData } from '../src/shared/protocol';
-import { expect, freePort, hostCampaign, test } from './support/app';
+import { expect, freePort, hostCampaign, openTool, test } from './support/app';
 import { createMap, stateOf } from './support/map';
 
 test('portrait defaults to unmasked actor artwork, preserves overrides and shows Token artwork', async ({ open }) => {
@@ -50,6 +50,7 @@ test('portrait defaults to unmasked actor artwork, preserves overrides and shows
     expect(tokenArt).not.toBe(actorArt);
     await send({ kind: 'character.update', data: { characterId: pc.id, portrait: actorArt } });
     await createMap(gm, 'Retratos');
+    await openTool(gm, 'Fichas');
     const mapId = (await stateOf(gm)).activeMapId;
     if (!mapId) throw new Error('Mapa não encontrado');
     await send({ kind: 'token.create', data: { mapId, name: 'Thorin', characterId: pc.id, image: tokenArt, size: 'medium', position: { x: 1, y: 1 } } });

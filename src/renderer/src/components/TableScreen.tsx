@@ -12,8 +12,9 @@ import {
   saveTargetingSettings,
   type TargetingSettings,
 } from '../canvas/targeting';
-import { TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
+import { OpenWindows, TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
 import { canInspectToken } from './tidy-actor-access';
+import { TableFrame } from './TableFrame';
 import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
 import { RegisteredVehicles } from './TidyVehicleSheetHost';
@@ -26,7 +27,18 @@ import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { SidebarSection } from './SidebarSection';
 
-/** A mesa: cabeçalho, barra lateral (jogadores e, para o mestre, mapas e tokens), mapa e chat. */
+const tools = {
+  sheets: ['Fichas', 'address-book'],
+  maps: ['Mapas', 'map'],
+  tokens: ['Tokens', 'chess-pawn'],
+  encounters: ['Encontros', 'shield-halved'],
+  journey: ['Jornada', 'compass'],
+  catalog: ['Homebrew', 'book-open'],
+  session: ['Sessão', 'users'],
+} as const;
+
+export type TableTool = keyof typeof tools;
+const gmTools: TableTool[] = ['maps', 'tokens', 'encounters', 'journey', 'catalog'];
 
 function Players({ view }: { view: TableView }) {
   const players = Object.entries(view.state.players).sort(([, a], [, b]) => (a.role === b.role ? a.displayName.localeCompare(b.displayName, 'pt-BR') : a.role === 'gm' ? -1 : 1));
@@ -57,6 +69,15 @@ function Players({ view }: { view: TableView }) {
 
 function HostAddresses({ view }: { view: TableView }) {
   const { addresses = [], port } = view.info;
+  const [feedback, setFeedback] = useState('');
+  const copy = async (address: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setFeedback(`Endereço copiado: ${address}`);
+    } catch {
+      setFeedback('Selecione o endereço acima e copie pelo teclado.');
+    }
+  };
   if (view.info.mode !== 'host' || port === undefined) return null;
   return (
     <SidebarSection
@@ -65,7 +86,7 @@ function HostAddresses({ view }: { view: TableView }) {
       ariaLabel="Endereços da mesa"
       className="addresses"
       badge={<span className="tag">:{port}</span>}
-      defaultOpen={false}
+      defaultOpen
     >
       {addresses.length === 0 ? (
         <p className="hint">Nenhuma rede encontrada. Confira se o Tailscale ou o ZeroTier está ligado.</p>
@@ -73,13 +94,16 @@ function HostAddresses({ view }: { view: TableView }) {
         <ul>
           {addresses.map((a) => (
             <li key={a}>
-              <code>
-                {a}:{port}
-              </code>
+              <code>{a}:{port}</code>
+              <button type="button" className="secondary" title="Copiar endereço" aria-label={`Copiar ${a}:${port}`}
+                onClick={() => void copy(`${a}:${port}`)}>
+                <i className="fa-solid fa-copy" aria-hidden />
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {feedback && <p role="status">{feedback}</p>}
       <p className="hint">Na rede virtual, use o endereço dela (Tailscale começa com 100.).</p>
     </SidebarSection>
   );
@@ -100,6 +124,29 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 }
 
 export function TableScreen({ view }: { view: TableView }) {
+  const [tool, selectTool] = useState<TableTool | null>('sheets');
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
+  const [showChat, setShowChat] = useState(() => !compact);
+  const chatOpen = showChat && (!compact || !tool);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1080px)');
+    const resize = (): void => { setCompact(query.matches); };
+    query.addEventListener('change', resize);
+    return () => { query.removeEventListener('change', resize); };
+  }, []);
+  function setTool(next: TableTool | null) {
+    if (compact && next) setShowChat(false);
+    selectTool(next);
+  }
+  function setChatOpen(next: boolean) {
+    if (compact && next) selectTool(null);
+    setShowChat(next);
+  }
+  const gm = view.info.role === 'gm';
+  const rail: TableTool[] = ['sheets', ...(gm ? gmTools : []), 'session'];
+  const online = Object.values(view.state.players).filter((player) => player.connected).length;
+  const pending = [view.state.pendingAttacks, view.state.pendingInspirations, view.state.pendingZeroHp]
+    .reduce((sum, entries) => sum + Object.keys(entries).length, 0);
   const [leaving, setLeaving] = useState(false);
   const [stage, setStage] = useState<MapStageHandle | null>(null);
   const [selected, setSelectedIds] = useState<string[]>([]);
@@ -202,49 +249,103 @@ export function TableScreen({ view }: { view: TableView }) {
     await leaveTable();
   };
 
-  return (
-    <div className="table">
-      <header className="table-header">
-        <h1>{view.state.campaign.name}</h1>
-        <span className="tag">{view.info.role === 'gm' ? 'Mestre' : 'Jogador'}</span>
-        <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
-          Temas Tidy 5e
+  const navigation = (
+    <nav className={gm ? 'rail' : 'player-tools'} aria-label="Ferramentas da mesa">
+      {rail.map((key) => (
+        <button key={key} type="button" aria-label={tools[key][0]} aria-pressed={tool === key} aria-controls="table-panel"
+          aria-describedby={!gm && key === 'session' ? 'player-count' : undefined}
+          onClick={() => { setTool(tool === key ? null : key); }}>
+          <i className={`fa-solid fa-${tools[key][1]}`} aria-hidden />
+          {tools[key][0]}
+          {!gm && key === 'session' && <span id="player-count" className="online-count">{online} online</span>}
         </button>
-        {view.info.role === 'gm' && activeMap && (
-          <button type="button" className="secondary" onClick={() => { sheetWindows.openEncounter(activeMap.id); }}>
-            Ficha de encontro
-          </button>
-        )}
-        <AboutButton className="secondary about-button" />
-        <button type="button" onClick={() => void leave()} disabled={leaving}>
-          {isHost ? 'Encerrar mesa' : 'Sair da mesa'}
+      ))}
+    </nav>
+  );
+
+  return (
+    <TableFrame withRail={gm} drawer={tool !== null} feed={chatOpen}>
+      <header className="table-header">
+        <i className="fa-solid fa-dice-d20 emblem" aria-hidden />
+        <h1 title={view.state.campaign.name}>{view.state.campaign.name}</h1>
+        <span className="role">{gm ? 'Mestre' : 'Jogador'}</span>
+        {activeMap && <span className="scene-name" title={activeMap.name}><i className="fa-solid fa-map" aria-hidden /> {activeMap.name}</span>}
+        {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
+        {gm ? <button type="button" className="participants" aria-label={`Sessão, ${online} online`} aria-pressed={tool === 'session'} onClick={() => { setTool(tool === 'session' ? null : 'session'); }}>
+          <i className="fa-solid fa-users" aria-hidden /> {online} <span>online</span>
+        </button> : navigation}
+        <OpenWindows view={view} manager={sheetWindows} />
+        <button type="button" aria-expanded={chatOpen} aria-controls="table-feed" onClick={() => { setChatOpen(!chatOpen); }}>
+          <i className="fa-solid fa-comments" aria-hidden /> Chat{view.state.combat && !chatOpen && ' · Combate'}
+          {pending > 0 && <span className="tag">{pending} pendente(s)</span>}
+        </button>
+        <button type="button" className="leave" onClick={() => void leave()} disabled={leaving}
+          aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
+          <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden />
         </button>
       </header>
-      <aside className="sidebar">
-        <CombatTracker view={view} onSelect={selectSingle} />
-        <Players view={view} />
-        <Characters view={view} onOpen={sheetWindows.openCharacter} />
-        <PartyGroups key={`groups:${campaignId}`} view={view} onOpen={sheetWindows.openGroup} />
-        <RegisteredVehicles key={`vehicles:${campaignId}`} view={view} onOpen={sheetWindows.openVehicle} />
-        <RegisteredFactions key={`factions:${campaignId}`} view={view} onOpen={sheetWindows.openFaction} />
-        {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
-        {view.info.role === 'gm' && (
-          <GmPanel
-            view={view}
-            stage={stage}
-            selectedId={selectedId}
-            fogTool={fogTool}
-            onFogTool={setFogTool}
-            activeViewerMode={activeViewerMode}
-            onSelectViewerMode={setMapViewerMode}
-            onOpen3dEditor={open3dEditor}
-          />
+      {gm && navigation}
+      <aside className="tool-drawer" id="table-panel" aria-label={tool ? tools[tool][0] : undefined} hidden={!tool}>
+        <div className="panel-title">
+          {tool && <><i className={`fa-solid fa-${tools[tool][1]}`} aria-hidden /> {tools[tool][0]}</>}
+          <button type="button" aria-label="Recolher painel" onClick={() => { setTool(null); }}>
+            <i className="fa-solid fa-angles-left" aria-hidden />
+          </button>
+        </div>
+        <div className="tool-panel" hidden={tool !== 'session'}>
+          <Players view={view} />
+          <HostAddresses view={view} />
+          <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
+            <i className="fa-solid fa-gear" aria-hidden /> Temas e regras da ficha
+          </button>
+          <AboutButton className="secondary" />
+        </div>
+        <div className="tool-panel" hidden={tool !== 'sheets'}>
+          <Characters view={view} stage={stage} onOpen={sheetWindows.openCharacter} />
+          <PartyGroups key={`groups:${campaignId}`} view={view} onOpen={sheetWindows.openGroup} />
+          <RegisteredVehicles key={`vehicles:${campaignId}`} view={view} onOpen={sheetWindows.openVehicle} />
+          <RegisteredFactions key={`factions:${campaignId}`} view={view} onOpen={sheetWindows.openFaction} />
+        </div>
+        {gm && (
+          <>
+            <div className="tool-panel" hidden={tool !== 'encounters'}>
+              {!view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
+              {view.state.combat && !chatOpen && (
+                <button type="button" className="secondary" onClick={() => { setChatOpen(true); }}>Ver combate no chat</button>
+              )}
+              {activeMap && <button type="button" onClick={() => { sheetWindows.openEncounter(activeMap.id); }}>Ficha de encontro</button>}
+            </div>
+            <GmPanel
+              tool={tool}
+              view={view}
+              stage={stage}
+              selectedId={selectedId}
+              fogTool={fogTool}
+              onFogTool={setFogTool}
+              activeViewerMode={activeViewerMode}
+              onSelectViewerMode={setMapViewerMode}
+              onOpen3dEditor={open3dEditor}
+            />
+            <div className="tool-panel" hidden={tool !== 'catalog'}>
+              <HomebrewItemCatalog key={`homebrew:${campaignId}`} view={view} />
+            </div>
+          </>
         )}
-        {view.info.role === 'gm' && <HomebrewItemCatalog key={`homebrew:${campaignId}`} view={view} />}
-        <HostAddresses view={view} />
       </aside>
       {is3dEditorOpen ? (
         <div className="map" aria-hidden="true" />
+      ) : !activeMap ? (
+        <main className="waiting">
+          <div>
+            <div className="ornament" aria-hidden>✦</div>
+            <h2>{gm ? 'Prepare a mesa' : 'Aguardando o mapa'}</h2>
+            <p>{gm ? 'Escolha um mapa para começar ou convide o grupo para a sessão.' : 'Enquanto o mestre prepara a cena, você pode abrir sua ficha.'}</p>
+            {(gm || tool !== 'sheets') && <button type="button" onClick={() => { setTool(gm ? 'maps' : 'sheets'); }}>
+              <i className={gm ? 'fa-solid fa-map' : 'fa-solid fa-address-book'} aria-hidden /> {gm ? 'Abrir mapas' : 'Abrir fichas'}
+            </button>}
+            {gm && <button className="secondary" type="button" onClick={() => { setTool('session'); }}>Convidar jogadores</button>}
+          </div>
+        </main>
       ) : (
         <MapView
           view={view}
@@ -266,9 +367,12 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
-      <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} />
+      <aside className="feed" id="table-feed" hidden={!chatOpen} aria-label="Atividade da mesa">
+        {view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
+        <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} visible={chatOpen} />
+      </aside>
       <TidyWindowLayer view={view} manager={sheetWindows} />
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
-    </div>
+    </TableFrame>
   );
 }

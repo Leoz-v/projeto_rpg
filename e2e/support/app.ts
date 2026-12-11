@@ -108,6 +108,7 @@ export async function hostCampaign(gm: Person, campaign: string, port: number): 
 
 /** Preenche e envia o formulário, sem esperar o resultado. */
 export async function requestJoin(player: Person, port: number): Promise<void> {
+  await player.page.getByRole('button', { name: 'Jogador', exact: true }).click();
   const form = lobbyForm(player, 'Entrar em mesa');
   await form.getByLabel('Endereço do Host').fill(`127.0.0.1:${port}`);
   await form.getByLabel('Seu nome').fill(player.name);
@@ -117,6 +118,11 @@ export async function requestJoin(player: Person, port: number): Promise<void> {
 export async function joinTable(player: Person, port: number): Promise<void> {
   await requestJoin(player, port);
   await expect(chat(player)).toBeVisible();
+}
+
+export async function openTool(person: Person, name: string): Promise<void> {
+  const tool = person.page.getByRole('navigation', { name: 'Ferramentas da mesa' }).getByRole('button', { name, exact: true });
+  if (await tool.getAttribute('aria-pressed') !== 'true') await tool.click();
 }
 
 export const chat = (person: Person): Locator => person.page.getByRole('region', { name: 'Chat e rolagens' });

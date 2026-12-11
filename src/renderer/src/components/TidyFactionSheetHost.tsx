@@ -37,7 +37,7 @@ export function RegisteredFactions({ view, onOpen }: { view: TableView; onOpen: 
   const factions = Object.values(view.state.factions ?? {});
   const [name, setName] = useState('');
   const { busy, error, run } = useFactionAction();
-  return <SidebarSection id="registered-factions" title="Facções" badge={<span className="tag">{factions.length}</span>}>
+  return <SidebarSection defaultOpen={false} id="registered-factions" title="Facções" badge={<span className="tag">{factions.length}</span>}>
     {factions.length === 0 && <p className="hint">Nenhuma facção cadastrada.</p>}
     <ul>{factions.map((faction) => <li key={faction.id}><button type="button" className="link" onClick={() => { onOpen(faction.id); }}>{faction.name} ({faction.members.length})</button></li>)}</ul>
     {view.info.role === 'gm' && factions.length < MAX_FACTIONS && <form className="row" onSubmit={(event) => {

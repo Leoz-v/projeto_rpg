@@ -1,0 +1,35 @@
+# Interface da mesa virtual
+
+A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma cena. Quem joga informa o endereço e abre uma ficha. A [pesquisa de referências](02-references.md) explica por que mapa, documentos e conversa têm áreas independentes.
+
+## Acesso durante a partida
+
+| Destino | Como acessar | Quem usa |
+| --- | --- | --- |
+| Fichas | Buscar personagem ou jogador, abrir retrato, criar personagem e consultar grupos, veículos e facções | Ambos, com as permissões da mesa |
+| Mapas | Criar, importar, escolher a cena ou abrir o estúdio 3D | Mestre |
+| Tokens | Colocar e editar tokens. Também é possível arrastar uma ficha para a cena ou usar o alfinete na lista de personagens | Mestre |
+| Encontros | Preparar o encontro, abrir a ficha de encontro, iniciar combate | Mestre |
+| Jornada | Descanso, passagem de tempo e viagem | Mestre |
+| Homebrew | Consultar e editar o catálogo da campanha | Mestre |
+| Sessão | Consultar participantes, configurar fichas ou acessar Sobre. O anfitrião pode copiar o endereço | Ambos |
+| Mapa | Alternar visualização, mirar, medir e acessar o menu do token. Ferramentas de edição seguem as permissões do mestre | Ambos |
+| Chat | Ver a ordem de turnos, responder às pendências, enviar mensagens ou rolar dados | Ambos |
+| Janelas abertas | Trazer uma ficha à frente ou restaurá-la pelo cabeçalho | Ambos, quando há janelas abertas |
+
+O jogador tem Fichas e Sessão no cabeçalho. O mestre dispõe de uma faixa lateral de 76 px. Repetir a seleção recolhe o painel. As janelas das fichas conservam seu conteúdo e seus temas.
+
+## Composição e estados
+
+- Cabeçalho de 56 px. Ferramentas começam com 304 px e a conversa com 342 px, dentro dos limites da janela. O mapa ocupa o restante. Acima de 1200 px, arrastar os divisores ou usar as setas muda as larguras no perfil local. Clique duplo volta ao padrão. Até 1080 px, chat e painel se alternam.
+- A entrada mantém um rascunho por papel. A mesa mantém cada ferramenta montada ao alternar painéis. Antes de uma cena, o mestre pode abrir mapas ou convidar participantes. O jogador pode abrir fichas.
+- Na rolagem rápida, escolher quantidade, visibilidade e dado. A mensagem em edição permanece no campo. Fórmulas digitadas usam a visibilidade do próprio comando. O Host continua resolvendo cada intenção.
+- Verificar o fluxo completo em 1600 × 900 e 1920 × 1080, e conferir 2560 × 1440. Testar também a janela compacta, nomes longos, listas vazias e controles pelo teclado.
+
+## Aparência
+
+[Variáveis de estilo](../src/renderer/src/styles/tokens.css) definem fundo carvão, superfícies elevadas, texto claro, dourado para ações e vermelho queimado para seleção. Reservar o verde para estados positivos e a cor de erro para falhas e ações destrutivas. Combinar cor com rótulos, bordas e estados acessíveis. O foco tem contorno de 2 px.
+
+Girassol identifica campanha, painéis e totais de rolagem. Signika Negative atende listas, controles e mensagens. Ícones Font Awesome acompanham rótulos ou recebem nome acessível no botão. Os sete dados usam contornos vetoriais em React. Transições de controle duram 120 ms e a entrada de painéis dura 180 ms. Respeitar a preferência por movimento reduzido.
+
+O arquivo [wizardtower.png](../src/renderer/src/assets/wizardtower.png), de JAP, vem de [Oil painting landscapes](https://opengameart.org/content/oil-painting-landscapes) sob [CC0](https://creativecommons.org/publicdomain/zero/1.0/). A entrada e a espera usam a imagem localmente, sem conexão externa. O mapa da campanha fica livre de ilustrações decorativas.

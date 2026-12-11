@@ -1,0 +1,162 @@
+.startup {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+}
+
+.lobby {
+  display: grid;
+  grid-template-columns: 55fr minmax(460px, 45fr);
+  height: 100vh;
+}
+
+.cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(28px, 4vw, 88px);
+  background:
+    linear-gradient(0deg, #061011f5, transparent 44%, transparent 80%, #06101166),
+    url('../assets/wizardtower.png') 84% 42% / cover;
+  border-right: 1px solid #e9b66f55;
+}
+
+.cover h1, .cover-caption, .lobby-content h2 {
+  font: 400 2.5rem/1 var(--display);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+
+.cover h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-shadow: 0 2px 8px #000;
+}
+
+.cover h1 i, .ornament { color: var(--accent); }
+
+.cover-caption {
+  font-size: clamp(3rem, 5vw, 6rem);
+  text-shadow: 0 2px 12px #000;
+}
+
+.cover-caption p {
+  font: 400 1rem/1.5 var(--body);
+  margin: 12px 0 0;
+}
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font: 1.25rem/1 var(--body);
+}
+
+.ornament::after {
+  content: '';
+  width: 120px;
+  height: 1px;
+  background: linear-gradient(to right, var(--accent), transparent);
+}
+
+.lobby-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: 40px clamp(32px, 5vw, 110px) 24px;
+}
+
+.lobby-content {
+  width: min(100%, 430px);
+  margin: auto 0;
+}
+
+.roles {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 32px;
+}
+
+.roles button {
+  flex: 1;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 14px 8px;
+  margin-bottom: -1px;
+  color: var(--muted);
+  background: transparent;
+}
+
+.roles button:hover { background: var(--panel); }
+
+.roles button[aria-pressed='true'] {
+  color: var(--accent);
+  background: linear-gradient(0deg, #c17a381c, transparent);
+  border-color: currentColor;
+}
+
+.roles i { margin-right: 8px; }
+
+.lobby-content form:not([hidden]) {
+  display: grid;
+  gap: 18px;
+  animation: reveal var(--reveal);
+}
+
+.lobby-content h2 { margin: 0; }
+.lobby-content form > p { color: var(--muted); margin: -10px 0 6px; }
+.lobby-content label { min-width: 0; font-size: 0.95rem; }
+.lobby-content small { color: var(--muted); font-size: inherit; }
+.lobby-content :is(input, select) {
+  display: block;
+  margin-top: 7px;
+  height: 44px;
+  padding-inline: 14px;
+  font-size: 1rem;
+  background: var(--panel);
+}
+
+.lobby-content button[type='submit'] {
+  background: var(--gilt);
+  height: 48px;
+  margin-top: 8px;
+  font-size: 1.08rem;
+}
+
+.lobby-content button[type='submit'] i { margin-left: 8px; }
+.lobby-content button:disabled { opacity: .8; }
+.lobby-content .error, .lobby-content .notice { overflow-wrap: anywhere; }
+
+.connection-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 16px;
+}
+
+.campaign-picker { display: flex; align-items: end; gap: 8px; }
+.campaign-picker label { flex: 1; }
+.campaign-picker button { height: 44px; padding-inline: 12px; }
+
+.versions {
+  margin: 36px 0 0;
+  font-size: .85rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .lobby { grid-template-columns: 100%; grid-template-rows: min(23vh, 160px) 1fr; }
+  .cover { padding: 20px; background-position: 84% 30%; }
+  .cover-caption { display: none; }
+  .lobby-panel { padding: 12px 24px; }
+}
+
+@media (max-height: 680px) {
+  .lobby-panel { padding-block: 12px; }
+  .roles, .versions { margin-block: 12px; }
+  .lobby-content form:not([hidden]) { gap: 13px; }
+}
