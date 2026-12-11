@@ -66,7 +66,8 @@ describe('characterSheet', () => {
     const { spellDetails } = characterSheet(draft({ steps: [{
       kind: 'class_level', classId: 'druid', selections: [],
     }] }), compendium);
-    const spell = compendium.spells.find(entry => entry.id === 'entangle')!;
+    const spell = compendium.spells.find(entry => entry.id === 'entangle');
+    if (!spell) throw new Error('Entangle ausente do compêndio de teste');
     expect(spellDetails?.entangle).toMatchObject({
       body: spell.description, duration: spell.duration, target: 'Cubo de 20 ft', components: 'V, S',
       resolutions: [{ kind: 'save', saveAbility: 'str' }],

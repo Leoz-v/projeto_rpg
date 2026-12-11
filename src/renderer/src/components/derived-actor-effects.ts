@@ -18,7 +18,7 @@ export function derivedActorEffects(sheet: Pick<DerivedSheet, 'features' | 'reso
     if (sheet.features.filter(key).length !== 1) return [];
     // The rules engine's namedSource uses the enclosing feature name plus source.
     const name = feature.name === source.name ? source.name : `${feature.name} (${source.name})`;
-    const changes = (feature.effects ?? []).flatMap((effect): EffectSummaryChange[] => {
+    const changes = feature.effects.flatMap((effect): EffectSummaryChange[] => {
       if (effect.when) return [];
       if (effect.type === 'advantage' || effect.type === 'disadvantage') {
         const ability = Object.keys(ABILITY_LABEL).find(id => effect.target === 'save.' + id) as keyof typeof ABILITY_LABEL | undefined;
@@ -29,8 +29,9 @@ export function derivedActorEffects(sheet: Pick<DerivedSheet, 'features' | 'reso
       if (effect.type === 'resource') {
         const pool = sheet.resources.find(resource => resource.id === effect.id && sameSource(resource.source, source, name));
         if (!pool) return [];
+        const remaining = availableUses(pool.max, spent, pool.id);
         return [{ key: 'resource.' + pool.id, name: pool.name, mode: 'Recurso',
-          value: availableUses(pool.max, spent, pool.id) + '/' + pool.max + '\n' + RECHARGE[pool.recharge] }];
+          value: `${remaining}/${pool.max}\n${RECHARGE[pool.recharge]}` }];
       }
       return [];
     });

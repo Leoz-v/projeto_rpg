@@ -293,7 +293,8 @@ describe('CampaignDb', () => {
     const s = state();
     const old = { id: randomUUID(), name: 'Legado', effects: [{ type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
     const suspended = { id: randomUUID(), name: 'Bênção', gmManual: true as const, effects: [], suspendedEffects: old.effects };
-    const hero = s.characters[HERO]!;
+    const hero = s.characters[HERO];
+    if (!hero) throw new Error('Personagem ausente na mesa de teste');
     const file = join(tempDir(), 'ajuste-pausado.db');
     const db = CampaignDb.create(file, s.campaign, 0);
     db.save({ ...s, characters: { ...s.characters, [HERO]: { ...hero, adjustments: [old, suspended] } } });

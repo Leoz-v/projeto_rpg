@@ -39,7 +39,7 @@ test('portrait defaults to unmasked actor artwork, preserves overrides and shows
       const path = join(scratch, `asset-${index}.png`);
       writeFileSync(path, Buffer.from(pngs[index] ?? '', 'base64'));
       await gm.app.evaluate(({ dialog }, file) => {
-        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+        dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
       }, path);
       const result = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.importAsset());
       if (!result.ok || !result.value) throw new Error('Imagem de teste não importada');

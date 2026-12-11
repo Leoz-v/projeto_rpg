@@ -78,7 +78,7 @@ export function SpellCatalogPanel({ characterId, level, allowGrant, onDone }: {
     {allowGrant && <div className="stack">
       <p className="hint">{level === 0 ? 'Truque concedido à vontade.' : 'A magia concedida usa espaços e não conta no limite de preparo.'}</p>
       <label>Atributo de conjuração
-        <select value={ability} onChange={event => setAbility(ABILITIES.find(value => value === event.target.value) ?? '')} disabled={busy}>
+        <select value={ability} onChange={event => { setAbility(ABILITIES.find(value => value === event.target.value) ?? ''); }} disabled={busy}>
           <option value="">Escolher atributo…</option>
           {ABILITIES.map(value => <option key={value} value={value}>{ABILITY_LABEL[value].long}</option>)}
         </select>

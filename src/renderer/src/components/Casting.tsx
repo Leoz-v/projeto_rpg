@@ -6,7 +6,7 @@ import type { DerivedSheet } from 'rules-engine';
 import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
+import type { ChatEntry, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
 import type { ChatViewer } from './Chat';
