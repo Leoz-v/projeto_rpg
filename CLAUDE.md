@@ -74,11 +74,11 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Integração das fichas (Tidy 5e Sheets)
 
-Em relação à `main` de `Leoz-v/projeto_rpg`, esta branch integra o código, CSS e assets de Quadrone a `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).
+O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).
 
 - `src/renderer/src/components/TidySheetHost.tsx` integra as fichas. O Host valida as `Intent` e controla regras, permissões e persistência; os contratos ficam em `src/shared/`.
 - Fichas de personagem usam `characterId`; fichas de monstros usam a identidade do token selecionado, não o ID do compêndio.
-- A branch amplia os fluxos de ficha, inventário e NPCs, o catálogo homebrew do mestre e a preparação diária do Druida. Os detalhes e limites ficam nas [decisões do projeto](docs/decisions/) (0153–0215).
+- Os fluxos de ficha, inventário e NPCs, o catálogo homebrew do mestre e a preparação diária do Druida estão documentados nas [decisões do projeto](docs/decisions/) (0153–0215).
 
 ## Estrutura do Repositório
 
