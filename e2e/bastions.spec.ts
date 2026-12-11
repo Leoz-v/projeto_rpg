@@ -9,7 +9,7 @@ async function send(person: Person, intent: Intent): Promise<void> {
   expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
 }
 
-test('an owner queues a Bastion order and the GM resolves it from the character sheet', async ({ table: { gm, player } }) => {
+test('an owner cancels a Bastion order from the group sheet without resolving it', async ({ table: { gm, player } }) => {
   await send(player, { kind: 'character.create', data: { name: 'Thorin' } });
   const character = Object.values((await stateOf(player)).characters).find(entry => entry.name === 'Thorin');
   if (!character) throw new Error('Personagem não encontrado');
@@ -32,8 +32,20 @@ test('an owner queues a Bastion order and the GM resolves it from the character 
   await order.selectOption('Craft');
   await expect.poll(readBastion).toMatchObject({ revision: 3, facilities: [{ name: 'Oficina', order: 'Craft' }] });
   await expect(ownerSheet.getByRole('button', { name: 'Preparar próximo turno' })).toHaveCount(0);
-  await order.selectOption('');
-  await expect.poll(readBastion).toMatchObject({ revision: 4, turn: 0, history: [], facilities: [{ order: null }] });
+  await player.page.getByRole('region', { name: 'Grupos' }).getByRole('button', { name: 'Expedição (1)', exact: true }).click();
+  const ownerGroup = player.page.getByRole('dialog', { name: 'Expedição', exact: true });
+  await ownerGroup.getByRole('tab', { name: 'Bastiões', exact: true }).click();
+  const queued = ownerGroup.locator('[data-tidy-section-key="bastion-orders"] [data-item-id]');
+  const purse = (await stateOf(gm)).characters[character.id]?.inventory.currency;
+  expect(purse).toBeDefined();
+  await queued.focus();
+  await queued.press('Shift+F10');
+  await player.page.getByRole('menuitem', { name: 'Cancelar ordem', exact: true }).click();
+  await expect.poll(readBastion).toMatchObject({ revision: 4, turn: 0, days: 0, history: [], facilities: [{ order: null }] });
+  expect((await stateOf(gm)).characters[character.id]?.inventory.currency).toEqual(purse);
+  await expect(queued).toHaveCount(0);
+  await ownerGroup.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await expect(ownerGroup).toHaveCount(0);
   await order.selectOption('Craft');
   await expect.poll(readBastion).toMatchObject({ revision: 5, facilities: [{ order: 'Craft' }] });
 

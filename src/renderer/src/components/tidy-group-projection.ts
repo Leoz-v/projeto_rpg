@@ -1,4 +1,4 @@
-import type { TidyGroupBastion, GroupPresentationUpdate } from 'tidy5e-sheet';
+import type { TidyGroupBastion, GroupBastionCancelRequest, GroupPresentationUpdate } from 'tidy5e-sheet';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { bastionSpecialSlots } from 'rules-engine/bastions';
 import { COIN_VALUE_CP, purseInCp } from 'rules-engine/coins';
@@ -37,11 +37,30 @@ export function projectGroupBastions(group: PartyGroup, view: TableView, sheets?
       facilities:b.facilities.map(f=>({
         id:f.id, name:f.name, kind:f.kind, disabled:f.disabled, building:f.daysRemaining>0,
         subtitle:[f.kind==='special'?'Especial':'Básica',SIZE[f.size],f.daysRemaining>0?`${f.daysRemaining} dias restantes`:undefined].filter(Boolean).join(' · '),
-        ...(f.order === null ? {} : { order:{key:f.order,label:ORDER[f.order]} }),
+        ...(f.order === null ? {} : { order:{key:f.order,label:ORDER[f.order]}, canCancelOrder: f.kind === 'special' }),
         hirelings:{count:f.hirelings}, defenders:{count:f.defenders},
       })),
     }];
   });
+}
+
+/** Validate the current group context; the Host rechecks ownership and bastion revision on dispatch. */
+export function groupBastionCancelIntent(view: TableView, request: GroupBastionCancelRequest): Intent | undefined {
+  const group = view.state.groups?.[request.groupId];
+  const bastion = view.state.bastions?.[request.bastionId];
+  const owner = view.state.characters[request.ownerId];
+  if (!group || group.id !== request.groupId || !owner || owner.id !== request.ownerId ||
+      !group.memberIds.includes(owner.id) || !canOpenFullCharacter(view, owner) ||
+      !bastion || bastion.id !== request.bastionId || bastion.characterId !== owner.id ||
+      bastion.revision !== request.expectedRevision) return undefined;
+
+  const facilities = bastion.facilities.filter(entry => entry.id === request.facilityId);
+  const facility = facilities[0];
+  if (facilities.length !== 1 || facility?.kind !== 'special' ||
+      facility.order === null || facility.order !== request.expectedOrder) return undefined;
+
+  return { kind: 'bastion.order', data: { bastionId: bastion.id, facilityId: facility.id,
+    expectedRevision: request.expectedRevision, order: null } };
 }
 
 export function groupUpdateIntent(group: PartyGroup, request: GroupPresentationUpdate, gm: boolean): Intent | undefined {

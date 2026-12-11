@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupAverageLevel, groupUpdateIntent, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
+import { groupAverageLevel, groupBastionCancelIntent, groupUpdateIntent, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
 import type { GroupSheetSnapshot, TableView } from '../../../shared/ipc';
 import type { PartyGroup } from '../../../shared/protocol';
 
@@ -41,5 +41,30 @@ describe('group snapshot and rest identity', () => {
     expect(isGroupRest(['a','b'],['a'])).toBe(false);
     expect(isGroupRest(['a','b'],['a','a'])).toBe(false);
     expect(isGroupRest([],[])).toBe(false);
+  });
+});
+
+describe('group bastion order cancellation', () => {
+  const facility = { id: 'facility', kind: 'special', order: 'Craft' } as const;
+  const bastion = { id: 'bastion', revision: 4, characterId: 'member', facilities: [facility] };
+  const view = {
+    info: { playerId: 'player', role: 'player' },
+    state: { characters: { member: { id: 'member', ownerId: 'player' } }, groups: { [group.id]: group }, bastions: { bastion } },
+  } as unknown as TableView;
+  const request = { groupId: group.id, bastionId: 'bastion', ownerId: 'member', facilityId: 'facility', expectedRevision: 4, expectedOrder: 'Craft' };
+
+  it('emits only the existing revisioned nullable order intent', () => {
+    expect(groupBastionCancelIntent(view, request)).toEqual({ kind: 'bastion.order', data: {
+      bastionId: 'bastion', facilityId: 'facility', expectedRevision: 4, order: null,
+    } });
+  });
+
+  it('rejects revoked ownership, removed membership and stale or foreign records', () => {
+    expect(groupBastionCancelIntent({ ...view, info: { ...view.info, playerId: 'spectator' } }, request)).toBeUndefined();
+    expect(groupBastionCancelIntent({ ...view, state: { ...view.state, groups: { [group.id]: { ...group, memberIds: [] } } } }, request)).toBeUndefined();
+    for (const stale of [
+      { expectedRevision: 3 }, { expectedOrder: 'Trade' }, { facilityId: 'foreign' },
+      { ownerId: 'other' }, { groupId: 'other' },
+    ]) expect(groupBastionCancelIntent(view, { ...request, ...stale })).toBeUndefined();
   });
 });

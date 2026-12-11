@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GroupSheetSnapshot } from '../../../shared/ipc';
-import { projectGroupBastions, groupUpdateIntent, groupAverageLevel, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
+import { projectGroupBastions, groupBastionCancelIntent, groupUpdateIntent, groupAverageLevel, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { projectGroupMember } from './tidy-group-member';
 import { TidyGroupSheet, TidySettingsScope, type TidyGroupSheetData, type TidyGroupSheetProps } from 'tidy5e-sheet';
@@ -209,8 +209,20 @@ function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProp
       : request.target.kind === 'save' ? { kind: 'save' as const, ability: request.target.ability } : { kind: 'ability' as const, ability: request.target.ability };
     return run({ kind: 'group.roll', data: { groupId: group.id, expectedRevision: request.expectedRevision, memberIds: [...request.memberIds], target, mode: request.mode, visibility: request.visibility } });
   } : undefined;
+  const bastionActions: NonNullable<TidyGroupSheetProps['bastionActions']> = {
+    onCancelOrder: async request => {
+      if (request.groupId !== group.id) return 'O grupo desta ordem não está mais disponível.';
+      const latest = await window.vtt.getTable();
+      const current = latest.ok ? latest.value : null;
+      if (!current || current.state.campaign.id !== campaignId ||
+          current.info.playerId !== playerId || current.info.role !== role) return 'A mesa mudou; abra o grupo novamente.';
+      const intent = groupBastionCancelIntent(current, request);
+      return intent ? run(intent) : 'A ordem mudou ou não está mais disponível neste grupo.';
+    },
+  };
   const extra = {
     onGroupRoll,
+    bastionActions,
     presentationActions,
     onRemoveMember: removeMember,
     supportsBastions: true, restDisabled: busy || !!view.state.combat || !!rest,
