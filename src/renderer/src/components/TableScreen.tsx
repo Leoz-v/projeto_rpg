@@ -184,6 +184,7 @@ export function TableScreen({ view }: { view: TableView }) {
     setViewerByMap((prev) => ({ ...prev, [mapId]: mode }));
   }, []);
 
+  const campaignId = view.state.campaign.id;
   const activeMap = view.state.activeMapId !== null ? (view.state.maps[view.state.activeMapId] ?? null) : null;
   const activeViewerMode: MapViewerMode = activeMap
     ? (viewerByMap[activeMap.id] ?? (activeMap.scene3d !== null ? '3d' : '2d'))
@@ -223,9 +224,9 @@ export function TableScreen({ view }: { view: TableView }) {
         <CombatTracker view={view} onSelect={selectSingle} />
         <Players view={view} />
         <Characters view={view} onOpen={sheetWindows.openCharacter} />
-        <PartyGroups key={view.state.campaign.id} view={view} onOpen={sheetWindows.openGroup} />
-        <RegisteredVehicles key={view.state.campaign.id} view={view} onOpen={sheetWindows.openVehicle} />
-        <RegisteredFactions key={view.state.campaign.id} view={view} onOpen={sheetWindows.openFaction} />
+        <PartyGroups key={`groups:${campaignId}`} view={view} onOpen={sheetWindows.openGroup} />
+        <RegisteredVehicles key={`vehicles:${campaignId}`} view={view} onOpen={sheetWindows.openVehicle} />
+        <RegisteredFactions key={`factions:${campaignId}`} view={view} onOpen={sheetWindows.openFaction} />
         {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
         {view.info.role === 'gm' && (
           <GmPanel
@@ -239,7 +240,7 @@ export function TableScreen({ view }: { view: TableView }) {
             onOpen3dEditor={open3dEditor}
           />
         )}
-        {view.info.role === 'gm' && <HomebrewItemCatalog key={view.state.campaign.id} view={view} />}
+        {view.info.role === 'gm' && <HomebrewItemCatalog key={`homebrew:${campaignId}`} view={view} />}
         <HostAddresses view={view} />
       </aside>
       {is3dEditorOpen ? (
