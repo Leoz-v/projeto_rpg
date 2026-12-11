@@ -1,10 +1,11 @@
+import { waysToCast } from './sheet-availability';
+import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, type ReactNode, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import { startAreaPlacement } from '../store/area-placement';
@@ -24,33 +25,8 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
  * alvos de cada uma (`spell.effect`, nota 0055).
  */
 
-type Using = IntentData<'spell.cast'>['using'];
 
 const levelLabel = (level: number): string => (level === 0 ? 'truque' : `${level}º`);
-
-/** As formas de conjurar que a magia permite agora, com o rótulo para a tela. */
-function waysToCast(sheet: DerivedSheet, character: SessionCharacter, spellId: string): { key: string; label: string; using: Using }[] {
-  const castable = sheet.spellcasting.castable.find((c) => c.spellId === spellId);
-  if (!castable) return [];
-  const ways: { key: string; label: string; using: Using }[] = [];
-  const { free } = castable;
-  if (free === 'cantrip') ways.push({ key: 'free', label: 'Truque', using: 'free' });
-  else if (free === 'at_will') ways.push({ key: 'free', label: 'À vontade', using: 'free' });
-  else if (free) {
-    const resource = sheet.resources.find((r) => r.id === free.resourceId);
-    const left = resource ? availableUses(resource.max, character.resourcesSpent, resource.id) : 0;
-    if (resource && left > 0) ways.push({ key: 'free', label: `Uso gratuito (${left}/${resource.max})`, using: 'free' });
-  }
-  if (castable.slots) {
-    const { levels, pact } = availableSpellSlots(sheet.spellcasting, character.spellSlotsSpent);
-    for (const pool of levels) {
-      if (pool.level >= castable.level && pool.available > 0) ways.push({ key: `slot-${pool.level}`, label: `Espaço de ${pool.level}º (${pool.available}/${pool.total})`, using: { slot: { level: pool.level } } });
-    }
-    if (pact && pact.level >= castable.level && pact.available > 0) ways.push({ key: 'pact', label: `Espaço de Pacto ${pact.level}º (${pact.available}/${pact.total})`, using: { slot: 'pact' } });
-  }
-  if (castable.ritual && castable.level > 0) ways.push({ key: 'ritual', label: 'Ritual (sem espaço, +10 min)', using: 'ritual' });
-  return ways;
-}
 
 export function CastSpellForm({ character, sheet, names, initialSpellId }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string }) {
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
@@ -185,7 +161,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId }: { cha
             )}
           </>
         ) : (
-          <span className="hint">Sem espaço ou uso disponível.</span>
+          <span className="hint">{spellStateBlock(character) ?? (sheet.spellcasting.canCast ? 'Sem espaço ou uso disponível.' : 'Não pode conjurar com a armadura atual.')}</span>
         ))}
       {!sheet.spellcasting.canCast && <span className="hint">Armadura sem treinamento: não pode conjurar.</span>}
       {error && (

@@ -1,3 +1,4 @@
+import { spellStateBlock } from '../../shared/spell-state';
 import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
@@ -235,10 +236,8 @@ export class SessionContext {
 
   /** Um estado impede conjurar e se concentrar (Rage; nota 0078). */
   requireCanCastNow(character: SessionCharacter): void {
-    const state = character.adjustments.find((a) => a.feature?.noSpells);
-    if (state) throw violation(`${character.name} não pode conjurar: ${state.name}`);
-    // Na forma que não conjura (Wild Shape; nota 0121).
-    if (character.form && !character.form.spells) throw violation(`${character.name} não pode conjurar na forma de ${character.form.name}`);
+    const block = spellStateBlock(character);
+    if (block) throw violation(block);
   }
 
   /** Tira o personagem do descanso em andamento (dano interrompe; SRD 5.2.1, "Short Rest"); o último a sair encerra o descanso. */

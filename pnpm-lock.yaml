@@ -22,7 +22,7 @@ importers:
         version: 8.23.0
       tidy5e-sheet:
         specifier: github:MOTHblank/tidy-5e-sheets#main
-        version: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/5bf0a8cd877d9dfafb31ae608fda33481ca41576(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/8a99718cc6f0ffca77b5c27dfd2ec99d6d4c0748(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ws:
         specifier: ^8.23.0
         version: 8.23.0
@@ -1874,8 +1874,8 @@ packages:
     resolution: {integrity: sha512-yYrrsWnrXMcdsnu/7YMYAofM1ktpL5By7vZhf15CrXijWWrEYZks5AXBudalfSWJLlnen/QUJUB5aoB0kqZUGA==}
     engines: {node: '>=6.0.0'}
 
-  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/5bf0a8cd877d9dfafb31ae608fda33481ca41576:
-    resolution: {gitHosted: true, integrity: sha512-W/vccnlbYRCygLh7pYNXqb2psxuot71plZgC7SXQjbNEAE8+eOV6XhtcnAnFG6NoXEga32pXTahqstFgSg0twA==, tarball: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/5bf0a8cd877d9dfafb31ae608fda33481ca41576}
+  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/8a99718cc6f0ffca77b5c27dfd2ec99d6d4c0748:
+    resolution: {gitHosted: true, integrity: sha512-QeVRS15aVeVDp+8NUJeezPlovngUCOXUhmRWKzSfgubUGJBoiBNgPlSVJtR2iNT4exH1K+HK8KifTjcB7DH5sA==, tarball: https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/8a99718cc6f0ffca77b5c27dfd2ec99d6d4c0748}
     version: 0.2.0
     peerDependencies:
       react: ^19.2.0
@@ -4070,7 +4070,7 @@ snapshots:
       mkdirp: 0.5.6
       rimraf: 2.6.3
 
-  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/5bf0a8cd877d9dfafb31ae608fda33481ca41576(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  tidy5e-sheet@https://codeload.github.com/MOTHblank/tidy-5e-sheets/tar.gz/8a99718cc6f0ffca77b5c27dfd2ec99d6d4c0748(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@fortawesome/fontawesome-free': 7.3.1
       chroma-js: 3.3.0

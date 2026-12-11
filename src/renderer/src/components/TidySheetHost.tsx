@@ -1,3 +1,4 @@
+import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
 import 'tidy5e-sheet/styles.css';
@@ -175,6 +176,11 @@ export function TidyCharacterSheetHost({
         const sheet = ctx.sheet as unknown as DerivedSheet;
         return <FeatureUses character={character} sheet={sheet} state={view.state} />;
       },
+
+      featureActivityAvailable: (ctx, id) => featureActivityAvailable(ctx.sheet as unknown as DerivedSheet,
+        ctx.character as unknown as SessionCharacter, view.state, id, (ctx.sheetView as unknown as CharacterSheetView).inventoryDetails),
+      wildShapeAvailable: ctx => wildShapeAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter),
+      spellRowAvailable: (ctx, row) => spellRowAvailable(ctx.sheet as unknown as DerivedSheet, ctx.character as unknown as SessionCharacter, row),
 
       featureActivityOptions: ({ ctx, activityIds, wildShape }) => {
         if (!ctx.canEdit) return null;

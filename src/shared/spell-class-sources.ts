@@ -9,6 +9,19 @@ export interface SpellClassOption {
   modes: ClassCastMode[];
 }
 
+/** Eligibility of the individual class, independent of grants of the same spell. */
+export function classSpellModes(c: ClassSpellcasting, spell: Casting['castable'][number]): ClassCastMode[] {
+  const modes: ClassCastMode[] = [];
+  const id = spell.spellId;
+  if (spell.level === 0 && c.cantrips.includes(id)) modes.push('free');
+  if (spell.level > 0 && c.spells.includes(id)) {
+    const prepared = c.preparedSpellIds === undefined || c.preparedSpellIds.includes(id);
+    if (prepared) modes.push('slots');
+    if (spell.ritual && (prepared || c.classId === 'wizard')) modes.push('ritual');
+  }
+  return modes;
+}
+
 /** Only independently acquired class spells qualify. Fixed grants have no
  * editable class association. The known spell list and preparation are never changed. */
 export function spellClassOptions(casting: Casting, spellId: string): SpellClassOption[] {
@@ -16,13 +29,7 @@ export function spellClassOptions(casting: Casting, spellId: string): SpellClass
   const spell = casting.castable.find(s => s.spellId === spellId);
   if (!spell) return [];
   return casting.classes.flatMap(c => {
-    const modes: ClassCastMode[] = [];
-    if (spell.level === 0 && c.cantrips.includes(spellId)) modes.push('free');
-    if (spell.level > 0 && c.spells.includes(spellId)) {
-      const prepared = c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spellId);
-      if (prepared) modes.push('slots');
-      if (spell.ritual && (prepared || c.classId === 'wizard')) modes.push('ritual');
-    }
+    const modes = classSpellModes(c, spell);
     return modes.length ? [{classId:c.classId,ability:c.ability,modes}] : [];
   });
 }
