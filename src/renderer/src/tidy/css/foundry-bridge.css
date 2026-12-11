@@ -50,8 +50,9 @@
   height: auto;
 }
 
-/* Application window shell matching Foundry's ApplicationV2 structure */
-.tidy5e-sheet.application.quadrone {
+/* ApplicationV2 windows need sheet dimensions; Foundry's tooltip classes
+ * also carry application/quadrone and must size to their own content. */
+.tidy5e-sheet.application.quadrone:where(:not(.tooltip)) {
   isolation: isolate;
   position: relative;
   display: flex;
@@ -1178,8 +1179,11 @@
 .tidy5e-sheet.application.tooltip.tidy-tooltip {
   box-sizing: border-box;
   width: max-content;
+  height: auto;
   min-width: 0;
   min-height: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
   padding: var(--t5e-size-2x) var(--t5e-size-3x);
   background: var(--t5e-component-card-darker);
   color: var(--t5e-color-text-default);
