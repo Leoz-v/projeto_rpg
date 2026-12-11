@@ -297,3 +297,7 @@ pnpm build
 - NPCs independentes podem usar em si a poção homebrew de restauração por `npc.inventory/use.restore`, com revisão, propriedade e capacidade de agir; mesma resolução de condições de personagens (nota 0208).
 
 - Iniciativa e imunidades a condições de acessórios homebrew NPC têm aprovação GM separada (`passive.approve`), com o mesmo validador de publicação e derivação nativa; não ampliam aprovações antigas (nota 0209).
+
+### Preparação diária de magias
+
+A preparação de Druida é uma seleção revisionada e validada pelo Host, separada do grimório do Mago. A lista do Druida usa o nível da própria classe, não os espaços combinados de multiclasse; magias sempre preparadas do Druida e do Círculo da Terra ficam fora do limite. A ficha edita um rascunho, e só depois de salvar a seleção o motor libera as magias. Ver decisão 0211.

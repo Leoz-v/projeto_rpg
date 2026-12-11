@@ -163,6 +163,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine((d) => d.name !== undefined || d.baseScores !== undefined || d.steps !== undefined || d.portrait !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({ kind: z.literal('spell.prepare_wizard'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
+  z.strictObject({ kind: z.literal('spell.prepare_druid'), data: z.strictObject({ characterId: UuidSchema, expectedRevision: z.int().nonnegative(), spellIds: WizardPreparationIdsSchema }) }),
   z.strictObject({ kind: z.literal('character.biography'), data: z.strictObject({ characterId: UuidSchema, edits: BiographyEditsSchema }) }),
   z.strictObject({ kind: z.literal('npc.biography'), data: z.strictObject({ tokenId: UuidSchema, edits: BiographyEditsSchema }) }),
   z.strictObject({ kind: z.literal('npc.inventory'), data: z.strictObject({ tokenId: UuidSchema, expectedRevision: z.int().nonnegative(), action: NpcInventoryActionSchema }) }),

@@ -190,6 +190,7 @@ describe('CampaignDb', () => {
         journal: [],
         movementEncumbrance: false,
         wizardPreparation: { spellIds: ['magic_missile'], revision: 2, canChange: true },
+        druidPreparation: { spellIds: ['healing_word'], revision: 4, canChange: false },
       },
     },
     ...overrides,

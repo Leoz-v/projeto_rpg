@@ -138,7 +138,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     notes.push(...meta.notes);
   }
   const partsLevel = castLevel + (meta?.levelBonus ?? 0);
-  const classIds = selected ? [selected.classId] : spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || (c.spells.includes(spell.id) && (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spell.id) || using === 'ritual'))).map((c) => c.classId);
+  const classIds = selected ? [selected.classId] : spellcasting.classes.filter((c) => c.cantrips.includes(spell.id) || (c.spells.includes(spell.id) && (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spell.id) || (using === 'ritual' && c.classId === 'wizard')))).map((c) => c.classId);
   const base = ctx.entryBase(playerId);
   // Overchannel (nota 0110): com o espaço gasto (o círculo dele, antes do Twinned).
   const over = data.overchannel ? castOverchannel(ctx, character, sheet, spell, { classIds, ...(typeof using === 'object' ? { slotLevel: castLevel } : {}) }, ops, base.id) : undefined;
@@ -206,6 +206,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   ];
   // Após a primeira conjuração, não se troca a preparação restante do descanso.
   if (character.wizardPreparation?.canChange) castOps.push({ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { ...character.wizardPreparation, revision: character.wizardPreparation.revision + 1, canChange: false } });
+  if (character.druidPreparation?.canChange) castOps.push({ op: 'add', path: toPointer('characters', character.id, 'druidPreparation'), value: { ...character.druidPreparation, revision: character.druidPreparation.revision + 1, canChange: false } });
   // O Sanctuary de quem conjura acaba (nota 0141).
   const casterToken = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));

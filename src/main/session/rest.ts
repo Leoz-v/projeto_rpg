@@ -58,6 +58,10 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
     if (rest.kind === 'long' && character.wizardPreparation && sheet?.spellcasting.classes.some(c => c.classId === 'wizard')) {
       result.ops.push({ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { ...character.wizardPreparation, revision: character.wizardPreparation.revision + 1, canChange: true } });
     }
+    if (rest.kind === 'long' && character.druidPreparation && sheet?.spellcasting.classes.some(c => c.classId === 'druid')) {
+      const previous = character.druidPreparation;
+      result.ops.push({ op: 'add', path: toPointer('characters', character.id, 'druidPreparation'), value: { ...previous, revision: previous.revision + 1, canChange: true } });
+    }
     const resources = sheet?.resources ?? [];
     // A contagem do Overchannel (nota 0110) só volta no descanso longo.
     const counters = sheet?.overchannel ? [{ id: OVERCHANNEL_COUNTER, recharge: 'long_rest' as const }] : [];

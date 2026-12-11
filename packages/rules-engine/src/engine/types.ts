@@ -135,6 +135,8 @@ export interface GrantedSpell {
   uses: z.infer<typeof SpellUsesSchema>;
   /** Usos sem espaço de magia já resolvidos (proficiência, tabela por nível); ausente para `at_will`/`slot`. */
   count?: number | undefined;
+  /** Magia sempre preparada pela característica, fora do limite de seleção. */
+  alwaysPrepared?: true;
   saveDc: number;
   attackBonus: number;
   source: SourceLabel;
@@ -150,7 +152,7 @@ export interface ClassSpellcasting {
   cantrips: string[];
   /** Magias de nível 1+ conhecidas (no grimório, para o Mago). */
   spells: string[];
-  /** Lista efetiva do Mago, quando configurada. */
+  /** Lista efetiva da preparação de Mago ou Druida, quando projetada. */
   preparedSpellIds?: string[] | undefined;
 }
 

@@ -100,7 +100,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
   // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
   const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
   const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
-  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, ...(form ? { form } : {}) });
+  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) });
   const index = indexOf(compendium);
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).

@@ -7,6 +7,7 @@ import fighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter
 import warlock from '../../../packages/rules-engine/tests/fixtures/goliath-warlock-5.json';
 import sorcerer from '../../../packages/rules-engine/tests/fixtures/human-sorcerer-3.json';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
+import druid from '../../../packages/rules-engine/tests/fixtures/wood-elf-druid-3.json';
 import ranger from '../../../packages/rules-engine/tests/fixtures/gnome-ranger-6.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
@@ -228,6 +229,46 @@ describe('HostSession: Wizard spell preparation', () => {
     t.rest('long');
     expect(t.character().wizardPreparation).toEqual({ spellIds, revision: 2, canChange: true });
     expect(applied(prepare(2, spellIds))).toBe(true);
+    expect(t.valid()).toBe(true);
+  });
+});
+
+describe('HostSession: preparação do Druida', () => {
+  it('usa a lista do círculo de Druida, mantém concessões fora do limite e reabre no descanso longo', () => {
+    const t = table(druid as Fixture);
+    const sheet = () => characterSheet(t.character(), compendium).sheet;
+    const cls = () => sheet()?.spellcasting.classes.find(c => c.classId === 'druid');
+    const initial = cls();
+    if (!initial) throw new Error('Fixture sem Druida');
+    expect(initial.preparedSpellIds).toEqual([]);
+    expect(initial.preparedSpells).toBe(6);
+    expect(initial.spells).toContain('healing_word');
+    expect(initial.spells).not.toContain('speak_with_animals');
+    expect(initial.spells).not.toContain('magic_missile');
+    expect(initial.spells).not.toContain('call_lightning');
+    expect(sheet()?.spellcasting.granted.find(g => g.spellId === 'speak_with_animals')).toMatchObject({ alwaysPrepared: true });
+    const prepare = (expectedRevision: number, spellIds: string[]) => t.session.handle(ANA.playerId, {
+      kind: 'spell.prepare_druid', data: { characterId: t.id, expectedRevision, spellIds },
+    });
+    const ids = ['healing_word', ...initial.spells.filter(id => !['healing_word', 'detect_magic'].includes(id))].slice(0, initial.preparedSpells);
+    expect(applied(prepare(0, ids.map((id, i) => i === 0 ? 'speak_with_animals' : id)))).toBe(false);
+    expect(applied(prepare(0, ids.map((id, i) => i === 0 ? 'magic_missile' : id)))).toBe(false);
+    expect(applied(prepare(0, ids))).toBe(true);
+    expect(t.character().druidPreparation).toEqual({ spellIds: ids, revision: 1, canChange: false });
+    expect(cls()?.preparedSpellIds).toEqual(ids);
+    expect(applied(prepare(0, ids))).toBe(false);
+    expect(applied(prepare(1, ids))).toBe(false);
+    const cast = (spellId: string, using: Extract<Intent, { kind: 'spell.cast' }>['data']['using']) =>
+      t.session.handle(ANA.playerId, { kind: 'spell.cast', data: { characterId: t.id, spellId, using } });
+    expect(applied(cast('detect_magic', 'ritual'))).toBe(false);
+    expect(applied(cast('speak_with_animals', 'ritual'))).toBe(true);
+    expect(applied(cast('healing_word', { slot: { level: 1 } }))).toBe(true);
+    t.rest('short');
+    expect(applied(prepare(1, ids))).toBe(false);
+    t.rest('long');
+    expect(t.character().druidPreparation).toEqual({ spellIds: ids, revision: 2, canChange: true });
+    expect(applied(prepare(2, [...ids.slice(0, -1), 'detect_magic']))).toBe(true);
+    expect(applied(cast('detect_magic', 'ritual'))).toBe(true);
     expect(t.valid()).toBe(true);
   });
 });

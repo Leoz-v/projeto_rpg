@@ -1559,6 +1559,7 @@ export const SessionCharacterSchema = z.strictObject({
   /** Espaços de magia gastos; os descansos devolvem (nota 0051). */
   spellSlotsSpent: SpellSlotsSpentSchema,
   wizardPreparation: WizardPreparationSchema.optional(),
+  druidPreparation: WizardPreparationSchema.optional(),
   /** Preferred class for already-known, independently acquired spells. */
   spellClassSources: z.record(IdSchema, IdSchema).optional(),
   /** Usos gastos dos recursos da ficha; os descansos devolvem (nota 0052). */

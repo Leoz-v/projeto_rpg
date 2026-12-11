@@ -88,6 +88,18 @@ export function prepareWizardSpells(ctx: SessionContext, playerId: string, role:
   return [{ op: 'add', path: toPointer('characters', character.id, 'wizardPreparation'), value: { spellIds: data.spellIds, revision: (previous?.revision ?? 0) + 1, canChange: false } }];
 }
 
+export function prepareDruidSpells(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.prepare_druid'>): PatchOp[] {
+  const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
+  const previous = character.druidPreparation;
+  const druid = sheet.spellcasting.classes.find(c => c.classId === 'druid');
+  if (!druid) throw violation('O personagem não é Druida');
+  if ((previous?.revision ?? 0) !== data.expectedRevision) throw violation('A preparação mudou; atualize a ficha');
+  if (ctx.current.combat !== null) throw violation('Não é possível preparar magias em combate');
+  if (previous && !previous.canChange && role !== 'gm') throw violation('Aguarde o próximo descanso longo para preparar magias');
+  if (!validWizardPreparation(druid.spells, druid.preparedSpells, data.spellIds)) throw violation('Escolha magias distintas da lista de Druida até o limite de preparação');
+  return [{ op: 'add', path: toPointer('characters', character.id, 'druidPreparation'), value: { spellIds: data.spellIds, revision: (previous?.revision ?? 0) + 1, canChange: false } }];
+}
+
 /** Atualização atômica por campo: compara o texto visto pelo editor antes de gravar. */
 export function applyBiographyEdits(previous: SessionCharacter['biography'], edits: IntentData<'character.biography'>['edits']) {
   let biography = { ...previous };

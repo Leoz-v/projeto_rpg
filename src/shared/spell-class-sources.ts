@@ -19,8 +19,9 @@ export function spellClassOptions(casting: Casting, spellId: string): SpellClass
     const modes: ClassCastMode[] = [];
     if (spell.level === 0 && c.cantrips.includes(spellId)) modes.push('free');
     if (spell.level > 0 && c.spells.includes(spellId)) {
-      if (c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spellId)) modes.push('slots');
-      if (spell.ritual) modes.push('ritual');
+      const prepared = c.preparedSpellIds === undefined || c.preparedSpellIds.includes(spellId);
+      if (prepared) modes.push('slots');
+      if (spell.ritual && (prepared || c.classId === 'wizard')) modes.push('ritual');
     }
     return modes.length ? [{classId:c.classId,ability:c.ability,modes}] : [];
   });
