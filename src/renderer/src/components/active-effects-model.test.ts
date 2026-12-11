@@ -168,6 +168,28 @@ describe('buildActiveEffects', () => {
     });
   });
 
+  it('shows spell-bound conditions as temporary and labels concentration only for the actual caster', () => {
+    const char = makeCharacter({
+      concentration: { spellId: 'invisibility', name: 'Invisibility' },
+      conditions: { exhaustion: 0, active: [
+        { condition: 'invisible', spell: { characterId: CHAR_ID, spellId: 'invisibility' } },
+        { condition: 'restrained', spell: { tokenId: GOBLIN_TOKEN_ID, spellId: 'entangle' } },
+        { condition: 'blinded', spell: { tokenId: GOBLIN_TOKEN_ID, spellId: 'invisibility' } },
+        { condition: 'poisoned' },
+      ] },
+    });
+    const caster = makeToken({ id: GOBLIN_TOKEN_ID, mapId: MAP_ID, name: 'Outro conjurador', concentration: { spellId: 'entangle', name: 'Entangle' } });
+    const view = makeView({ characters: [char], tokens: [caster] });
+    const grouped = buildCharacterActiveEffects(view, CHAR_ID);
+    expect(grouped.temporary.map(({ id, durationLabel }) => [id, durationLabel])).toEqual([
+      ['concentration:invisibility', 'Concentração'],
+      ['condition:invisible', 'Concentração'],
+      ['condition:restrained', 'Concentração'],
+      ['condition:blinded', 'Até a magia acabar'],
+    ]);
+    expect(grouped.passive.map(row => row.id)).toEqual(['condition:poisoned']);
+  });
+
   it('handles monster token concentration and spell effects with tokenId intents and permission gating', () => {
     const goblin = makeToken({
       id: GOBLIN_TOKEN_ID,

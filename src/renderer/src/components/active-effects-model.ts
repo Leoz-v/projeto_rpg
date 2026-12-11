@@ -203,16 +203,20 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
   const conditions = character?.conditions ?? (token ? tokenConditions(token, state.characters) : undefined);
   if (!conditions) return { temporary, passive };
   for (const { condition, until, spell, endsOnDamage, with: linkedCondition } of conditions.active) {
-    const isTemp = until !== undefined;
+    // Spell links denote conditions that end with their source spell even without a turn expiry.
+    const caster = !spell ? undefined : 'characterId' in spell ? state.characters[spell.characterId] : state.tokens[spell.tokenId];
+    const duration = until ? untilLabel(until, names) : spell
+      ? caster?.concentration?.spellId === spell.spellId ? 'Concentração' : 'Até a magia acabar'
+      : undefined;
     const entry: VisualEffectEntry = {
       id: `condition:${condition}`,
       name: CONDITION_LABEL[condition],
-      category: isTemp ? 'temporary' : 'passive',
+      category: duration ? 'temporary' : 'passive',
       icon: condition,
       tint: CONDITION_TINT[condition],
       sourceLabel: 'Condição',
       pills: [{ label: CONDITION_LABEL[condition] }, ...(spell ? [{ label: 'Origem: magia' }] : []), ...(endsOnDamage ? [{ label: 'Pode terminar ao sofrer dano' }] : []), ...(linkedCondition ? [{ label: 'Vinculada a: ' + CONDITION_LABEL[linkedCondition] }] : [])],
-      ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: untilLabel(until, names) } : {}),
+      ...(duration ? { badge: { kind: 'clock' }, durationLabel: duration } : {}),
       ...(canControl
         ? {
             action: {
@@ -222,7 +226,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
           }
         : {}),
     };
-    if (isTemp) temporary.push(entry);
+    if (duration) temporary.push(entry);
     else passive.push(entry);
   }
 
