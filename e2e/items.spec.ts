@@ -187,24 +187,30 @@ test('a wand: the player casts with charges, the GM resolves the damage and the 
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'wand_of_fireballs' } });
   const inventory = await openInventory(player, 'Lia');
   const wand = tidyRow(inventory, 'Wand of Fireballs');
-  await expect(wand).toContainText('Cargas 7/7');
+  // Os usos ficam na coluna nativa; os controles de conjuração são abertos explicitamente.
+  await wand.getByRole('button', { name: 'usar', exact: true }).click();
+  const charges = wand.locator('.inventory-inline-controls .item-charges');
+  await expect(charges).toContainText('Cargas 7/7');
 
   // Sem sintonizar nem empunhar, o Host recusa.
-  await wand.getByRole('button', { name: 'Conjurar' }).click();
-  await expect(wand.getByRole('alert')).toBeVisible();
-  await wand.getByLabel('equipado').click();
-  await expect(wand.getByLabel('equipado')).toBeChecked();
-  await wand.getByLabel('sintonizado').click();
-  await expect(wand.getByLabel('sintonizado')).toBeChecked();
-  await wand.getByLabel('Magia de Wand of Fireballs').selectOption({ index: 2 });
-  await wand.getByRole('button', { name: 'Conjurar' }).click();
-  await expect(wand).toContainText('Cargas 4/7');
+  await charges.getByRole('button', { name: 'Conjurar', exact: true }).click();
+  await expect(charges.getByRole('alert')).toBeVisible();
+  const equipped = wand.getByRole('checkbox', { name: 'equipado', exact: true });
+  const attuned = wand.getByRole('checkbox', { name: 'sintonizado', exact: true });
+  await equipped.click();
+  await expect(equipped).toBeChecked();
+  await attuned.click();
+  await expect(attuned).toBeChecked();
+  await charges.getByLabel('Magia de Wand of Fireballs', { exact: true }).selectOption({ index: 2 });
+  await charges.getByRole('button', { name: 'Conjurar', exact: true }).click();
+  await expect(charges).toContainText('Cargas 4/7');
   await expect(chat(gm)).toContainText('Fireball');
   await expect(chat(gm)).toContainText('Conjurada em círculo maior (5º)');
 
   await gm.page.getByRole('region', { name: 'Amanhecer' }).getByRole('button', { name: 'Amanhecer' }).click();
   await expect(chat(player)).toContainText('Amanheceu.');
-  await expect(wand).not.toContainText('Cargas 4/7');
+  await expect(charges).toBeVisible();
+  await expect(charges).not.toContainText('Cargas 4/7');
 });
 
 test('Sneak Attack: the player marks it on the sheet, and the GM gets the damage to apply', async ({ table: { gm, player } }) => {
@@ -213,14 +219,16 @@ test('Sneak Attack: the player marks it on the sheet, and the GM gets the damage
   const id = await createCharacter(player, 'tiefling-rogue-5', 'Nix');
   await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'rapier' } });
   const inventory = await openInventory(player, 'Nix');
-  await inventory.getByLabel('equipado').click();
+  const rapier = tidyRow(inventory, 'Rapier').getByRole('checkbox', { name: 'equipado', exact: true });
+  await rapier.click();
+  await expect(rapier).toBeChecked();
   await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Zumbi' });
   const sneak = player.page.getByRole('checkbox', { name: /Sneak Attack/ });
   // Até acertar: a caixa se desmarca a cada ataque.
   await expect(async () => {
     await sneak.check();
-    await attackRow(player, 'Rapier').getByRole('button', { name: 'Usar Rapier', exact: true }).click();
+    await attackRow(player, 'Rapier').locator('.tidy-table-row-use-button').and(player.page.getByRole('button', { name: 'Rolar ataque: Rapier', exact: true })).click();
     await expect(sneak).not.toBeChecked();
     await expect(chat(gm)).toContainText('Sneak Attack', { timeout: 1500 });
   }).toPass({ timeout: 30_000 });
@@ -280,10 +288,12 @@ test('Bardic Inspiration on a missed attack: the attack waits and the player add
   await send(gm, { kind: 'adjustment.add', data: { characterId: fighter, name: 'Erra', effects: [{ type: 'flat_bonus', target: 'attack.melee', value: -20 }] } });
 
   const inventory = await openInventory(player, 'Thorin');
-  await inventory.getByLabel('equipado').click();
+  const sword = tidyRow(inventory, 'Longsword').getByRole('checkbox', { name: 'equipado', exact: true });
+  await sword.click();
+  await expect(sword).toBeChecked();
   await player.page.getByRole('tab', { name: 'Ações' }).click();
   await player.page.getByLabel('Alvo dos ataques').selectOption({ label: 'Goblin' });
-  const attack = attackRow(player, 'Longsword').getByRole('button', { name: 'Usar Longsword', exact: true });
+  const attack = attackRow(player, 'Longsword').locator('.tidy-table-row-use-button').and(player.page.getByRole('button', { name: 'Rolar ataque: Longsword', exact: true }));
   // Até errar (o 20 natural ainda acerta): no acerto o dado continua guardado.
   await expect(async () => {
     await attack.click();
@@ -346,7 +356,7 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
   await expect(unarmed.locator('[data-tidy-sheet-part="item-summary"]')).toContainText('1d8');
   // Até acertar.
   await expect(async () => {
-    await unarmed.getByRole('button', { name: 'Usar Unarmed Strike', exact: true }).click();
+    await unarmed.locator('.tidy-table-row-use-button').and(player.page.getByRole('button', { name: 'Rolar ataque: Unarmed Strike', exact: true })).click();
     await expect.poll(async () => (await stateOf(gm)).chat.findLast((e) => e.kind === 'attack_roll')?.hit, { timeout: 1500 }).toBe(true);
   }).toPass({ timeout: 30_000 });
   await player.page.getByRole('button', { name: 'Fechar ficha' }).click();
@@ -358,6 +368,7 @@ test('Stunning Strike: the Monk punches from the sheet and uses it on the hit, f
 test('a spell scroll: the player picks the spell when adding it and reads it', async ({ table: { gm, player } }) => {
   await createCharacter(player, 'elf-wizard-7', 'Lia');
   const inventory = await openInventory(player, 'Lia');
+  await player.page.getByRole('button', { name: 'Alternar para Modo Edição', exact: true }).click();
   const drawer = inventory.getByRole('button', { name: 'Adicionar item do compêndio', exact: true });
   await drawer.click();
   await inventory.getByRole('searchbox', { name: 'Adicionar item do compêndio', exact: true }).fill('spell scroll');

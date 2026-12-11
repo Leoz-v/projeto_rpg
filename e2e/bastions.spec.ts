@@ -32,6 +32,9 @@ test('an owner cancels a Bastion order from the group sheet without resolving it
   await order.selectOption('Craft');
   await expect.poll(readBastion).toMatchObject({ revision: 3, facilities: [{ name: 'Oficina', order: 'Craft' }] });
   await expect(ownerSheet.getByRole('button', { name: 'Preparar próximo turno' })).toHaveCount(0);
+  // A ficha flutuante pode cobrir a lista de grupos em janelas menores.
+  await ownerSheet.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await expect(ownerSheet).toHaveCount(0);
   await player.page.getByRole('region', { name: 'Grupos' }).getByRole('button', { name: 'Expedição (1)', exact: true }).click();
   const ownerGroup = player.page.getByRole('dialog', { name: 'Expedição', exact: true });
   await ownerGroup.getByRole('tab', { name: 'Bastiões', exact: true }).click();
@@ -46,6 +49,9 @@ test('an owner cancels a Bastion order from the group sheet without resolving it
   await expect(queued).toHaveCount(0);
   await ownerGroup.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
   await expect(ownerGroup).toHaveCount(0);
+  await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin', exact: true }).click();
+  await ownerSheet.getByRole('tab', { name: 'Bastião', exact: true }).click();
+  await expect(order).toHaveValue('');
   await order.selectOption('Craft');
   await expect.poll(readBastion).toMatchObject({ revision: 5, facilities: [{ order: 'Craft' }] });
 
