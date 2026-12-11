@@ -6,6 +6,7 @@ test('a GM renames a group through the Tidy sheet and the Host saves it', async 
   await hostCampaign(gm, 'Ficha Quadrone', await freePort());
 
   const groups = gm.page.getByRole('region', { name: 'Grupos', exact: true });
+  await groups.getByRole('button', { name: /Grupos/ }).click();
   await groups.getByRole('textbox', { name: 'Nome do grupo' }).fill('Expedição');
   await groups.getByRole('button', { name: 'Criar', exact: true }).click();
   await groups.getByRole('button', { name: 'Expedição (0)', exact: true }).click();

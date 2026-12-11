@@ -185,12 +185,12 @@ export const LIGHTING_PRESET_ORDER: readonly Exclude<LightingPresetId, 'custom'>
 ];
 
 export const LIGHTING_PRESET_LABELS: Record<LightingPresetId, string> = {
-  daylight: 'Daylight',
-  golden_hour: 'Golden Hour',
-  twilight: 'Twilight',
-  night: 'Night',
-  dungeon: 'Dungeon',
-  custom: 'Custom',
+  daylight: 'Dia',
+  golden_hour: 'Entardecer',
+  twilight: 'Crepúsculo',
+  night: 'Noite',
+  dungeon: 'Masmorra',
+  custom: 'Personalizada',
 };
 
 export function createDefaultLightingSettings(

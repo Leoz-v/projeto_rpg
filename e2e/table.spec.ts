@@ -1,7 +1,8 @@
-import { chat, expect, freePort, hostCampaign, joinTable, lobbyForm, requestJoin, say, test } from './support/app';
+import { chat, expect, freePort, hostCampaign, joinTable, lobbyForm, openTool, requestJoin, say, test } from './support/app';
 
 test('host a campaign, join it and talk', async ({ table: { gm, player } }) => {
   for (const person of [gm, player]) {
+    await openTool(person, 'Sessão');
     const list = person.page.getByRole('region', { name: 'Jogadores' }).getByRole('listitem');
     await expect(list).toHaveCount(2);
     await expect(list.nth(0)).toContainText('Mestre');
@@ -60,7 +61,7 @@ test('the campaign survives closing the app', async ({ table: { gm, player }, op
   await say(player, 'Guardem isto.');
   await expect(chat(gm).getByText('Guardem isto.')).toBeVisible();
   await gm.app.close();
-  await expect(lobbyForm(player, 'Entrar em mesa')).toBeVisible({ timeout: 30_000 });
+  await expect(player.page.getByRole('button', { name: 'Jogador' })).toBeVisible({ timeout: 30_000 });
 
   const back = await open('Mestre');
   await lobbyForm(back, 'Hospedar mesa').getByRole('button', { name: 'Hospedar' }).click();

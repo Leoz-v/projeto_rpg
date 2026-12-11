@@ -816,7 +816,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         </p>
       )}
       <div className="map3d-hud" role="toolbar" aria-label="Controles da câmera 3D">
-        <span className="map3d-badge">3D · {map.name}</span>
         <div className="map3d-hud-group" role="group" aria-label="Visualizador">
           <button
             type="button"
@@ -848,7 +847,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
               setCamera('orthographic');
             }}
           >
-            Ortho
+            Ortogonal
           </button>
           <button
             type="button"
@@ -878,7 +877,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+          <i className="fa-solid fa-crosshairs" aria-hidden /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
         </button>
         {targetedIds.length > 0 && (
           <button
@@ -906,7 +905,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          Régua
+          <i className="fa-solid fa-ruler" aria-hidden /> Régua
         </button>
         <button
           type="button"
@@ -925,7 +924,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          Luz
+          <i className="fa-solid fa-lightbulb" aria-hidden /> Luz
         </button>
         {isGm && (
           <button
@@ -944,11 +943,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
               }
             }}
           >
-            Névoa
+            <i className="fa-solid fa-cloud" aria-hidden /> Névoa
           </button>
         )}
         <button type="button" className={gridVisible ? 'active' : ''} onClick={toggleGrid}>
-          Grid
+          Grade
         </button>
         <button type="button" onClick={resetCamera}>
           Centralizar

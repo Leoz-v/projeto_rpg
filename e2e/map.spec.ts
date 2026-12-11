@@ -1,4 +1,4 @@
-import { chat, expect, test } from './support/app';
+import { chat, expect, openTool, test } from './support/app';
 import { canvas, createMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
 test('the map and the token reach the player, without the monster HP', async ({ table: { gm, player } }) => {
@@ -45,6 +45,7 @@ test('a hidden token leaves the player view and the combat order, and comes back
   await hud.getByLabel('Oculto dos jogadores').click();
   await expect.poll(() => tokenOf(player, 'Goblin')).toBeUndefined();
 
+  await openTool(gm, 'Encontros');
   const combat = { gm: gm.page.getByRole('region', { name: 'Combate' }), player: player.page.getByRole('region', { name: 'Combate' }) };
   await combat.gm.getByRole('button', { name: 'Iniciar combate' }).click();
   await expect(combat.gm.locator('.turn-order li')).toHaveCount(2);
@@ -76,6 +77,7 @@ test('the player ends only the own turn, and a new round starts', async ({ table
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: 'Ana' });
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await openTool(gm, 'Encontros');
   const combat = { gm: gm.page.getByRole('region', { name: 'Combate' }), player: player.page.getByRole('region', { name: 'Combate' }) };
   await combat.gm.getByRole('button', { name: 'Iniciar combate' }).click();
   await expect(combat.player.locator('.turn-order li')).toHaveCount(2);

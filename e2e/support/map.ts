@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../../src/shared/ipc';
 import type { SessionState, Token } from '../../src/shared/protocol';
-import { expect, type Person } from './app';
+import { expect, openTool, type Person } from './app';
 
 /** O mapa pela interface (painel do mestre, canvas e HUD) e pelo estado que cada app recebeu. */
 
@@ -25,6 +25,7 @@ export const canvas = (person: Person): Locator => person.page.locator('.map-can
 
 /** Dimensões ímpares: o centro da tela é o centro de uma célula, onde o token novo nasce. */
 export async function createMap(gm: Person, name: string): Promise<void> {
+  await openTool(gm, 'Mapas');
   await panel(gm, 'Mapas').getByRole('button', { name: 'Novo mapa 2D' }).click();
   await panel(gm, 'Mapas').getByLabel('Nome do mapa').fill(name);
   await panel(gm, 'Mapas').getByLabel('Largura (células)').fill('11');
@@ -36,6 +37,7 @@ export async function createMap(gm: Person, name: string): Promise<void> {
 
 /** Põe um monstro do compêndio no centro da tela. */
 export async function placeMonster(gm: Person, monster: string, options: { name: string; owner?: string }): Promise<void> {
+  await openTool(gm, 'Tokens');
   const tokens = panel(gm, 'Tokens');
   const change = tokens.getByRole('button', { name: 'Trocar', exact: true });
   if (await change.isVisible()) await change.click();

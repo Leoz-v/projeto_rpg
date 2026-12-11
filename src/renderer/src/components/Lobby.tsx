@@ -13,18 +13,20 @@ const optional = (value: string): string | undefined => (value.trim() === '' ? u
 const date = (at: number): string => new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 interface FormProps {
+  active: boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
   preferences: Preferences;
   onError: (message: string | null) => void;
 }
 
-function HostForm({ preferences, campaigns, onError, onDeleted }: FormProps & { campaigns: CampaignSummary[]; onDeleted: () => void }) {
+function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDeleted }: FormProps & { campaigns: CampaignSummary[]; onDeleted: () => void }) {
   // Com campanhas salvas, a mais recente vem selecionada: o caso comum é continuar.
   const [selected, setSelected] = useState<string>(campaigns[0]?.id ?? NEW_CAMPAIGN);
   const [campaignName, setCampaignName] = useState('');
   const [displayName, setDisplayName] = useState(preferences.displayName ?? '');
   const [port, setPort] = useState(String(preferences.lastPort ?? DEFAULT_PORT));
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
 
   /** Exclui a campanha selecionada, depois de confirmar; o arquivo vai para a Lixeira. */
   const remove = async (): Promise<void> => {
@@ -55,91 +57,56 @@ function HostForm({ preferences, campaigns, onError, onDeleted }: FormProps & { 
   };
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)}>
+    <form hidden={!active} onSubmit={(e) => void submit(e)}>
       <h2>Hospedar mesa</h2>
-      <p className="hint">Você será o mestre. O app precisa ficar aberto durante a sessão.</p>
-      <label>
-        Campanha
-        <select
-          value={selected}
-          onChange={(e) => {
-            setSelected(e.target.value);
-          }}
-        >
-          {campaigns.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} (última sessão em {date(c.lastOpenedAt)})
-            </option>
-          ))}
-          <option value={NEW_CAMPAIGN}>Nova campanha…</option>
-        </select>
-      </label>
-      {selected !== NEW_CAMPAIGN && (
-        <button type="button" className="link danger" onClick={() => void remove()} disabled={busy}>
-          Excluir esta campanha
-        </button>
+      <p>Como mestre, mantenha o app aberto durante a sessão.</p>
+      {campaigns.length > 0 && (
+        <div className="campaign-picker">
+          <label>Campanha
+            <select value={selected} disabled={busy} onChange={(e) => { setSelected(e.target.value); onError(null); }}>
+              {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name} · {date(c.lastOpenedAt)}</option>)}
+              <option value={NEW_CAMPAIGN}>Nova campanha…</option>
+            </select>
+          </label>
+          {selected === NEW_CAMPAIGN ? null : (
+            <>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { setSelected(NEW_CAMPAIGN); onError(null); }}>
+                <i className="fa-solid fa-plus" aria-hidden /> Nova
+              </button>
+              <button type="button" className="secondary danger" title="Excluir esta campanha" aria-label="Excluir esta campanha" onClick={() => void remove()} disabled={busy}>
+                <i className="fa-solid fa-trash-can" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
       )}
       {selected === NEW_CAMPAIGN && (
-        <label>
-          Nome da campanha
-          <input
-            value={campaignName}
-            onChange={(e) => {
-              setCampaignName(e.target.value);
-            }}
-            required
-            maxLength={100}
-          />
+        <label>Nome da campanha
+          <input required maxLength={100} placeholder="Ex.: O vale das brumas" value={campaignName} onChange={(e) => { setCampaignName(e.target.value); }} />
         </label>
       )}
-      <label>
-        Seu nome
-        <input
-          value={displayName}
-          onChange={(e) => {
-            setDisplayName(e.target.value);
-          }}
-          required
-          maxLength={100}
-        />
+      <label>Seu nome
+        <input required maxLength={100} placeholder="Nome do mestre" value={displayName} onChange={(e) => { setDisplayName(e.target.value); }} />
       </label>
-      <label>
-        Porta
-        <input
-          type="number"
-          min={1024}
-          max={65535}
-          value={port}
-          onChange={(e) => {
-            setPort(e.target.value);
-          }}
-          required
-        />
-      </label>
-      <label>
-        Senha da mesa (opcional)
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-          }}
-          maxLength={100}
-          autoComplete="new-password"
-        />
-      </label>
-      <button type="submit" disabled={busy}>
-        {busy ? 'Abrindo…' : 'Hospedar'}
+      <div className="connection-fields">
+        <label>Senha da mesa <small>(opcional)</small>
+          <input type="password" autoComplete="new-password" maxLength={100} placeholder="Sem senha" value={password} onChange={(e) => { setPassword(e.target.value); }} />
+        </label>
+        <label>Porta
+          <input type="number" min={1024} max={65535} value={port} onChange={(e) => { setPort(e.target.value); }} required />
+        </label>
+      </div>
+      <button type="submit" disabled={busy || !displayName.trim() || (selected === NEW_CAMPAIGN && !campaignName.trim())}>
+        {busy ? 'Abrindo…' : 'Hospedar mesa'} <i className="fa-solid fa-arrow-right" aria-hidden />
       </button>
     </form>
   );
 }
 
-function JoinForm({ preferences, onError }: FormProps) {
+function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
   const [address, setAddress] = useState(preferences.lastAddress ?? '');
   const [displayName, setDisplayName] = useState(preferences.displayName ?? '');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -152,45 +119,20 @@ function JoinForm({ preferences, onError }: FormProps) {
   };
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)}>
+    <form hidden={!active} onSubmit={(e) => void submit(e)}>
       <h2>Entrar em mesa</h2>
-      <p className="hint">Peça ao mestre o endereço (ex.: 100.64.0.7 ou 100.64.0.7:{DEFAULT_PORT}).</p>
-      <label>
-        Endereço do Host
-        <input
-          value={address}
-          onChange={(e) => {
-            setAddress(e.target.value);
-          }}
-          required
-          placeholder="100.64.0.7"
-        />
+      <p>Use o endereço que o mestre enviou para você.</p>
+      <label>Endereço do Host
+        <input required placeholder={`100.64.0.7:${DEFAULT_PORT}`} value={address} onChange={(e) => { setAddress(e.target.value); }} />
       </label>
-      <label>
-        Seu nome
-        <input
-          value={displayName}
-          onChange={(e) => {
-            setDisplayName(e.target.value);
-          }}
-          required
-          maxLength={100}
-        />
+      <label>Seu nome
+        <input required maxLength={100} placeholder="Nome do jogador" value={displayName} onChange={(e) => { setDisplayName(e.target.value); }} />
       </label>
-      <label>
-        Senha da mesa
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-          }}
-          maxLength={100}
-          autoComplete="off"
-        />
+      <label>Senha da mesa <small>(opcional)</small>
+        <input type="password" autoComplete="off" maxLength={100} placeholder="Sem senha" value={password} onChange={(e) => { setPassword(e.target.value); }} />
       </label>
-      <button type="submit" disabled={busy}>
-        {busy ? 'Conectando…' : 'Entrar'}
+      <button type="submit" disabled={busy || !displayName.trim() || !address.trim()}>
+        {busy ? 'Conectando…' : 'Entrar na mesa'} <i className="fa-solid fa-arrow-right" aria-hidden />
       </button>
     </form>
   );
@@ -230,24 +172,40 @@ function useLobbyData(): { data: { preferences: Preferences; campaigns: Campaign
 export function Lobby({ notice }: { notice?: string | undefined }) {
   const [error, setError] = useState<string | null>(null);
   const { data, reloadCampaigns } = useLobbyData();
+  const [busy, setBusy] = useState(false);
+  const [host, setHost] = useState(true);
   return (
     <main className="lobby">
-      <h1>VTT</h1>
-      <p className="hint">Mesa virtual para campanhas da 5ª edição (SRD 5.2.1).</p>
-      <UpdateNotice />
-      {notice && !error && <p className="notice">{notice}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {data && (
-        <div className="lobby-forms">
-          <HostForm preferences={data.preferences} campaigns={data.campaigns} onError={setError} onDeleted={reloadCampaigns} />
-          <JoinForm preferences={data.preferences} onError={setError} />
+      <div className="cover">
+        <h1><i className="fa-solid fa-dice-d20" aria-hidden /> VTT</h1>
+        <div className="cover-caption">
+          <div aria-hidden className="ornament">✦</div>
+          Mesa virtual
+          <p>Compatível com a 5ª edição · SRD 5.2.1</p>
         </div>
-      )}
-      <Versions />
+      </div>
+      <div className="lobby-panel">
+        <div className="lobby-content">
+          <UpdateNotice />
+          <div className="roles" role="group" aria-label="Papel na mesa">
+            <button type="button" aria-pressed={host} disabled={busy} onClick={() => { setHost(true); setError(null); }}>
+              <i className="fa-solid fa-crown" aria-hidden /> Mestre
+            </button>
+            <button type="button" aria-pressed={!host} disabled={busy} onClick={() => { setHost(false); setError(null); }}>
+              <i className="fa-solid fa-hat-wizard" aria-hidden /> Jogador
+            </button>
+          </div>
+          {notice && !error && <p className="notice" role="status">{notice}</p>}
+          {data ? (
+            <>
+              <HostForm active={host} busy={busy} setBusy={setBusy} preferences={data.preferences} campaigns={data.campaigns} onError={setError} onDeleted={reloadCampaigns} />
+              <JoinForm active={!host} busy={busy} setBusy={setBusy} preferences={data.preferences} onError={setError} />
+            </>
+          ) : <p role="status">Carregando campanhas…</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+        <Versions />
+      </div>
     </main>
   );
 }

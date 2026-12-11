@@ -1,7 +1,8 @@
 import { type SyntheticEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
-import { CHAT_HELP, parseChatInput } from './chat-command';
+import { DiceTray } from './DiceTray';
+import { parseChatInput } from './chat-command';
 import { type RollPart, rollParts } from './roll-parts';
 import { addToChatLog, type ChatLog, chatLogEntries, chatLogWithWindow, EMPTY_CHAT_LOG, firstChatIndex } from './chat-log';
 import { FeatureUsedBody, StrikeFeatureActions } from './FeatureUses';
@@ -96,7 +97,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
   switch (entry.kind) {
     case 'message':
       return (
-        <li className="entry">
+        <li className="entry message">
           {header}
           <p>{entry.text}</p>
         </li>
@@ -419,7 +420,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
   }
 }
 
-export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFrom: number; viewer: ChatViewer }) {
+export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; state: SessionState; chatFrom: number; viewer: ChatViewer }) {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -440,8 +441,8 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
   const lastId = state.chat.at(-1)?.id;
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
-  }, [lastId]);
+    if (visible) end.current?.scrollIntoView({ block: 'end' });
+  }, [lastId, visible]);
 
   const loadOlder = async (): Promise<void> => {
     setLoadingOlder(true);
@@ -455,9 +456,10 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
     setSaved({ campaignId: state.campaign.id, log: addToChatLog(log, result.value.from, result.value.entries) });
   };
 
-  const submit = async (event?: SyntheticEvent): Promise<void> => {
+  const submit = async (event?: SyntheticEvent, quickRoll?: string): Promise<void> => {
     event?.preventDefault();
-    const command = parseChatInput(input);
+    if (busy) return;
+    const command = parseChatInput(quickRoll ?? input);
     if (!command.ok) {
       setError(command.message);
       return;
@@ -466,7 +468,7 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
     const refused = await sendIntent(command.intent);
     setBusy(false);
     setError(refused);
-    if (!refused) setInput('');
+    if (!refused && !quickRoll) setInput((draft) => draft === input ? '' : draft);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -478,6 +480,7 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
 
   return (
     <section className="chat" aria-label="Chat e rolagens">
+      <h2><i className="fa-solid fa-comments" aria-hidden /> Chat e rolagens</h2>
       <ol className="log">
         {first > 0 && (
           <li className="chat-older">
@@ -486,7 +489,14 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
             </button>
           </li>
         )}
-        {entries.length === 0 && <li className="hint">{CHAT_HELP}</li>}
+        {entries.length === 0 && (
+          <li className="chat-empty">
+            <i className="fa-solid fa-feather-pointed" aria-hidden />
+            <strong>Início da conversa</strong>
+            <span>Envie uma mensagem ou role um dado.</span>
+            <span><code>/r 2d6+3</code> para a mesa<br /><code>/gr 1d20</code> só para você e o mestre</span>
+          </li>
+        )}
         {entries.map((entry) => (
           <Entry key={entry.id} entry={entry} author={state.players[entry.authorId]?.displayName ?? 'Desconhecido'} context={context} />
         ))}
@@ -501,6 +511,7 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
         ))}
         <li ref={end} aria-hidden />
       </ol>
+      <DiceTray busy={busy} onRoll={(command) => void submit(undefined, command)} />
       <form className="composer" onSubmit={(e) => void submit(e)}>
         {error && (
           <p className="error" role="alert">
@@ -514,12 +525,12 @@ export function Chat({ state, chatFrom, viewer }: { state: SessionState; chatFro
             setError(null);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Mensagem, /r 2d6+3 ou /gr 1d20"
+          placeholder="Mensagem ou /r 2d6+3"
           rows={2}
           aria-label="Mensagem"
         />
-        <button type="submit" disabled={busy}>
-          Enviar
+        <button type="submit" disabled={busy || !input.trim()} aria-label="Enviar" title="Enviar (Enter)">
+          <i aria-hidden className="fa-solid fa-paper-plane" />
         </button>
       </form>
     </section>

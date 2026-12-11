@@ -145,13 +145,13 @@ export interface MapStageEvents {
 }
 
 const COLORS = {
-  background: 0x16151a,
-  mapFloor: 0x22212a,
+  background: 0x101115,
+  mapFloor: 0x29292e,
   grid: 0xffffff,
-  border: 0x8f7cf7,
-  playerToken: 0x8f7cf7,
+  border: 0xe9b66f,
+  playerToken: 0x619ab4,
   otherToken: 0xc0504d,
-  outline: 0x14121c,
+  outline: 0x0e191c,
   selected: 0xffd166,
   active: 0x5fd38d,
   target: 0xff5a5f,
@@ -360,6 +360,7 @@ export class MapStage {
   private shownFogKey = '';
   private renderedBgTexture: Texture | null = null;
   private camera: Camera = { x: 0, y: 0, zoom: 1 };
+  private readonly observer: ResizeObserver;
   private scene: Scene = {
     map: null,
     tokens: [],
@@ -450,8 +451,22 @@ export class MapStage {
     });
     app.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     app.canvas.addEventListener('contextmenu', this.onContextMenu);
+    // Pixi acompanha a janela. Recolher um painel muda só o elemento do mapa.
+    this.observer = new ResizeObserver(() => { app.queueResize(); });
+    if (app.resizeTo instanceof HTMLElement) this.observer.observe(app.resizeTo);
+    let viewport = { width: app.screen.width, height: app.screen.height };
     app.renderer.on('resize', () => {
       app.stage.hitArea = app.screen;
+      const { width, height } = app.screen;
+      const map = this.scene.map;
+      const fitted = map && fitMap(map, viewport);
+      const { x, y, zoom } = this.camera;
+      if (map && fitted && x === fitted.x && y === fitted.y && zoom === fitted.zoom) {
+        this.setCamera(fitMap(map, app.screen));
+      } else {
+        this.setCamera({ zoom, x: x + (width - viewport.width) / 2, y: y + (height - viewport.height) / 2 });
+      }
+      viewport = { width, height };
     });
   }
 
@@ -466,6 +481,7 @@ export class MapStage {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.observer.disconnect();
     this.renderedBgTexture?.destroy(true);
     this.renderedBgTexture = null;
     this.sceneLayer.filters = [];
@@ -982,6 +998,20 @@ export class MapStage {
     const targetPips = new Container();
 
     container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, ring, targetPips);
+
+    if (!token.image && !imprecise && !dead) {
+      // A inicial permanece na vertical quando o jogador gira o token.
+      disc.circle(radius, radius, radius * 0.76).stroke({ color: COLORS.outline, alpha: 0.55, width: side * 0.02 });
+      const initial = new Text({
+        text: Array.from(token.name.trim())[0]?.toLocaleUpperCase('pt-BR') ?? '',
+        style: { fill: 0xfff5df, fontSize: side * 0.48, fontFamily: 'Girassol', stroke: { color: COLORS.outline, width: side * 0.035 } },
+        resolution: 2,
+      });
+      initial.anchor.set(0.5);
+      initial.position.set(radius, radius);
+      initial.alpha = body.alpha;
+      container.addChild(initial);
+    }
 
     if (token.image && !imprecise) {
       const sha = token.image;

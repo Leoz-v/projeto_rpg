@@ -103,6 +103,7 @@ test('the Effects tab reflects concentration, turn expiry, and rest without clea
   await expect(manual).toBeVisible();
 
   await send({ kind: 'combat.end', data: {} });
+  await page.getByRole('navigation', { name: 'Ferramentas da mesa' }).getByRole('button', { name: 'Jornada' }).press('Enter');
   for (const kind of ['short', 'long'] as const) {
     await send({ kind: 'rest.start', data: { kind, characterIds: [characterId] } });
     await page.getByRole('region', { name: 'Descanso', exact: true }).getByRole('button', { name: 'Terminar descanso', exact: true }).press('Enter');

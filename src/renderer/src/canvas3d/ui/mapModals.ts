@@ -68,7 +68,7 @@ export class MapModalsController {
 
   // Draft state for New Map modal
   private draft: CreateMapOptions = {
-    name: 'New Encounter',
+    name: 'Novo encontro',
     width: 32,
     length: 32,
     template: 'flat',
@@ -122,7 +122,7 @@ export class MapModalsController {
   openNewMap(): void {
     this.activeModal = 'new';
     this.draft = {
-      name: 'New Encounter',
+      name: 'Novo encontro',
       width: this.controller.grid.width,
       length: this.controller.grid.length,
       template: 'flat',
@@ -194,25 +194,25 @@ export class MapModalsController {
     const metersL = (d.length * TILE_SIZE_METERS).toFixed(0);
 
     this.modalHost.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Create New Map">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Novo mapa">
         <div class="modal-header">
           <div>
-            <h3>Create New Map</h3>
-            <p class="modal-sub">Configure D&amp;D 5ft / 1.5m grid dimensions and starting terrain.</p>
+            <h3>Novo mapa</h3>
+            <p class="modal-sub">Escolha o tamanho da grade e o terreno inicial. Cada célula mede 5 ft (1,5 m).</p>
           </div>
           <button class="btn small" id="nm-close">✕</button>
         </div>
 
         <div class="modal-body">
           <div class="field">
-            <div class="field-row"><span>Map Name</span></div>
+            <div class="field-row"><span>Nome do mapa</span></div>
             <input type="text" id="nm-name" value="${escapeHtml(d.name)}" placeholder="e.g. Goblin Ambush Bridge" />
           </div>
 
           <div class="field">
             <div class="field-row">
-              <span>Size Presets</span>
-              <strong>${d.width}×${d.length} tiles · ${feetW}×${feetL} ft (${metersW}×${metersL} m)</strong>
+              <span>Tamanhos</span>
+              <strong>${d.width}×${d.length} células · ${feetW}×${feetL} ft (${metersW}×${metersL} m)</strong>
             </div>
             <div class="preset-grid">
               ${MAP_SIZE_PRESETS.map((p) => {
@@ -227,27 +227,27 @@ export class MapModalsController {
 
           <div class="grid-2">
             <div class="field">
-              <div class="field-row"><span>Width (tiles)</span><strong>${feetW} ft</strong></div>
+              <div class="field-row"><span>Largura (células)</span><strong>${feetW} ft</strong></div>
               <input type="number" id="nm-width" min="${MIN_MAP_TILES}" max="${MAX_MAP_TILES}" step="2" value="${d.width}" />
             </div>
             <div class="field">
-              <div class="field-row"><span>Length (tiles)</span><strong>${feetL} ft</strong></div>
+              <div class="field-row"><span>Comprimento (células)</span><strong>${feetL} ft</strong></div>
               <input type="number" id="nm-length" min="${MIN_MAP_TILES}" max="${MAX_MAP_TILES}" step="2" value="${d.length}" />
             </div>
           </div>
 
           <div class="field">
-            <div class="field-row"><span>Starting Terrain Template</span></div>
+            <div class="field-row"><span>Terreno inicial</span></div>
             <div class="grid-3">
-              <button class="btn small ${d.template === 'flat' ? 'active' : ''}" data-tpl="flat">Flat Canvas</button>
-              <button class="btn small ${d.template === 'rolling_hills' ? 'active' : ''}" data-tpl="rolling_hills">Rolling Hills</button>
-              <button class="btn small ${d.template === 'dungeon' ? 'active' : ''}" data-tpl="dungeon">Dungeon</button>
+              <button class="btn small ${d.template === 'flat' ? 'active' : ''}" data-tpl="flat">Plano</button>
+              <button class="btn small ${d.template === 'rolling_hills' ? 'active' : ''}" data-tpl="rolling_hills">Colinas</button>
+              <button class="btn small ${d.template === 'dungeon' ? 'active' : ''}" data-tpl="dungeon">Masmorra</button>
             </div>
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <div class="field-row"><span>Base Underlay</span></div>
+              <div class="field-row"><span>Piso</span></div>
               <select id="nm-underlay">
                 ${underlays
                   .map(
@@ -258,15 +258,15 @@ export class MapModalsController {
               </select>
             </div>
             <div class="field">
-              <div class="field-row"><span>Base Elevation</span><strong>${d.baseElevationFeet >= 0 ? '+' : ''}${d.baseElevationFeet} ft</strong></div>
+              <div class="field-row"><span>Elevação inicial</span><strong>${d.baseElevationFeet >= 0 ? '+' : ''}${d.baseElevationFeet} ft</strong></div>
               <input type="range" id="nm-elev" min="-10" max="20" step="2.5" value="${d.baseElevationFeet}" />
             </div>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button class="btn" id="nm-cancel">Cancel</button>
-          <button class="btn primary" id="nm-create">Create Map (${d.width}×${d.length})</button>
+          <button class="btn" id="nm-cancel">Cancelar</button>
+          <button class="btn primary" id="nm-create">Criar mapa (${d.width}×${d.length})</button>
         </div>
       </div>
     `;
@@ -393,7 +393,7 @@ export class MapModalsController {
 
             <div class="field">
               <div class="field-row">
-                <span>Map Name</span>
+                <span>Nome do mapa</span>
                 <strong>${c.grid.width}×${c.grid.length} (${c.grid.width * 5}×${c.grid.length * 5} ft) · ${c.assets.placedAssets.length} props</strong>
               </div>
               <input type="text" id="sm-name" value="${escapeHtml(currentName)}" placeholder="Enter map name..." />
@@ -427,7 +427,7 @@ export class MapModalsController {
           <div class="modal-footer">
             <button class="btn" id="sm-download" title="${canPickSaveFile ? 'Choose a .vttmap.json file on disk (future Ctrl+S saves directly to it)' : 'Download standalone .vttmap.json file'}">${canPickSaveFile ? 'Save to File...' : 'Download File'}</button>
             <div class="modal-footer-right">
-              <button class="btn" id="sm-cancel">Cancel</button>
+              <button class="btn" id="sm-cancel">Cancelar</button>
               <button class="btn primary" id="sm-save">Save to Workspace</button>
             </div>
           </div>

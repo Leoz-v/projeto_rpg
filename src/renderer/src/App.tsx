@@ -6,7 +6,7 @@ export function App() {
   const table = useTable();
   switch (table.status) {
     case 'loading':
-      return <main className="lobby" aria-busy />;
+      return <main className="startup" aria-busy role="status">Abrindo a mesa…</main>;
     case 'lobby':
       return <Lobby notice={table.notice} />;
     case 'table':

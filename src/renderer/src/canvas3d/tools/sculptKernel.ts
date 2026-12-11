@@ -60,8 +60,8 @@ export interface SculptPreset {
 export const SCULPT_PRESETS: readonly SculptPreset[] = [
   {
     id: 'soft_hills',
-    label: 'Soft Hills',
-    description: 'Gentle Gaussian raise, broad radius, low strength',
+    label: 'Colinas',
+    description: 'Elevação suave e ampla',
     patch: {
       mode: 'RAISE',
       shape: 'CIRCLE',
@@ -74,8 +74,8 @@ export const SCULPT_PRESETS: readonly SculptPreset[] = [
   },
   {
     id: 'dnd_ledge',
-    label: '5 ft Ledge',
-    description: 'D&D tactical 5 ft (1.5 m) elevation contours',
+    label: 'Degrau de 5 ft',
+    description: 'Desnível de 5 ft (1,5 m)',
     patch: {
       mode: 'TERRACE',
       shape: 'SQUARE',
@@ -91,8 +91,8 @@ export const SCULPT_PRESETS: readonly SculptPreset[] = [
   },
   {
     id: 'terraced_hill',
-    label: 'Terraced Hill',
-    description: 'Square footprint with crisp elevation bands',
+    label: 'Terraços',
+    description: 'Patamares quadrados bem definidos',
     patch: {
       mode: 'TERRACE',
       shape: 'SQUARE',
@@ -108,8 +108,8 @@ export const SCULPT_PRESETS: readonly SculptPreset[] = [
   },
   {
     id: 'ridge_line',
-    label: 'Ridge Line',
-    description: 'Continuous crest with shaped shoulders',
+    label: 'Cordilheira',
+    description: 'Crista contínua com encostas',
     patch: {
       mode: 'RIDGE',
       shape: 'CIRCLE',
@@ -125,8 +125,8 @@ export const SCULPT_PRESETS: readonly SculptPreset[] = [
   },
   {
     id: 'carved_channel',
-    label: 'Carved Channel',
-    description: 'Valley trench cross-section for rivers & ditches',
+    label: 'Canal',
+    description: 'Vale estreito para rios e valas',
     patch: {
       mode: 'VALLEY',
       shape: 'CIRCLE',
@@ -142,8 +142,8 @@ export const SCULPT_PRESETS: readonly SculptPreset[] = [
   },
   {
     id: 'level_site',
-    label: 'Level Site',
-    description: 'Hard-edged square flatten for buildings & camps',
+    label: 'Plano',
+    description: 'Base plana para construções e acampamentos',
     patch: {
       mode: 'FLATTEN',
       shape: 'SQUARE',

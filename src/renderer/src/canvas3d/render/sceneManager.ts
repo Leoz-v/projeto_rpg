@@ -54,6 +54,7 @@ export class SceneManager {
   private readonly onWebGlContextLost: (e: Event) => void;
   private readonly onWebGlContextRestored: () => void;
   private destroyed = false;
+  private readonly observer: ResizeObserver;
 
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -78,6 +79,8 @@ export class SceneManager {
     orbit: OrbitCamera
   ) {
     this.app = app;
+    this.observer = new ResizeObserver(() => { app.queueResize(); });
+    if (app.resizeTo instanceof HTMLElement) this.observer.observe(app.resizeTo);
     this.view = view;
     this.worldRoot = worldRoot;
     this.surfaceRoot = surfaceRoot;
@@ -529,6 +532,7 @@ export class SceneManager {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.observer.disconnect();
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);

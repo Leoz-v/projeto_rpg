@@ -1,7 +1,8 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { sendIntent } from '../store/table';
-import { clearActiveMapDrag, startMapDrag } from './map-drag';
+import type { MapStageHandle } from '../canvas/MapStage';
+import { clearActiveMapDrag, dropTokenOnMap, startMapDrag } from './map-drag';
 import { SidebarSection } from './SidebarSection';
 
 /**
@@ -10,10 +11,15 @@ import { SidebarSection } from './SidebarSection';
  * qualquer jogador que já entrou na mesa.
  */
 
-export function Characters({ view, onOpen }: { view: TableView; onOpen: (characterId: string) => void }) {
+export function Characters({ view, stage, onOpen }: { view: TableView; stage: MapStageHandle | null; onOpen: (characterId: string) => void }) {
   const { playerId, role } = view.info;
   const isGm = role === 'gm';
-  const canDragToMap = isGm && view.state.activeMapId !== null;
+  const map = isGm && view.state.activeMapId ? view.state.maps[view.state.activeMapId] : undefined;
+  const canDragToMap = !!map;
+  const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [placing, setPlacing] = useState<string | null>(null);
+  const placed = new Set(Object.values(view.state.tokens).filter((token) => token.mapId === view.state.activeMapId).map((token) => token.characterId));
   const [name, setName] = useState('');
   const [ownerId, setOwnerId] = useState(playerId);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +39,9 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
   const characters = Object.values(view.state.characters).sort(
     (a, b) => Number(b.ownerId === playerId) - Number(a.ownerId === playerId) || a.name.localeCompare(b.name, 'pt-BR'),
   );
+  const term = query.trim().toLocaleLowerCase('pt-BR');
+  const filtered = characters.filter((c) => [c.name, view.state.players[c.ownerId]?.displayName]
+    .some((value) => value?.toLocaleLowerCase('pt-BR').includes(term)));
   const players = Object.entries(view.state.players).sort(([, a], [, b]) => a.displayName.localeCompare(b.displayName, 'pt-BR'));
 
   const create = async (event: SyntheticEvent): Promise<void> => {
@@ -45,6 +54,8 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
     setBusy(false);
     setError(refused);
     if (refused) return;
+    setAdding(false);
+    setQuery('');
     awaiting.current = { known, name: trimmed, ownerId };
     setName('');
   };
@@ -59,46 +70,64 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
       defaultOpen
     >
       {characters.length === 0 ? (
-        <p className="hint">Nenhum personagem ainda.</p>
+        <p className="hint">Crie o primeiro personagem para abrir a ficha.</p>
       ) : (
-        <ul>
-          {characters.map((c) => (
-            <li
-              key={c.id}
-              className={canDragToMap ? 'character-row draggable-to-map' : 'character-row'}
-              draggable={canDragToMap}
-              title={canDragToMap ? 'Arraste para o mapa para colocar o token' : undefined}
-              onDragStart={
-                canDragToMap
-                  ? (e) => {
-                      startMapDrag(e.dataTransfer, { kind: 'character', characterId: c.id, label: c.name });
-                    }
-                  : undefined
-              }
-              onDragEnd={canDragToMap ? clearActiveMapDrag : undefined}
-            >
-              {canDragToMap && (
-                <span className="drag-grip" aria-hidden="true">
-                  ⋮⋮
-                </span>
-              )}
-              {c.portrait && <img src={`vtt-asset://${c.portrait}`} alt="" className="character-portrait-thumb" draggable={false} />}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  onOpen(c.id);
-                }}
+        <>
+          <input type="search" aria-label="Buscar por personagem ou jogador" placeholder="Personagem ou jogador" value={query} onChange={(e) => { setQuery(e.target.value); }} />
+          {filtered.length === 0 && <p className="hint">Nenhum personagem encontrado.</p>}
+          <ul className="roster">
+            {filtered.map((c) => (
+              <li
+                key={c.id}
+                className={canDragToMap ? 'character-row draggable-to-map' : 'character-row'}
+                draggable={canDragToMap}
+                title={canDragToMap ? 'Arraste para o mapa para colocar o token' : undefined}
+                onDragStart={
+                  canDragToMap
+                    ? (e) => {
+                        startMapDrag(e.dataTransfer, { kind: 'character', characterId: c.id, label: c.name });
+                      }
+                    : undefined
+                }
+                onDragEnd={canDragToMap ? clearActiveMapDrag : undefined}
               >
-                {c.name}
-              </button>
-              {c.ownerId === playerId ? <span className="tag">seu</span> : <small className="hint">{view.state.players[c.ownerId]?.displayName ?? '?'}</small>}
-              {c.baseScores === null && <small className="hint">rascunho</small>}
-            </li>
-          ))}
-        </ul>
+                <button type="button" className="actor-button" aria-label={c.name} onClick={() => { onOpen(c.id); }}>
+                  {c.portrait ? <img src={`vtt-asset://${c.portrait}`} alt="" draggable={false} /> : (
+                    <span className="actor-initial">{Array.from(c.name)[0]?.toLocaleUpperCase('pt-BR')}</span>
+                  )}
+                  <span>
+                    <strong>{c.name}</strong>
+                    <small>{c.ownerId === playerId ? 'Você' : view.state.players[c.ownerId]?.displayName ?? 'Sem jogador'}
+                      {c.baseScores === null && ' · Rascunho'}
+                      {placed.has(c.id) && ' · No mapa'}
+                    </small>
+                  </span>
+                </button>
+                {map && (
+                  <button type="button" className="place-actor" disabled={!stage || placing !== null}
+                    title={placed.has(c.id) ? 'Colocar outro token no centro do mapa' : 'Colocar no centro do mapa'}
+                    aria-label={`Colocar token de ${c.name}`}
+                    onClick={() => {
+                      if (!stage) return;
+                      setPlacing(c.id);
+                      void dropTokenOnMap({ kind: 'character', characterId: c.id, label: c.name }, stage.viewCenter(), map, view.state)
+                        .then((message) => { setError(message); setPlacing(null); });
+                    }}>
+                    <i className="fa-solid fa-map-pin" aria-hidden />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <form className="stack" onSubmit={(e) => void create(e)}>
+      {error && <p className="error" role="alert">{error}</p>}
+      {characters.length > 0 && (
+        <button type="button" className="secondary toggle-actor" aria-expanded={adding} onClick={() => { setAdding(!adding); }}>
+          <i className={adding ? 'fa-solid fa-xmark' : 'fa-solid fa-plus'} aria-hidden /> {adding ? 'Cancelar' : 'Novo personagem'}
+        </button>
+      )}
+      {(characters.length === 0 || adding) && <form className="stack" onSubmit={(e) => void create(e)}>
         <label>
           Novo personagem
           <input
@@ -129,15 +158,10 @@ export function Characters({ view, onOpen }: { view: TableView; onOpen: (charact
             </select>
           </label>
         )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
         <button type="submit" disabled={busy || name.trim() === ''}>
-          Criar personagem
+          {busy ? 'Criando…' : 'Criar personagem'}
         </button>
-      </form>
+      </form>}
     </SidebarSection>
   );
 }
