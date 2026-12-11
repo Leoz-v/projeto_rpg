@@ -23,6 +23,8 @@
     "./forms": "./src/engine/forms.ts",
     "./encounters": "./src/engine/encounters.ts",
     "./travel": "./src/engine/travel.ts",
+    "./coins": "./src/engine/coins.ts",
+    "./bastions": "./src/engine/bastions.ts",
     "./convert": "./src/convert/index.ts"
   },
   "scripts": {

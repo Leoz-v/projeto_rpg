@@ -2,6 +2,8 @@ import { currentHitPoints } from 'rules-engine/hit-points';
 import { availableHitDice } from 'rules-engine/rest';
 import { ABILITIES, SKILLS } from 'rules-engine/schemas';
 import type { DerivedSheet } from 'rules-engine';
+import type { TidyGroupMember } from 'tidy5e-sheet';
+import { purseInCp, COIN_VALUE_CP } from 'rules-engine/coins';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { SessionCharacter } from '../../../shared/protocol';
 import { nameOf, SENSE_LABEL } from './sheet-labels';
@@ -38,16 +40,12 @@ export function projectGroupStatistics(sheet: DerivedSheet, names: Readonly<Reco
       })),
       masteries: sheet.weaponMasteries.map(key => ({ key, label: nameOf(key, names) })),
     },
-    // A partial weight is not the member's total carried load.
-    ...(sheet.inventoryLoad.unknownItems === 0 && sheet.inventoryLoad.capacity !== undefined
-      ? { inventorySummary: { load: { value: sheet.inventoryLoad.weight, max: sheet.inventoryLoad.capacity, units: 'lb' } } }
-      : {}),
   };
 }
 
 /** Only the host's authorized current-revision sheet supplies private values.
  * Keep the public identity and the legacy hpKnown marker when it is absent. */
-export function projectGroupMember(character: SessionCharacter, authorized: boolean, snapshot?: CharacterSheetView) {
+export function projectGroupMember(character: SessionCharacter, authorized: boolean, snapshot?: CharacterSheetView): TidyGroupMember {
   const sheet = authorized ? snapshot?.sheet : undefined;
   const identity = {
     id: character.id, name: character.name, actorType: 'character' as const, isCharacter: true,
@@ -63,5 +61,9 @@ export function projectGroupMember(character: SessionCharacter, authorized: bool
     hitDice: { value: dice.reduce((sum, die) => sum + die.available, 0), max: dice.reduce((sum, die) => sum + die.count, 0) },
     inspiration: character.heroicInspiration,
     ...projectGroupStatistics(sheet, snapshot?.names ?? {}),
+    inventorySummary: {
+      wealth: { value: purseInCp(character.inventory.currency) / COIN_VALUE_CP.gp, denomination: 'PO' },
+      ...(sheet.inventoryLoad.unknownItems === 0 && sheet.inventoryLoad.capacity !== undefined ? { load: { value: sheet.inventoryLoad.weight, max: sheet.inventoryLoad.capacity, units: 'lb' } } : {}),
+    },
   };
 }

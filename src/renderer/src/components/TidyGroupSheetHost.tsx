@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CharacterSheetView } from '../../../shared/ipc';
+import type { CharacterSheetView, GroupInventoryView } from '../../../shared/ipc';
+import { projectGroupBastions, groupUpdateIntent, groupAverageLevel, groupWealth } from './tidy-group-projection';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { projectGroupMember } from './tidy-group-member';
-import { TidyGroupSheet, type TidyGroupSheetData } from 'tidy5e-sheet';
+import { TidyGroupSheet, type TidyGroupSheetData, type TidyGroupSheetProps } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
@@ -176,20 +177,42 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
     return [projectGroupMember(c, canOpenFullCharacter(view, c), sheets?.get(id))];
   });
   const itemLabel = useInventoryLabels(group.inventory.items);
+  const [stock, setStock] = useState<{ groupId: string; viewRev: number; data: GroupInventoryView } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void window.vtt.groupInventory(group.id).then(result => {
+      if (alive && result.ok) setStock({ groupId: group.id, viewRev: view.rev, data: result.value });
+    }).catch(() => { /* The existing stock labels remain available. */ });
+    return () => { alive = false; };
+  }, [group.id, group.revision, view.rev]);
+  const inventory = stock?.groupId === group.id && stock.viewRev === view.rev && stock.data.revision === group.revision
+    ? stock.data.items
+    : group.inventory.items.map(entry => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity }));
+  const averageLevel = groupAverageLevel(group.memberIds, sheets);
   const data: TidyGroupSheetData = {
-    id: group.id, name: group.name, description: group.description, members,
-    inventory: group.inventory.items.map((entry) => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity })),
-    currency: group.inventory.currency,
-    bastions: Object.values(view.state.bastions ?? {}).filter((bastion) => group.memberIds.includes(bastion.characterId)).map((bastion) => ({
-      id: bastion.id, name: bastion.name, ownerId: bastion.characterId,
-      ownerName: view.state.characters[bastion.characterId]?.name ?? 'Personagem',
-      summary: `Turno ${bastion.turn} · ${bastion.facilities.length} instalações · ${bastion.facilities.filter((facility) => facility.daysRemaining > 0).length} em construção`,
-    })),
+    id: group.id, name: group.name, revision: group.revision, description: group.description, members,
+    inventory, currency: group.inventory.currency, wealth: groupWealth(group.inventory.currency),
+    ...(averageLevel === undefined ? {} : { averageLevel }),
+    bastions: projectGroupBastions(group, view, sheets),
   };
   const rest = view.state.rest;
   const groupRest = rest && rest.characterIds.length > 0 && rest.characterIds.every((id) => group.memberIds.includes(id));
   const start = (kind: 'short' | 'long') => run({ kind: 'group.rest', data: { groupId: group.id, expectedRevision: group.revision, kind } });
+  const presentationActions: TidyGroupSheetProps['presentationActions'] = gm ? {
+    editableFields: ['name', 'description'],
+    onUpdateField: async request => {
+      const intent = groupUpdateIntent(group, request, gm);
+      return intent ? run(intent) : 'Alteração inválida ou grupo atualizado.';
+    },
+  } : undefined;
+  const removeMember = gm ? (id: string) => {
+    if (busy || !group.memberIds.includes(id)) return;
+    void run({ kind: 'group.update', data: { groupId: group.id, expectedRevision: group.revision,
+      name: group.name, description: group.description, memberIds: group.memberIds.filter(memberId => memberId !== id) } });
+  } : undefined;
   const extra = {
+    presentationActions,
+    onRemoveMember: removeMember,
     supportsBastions: true, restDisabled: busy || !!view.state.combat || !!rest,
     onGroupRest: start,
     memberPanel: gm ? <div className="stack">

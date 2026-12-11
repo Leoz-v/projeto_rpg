@@ -13,7 +13,8 @@ export { type AppliedRider, type AttackRider, type ChosenRider, chosenRiderProbl
 export { applyDamageReaction, type DamagePart, damagePartsOf, damageReactionProblem, type DamageReactionResult, reduceDamage, resistibleTypes, type SheetDamageReaction, type SheetRollReaction } from './damage-reactions';
 export { addInspirationDie, applyOwnUse, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, type InspirationRoll, inspirationRollOf, inspirationUseless, type OwnRoll, type OwnRollResult, type SelfUse, selfUseLabel, type SheetSelfInspiration } from './inspiration';
 export { featureEnded, isMonkWeapon, isPoolUse, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, wearsHeavyArmor } from './feature-uses';
-export { baseItemOptions, inventoryEntryProblems } from './items';
+export { baseItemOptions, inventoryEntryProblems, resolveInventory } from './items';
+export { inventoryUnitWeight } from './carrying';
 export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbilityScores, usesRolledValues } from './ability-scores';
 export { applyHitPointChange, clampHitPoints, currentHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
 export { DEATH_SAVE_DC, type DeathDamageEvent, deathAfterDamage, deathAfterHealing, type DeathSaveOutcome, type DeathSaveState, isDying, NO_DEATH_SAVES, resolveDeathSave, revivedHp, reviveProblem, stabilized, wanedPenalty, zeroHpDc } from './death';
