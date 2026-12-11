@@ -1,3 +1,4 @@
+import { adjustmentEnabled, isToggleableAdjustment } from '../../../shared/adjustment-state';
 import type { DerivedSheet } from 'rules-engine';
 import { derivedActorEffects } from './derived-actor-effects';
 import type { TableView } from '../../../shared/ipc';
@@ -14,7 +15,7 @@ import { CONDITION_LABEL, DAMAGE_LABEL, TIMED_LABEL } from './sheet-labels';
  * magias em tokens e ajustes de ficha em uma única lista categorizada.
  */
 
-export type VisualEffectCategory = 'temporary' | 'passive';
+export type VisualEffectCategory = 'temporary' | 'passive' | 'inactive';
 
 export type VisualEffectIconId =
   | TableCondition
@@ -51,6 +52,7 @@ export interface VisualEffectEntry {
   pills?: readonly EffectSummaryPill[];
   action?: VisualEffectAction;
   duplicateAction?: VisualEffectAction;
+  toggleAction?: VisualEffectAction;
   /** Exact inventory instance supplied by the host; never inferred from the display label. */
   sourceInstanceId?: string;
 }
@@ -58,6 +60,7 @@ export interface VisualEffectEntry {
 export interface GroupedActiveEffects {
   temporary: VisualEffectEntry[];
   passive: VisualEffectEntry[];
+  inactive?: VisualEffectEntry[];
 }
 
 const CONDITION_TINT: Record<TableCondition, string> = {
@@ -165,6 +168,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
 
   const temporary: VisualEffectEntry[] = [];
   const passive: VisualEffectEntry[] = [];
+  const inactive: VisualEffectEntry[] = [];
 
   // 1. Concentração (personagem ou monstro)
   const concentration = character ? character.concentration : token?.concentration ?? null;
@@ -300,19 +304,29 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       const isFeature = adj.feature !== undefined;
       const isTemp = isSpell || isFeature || adj.until !== undefined || adj.oneAttack === true;
       const canRemove = isGm || ((isSpell || isFeature) && canControl);
-      const desc = adj.effects.map(describeEffect).join(' · ');
+      const enabled = adjustmentEnabled(adj);
+      const definedEffects = adj.suspendedEffects ?? adj.effects;
+      const desc = definedEffects.map(describeEffect).join(' · ');
       const entry: VisualEffectEntry = {
         id: `adjustment:${adj.id}`,
         name: adj.name,
-        category: isTemp ? 'temporary' : 'passive',
+        category: !enabled ? 'inactive' : isTemp ? 'temporary' : 'passive',
         icon: isSpell ? 'spell' : isFeature ? 'feature' : 'adjustment',
         tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
         ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: adj.until ? untilLabel(adj.until, names) : adj.oneAttack ? 'Próximo ataque' : isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
         sourceLabel: adj.weapon ? 'Arma' : isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
-        changes: summarizeEffectChanges(adj.effects),
+        changes: summarizeEffectChanges(definedEffects),
+        ...(!enabled ? { stateLabel: 'Desativado · modificadores não aplicados' } : {}),
+        ...(isGm && isToggleableAdjustment(adj) ? {
+          toggleAction: {
+            label: enabled ? 'Desativar ajuste' : 'Reativar ajuste',
+            requiresUnlocked: true,
+            intent: { kind: 'adjustment.set_enabled', data: { characterId: character.id, adjustmentId: adj.id, expectedEnabled: enabled, enabled: !enabled } },
+          },
+        } : {}),
         pills: adjustmentSummaryPills(adj),
         ...(adj.weapon ? { sourceInstanceId: adj.weapon } : {}),
-        ...(isGm && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
+        ...(isGm && enabled && character.adjustments.length < MAX_ADJUSTMENTS && isManualAdjustment(adj) ? {
           duplicateAction: {
             label: 'Duplicar ajuste',
             requiresUnlocked: true,
@@ -332,10 +346,11 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
             }
           : {}),
       };
-      if (isTemp) temporary.push(entry);
+      if (!enabled) inactive.push(entry);
+      else if (isTemp) temporary.push(entry);
       else passive.push(entry);
     }
   }
 
-  return { temporary, passive };
+  return { temporary, passive, ...(inactive.length ? { inactive } : {}) };
 }

@@ -2,7 +2,7 @@ import type { VisualEffectEntry } from './active-effects-model';
 
 /** React counterpart of Quadrone TidyEffectSummary: description, changes, property pills. */
 export function ActorEffectSummary({ row, openSource, showSource = true, showDuration = true }: { row: VisualEffectEntry; openSource?: () => void; showSource?: boolean; showDuration?: boolean }) {
-  const pills = [{ label: row.category === 'temporary' ? 'Temporário' : 'Passivo' }, ...(row.pills ?? []), ...(row.stateLabel ? [{ label: row.stateLabel }] : [])];
+  const pills = [{ label: row.category === 'inactive' ? 'Inativo' : row.category === 'temporary' ? 'Temporário' : 'Passivo' }, ...(row.pills ?? []), ...(row.stateLabel ? [{ label: row.stateLabel }] : [])];
   return <div className="editor-rendered-content" data-tidy-sheet-part="item-summary" data-effect-summary="">
     {row.description && !row.changes?.length && <p>{row.description}</p>}
     {showDuration && row.durationLabel && <p>Duração: {row.durationLabel}</p>}
@@ -22,6 +22,6 @@ export function ActorEffectSummary({ row, openSource, showSource = true, showDur
     <div className="inline-wrapped-elements" data-tidy-sheet-part="item-property-list">
       {pills.filter((pill, index) => pills.findIndex(other => other.label === pill.label) === index).map(pill => <span key={pill.label} className="tag">{pill.label}</span>)}
     </div>
-    {!row.action && !row.rulesReference && <p className="hint">Encerramento gerenciado pelo Host.</p>}
+    {!row.action && !row.rulesReference && row.category !== 'inactive' && <p className="hint">Encerramento gerenciado pelo Host.</p>}
   </div>;
 }

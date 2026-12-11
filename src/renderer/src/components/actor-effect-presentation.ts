@@ -44,13 +44,13 @@ export function actorEffectSections(groups: GroupedActiveEffects, includeInactiv
   return [
     { key: 'temporary' as const, name: 'Efeitos temporários', rows: groups.temporary },
     { key: 'passive' as const, name: 'Efeitos passivos', rows: groups.passive.filter(row => !row.id.startsWith('condition:') && row.id !== 'exhaustion') },
-    ...(includeInactive ? [{ key: 'inactive' as const, name: 'Efeitos inativos', rows: [] as VisualEffectEntry[] }] : []),
+    ...(includeInactive ? [{ key: 'inactive' as const, name: 'Efeitos inativos', rows: groups.inactive ?? [] }] : []),
   ];
 }
 export const effectFavoriteId = (row: VisualEffectEntry): string => 'effect:' + row.id;
 /** Only current, unique summaries are passed to the sidebar; no cached action. */
 export function actorEffectFavoriteEntries(groups: GroupedActiveEffects) {
-  const rows = actorEffectSections(groups).flatMap(section => section.rows);
+  const rows = actorEffectSections(groups, true).flatMap(section => section.rows);
   return rows.filter(row => !!row.id && rows.filter(other => other.id === row.id).length === 1).map(row => ({
     id: row.id, name: row.name,
     ...(row.sourceLabel === undefined ? {} : { source: row.sourceLabel }),
@@ -60,7 +60,7 @@ export function actorEffectFavoriteEntries(groups: GroupedActiveEffects) {
 }
 
 export function isUniqueEffect(groups: GroupedActiveEffects, id: string): boolean {
-  return !!id && [...groups.temporary, ...groups.passive].filter(row => row.id === id).length === 1;
+  return !!id && [...groups.temporary, ...groups.passive, ...(groups.inactive ?? [])].filter(row => row.id === id).length === 1;
 }
 
 /** A source link must resolve exactly once in the currently visible inventory. */

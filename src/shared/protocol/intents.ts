@@ -318,6 +318,9 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('monster.rest'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('monster.lair'), data: z.strictObject({ tokenId: UuidSchema, lair: z.boolean() }) }),
   z.strictObject({ kind: z.literal('token.effect_remove'), data: z.strictObject({ tokenId: UuidSchema, effectId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({
+    characterId: UuidSchema, adjustmentId: UuidSchema, expectedEnabled: z.boolean(), enabled: z.boolean(),
+  }) }),
   z.strictObject({ kind: z.literal('adjustment.remove'), data: z.strictObject({ characterId: UuidSchema, adjustmentId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('roll.npc_d20'),

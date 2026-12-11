@@ -454,7 +454,7 @@ export const MAX_HP_CURSE_ADJUSTMENT = 'Maldição: PV máximos';
 
 /** No fim do descanso longo, sem maldição que tire PV máximos, eles voltam (a da múmia: só depois de ela acabar). */
 export function maxHpBackAfterLongRest(character: SessionCharacter): { ops: PatchOp[]; note?: string } {
-  const index = character.adjustments.findIndex((a) => a.name === MAX_HP_CURSE_ADJUSTMENT);
+  const index = character.adjustments.findIndex((a) => !a.gmManual && a.name === MAX_HP_CURSE_ADJUSTMENT);
   if (index < 0) return { ops: [] };
   if ((character.conditions.afflictions ?? []).some((a) => findAffliction(a.id)?.maxHpLoss !== undefined)) return { ops: [] };
   return { ops: [{ op: 'remove', path: toPointer('characters', character.id, 'adjustments', String(index)) }], note: 'os PV máximos tirados pela maldição' };
@@ -463,7 +463,7 @@ export function maxHpBackAfterLongRest(character: SessionCharacter): { ops: Patc
 /** Os PV máximos que a maldição tira no amanhecer (nota 0137): o ajuste com o total perdido. */
 function loseMaxHp(ctx: SessionContext, character: SessionCharacter, lost: number): PatchOp {
   const effects = [{ type: 'flat_bonus' as const, target: 'hp_max' as const, value: -lost }];
-  const index = character.adjustments.findIndex((a) => a.name === MAX_HP_CURSE_ADJUSTMENT);
+  const index = character.adjustments.findIndex((a) => !a.gmManual && a.name === MAX_HP_CURSE_ADJUSTMENT);
   const existing = character.adjustments[index];
   return existing
     ? { op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(index)), value: { ...existing, effects } }

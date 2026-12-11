@@ -118,7 +118,7 @@ export function resolveTokenVisionProfile(
             ...sheet.features.map((f) => ({ name: f.feature.name, description: f.feature.description })),
             ...sheet.feats.map((f) => ({ name: f.source.name })),
           ],
-          activeEffects: character.adjustments.map((a) => ({ name: a.name })),
+          activeEffects: character.adjustments.filter((a) => !a.suspendedEffects).map((a) => ({ name: a.name })),
           hasVisibleMagicItem: character.inventory.items.some((i) => i.equipped && i.attuned),
           hasActiveSpellEffect: character.adjustments.some((a) => a.spell !== undefined),
           speaksLanguageOrTelepathy: sheet.proficiencies.languages.length > 0,

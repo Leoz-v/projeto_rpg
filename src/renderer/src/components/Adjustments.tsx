@@ -248,7 +248,8 @@ export function Adjustments({ character, isGm, canEdit = false, creationOnly = f
               <strong>{a.name}</strong>
               {a.spell && <span className="tag">magia</span>}
               {a.feature && <span className="tag">característica</span>}
-              <p className="hint">{a.effects.map(describeEffect).join(' · ')}</p>
+              {a.suspendedEffects && <span className="tag">inativo</span>}
+              <p className="hint">{(a.suspendedEffects ?? a.effects).map(describeEffect).join(' · ')}</p>
             </div>
             {(isGm || ((a.spell !== undefined || a.feature !== undefined) && canEdit)) && (
               <button

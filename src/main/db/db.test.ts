@@ -289,6 +289,20 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('round-trips a suspended GM adjustment beside older unmarked records', () => {
+    const s = state();
+    const old = { id: randomUUID(), name: 'Legado', effects: [{ type: 'flat_bonus' as const, target: 'ac' as const, value: 1 }] };
+    const suspended = { id: randomUUID(), name: 'Bênção', gmManual: true as const, effects: [], suspendedEffects: old.effects };
+    const hero = s.characters[HERO]!;
+    const file = join(tempDir(), 'ajuste-pausado.db');
+    const db = CampaignDb.create(file, s.campaign, 0);
+    db.save({ ...s, characters: { ...s.characters, [HERO]: { ...hero, adjustments: [old, suspended] } } });
+    db.close();
+    const reopened = CampaignDb.open(file);
+    expect(reopened.load().characters[HERO]?.adjustments).toEqual([old, suspended]);
+    reopened.close();
+  });
+
   it('appends only new chat entries and removes maps and tokens that left the state', () => {
     const s = state();
     const db = CampaignDb.create(':memory:', s.campaign, 0);

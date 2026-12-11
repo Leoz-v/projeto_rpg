@@ -497,6 +497,35 @@ describe('HostSession: GM adjustments', () => {
     expect(session.state.characters[id]?.adjustments).toEqual([]);
     expect(rejection(session.handle(GM.playerId, remove))).toBe('rule_violation');
   });
+
+  it('suspends and restores a GM adjustment in place with no stale or owner override', () => {
+    const session = setup();
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const id = Object.keys(session.state.characters)[0]!;
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    expect(applied(session.handle(GM.playerId, { kind: 'character.update',
+      data: { characterId: id, baseScores: fixture.baseScores, steps: fixture.steps } }))).toBe(true);
+    const get = () => session.state.characters[id]!;
+    const ac = () => characterSheet(get(), compendium).sheet!.ac.total;
+    const baseline = ac();
+    const add = (name: string, value: number) => session.handle(GM.playerId, { kind: 'adjustment.add',
+      data: { characterId: id, name, effects: [{ type: 'flat_bonus', target: 'ac', value }] } });
+    expect(applied(add('A', 2))).toBe(true);
+    expect(applied(add('B', 1))).toBe(true);
+    const original = get().adjustments.slice();
+    const change = (expectedEnabled: boolean, enabled: boolean, by = GM.playerId) =>
+      session.handle(by, { kind: 'adjustment.set_enabled', data: { characterId: id, adjustmentId: original[0]!.id, expectedEnabled, enabled } });
+    expect(ac()).toBe(baseline + 3);
+    expect(rejection(change(true, false, ANA.playerId))).toBe('not_allowed');
+    expect(applied(change(true, false))).toBe(true);
+    expect(ac()).toBe(baseline + 1);
+    expect(get().adjustments[0]).toMatchObject({ id: original[0]!.id, effects: [], suspendedEffects: original[0]!.effects });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    expect(rejection(change(true, false))).toBe('rule_violation');
+    expect(applied(change(false, true))).toBe(true);
+    expect(ac()).toBe(baseline + 3);
+    expect(get().adjustments).toEqual(original);
+  });
 });
 
 describe('HostSession: hit points', () => {

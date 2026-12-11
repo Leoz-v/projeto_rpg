@@ -3069,3 +3069,10 @@ button.map-card-preview:hover .map-card-image {
   color: #14121c;
   border-color: var(--accent);
 }
+
+.tidy5e-sheet .tidy-actor-effects-compact .inactive-effect-row .cell-name {
+  color: var(--t5e-color-text-lighter);
+}
+.tidy5e-sheet .tidy-actor-effects-compact button[role="switch"][aria-checked="false"] {
+  opacity: 0.75;
+}

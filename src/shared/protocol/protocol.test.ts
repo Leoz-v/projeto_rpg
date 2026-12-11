@@ -10,6 +10,7 @@ import {
   IntentSchema,
   type SessionState,
   SessionStateSchema,
+  SessionAdjustmentSchema,
 } from './index';
 import { makeToken } from './test-fixtures';
 
@@ -391,4 +392,18 @@ describe('homebrew item definition draft intents', () => {
     expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { activities: [] } } }).success).toBe(false);
     expect(IntentSchema.safeParse({ kind: 'item_definition.patch', data: { ...data, patch: { details: { proficient: true } } } }).success).toBe(false);
   });
+});
+
+it('accepts suspended effects only for a standalone GM adjustment with no active payload', () => {
+  const active = { id: ROLL, name: 'Bênção', effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] };
+  const paused = { ...active, gmManual: true, effects: [], suspendedEffects: active.effects };
+  expect(SessionAdjustmentSchema.safeParse(active).success).toBe(true);
+  expect(SessionAdjustmentSchema.safeParse(paused).success).toBe(true);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, gmManual: undefined }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, oneAttack: true }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...paused, effects: active.effects }).success).toBe(false);
+  expect(SessionAdjustmentSchema.safeParse({ ...active, effects: [] }).success).toBe(false);
+  const toggle = { kind: 'adjustment.set_enabled', data: { characterId: HERO, adjustmentId: ROLL, expectedEnabled: true, enabled: false } };
+  expect(IntentSchema.safeParse(toggle).success).toBe(true);
+  expect(IntentSchema.safeParse({ ...toggle, data: { ...toggle.data, expectedEnabled: undefined } }).success).toBe(false);
 });

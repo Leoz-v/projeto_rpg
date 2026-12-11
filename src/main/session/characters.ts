@@ -1,3 +1,4 @@
+import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustment-state';
 import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
@@ -265,6 +266,24 @@ function pactOps(ctx: SessionContext, character: SessionCharacter, instanceId: s
 export function addAdjustment(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'adjustment.add'>): PatchOp[] {
   const character = ctx.ownCharacter(playerId, role, data.characterId);
   if (character.adjustments.length >= MAX_ADJUSTMENTS) throw violation(`No máximo ${MAX_ADJUSTMENTS} ajustes por personagem`);
-  const adjustment = { id: ctx.deps.newId(), name: data.name, effects: data.effects };
+  const adjustment = { id: ctx.deps.newId(), name: data.name, effects: data.effects, gmManual: true as const };
   return withCharacterExploredOps(ctx, character.id, [{ op: 'add', path: toPointer('characters', character.id, 'adjustments', '-'), value: adjustment }]);
+}
+
+/** Keep the original UUID and position so disabling does not reorder stacked overrides. */
+export function setAdjustmentEnabled(ctx: SessionContext, playerId: string, role: Role,
+  data: IntentData<'adjustment.set_enabled'>): PatchOp[] {
+  ctx.requireGm(role);
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  const matches = character.adjustments.filter(record => record.id === data.adjustmentId);
+  const adjustment = matches[0];
+  if (matches.length !== 1 || !adjustment || !isToggleableAdjustment(adjustment)) {
+    throw violation('Apenas ajustes manuais do mestre podem ser ativados ou desativados.');
+  }
+  if (adjustmentEnabled(adjustment) !== data.expectedEnabled) throw violation('O estado do ajuste mudou. Revise antes de tentar novamente.');
+  if (data.enabled === data.expectedEnabled) return [];
+  const { suspendedEffects, ...original } = adjustment;
+  const replacement = data.enabled ? { ...original, effects: suspendedEffects! } : { ...original, effects: [], suspendedEffects: original.effects };
+  const index = character.adjustments.indexOf(adjustment);
+  return withCharacterExploredOps(ctx, character.id, [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(index)), value: replacement }]);
 }

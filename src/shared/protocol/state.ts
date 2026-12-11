@@ -1298,7 +1298,11 @@ export type GameMap = z.infer<typeof MapSchema>;
 export const SessionAdjustmentSchema = z.strictObject({
   id: UuidSchema,
   name: NameSchema,
-  effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS),
+  effects: z.array(EffectSchema).max(MAX_ADJUSTMENT_EFFECTS),
+  /** Set only by adjustment.add. Legacy/generated records stay non-toggleable. */
+  gmManual: z.literal(true).optional(),
+  /** Payload retained in place while disabled; only effects contribute to rules. */
+  suspendedEffects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS).optional(),
   /** Efeito de magia (nota 0060): quem conjurou e a magia. Com Concentração, sai quando ela acaba; o dono do personagem também pode tirar. */
   spell: ConditionSpellSchema.optional(),
   /** Arma do inventário a que os efeitos pertencem (nota 0063). */
@@ -1309,7 +1313,11 @@ export const SessionAdjustmentSchema = z.strictObject({
   until: TurnExpirySchema.optional(),
   /** Vale só no próximo ataque com a arma `weapon`, acerte ou erre (True Strike; nota 0143). */
   oneAttack: z.literal(true).optional(),
-});
+}).refine(adjustment => {
+  const standalone = !adjustment.spell && !adjustment.feature && !adjustment.weapon && !adjustment.until && !adjustment.oneAttack;
+  if (adjustment.gmManual && !standalone) return false;
+  return adjustment.suspendedEffects ? adjustment.gmManual === true && adjustment.effects.length === 0 : adjustment.effects.length > 0;
+}, 'Estado de ajuste inválido');
 export type SessionAdjustment = z.infer<typeof SessionAdjustmentSchema>;
 
 /**

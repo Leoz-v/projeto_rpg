@@ -96,7 +96,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
   if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
-  const adjustments = record.adjustments.map((a, i) => ({ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }));
+  const adjustments = record.adjustments.flatMap((a, i) => a.suspendedEffects ? [] : [{ id: `adjustment_${i + 1}`, name: a.name, effects: a.effects, ...(a.weapon !== undefined ? { weapon: a.weapon } : {}) }]);
   // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
   const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
   const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
