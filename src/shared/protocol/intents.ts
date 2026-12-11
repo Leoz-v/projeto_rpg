@@ -25,6 +25,38 @@ export const FormulaSchema = DiceSchema.max(MAX_FORMULA_LENGTH).refine((f) => co
 
 const QuantitySchema = z.int().min(1).max(MAX_ITEM_QUANTITY);
 
+const SpellEffectDataSchema = z.strictObject({
+  /** O `spell_cast` com a magia estruturada. */
+  entryId: UuidSchema,
+  /** Índice da parte em `effect.parts`. */
+  part: z.int().min(0).max(MAX_SPELL_PARTS - 1),
+  /** Ataque e dano direto: um alvo por ataque ou projétil (pode repetir). Salvaguarda: alvos distintos. */
+  targetTokenIds: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS),
+  /** Tipo escolhido, quando a parte deixa a escolha para quem conjura (Chromatic Orb). */
+  damageType: DamageTypeSchema.optional(),
+  /** Condição escolhida, quando a salvaguarda deixa a escolha (Blindness/Deafness). */
+  condition: TableConditionSchema.optional(),
+  /** Opção escolhida de uma parte `buff` (Protection from Energy: o tipo de dano), pelo índice. */
+  option: z.int().min(0).max(MAX_SPELL_OPTIONS - 1).optional(),
+  /** Arma empunhada do alvo, quando a magia age numa arma (Magic Weapon). */
+  weaponId: InstanceIdSchema.optional(),
+  /** Ataque: Vantagem ou Desvantagem de quem ataca. Salvaguarda: dos alvos (Charm Person contra quem está lutando). */
+  advantage: z.boolean().optional(),
+  disadvantage: z.boolean().optional(),
+  /** O gabarito de onde vieram os alvos (nota 0099): sai depois, se a magia é instantânea. */
+  templateId: UuidSchema.optional(),
+  /** Salvaguarda com o Careful Spell (nota 0109): os alvos que passam sozinhos, sem dano. */
+  careful: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
+  /** Sculpt Spells (nota 0114): os alvos que passam sozinhos, até 1 + o círculo da magia. */
+  sculpt: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
+  /** Salvaguarda com o Heightened Spell: o alvo com Desvantagem. */
+  heightened: UuidSchema.optional(),
+  /** Cura dividida (Mass Heal; nota 0140): os PV de cada alvo, na ordem de `targetTokenIds`. */
+  amounts: z.array(z.int().min(0).max(MAX_HIT_POINTS)).min(1).max(MAX_SAVE_TARGETS).optional(),
+});
+const CastEffectsSchema = z.array(SpellEffectDataSchema.omit({ entryId: true, templateId: true })).min(1).max(MAX_SPELL_PARTS)
+  .refine(parts => new Set(parts.map(part => part.part)).size === parts.length, { message: 'parte repetida' });
+
 /** Tokens que entram no combate, e os surpresos entre eles (Desvantagem na iniciativa). */
 const CombatJoinSchema = z
   .strictObject({
@@ -454,6 +486,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       spellId: IdSchema,
       using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual')]),
       classId: IdSchema.optional(),
+      /** Partes configuradas antes de conjurar, resolvidas na mesma mudança. */
+      effects: CastEffectsSchema.optional(),
       /** Atributo de conjuração, se a magia vem de mais de uma fonte (sem isso, o de maior CD). */
       ability: AbilitySchema.optional(),
       /** Metamagic (nota 0109): as opções, sem repetir, e o tipo novo do Transmuted Spell. */
@@ -487,38 +521,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       damageType: DamageTypeSchema.optional(),
     }),
   }),
-  z.strictObject({
-    kind: z.literal('spell.effect'),
-    data: z.strictObject({
-      /** O `spell_cast` com a magia estruturada. */
-      entryId: UuidSchema,
-      /** Índice da parte em `effect.parts`. */
-      part: z.int().min(0).max(MAX_SPELL_PARTS - 1),
-      /** Ataque e dano direto: um alvo por ataque ou projétil (pode repetir). Salvaguarda: alvos distintos. */
-      targetTokenIds: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS),
-      /** Tipo escolhido, quando a parte deixa a escolha para quem conjura (Chromatic Orb). */
-      damageType: DamageTypeSchema.optional(),
-      /** Condição escolhida, quando a salvaguarda deixa a escolha (Blindness/Deafness). */
-      condition: TableConditionSchema.optional(),
-      /** Opção escolhida de uma parte `buff` (Protection from Energy: o tipo de dano), pelo índice. */
-      option: z.int().min(0).max(MAX_SPELL_OPTIONS - 1).optional(),
-      /** Arma empunhada do alvo, quando a magia age numa arma (Magic Weapon). */
-      weaponId: InstanceIdSchema.optional(),
-      /** Ataque: Vantagem ou Desvantagem de quem ataca. Salvaguarda: dos alvos (Charm Person contra quem está lutando). */
-      advantage: z.boolean().optional(),
-      disadvantage: z.boolean().optional(),
-      /** O gabarito de onde vieram os alvos (nota 0099): sai depois, se a magia é instantânea. */
-      templateId: UuidSchema.optional(),
-      /** Salvaguarda com o Careful Spell (nota 0109): os alvos que passam sozinhos, sem dano. */
-      careful: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
-      /** Sculpt Spells (nota 0114): os alvos que passam sozinhos, até 1 + o círculo da magia. */
-      sculpt: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS).optional(),
-      /** Salvaguarda com o Heightened Spell: o alvo com Desvantagem. */
-      heightened: UuidSchema.optional(),
-      /** Cura dividida (Mass Heal; nota 0140): os PV de cada alvo, na ordem de `targetTokenIds`. */
-      amounts: z.array(z.int().min(0).max(MAX_HIT_POINTS)).min(1).max(MAX_SAVE_TARGETS).optional(),
-    }),
-  }),
+  z.strictObject({ kind: z.literal('spell.effect'), data: SpellEffectDataSchema }),
   /**
    * Gabarito de área no mapa (nota 0099): `at` em quadrados; `fromTokenId`,
    * de quem parte; `source`, a parte da magia (`entryId`, `part`) ou a ação do

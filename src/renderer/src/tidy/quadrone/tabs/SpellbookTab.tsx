@@ -111,7 +111,10 @@ export function SpellbookTab({ ctx }: { ctx: TidyCharacterContext }) {
         )}
       </ItemsActionBar>
       <div className="tab-content">
-        <SheetPins ctx={ctx} tab="spellbook" search={controls.search} onCast={spellId => { if (panelActive) { rowCasting.clear(); setSelectedSpellId(spellId); setShowSlotDrawer(true); } }} />
+        <SheetPins ctx={ctx} tab="spellbook" search={controls.search} onCast={spellId => { if (panelActive) { rowCasting.clear(); setSelectedSpellId(spellId); setShowSlotDrawer(false); } }} />
+        {panelActive && selectedSpellId !== undefined && hasSlotControls && slots.castSpellForm && <InlineSpellCasting key={selectedSpellId} spellName={ctx.sheetView.names[selectedSpellId] ?? selectedSpellId} onClose={() => setSelectedSpellId(undefined)}>
+          {slots.castSpellForm({ ctx, spellId: selectedSpellId, onDone: () => setSelectedSpellId(undefined) })}
+        </InlineSpellCasting>}
         {panelActive && showSlotDrawer && hasSlotControls && (
           <>
             {(slots.concentrationControl || slots.spellSlotsControl) && (
@@ -496,7 +499,7 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
           {description ?? 'Descrição não disponibilizada pelo Host.'}
         </>}
         afterRow={castOpen && castForm ? <InlineSpellCasting key={key} spellName={spell.name} onClose={() => onCastRow(key)}>
-          {castForm({ ctx, spellId: spell.id })}
+          {castForm({ ctx, spellId: spell.id, onDone: () => onCastRow(key) })}
         </InlineSpellCasting> : undefined}
         actions={<><RowActionsColumn keys={rowKeys} renderers={{
           prepare: () => preparation ? <TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only"

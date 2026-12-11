@@ -1,6 +1,6 @@
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
-import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Trap } from 'rules-engine/schemas';
+import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
@@ -277,6 +277,8 @@ export interface SheetConditionReference {
 }
 
 export interface SpellPresentation {
+  /** Definição usada somente para pré-visualizar escolhas; o Host recalcula a magia. */
+  definition?: Spell;
   level: number;
   ritual: boolean;
   concentration: boolean;
