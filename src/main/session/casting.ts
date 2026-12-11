@@ -221,7 +221,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     if (mapId === null || data.effects.some(effect => effect.targetTokenIds.some(id => ctx.current.tokens[id]?.mapId !== mapId))) {
       throw violation('Escolha alvos no mapa ativo');
     }
-    return ctx.inSequence(castOps, data.effects.map(effect => () => useSpellEffect(ctx, playerId, role, { ...effect, entryId: base.id })));
+    return ctx.inSequence(castOps, [...data.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, role, { ...effect, entryId: base.id })));
   }
   if (!trigger) return castOps;
   // O efeito entra em quem conjura na hora; depois, o ataque é conferido de novo (ou o dano da magia sai).

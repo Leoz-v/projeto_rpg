@@ -2,11 +2,13 @@ import { waysToCast } from './sheet-availability';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
-import { applySpellBoosts, resolveSpellParts, transmuteParts, type DerivedSheet } from 'rules-engine';
+import type { DerivedSheet } from 'rules-engine';
+import { applySpellBoosts, resolveSpellParts } from 'rules-engine/spells';
+import { transmuteParts } from 'rules-engine/metamagic';
 import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import type { ChatEntry, IntentData, SessionCharacter, SessionState, SpellEffectPart, TableCondition } from '../../../shared/protocol';
+import { MAX_SAVE_TARGETS, type ChatEntry, type IntentData, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
@@ -23,8 +25,8 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
 /**
  * Conjurar (nota 0053): escolher a magia e a forma (espaço, sem espaço ou
  * ritual); o Host gasta, cuida da Concentração e publica a magia no chat.
- * Na magia estruturada, o chat mostra as partes e quem conjurou escolhe os
- * alvos de cada uma (`spell.effect`, nota 0055).
+ * As partes configuradas na ficha podem ser resolvidas na mesma intenção;
+ * o chat mantém a opção de resolução posterior para gabaritos e reações.
  */
 
 
@@ -213,7 +215,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
               </div>}
             </>}
             <button type="button" className="small" disabled={busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '')} onClick={cast}>
-              {defer ? 'Conjurar' : 'Conjurar e resolver'}
+              {!defer && previewParts.length > 0 ? 'Conjurar e resolver' : 'Conjurar'}
             </button>
           </>
         ) : (
@@ -342,7 +344,7 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
   const mapTargets = table.status === 'table' ? table.view.state.targets[table.view.info.playerId] ?? [] : [];
-  const defaults = () => defaultSpellTargets(mapTargets, targets.map(t => t.id), slots, part.kind === 'weapon_attack' ? 1 : part.count);
+  const defaults = () => defaultSpellTargets(mapTargets, targets.map(t => t.id), slots, part.kind === 'weapon_attack' ? 1 : Math.min(part.count ?? MAX_SAVE_TARGETS, MAX_SAVE_TARGETS));
   const [picks, setPicks] = useState<string[]>(() => defaults().picks);
   const [selected, setSelected] = useState<string[]>(() => defaults().selected);
   const choices = 'damage' in part ? part.damage.flatMap((d) => (typeof d.type === 'string' ? [] : d.type)) : [];
@@ -376,7 +378,7 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
   const template = state && !draftRef ? Object.values(state.templates).find((t) => t.source !== undefined && 'entryId' in t.source && t.source.entryId === entry.id && t.source.part === index) : undefined;
   // Um gabarito novo (ou posicionado de novo) troca a seleção pelos alvos dentro; depois, quem conjura ajusta.
   const templateKey = template ? `${template.id}:${template.targets.join(',')}` : undefined;
-  const [seenTemplate, setSeenTemplate] = useState(templateKey);
+  const [seenTemplate, setSeenTemplate] = useState<string | undefined>(undefined);
   if (templateKey !== seenTemplate) {
     setSeenTemplate(templateKey);
     if (template) setSelected(targets.filter((t) => template.targets.includes(t.id)).map((t) => t.id));
@@ -388,7 +390,7 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
   const splitPool = part.kind === 'heal' && part.split === true ? Number(part.healing) : 0;
   const splitTotal = chosen.reduce((sum, id) => sum + Number(amounts[id] ?? 0), 0);
   const ready =
-    chosen.length > 0 && chosen.every(id => targets.some(t => t.id === id)) &&
+    chosen.length > 0 && chosen.length <= MAX_SAVE_TARGETS && chosen.every(id => targets.some(t => t.id === id)) &&
     (limit === undefined || chosen.length <= limit) &&
     (choices.length === 0 || damageType !== '') &&
     (conditionChoices.length === 0 || condition !== '') &&
