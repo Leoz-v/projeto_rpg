@@ -74,49 +74,11 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Integração das fichas (Tidy 5e Sheets)
 
-A decisão [0215](docs/decisions/0215-tidy-no-renderer.md) deixa Quadrone diretamente no renderer, em `src/renderer/src/tidy/`, sem pacote independente. O código, CSS, assets, testes e avisos de licença ficam juntos; o Electron/Vite compila a ficha juntamente com o restante da interface.
+Em relação à `main` de `Leoz-v/projeto_rpg`, esta branch integra o código, CSS e assets de Quadrone a `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).
 
-- **Nas fichas:** componentes, layout/CSS, adaptação da API do Foundry e interações de apresentação.
-- **No host:** motor de regras, permissões, persistência, protocolo, IPC e painéis da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra as fichas, injeta `TidyHostSlots` e usa `useRoller`.
-- **Contrato:** `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`. O Host valida as `Intent` e decide o resultado; `src/shared/` define os contratos.
-- **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. O id do compêndio não substitui o id da instância.
-- **Mudanças:** editar a ficha e o host no mesmo checkout. Usar `pnpm typecheck`, `pnpm lint`, `pnpm test` e os testes E2E relevantes. Não há segunda compilação, sincronização de distribuição ou pin no GitHub. Nem todas as fichas disponíveis no código estão habilitadas no VTT.
-- **Ajustes manuais:** no modo de edição, o mestre pode alterar nome e efeitos do mesmo ajuste preservando posição e estado ([nota 0212](docs/decisions/0212-edicao-ajustes-mestre.md)).
-- **Referências locais:** apenas condições tipadas pelo Host são vinculadas nas fichas de magia e característica ([nota 0213](docs/decisions/0213-referencias-condicoes-ficha.md)).
-
-### Escopo adicional da integração
-
-As fichas integradas incluem inspeção e operações sobre itens por instância, fichas limitadas, grupos, veículos, facções, bastiões e encontros. O Host mantém a autoridade sobre permissões, revisões, transferências, carga, biografia, diários, preferências sincronizadas e estoque de saque. As decisões específicas definem os limites e as funcionalidades ainda arbitradas pelo mestre:
-
-- [0153 integracao tidy escopo](docs/decisions/0153-integracao-tidy-escopo.md)
-- [0154 testes de atributo nativos](docs/decisions/0154-testes-de-atributo-nativos.md)
-- [0155 inspecao itens tidy](docs/decisions/0155-inspecao-itens-tidy.md)
-- [0156 fichas limitadas encontro](docs/decisions/0156-fichas-limitadas-encontro.md)
-- [0157 carga inventario](docs/decisions/0157-carga-inventario.md)
-- [0158 biografia personagem](docs/decisions/0158-biografia-personagem.md)
-- [0159 diario personagem](docs/decisions/0159-diario-personagem.md)
-- [0160 recipientes inventario](docs/decisions/0160-recipientes-inventario.md)
-- [0161 grupos](docs/decisions/0161-grupos.md)
-- [0162 veiculos](docs/decisions/0162-veiculos.md)
-- [0163 faccoes](docs/decisions/0163-faccoes.md)
-- [0164 bastioes](docs/decisions/0164-bastioes.md)
-- [0165 catalogo bastioes](docs/decisions/0165-catalogo-bastioes.md)
-- [0166 diario npc](docs/decisions/0166-diario-npc.md)
-- [0167 faccoes privadas](docs/decisions/0167-faccoes-privadas.md)
-- [0168 preferencias sincronizadas](docs/decisions/0168-preferencias-sincronizadas.md)
-- [0169 carga opcional](docs/decisions/0169-carga-opcional.md)
-- [0170 encontros salvos](docs/decisions/0170-encontros-salvos.md)
-- [0171 preparação do Mago](docs/decisions/0171-preparacao-mago.md)
-- [0172 inventário de NPC](docs/decisions/0172-inventario-npc.md)
-- [0173 transferências de NPC](docs/decisions/0173-transferencias-npc.md)
-- [0174 cura e acessórios de NPC](docs/decisions/0174-cura-acessorios-npc.md)
-- [0175 ataques de armas de NPC](docs/decisions/0175-ataques-armas-npc.md)
-- [0176 ataques à distância de NPC](docs/decisions/0176-ataques-distancia-npc.md)
-- [0177 armas mágicas de NPC](docs/decisions/0177-armas-magicas-npc.md)
-- [0178 armaduras de NPC](docs/decisions/0178-armaduras-npc.md)
-- [0179 salvaguardas e treinamento de NPC](docs/decisions/0179-salvaguardas-treinamento-npc.md)
-- [0180 conjuração e cargas de NPC](docs/decisions/0180-conjuracao-cargas-npc.md)
-- [0181 pergaminhos de NPC](docs/decisions/0181-pergaminhos-npc.md)
+- `src/renderer/src/components/TidySheetHost.tsx` integra as fichas. O Host valida as `Intent` e controla regras, permissões e persistência; os contratos ficam em `src/shared/`.
+- Fichas de personagem usam `characterId`; fichas de monstros usam a identidade do token selecionado, não o ID do compêndio.
+- A branch amplia os fluxos de ficha, inventário e NPCs, o catálogo homebrew do mestre e a preparação diária do Druida. Os detalhes e limites ficam nas [decisões do projeto](docs/decisions/) (0153–0215).
 
 ## Estrutura do Repositório
 
@@ -167,7 +129,6 @@ As fichas integradas incluem inspeção e operações sobre itens por instância
 
 - **Base:** **SRD 5.2.1** (regras de D&D 2024, licença CC-BY 4.0). O compêndio do SRD vem embutido no app, com a atribuição exigida pela CC-BY 4.0 visível na tela "Sobre" (`components/About.tsx`) e no `NOTICE`.
 - **Licenças (nota 0046):** código sob **MIT** (`LICENSE`); o conteúdo do SRD (`srd/data/`, `srd-source/`) continua sob CC-BY 4.0. Textos para o público dizem "compatível com a 5ª edição / SRD 5.2.1": a licença do SRD não cobre as marcas da Wizards of the Coast.
-- Rascunhos de itens homebrew são privados do mestre, validados pelo schema nativo e persistidos com revisão na campanha (nota 0187). A publicação explícita de armas mundanas e equipamentos simples acrescenta definições imutáveis ao compêndio da campanha (nota 0188); os rascunhos não publicados nunca entram no motor. O painel de itens homebrew do mestre conecta a ficha Tidy ao salvamento com revisão e à publicação (nota 0189).
 - **Nunca** incluir no app ou no repositório conteúdo de livros oficiais fora do SRD. Conteúdo adicional é homebrew que o usuário cria no app (inclusive de livros que tiver); as automações dele são dados declarativos, sem scripts (nota 0084).
 - **Modelagem específica de D&D 2024:**
   - Antecedentes (*Backgrounds*) concedem os aumentos de atributo (ASI) e um Talento de Origem (*Origin Feat*); Espécies não concedem ASI.
@@ -259,47 +220,3 @@ pnpm build
 - **Trabalho de interface com o Claude Code:** antes de criar, mudar ou revisar componentes, CSS, layout ou acessibilidade do renderer, carregar a skill `ui-ux-pro-max` (plugin compartilhado em `.claude/settings.json`). As recomendações dela seguem estas convenções: não trocam a stack (ex.: Tailwind ou shadcn/ui) sem a decisão do usuário.
 - **Estas restrições valem até serem mudadas:** qualquer uma pode ser revista a pedido do usuário, seguindo as regras de "Evolução do Projeto".
 - **Documentação modular:** manter especificações extensas em `docs/` para não inflar este arquivo.
-
-- Perfis homebrew executáveis de cura consumível e proteção passiva usam o motor existente (nota 0190); somente campos mapeados e fórmulas limitadas são aceitos.
-
-- Conjuração homebrew com cargas usa somente os perfis SRD permitidos e o reservatório nativo por instância (nota 0191).
-
-- Usos ofensivos homebrew reutilizam as partes nativas de dano, ataque e salvaguarda e o fluxo de propostas do mestre (nota 0192).
-
-- Efeitos passivos homebrew compostos usam predicados rasos de equipamento e defesas nativas (nota 0193).
-
-- Poções homebrew com efeito temporário vinculam uma atividade ao grupo nativo de efeitos e exigem expiração por turno (nota 0194).
-
-- Atividades compostas homebrew: cura seguida de buff em uma mudança, e até três partes de dano em ataques, dano direto e salvaguardas (nota 0195).
-
-- Manuais homebrew de avanços fixos são consumíveis de aplicação exclusiva do mestre, com ajustes permanentes nativos e teto de atributo (nota 0196).
-
-- Revisões de itens publicados alteram somente texto; cópias privadas têm outra identidade e permitem mudanças de regras sem migrar inventários (nota 0197).
-
-- Armaduras mundanas homebrew usam fórmulas de CA, requisitos e treinamento nativos com categoria fixa (nota 0198).
-
-- Ferramentas mundanas homebrew usam categorias e atributos nativos, sem bônus automáticos ou proficiência por posse (nota 0199).
-
-- Armas, armaduras e escudos mágicos homebrew de bônus fixo usam um único item base SRD e a resolução nativa de equipamento (nota 0200); o catálogo do mestre escolhe a base SRD na criação e a ficha Tidy edita apenas o bônus mágico com revisão nativa.
-
-- Pergaminhos homebrew têm um único círculo fixo com estatísticas da tabela SRD e magia escolhida no inventário; a leitura, permissão e consumo usam o motor nativo (nota 0201). Talentos por progressão continuam fora dos manuais de ajustes.
-
-- Armas homebrew à distância podem usar uma referência fixa de munição SRD com alcance nativo; gasto manual como no SRD (nota 0202, conforme nota 0116).
-
-- Poções homebrew de restauração removem condições fixas ou Exaustão pela parte nativa `restore`, sem efeitos adicionais; configuração na criação e consulta na ficha Tidy (nota 0203).
-
-- Poções homebrew de recuperação de espaços recuperam um espaço gasto de até 3º círculo de quem usa, com a regra nativa de Pearl of Power e consumo de uma unidade (nota 0204).
-
-- Óleos homebrew dão bônus iguais 1–3 de ataque/dano a uma arma própria não mágica elegível em combate; expiram no início do próximo turno, sem acumular aplicações do mesmo óleo (nota 0205).
-
-- Consumíveis homebrew de invocação fixa usam uma besta SRD de ND 0–1/4, uma ativa por fonte e invocador; o painel de atividades Tidy usa o formulário de posicionamento nativo (nota 0206). Duração acompanhada pelo mestre.
-
-- Equipamentos mágicos homebrew de bônus fixo compartilham o mesmo validador entre publicação e derivação NPC; treinamento e seleção de armadura continuam explícitos e a munição de ataques NPC segue o consumo nativo (nota 0207).
-
-- NPCs independentes podem usar em si a poção homebrew de restauração por `npc.inventory/use.restore`, com revisão, propriedade e capacidade de agir; mesma resolução de condições de personagens (nota 0208).
-
-- Iniciativa e imunidades a condições de acessórios homebrew NPC têm aprovação GM separada (`passive.approve`), com o mesmo validador de publicação e derivação nativa; não ampliam aprovações antigas (nota 0209).
-
-### Preparação diária de magias
-
-A preparação de Druida é uma seleção revisionada e validada pelo Host, separada do grimório do Mago. A lista do Druida usa o nível da própria classe, não os espaços combinados de multiclasse; magias sempre preparadas do Druida e do Círculo da Terra ficam fora do limite. A ficha edita um rascunho, e só depois de salvar a seleção o motor libera as magias. Ver decisão 0211.
