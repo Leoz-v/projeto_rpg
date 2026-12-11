@@ -268,6 +268,14 @@ export interface InventoryItemDetail {
   variantId?: string;
 }
 
+/** Read-only, typed dictionary entry for local sheet presentation. */
+export interface SheetConditionReference {
+  id: Condition;
+  name: string;
+  terms: readonly string[];
+  summary: string;
+}
+
 export interface SpellPresentation {
   level: number;
   ritual: boolean;
@@ -280,6 +288,7 @@ export interface SpellPresentation {
   target?: string;
   materials?: string;
   body?: string;
+  conditionReferences?: readonly SheetConditionReference[];
   resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }
 
@@ -302,6 +311,7 @@ export interface CharacterSheetView {
   details: Record<string, string>;
   inventoryDetails?: Record<string, InventoryItemDetail>;
   spellDetails?: Record<string, SpellPresentation>;
+  featureConditionReferences?: Record<string, readonly SheetConditionReference[]>;
   spellClassChoices?: Record<string, SpellClassOption[]>;
   progressionSources?: ProgressionSource[];
 }

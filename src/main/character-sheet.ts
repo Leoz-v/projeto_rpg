@@ -2,6 +2,7 @@ import { type Character, type Compendium, crLabel, deriveSheet, type DerivedShee
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
+import { featureConditionReferences, spellConditionReferences } from './sheet-condition-reference';
 import { spellClassChoices } from '../shared/spell-class-sources';
 
 /**
@@ -140,8 +141,10 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     const { level, ritual, concentration, school, castingTime, range } = spell;
     const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
     const target = spell.area ? ('count' in spell.area && spell.area.count ? `${spell.area.count} × ` : '') + templateLabel(spell.area) : undefined;
+    const conditions = spellConditionReferences(spell.resolution);
     spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components,
       duration: spell.duration, body: spell.description,
+      ...(conditions.length ? { conditionReferences: conditions } : {}),
       ...(target !== undefined ? { target } : {}),
       ...(spell.components.material ? { materials: spell.components.material } : {}),
       resolutions: spell.resolution.map(part => ({
@@ -172,7 +175,8 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     });
   }
   const progression = progressionSources(record, sheet, compendium);
-  return { sheet, names, details, spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
+  const featureReferences = featureConditionReferences(sheet);
+  return { sheet, names, details, ...(Object.keys(featureReferences).length ? { featureConditionReferences: featureReferences } : {}), spellClassChoices: spellClassChoices(sheet.spellcasting), ...(progression.length ? { progressionSources: progression } : {}), ...(spellIds.size ? { spellDetails } : {}), ...(inventoryDetails.size ? { inventoryDetails: Object.fromEntries(inventoryDetails) } : {}) };
 }
 
 /** Espécies, antecedentes e classes para os primeiros passos da criação. */
