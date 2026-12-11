@@ -24,7 +24,7 @@ describe('Quadrone action tooltip trigger', () => {
   it('exposes a distinct action hint to assistive technology', () => {
     const html = renderToStaticMarkup(createElement(TooltipButton, { 'aria-label': 'Iniciativa', title: 'Clique para rolar' }));
     expect(html).toContain('aria-describedby=');
-    expect(html).toContain('hidden="">Clique para rolar</span>');
+    expect(html).toContain('hidden="" style="display:none">Clique para rolar</span>');
   });
 
   it('keeps disabled controls with rich references native and non-interactive', () => {

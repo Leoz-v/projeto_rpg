@@ -6,7 +6,7 @@ import type { Intent } from '../src/shared/protocol';
 import { expect, freePort, hostCampaign, test } from './support/app';
 import { stateOf } from './support/map';
 
-test('the character tooltip fits its content on hover and focus, including rich inventory help', async ({ open }) => {
+test('the character tooltip fits its content on hover and focus, without putting descriptions in skill rows', async ({ open }) => {
   const gm = await open('Mestre');
   const { page } = gm;
   await page.setViewportSize({ width: 1160, height: 780 });
@@ -64,6 +64,26 @@ test('the character tooltip fits its content on hover and focus, including rich 
   await expect(tip.getByRole('heading', { name: /^Distribuição de Peso/ })).toBeVisible();
   await expect(tip).toContainText('Itens');
   await expectCompact(200);
-  await sheet.getByRole('tab', { name: 'Efeitos', exact: true }).click();
-  await expect(tip.getByRole('heading', { name: /^Distribuição de Peso/ })).toHaveCount(0);
+  const compactSkill = async (panel: Locator) => {
+    const skill = panel.getByRole('button', { name: 'Rolar Acrobacia', exact: true });
+    await expect(skill).toHaveAccessibleDescription(/Atributo: Destreza/);
+    const row = panel.locator('[data-tidy-sheet-part="skill-container"][data-key="acrobatics"]');
+    const description = row.locator('span[hidden][id$="-description"]');
+    await expect(description).toHaveCount(1);
+    await expect(description).toBeHidden({ timeout: 2000 });
+    await expect.poll(async () => (await metrics(row)).height).toBeLessThan(64);
+    expect(await row.innerText()).not.toContain('Atributo:');
+    return skill;
+  };
+
+  await sheet.getByRole('tab', { name: 'Perícias e Traços', exact: true }).click();
+  const sidebarSkill = await compactSkill(sheet.getByRole('tabpanel', { name: 'Perícias e Traços', exact: true }));
+  await sidebarSkill.hover();
+  await expect(tip.getByRole('heading', { name: 'Acrobacia', exact: true })).toBeVisible();
+  await expect(tip).toContainText('Atributo: Destreza');
+  await expectCompact(220);
+
+  await sheet.getByRole('tab', { name: 'Atributos', exact: true }).click();
+  await compactSkill(sheet.locator('.tidy-tab[data-tab="attributes"]'));
+  await expect(tip.getByRole('heading', { name: 'Acrobacia', exact: true })).toHaveCount(0);
 });

@@ -17,7 +17,7 @@ describe('favorite reference trigger', () => {
     const markup = renderFavorite(true, 'Descrição do Host');
     const id = markup.match(/aria-describedby="([^"]+)"/)?.[1];
     expect(id).toBeTruthy();
-    expect(markup).toBe(`<button type="button" class="favorite-button" aria-label="Ver Benção" aria-describedby="${id}">Benção</button><span id="${id}" hidden="">Descrição do Host</span>`);
+    expect(markup).toBe(`<button type="button" class="favorite-button" aria-label="Ver Benção" aria-describedby="${id}">Benção</button><span id="${id}" hidden="" style="display:none">Descrição do Host</span>`);
     expect(markup).not.toContain('role="tooltip"');
   });
 

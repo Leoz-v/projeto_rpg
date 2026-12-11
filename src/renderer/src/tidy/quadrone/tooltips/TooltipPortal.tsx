@@ -206,7 +206,9 @@ export function TidyTooltip({
 
   const description = active && !disabled ? accessibleDescription?.trim() : undefined;
   const descriptionId = description ? tooltipId + '-description' : undefined;
-  const accessibleText = descriptionId && <span id={descriptionId} hidden>{description}</span>;
+  // The layout CSS sets display on all children of some sheet rows. Keep
+  // this aria-describedby target out of layout even inside those rows.
+  const accessibleText = descriptionId && <span id={descriptionId} hidden style={{ display: 'none' }}>{description}</span>;
 
   const triggerProps: TooltipTriggerProps = {
     ref: setTriggerRef,
