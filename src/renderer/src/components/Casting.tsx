@@ -4,14 +4,14 @@ import { classSourceForCast, spellClassOptions } from '../../../shared/spell-cla
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { applySpellBoosts, resolveSpellParts } from 'rules-engine/spells';
-import { transmuteParts } from 'rules-engine/metamagic';
-import { METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
+import { transmuteParts, METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
 import { MAX_SAVE_TARGETS, type ChatEntry, type IntentData, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
+import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
 import { startAreaPlacement } from '../store/area-placement';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
@@ -32,7 +32,7 @@ import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, signed } from './sheet-la
 
 const levelLabel = (level: number): string => (level === 0 ? 'truque' : `${level}º`);
 
-export function CastSpellForm({ character, sheet, names, initialSpellId, spellDetails, onDone }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string; spellDetails?: Record<string, SpellPresentation> | undefined; onDone?: (() => void) | undefined }) {
+export function CastSpellForm({ character, sheet, names, initialSpellId, spellDetails, onDone, onCancel, onPendingChange }: { character: SessionCharacter; sheet: DerivedSheet; names: Record<string, string>; initialSpellId?: string; spellDetails?: Record<string, SpellPresentation> | undefined; onDone?: (() => void) | undefined; onCancel?: (() => void) | undefined; onPendingChange?: ((pending: boolean) => void) | undefined }) {
   const castable = [...sheet.spellcasting.castable].sort((a, b) => a.level - b.level || (names[a.spellId] ?? a.spellId).localeCompare(names[b.spellId] ?? b.spellId));
   const [selectedSpellId, setSpellId] = useState(() => initialSpellId ?? '');
   const spellId = castable.some((entry) => entry.spellId === selectedSpellId) ? selectedSpellId : '';
@@ -50,7 +50,8 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
   const targets = Object.values(state?.tokens ?? {}).filter(t => t.mapId === state?.activeMapId).map(t => ({ id: t.id, name: t.name, characterId: t.characterId }));
-  if (castable.length === 0) return null;
+  const inDialog = onCancel !== undefined;
+  if (castable.length === 0) return <p className="hint">Nenhuma magia disponível para conjurar.</p>;
   // Metamagic ao conjurar (nota 0109): Empowered e Seeking ficam para depois da rolagem.
   const metaOptions = sheet.metamagic.options.filter((o) => !METAMAGIC_AFTER_ROLL.has(o.option));
   const metaResource = metaOptions[0] ? sheet.resources.find((r) => r.id === metaOptions[0]?.resourceId) : undefined;
@@ -105,12 +106,14 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
       }
     }
     inFlight.current = true;
+    onPendingChange?.(true);
     setBusy(true);
     setError(null);
     const meta = metamagic.length > 0 ? { metamagic: { options: metamagic, ...(transmuting && transmuteTo !== '' ? { damageType: transmuteTo } : {}) } } : {};
     const over = overchannel && overchannelFits ? { overchannel: true as const } : {};
     void sendIntent({ kind: 'spell.cast', data: { characterId: character.id, spellId, using: way.using, ...(chosenClass ? { classId:chosenClass.classId } : caster ? { ability: caster.ability } : {}), ...meta, ...over, ...(effects.length ? { effects } : {}) } }).then((refused) => {
       inFlight.current = false;
+      onPendingChange?.(false);
       setBusy(false);
       setError(refused);
       if (!refused) {
@@ -121,12 +124,19 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
       }
     }).catch(() => {
       inFlight.current = false;
+      onPendingChange?.(false);
       setBusy(false);
       setError('Não foi possível conjurar a magia.');
     });
   };
+  const castDisabled = busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
+  const castLabel = !defer && previewParts.length > 0 ? 'Conjurar e resolver' : 'Conjurar';
   return (
-    <div className="cast-form">
+    <form className={inDialog ? 'spell-cast-config' : 'cast-form'} onSubmit={event => { event.preventDefault(); if (!castDisabled) cast(); }} aria-busy={busy}>
+      <fieldset className="spell-cast-fields" disabled={busy}>
+      {inDialog && <legend>Conjuração <GoldHeaderUnderline /></legend>}
+      <label className={inDialog ? 'spell-cast-field' : undefined}>
+        {inDialog && <span>Magia</span>}
       <select
         aria-label="Magia a conjurar"
         value={spellId}
@@ -151,9 +161,18 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
           </option>
         ))}
       </select>
+      </label>
+      {inDialog && definition && <div className="spell-cast-summary">
+        <span><i className="fas fa-clock" aria-hidden="true" /> {definition.castingTime}</span>
+        <span><i className="fas fa-bullseye" aria-hidden="true" /> {definition.range}</span>
+        <span><i className="fas fa-hourglass-half" aria-hidden="true" /> {definition.duration}</span>
+        {definition.concentration && <span><i className="fas fa-brain" aria-hidden="true" /> Concentração</span>}
+      </div>}
       {spellId !== '' &&
         (ways.length > 0 ? (
           <>
+            <label className={inDialog ? 'spell-cast-field' : undefined}>
+              {inDialog && <span>Como conjurar</span>}
             <select aria-label="Como conjurar" value={way?.key ?? ''} onChange={(e) => { setWayKey(e.target.value); }}>
               {ways.map((w) => (
                 <option key={w.key} value={w.key}>
@@ -161,25 +180,30 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
                 </option>
               ))}
             </select>
-            {classOptions.length > 1 && <select aria-label="Classe de conjuração" value={chosenClass?.classId ?? ''} onChange={e=>{setClassId(e.target.value);}}>
+            </label>
+            {classOptions.length > 1 && <label className={inDialog ? 'spell-cast-field' : undefined}>
+              {inDialog && <span>Classe de conjuração</span>}
+              <select aria-label="Classe de conjuração" value={chosenClass?.classId ?? ''} onChange={e=>{setClassId(e.target.value);}}>
               {classOptions.map(option=><option key={option.classId} value={option.classId}>{names[option.classId] ?? option.classId} — {ABILITY_LABEL[option.ability].long}</option>)}
-            </select>}
+            </select></label>}
             {!chosenClass && casters.length > 1 && (
+              <label className={inDialog ? 'spell-cast-field' : undefined}>
+                {inDialog && <span>Atributo de conjuração</span>}
               <select aria-label="Atributo de conjuração" value={caster?.ability ?? ''} onChange={(e) => { setAbility(casters.find((c) => c.ability === e.target.value)?.ability ?? ''); }}>
                 {casters.map((c, i) => (
                   <option key={c.ability} value={i === 0 ? '' : c.ability}>
                     {ABILITY_LABEL[c.ability].long} (CD {c.saveDc}, {signed(c.attack.total)})
                   </option>
                 ))}
-              </select>
+              </select></label>
             )}
             {metaOptions.length > 0 && (
-              <fieldset className="metamagic">
+              <fieldset className="metamagic spell-cast-section">
                 <legend>
-                  Metamagic{metaResource ? ` (${metaResource.name}: ${metaLeft}/${metaResource.max})` : ''}
+                  Metamagic{metaResource ? ` (${metaResource.name}: ${metaLeft}/${metaResource.max})` : ''}{inDialog && <GoldHeaderUnderline />}
                 </legend>
                 {metaOptions.map((o) => (
-                  <label key={o.option}>
+                  <label key={o.option} className={inDialog ? 'checkbox' : undefined}>
                     <input type="checkbox" checked={metamagic.includes(o.option)} onChange={() => { toggleMeta(o.option); }} />
                     {o.name} ({o.cost})
                   </label>
@@ -204,30 +228,32 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
                 {overchannel && <span className="hint"> {backlash ? `${overchannelUse}º uso: ${backlash} ${DAMAGE_LABEL[sheet.overchannel.backlash.damageType].toLowerCase()} em você` : 'primeiro uso: sem dano'}</span>}
               </label>
             )}
-            {preview && previewParts.length > 0 && <>
-              <label><input type="checkbox" checked={defer} onChange={event => { setDefer(event.target.checked); }} /> Resolver depois (reações ou gabarito no mapa)</label>
-              {!defer && <div className="spell-parts">
-                {previewParts.map((part, index) => <section key={JSON.stringify([spellId, way.key, previewCaster?.ability, chosenClass?.classId, metamagic, transmuteTo, part, index])}>
-                  <p>{part.label && <strong>{part.label}: </strong>}{preview.effect && partSummary(part, preview.effect)}</p>
-                  <SpellPartForm entry={preview} part={part} index={index} targets={targets} draftRef={handle => { drafts.current[index] = handle; }} />
+            {preview && previewParts.length > 0 && <fieldset className="spell-cast-section">
+              <legend>Efeitos e alvos {inDialog && <GoldHeaderUnderline />}</legend>
+              <label className={inDialog ? 'checkbox' : undefined}><input type="checkbox" checked={defer} onChange={event => { setDefer(event.target.checked); }} /> Resolver depois no chat</label>
+              {defer ? <p className="hint">Permite reações e posicionamento de gabaritos antes da resolução.</p> : <div className={inDialog ? 'spell-cast-parts' : 'spell-parts'}>
+                {previewParts.map((part, index) => <section className="spell-cast-part" key={JSON.stringify([spellId, way.key, previewCaster?.ability, chosenClass?.classId, metamagic, transmuteTo, part, index])}>
+                  <p className="spell-cast-part-summary">{part.label && <strong>{part.label}: </strong>}{preview.effect && partSummary(part, preview.effect)}</p>
+                  <SpellPartForm entry={preview} part={part} index={index} targets={targets} inDialog={inDialog} draftRef={handle => { drafts.current[index] = handle; }} />
                 </section>)}
-                {definition?.area && <p className="hint">Para posicionar um gabarito, escolha resolver depois. Aqui é possível selecionar os alvos diretamente.</p>}
+                {definition?.area && <p className="hint">Para posicionar um gabarito no mapa, escolha resolver depois.</p>}
               </div>}
-            </>}
-            <button type="button" className="small" disabled={busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '')} onClick={cast}>
-              {!defer && previewParts.length > 0 ? 'Conjurar e resolver' : 'Conjurar'}
-            </button>
+            </fieldset>}
           </>
         ) : (
           <span className="hint">{spellStateBlock(character) ?? (sheet.spellcasting.canCast ? 'Sem espaço ou uso disponível.' : 'Não pode conjurar com a armadura atual.')}</span>
         ))}
       {!sheet.spellcasting.canCast && <span className="hint">Armadura sem treinamento: não pode conjurar.</span>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+      </fieldset>
+      {error && <p className="error spell-cast-error" role="alert">{error}</p>}
+      <footer className={inDialog ? 'button-bar spell-cast-footer' : 'row editor-actions'}>
+        {onCancel && <button type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>Cancelar</button>}
+        <button type="submit" className={inDialog ? 'button button-primary' : 'small'} disabled={castDisabled}>
+          {inDialog && <i className={busy ? 'fas fa-spinner fa-spin' : 'fas fa-wand-sparkles'} aria-hidden="true" />}
+          {busy ? 'Conjurando…' : castLabel}
+        </button>
+      </footer>
+    </form>
   );
 }
 
@@ -339,7 +365,7 @@ function WeaponPicker({ characterId, value, onChange }: { characterId: string | 
 }
 
 /** Alvos e opções de uma parte: um alvo por ataque ou projétil (pode repetir), ou alvos distintos (salvaguarda, cura, condição). */
-function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartFormEntry; part: SpellEffectPart; index: number; targets: { id: string; name: string; characterId: string | null }[]; draftRef?: Ref<SpellPartDraftHandle> }) {
+function SpellPartForm({ entry, part, index, targets, draftRef, inDialog = false }: { entry: PartFormEntry; part: SpellEffectPart; index: number; targets: { id: string; name: string; characterId: string | null }[]; draftRef?: Ref<SpellPartDraftHandle>; inDialog?: boolean }) {
   const slots = pickPerSlot(part) ? part.count : 0;
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
@@ -424,11 +450,14 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
   const verb = { attack: 'Atacar', save: 'Forçar salvaguarda', damage: 'Causar dano', heal: part.kind === 'heal' && part.temporary ? 'Dar PV temporários' : 'Curar', condition: 'Aplicar', buff: 'Aplicar', cure: 'Restaurar', revive: part.kind === 'revive' && part.mode === 'stabilize' ? 'Estabilizar' : 'Reviver', weapon_attack: 'Atacar' }[part.kind];
   return (
     <div className="spell-part-form">
-      {!template && <button type="button" className="link" onClick={() => {
-        const next = defaults();
-        setPicks(next.picks);
-        setSelected(next.selected);
-      }}>Usar alvos do mapa</button>}
+      {!template && <div className={inDialog ? 'spell-cast-target-heading' : undefined}>
+        {inDialog && <span className="font-label-medium">Alvos · {chosen.length}{limit !== undefined ? `/${limit}` : slots > 0 ? `/${slots}` : ''}</span>}
+        <button type="button" className={inDialog ? 'button button-secondary button-small' : 'link'} onClick={() => {
+          const next = defaults();
+          setPicks(next.picks);
+          setSelected(next.selected);
+        }}>{inDialog && <i className="fas fa-crosshairs" aria-hidden="true" />} Usar alvos do mapa</button>
+      </div>}
       {area && (
         <p>
           <button
@@ -451,8 +480,9 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
       ) : (
         <div className="row">
           {picks.map((value, i) => (
+            <label key={i} className={inDialog ? 'spell-cast-field' : undefined}>
+              {inDialog && <span>{slots > 1 ? `Alvo ${i + 1}` : 'Alvo'}</span>}
             <select
-              key={i}
               aria-label={`Alvo ${i + 1}`}
               value={value}
               onChange={(e) => {
@@ -465,7 +495,7 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
                   {t.name}
                 </option>
               ))}
-            </select>
+            </select></label>
           ))}
         </div>
       )}
@@ -507,7 +537,17 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
             ))}
           </select>
         )}
-        {(part.kind === 'attack' || part.kind === 'save' || part.kind === 'weapon_attack') && (
+        {(part.kind === 'attack' || part.kind === 'save' || part.kind === 'weapon_attack') && (inDialog ?
+          <div className="spell-cast-roll-mode">
+            <span className="font-label-medium">{part.kind === 'save' ? 'Rolagem dos alvos' : 'Rolagem de ataque'}</span>
+            <div className="button-group" role="group" aria-label={part.kind === 'save' ? 'Rolagem dos alvos' : 'Rolagem de ataque'}>
+              {(['disadvantage', 'normal', 'advantage'] as const).map(value => <button key={value} type="button"
+                className={`button button-secondary button-toggle${mode === value ? ' active' : ''}`}
+                aria-pressed={mode === value} onClick={() => setMode(value)}>
+                {value === 'disadvantage' ? 'Desvantagem' : value === 'advantage' ? 'Vantagem' : 'Normal'}
+              </button>)}
+            </div>
+          </div> :
           <select
             aria-label={part.kind !== 'save' ? 'Vantagem ou Desvantagem no ataque' : 'Vantagem ou Desvantagem dos alvos'}
             value={mode}
@@ -600,7 +640,8 @@ function SpellPartForm({ entry, part, index, targets, draftRef }: { entry: PartF
           )}
         </div>
       )}
-      {error && <p className="error">{error}</p>}
+      {inDialog && !ready && <p className="hint" role="status">Selecione os alvos e preencha as opções necessárias.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }

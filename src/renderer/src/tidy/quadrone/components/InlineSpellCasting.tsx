@@ -1,16 +1,29 @@
 import { createPortal } from 'react-dom';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { DocumentSheetDialog } from '../applications/Dialogs';
+import type { TidyTheme } from '../types';
 
-/** A conjuração usa uma janela própria, sem depender da expansão da linha. */
-export function InlineSpellCasting({ spellName, onClose, children }: {
-  spellName: string;
+interface CastingDialogControls {
+  onCancel: () => void;
+  onDone: () => void;
+  onPendingChange: (pending: boolean) => void;
+}
+
+/** A conjuração usa a mesma janela e o tema da ficha, com um único rodapé. */
+export function InlineSpellCasting({ spellName, theme, onClose, children }: {
+  spellName?: string;
+  theme: TidyTheme;
   onClose: () => void;
-  children: ReactNode;
+  children: (controls: CastingDialogControls) => ReactNode;
 }) {
-  return createPortal(
-    <DocumentSheetDialog title="Conjurar magia" subtitle={spellName} iconClass="fas fa-wand-sparkles" onClose={onClose}>
-      <div data-tidy-sheet-part="spell-casting-row">{children}</div>
+  const pending = useRef(false);
+  const close = () => { if (!pending.current) onClose(); };
+  return typeof document === 'undefined' ? null : createPortal(
+    <DocumentSheetDialog title={spellName ?? 'Conjurar magia'} subtitle={spellName ? 'Conjuração' : undefined}
+      initialTheme={theme} iconClass="fas fa-wand-sparkles" dialogClass="spell-casting-dialog" hideFooter onClose={close}>
+      <div data-tidy-sheet-part="spell-casting-row">
+        {children({ onCancel: close, onDone: onClose, onPendingChange: value => { pending.current = value; } })}
+      </div>
     </DocumentSheetDialog>,
     document.body,
   );

@@ -139,15 +139,15 @@ export function ActionsTab({ ctx }: { ctx: TidyCharacterContext }) {
         </div>
       )}
         <SheetPins ctx={ctx} tab="actions" search={controls.search} onCast={spellId => { if (panelActive) { rowCasting.clear(); setSelectedSpellId(spellId); } }} />
-      {panelActive && selectedSpellId !== undefined && canEdit && slots.castSpellForm && <InlineSpellCasting key={selectedSpellId} spellName={ctx.sheetView.names[selectedSpellId] ?? selectedSpellId} onClose={() => setSelectedSpellId(undefined)}>
-        {slots.castSpellForm({ ctx, spellId: selectedSpellId, onDone: () => setSelectedSpellId(undefined) })}
+      {panelActive && selectedSpellId !== undefined && canEdit && slots.castSpellForm && <InlineSpellCasting key={selectedSpellId} theme={ctx.theme} spellName={ctx.sheetView.names[selectedSpellId] ?? selectedSpellId} onClose={() => setSelectedSpellId(undefined)}>
+        {dialog => slots.castSpellForm?.({ ctx, spellId: selectedSpellId, ...dialog })}
       </InlineSpellCasting>}
       <div className="tidy-table-container">
         {keys.length === 0 && <div className="empty-state-container empty-state-description">Nenhuma ação encontrada.</div>}
         {controls.orderSections([
           ...attacks.map(section=>({key:section.key,content:<AttackTable ctx={ctx} controls={controls} section={section} />})),
           ...inventory.map(section => ({key:section.key,content:<InventoryTables ctx={ctx} controls={controls} sections={[section]} showActivityUses />})),
-          ...spells.map(section => ({key:section.key,content:<SpellTables ctx={ctx} controls={controls} sections={[section]} castingRowKey={rowCasting.key} onCastRow={onCastRow} />})),
+          ...spells.map(section => ({key:section.key,content:<SpellTables ctx={ctx} controls={controls} sections={[section]} castingRowKey={rowCasting.key} onCastRow={onCastRow} onCloseCastRow={rowCasting.clear} />})),
           ...features.map(section => ({key:section.key,content:<FeatureTables ctx={ctx} controls={controls} sections={[section]} />})),
         ]).map(section => <Fragment key={section.key}>{section.content}</Fragment>)}
         {controls.canConfigure && showSpells && allSpellSections.length > 0 && <ActionSpellOrganization grouping={grouping} onChange={next => {

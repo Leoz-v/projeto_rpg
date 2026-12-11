@@ -1880,3 +1880,118 @@
   padding: 0.5rem;
   border: 1px solid var(--t5e-component-field-border, currentColor);
 }
+
+/* Casting uses the native Quadrone application frame, fields and theme tokens. */
+.tidy5e-sheet.application.quadrone.spell-casting-dialog {
+  width: min(34rem, 100%);
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  max-height: min(88vh, 54rem);
+}
+.spell-casting-dialog .dialog-content-container {
+  padding-block: var(--t5e-size-2x);
+}
+.spell-casting-dialog .spell-cast-config,
+.spell-casting-dialog .spell-cast-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--t5e-size-3x);
+  min-width: 0;
+}
+.spell-casting-dialog .spell-cast-fields {
+  gap: var(--t5e-size-2x);
+}
+.spell-casting-dialog .spell-cast-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--t5e-size-1x);
+  min-width: 0;
+  color: var(--t5e-color-text-default);
+  font: var(--t5e-font-default-medium);
+}
+.spell-casting-dialog .spell-cast-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t5e-size-2x) var(--t5e-size-3x);
+  color: var(--t5e-color-text-lighter);
+  font: var(--t5e-font-default-small);
+}
+.spell-casting-dialog .spell-cast-summary i {
+  color: var(--t5e-color-text-gold);
+}
+.spell-casting-dialog .spell-cast-part {
+  border: 1px solid var(--t5e-table-row-divider);
+  background: var(--t5e-component-card-default);
+  border-radius: var(--t5e-size-1x);
+  padding: var(--t5e-size-3x);
+}
+.spell-casting-dialog .spell-cast-part-summary {
+  margin: 0 0 var(--t5e-size-2x);
+  color: var(--t5e-color-text-default);
+  font-weight: var(--font-weight-label);
+}
+.spell-casting-dialog .spell-cast-target-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--t5e-size-2x);
+  margin-block: var(--t5e-size-1x);
+}
+.spell-casting-dialog .spell-part-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t5e-size-2x);
+}
+.spell-casting-dialog .spell-part-form .row > .spell-cast-field {
+  flex: 1 1 9rem;
+}
+.spell-casting-dialog .spell-cast-field select,
+.spell-casting-dialog .spell-part-form select {
+  width: 100%;
+  min-width: 0;
+}
+.spell-casting-dialog .spell-part-form .target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  max-height: 10rem;
+  overflow: auto;
+  gap: var(--t5e-size-1x);
+}
+.spell-casting-dialog .spell-part-form .target-list legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.spell-casting-dialog .spell-part-form .target-list label,
+.spell-casting-dialog .spell-cast-fields label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--t5e-size-1x);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.spell-casting-dialog .spell-cast-roll-mode {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--t5e-size-1x);
+}
+.spell-casting-dialog .spell-cast-roll-mode .button-group {
+  display: flex;
+  flex-wrap: wrap;
+}
+.spell-casting-dialog .spell-cast-roll-mode .button {
+  flex: 1 1 auto;
+}
+.spell-casting-dialog .spell-cast-config .hint {
+  color: var(--t5e-color-text-lighter);
+  font: var(--t5e-font-default-small);
+}
+.spell-casting-dialog .spell-cast-footer.button-bar {
+  padding: var(--t5e-size-3x) 0 0;
+  border-block-start: 1px solid var(--t5e-table-row-divider);
+}
