@@ -1,0 +1,859 @@
+{
+    "TIDY5E.ACTOR": {
+        "Ability": {
+            "Action": {
+                "EditScore": "Editar Valor",
+                "Roll": "Rolar Teste de {ability}"
+            }
+        },
+        "Attunement": {
+            "Title": "Itens Sintonizados",
+            "Warning": {
+                "Maximum": "Sintonização: Não é possível se sintonizar com mais de {number} itens."
+            }
+        },
+        "Characteristics": {
+            "Title": "Características"
+        },
+        "Favorites": {
+            "Action": {
+                "Add": "Adicionar aos Favoritos",
+                "Remove": "Remover dos Favoritos"
+            },
+            "Empty": "Clique com o botão direito e adicione aos Favoritos, ou arraste qualquer coisa da sua ficha para cá para acesso rápido."
+        },
+        "HitDice": {
+            "Action": {
+                "ApplyAverage": "Clique Direito: Aplicar Média"
+            },
+            "Current": {
+                "Label": "Dados de Vida Atual"
+            },
+            "Max": {
+                "Label": "Dados de Vida Máximos"
+            }
+        },
+        "Inspiration": {
+            "Source": {
+                "Tooltip": "Origem de Inspiração"
+            }
+        },
+        "Proficiency": {
+            "Abbreviation": "Prof"
+        },
+        "Skill": {
+            "Aggregate": {
+                "High": "Alta",
+                "Low": "Baixa"
+            }
+        },
+        "Tool": {
+            "Empty": "Sem proficiência em ferramentas."
+        }
+    },
+    "TIDY5E.BASTION": {
+        "Group": {
+            "Action": {
+                "CancelOrder": "Cancelar Ordem",
+                "CompleteOrder": "Concluir Ordem",
+                "RollEvent": "Evento de Bastião"
+            },
+            "ChooseFacility": {
+                "Title": "Escolha uma Instalação"
+            },
+            "Confirm": {
+                "CompleteOrder": "Concluir esta ordem agora? Os dias restantes serão ignorados e as recompensas serão concedidas.",
+                "TakeTurn": "Avançar um turno de bastião para os personagens deste grupo?"
+            },
+            "Empty": "Não há membros do grupo com bastiões. Adicione personagens de jogador para acompanhar seus bastiões aqui.",
+            "Facilities": {
+                "Empty": "Este personagem ainda não construiu nenhuma instalação."
+            },
+            "MaintainOrder": {
+                "Chat": "Emitiu a Ordem Zelar para seu bastião, {bastionName}.",
+                "Dialog": {
+                    "Hint": "As Ordens de Bastião avançarão para todos os personagens selecionados. Desmarque os personagens que não estão aptos a emitir ordens. Seus bastiões receberão uma Ordem Zelar, e quaisquer ordens de instalações em andamento não avançarão.",
+                    "Title": "Personagens Aptos a Emitir Ordens de Bastião"
+                },
+                "Label": "Ordem Zelar"
+            },
+            "Orders": {
+                "Empty": "Nenhum membro do grupo possui uma ordem em andamento."
+            }
+        }
+    },
+    "TIDY5E.CHARACTER": {
+        "Empty": "<h3>Primeiros Passos</h3><p>Comece adicionando uma classe e seus primeiros itens na aba <i class='fa-solid fa-wreath-laurel'></i> <strong>Personagem</strong>. Em seguida, use o menu do item ou clique com o botão direito e escolha <strong>Adicionar à Aba Ficha</strong> para adicioná-los aqui.</p><h3>Personalize sua Ficha</h3><p>Escolha entre os temas de ficha Estilizado ou Básico, altere a cor de destaque da sua ficha ou a imagem do cabeçalho abrindo o menu <i class='fa-solid fa-ellipsis-vertical'></i> <strong>Mais Opções</strong> da ficha usando a opção <a class='tidy-link-theme' data-action='themeSettings'><i class='fa-solid fa-swatchbook'></i> <strong>Configurações de Tema Tidy</strong></a>.</p><h3>Barra Lateral</h3><p>Salve qualquer coisa na <i class='fa-solid fa-sidebar'></i> <strong>Barra Lateral</strong> para usar depois. Use o menu <i class='fa-solid fa-ellipsis-vertical'></i> <strong>Mais Opções</strong> ou clique com o botão direito em qualquer coisa e selecione <i class='fa-solid fa-star'></i> <strong>Adicionar aos Favoritos</strong> para adicioná-la à barra lateral.</p><h3>Configurações</h3><p>Atualize as configurações de cada aba e personalize seções usando o botão <i class='fa-solid fa-gear'></i> <strong>Configuração</strong> em cada aba.</p>",
+        "Sidebar": {
+            "SkillsAndTraits": "Perícias & Traços",
+            "Title": "Configurar Barra Lateral"
+        },
+        "Traits": {
+            "DifficultTerrain": {
+                "IgnoreAll": "Ignorar Todos Terrenos Difíceis"
+            },
+            "Title": "Traços de Personagem"
+        }
+    },
+    "TIDY5E.COMMON": {
+        "Action": {
+            "AddCustomNamed": "Adicionar {name} Personalizado",
+            "AddFromCompendium": "Adicionar {name} do Compêndio",
+            "AddNamed": "Adicionar {name}",
+            "Hide": "Ocultar",
+            "RemoveNamed": "Remover {name}",
+            "Reset": "Redefinir",
+            "SaveChanges": "Salvar Alterações",
+            "Show": "Exibir",
+            "UndoChanges": "Desfazer Alterações",
+            "UseDefault": "Usar Padrão",
+            "UseGlobalDefaults": "Usar Padrões Globais",
+            "CopyToClipboard": "Copiar para Área de Transferência",
+            "Decrease": "Diminuir",
+            "DecreaseNamed": "Diminuir {name}",
+            "Increase": "Aumentar",
+            "IncreaseNamed": "Aumentar {name}",
+            "ViewDescription": "Visualizar {description}",
+            "CopyWithoutFormatting": "Copiar Sem Formatação"
+        },
+        "BrokenLink": "Link Quebrado",
+        "GMOnly": {
+            "Message": "Apenas Mestre: {message}",
+            "Title": "Apenas Mestre"
+        },
+        "Listbox": {
+            "Action": {
+                "MoveDown": "Mover para baixo (Alt + tecla de seta para baixo)",
+                "MoveUp": "Mover para cima (Alt + tecla de seta para cima)"
+            }
+        },
+        "Search": {
+            "Label": "Procurar"
+        },
+        "Unidentified": {
+            "Placeholder": "?"
+        },
+        "UseDefaultDialog": {
+            "Text": "Tem certeza que quer usar o padrão?",
+            "Title": "Confirmar: Usar Padrão"
+        },
+        "Warning": {
+            "ActiveEffectOverride": "Este valor está sendo modificado por um Efeito Ativo e não pode ser editado."
+        },
+        "CopiedData": "Dados copiados de {prop}",
+        "CopiedWithoutFormatting": "Texto copiado sem formatação"
+    },
+    "TIDY5E.CONTAINER": {
+        "Action": {
+            "HidePanel": "Esconder Painel de Recipiente",
+            "ShowPanel": "Mostrar Painel de Recipiente",
+            "TransferCurrencyToParent": "Transfere todas as moedas para o ator principal"
+        },
+        "Capacity": {
+            "HoldsUnits": "{holdsElementStart}Comporta{holdsElementEnd} {numberElementStart}{number}{numberElementEnd} {unitsElementStart}{units}{unitsElementEnd}"
+        },
+        "Empty": "Este recipiente está vazio."
+    },
+    "TIDY5E.CONTEXTMENU": {
+        "Action": {
+            "AddToSheetTab": "Adicionar à Aba Ficha",
+            "AssignTo": "Atribuir a {entityName}",
+            "Attune": "Sintonizar",
+            "Delete": "Apagar",
+            "Edit": "Editar",
+            "Equip": "Equipar",
+            "PickColor": "Escolher Cor",
+            "Pin": "Fixar no topo",
+            "PinToTab": "Fixar na Aba {tabName}",
+            "Prepare": "Preparar",
+            "RemoveAsInspirationSource": "Remover como Origem de Inspiração",
+            "RemoveFromSheetTab": "Remover da Aba Ficha",
+            "SetAsInspirationSource": "Definir como Origem de Inspiração",
+            "ShowLimitedUses": "Mostrar Usos Limitados",
+            "ShowQuantity": "Mostrar Quantidade",
+            "Unassign": "Não-Atribuído",
+            "Unattune": "Quebrar Sintonização",
+            "Unequip": "Desequipar",
+            "Unpin": "Desfixar do topo",
+            "Unprepare": "Despreparar",
+            "View": "Visualizar",
+            "ViewSourceItem": "Ver Item de Origem"
+        }
+    },
+    "TIDY5E.ENCOUNTER": {
+        "Combat": {
+            "Action": {
+                "Exclude": "Excluir das atividades de combate",
+                "Include": "Incluir em atividades de combate"
+            },
+            "Visibility": {
+                "Hidden": "Oculto dos jogadores quando adicionado ao rastreador",
+                "Visible": "Visível para os jogadores quando adicionado ao rastreador"
+            }
+        },
+        "Combatants": {
+            "Title": "Lutadores",
+            "Warning": {
+                "NoEncounterSelected": "Deve ter um encontro selecionado para adicionar ao rastreador de encontros"
+            }
+        },
+        "Difficulty": {
+            "Label": "Dificuldade",
+            "Target": "Dificuldade Alvo"
+        },
+        "Initiative": {
+            "Action": {
+                "AddCount": "Adicionar Contagem de Iniciativa {count}",
+                "Preroll": "Pré-rolar Iniciativa"
+            }
+        },
+        "Placeholder": {
+            "Action": {
+                "Add": "Criar Reserva para Combate",
+                "AddAll": "Adicionar Todos como Reservas",
+                "AddToTracker": "Adicionar ao Encontro Atual como Reserva",
+                "Delete": "Excluir Reserva",
+                "AddAtInitiative": "Criar Reserva na Iniciativa"
+            },
+            "Field": {
+                "Name": "Nome da Reserva",
+                "Notes": "Notas"
+            },
+            "Title": "Reserva",
+            "TitlePlural": "Reservas"
+        },
+        "Placement": {
+            "WorldDefault": "Padrão do Mundo ({value})"
+        }
+    },
+    "TIDY5E.FACILITY": {
+        "Action": {
+            "RemoveOccupant": "Removido de {facilityName}"
+        },
+        "Creatures": {
+            "Label": "Criaturas"
+        },
+        "Progress": {
+            "Label": "Progresso (Dias)",
+            "OrderAndCraft": "{orderName} - {craftingItemName}"
+        },
+        "RosterMember": {
+            "Label": "{actorName} - {facilityName}"
+        }
+    },
+    "TIDY5E.FILTER": {
+        "Action": {
+            "ClearAll": "Limpar Tudo"
+        },
+        "CanCast": {
+            "IncludeRituals": "Incluir Rituais em \"Pode Conjurar\"",
+            "Label": "Pode Conjurar"
+        },
+        "CanUse": {
+            "Label": "Pode Usar"
+        },
+        "Category": {
+            "Miscellaneous": "Diversos",
+            "Other": "Outro"
+        },
+        "Title": "Filtros"
+    },
+    "TIDY5E.GROUP": {
+        "Members": {
+            "Empty": "Este grupo está vazio. Solte um ator da barra lateral para adicionar um membro."
+        },
+        "PrimaryParty": {
+            "Label": "Grupo Primário"
+        }
+    },
+    "TIDY5E.INTEGRATION": {
+        "Drakkenheim": {
+            "Contamination": {
+                "Action": {
+                    "Clear": "Limpar Contaminação",
+                    "RollDeepHazeSave": "Rolar Salvaguarda Contra Deep Haze",
+                    "RollMutation": "Role para Mutação",
+                    "RollSave": "Rolar Salvaguarda de Contaminação"
+                },
+                "Chat": {
+                    "RolledMutation": "{name} rolou para uma mutação com um nível de contaminação de {level}."
+                },
+                "Empty": "Sem contaminação ou sintomas."
+            }
+        }
+    },
+    "TIDY5E.ITEM": {
+        "Activity": {
+            "Cast": {
+                "SourceHint": "De {itemName}"
+            }
+        },
+        "FeatureOrigin": {
+            "Label": "Talento de Origem"
+        },
+        "Recharge": {
+            "Hint": "{rechargeLabel} (Shift+Clique para pular a rolagem e recarregar instantaneamente) "
+        },
+        "Spell": {
+            "PactLevelCast": "Conjurado em {ordinal}"
+        },
+        "Weapon": {
+            "Mastery": {
+                "Label": "Maestria em Arma: {mastery}"
+            }
+        },
+        "Rarity": {
+            "Varies": "Raridade Variável"
+        }
+    },
+    "TIDY5E.JOURNAL": {
+        "Entry": {
+            "NewTitle": "Entrada de Diário {number}"
+        }
+    },
+    "TIDY5E.KEYBINDINGS": {
+        "ToggleHeaderMenu": {
+            "hint": "Se uma ficha do Tidy for a janela ativa no momento, estas teclas alternam o menu de cabeçalho da ficha.",
+            "name": "Alternar Menu de Cabeçalho"
+        }
+    },
+    "TIDY5E.MODULE": {
+        "Title": "Tidy 5e Sheets"
+    },
+    "TIDY5E.NPC": {
+        "Lair": {
+            "Abbreviation": "Covil"
+        },
+        "Legendary": {
+            "Abbreviation": "AL",
+            "Toolbar": {
+                "Title": "Barra Lendária/Covil"
+            }
+        },
+        "Statblock": {
+            "Option": {
+                "ShowLegendaryTrackers": "Mostrar Rastreador Lendário/Covil na aba Bloco de Estatísticas",
+                "IncludeSpells": "Incluir seções de Magias na aba Bloco de Estatísticas"
+            }
+        },
+        "Refresh": {
+            "label": "Atualizar Todos os Itens e Características dos PNJs",
+            "Group": {
+                "label": "Atualizar PNJs"
+            }
+        }
+    },
+    "TIDY5E.SECTION": {
+        "Action": {
+            "Show": "Exibir Seção",
+            "Title": "Seção de Ação"
+        },
+        "Selector": {
+            "Choose": "Escolha uma Seção",
+            "ChooseAction": "Escolha uma Seção de Ação",
+            "ChooseForTab": "Escolha a Seção {tabName}",
+            "CreateNew": "Criar nova seção",
+            "Existing": "Seções Existentes",
+            "NewName": "Nome da nova seção",
+            "SaveNew": "Salvar Nova Seção",
+            "Title": "{sectionType}: {documentName}"
+        },
+        "Title": {
+            "one": "Seção",
+            "other": "Seções"
+        }
+    },
+    "TIDY5E.SETTINGS": {
+        "About": {
+            "Discord": "{Servidor do Discord do Tidy 5e Sheets{urlEnd}: Discuta ideias de novos recursos, obtenha ajuda de outras pessoas e acompanhe o progresso deste módulo.",
+            "FinancialSupport": "Se você gosta do Tidy 5e Sheets e deseja apoiá-lo financeiramente, aqui estão algumas maneiras de fazê-lo:",
+            "Github": "Você tem uma ideia de recurso? Há algo errado? Envie um {urlStart}Github Issue{urlEnd}.",
+            "Link": {
+                "BuyMeACoffee": "{urlStart}Me Compre Um Café{urlEnd}",
+                "KoFi": "{urlStart}Ko-Fi{urlEnd}"
+            },
+            "Localization": "{urlStart}Weblate{urlEnd}: Você traduz conteúdo da Web? O Tidy 5e Sheets precisa de sua ajuda! Acesse o site do Weblate para ver o progresso de nossa localização em vários idiomas. Este módulo está aceitando novas traduções de idiomas e modificações nas traduções existentes.",
+            "LogoAltText": "Um escudo protetor com quatro estrelas e as palavras \"Tidy 5e\" na frente.",
+            "Maintainer": "As ficha do Tidy 5e são mantidas por {urlStart}kgar{urlEnd}."
+        },
+        "Menu": {
+            "Defaults": {
+                "hint": "Atualize aqui as fichas padrão de atores e itens caso o menu Configurações → Fichas Padrão não esteja funcionando conforme esperado.",
+                "label": "Definir Tidy como Ficha Padrão",
+                "name": "Definir Tidy como Ficha Padrão"
+            },
+            "HeaderControls": {
+                "buttonLabel": "Controles de Cabeçalho",
+                "hint": "Apenas Novas Fichas Tidy: Configurar a localização dos controles do cabeçalho da ficha.",
+                "name": "Configurar Controles de Cabeçalho"
+            },
+            "Tabs": {
+                "hint": "Apenas Novas Fichas Tidy: Configure quais abas serão visíveis para todas as fichas de atores e itens.",
+                "name": "Abas da Ficha"
+            },
+            "TidySettings": {
+                "hint": "Configure as fichas Tidy para o seu jogo. Defina fichas padrão, personalize temas e configure padrões globais para seus jogadores.",
+                "label": "Configurar Definições do Tidy",
+                "name": "Configurações da Ficha Tidy"
+            }
+        },
+        "Option": {
+            "ActionList": {
+                "IncludeConsumables": {
+                    "hint": "Por padrão, inclui consumíveis que têm um custo de ativação (Ação, Ação Bônus, etc.) na lista de Ações.",
+                    "name": "Incluir Consumíveis como Ações"
+                },
+                "IncludeMinuteLongSpells": {
+                    "hint": "Por padrão, Inclui magias com duração de um minuto ou menos (por exemplo, 1 rodada) e um tempo de ativação de 1 Ação ou 1 Ação Bônus (por exemplo, Bênção, Maldição, Comando) na aba/painel de Ações.",
+                    "name": "Incluir Magias de 1 Minuto de Duração como Ações"
+                },
+                "IncludeSpellsWithActiveEffects": {
+                    "hint": "Por padrão, inclui magias com efeitos ativos (por exemplo, Pele de Árvore) na aba/painel Ações.",
+                    "name": "Incluir Magias com Efeitos Ativos como Ações"
+                },
+                "LimitToCantrips": {
+                    "hint": "Por padrão, ao invés de mostrar todas as magias que causam dano na aba de Ações, limita-se apenas aos truques. Este é o comportamento padrão do D&D Beyond.",
+                    "name": "Limitar Ações aos Truques"
+                }
+            },
+            "Debug": {
+                "hint": "Imprime mensagens de depuração no console.",
+                "name": "Ativar Depuração"
+            },
+            "Inspiration": {
+                "Banked": {
+                    "Enable": {
+                        "hint": "Habilite esta opção para permitir que o usuário defina um item de destaque como origem de inspiração. Procure a opção como um item do Menu de Contexto em itens de características com usos.",
+                        "name": "Habilitar Acúmulo de Inspirações"
+                    },
+                    "GmOnly": {
+                        "hint": "Habilite esta opção para limitar o gerenciamento de inspiração acumulada ao Mestre.",
+                        "name": "Gestão de Acúmulo de Inspiração - Apenas Mestre"
+                    },
+                    "Title": "Acúmulo de Inspirações"
+                }
+            },
+            "Interaction": {
+                "ContextMenu": {
+                    "hint": "Ativa o menu de contexto ao clicar com o botão direito do mouse nos itens.",
+                    "name": "Usar Menu de Contexto"
+                }
+            },
+            "Item": {
+                "IdentificationPermission": {
+                    "hint": "Determina qual tipo de usuário consegue acessar a os controles de UI para identificar itens.",
+                    "name": "Permissão de Identificação de Item",
+                    "option": {
+                        "GmAndOwners": "Mestre e Donos do Item",
+                        "GmOnly": "Apenas Mestre"
+                    }
+                }
+            },
+            "Section": {
+                "CharacterTabIncludeUsableItems": {
+                    "hint": "Inclui automaticamente todos os itens, magias e características atualmente utilizáveis na aba da ficha.",
+                    "name": "Aba Ficha de Personagem: Auto-Incluir Itens Utilizáveis"
+                },
+                "CharacterTabOrganization": {
+                    "hint": "Determina como as seções devem ser organizadas na aba Ficha de Personagem por padrão.",
+                    "name": "Organização da Seção de Abas da Ficha de Personagem",
+                    "option": {
+                        "action": "Agrupar por Economia de Ação",
+                        "origin": "Agrupar por Item ou Tipo de Característica"
+                    }
+                },
+                "GlobalCustom": {
+                    "hint": "Seções personalizadas para todos, que podem ser configuradas para diversos fins. As Seções Personalizadas Globais sempre serão incluídas no Seletor de Seção.",
+                    "name": "Seções Personalizadas Globais"
+                }
+            },
+            "Security": {
+                "GroupSheetMembers": {
+                    "hint": "Permite que o Mestre controle quais informações dos membros do grupo um usuário pode ver na ficha do grupo. Quando o jogador não tem permissão para um membro do grupo, a ficha do grupo não mostra esse membro ou suas informações agregadas. Com a permissão Limitada, o usuário pode ver o nome do membro, mas nenhuma outra informação. Com a permissão Observador ou superior, o usuário pode ver todas as informações da ficha do grupo sobre o membro.",
+                    "name": "Usar Segurança de Membros da Ficha de Grupo"
+                }
+            },
+            "Sheet": {
+                "DefaultDeathSaveRoll": {
+                    "hint": "Determina o tipo de rolagem padrão a ser usada ao realizar uma Salvaguarda Contra Morte.",
+                    "name": "Rolagem Padrão de Salvaguarda Contra Morte"
+                },
+                "DefaultTabs": {
+                    "hint": "Determina quais abas serão exibidas e em qual ordem, por padrão. Aplica-se quando nenhuma seleção de aba seja feita para um ator.",
+                    "name": "Abas Padrão de Ficha"
+                },
+                "InlineActivitiesPosition": {
+                    "hint": "Ao expandir um item, Atividades desse item são mostradas. Use esta configuração para determinar se as Atividades são colocadas na parte superior, antes da descrição do item, ou na parte inferior, abaixo da descrição, dos botões e das tags do item.",
+                    "name": "Posição de Atividades Inline",
+                    "option": {
+                        "bottom": "Inferior",
+                        "top": "Superior"
+                    }
+                },
+                "SwapAbilityScoreAndBonus": {
+                    "hint": "Troca o valor do atributo e o modificador nos cabeçalhos da ficha.",
+                    "name": "Trocar Valor de Atributo e Modificador",
+                    "Title": "Trocar Valor de Atributo e Modificador"
+                }
+            },
+            "Spells": {
+                "IncludeFlagsInScrollCreation": {
+                    "hint": "Às vezes, algumas magias podem conter informações especiais de outros módulos, que pode ser útil transportá-la para o pergaminho. Habilite para copiar todas as informações baseadas em flags para o pergaminho, no momento da criação dele.",
+                    "name": "Incluir Flags na Criação de Pergaminhos de Magia"
+                }
+            },
+            "Tooltip": {
+                "Condition": {
+                    "name": "Mostrar Dicas de Condição do Sistema"
+                },
+                "CreatureType": {
+                    "name": "Mostrar Dicas de Tipo de Criatura do Sistema"
+                },
+                "Mastery": {
+                    "name": "Mostrar Dicas de Weapon Mastery do Sistema"
+                },
+                "Skill": {
+                    "name": "Mostrar Dicas Perícias do Sistema"
+                },
+                "Tool": {
+                    "name": "Mostrar Dicas Ferramentas do Sistema"
+                },
+                "Favorite": {
+                    "name": "Exibir Dicas dos Favoritos do Sistema"
+                },
+                "Property": {
+                    "name": "Exibir Dicas das Propriedades do Sistema"
+                }
+            }
+        },
+        "Preference": {
+            "Action": {
+                "EnableAll": "Trocar para Fichas Tidy",
+                "RevertToSystem": "Reverter para Fichas do Sistema"
+            },
+            "Column": {
+                "DocumentType": "Tipo de Documento",
+                "SystemSheets": "Fichas do Sistema",
+                "TidySheets": "Fichas Tidy"
+            },
+            "Dialog": {
+                "Message": "Tem certeza que deseja definir o padrão de todas as fichas para o Tidy?",
+                "Title": "Definir Tidy como Ficha Padrão"
+            },
+            "Explanation": "Selecione todos os tipos de documentos onde você prefere que o Tidy 5e Sheets seja o padrão.",
+            "name": "Definir Tidy como Ficha Padrão",
+            "World": {
+                "Action": {
+                    "ChooseSpecific": "Escolher tipos específicos de ficha em vez disso",
+                    "SwitchToTidy": "Trocar para Fichas Tidy"
+                },
+                "hint": "Selecione todos os tipos de documento que você prefere que as Fichas Tidy 5e sejam o padrão.",
+                "name": "Definir Tidy como Ficha Padrão"
+            }
+        },
+        "Reset": {
+            "Dialog": {
+                "Content": "Tem certeza que deseja redefinir todas as configurações do módulo para os padrões do sistema atual? <strong>Isso não pode ser desfeito.</strong>",
+                "Title": "Redefinir Configurações do Módulo"
+            },
+            "name": "Redefinir Configurações para Padrão"
+        },
+        "Sheet": {
+            "Group": {
+                "Settings": "Configurações da Ficha",
+                "Tabs": "Abas"
+            },
+            "HeaderControls": {
+                "Action": {
+                    "MoveAllToHeader": "Mover Todos para o Cabeçalho",
+                    "MoveAllToMenu": "Mover Todos para o Menu",
+                    "OpenWorldSettings": "Abrir Configurações do Mundo"
+                },
+                "Hint": "O posicionamento dos controles do cabeçalho é uma configuração global do mundo compartilhada por todas as fichas de {sheetName}. As alterações feitas aqui serão aplicadas a todas elas.",
+                "Location": {
+                    "Header": "Cabeçalho",
+                    "Menu": "Menu"
+                },
+                "Preview": "Visualização dos Controles do Cabeçalho",
+                "ShowControl": "Exibir em {location}"
+            },
+            "Sidebar": {
+                "Expanded": {
+                    "label": "Exibir Barra Lateral",
+                    "name": "Barra Lateral Expandida"
+                },
+                "Title": "Barra Lateral"
+            },
+            "Spells": {
+                "AssignToClasses": {
+                    "Hint": "Atribua magias à classe de origem para atualizar o agrupamento e os indicadores visuais das magias na aba Grimório."
+                }
+            },
+            "Tabs": {
+                "Empty": "Nenhuma aba está visível no momento. Ajuste a Configuração de Abas para habilitar as abas."
+            },
+            "Title": "Configurações da Ficha Tidy"
+        },
+        "TabOptions": {
+            "ConfigureTab": {
+                "Title": "Configurar Aba {tabName}"
+            },
+            "DefaultPrefix": "Padrão: {value}",
+            "DisplayOptions": {
+                "Actor": "Opções de Exibição do Ator",
+                "GlobalDefault": "Opções Globais de Exibição Padrão"
+            },
+            "Group": {
+                "Tools": "Ferramentas"
+            },
+            "IncludeUsableItems": "Auto-Incluir Itens Utilizáveis",
+            "SectionOrganization": "Organização da Seção",
+            "Title": "Opções",
+            "UseSpecificDefault": "Usar Padrão ({value})"
+        },
+        "Theme": {
+            "AccentColor": {
+                "Title": "Cor de Destaque"
+            },
+            "Action": {
+                "Export": "Exportar",
+                "Import": "Importar"
+            },
+            "ActorHeaderBackground": {
+                "Title": "Imagem do Cabeçalho do Ator"
+            },
+            "HeaderBackgroundColor": {
+                "Hint": "Use uma cor diferente da cor de destaque da ficha para o cabeçalho da ficha.",
+                "Title": "Cor do Cabeçalho do Ator"
+            },
+            "Hint": "Personalize sua ficha para criar uma experiência imersiva que complemente seu jogo.",
+            "ItemSidebarBackground": {
+                "Title": "Imagem da Barra Lateral do Item"
+            },
+            "Menu": {
+                "buttonLabel": "Configurações de Tema",
+                "name": "Configurações de Tema Tidy"
+            },
+            "Notification": {
+                "ImportError": "Falha na importação do tema. Consulte o console para obter mais detalhes.",
+                "ImportSuccess": "O tema foi importado com sucesso!"
+            },
+            "PortraitShape": {
+                "option": {
+                    "round": "Redondo",
+                    "square": "Quadrado",
+                    "token": "Token",
+                    "transparent": "Transparente"
+                },
+                "Title": "Formato do Retrato do {type}"
+            },
+            "RarityColors": {
+                "Title": "Cores de Raridade"
+            },
+            "SheetTheme": {
+                "Title": "Cor do Tema da Ficha"
+            },
+            "SpellcastingMethodColors": {
+                "Title": "Cores do Modo de Preparação de Magias"
+            },
+            "UseBasicTheme": {
+                "Hint": "Use o estilo clássico de pergaminho sem cabeçalhos estilizados na ficha e nas tabelas.",
+                "Title": "Usar Tema Básico"
+            },
+            "UseHeaderBackground": {
+                "Hint": "Inclui estilos que suportam um cabeçalho colorido de ficha com uma imagem de fundo.",
+                "Title": "Usar Fundo do Cabeçalho"
+            }
+        },
+        "World": {
+            "Defaults": {
+                "Intro": "Bem-vindo ao <span>Tidy 5e Sheets</span>. Defina aqui as configurações padrão para todo o mundo e, em seguida, utilize as abas à esquerda para ajustar temas, abas das fichas e muito mais.",
+                "ResetHint": "Redefine todas as configurações globais do Tidy 5e Sheets para seus padrões. Esta ação não pode ser desfeita."
+            },
+            "Group": {
+                "ActorSheets": "Fichas de Ator",
+                "ItemSheets": "Fichas de Item",
+                "TidySettings": "Configurações Tidy"
+            },
+            "Homebrew": {
+                "name": "Configurações de Homebrew"
+            },
+            "SheetConfiguration": {
+                "Hint": "Configure as definições das fichas {sheetName}. Oculte ou exiba controles do cabeçalho e escolha quais abas serão exibidas na ficha, em que ordem e para quem.",
+                "Label": "Configuração da Ficha de {sheetName}"
+            },
+            "Tab": {
+                "Character": "Personagem",
+                "DefaultSheets": "Fichas Padrão",
+                "Homebrew": "Homebrew",
+                "Overview": "Visão Geral",
+                "Theme": "Configurações de Tema"
+            },
+            "Title": "Configurações do Mundo"
+        }
+    },
+    "TIDY5E.SHEET": {
+        "Action": {
+            "CollapseAll": "Recolher Tudo",
+            "ExpandAll": "Expandir Tudo"
+        },
+        "Class": {
+            "Character": "Ficha de Personagem Tidy 5e",
+            "Container": "Ficha de Recipiente Tidy 5e",
+            "Encounter": "Ficha de Encontro Tidy 5e",
+            "Group": "Ficha de Grupo Tidy 5e",
+            "Item": "Ficha de Item Tidy 5e",
+            "Npc": "Ficha de PNJ Tidy 5e",
+            "Vehicle": "Ficha de Veículo Tidy 5e",
+            "Faction": "Ficha de Facção Tidy 5e"
+        },
+        "Expansion": {
+            "AllSections": "Todas as Seções",
+            "Title": "Comportamento de Expansão/Recolhimento",
+            "TopLevel": "Seções de Nível Superior"
+        },
+        "Mode": {
+            "Edit": "Mudar para Modo de Jogo",
+            "Play": "Mudar para Modo de Edição"
+        },
+        "Notification": {
+            "ClassicsRetired": "<strong>Aviso</strong>: As <strong>Fichas Clássicas</strong> Tidy 5e's foram removidas do módulo Tidy 5e Sheets à partir do Foundry v14.",
+            "FirstTimeWelcome": "Bem-vindo ao Tidy 5e Sheets! Para começar, você precisará alterar {sheetLinkStart}uma ficha{sheetLinkEnd} (ou {allSheetsLinkStart}todas as suas fichas{allSheetsLinkEnd}!) para usar a versão Tidy. Saiba mais sobre este módulo e o que ele pode fazer na {wikiLinkStart}wiki oficial{wikiLinkEnd}."
+        },
+        "Antimagic": {
+            "label": "Magia Suprimida",
+            "warning": "Algo está bloqueando toda a magia."
+        }
+    },
+    "TIDY5E.SORT": {
+        "Alphabetical": {
+            "Ascending": {
+                "Label": "Ordem Crescente",
+                "Tooltip": "Classificar de A à Z"
+            },
+            "Descending": {
+                "Label": "Ordem Decrescente",
+                "Tooltip": "Classificar de Z à A"
+            }
+        },
+        "Menu": {
+            "Manual": "Manual",
+            "Priority": "Prioridade"
+        }
+    },
+    "TIDY5E.SPELLS": {
+        "Action": {
+            "AssignToClasses": "Atribuir Magias às Classes"
+        },
+        "CastActivity": {
+            "Grouping": {
+                "Additional": "Seção de Magias Adicionais",
+                "PerItem": "Seção por Item",
+                "Title": "Agrupamento de Atividade de Conjuração de Magias"
+            },
+            "MissingSpell": "Nenhuma magia está anexada a esta atividade."
+        },
+        "MaxPrepared": {
+            "ExamplesHeader": "Exemplo de Fórmulas",
+            "Formula": {
+                "Artificer": "Artífice",
+                "Bard": "Bardo",
+                "Cleric": "Clérigo",
+                "Druid": "Druida",
+                "Paladin": "Paladino",
+                "Ranger": "Patrulheiro",
+                "Sorcerer": "Feiticeiro",
+                "Wizard": "Mago"
+            },
+            "MoreFormulas": "Mais Fórmulas",
+            "Title": "Configuração do Máximo de Magias Preparadas: {documentName}"
+        },
+        "SlotTracking": {
+            "Pips": "Marcador de Magias",
+            "Title": "Rastreamento de Espaço de Magia",
+            "ValueMax": "Valor da Magia/Máx"
+        },
+        "SourceItem": {
+            "Identifier": "Identificador de Classe de Origem",
+            "IdentifierHint": "O identificador da classe de origem da magia aparece aqui. Para atribuir um identificador que o personagem não possui, insira o identificador de classe neste campo de texto.",
+            "ShowUnassignedOnly": "Exibir Apenas Não-Atribuídos"
+        },
+        "Sections": {
+            "Title": "Seções de Magias"
+        }
+    },
+    "TIDY5E.TAB": {
+        "Configuration": {
+            "ButtonLabel": "Configurar Abas",
+            "Column": {
+                "ShowTab": "Mostrar Aba",
+                "Tab": "Aba",
+                "UserVisibility": "Visibilidade para Usuários"
+            },
+            "MenuOptionText": "Configurar Aba",
+            "Option": {
+                "Viewers": "Acesso de Usuário",
+                "Visibility": "Exibir Aba"
+            },
+            "Title": "Configurar Abas da Ficha de {documentName}",
+            "Visibility": {
+                "Title": "Visibilidade de Abas"
+            }
+        },
+        "Name": {
+            "Actions": "Ações",
+            "Combat": "Combate",
+            "Journal": "Diário",
+            "Statblock": "Bloco de Estatísticas"
+        }
+    },
+    "TIDY5E.VEHICLE": {
+        "Action": {
+            "RemoveBrokenLinks": "Remover {value} link(s) inválido(s)",
+            "Repair": "Reparar"
+        },
+        "Crew": {
+            "Assigned": {
+                "Title": "Tripulação Atribuída"
+            },
+            "Unassigned": {
+                "Empty": "Arraste e solte a tripulação aqui ou clique para adicionar. A tripulação pode então ser atribuída a equipamentos ou recursos do veículo.",
+                "Title": "Tripulação Não-Atribuída"
+            }
+        },
+        "DraftAnimals": {
+            "Empty": "Arraste e solte animais de carga ou criaturas de trabalho aqui, ou clique para adicionar."
+        },
+        "Equipment": {
+            "Empty": "Arraste e solte equipamento aqui ou clique para adicionar. A tripulação poderá então ser atribuída ao equipamento do veículo.",
+            "HP": {
+                "Label": "PV Médio"
+            }
+        },
+        "Features": {
+            "Empty": "Arraste e solte os recursos aqui ou clique para adicionar."
+        },
+        "Member": {
+            "Action": {
+                "AssignTo": "Atribuir a"
+            },
+            "DraftAnimal": {
+                "Title": {
+                    "one": "Animal de Carga / Criatura de Trabalho",
+                    "other": "Animais de Carga / Criaturas de Trabalho"
+                }
+            },
+            "Passenger": {
+                "Title": {
+                    "one": "Passageiro"
+                }
+            }
+        },
+        "Passengers": {
+            "Empty": "Arraste e solte os passageiros aqui ou clique para adicionar."
+        },
+        "Weapons": {
+            "Empty": "Arraste e solte armas aqui ou clique para adicionar."
+        }
+    }
+}

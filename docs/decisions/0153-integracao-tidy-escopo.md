@@ -1,5 +1,7 @@
 # 0153 — Escopo de preferências e respostas de Intent na integração Tidy
 
+> O empacotamento descrito nesta nota foi substituído pelo workspace local na [nota 0214](0214-tidy-no-workspace.md).
+
 ## Contexto
 
 As fichas Tidy mantêm preferências locais. Monstros e configurações precisam receber o identificador da campanha e do jogador; o adaptador anterior também confundia uma aprovação pendente com uma ação concluída.

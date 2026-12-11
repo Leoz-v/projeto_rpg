@@ -1,0 +1,918 @@
+{
+  "TIDY5E.ACTOR": {
+    "Ability": {
+      "Action": {
+        "EditScore": "Edit Score",
+        "Roll": "Roll {ability} Check"
+      }
+    },
+    "Attunement": {
+      "Title": "Attuned Items",
+      "Warning": {
+        "Maximum": "Attunement: Unable to attune to more than {number} items."
+      }
+    },
+    "Characteristics": {
+      "Title": "Characteristics"
+    },
+    "Favorites": {
+      "Action": {
+        "Add": "Add Favorite",
+        "Remove": "Remove Favorite"
+      },
+      "Empty": "Right-click and Favorite, or drag anything from your sheet here to for quick access."
+    },
+    "HitDice": {
+      "Action": {
+        "ApplyAverage": "Right Click: Apply Average"
+      },
+      "Current": {
+        "Label": "Current Hit Dice"
+      },
+      "Max": {
+        "Label": "Max Hit Dice"
+      }
+    },
+    "Inspiration": {
+      "Source": {
+        "Tooltip": "Inspiration Source"
+      }
+    },
+    "Proficiency": {
+      "Abbreviation": "Prof"
+    },
+    "Skill": {
+      "Aggregate": {
+        "High": "High",
+        "Low": "Low"
+      }
+    },
+    "Tool": {
+      "Empty": "No tool proficiencies."
+    }
+  },
+  "TIDY5E.BASTION": {
+    "Group": {
+      "Action": {
+        "CancelOrder": "Cancel Order",
+        "CompleteOrder": "Complete Order",
+        "RollEvent": "Bastion Event"
+      },
+      "ChooseFacility": {
+        "Title": "Choose a Facility"
+      },
+      "Confirm": {
+        "CompleteOrder": "Complete this order now? Remaining days will be skipped and rewards will be awarded.",
+        "TakeTurn": "Advance one bastion turn for the characters in this party?"
+      },
+      "Empty": "No group members with bastions. Add player characters to track their bastions here.",
+      "Facilities": {
+        "Empty": "This character has not built any facilities yet."
+      },
+      "MaintainOrder": {
+        "Chat": "Issued the Maintain Order to their bastion, {bastionName}.",
+        "Dialog": {
+          "Hint": "Bastion Orders will advance for all selected characters. Uncheck characters who aren't able to issue orders. Their bastions will receive a Maintain Order, and any facility orders in progress will not advance.",
+          "Title": "Characters Able to Issue Bastion Orders"
+        },
+        "Label": "Maintain Order"
+      },
+      "Orders": {
+        "Empty": "No party member has an order in progress."
+      }
+    }
+  },
+  "TIDY5E.CHARACTER": {
+    "Empty": "<h3>Getting Started</h3><p>Start by adding a class and your first items in the <i class='fa-solid fa-wreath-laurel'></i> <strong>Character</strong> tab. Then, use the item menu or right-click and choose <strong>Add to Sheet tab</strong> to add them here.</p><h3>Customize your Sheet</h3><p>Choose from Stylistic or Basic sheet themes, update your sheet accent color, or header image by opening the sheet's <i class='fa-solid fa-ellipsis-vertical'></i> <strong>Overflow</strong> menu using the <a class='tidy-link-theme' data-action='themeSettings'><i class='fa-solid fa-swatchbook'></i> <strong>Tidy Theme Settings</strong></a> option.</p><h3>Sidebar</h3><p>Save anything to the <i class='fa-solid fa-sidebar'></i> <strong>Sidebar</strong> to use later. Use the <i class='fa-solid fa-ellipsis-vertical'></i> <strong>Overflow</strong> menu or right-click anything then <i class='fa-solid fa-star'></i> <strong>Add Favorite</strong> to add to the sidebar.</p><h3>Settings</h3><p>Update settings for each tab and customize sections using the <i class='fa-solid fa-gear'></i> <strong>Configuration</strong> button in each tab.</p>",
+    "Sidebar": {
+      "SkillsAndTraits": "Skills & Traits",
+      "Title": "Configure Sidebar"
+    },
+    "Traits": {
+      "DifficultTerrain": {
+        "IgnoreAll": "Ignore All Difficult Terrain"
+      },
+      "Title": "Character Traits"
+    }
+  },
+  "TIDY5E.COMMON": {
+    "Action": {
+      "AddCustomNamed": "Add Custom {name}",
+      "AddFromCompendium": "Add {name} from Compendium",
+      "AddNamed": "Add {name}",
+      "CopyToClipboard": "Copy to Clipboard",
+      "CopyWithoutFormatting": "Copy Without Formatting",
+      "Choose": "Choose",
+      "Options": "Options",
+      "ChooseOne": "Choose One",
+      "Decrease": "Decrease",
+      "DecreaseNamed": "Decrease {name}",
+      "Hide": "Hide",
+      "Increase": "Increase",
+      "IncreaseNamed": "Increase {name}",
+      "RemoveNamed": "Remove {name}",
+      "Reset": "Reset",
+      "SaveChanges": "Save Changes",
+      "Show": "Show",
+      "UndoChanges": "Undo Changes",
+      "UseDefault": "Use Default",
+      "UseGlobalDefaults": "Use Global Defaults",
+      "ViewDescription": "View {description}"
+    },
+    "BrokenLink": "Broken Link",
+    "CopiedData": "Copied data from {prop}",
+    "CopiedWithoutFormatting": "Copied text without formatting",
+    "GMOnly": {
+      "Message": "GM Only: {message}",
+      "Title": "GM Only"
+    },
+    "Listbox": {
+      "Action": {
+        "MoveDown": "Move down (Alt + Down arrow key)",
+        "MoveUp": "Move Up (Alt + Up arrow key)"
+      }
+    },
+    "Search": {
+      "Label": "Search"
+    },
+    "Theme": {
+      "Filter": "Filter",
+      "AdvancedFilterHint": "Updated from the fields above as you make changes. To edit the filter directly, switch to advanced filtering.",
+      "AdvancedFilterCustomHint": "This filter will be saved as-is.",
+      "AdvancedFilterButton": "Use Advanced Filter",
+      "BasicFilterButton": "Use Basic Filter",
+      "BasicFilterConfirmTitle": "Confirm: Use Basic Filter",
+      "BasicFilterConfirmText": "Reverting back to basic filter controls will clear the current filter.",
+      "SortHint": "Themes are applied in priority order, from top to bottom, when their filters match a sheet. Drag and drop to reorder.",
+      "NewTheme": "New Theme",
+      "Label": "Theme",
+      "LabelPl": "Themes",
+      "Add": "Add Theme",
+      "Delete": "Delete Theme",
+      "AppliesTo": "Applies To",
+      "Summary": {
+        "AllSheets": {
+          "one": "All {count} {document} sheet",
+          "other": "All {count} {document} sheets"
+        },
+        "SomeSheets": {
+          "one": "{count} {document} sheet ({types})",
+          "other": "{count} {document} sheets ({types})"
+        }
+      },
+      "AddCompendium": "Add a compendium…",
+      "Compendia": "Compendia",
+      "CompendiaHint": "Also applies to documents in these compendia. With Compendium Documents Only checked, applies to these compendia alone.",
+      "CompendiumOnly": "Compendium Documents Only",
+      "CompendiumHint": "Only search compendia. If you don't add any below, it will apply to every compendium.",
+      "RemoveCompendium": "Remove Compendium",
+      "Configure": "Configure Theme",
+      "ConfigureFilters": "Configure Filters",
+      "Name": "Theme Name",
+      "Options": "Theme Options",
+      "SheetTypes": "Filter to Sheet Types",
+      "Folder": "Folder",
+      "FolderHint": "Matches documents in this folder and all of its subfolders.",
+      "ThemeMode": "Theme Mode",
+      "ThemeModeAll": "All",
+      "ThemeModeHint": "Limit this sheet theme only to a particular theme mode.",
+      "ChooseAPreset.Title": "Choose a Preset",
+      "ChooseAPreset.Content": "Select a preset to apply to the current theme."
+    },
+    "Unidentified": {
+      "Placeholder": "?"
+    },
+    "UseDefaultDialog": {
+      "Text": "Are you sure you wish to use default?",
+      "Title": "Confirm: Use Default"
+    },
+    "Warning": {
+      "ActiveEffectOverride": "This value is being modified by an Active Effect and cannot be edited."
+    }
+  },
+  "TIDY5E.CONTAINER": {
+    "Action": {
+      "HidePanel": "Hide Container Panel",
+      "ShowPanel": "Show Container Panel",
+      "TransferCurrencyToParent": "Transfer all currency to parent actor"
+    },
+    "Capacity": {
+      "HoldsUnits": "{holdsElementStart}Holds{holdsElementEnd} {numberElementStart}{number}{numberElementEnd} {unitsElementStart}{units}{unitsElementEnd}"
+    },
+    "Empty": "This container is empty."
+  },
+  "TIDY5E.CONTEXTMENU": {
+    "Action": {
+      "AddToSheetTab": "Add to Sheet tab",
+      "AssignTo": "Assign to {entityName}",
+      "Attune": "Attune",
+      "Delete": "Delete",
+      "Edit": "Edit",
+      "Equip": "Equip",
+      "PickColor": "Pick Color",
+      "Pin": "Pin to top",
+      "PinToTab": "Pin to {tabName} tab",
+      "Prepare": "Prepare",
+      "RemoveAsInspirationSource": "Remove as Inspiration Source",
+      "RemoveFromSheetTab": "Remove from Sheet Tab",
+      "SetAsInspirationSource": "Set as Inspiration Source",
+      "ShowLimitedUses": "Show Limited Uses",
+      "ShowQuantity": "Show Quantity",
+      "Unassign": "Unassign",
+      "Unattune": "Unattune",
+      "Unequip": "Unequip",
+      "Unpin": "Unpin from top",
+      "Unprepare": "Unprepare",
+      "View": "View",
+      "ViewSourceItem": "View Source Item"
+    }
+  },
+  "TIDY5E.ENCOUNTER": {
+    "Combat": {
+      "Action": {
+        "Exclude": "Exclude from combat activities",
+        "Include": "Include in combat activities"
+      },
+      "Visibility": {
+        "Hidden": "Hidden from players when added to tracker",
+        "Visible": "Visible to players when added to tracker"
+      }
+    },
+    "Combatants": {
+      "Title": "Combatants",
+      "Warning": {
+        "NoEncounterSelected": "Must have an encounter selected to add to encounter tracker"
+      }
+    },
+    "Difficulty": {
+      "Label": "Difficulty",
+      "Target": "Difficulty Target"
+    },
+    "Initiative": {
+      "Action": {
+        "AddCount": "Add Initiative Count {count}",
+        "Preroll": "Preroll Initiative"
+      }
+    },
+    "Placeholder": {
+      "Action": {
+        "AddAll": "Add All as Placeholders",
+        "AddAtInitiative": "Create Placeholder at Initiative",
+        "AddToTracker": "Add to Current Encounter as Placeholder",
+        "Delete": "Delete Placeholder"
+      },
+      "Field": {
+        "Name": "Placeholder Name",
+        "Notes": "Notes"
+      },
+      "Title": "Placeholder",
+      "TitlePlural": "Placeholders"
+    },
+    "Placement": {
+      "WorldDefault": "World Default ({value})"
+    }
+  },
+  "TIDY5E.FACILITY": {
+    "Action": {
+      "RemoveOccupant": "Remove from {facilityName}"
+    },
+    "Creatures": {
+      "Label": "Creatures"
+    },
+    "Progress": {
+      "Label": "Progress (Days)",
+      "OrderAndCraft": "{orderName} - {craftingItemName}"
+    },
+    "RosterMember": {
+      "Label": "{actorName} - {facilityName}"
+    }
+  },
+  "TIDY5E.FILTER": {
+    "Action": {
+      "ClearAll": "Clear All"
+    },
+    "CanCast": {
+      "IncludeRituals": "Include Rituals in \"Can Cast\"",
+      "Label": "Can Cast"
+    },
+    "CanUse": {
+      "Label": "Can Use"
+    },
+    "Category": {
+      "Miscellaneous": "Miscellaneous",
+      "Other": "Other"
+    },
+    "Title": "Filters"
+  },
+  "TIDY5E.GROUP": {
+    "Members": {
+      "Empty": "This group is empty. Drop an actor from the sidebar to add a member."
+    },
+    "PrimaryParty": {
+      "Label": "Primary Party"
+    }
+  },
+  "TIDY5E.INTEGRATION": {
+    "Drakkenheim": {
+      "Contamination": {
+        "Action": {
+          "Clear": "Clear Contamination",
+          "RollDeepHazeSave": "Roll Deep Haze Save",
+          "RollMutation": "Roll for Mutation",
+          "RollSave": "Roll Contamination Save"
+        },
+        "Chat": {
+          "RolledMutation": "{name} rolled for a mutation with a contamination level of {level}."
+        },
+        "Empty": "No contamination or symptoms."
+      }
+    }
+  },
+  "TIDY5E.ITEM": {
+    "Activity": {
+      "Cast": {
+        "SourceHint": "From {itemName}"
+      }
+    },
+    "FeatureOrigin": {
+      "Label": "Feature Origin"
+    },
+    "Rarity": {
+      "Varies": "Rarity Varies"
+    },
+    "Recharge": {
+      "Hint": "{rechargeLabel} (Shift+Click to skip the roll and instantly recharge) "
+    },
+    "Spell": {
+      "PactLevelCast": "Cast at {ordinal}"
+    },
+    "Weapon": {
+      "Mastery": {
+        "Label": "Weapon Mastery: {mastery}"
+      }
+    }
+  },
+  "TIDY5E.JOURNAL": {
+    "Entry": {
+      "NewTitle": "Journal Entry {number}"
+    }
+  },
+  "TIDY5E.KEYBINDINGS": {
+    "ToggleHeaderMenu": {
+      "hint": "If a Tidy sheet is the current active window in the UI, this keybinding toggles the sheet header menu.",
+      "name": "Toggle Header Menu"
+    }
+  },
+  "TIDY5E.MODULE": {
+    "Title": "Tidy 5e Sheets"
+  },
+  "TIDY5E.NPC": {
+    "Lair": {
+      "Abbreviation": "Lair"
+    },
+    "Legendary": {
+      "Abbreviation": "LA",
+      "Toolbar": {
+        "Title": "Legendary/Lair Toolbar"
+      }
+    },
+    "Refresh": {
+      "label": "Refresh All NPC Items and Features",
+      "Group": {
+        "label": "Refresh NPCs"
+      }
+    },
+    "Statblock": {
+      "Option": {
+        "IncludeSpells": "Include Spells sections in the Statblock tab",
+        "ShowLegendaryTrackers": "Show Legendary/Lair trackers in the Statblock tab"
+      }
+    }
+  },
+  "TIDY5E.SECTION": {
+    "Action": {
+      "Show": "Show Section",
+      "Title": "Action Section"
+    },
+    "Selector": {
+      "Choose": "Choose a Section",
+      "ChooseAction": "Choose an Action Section",
+      "ChooseForTab": "Choose {tabName} Section",
+      "CreateNew": "Create a new section",
+      "Existing": "Existing Sections",
+      "NewName": "New section name",
+      "SaveNew": "Save new section",
+      "Title": "{sectionType}: {documentName}"
+    },
+    "Title": {
+      "one": "Section",
+      "other": "Sections"
+    }
+  },
+  "TIDY5E.SETTINGS": {
+    "About": {
+      "Discord": "{urlStart}Tidy 5e Sheets Discord Server{urlEnd}: Discuss new feature ideas, get help from others, and track progress of this module.",
+      "FinancialSupport": "If you like Tidy 5e Sheets and want to support it financially, here are some ways to do it:",
+      "Github": "Do you have a feature idea? Is something wrong? Submit a {urlStart}Github Issue{urlEnd}.",
+      "Link": {
+        "BuyMeACoffee": "{urlStart}Buy Me a Coffee{urlEnd}",
+        "KoFi": "{urlStart}Ko-Fi{urlEnd}"
+      },
+      "Localization": "{urlStart}Weblate{urlEnd}: Do you localize web content? Tidy 5e Sheets could use your help! Go to the Weblate website to see our localization progress in various languages. This module is accepting new language translations and modifications to existing translations.",
+      "LogoAltText": "A heater shield with four stars and the words 'Tidy 5e' on the front.",
+      "Maintainer": "Tidy 5e Sheets are maintained by {urlStart}kgar{urlEnd}."
+    },
+    "Menu": {
+      "Defaults": {
+        "hint": "Update default actor and item sheets here if the Core → Default Sheets configuration menu isn't working as expected.",
+        "label": "Set Tidy as Default Sheet",
+        "name": "Set Tidy as Default Sheet"
+      },
+      "HeaderControls": {
+        "buttonLabel": "Header Controls",
+        "hint": "Configure the location of sheet header controls.",
+        "name": "Configure Header Controls"
+      },
+      "Tabs": {
+        "hint": "Configure which tabs are visible for all actor and item sheets.",
+        "name": "Sheet Tabs"
+      },
+      "TidySettings": {
+        "hint": "Configure Tidy sheets for your game. Set default sheets, customize themes, and global defaults for your players.",
+        "label": "Configure Tidy Settings",
+        "name": "Tidy Sheet Settings"
+      }
+    },
+    "Option": {
+      "ActionList": {
+        "IncludeConsumables": {
+          "hint": "Includes consumables which have an activation cost (Action, Bonus Action, etc) in the Actions list by default.",
+          "name": "Include Consumables as Actions"
+        },
+        "IncludeMinuteLongSpells": {
+          "hint": "Includes spells with a duration of one minute or less (e.g. 1 round) and an activation time of 1 Action or 1 Bonus Action (e.g. Bless, Bane, Command) in the Actions tab/panel by default.",
+          "name": "Include Minute-long Spells as Actions"
+        },
+        "IncludeSpellsWithActiveEffects": {
+          "hint": "Includes spells with active effects attached (e.g. Barkskin) in the Actions tab/panel by default.",
+          "name": "Include Spells with Active Effects as Actions"
+        },
+        "LimitToCantrips": {
+          "hint": "Instead of showing all spells that deal damage in the Actions tab/panel by default, limits to only cantrips. This is the default D&DBeyond behavior.",
+          "name": "Limit Actions to Cantrips"
+        }
+      },
+      "Debug": {
+        "hint": "Prints debug messages to the console.",
+        "name": "Enable Debugging"
+      },
+      "Inspiration": {
+        "Banked": {
+          "Enable": {
+            "hint": "Enable this option to allow the user to set a feature item as an inspiration source. Look for the option as a Context Menu item on feature items with uses.",
+            "name": "Enable Banked Inspiration"
+          },
+          "GmOnly": {
+            "hint": "Enable this option to limit banked inspiration management to the GM.",
+            "name": "Banked Inspiration Management - GM Only"
+          },
+          "Title": "Banked Inspiration"
+        }
+      },
+      "Interaction": {
+        "ContextMenu": {
+          "hint": "Enables right-click context menu on items.",
+          "name": "Use Context Menu"
+        }
+      },
+      "Item": {
+        "IdentificationPermission": {
+          "hint": "Determines which type of user is able to access the UI controls for identifying items.",
+          "name": "Item Identification Permission",
+          "option": {
+            "GmAndOwners": "GM and Item Owners",
+            "GmOnly": "GM Only"
+          }
+        }
+      },
+      "Section": {
+        "CharacterTabIncludeUsableItems": {
+          "hint": "Automatically include all presently usable items, spells, and features in the sheet tab.",
+          "name": "Character Sheet Tab: Automatically Include Usable Items"
+        },
+        "CharacterTabOrganization": {
+          "hint": "Determines how the sections should be organized in the Character Sheet tab by default.",
+          "name": "Character Sheet Tab Section Organization",
+          "option": {
+            "action": "Group by action economy",
+            "origin": "Group by item or feature type"
+          }
+        },
+        "GlobalCustom": {
+          "hint": "World custom sections which can be configured for various purposes. Global Custom Sections will always be included in the Section Selector.",
+          "name": "Global Custom Sections"
+        }
+      },
+      "Security": {
+        "GroupSheetMembers": {
+          "hint": "Enables GM control of what group member information a user can see on the group sheet. When the player has no permission to a group member, the group sheet does not show that member or its aggregate information. With Limited permission, the user can see the member's name but no other information. With Observer or greater, the user can see all group sheet information about the member.",
+          "name": "Use Group Sheet Member Security"
+        }
+      },
+      "Sheet": {
+        "DefaultDeathSaveRoll": {
+          "hint": "Determines the default roll type to use when rolling a death saving throw.",
+          "name": "Default Death Save Roll"
+        },
+        "DefaultTabs": {
+          "hint": "Determines which tabs will show and in what order by default. Applies when no tab selections have been made for an actor.",
+          "name": "Default Sheet Tabs"
+        },
+        "InlineActivitiesPosition": {
+          "hint": "When expanding an item, activities for that item are shown. Use this setting to determine if activities are put at the top, before the item description, or bottom, below the item description, buttons, and tags.",
+          "name": "Inline Activities Position",
+          "option": {
+            "bottom": "Bottom",
+            "top": "Top"
+          }
+        },
+        "SwapAbilityScoreAndBonus": {
+          "hint": "Swap the ability score and modifier in sheet headers.",
+          "name": "Swap Ability Score and Modifier",
+          "Title": "Swap Ability Score and Modifier"
+        }
+      },
+      "Spells": {
+        "IncludeFlagsInScrollCreation": {
+          "hint": "Spells can sometimes contain special data from other modules which can be useful to carry over into a spell scroll. Enable to copy all flag-based data to the spell scroll upon creation.",
+          "name": "Include Flags in Spell Scroll Creation"
+        }
+      },
+      "Tooltip": {
+        "Condition": {
+          "name": "Show system Condition tooltips"
+        },
+        "CreatureType": {
+          "name": "Show system Creature Type tooltips"
+        },
+        "Favorite": {
+          "name": "Show system Favorite tooltips"
+        },
+        "Mastery": {
+          "name": "Show system Weapon Mastery tooltips"
+        },
+        "Property": {
+          "name": "Show system Property tooltips"
+        },
+        "Skill": {
+          "name": "Show system Skill tooltips"
+        },
+        "Tool": {
+          "name": "Show system Tool tooltips"
+        }
+      }
+    },
+    "Preference": {
+      "Action": {
+        "EnableAll": "Switch to Tidy Sheets",
+        "RevertToSystem": "Revert to System Sheets"
+      },
+      "Column": {
+        "DocumentType": "Document Type",
+        "SystemSheets": "System Sheets",
+        "TidySheets": "Tidy Sheets"
+      },
+      "Dialog": {
+        "Message": "Are you sure you want to set the default for all sheets to Tidy?",
+        "Title": "Set Tidy as Default Sheet"
+      },
+      "Explanation": "Select all document types where you would prefer Tidy 5e Sheets to be the default.",
+      "name": "Set Tidy as Default Sheet",
+      "World": {
+        "Action": {
+          "ChooseSpecific": "Choose specific sheet types instead",
+          "SwitchToTidy": "Switch to Tidy Sheets"
+        },
+        "hint": "Select all document types where you would prefer Tidy 5e Sheets to be the default.",
+        "name": "Set Tidy as Default Sheet"
+      }
+    },
+    "Reset": {
+      "Dialog": {
+        "Content": "Are you sure you want to reset all of the module settings to the current system's defaults? <strong>This cannot be undone.</strong>",
+        "Title": "Reset Module Settings"
+      },
+      "name": "Reset Settings to Default"
+    },
+    "Sheet": {
+      "Group": {
+        "Settings": "Sheet Settings",
+        "Tabs": "Tabs"
+      },
+      "HeaderControls": {
+        "Action": {
+          "MoveAllToHeader": "Move All to Header",
+          "MoveAllToMenu": "Move All to Menu",
+          "OpenWorldSettings": "Open World Settings"
+        },
+        "Hint": "Header control placement is a world-level setting shared by every {sheetName} sheet. Changes made here apply to all of them.",
+        "Location": {
+          "Header": "Header",
+          "Menu": "Menu"
+        },
+        "Preview": "Header Controls Preview",
+        "ShowControl": "Show in {location}"
+      },
+      "Sidebar": {
+        "Expanded": {
+          "label": "Show Sidebar",
+          "name": "Sidebar Expanded"
+        },
+        "Title": "Sidebar"
+      },
+      "Spells": {
+        "AssignToClasses": {
+          "Hint": "Assign spells to the source class to update grouping and visual indicators of spells in the Spells tab."
+        }
+      },
+      "Tabs": {
+        "Empty": "No tabs are currently visible. Adjust Tab Configuration to enable tabs."
+      },
+      "Title": "Tidy Sheet Settings"
+    },
+    "TabOptions": {
+      "ConfigureTab": {
+        "Title": "Configure {tabName} Tab"
+      },
+      "DefaultPrefix": "Default: {value}",
+      "DisplayOptions": {
+        "Actor": "Actor Display Options",
+        "GlobalDefault": "Global Default Display Options"
+      },
+      "Group": {
+        "Tools": "Tools"
+      },
+      "IncludeUsableItems": "Automatically include usable items",
+      "SectionOrganization": "Section Organization",
+      "Title": "Options",
+      "UseSpecificDefault": "Use Default ({value})"
+    },
+    "Theme": {
+      "AccentColor": {
+        "Title": "Accent Color"
+      },
+      "Action": {
+        "ApplyPreset": "Apply Preset",
+        "Export": "Export",
+        "ExportBundle": "Export Bundle",
+        "Import": "Import",
+        "ImportBundle": "Import Bundle",
+        "SelectToExport": "Select themes to export.",
+        "SelectToImport": "Select themes to import."
+      },
+      "ActorHeaderBackground": {
+        "Title": "Actor Header Image"
+      },
+      "ApplyThemeToEmbeddedDocuments": {
+        "Title": "Inherit Parent Sheet Themes",
+        "Hint": "Child documents will use a parent document's theme first before inheriting world themes."
+      },
+      "HeaderBackgroundColor": {
+        "Hint": "Use a different color than the sheet accent color for the sheet header.",
+        "Title": "Actor Header Color"
+      },
+      "Hint": "Customize your sheet to create an immersive experience that complements your game.",
+      "ItemSidebarBackground": {
+        "Title": "Item Sidebar Image"
+      },
+      "Menu": {
+        "buttonLabel": "Theme Settings",
+        "name": "Tidy Theme Settings"
+      },
+      "Notification": {
+        "ImportError": "Theme import failed. See console for more details.",
+        "ImportSuccess": "Theme imported successfully!"
+      },
+      "PortraitShape": {
+        "option": {
+          "round": "Round",
+          "square": "Square",
+          "token": "Token",
+          "transparent": "Transparent"
+        },
+        "Title": "{type} Portrait Shape"
+      },
+      "RarityColors": {
+        "Title": "Rarity Colors"
+      },
+      "SheetTheme": {
+        "Title": "Sheet Theme Color"
+      },
+      "SpellcastingMethodColors": {
+        "Title": "Spellcasting Method Colors"
+      },
+      "UseBasicTheme": {
+        "Hint": "Use classic parchment style without stylized sheet and table headers.",
+        "Title": "Use Basic Theme"
+      },
+      "UseHeaderBackground": {
+        "Hint": "Includes styles that support a colorful sheet header with an image background.",
+        "Title": "Use Header Background",
+        "labelOff": "No Header Background"
+      },
+      "World": {
+        "Title": "World Default Theme"
+      }
+    },
+    "World": {
+      "Defaults": {
+        "Intro": "Welcome to <span>Tidy 5e Sheets</span>. Set your world-wide defaults here, then use the tabs on the left to fine-tune themes, sheet tabs, and more.",
+        "ResetHint": "Reset all Tidy 5e Sheets world settings back to their defaults. This cannot be undone."
+      },
+      "Group": {
+        "ActorSheets": "Actor Sheets",
+        "ItemSheets": "Item Sheets",
+        "TidySettings": "Tidy Settings"
+      },
+      "Homebrew": {
+        "name": "Homebrew Settings"
+      },
+      "SheetConfiguration": {
+        "Hint": "Configure settings for {sheetName} sheets. Hide or show header controls, and choose which tabs display on the sheet, in which order, and to who.",
+        "Label": "{sheetName} Sheet Configuration"
+      },
+      "Tab": {
+        "Character": "Character",
+        "DefaultSheets": "Default Sheets",
+        "Homebrew": "Homebrew",
+        "Overview": "Overview",
+        "Theme": "Theme Settings"
+      },
+      "Title": "World Settings"
+    }
+  },
+  "TIDY5E.SHEET": {
+    "Action": {
+      "CollapseAll": "Collapse All",
+      "ExpandAll": "Expand All"
+    },
+    "Antimagic": {
+      "label": "Magic Suppressed",
+      "warning": "Something is blocking all magic."
+    },
+    "Class": {
+      "Character": "Tidy 5e Character Sheet",
+      "Container": "Tidy 5e Container Sheet",
+      "Encounter": "Tidy 5e Encounter Sheet",
+      "Faction": "Tidy 5e Faction Sheet",
+      "Group": "Tidy 5e Group Sheet",
+      "Item": "Tidy 5e Item Sheet",
+      "Npc": "Tidy 5e NPC Sheet",
+      "Vehicle": "Tidy 5e Vehicle Sheet"
+    },
+    "Expansion": {
+      "AllSections": "All Sections",
+      "Title": "Expand/Collapse Behavior",
+      "TopLevel": "Top-Level Sections"
+    },
+    "Mode": {
+      "Edit": "Switch to Play Mode",
+      "Play": "Switch to Edit Mode"
+    },
+    "Notification": {
+      "ClassicsRetired": "<strong>Notice</strong>: Tidy 5e's <strong>Classic Sheets</strong> have been removed from the Tidy 5e Sheets module as of Foundry v14.",
+      "FirstTimeWelcome": "Welcome to Tidy 5e Sheets! To get started, you'll need to change {sheetLinkStart}a sheet{sheetLinkEnd} (or {allSheetsLinkStart}all your sheets{allSheetsLinkEnd}!) to use the Tidy version. Learn more about this module and what it can do on the {wikiLinkStart}official wiki{wikiLinkEnd}."
+    }
+  },
+  "TIDY5E.SORT": {
+    "Alphabetical": {
+      "Ascending": {
+        "Label": "Ascending",
+        "Tooltip": "Sort Alphabetically Ascending"
+      },
+      "Descending": {
+        "Label": "Descending",
+        "Tooltip": "Sort Alphabetically Descending"
+      }
+    },
+    "Menu": {
+      "Manual": "Manual",
+      "Priority": "Priority"
+    }
+  },
+  "TIDY5E.SPELLS": {
+    "Action": {
+      "AssignToClasses": "Assign Spells to Classes"
+    },
+    "CastActivity": {
+      "Grouping": {
+        "Additional": "Additional Spells section",
+        "PerItem": "Section Per Item",
+        "Title": "Cast Activity Spell Grouping"
+      },
+      "MissingSpell": "No spell is attached to this activity."
+    },
+    "MaxPrepared": {
+      "ExamplesHeader": "Sample Formulas",
+      "Formula": {
+        "Artificer": "Artificer",
+        "Bard": "Bard",
+        "Cleric": "Cleric",
+        "Druid": "Druid",
+        "Paladin": "Paladin",
+        "Ranger": "Ranger",
+        "Sorcerer": "Sorcerer",
+        "Wizard": "Wizard"
+      },
+      "MoreFormulas": "More formulas",
+      "Title": "Max Prepared Spells Configuration: {documentName}"
+    },
+    "Sections": {
+      "Title": "Spells Sections"
+    },
+    "SlotTracking": {
+      "Pips": "Spell Pips",
+      "Title": "Spell Slot Tracking",
+      "ValueMax": "Spell Value/Max"
+    },
+    "SourceItem": {
+      "Identifier": "Source Item Identifier",
+      "IdentifierHint": "The spell's source item identifier appears here. To assign an identifier which the character doesn't own, enter the identifier in this text field prefixed with the item type, such as class:cleric.",
+      "ShowUnassignedOnly": "Show Unassigned Only"
+    }
+  },
+  "TIDY5E.TAB": {
+    "Configuration": {
+      "ButtonLabel": "Configure Tabs",
+      "Column": {
+        "ShowTab": "Show Tab",
+        "Tab": "Tab",
+        "UserVisibility": "User Visibility"
+      },
+      "MenuOptionText": "Configure Tabs",
+      "Option": {
+        "Viewers": "User Access",
+        "Visibility": "Show Tab"
+      },
+      "Title": "Configure {documentName} Sheet Tabs",
+      "Visibility": {
+        "Title": "Tab Visibility"
+      }
+    },
+    "Name": {
+      "Actions": "Actions",
+      "Combat": "Combat",
+      "Journal": "Journal",
+      "Statblock": "Statblock"
+    }
+  },
+  "TIDY5E.VEHICLE": {
+    "Action": {
+      "RemoveBrokenLinks": "Remove {value} broken link(s)",
+      "Repair": "Repair"
+    },
+    "Crew": {
+      "Assigned": {
+        "Title": "Assigned Crew"
+      },
+      "Unassigned": {
+        "Empty": "Drag and drop crew here, or click to add. Crew can then be assigned to vehicle equipment or features.",
+        "Title": "Unassigned Crew"
+      }
+    },
+    "DraftAnimals": {
+      "Empty": "Drag and drop draft animals or working creatures here, or click to add."
+    },
+    "Equipment": {
+      "Empty": "Drag and drop equipment here, or click to add. Crew can then be assigned to vehicle equipment.",
+      "HP": {
+        "Label": "Avg. HP"
+      }
+    },
+    "Features": {
+      "Empty": "Drag and drop features here, or click to add."
+    },
+    "Member": {
+      "Action": {
+        "AssignTo": "Assign to"
+      },
+      "DraftAnimal": {
+        "Title": {
+          "one": "Draft Animal / Working Creature",
+          "other": "Draft Animals / Working Creatures"
+        }
+      },
+      "Passenger": {
+        "Title": {
+          "one": "Passenger"
+        }
+      }
+    },
+    "Passengers": {
+      "Empty": "Drag and drop passengers here, or click to add."
+    },
+    "Weapons": {
+      "Empty": "Drag and drop weapons here, or click to add."
+    }
+  }
+}

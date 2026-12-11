@@ -1,5 +1,7 @@
 # 0118 — Adoção direta do fork Tidy 5e Sheets (Quadrone)
 
+> O empacotamento descrito nesta nota foi substituído pelo workspace local na [nota 0214](0214-tidy-no-workspace.md).
+
 Substitui a decisão `0108-redesenho-da-ficha.md`.
 
 ## Contexto

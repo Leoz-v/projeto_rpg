@@ -1,6 +1,6 @@
 # Sistema de RPG (VTT Próprio)
 
-Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa um fork dedicado do Tidy 5e Sheets sob controle do projeto (nota 0118).
+Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa o port do Tidy 5e Sheets integrado ao workspace local (nota 0214).
 
 ## Evolução do Projeto
 
@@ -20,7 +20,7 @@ Este documento é **vivo**: a direção do projeto pode mudar e novas funcionali
 2. O Host é a autoridade da sessão (estado, regras e dados rolados).
 3. Regras de D&D vivem só no motor de regras (`packages/rules-engine`), isolado de UI, Electron e Node; o resto do app só orquestra e faz I/O.
 4. Conteúdo, regras e efeitos são dados declarativos e validados, interpretados por um único motor.
-5. Sem dependência de nuvem para jogar nem de módulos externos do Foundry; bibliotecas e o fork dedicado da ficha fazem parte da distribuição do app.
+5. Sem dependência de nuvem para jogar nem de módulos externos do Foundry; bibliotecas e a ficha integrada fazem parte da distribuição do app.
 6. O app só distribui conteúdo oficial do SRD (licença CC-BY 4.0). Outro conteúdo entra pelo usuário, à mão no editor de conteúdo, como homebrew da campanha dele (nota 0084).
 
 ## Problemas que o Projeto Precisa Resolver
@@ -74,15 +74,15 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Integração das fichas (Tidy 5e Sheets)
 
-A decisão [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md) substitui a 0108: o fork [MOTHblank/tidy-5e-sheets](https://github.com/MOTHblank/tidy-5e-sheets) é o sistema de fichas do VTT, não apenas uma referência visual. O pacote `tidy5e-sheet` é consumido diretamente (ESM, tipos, CSS Quadrone e assets compatíveis com a CSP).
+A decisão [0214](docs/decisions/0214-tidy-no-workspace.md) mantém Quadrone como o sistema de fichas do VTT e substitui o empacotamento externo da [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md). O código, CSS, assets, testes e avisos de licença ficam em `packages/tidy5e-sheet`. A dependência `tidy5e-sheet: workspace:*` aponta para esse código; o Electron/Vite compila a ficha junto com o renderer.
 
-- **No fork:** componentes das fichas, layout/CSS, adaptação da API do Foundry e interações de apresentação. Não duplicar essas implementações no VTT.
-- **No `projeto_rpg`:** motor de regras, dados autoritativos, permissões, persistência, protocolo, IPC e painéis específicos da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra `TidyCharacterSheet` e `TidyNpcSheet`, injeta `TidyHostSlots` e usa `useRoller` para as rolagens dos personagens.
-- **Contrato:** a ponte `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`; `tidy-intent.ts` adapta o resultado das intenções. O Host valida as `Intent` e decide o resultado. Os tipos e schemas de `src/shared/` são a referência do contrato do VTT; mudanças incompatíveis devem ser coordenadas nos dois repositórios, sem contornar permissões ou duplicar regras na UI.
-- **Ajustes manuais:** o mestre pode editar nome e efeitos de um ajuste existente na ficha desbloqueada; a edição mantém sua posição e seu estado ativo/inativo e rejeita alterações concorrentes ([nota 0212](docs/decisions/0212-edicao-ajustes-mestre.md)).
-- **Referências locais:** nas fichas de magia e característica, só condições vindas dos dados tipados do Host são vinculadas. Os resumos do glossário são somente para leitura ([nota 0213](docs/decisions/0213-referencias-condicoes-ficha.md)).
-- **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. A ponte deve preservar a identidade da instância em todas as leituras, edições e atualizações; o id do compêndio não substitui o id da instância.
-- **Atualização:** a dependência raiz aponta para `github:MOTHblank/tidy-5e-sheets#main`. Após integrar a mudança no fork, executar `pnpm update:tidy` no VTT, revisar a revisão resolvida no `pnpm-lock.yaml` e versionar o lockfile. Validar typecheck, lint, testes e E2E das fichas/mesa quando a integração mudar. Não assumir que todas as fichas exportadas pelo pacote já estejam habilitadas no VTT.
+- **No pacote local:** componentes das fichas, layout/CSS, adaptação da API do Foundry e interações de apresentação. Não duplicar as implementações no host.
+- **No host:** motor de regras, permissões, persistência, protocolo, IPC e painéis da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra as fichas, injeta `TidyHostSlots` e usa `useRoller`.
+- **Contrato:** `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`. O Host valida as `Intent` e decide o resultado; `src/shared/` define os contratos.
+- **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. O id do compêndio não substitui o id da instância.
+- **Mudanças:** editar o pacote e o host no mesmo checkout. Usar `pnpm typecheck`, `pnpm lint`, `pnpm test` e os testes E2E relevantes. Não há segunda compilação, sincronização de distribuição ou pin no GitHub. Nem todas as fichas exportadas pelo pacote estão habilitadas no VTT.
+- **Ajustes manuais:** no modo de edição, o mestre pode alterar nome e efeitos do mesmo ajuste preservando posição e estado ([nota 0212](docs/decisions/0212-edicao-ajustes-mestre.md)).
+- **Referências locais:** apenas condições tipadas pelo Host são vinculadas nas fichas de magia e característica ([nota 0213](docs/decisions/0213-referencias-condicoes-ficha.md)).
 
 ### Escopo adicional da integração
 

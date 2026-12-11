@@ -1,0 +1,1878 @@
+/*
+ * Foundry VTT / Quadrone compatibility bridge for projeto_rpg.
+ * Keeps Tidy 5e's exact CSS untouched while supplying the Foundry layout
+ * primitives, Font Awesome Free fallbacks for Pro-only glyphs, and modal
+ * window framing inside `.tidy5e-sheet`.
+ */
+
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+@import './host-isolation.css';
+@import './tidy5e.css';
+
+/* Foundry supplies these typography tokens globally. Define them locally so
+ * upstream font shorthands and icon sizing work in a standalone host. */
+.tidy5e-sheet {
+  --t5e-font-modesto-condensed: 'Modesto Condensed', 'Girassol', 'Palatino Linotype', serif;
+  --t5e-font-family-title: var(--t5e-font-modesto-condensed);
+  --font-size-10: 0.625rem;
+  --font-size-12: 0.75rem;
+  --font-size-15: 0.9375rem;
+  --font-size-16: 1rem;
+  --font-size-20: 1.25rem;
+  --font-size-24: 1.5rem;
+  --font-size-32: 2rem;
+}
+
+/* Modal backdrop hosting the Quadrone sheet window */
+.tidy5e-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+/* Floating multi-window shell (no full-screen backdrop; fills draggable host frame) */
+.tidy5e-sheet.application.quadrone.floating {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+}
+
+.tidy5e-sheet.application.quadrone.floating.minimized {
+  height: auto;
+}
+
+/* Application window shell matching Foundry's ApplicationV2 structure */
+.tidy5e-sheet.application.quadrone {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 95vw);
+  height: min(860px, 92vh);
+  min-width: 680px;
+  min-height: 520px;
+  max-width: 96vw;
+  max-height: 94vh;
+  /* The imported Application styles own the border, shadow, background
+   * (including textures and custom headers), and title font. */
+  overflow: hidden;
+  color: var(--t5e-color-text-default);
+  font-family: var(--t5e-font-family-default);
+  font-size: var(--font-size-default);
+  text-align: left;
+}
+
+.tidy5e-sheet.application.quadrone.theme-dark {
+  --color-border: var(--t5e-component-field-border);
+  --color-text-primary: var(--t5e-color-text-default);
+  color-scheme: dark;
+}
+
+.tidy5e-sheet.application.quadrone.theme-light {
+  --color-border: var(--t5e-component-field-border);
+  --color-text-primary: var(--t5e-color-text-default);
+  color-scheme: light;
+}
+
+/* Foundry flex utilities are defaults, not component overrides. Native
+ * Quadrone rules must win for reversed rows/columns and alignment. */
+.tidy5e-sheet :where(.flexrow) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.tidy5e-sheet :where(.flexcol) {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.tidy5e-sheet .flex0 {
+  flex: 0 0 auto;
+}
+
+.tidy5e-sheet .flex1 {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.tidy5e-sheet .flex2 {
+  flex: 2 1 0%;
+  min-width: 0;
+}
+
+.tidy5e-sheet .flexshrink {
+  flex: 0 0 auto;
+}
+
+.tidy5e-sheet .unlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tidy5e-sheet .unbutton {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tidy5e-sheet .uninput {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+}
+
+.tidy5e-sheet .pointer {
+  cursor: pointer;
+}
+
+.tidy5e-sheet .hidden {
+  display: none !important;
+}
+
+.tidy5e-sheet .invisible {
+  visibility: hidden !important;
+}
+
+/* ApplicationV2 Window Header bar (transparent overlay over header banner art, matching Foundry Quadrone) */
+.tidy5e-sheet.application.quadrone > .window-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.75rem 0;
+  background: transparent;
+  border-bottom: none;
+  color: var(--t5e-color-text-lighter);
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .window-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .window-title {
+  visibility: visible;
+  margin: 0;
+  font-family: var(--t5e-font-family-default);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--t5e-app-header-title-color, var(--t5e-color-text-lighter));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .window-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .header-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t5e-button-text, var(--t5e-color-icon-button));
+  --t5e-button-icon: var(--t5e-button-text, var(--t5e-color-icon-button));
+  --t5e-button-icon-hover: var(--t5e-app-header-control-color-hover, var(--t5e-color-icon-default));
+  box-shadow: none;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .header-control:hover {
+  background: var(--t5e-button-background, var(--t5e-component-field-background-hover));
+  color: var(--t5e-app-header-control-color-hover, var(--t5e-color-text-default));
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .header-control.active {
+  background: var(--t5e-component-field-background-active);
+  border-color: var(--t5e-component-field-border);
+  color: var(--t5e-color-text-default);
+}
+
+.tidy5e-sheet.application.quadrone > .window-header .header-control.danger:hover {
+  background: rgba(154, 42, 48, 0.45);
+  color: #ffd5d7;
+}
+
+/* Window content area (transparent so ::before header banner artwork shines through .sheet-header) */
+.tidy5e-sheet.application.quadrone > .window-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  margin-block-start: 0 !important;
+  background: transparent;
+}
+
+.tidy5e-sheet.application.quadrone.actor .actor-name {
+  font-family: var(--t5e-font-family-title);
+  font-weight: var(--font-weight-default);
+}
+
+.tidy5e-sheet.application.quadrone.actor .sheet-header {
+  padding-top: 0.75rem;
+}
+
+.tidy5e-sheet.application.quadrone.actor .sheet-header-content {
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.tidy5e-sheet.application.quadrone.actor .sheet-header-content > .actor-details-container {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.tidy5e-sheet.application.quadrone.actor .actor-context-row {
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tidy5e-sheet.application.quadrone.actor .actor-vitals-container {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+
+/* Keep overflowing tabs reachable; reserve space only for an actual
+ * sidebar toggle. Use upstream tab spacing and active indicators. */
+.tidy5e-sheet.application.quadrone .tabs-row .tidy-tabs:is(.actor-tabs, .item-tabs) {
+  flex: 1 1 0%;
+  min-width: 0;
+  justify-content: safe center;
+  overflow-x: auto;
+}
+
+.tidy5e-sheet.application.quadrone .tabs-row:has(> .sidebar-toggle) {
+  padding-inline-start: 2.5rem;
+}
+
+/* Keep the sidebar-toggle allowance on the child so it does not shrink the
+ * native named query container and hide character tab icons at 885px. */
+.tidy5e-sheet.application.quadrone.character .tabs-row:has(> .sidebar-toggle) {
+  padding-inline-start: 0;
+}
+
+.tidy5e-sheet.application.quadrone.character .tabs-row:has(> .sidebar-toggle) > .tidy-tabs.actor-tabs {
+  margin-inline-start: 2.5rem;
+}
+
+.tidy5e-sheet.application.quadrone .tabs-row .tidy-tabs > .tab-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Use the upstream sidebar width and single scroll surface. Long translated
+ * labels may wrap into another row rather than clip or shrink to zero. */
+.tidy5e-sheet.application.quadrone:is(.character, .npc, .vehicle) .sidebar {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+
+
+.tidy5e-sheet.application.quadrone.character .use-ability-list .proficiency {
+  justify-content: center;
+}
+
+.tidy5e-sheet.application.quadrone.character .use-ability-list .use-ability-roll-button {
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+/* The sidebar modifier still opens the host's authoritative breakdown. */
+.tidy5e-sheet.application.quadrone.character .use-ability-list button.modifier {
+  box-shadow: none;
+  gap: 0;
+}
+
+/* Inventory & Spellbook footers fit cleanly without overlapping tab content */
+
+.tidy5e-sheet .inventory-footer {
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+}
+
+.tidy5e-sheet .inventory-footer .currency-container {
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tidy5e-sheet .inventory-footer .currency-container .input-group {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.tidy5e-sheet .inventory-footer .currency-container input.currency-item {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Protect Font Awesome glyphs from typography utility classes (e.g. font-default-small) */
+.tidy5e-sheet i.fas,
+.tidy5e-sheet i.fa-solid {
+  font-family: 'Font Awesome 7 Free', 'Font Awesome 6 Free' !important;
+  font-weight: 900 !important;
+  font-style: normal;
+}
+
+.tidy5e-sheet i.far,
+.tidy5e-sheet i.fa-regular {
+  font-family: 'Font Awesome 7 Free', 'Font Awesome 6 Free' !important;
+  font-weight: 400 !important;
+  font-style: normal;
+}
+
+.tidy5e-sheet i.fab,
+.tidy5e-sheet i.fa-brands {
+  font-family: 'Font Awesome 7 Brands', 'Font Awesome 6 Brands' !important;
+  font-weight: 400 !important;
+  font-style: normal;
+}
+
+/* Clean search input bar alignment (matching Quadrone bordered search box) */
+.tidy5e-sheet .action-bar {
+  padding: 0.45rem 0.75rem;
+}
+
+.tidy5e-sheet .action-bar .search-container {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border-radius: 4px;
+  background: var(--t5e-component-field-background, rgba(0, 0, 0, 0.28));
+  border: 1px solid var(--t5e-component-field-border, rgba(255, 255, 255, 0.16));
+}
+
+.tidy5e-sheet .action-bar .search-container input.search {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.tidy5e-sheet.application.quadrone .sheet-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Non-actor sheets use the application surface; actor backgrounds are
+ * already defined by actors.css (parchment/denim and theme overrides). */
+.tidy5e-sheet.application.quadrone:not(.actor) .sheet-body {
+  background-color: var(--t5e-component-card-default);
+}
+
+.tidy5e-sheet.application.quadrone .main-content {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tidy5e-sheet.application.quadrone .tidy-tab-contents {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Upstream actor tabs are sibling columns of main-content. Retain the React
+ * wrapper for extension content and give Truesight panels separate columns. */
+.tidy5e-sheet.application.quadrone.actor .tidy-multi-tab-contents {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.tidy5e-sheet.application.quadrone.actor .tidy-multi-tab-contents > .tidy-tab {
+  min-width: 0;
+}
+
+.tidy5e-sheet.application.quadrone.actor .tidy-multi-tab-contents > .tidy5e-custom-content {
+  grid-column: 1 / -1;
+}
+
+.tidy5e-sheet.application.quadrone .tidy-tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Activity also hides retained host DOM; enforce native inactive-panel
+ * visibility against the standalone flex-layout compatibility rule. */
+.tidy5e-sheet.application.quadrone .tidy-tab[hidden] {
+  display: none !important;
+}
+
+.tidy5e-sheet.application.quadrone .tidy-tab .tab-content {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1rem;
+}
+
+/* Portrait default fallback when character has no portrait image yet */
+.tidy5e-sheet .actor-image .portrait-placeholder {
+  width: var(--vitals-width, 11.25rem);
+  height: var(--vitals-width, 11.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(159, 146, 117, 0.28), rgba(20, 22, 28, 0.92));
+  color: var(--t5e-color-palette-gold-75, #c0ad81);
+  font-size: 3.5rem;
+}
+
+/* Foundry normally supplies video media sizing and ImagePopout. Use the same
+ * upstream portrait dimensions for video and a constrained native dialog for
+ * artwork; neither changes the original image/shape CSS. */
+.tidy5e-sheet.application.quadrone .actor-vitals-container .actor-image video {
+  border: none;
+  display: block;
+  width: var(--vitals-width);
+  height: var(--vitals-width);
+  object-fit: cover;
+  object-position: top center;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+}
+
+.tidy5e-sheet.application.quadrone .actor-image.dead.transparent video,
+.tidy5e-sheet.application.quadrone .actor-image.death-saves-open.transparent video {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+/* The portrait interaction now belongs to the media element, as in Svelte.
+ * The decorative pulse must not intercept its pointer events. */
+.tidy5e-sheet.application.quadrone .actor-image.death-saves-open::after {
+  pointer-events: none;
+}
+
+.tidy5e-sheet :is(.tidy-portrait-popout, .tidy-hit-dice-config, .tidy-sidebar-config, .tidy-skill-config) {
+  max-inline-size: min(90vw, 60rem);
+  max-block-size: 90vh;
+  overflow: auto;
+  color: var(--t5e-color-text-default);
+  background: var(--t5e-component-card-default);
+  border: var(--t5e-size-1) solid var(--t5e-color-gold);
+}
+
+.tidy5e-sheet :is(.tidy-portrait-popout, .tidy-hit-dice-config, .tidy-sidebar-config, .tidy-skill-config):not([open]) {
+  display: none;
+}
+
+.tidy5e-sheet .tidy-portrait-popout :is(img, video) {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 75vh;
+  object-fit: contain;
+  margin-inline: auto;
+}
+
+/* Font Awesome Free fallbacks for Pro-only icon classes used in Tidy 5e (FA 6 & FA 7) */
+.tidy5e-sheet .fa-sidebar,
+.tidy5e-sheet .fa-sidebar-flip {
+  --fa: '\f0db'; /* fa-table-columns */
+}
+.tidy5e-sheet .fa-sidebar::before,
+.tidy5e-sheet .fa-sidebar-flip::before {
+  content: '\f0db';
+}
+
+.tidy5e-sheet .fa-head-side-brain {
+  --fa: '\f5dc'; /* fa-brain */
+}
+.tidy5e-sheet .fa-head-side-brain::before {
+  content: '\f5dc';
+}
+
+.tidy5e-sheet .fa-hexagon-plus {
+  --fa: '\f055'; /* fa-circle-plus */
+}
+.tidy5e-sheet .fa-hexagon-plus::before {
+  content: '\f055';
+}
+
+.tidy5e-sheet .fa-hexagon-minus {
+  --fa: '\f056'; /* fa-circle-minus */
+}
+.tidy5e-sheet .fa-hexagon-minus::before {
+  content: '\f056';
+}
+
+.tidy5e-sheet .fa-book-user {
+  --fa: '\f02d'; /* fa-book */
+}
+.tidy5e-sheet .fa-book-user::before {
+  content: '\f02d';
+}
+
+.tidy5e-sheet .fa-square-user {
+  --fa: '\f2bd'; /* fa-circle-user */
+}
+.tidy5e-sheet .fa-square-user::before {
+  content: '\f2bd';
+}
+
+.tidy5e-sheet .fa-sword,
+.tidy5e-sheet .fa-swords {
+  --fa: '\f66d'; /* fa-khanda */
+}
+.tidy5e-sheet .fa-sword::before,
+.tidy5e-sheet .fa-swords::before {
+  content: '\f66d';
+}
+
+.tidy5e-sheet .fa-sparkles {
+  --fa: '\e2ca'; /* fa-wand-magic-sparkles */
+}
+.tidy5e-sheet .fa-sparkles::before {
+  content: '\e2ca';
+}
+
+.tidy5e-sheet .fa-backpack {
+  --fa: '\f290'; /* fa-bag-shopping */
+}
+.tidy5e-sheet .fa-backpack::before {
+  content: '\f290';
+}
+
+/* Inline stat breakdown popover (projeto_rpg derived formula inspector) */
+.tidy5e-detail-drawer {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 30;
+  width: min(360px, calc(100% - 2rem));
+  max-height: 55%;
+  overflow-y: auto;
+  padding: 0.875rem 1rem;
+  border-radius: 6px;
+  background: var(--t5e-color-palette-grey-19, #252830);
+  border: 1px solid var(--t5e-color-gold, #9f9275);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  color: var(--t5e-color-palette-grey-92, #dfe2eb);
+}
+
+.tidy5e-sheet.theme-light .tidy5e-detail-drawer {
+  background: #f5f1e8;
+  color: #1f2023;
+}
+
+.tidy5e-detail-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid rgba(159, 146, 117, 0.35);
+}
+
+.tidy5e-detail-drawer-header h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--t5e-color-gold, #c0ad81);
+}
+
+.tidy5e-detail-drawer table.breakdown {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.tidy5e-detail-drawer table.breakdown td {
+  padding: 0.25rem 0;
+}
+
+.tidy5e-detail-drawer table.breakdown td:last-child {
+  text-align: right;
+  font-weight: 700;
+}
+
+.tidy5e-detail-drawer table.breakdown tfoot td {
+  border-top: 1px solid rgba(159, 146, 117, 0.4);
+  padding-top: 0.375rem;
+}
+
+/* Native projeto_rpg panels embedded inside Tidy tabs (BuildPanel, RollToolbar, Casting, etc.) */
+.tidy5e-embedded-panel {
+  margin-bottom: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 5px;
+  background: var(--t5e-component-card-default, rgba(0, 0, 0, 0.16));
+  border: 1px solid var(--t5e-color-gold-25, rgba(159, 146, 117, 0.28));
+}
+
+.tidy5e-embedded-panel h3,
+.tidy5e-embedded-panel h4 {
+  margin-top: 0;
+}
+
+.tidy5e-stub-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 4px;
+  border: 1px dashed rgba(159, 146, 117, 0.45);
+  background: rgba(159, 146, 117, 0.08);
+  color: var(--t5e-color-text-lighter);
+  font-size: 0.75rem;
+}
+
+/* The Host controls share the action-list scroll region. Keep the common roll
+ * settings compact; long labels and optional rider controls can wrap. */
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar {
+  margin-block-end: var(--t5e-size-2x);
+  padding: var(--t5e-size-1x) var(--t5e-size-2x);
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar .roll-toolbar {
+  gap: var(--t5e-size-1x) var(--t5e-size-2x);
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar .roll-toolbar > .hint {
+  flex: 0 1 auto;
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar .roll-toolbar > label:first-child {
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar .roll-toolbar select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy5e-roll-toolbar-bar .roll-toolbar > label:first-child select {
+  min-inline-size: 0;
+  max-inline-size: min(16rem, 100%);
+}
+
+/* Character vitals: preserve upstream portrait and meter artwork while keeping
+ * the host's extra adjustment controls inside the sheet. */
+.tidy5e-sheet.application.quadrone.character .actor-vitals-container {
+  width: var(--vitals-width);
+  min-width: 0;
+}
+
+.tidy5e-sheet.application.quadrone .actor-image .portrait-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.tidy5e-sheet.application.quadrone.character .actor-vitals .hp-overlay-bar {
+  inset-inline: auto calc(-1 * var(--t5e-size-halfx));
+  width: max-content;
+  max-width: min(22rem, 90cqi);
+  gap: var(--t5e-size-halfx);
+}
+
+.tidy5e-sheet.application.quadrone.character .hp-overlay-bar input {
+  flex: 1 1 3rem;
+  min-width: 0;
+  width: 3rem;
+}
+
+.tidy5e-sheet.application.quadrone.character .actor-vitals .hp-input {
+  width: 100%;
+}
+
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay {
+  pointer-events: none;
+}
+
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay:focus-within .death-save-roll-button {
+  opacity: 1;
+  animation: none;
+}
+
+/* Foundry supplies Font Awesome Pro weights; in Free, show checked state
+ * through the upstream colored badge, not unavailable thin/solid variants. */
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:disabled {
+  opacity: 1;
+  --t5e-button-size: 1.5rem;
+  --t5e-button-radius: 100%;
+}
+
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay :is(.successes, .failures) button:not(.checked):disabled {
+  background: var(--t5e-component-card-dark-darker);
+  border: var(--t5e-size-halfx) solid var(--t5e-color-gold);
+}
+
+/* Use the upstream column-width contract instead of width alone (the base
+ * table rules set flex-basis and max-width independently). */
+
+
+.tidy5e-sheet.application.quadrone.character .inventory-quantity {
+  gap: 0;
+}
+
+
+
+
+.tidy5e-sheet.application.quadrone.character .inventory-inline-controls {
+  flex-wrap: wrap;
+  margin: var(--t5e-size-1x) 0;
+}
+
+.tidy5e-sheet.application.quadrone.character .inventory .tidy-table {
+  overflow-x: auto;
+}
+
+
+/* React adds a tab wrapper between main-content and the active tab.
+ * Restore the native size container and direct-child inventory rules so
+ * actor-inventory-tab.css can switch its inline/pinned footers at 21rem. */
+.tidy5e-sheet.application.quadrone.character .tidy-tab-contents:has(> .tidy-tab.inventory.active) {
+  container: tab-content / size;
+}
+.tidy5e-sheet.application.quadrone.character .tidy-tab-contents > .tidy-tab.inventory {
+  container-type: size;
+  --padding-vertical: var(--t5e-size-3x);
+  --padding-horizontal: var(--t5e-size-4x);
+  row-gap: 0;
+  padding-inline-end: 0;
+}
+.tidy5e-sheet.application.quadrone.character .tidy-tab.inventory > .tab-content {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--padding-vertical);
+  padding-inline: var(--padding-horizontal);
+  row-gap: var(--t5e-size-3x);
+}
+@container tab-content (height <= 21rem) {
+  .tidy5e-sheet.application.quadrone.character .tidy-tab.inventory > .tab-content {
+    padding-block-end: calc(var(--t5e-field-size-default) + 2 * var(--padding-vertical));
+    padding-block-start: var(--t5e-size-1x);
+  }
+}
+/* Native pin artwork uses the same image overlay, with the pin's original
+ * 10x size instead of the table row's 7x. */
+.tidy5e-sheet .sheet-pin .tidy-table-row-use-button > svg.tidy-game-icon {
+  width: var(--t5e-icon-size-10x);
+  height: var(--t5e-icon-size-10x);
+}
+
+.tidy5e-sheet.application.quadrone.character .spellbook-info-column {
+  --tidy-table-column-width: 8rem;
+  min-width: 0;
+}
+
+/* The standalone footer uses a single always-present card per class, so
+ * do not hide it in the upstream compact/short-window container queries. */
+
+/* Native Quadrone starts names next to the row icon. The Host's general
+ * button centering must not leak into the character table's expand trigger. */
+.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.tidy5e-sheet.application.quadrone.character .tidy-table-row-v2 .item-name .cell-text {
+  min-inline-size: 0;
+}
+
+.tidy5e-sheet.application.quadrone.character .character-item-quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--t5e-size-halfx);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tidy5e-sheet.application.quadrone.character .character-item-quantity > button {
+  flex: 0 0 auto;
+  inline-size: 1.125rem;
+  min-inline-size: 1.125rem;
+  padding-inline: 0;
+}
+
+/* Shared table column sizing: action header and body must have identical
+ * flex-basis/max-width, including the host-specific damage and roll controls. */
+.tidy5e-sheet.application.quadrone.character .attack-name-cell {
+  gap: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone.character .attack-name-cell .item-name {
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.npc .actor-vitals-container {
+  width: var(--vitals-width);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.npc .actor-vitals .hp-overlay-bar {
+  inset-inline: auto calc(-1 * var(--t5e-size-halfx));
+  width: max-content;
+  max-width: 20rem;
+}
+.tidy5e-sheet.application.quadrone.npc .hp-overlay-bar input {
+  width: 4rem;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.npc .hp-input {
+  width: 100%;
+}
+
+/* Item and container windows use the upstream sidebar/content grid, not the
+ * actor sheet header. A normal-flow header keeps host window controls reachable. */
+.tidy5e-sheet.application.quadrone.item.item-layout > .window-header {
+  position: relative;
+  inset: auto;
+  padding: 0 var(--t5e-size-3x) 0 0;
+  background: var(--t5e-component-card-darker);
+}
+.tidy5e-sheet.application.quadrone.item.item-layout > .window-header .header-over-sidebar {
+  box-sizing: border-box;
+  margin-inline-end: 0;
+  background: var(--sidebar-bg);
+  border-inline-end: var(--t5e-size-1) solid var(--window-border-color);
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .header-item-type-label {
+  font-family: var(--t5e-font-family-title);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout > .window-content {
+  display: grid;
+  grid-template-areas: 'sidebar content';
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout > .window-content > .sidebar {
+  padding-block-start: var(--t5e-size-2x);
+  overflow-y: auto;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-content {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-block-start: var(--t5e-size-2x);
+  min-height: 0;
+  overflow-y: auto;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-name-wrapper {
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .document-name {
+  font: var(--t5e-font-title-medium);
+  color: var(--t5e-color-text-default);
+  overflow-wrap: anywhere;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-image-container {
+  --filigree-border-color: var(--t5e-item-color, var(--t5e-color-gold));
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-image-border svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-artwork-placeholder {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--t5e-component-card-dark-darker);
+  color: var(--t5e-color-gold);
+  font-size: var(--font-size-32);
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .tidy-tabs.item-tabs {
+  flex-shrink: 0;
+  overflow-x: auto;
+  justify-content: safe start;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .tidy-tab-contents,
+.tidy5e-sheet.application.quadrone.item.item-layout .tidy-tab {
+  overflow: visible;
+  flex: 0 0 auto;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .tidy-tab .tab-content {
+  padding: 0;
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .item-description-editor {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--t5e-font-family-longform);
+  background: var(--t5e-component-field-background);
+  border: var(--t5e-size-1) solid var(--t5e-component-field-border);
+  color: var(--t5e-color-text-default);
+  padding: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .currencies input {
+  min-width: 0;
+  width: 100%;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .container-quantity-column { --tidy-table-column-width: 3rem; }
+.tidy5e-sheet.application.quadrone.item.item-layout .container-weight-column { --tidy-table-column-width: 4rem; }
+.tidy5e-sheet.application.quadrone.item.item-layout .container-actions-column { --tidy-table-column-width: 2rem; }
+.tidy5e-sheet.application.quadrone.item.item-layout :is(.container-quantity-column, .container-weight-column, .container-actions-column) {
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.tidy5e-sheet.application.quadrone.item.item-layout .container-name-cell {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--t5e-size-1x);
+}
+
+/* Secondary actor layouts: upstream actor portrait and member cell structure.
+ * Keep the host's supported fields rather than fabricating Foundry statistics. */
+.tidy5e-sheet.application.quadrone:is(.group, .encounter) .secondary-actor-portrait {
+  width: var(--portrait-size);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone .secondary-actor-image {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.tidy5e-sheet.application.quadrone .secondary-actor-image .portrait-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell {
+  gap: var(--t5e-size-2x);
+  padding-block: var(--t5e-size-1x);
+  padding-inline-start: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell .secondary-actor-image {
+  width: var(--t5e-table-avatar-size, 3.75rem);
+  height: var(--t5e-table-avatar-size, 3.75rem);
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell .secondary-actor-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell .portrait-placeholder {
+  font-size: var(--font-size-24);
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell .item-name {
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone .secondary-member-name-cell .cell-name {
+  text-align: start;
+}
+.tidy5e-sheet.application.quadrone .group-hp-column { --tidy-table-column-width: 8rem; }
+.tidy5e-sheet.application.quadrone .group-ac-column { --tidy-table-column-width: 3rem; }
+.tidy5e-sheet.application.quadrone .group-passive-column { --tidy-table-column-width: 7.5rem; }
+.tidy5e-sheet.application.quadrone .faction-rank-column { --tidy-table-column-width: 8rem; }
+.tidy5e-sheet.application.quadrone .faction-renown-column { --tidy-table-column-width: 5rem; }
+.tidy5e-sheet.application.quadrone .secondary-quantity-column { --tidy-table-column-width: 3.5rem; }
+.tidy5e-sheet.application.quadrone .encounter-cr-column { --tidy-table-column-width: 3rem; }
+.tidy5e-sheet.application.quadrone .encounter-vitals-column { --tidy-table-column-width: 5.5rem; }
+.tidy5e-sheet.application.quadrone .encounter-xp-column { --tidy-table-column-width: 5.5rem; }
+.tidy5e-sheet.application.quadrone .encounter-initiative-column { --tidy-table-column-width: 5rem; }
+.tidy5e-sheet.application.quadrone:is(.group, .encounter, .vehicle) :is(.tidy-table-header-cell, .tidy-table-cell):not(.primary) {
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.tidy5e-sheet.application.quadrone:is(.group, .encounter, .vehicle) .tidy-table {
+  overflow-x: auto;
+}
+.tidy5e-sheet.application.quadrone:is(.group, .encounter) .members :is(.tidy-table-header-row, .secondary-member-row) {
+  min-width: 28rem;
+}
+.tidy5e-sheet.application.quadrone.faction .members :is(.tidy-table-header-row, .secondary-member-row) {
+  min-width: 22rem;
+}
+.tidy5e-sheet.application.quadrone .group-hp-column .hit-points-container {
+  min-width: 0;
+  padding-block: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone .group-hp-column .meter-small {
+  flex: 0 0 var(--t5e-size-1x);
+  --meter-height: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone .current-turn {
+  background: var(--t5e-table-row-expanded-background);
+  box-shadow: inset var(--t5e-size-halfx) 0 var(--t5e-theme-color-highlight);
+}
+.tidy5e-sheet.application.quadrone.encounter .difficulty-block {
+  isolation: isolate;
+  align-self: center;
+}
+.tidy5e-sheet.application.quadrone.vehicle .actor-vitals-container {
+  width: var(--vitals-width);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.vehicle .actor-image.round {
+  position: relative;
+}
+.tidy5e-sheet.application.quadrone.vehicle .vehicle-sidebar .list-entry {
+  display: flex;
+  gap: var(--t5e-size-1x);
+  flex-wrap: wrap;
+}
+
+/* Dialogs are compact applications, not full-size actor sheets. */
+.tidy5e-sheet.application.quadrone.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(90vh, calc(100vh - 2rem));
+}
+/* MaxPreparedSpellsConfigFormApplication.DEFAULT_OPTIONS: 500px × auto. */
+.tidy5e-sheet.application.quadrone.dialog.tidy-max-prepared-spells-application {
+  width: min(500px, calc(100vw - 2rem));
+}
+/* SectionSelectorApplication.DEFAULT_OPTIONS: 360 × 560, bounded by the host viewport. */
+.tidy5e-sheet.application.quadrone.dialog.tidy-section-selector-application {
+  width: min(360px, calc(100vw - 2rem));
+  height: min(560px, calc(100vh - 2rem));
+}
+.tidy5e-sheet.application.quadrone.dialog.tidy-section-selector-application > .window-content {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.tidy5e-sheet.application.quadrone.dialog.tidy-section-selector-application .button-bar {
+  padding-inline: 0;
+}
+.tidy5e-sheet.application.quadrone.dialog.tidy-sheet-settings {
+  width: min(52rem, calc(100vw - 2rem));
+}
+.tidy5e-sheet.application.quadrone.dialog > .window-content {
+  flex: 0 1 auto;
+}
+.tidy5e-sheet.application.quadrone.dialog .dialog-content-container {
+  padding-block: var(--t5e-size-3x);
+  gap: var(--t5e-size-3x);
+}
+.tidy5e-sheet.application.quadrone.dialog .button-bar {
+  flex: 0 0 auto;
+  padding-block: var(--t5e-size-2x) var(--t5e-size-4x);
+}
+.tidy5e-sheet.application.quadrone.dialog :is(.dialog-text-field, .dialog-textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.dialog .dialog-textarea {
+  resize: vertical;
+  font-family: var(--t5e-font-family-longform);
+}
+.tidy5e-sheet.application.quadrone.dialog .settings-layout {
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  grid-template-areas: 'nav body';
+  grid-template-rows: auto;
+  min-height: 0;
+}
+.tidy5e-sheet.application.quadrone.dialog .settings-layout .settings-pane {
+  padding: var(--t5e-size-3x);
+  min-width: 0;
+}
+.tidy5e-sheet.application.quadrone.dialog .settings-form-section {
+  padding: var(--t5e-size-3x);
+  border: var(--t5e-size-1) solid var(--t5e-component-field-border);
+  border-radius: var(--t5e-size-1x);
+  background: var(--t5e-component-card-default);
+}
+@media (max-width: 560px) {
+  .tidy5e-sheet.application.quadrone.dialog .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'nav' 'body';
+  }
+  .tidy5e-sheet.application.quadrone.dialog .settings-layout .nav-tab-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* The portal cannot use Foundry's global #context-menu singleton. It shares
+ * the native menu selectors and only adds keyboard/button-specific behavior. */
+.tidy5e-sheet.floating-context-menu {
+  box-sizing: border-box;
+  font: var(--t5e-font-default-medium);
+  min-width: min(11.25rem, calc(100vw - 16px));
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+.tidy5e-sheet.floating-context-menu .context-group + .context-group {
+  border-block-start: var(--t5e-size-1) solid var(--t5e-component-card-lighter);
+}
+.tidy5e-sheet.floating-context-menu button.context-item {
+  width: calc(100% - 2 * var(--t5e-size-1x));
+  text-align: start;
+  color: var(--t5e-color-text-default);
+  background: transparent;
+  white-space: normal;
+}
+.tidy5e-sheet.floating-context-menu button.context-item i {
+  width: var(--t5e-size-4x);
+}
+.tidy5e-sheet.floating-context-menu button.context-item:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--t5e-component-field-background-hover);
+}
+.tidy5e-sheet.floating-context-menu button.context-item:focus-visible {
+  outline: var(--t5e-outline-field-focus);
+}
+.tidy5e-sheet.floating-context-menu button.context-item.danger:not(:disabled) {
+  color: var(--t5e-color-text-warning, var(--t5e-color-palette-red-60));
+}
+.tidy5e-sheet.floating-context-menu button.context-item:disabled {
+  color: var(--t5e-color-text-disabled);
+  cursor: default;
+  background: none;
+  box-shadow: none;
+}
+.tidy5e-sheet.application.tooltip.tidy-tooltip {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--t5e-size-2x) var(--t5e-size-3x);
+  background: var(--t5e-component-card-darker);
+  color: var(--t5e-color-text-default);
+  border: var(--t5e-size-1) solid var(--t5e-component-field-border);
+  border-radius: var(--t5e-size-1x);
+  box-shadow: var(--t5e-drop-shadow-card);
+  font: var(--t5e-font-default-medium);
+}
+.tidy5e-sheet.application.tooltip.tidy-tooltip .tooltip-list-row {
+  justify-content: space-between;
+  gap: var(--t5e-size-3x);
+}
+.tidy5e-sheet.application.tooltip.tidy-tooltip .container-capacity-tooltip .meter {
+  width: 100%;
+  margin-block-end: var(--t5e-size-1x);
+}
+
+/* Screenshot-driven character-sheet refinement. Keep the upstream title
+ * token; the standalone face is Girassol when Modesto is unavailable. */
+.tidy5e-sheet.application.quadrone.character .sheet-header {
+  /* Cancel the standalone actor top padding; use the native header rhythm. */
+  padding-block-start: 0;
+  gap: var(--t5e-size-2x);
+}
+.tidy5e-sheet.application.quadrone.character > .window-header {
+  min-height: 1.75rem;
+  padding-block: 0;
+}
+.tidy5e-sheet.application.quadrone.character .character-window-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tidy5e-sheet.application.quadrone.character .character-mode-toggle {
+  background: var(--t5e-theme-color-default);
+  color: var(--t5e-theme-color-foreground);
+  border-radius: 1rem;
+  min-width: 2rem;
+  height: 1.125rem;
+  padding: 0 var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone.character .character-mode-toggle.active {
+  background: var(--t5e-component-field-background-active);
+}
+.tidy5e-sheet.application.quadrone.character .sidebar .use-ability-roll-button {
+  min-width: 0;
+  justify-content: flex-start;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook > .tab-content {
+  padding: 0 var(--t5e-size-2x) var(--t5e-size-2x) 0;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .header-label-cell h3 {
+  font-family: var(--t5e-font-family-title);
+  font-weight: 400;
+  font-size: var(--font-size-16);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .granted-spells .tidy-table-header-row {
+  --t5e-table-header-background-left: var(--t5e-granted-spell-header-left, #4b2875);
+  --t5e-table-header-background-right: var(--t5e-granted-spell-header-right, #7853a4);
+}
+
+
+
+/* Restore a single compact skills-list rhythm even when the host's generic
+ * list/card stylesheet loads after the library. */
+.tidy5e-sheet.application.quadrone.character .sidebar ul.use-ability-list {
+  gap: 0;
+}
+.tidy5e-sheet.application.quadrone.character .sidebar {
+  border-inline-end: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--t5e-color-palette-grey-40) transparent;
+}
+.tidy5e-sheet.application.quadrone.character .sheet-header-content {
+  gap: var(--t5e-size-2x);
+}
+/* The compact lock badge is a character-window header control. Match the
+ * specificity of the generic header-control rules rather than losing to them. */
+.tidy5e-sheet.application.quadrone.character > .window-header .header-control.character-mode-toggle {
+  min-width: 2rem;
+  height: 1.125rem;
+  padding: 0 var(--t5e-size-1x);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--t5e-theme-color-default);
+  color: var(--t5e-theme-color-foreground);
+}
+.tidy5e-sheet.application.quadrone.character > .window-header .header-control.character-mode-toggle.active {
+  background: var(--t5e-component-field-background-active);
+}
+
+
+/* Character initiative and concentration must occupy separate vertical
+ * regions. The host's standalone roll button does not need Foundry's
+ * overlapping auxiliary configuration hit area. */
+.tidy5e-sheet.application.quadrone.character .ability.initiative {
+  gap: var(--t5e-size-halfx);
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.character .ability.initiative .concentration {
+  position: static;
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1 0 auto;
+  justify-content: flex-start;
+  gap: var(--t5e-size-halfx);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.character .ability.initiative .concentration-roll-button {
+  margin: 0;
+  padding: 0;
+  height: auto;
+  min-height: 0;
+  line-height: 1;
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.character .ability.initiative .concentration-roll-button .label {
+  margin: 0;
+  font-size: var(--font-size-11);
+  white-space: nowrap;
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.character .ability.initiative .concentration-bonus {
+  margin: 0;
+  gap: var(--t5e-size-1);
+  white-space: nowrap;
+}
+.tidy5e-sheet.application.quadrone.character .ability.initiative .initiative-score-container {
+  flex-shrink: 0;
+}
+.tidy5e-sheet.application.quadrone.character .abilities-container:is(.abilities-size-small, .abilities-size-compact) .ability.initiative .concentration-roll-button .label {
+  font-size: var(--font-size-10);
+}
+.tidy5e-sheet.application.quadrone.character .abilities-container-inner {
+  padding-block-end: var(--t5e-size-halfx);
+}
+
+/* Keep timing, search, casting and sorting on one line at typical sheet widths. */
+@container action-bar (width < 40rem) {
+  .tidy5e-sheet.application.quadrone.character .spellbook > .tidy-shared-action-bar > .spellbook-casting-toggle {
+    --t5e-button-width: var(--t5e-field-size-default);
+    padding-inline: 0;
+    flex-shrink: 0;
+  }
+  .tidy5e-sheet.application.quadrone.character .spellbook .spellbook-casting-toggle > span {
+    display: none;
+  }
+}
+
+/* Match the compact skill ability/context affordance in the native sheet. */
+
+/* The native spellbook has small school glyphs, contiguous component letters
+ * and highlighted concentration/ritual tags. Use the existing host values. */
+.tidy5e-sheet.application.quadrone.character .spell-school-icon {
+  --icon-size: 1.375rem;
+  --icon-fill: var(--t5e-color-text-gold-emphasis);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tidy5e-sheet.application.quadrone.character .spell-components {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  font: var(--t5e-font-label-medium);
+}
+.tidy5e-sheet.application.quadrone.character .spell-component-special {
+  background: var(--t5e-component-card-lighter);
+  color: var(--t5e-color-text-gold-emphasis);
+  border-radius: var(--t5e-size-halfx);
+  padding-inline: 0.125rem;
+  margin-inline-start: 0.125rem;
+}
+
+/* Native character sidebar uses unframed cards (SkillsCard showFiligree=false
+ * in both SidebarTabSkills and SidebarTabSkillsAndTraits). Only neutralize
+ * conflicting host rules; retain actors.css dimensions and typography. */
+.tidy5e-sheet.application.quadrone.character .sidebar :is(.skills, .tools).card {
+  background: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.tidy5e-sheet.application.quadrone.character .sidebar .sidebar-tab-strip {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+/* Sidebar TabContent is a native sibling panel in the sidebar's own scroll
+ * surface, not the main-content pane governed by the flex/overflow bridge. */
+.tidy5e-sheet.application.quadrone.character .sidebar > .tidy-tab.sidebar-tab-contents {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.tidy5e-sheet.application.quadrone.character .sidebar .sidebar-tab-strip > button {
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+.tidy5e-sheet.application.quadrone.character .sidebar .use-ability-list li {
+  padding: 0;
+}
+.tidy5e-sheet.application.quadrone.character .sidebar .use-ability-list button.modifier {
+  gap: 0;
+  flex: 0 0 auto;
+}
+/* The port uses the compact Foundry-style summary by default. The class name
+ * still toggles the expanded cards inside the same sticky footer. */
+.tidy5e-sheet.application.quadrone.character .spellbook > .tab-content {
+  display: flex;
+  flex-direction: column;
+  container: tab-content / size;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .spellbook-footer {
+  z-index: 2;
+  flex-shrink: 0;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .spellbook-footer .name {
+  text-align: start;
+}
+
+.tidy5e-sheet.application.quadrone.character .spellbook .spellbook-footer > .sheet-footer-left {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .spellcasting-class-card.compact .spellbook-prep-count {
+  gap: var(--t5e-size-1x);
+  min-block-size: 1.25rem;
+  border: 1px solid var(--t5e-component-field-border);
+  background: var(--t5e-component-card-default);
+}
+.tidy5e-sheet.application.quadrone.character .spellbook .spellcasting-class-card.compact .spellbook-prep-count .preparations {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* Quadrone queries the tab itself, not its padded scroll content. Match the
+ * native 40rem and 30rem transitions against the space left by the sidebar. */
+.tidy5e-sheet.application.quadrone.character .tidy-tab-contents > .tidy-tab.attributes {
+  container: tab-content / inline-size;
+}
+
+.tidy5e-sheet.application.quadrone.character .sheet-body:has(> .main-content > .tidy-tab-contents.attributes) {
+  container: tidy-attributes-body / inline-size;
+}
+
+/* Standalone windows may be narrower than the Foundry sheet. Move an open
+ * Attributes sidebar above the cards only at that size; never reset it. */
+@container tidy-attributes-body (width < 36rem) {
+  .tidy5e-sheet.application.quadrone.character .main-content:has(> .tidy-tab-contents.attributes) {
+    flex-direction: column;
+  }
+
+  .tidy5e-sheet.application.quadrone.character .main-content > .sidebar.expanded:has(+ .tidy-tab-contents.attributes) {
+    flex: 0 1 auto;
+    max-width: none;
+    max-height: min(12rem, 35%);
+    margin-inline: 0;
+  }
+
+  .tidy5e-sheet.application.quadrone.character .main-content > .sidebar:not(.expanded):has(+ .tidy-tab-contents.attributes) {
+    display: none;
+  }
+}
+
+@container tab-content (width < 40rem) {
+  .tidy5e-sheet.application.quadrone.character .tidy-tab.attributes :is(.skills, .tools, .saving-throws) .use-ability-roll-button {
+    min-inline-size: 0;
+    block-size: auto;
+    justify-content: flex-start;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tidy5e-sheet.application.quadrone.character .tidy-tab.attributes .use-ability-header .skill-expand-button {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+}
+
+/* GameIcon implements the standalone Dnd5eIcon boundary. Reuse the native
+ * condition and spell icon dimensions and inherited --icon-fill token. */
+.tidy5e-sheet svg.tidy-game-icon {
+  flex-shrink: 0;
+  width: var(--icon-width, var(--icon-size, 1.125rem));
+  height: var(--icon-height, var(--icon-size, 1.125rem));
+  fill: var(--icon-fill, currentColor);
+}
+.tidy5e-sheet .conditions-list .condition svg.tidy-game-icon {
+  --icon-width: 1.125rem;
+  --icon-height: 1.125rem;
+}
+.tidy5e-sheet .trait-item .item-image-link svg.tidy-game-icon {
+  width: 100%;
+  height: 100%;
+}
+
+/* Native table artwork uses an image/custom element; the standalone glyph
+ * is inline SVG to satisfy Electron CSP. Apply the same hover transition. */
+.tidy5e-sheet .tidy-table-row-use-button > svg.tidy-game-icon {
+  width: var(--t5e-icon-size-7x);
+  height: var(--t5e-icon-size-7x);
+  padding: var(--t5e-size-1x);
+  transition: opacity var(--t5e-transition-default);
+}
+.tidy5e-sheet .tidy-table-row-use-button:not(:disabled):is(:hover, :focus-visible) > svg.tidy-game-icon { opacity: 0; }
+
+/* React action bar hosts filter controls even at narrow widths because it has
+ * no Foundry filter menu. Wrapping keeps active filters reachable. */
+.tidy5e-sheet .tidy-shared-action-bar { flex-wrap: wrap; }
+
+/* Keep character search usable even with the per-tab sidebar expanded.
+ * The upstream action-bar container shortens filter labels at 30rem; once
+ * even the short labels stop fitting, let controls wrap in keyboard order. */
+.tidy5e-sheet.application.quadrone.character :is(.actions, .inventory, .spellbook) > .tidy-shared-action-bar > search {
+  flex: 1 1 11rem;
+  min-inline-size: min(11rem, 100%);
+}
+
+.tidy5e-sheet.application.quadrone.character :is(.actions, .inventory, .spellbook) > .tidy-shared-action-bar > .button-group {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+
+.tidy5e-sheet .tidy-table-row-v2 > :is(.tidy-table-cell, .tidy-table-header-cell):not(.primary) { min-width: 0; overflow-wrap: anywhere; }
+
+@container action-bar (width < 30rem) {
+  .tidy5e-sheet.application.quadrone.character .tidy-shared-action-bar > .button-group > [data-filter-abbr] {
+    padding-inline: var(--t5e-size-1x);
+  }
+}
+
+/* Match the artwork swap for keyboard focus; otherwise the React SVG
+ * disappears on focus without showing the native action glyph. */
+.tidy5e-sheet .tidy-table-row-use-button:not(:disabled):focus-visible > img { opacity: 0; }
+.tidy5e-sheet .tidy-table-row-use-button:not(:disabled):focus-visible > .roll-prompt > i { opacity: 1; }
+
+/* Quadrone positions these controls on the same edge because it only shows
+ * one of them at a time. Keep both in flow when the GM has edit mode open. */
+.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row > .button.button-icon-only:is(.temp-hp, .button-config) {
+  position: static;
+  flex: 0 0 auto;
+}
+.tidy5e-sheet.application.quadrone.character .actor-vitals .tidy-hp-row :is(.hit-points .label, .temp-hp.label):focus-visible {
+  outline: 1px solid var(--t5e-color-gold);
+  outline-offset: -2px;
+}
+
+/* projeto_rpg also uses .death-saves for its bordered Actions panel.
+ * Isolate the small native header segment without changing that Host panel. */
+.tidy5e-sheet.application.quadrone.character .actor-vitals-row > .death-saves {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* Opening the portrait tray is a local view action, not the Foundry edit
+ * configuration cog. Keep the skull visible and give it a keyboard outline. */
+.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves[aria-expanded="true"]:not(.dead) {
+  background-color: var(--t5e-component-field-background-active);
+}
+.tidy5e-sheet.application.quadrone.character .actor-vitals-row .button-death-saves:focus-visible {
+  outline: 1px solid var(--t5e-color-gold);
+  outline-offset: -2px;
+}
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-status {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  padding: .25rem .375rem;
+  border-radius: .25rem;
+  color: var(--t5e-color-text-default);
+  background: var(--t5e-component-card-dark-darker);
+  white-space: nowrap;
+}
+.tidy5e-sheet.application.quadrone.character .death-saves-overlay .death-tray-reset {
+  position: absolute;
+  inset: auto auto .25rem 50%;
+  transform: translateX(-50%);
+}
+
+
+/* Let the Traits divider fill the space up to the native configuration
+ * action without pushing either control out of narrow Attributes panes. */
+.tidy5e-sheet.application.quadrone.character .character-traits-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.tidy5e-sheet.application.quadrone.character .character-traits-header {
+  flex-wrap: wrap;
+}
+
+/* Match the upstream compact encumbrance row; the Host's transfer and load
+ * configuration forms are kept in a deliberate disclosure beneath it. */
+.tidy5e-sheet.application.quadrone.character .inventory-workspace,
+.tidy5e-sheet.application.quadrone.character .inventory-load-summary,
+.tidy5e-sheet.application.quadrone.character .inventory-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t5e-size-1x);
+  min-inline-size: 0;
+}
+.tidy5e-sheet.application.quadrone.character .inventory-load-summary {
+  flex: 1 1 15rem;
+}
+.tidy5e-sheet.application.quadrone.character .inventory-load-summary > .pill {
+  min-height: 1.5rem;
+  padding-inline: var(--t5e-size-2x);
+  gap: var(--t5e-size-1x);
+}
+.tidy5e-sheet.application.quadrone.character .inventory-load-summary > .meter {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
+.tidy5e-sheet.application.quadrone.character .inventory-load-notices {
+  color: var(--t5e-color-text-gold-emphasis);
+  font-size: var(--font-size-12);
+}
+.tidy5e-sheet.application.quadrone.character .inventory-workspace-details:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--t5e-size-3x);
+}
+.tidy5e-sheet.application.quadrone.character .inventory-workspace-details[hidden] {
+  display: none;
+}
+
+/* Spell slots without a matching level header are resources, not spell tables. */
+.tidy5e-sheet.application.quadrone.character .spellbook .spell-slot-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t5e-size-1x);
+  padding-block-end: var(--t5e-size-1x);
+  flex-shrink: 0;
+}
+
+.tidy5e-sheet.application.quadrone.character .spellbook .spell-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--t5e-size-1x);
+  border: 1px solid var(--t5e-component-field-border);
+  border-radius: var(--t5e-size-halfx);
+  background: var(--t5e-component-card-default);
+  white-space: nowrap;
+}
+
+/* A read-only spell state takes the same action-cell slot as the prep button. */
+.tidy5e-sheet .spellbook-entry .spellbook-preparation-marker {
+  display: inline-flex;
+  flex: 0 0 1.5rem;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+}
+
+
+.tidy5e-sheet .spellbook-entry :is(.spell-row-icon.prepared, .spellbook-preparation-marker[aria-label="Sempre preparada"] .spell-row-icon) {
+  color: var(--t5e-color-text-gold-emphasis);
+}
+
+.tidy5e-sheet.tidy-spell-catalog-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
+.tidy5e-sheet.tidy-spell-catalog-dialog .spell-catalog-results {
+  max-block-size: min(48vh, 30rem);
+  overflow: auto;
+  margin-block: var(--t5e-size-2x);
+}
+
+/* Distinct feature activities use parallel rows in compact metadata cells. */
+.tidy5e-sheet .tidy-feature-metadata {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  text-align: center;
+}
+
+/* Direct port of the Quadrone item sidebar grouping and SpellBlock layout. */
+.tidy5e-sheet.item.item-layout .tidy-item-reference-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+.tidy5e-sheet .tidy-item-reference-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.23rem 0.35rem;
+}
+.tidy5e-sheet .tidy-item-reference-block h4 {
+  margin: 0 0 0.22rem;
+  font: var(--t5e-font-label-medium);
+  color: var(--t5e-color-text-gold);
+}
+.tidy5e-sheet .tidy-item-reference-block dl {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tidy5e-sheet .tidy-item-reference-block dt,
+.tidy5e-sheet .tidy-item-reference-block dd {
+  display: inline;
+  margin: 0;
+}
+.tidy5e-sheet .tidy-item-reference-block dd { font-weight: 700; }
+.tidy5e-sheet .tidy-item-reference-description h4 {
+  border-bottom: 1px solid var(--t5e-component-field-border);
+  padding-bottom: 0.2rem;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item {
+  width: min(620px, 95vw);
+  min-width: 0;
+  min-height: 0;
+  height: min(650px, 92vh);
+  --sidebar-width: clamp(6.6rem, 25vw, 8.5rem);
+}
+.tidy5e-sheet.application.quadrone.item.reference-item.theme-dark .item-content {
+  background: var(--t5e-component-card-dark-darker);
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .document-name,
+.tidy5e-sheet.application.quadrone.item.reference-item .tidy-item-reference-description h4 {
+  color: var(--t5e-color-text-accent, var(--t5e-color-text-gold));
+}
+.tidy5e-sheet .tidy-item-reference-block[aria-label="Ataque / Dano"] dl > div {
+  padding: 0.15rem 0.2rem;
+  border: 1px solid var(--t5e-component-field-border);
+  border-radius: 0.18rem;
+  background: var(--t5e-component-card-default);
+  text-align: center;
+}
+
+/* SpellSheet / FeatSheet: the compact item identity and tab strip occupy
+ * the content column; the lock and editable section stay with the artwork. */
+.tidy5e-sheet.application.quadrone.item.reference-item {
+  width: min(580px, 95vw);
+  height: min(620px, 92vh);
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .header-over-sidebar {
+  gap: 0.25rem;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .header-over-sidebar:has(.item-reference-lock) > i {
+  display: none;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .header-over-sidebar .item-reference-lock {
+  margin: 0;
+  padding: 0.15rem 0.3rem;
+  min-width: 1.7rem;
+  min-height: 1.2rem;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .item-content {
+  padding-block-start: 0.45rem;
+  padding-inline: clamp(0.75rem, 4vw, 1.4rem);
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .item-header-summary:empty {
+  display: none;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .tidy-tabs.item-tabs {
+  margin-block-start: 0.55rem;
+}
+.tidy5e-sheet.application.quadrone.item.reference-item .document-name,
+.tidy5e-sheet.application.quadrone.item.reference-item .tidy-item-reference-description h4,
+.tidy5e-sheet.application.quadrone.item.reference-item .tidy-tabs.item-tabs [aria-selected="true"] {
+  color: var(--t5e-color-link-default);
+}
+.tidy5e-sheet .tidy-item-reference-description p {
+  margin: 0.6rem 0 0;
+  line-height: 1.38;
+}
+.tidy5e-sheet .tidy-item-reference-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+}
+.tidy5e-sheet .tidy-item-reference-editor button {
+  white-space: normal;
+  min-height: 1.55rem;
+  line-height: 1.15;
+}
+.tidy5e-sheet .tidy-item-reference-editor .hint { margin: 0; }
+
+/* ActorEffectsTab.svelte / EffectsTables.svelte: tables stand on their own
+ * instead of sharing a padded card. Keep the conditions compact and aligned. */
+.tidy5e-sheet .tidy-host-effect-stack > .tidy-table-container {
+  padding: 0;
+  margin: 0;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .tidy-table:has(.item-table-body:empty) .item-table-body {
+  display: none;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .tidy-table-header-row .header-cell-actions {
+  justify-content: flex-end;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .tidy-table-row-v2 .item-name {
+  width: 100%;
+  text-align: start;
+  border: 0;
+}
+.tidy5e-sheet .tidy-effects-conditions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tidy5e-sheet .tidy-effects-conditions .condition {
+  padding: 0.13rem 0.25rem;
+  min-width: 0;
+}
+.tidy5e-sheet .tidy-effects-conditions .condition-toggle-label {
+  min-height: 1.45rem;
+  gap: 0.35rem;
+}
+.tidy5e-sheet .tidy-effects-conditions .tidy-inline-quantity-tracker {
+  flex: 0 0 auto;
+}
+@container (max-width: 360px) {
+  .tidy5e-sheet .tidy-effects-conditions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tidy5e-sheet [data-tab="effects"] > .tab-content:has(.tidy-host-effect-stack) {
+  padding: 0.2rem 0.35rem;
+}
+.tidy5e-sheet .tidy-actor-effects-compact [data-effect-summary] {
+  background: var(--t5e-component-card-darker);
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .effect-summary-changes-table {
+  margin: 0 0 0.3rem;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .effect-summary-changes-table td {
+  padding-block: 0.14rem;
+}
+.tidy5e-sheet .tidy-actor-effects-compact .tidy-effect-rule-lock {
+  color: var(--t5e-color-text-lightest);
+  opacity: 0.66;
+  font-size: 0.75rem;
+  margin-inline: 0.25rem;
+}
+.tidy5e-sheet .tidy-effects-conditions .condition:not(.active) svg.tidy-game-icon {
+  opacity: 0.75;
+}
+
+/* The native checkbox remains focusable and named; its artwork is the visible switch. */
+.tidy5e-sheet .field-toggle > input.toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: inherit;
+}
+.tidy5e-sheet .field-toggle:has(> input.toggle:focus-visible) {
+  outline: var(--t5e-outline-field-focus);
+  outline-offset: 2px;
+}
+
+/* Foundry normally styles enriched document links; the standalone host renders only typed condition disclosures. */
+.tidy5e-sheet .tidy-item-reference-description .tidy-condition-reference {
+  display: inline;
+  font: inherit;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 0.16em;
+  cursor: pointer;
+}
+.tidy5e-sheet .tidy-item-reference-description .tidy-condition-reference i {
+  font-size: 0.8em;
+}
+.tidy5e-sheet .tidy-condition-references {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.tidy5e-sheet .tidy-condition-preview {
+  margin-block-start: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--t5e-component-field-border, currentColor);
+}

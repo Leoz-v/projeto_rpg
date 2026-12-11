@@ -1,0 +1,75 @@
+/*
+ * Host CSS isolation for `.tidy5e-sheet`.
+ *
+ * Loaded immediately before `tidy5e.css` (and after host `styles.css`).
+ * Uses `:where(...)` so every selector has specificity `(0, 0, 1)`:
+ * - Ties with and beats bare element rules (`button`, `input`, `h1`, `h2`)
+ *   from host apps like `projeto_rpg` by source order.
+ * - NEVER overrides Tidy 5e's own component classes (specificity `(0, 1, 0)+`).
+ * - Excludes `.tidy5e-embedded-panel *` so host-injected panels keep native styles.
+ */
+
+:where(.tidy5e-sheet) :is(button, input, select, textarea):where(:not(.tidy5e-embedded-panel *)) {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+}
+
+:where(.tidy5e-sheet) button:where(:not(.tidy5e-embedded-panel *)) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  font-weight: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+:where(.tidy5e-sheet) :is(input, select, textarea):where(:not(.tidy5e-embedded-panel *)) {
+  width: auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+:where(.tidy5e-sheet) :is(h1, h2, h3, h4):where(:not(.tidy5e-embedded-panel *)) {
+  margin: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+/* Neutralize colliding host utility classes from projeto_rpg/styles.css (specificity 0,2,0 beats 0,1,0) */
+.tidy5e-sheet .ability:where(:not(.tidy5e-embedded-panel *)) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.tidy5e-sheet .skills li:where(:not(.tidy5e-embedded-panel *)) {
+  display: flex;
+  grid-template-columns: none;
+}
+
+
+/* Actual collisions with projeto_rpg's .sidebar ul, .skills li and .card
+ * selectors. Keep these scoped to native sheet content; host panels retain
+ * their own spacing, font sizes, borders and backgrounds. */
+.tidy5e-sheet .sidebar ul.use-ability-list:where(:not(.tidy5e-embedded-panel *)) {
+  gap: 0;
+}
+.tidy5e-sheet .sidebar .use-ability-list li:where(:not(.tidy5e-embedded-panel *)) {
+  padding: 0;
+  font: var(--t5e-font-default-medium);
+}
+.tidy5e-sheet .sidebar .card:where(:not(.tidy5e-embedded-panel *)) {
+  gap: 0;
+  border: 0;
+}
+.tidy5e-sheet .sidebar:where(:not(.tidy5e-embedded-panel *)) {
+  border-inline-end: 0;
+}

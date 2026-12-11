@@ -10,7 +10,8 @@ const nodeBuiltins = {
 };
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'tidy-5e-sheets/**'] },
+  // A fonte importada do Tidy mantém seu typecheck e sua suíte; as regras estritas do Host ficam no seu próprio código.
+  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'packages/tidy5e-sheet/**'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {

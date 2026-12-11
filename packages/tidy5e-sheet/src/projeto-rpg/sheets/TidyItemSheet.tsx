@@ -1,0 +1,409 @@
+import { ItemReferenceDescription } from '../components/ItemReferenceDescription';
+import { useConfiguredTabs } from '../settings/sheet-configuration';
+import { TidyPersistentTab, tabPanelAttributes } from '../components/TidyPersistentTab';
+import { type ReactNode, useRef, useState } from 'react';
+import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
+import { DescriptionControls } from '../components/DescriptionControls';
+import { TidyContextMenuProvider } from '../context-menu/FloatingContextMenu';
+import { ItemEffectsTab } from './item/ItemEffectsTab';
+import type { TidyItemActivity, TidyItemSheetData, TidyItemSubtype } from '../host-api';
+import { ItemAdvancementTab } from './item/ItemAdvancementTab';
+import { ItemActivitiesTab } from './item/ItemActivitiesTab';
+import { humanizeId } from '../labels';
+import { useTidyTheme } from '../theme/engine';
+import type { EmbeddedThemeParent } from '../theme/types';
+import { useId } from 'react';
+import type { TidyTheme } from '../types';
+import { SheetWindow } from './SheetWindow';
+import { ItemArtwork } from './item/ItemArtwork';
+import { extensionEnabled, SafeExtension } from '../components/ExtensionBoundary';
+import { useTidySettingsStore } from '../settings/store';
+import { ItemSubtypeDetails } from './item/ItemSubtypeDetails';
+import { TidyTabs } from '../components/TidyTabs';
+import type { ProjetoRpgTabDefinition } from '../ProjetoRpgTidyApi';
+
+import { definitionDraftStatus, definitionSaveRequest, stageDefinitionPatch, type DefinitionDraft, type TidyItemDefinitionCommit } from './item-definition-save';
+
+export interface TidyItemSheetProps {
+  /** Explicit Host-confirmed parent for embedded appearance. */
+  themeParent?: EmbeddedThemeParent;
+  item: TidyItemSheetData;
+  canEdit?: boolean;
+  onChange?: (patch: Partial<TidyItemSheetData>) => void;
+  /** Optional authoritative draft/save mode. Takes precedence over onChange. */
+  definitionCommit?: TidyItemDefinitionCommit;
+  /** Host-owned instance controls; the definition can remain read-only. */
+  instancePanel?: ReactNode;
+  /** Native progression controls, separate from editable compendium definitions. */
+  advancementPanel?: ReactNode;
+  initialTab?: 'description' | 'advancement';
+  onUseActivity?: (activityId: string) => void;
+  /** Optional row-level host controls (targets, resource costs, rolls). Independent of definition editing. */
+  renderActivityControls?: (activity: TidyItemActivity) => ReactNode;
+  /** Edit local organization without granting permission to mutate a compendium definition. */
+  referenceEditor?: { controls: ReactNode; onExit: () => void } | undefined;
+  floating?: boolean;
+  onClose: () => void;
+  api?: ProjetoRpgTidyApi;
+}
+
+type ItemTabId = 'description' | 'details' | 'activities' | 'advancement' | 'effects' | (string & {});
+
+const SUBTYPE_META: Record<TidyItemSubtype, { label: string; icon: string; hasAdvancement?: boolean }> = {
+  background: { label: 'Antecedente', icon: 'fas fa-scroll', hasAdvancement: true },
+  class: { label: 'Classe', icon: 'fas fa-shield-halved', hasAdvancement: true },
+  consumable: { label: 'Consumível', icon: 'fas fa-flask' },
+  equipment: { label: 'Equipamento', icon: 'fas fa-vest' },
+  facility: { label: 'Instalação (Bastião)', icon: 'fas fa-chess-rook' },
+  feat: { label: 'Talento / Característica', icon: 'fas fa-star', hasAdvancement: true },
+  loot: { label: 'Tesouro / Saque', icon: 'fas fa-coins' },
+  renown: { label: 'Renome', icon: 'fas fa-award' },
+  species: { label: 'Espécie', icon: 'fas fa-dna', hasAdvancement: true },
+  spell: { label: 'Magia', icon: 'fas fa-wand-sparkles' },
+  subclass: { label: 'Subclasse', icon: 'fas fa-chess-knight', hasAdvancement: true },
+  tool: { label: 'Ferramenta', icon: 'fas fa-hammer' },
+  weapon: { label: 'Arma', icon: 'fas fa-sword' },
+};
+
+/**
+ * Unified React port of `Tidy5eItemSheetQuadrone`, covering all 13 Quadrone item subtypes
+ * (`background`, `class`, `consumable`, `equipment`, `facility`, `feat`, `loot`, `renown`,
+ * `species`, `spell`, `subclass`, `tool`, `weapon`).
+ */
+export function TidyItemSheet(props: TidyItemSheetProps) {
+  const { scope } = useTidySettingsStore();
+  const key = JSON.stringify([scope?.campaignId, scope?.playerId, props.item.id, props.item.subtype, props.canEdit ?? false, props.definitionCommit !== undefined]);
+  return <TidyContextMenuProvider key={key}>{props.definitionCommit ? <AuthoritativeItemSheet {...props} definitionCommit={props.definitionCommit} /> : <ItemSheetInstance {...props} />}</TidyContextMenuProvider>;
+}
+
+/** The host remains authoritative; local edits are drafts until explicitly accepted. */
+function AuthoritativeItemSheet({ definitionCommit, ...props }: TidyItemSheetProps & { definitionCommit: TidyItemDefinitionCommit }) {
+  const [draft, setDraft] = useState<DefinitionDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  const status = definitionDraftStatus(draft, definitionCommit.revision);
+  const blocked = busy || status === 'conflict' || status === 'awaiting-refresh';
+  const item = status === 'clean' ? props.item : { ...props.item, ...draft?.patch };
+  const change = (patch: Partial<TidyItemSheetData>) => {
+    if (!props.canEdit || pending.current) return;
+    setError('');
+    setDraft(current => stageDefinitionPatch(current, definitionCommit.revision, patch));
+  };
+  async function save() {
+    if (!props.canEdit || pending.current) return;
+    const request = definitionSaveRequest(props.item.id, draft, definitionCommit.revision);
+    if (!request) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await definitionCommit.save(request);
+      if (!result.ok) { setError(result.message); return; }
+      setDraft(current => current === draft && current ? { ...current, acknowledged: true } : current);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  const close = () => {
+    if (pending.current) return;
+    if ((status === 'dirty' || status === 'conflict') && !window.confirm('Descartar alterações não salvas da definição?')) return;
+    props.onClose();
+  };
+  return <ItemSheetInstance {...props} item={item} canEdit={props.canEdit && !blocked} onChange={change} onClose={close}
+    definitionStatusPanel={props.canEdit && status !== 'clean' ? <div className="inline-content-view flexcol" aria-label="Alterações da definição">
+      {status === 'conflict' && <p role="alert">A definição mudou no Host. Descarte o rascunho antes de editar a versão atual.</p>}
+      {status === 'awaiting-refresh' && <p role="status">Alterações aceitas. Aguardando a definição atualizada do Host.</p>}
+      {error && <p role="alert">{error}</p>}
+      {(status === 'dirty' || status === 'conflict') && <div className="flexrow">
+        <button type="button" className="button button-primary" disabled={blocked} onClick={() => void save()}>{busy ? 'Salvando…' : 'Salvar definição'}</button>
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => { if (!pending.current) { setDraft(null); setError(''); } }}>Descartar alterações</button>
+      </div>}
+    </div> : undefined} />;
+}
+
+function ItemSheetInstance({
+  item,themeParent,
+  canEdit = false,
+  onChange,
+  instancePanel,
+  advancementPanel,
+  initialTab = 'description',
+  onUseActivity,
+  renderActivityControls,
+  referenceEditor,
+  floating = false,
+  onClose,
+  api = tidy5eProjetoRpgApi,
+  definitionStatusPanel,
+}: TidyItemSheetProps & { definitionStatusPanel?: ReactNode }) {
+  useTidyExtensions(api);
+  const [activeTab, setActiveTab] = useState<ItemTabId>(initialTab === 'advancement' && (SUBTYPE_META[item.subtype].hasAdvancement || !!item.advancements?.length || advancementPanel != null) ? 'advancement' : 'description');
+  const [theme, setTheme] = useState<TidyTheme>(api.config.defaultTheme);
+  const [editMode, setUnlocked] = useState(false);
+  const [descriptionCopyError,setDescriptionCopyError] = useState<string | null>(null);
+  const unlocked = canEdit && onChange !== undefined && editMode;
+  const referenceUnlocked = !!referenceEditor && editMode;
+  const sheetElementId=useId();
+  const themeTarget={id:item.id,documentName:'Item',type:item.subtype,parent:themeParent,sheetElementId};
+  useTidyTheme(themeTarget);
+
+  const meta = SUBTYPE_META[item.subtype];
+  const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
+  const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null);
+
+  const sheetCtx = { sheetKind: 'item' as const, item, canEdit, unlocked };
+  const headerControls = api
+    .getRegisteredHeaderControls()
+    .filter((c) => extensionEnabled(c.id, c.visible, sheetCtx));
+  const customTabs = api
+    .getRegisteredItemTabs()
+    .filter((t) => extensionEnabled(t.id, t.enabled, sheetCtx));
+  const builtInTabs: ProjetoRpgTabDefinition[] = [
+    { id: 'description', title: 'Descrição', iconClass: 'fas fa-book-open' },
+    { id: 'details', title: 'Detalhes', iconClass: 'fas fa-sliders' },
+    { id: 'activities', title: 'Atividades', iconClass: 'fas fa-dice-d20', itemCount: () => item.activities?.length ?? 0 },
+    ...(showAdvancement ? [{ id: 'advancement', title: 'Progressão', iconClass: 'fas fa-arrow-up-right-dots', itemCount: () => item.advancements?.length ?? 0 }] : []),
+    { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt', itemCount: () => item.effects?.length ?? 0 },
+  ];
+  const tabs = useConfiguredTabs([...builtInTabs, ...customTabs.filter(tab => tab.id !== 'advancement' && !builtInTabs.some(builtIn => builtIn.id === tab.id))], { documentName: 'Item', type: item.subtype, id: item.id });
+  const selectedTab = tabs.some(tab => tab.id === activeTab) ? activeTab : tabs[0]?.id ?? 'description';
+  if (activeTab !== selectedTab) setActiveTab(selectedTab);
+  const availableCustomTabs = tabs.filter(tab => !builtInTabs.some(builtIn => builtIn.id === tab.id));
+
+  return (
+    <SheetWindow
+      extensionApi={api}
+      floating={floating}
+      itemLayout
+      sheetClass={`item ${item.subtype}${item.reference ? " reference-item" : ""}`}
+      sheetId={item.id}
+      themeTarget={themeTarget}
+      title={item.name}
+      subtitle={headerType}
+      iconClass={meta.icon}
+      theme={theme}
+      onToggleTheme={() => {
+        setTheme((t) => (t === 'theme-dark' ? 'theme-light' : 'theme-dark'));
+      }}
+      canEdit={canEdit && onChange !== undefined || !!referenceEditor}
+      unlocked={item.reference ? referenceUnlocked : unlocked}
+      editInSidebar={!!item.reference}
+      onToggleUnlocked={() => {
+        if (editMode) referenceEditor?.onExit();
+        setUnlocked((u) => !u);
+      }}
+      headerControls={headerControls}
+      controlContext={sheetCtx}
+      onClose={onClose}
+    >
+      <aside className="sidebar theme-dark">
+        <ItemArtwork image={item.image} name={item.name} icon={meta.icon} rarity={item.rarity} />
+        <ul className="pills stacked">
+          {item.equipped !== undefined && (
+            <li className="pill centered"><i className={item.equipped ? 'fas fa-hand-fist' : 'far fa-hand'} /> {item.equipped ? 'Equipado' : 'Desequipado'}</li>
+          )}
+          {item.attunement && item.attunement !== 'none' && (
+            <li className="pill centered"><i className="fas fa-sun" /> {item.attunement === 'attuned' ? 'Sintonizado' : 'Requer Sintonia'}</li>
+          )}
+        </ul>
+        {/* Sidebar.svelte: portrait, item state, subtype block, offense, and section assignment. */}
+        {item.reference && <div className="tidy-item-reference-summary">
+          {item.reference.preparation && <div className="pill tidy-item-reference-pill"><i className="fa-solid fa-book" aria-hidden="true" /> {item.reference.preparation}</div>}
+          {item.reference.sidebar.map(group => <section key={group.title} className="tidy-item-reference-block" aria-label={group.title}>
+            <h4>{group.title}</h4>
+            <dl>{group.rows.map(({ label, value }, index) => <div key={label ?? index}>
+              {label && <dt>{label}: </dt>}<dd>{value}</dd>
+            </div>)}</dl>
+          </section>)}
+          {referenceUnlocked && <div className="tidy-item-reference-editor" role="group" aria-label="Edição da referência">{referenceEditor?.controls}</div>}
+        </div>}
+        {item.properties && item.properties.length > 0 && (
+          <div>
+            <h4>Propriedades</h4>
+            <ul className="pills stacked">
+              {item.properties.map((prop) => (
+                <li key={prop} className="pill centered">{humanizeId(prop)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+
+      <main className="item-content">
+        <div className="item-name-wrapper flexrow">
+          {unlocked && onChange ? (
+            <input type="text" className="document-name" aria-label="Nome do item"
+              value={item.name} onChange={(e) => onChange({ name: e.target.value })} />
+          ) : (
+            <h1 className="document-name" title={item.name}>{item.name}</h1>
+          )}
+        </div>
+        <div className="subtitle">{item.subtitle || meta.label}{item.reference?.source && <span> · {item.reference.source}</span>}</div>
+        <div className="item-header-summary">
+          {item.price && (
+            <div className="item-price" title="Valor">
+              <i className="fas fa-coins color-text-gold" />
+              <span className="font-data-medium">{item.price.value}</span>
+              <span className="item-price-denomination font-label-medium color-text-lighter">{item.price.denomination}</span>
+            </div>
+          )}
+          {item.weight !== undefined && (
+            <div className="item-weight" title="Peso">
+              <i className="fas fa-weight-hanging color-text-gold" />
+              <span className="font-data-medium">{item.weight}</span>
+              <span className="font-label-medium color-text-lighter">lb</span>
+            </div>
+          )}
+          {item.quantity !== undefined && (
+            <div className="item-quantity" title="Quantidade">
+              <i className="fas fa-boxes-stacked color-text-gold" />
+              <span className="font-data-medium">{item.quantity}</span>
+            </div>
+          )}
+        </div>
+          <TidyTabs tabs={tabs} selectedTabId={selectedTab} onTabSelected={setActiveTab}
+            cssClass="item-tabs" label="Seções do item" tabContext={sheetCtx} showIcons={!item.reference} />
+        <hr className="golden-fade" />
+        {definitionStatusPanel}
+        <div className="tidy-tab-contents">
+            <TidyPersistentTab active={selectedTab === 'description'} available={tabs.some(tab => tab.id === 'description')}>
+              <div {...tabPanelAttributes('description', selectedTab === 'description', 'tidy-tab description')}>
+                <div className={`tab-content item-descriptions${item.reference ? ' tidy-item-reference-description' : ''}`}>
+                  {instancePanel != null && <div className="tidy5e-embedded-panel">{instancePanel}</div>}
+                  {descriptionCopyError && <p role="alert">{descriptionCopyError}</p>}
+                  <div>
+                    <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
+                        <span className="flex1">Descrição</span>
+                        <DescriptionControls label="Descrição" value={item.description ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                          onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
+                      </h4>
+                    {unlocked && onChange ? (
+                      <textarea
+                        rows={8}
+                        className="item-description-editor"
+                        value={item.description ?? ''}
+                        onChange={(e) => {
+                          onChange({ description: e.target.value });
+                        }}
+                      />
+                    ) : (
+                      <div className="font-default-longform color-text-default" style={{ whiteSpace: 'pre-wrap' }}>
+                        {item.reference
+                          ? <ItemReferenceDescription key={item.id} text={item.description ?? ''} conditions={item.reference.conditionReferences} />
+                          : item.description?.trim() ? item.description : 'Sem descrição cadastrada.'}
+                      </div>
+                    )}
+                  </div>
+
+                  {(unlocked || (item.unidentifiedDescription && item.unidentifiedDescription.trim() !== '')) && (
+                    <div>
+                      <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
+                        <span className="flex1">Descrição Não-Identificada</span>
+                        <DescriptionControls label="Descrição Não-Identificada" value={item.unidentifiedDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                          onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
+                      </h4>
+                      {unlocked && onChange ? (
+                        <textarea
+                          rows={3}
+                          className="item-description-editor"
+                          value={item.unidentifiedDescription ?? ''}
+                          onChange={(e) => {
+                            onChange({ unidentifiedDescription: e.target.value });
+                          }}
+                        />
+                      ) : (
+                        <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
+                          {item.unidentifiedDescription}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {(unlocked || (item.chatDescription && item.chatDescription.trim() !== '')) && (
+                    <div>
+                      <h4 className="font-title-small color-text-gold flexrow" style={{ marginBottom: '0.3rem' }}>
+                        <span className="flex1">Descrição de Chat</span>
+                        <DescriptionControls label="Descrição de Chat" value={item.chatDescription ?? ''} theme={theme} active={selectedTab === 'description'} onError={setDescriptionCopyError}
+                          onEdit={canEdit && onChange && !unlocked ? () => setUnlocked(true) : undefined} />
+                      </h4>
+                      {unlocked && onChange ? (
+                        <textarea
+                          rows={2}
+                          className="item-description-editor"
+                          value={item.chatDescription ?? ''}
+                          onChange={(e) => {
+                            onChange({ chatDescription: e.target.value });
+                          }}
+                        />
+                      ) : (
+                        <div className="font-default-longform color-text-lighter" style={{ whiteSpace: 'pre-wrap' }}>
+                          {item.chatDescription}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </TidyPersistentTab>
+
+            <TidyPersistentTab active={selectedTab === 'details'} available={tabs.some(tab => tab.id === 'details')}>
+              <div {...tabPanelAttributes('details', selectedTab === 'details', 'tidy-tab details')}>
+                <div className="tab-content">
+                  <ItemSubtypeDetails
+                    subtype={item.subtype}
+                    physicalSummary={item}
+                    details={item.details ?? {}}
+                    editable={unlocked && canEdit && onChange !== undefined}
+                    onChangeDetail={
+                      canEdit && onChange
+                        ? (key, val) => {
+                            onChange({ details: { ...(item.details ?? {}), [key]: val } });
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+            </TidyPersistentTab>
+
+            <TidyPersistentTab active={selectedTab === 'activities'} available={tabs.some(tab => tab.id === 'activities')}>
+              <ItemActivitiesTab itemId={item.id} entries={item.activities ?? []} effects={item.effects ?? []}
+                unlocked={unlocked} theme={theme} onChange={onChange} onUseActivity={onUseActivity}
+                renderActivityControls={renderActivityControls} />
+            </TidyPersistentTab>
+
+            <TidyPersistentTab active={selectedTab === 'advancement'} available={tabs.some(tab => tab.id === 'advancement')}>
+              <div {...tabPanelAttributes('advancement', selectedTab === 'advancement', 'tidy-tab advancement')}>
+                <div className="tab-content">
+                  {advancementPanel != null && <div className="tidy5e-embedded-panel">{advancementPanel}</div>}
+                  <ItemAdvancementTab itemId={item.id} subtype={item.subtype} hitDie={item.details?.hitDie} entries={item.advancements ?? []} unlocked={unlocked} theme={theme} onChange={onChange} />
+                </div>
+              </div>
+            </TidyPersistentTab>
+
+            <TidyPersistentTab active={selectedTab === 'effects'} available={tabs.some(tab => tab.id === 'effects')}>
+              <div {...tabPanelAttributes('effects', selectedTab === 'effects', 'tidy-tab effects')}>
+                <div className="tab-content">
+                  <ItemEffectsTab item={item} unlocked={unlocked} theme={theme} onChange={onChange} />
+                </div>
+              </div>
+            </TidyPersistentTab>
+
+            {availableCustomTabs.map(tab => (
+              <TidyPersistentTab key={tab.id} active={selectedTab === tab.id}>
+              <div {...tabPanelAttributes(tab.id, selectedTab === tab.id)} aria-label={tab.title}>
+                <div className="tab-content">
+                  <SafeExtension id={tab.id} lifetimeKey={tab.lifetimeKey} onVisible={tab.onVisible} render={tab.render} context={sheetCtx} />
+                </div>
+              </div>
+              </TidyPersistentTab>
+            ))}
+        </div>
+      </main>
+    </SheetWindow>
+  );
+}

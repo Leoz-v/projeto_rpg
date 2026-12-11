@@ -1,0 +1,280 @@
+import {
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useTidySettings } from '../settings/store';
+import { registerEscapeLayer } from '../overlays/escape-router';
+import { constrainOverlay, overlayViewport, watchOverlayViewport, OVERLAY_GAP } from '../overlays/overlay-viewport';
+import { resolveOverlayTheme, watchOverlayTheme } from '../overlays/overlay-theme';
+
+export interface ContextMenuItem {
+  id: string;
+  label: string;
+  icon?: string;
+  group?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  visible?: boolean;
+  onSelect: () => void;
+}
+
+interface OpenMenuState {
+  invocation: number;
+  x: number;
+  y: number;
+  items: readonly ContextMenuItem[];
+  theme?: 'theme-dark' | 'theme-light';
+}
+
+export type MenuEvent = Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & Partial<Pick<MouseEvent, 'detail' | 'target' | 'currentTarget'>>;
+
+interface ContextMenuController {
+  openMenu: (
+    event: MenuEvent | ReactMouseEvent,
+    items: readonly ContextMenuItem[],
+    theme?: 'theme-dark' | 'theme-light',
+  ) => void;
+  closeMenu: () => void;
+}
+
+export function getContextMenuPosition(x: number, y: number, width: number, height: number, viewportWidth: number, viewportHeight: number, viewportLeft = 0, viewportTop = 0) {
+  const gap = OVERLAY_GAP;
+  return {
+    left: Math.max(viewportLeft + gap, Math.min(x, viewportLeft + viewportWidth - width - gap)),
+    top: Math.max(viewportTop + gap, Math.min(y, viewportTop + viewportHeight - height - gap)),
+  };
+}
+
+/** Keyboard-activated buttons often report (0,0); anchor to the invoking element instead. */
+export function getContextMenuAnchor(event: Pick<MenuEvent, 'clientX' | 'clientY' | 'detail'>, rect?: Pick<DOMRect, 'left' | 'bottom'>) {
+  if (rect && event.clientX === 0 && event.clientY === 0 && !event.detail) return {x:rect.left,y:rect.bottom};
+  return {x:event.clientX,y:event.clientY};
+}
+
+function usableAnchor(element: HTMLElement | null): element is HTMLElement {
+  return !!element?.isConnected && !element.closest('[hidden], [inert], [aria-hidden="true"]');
+}
+
+const ContextMenuContext = createContext<ContextMenuController | null>(null);
+const inactiveController: ContextMenuController = {openMenu:()=>{},closeMenu:()=>{}};
+let activeMenuCloser: (() => void) | undefined;
+
+/**
+ * Floating Context Menu portal matching Tidy 5e Quadrone's `.floating-context-menu`.
+ */
+export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
+  const { useContextMenu: enabled } = useTidySettings();
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const owner = useRef<HTMLElement | null>(null);
+  const invocation = useRef(0);
+  const liveInvocation = useRef<number | null>(null);
+  const restoreFocus = useCallback(() => { if (usableAnchor(previousFocus.current)) previousFocus.current.focus(); }, []);
+  const [menu, setMenu] = useState<OpenMenuState | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const closeMenu: () => void = useCallback(() => {
+    if (activeMenuCloser === closeMenu) activeMenuCloser = undefined;
+    liveInvocation.current = null;
+    setMenu(null);
+  }, []);
+
+  const openMenu = useCallback<ContextMenuController['openMenu']>(
+    (event, items, theme) => {
+      if (!enabled) return;
+      const visibleItems = items.filter((item) => item.visible !== false);
+      if (visibleItems.length === 0) return;
+      if (activeMenuCloser && activeMenuCloser !== closeMenu) activeMenuCloser();
+      activeMenuCloser = closeMenu;
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button, a[href], input, [tabindex]') : null;
+      const invoking = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+      const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const anchor = target ?? invoking ?? focused;
+      owner.current = invoking ?? anchor;
+      previousFocus.current = target ?? (invoking && invoking.contains(focused) ? focused : invoking?.matches('button, a[href], input, [tabindex]') ? invoking : null) ?? (invoking ? null : focused);
+      const point = getContextMenuAnchor(event, anchor?.getBoundingClientRect());
+      event.preventDefault();
+      event.stopPropagation();
+      setPos({ left: point.x, top: point.y });
+      const id = ++invocation.current;
+      liveInvocation.current = id;
+      setMenu({ ...point, invocation:id, items: visibleItems, theme });
+    },
+    [enabled, closeMenu],
+  );
+
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return;
+    const node = menuRef.current;
+    const view = node.ownerDocument.defaultView;
+    if (!view) return;
+    const releaseTheme = watchOverlayTheme(owner.current, node, menu.theme);
+    const reposition = () => {
+      const bounds = overlayViewport(view);
+      constrainOverlay(node, bounds);
+      // Preserve the native minimum except when the visible area is narrower.
+      node.style.minWidth = `min(11.25rem, ${node.style.maxWidth})`;
+      const rect = node.getBoundingClientRect();
+      const next = getContextMenuPosition(menu.x, menu.y, rect.width, rect.height, bounds.width, bounds.height, bounds.left, bounds.top);
+      setPos((prev) => prev.left === next.left && prev.top === next.top ? prev : next);
+    };
+    reposition();
+    const releaseViewport = watchOverlayViewport(view, reposition);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reposition);
+    observer?.observe(node);
+    return () => {
+      observer?.disconnect();
+      releaseViewport();
+      releaseTheme();
+    };
+  }, [menu]);
+
+  useEffect(() => {
+    if (!enabled) closeMenu();
+    return () => { if (activeMenuCloser === closeMenu) activeMenuCloser = undefined; liveInvocation.current=null; };
+  }, [enabled, closeMenu]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onPointerDown = (e: PointerEvent): void => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        closeMenu();
+      }
+    };
+    const releaseEscape = registerEscapeLayer(window, 'menu', () => {
+      if (activeMenuCloser !== closeMenu || liveInvocation.current !== menu.invocation || !menuRef.current?.isConnected) return;
+      if (owner.current && !usableAnchor(owner.current)) return;
+      return () => { closeMenu(); restoreFocus(); };
+    });
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (activeMenuCloser !== closeMenu || liveInvocation.current !== menu.invocation || e.defaultPrevented || e.isComposing) return;
+      if (e.key === 'Tab') {
+        closeMenu();
+        restoreFocus();
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+        const buttons = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)') ?? []);
+        if (!buttons.length) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const index = buttons.findIndex((button) => button === document.activeElement);
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+          : index === -1 ? (e.key === 'ArrowDown' ? 0 : buttons.length - 1)
+          : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    const first = menuRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)');
+    (first ?? menuRef.current)?.focus();
+    window.addEventListener('keydown', onKeyDown, true);
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      closeMenu();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    const observer = typeof MutationObserver === 'undefined' || !owner.current ? undefined : new MutationObserver(() => {
+      if (owner.current && !usableAnchor(owner.current)) closeMenu();
+    });
+    observer?.observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['hidden','inert','aria-hidden']});
+    return () => {
+      observer?.disconnect();
+      releaseEscape();
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [menu, closeMenu, restoreFocus]);
+
+  // Group items preserving order
+  const groups: { name: string | undefined; items: ContextMenuItem[] }[] = [];
+  if (menu) {
+    for (const item of menu.items) {
+      const last = groups[groups.length - 1];
+      if (last && last.name === item.group) {
+        last.items.push(item);
+      } else {
+        groups.push({ name: item.group, items: [item] });
+      }
+    }
+  }
+
+  return (
+    <ContextMenuContext.Provider value={{ openMenu, closeMenu }}>
+      {children}
+      {menu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className={`tidy5e-sheet floating-context-menu themed ${resolveOverlayTheme(owner.current, menu.theme)}`}
+            role="menu"
+            tabIndex={-1}
+            style={{
+              position: 'fixed',
+              left: `${pos.left}px`,
+              top: `${pos.top}px`,
+              zIndex: 9999,
+            }}
+          >
+            <menu className="unlist context-items" role="presentation">
+              {groups.map((group, gIdx) => (
+                <li key={`${group.name ?? 'default'}-${gIdx}`} className="context-group" role="none">
+                  <ol className="unlist" role="presentation">
+                    {group.items.map((item) => (
+                      <li key={item.id} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={item.disabled}
+                          className={`context-item${item.danger ? ' danger' : ''}`}
+                          tabIndex={-1}
+                          onClick={() => {
+                            if (activeMenuCloser !== closeMenu || liveInvocation.current !== menu.invocation || item.disabled) return;
+                            if (owner.current && !usableAnchor(owner.current)) { closeMenu(); return; }
+                            closeMenu();
+                            restoreFocus();
+                            item.onSelect();
+                          }}
+                        >
+                          {item.icon && (
+                            <i
+                              className={item.icon}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="font-label-medium flex1">{item.label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </menu>
+          </div>,
+          document.body,
+        )}
+    </ContextMenuContext.Provider>
+  );
+}
+
+export function useTidyContextMenu(): ContextMenuController {
+  const ctx = useContext(ContextMenuContext);
+  if (!ctx) {
+    return inactiveController;
+  }
+  return ctx;
+}
+
+/** Reuse the owning provider when the sheet already has one. */
+export function TidyContextMenuBoundary({ children }: { children: ReactNode }) {
+  const existing = useContext(ContextMenuContext);
+  return existing ? <>{children}</> : <TidyContextMenuProvider>{children}</TidyContextMenuProvider>;
+}
