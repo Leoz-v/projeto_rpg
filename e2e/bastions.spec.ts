@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import type { VttApi } from '../src/shared/ipc';
+import type { Intent, IntentData } from '../src/shared/protocol';
+import { expect, type Person, test } from './support/app';
+import { stateOf } from './support/map';
+
+async function send(person: Person, intent: Intent): Promise<void> {
+  const result = await person.page.evaluate(async (request) => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+  expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+}
+
+test('an owner queues a Bastion order and the GM resolves it from the character sheet', async ({ table: { gm, player } }) => {
+  await send(player, { kind: 'character.create', data: { name: 'Thorin' } });
+  const character = Object.values((await stateOf(player)).characters).find(entry => entry.name === 'Thorin');
+  if (!character) throw new Error('Personagem não encontrado');
+  const { character: build } = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json', 'utf8')) as {
+    character: Pick<IntentData<'character.update'>, 'baseScores' | 'steps'>;
+  };
+  await send(player, { kind: 'character.update', data: { characterId: character.id, baseScores: build.baseScores, steps: build.steps } });
+  await send(gm, { kind: 'bastion.create', data: { characterId: character.id, name: 'Forte da Mina' } });
+  const bastion = Object.values((await stateOf(gm)).bastions ?? {}).find(entry => entry.characterId === character.id);
+  if (!bastion) throw new Error('Bastião não encontrado');
+  await send(gm, { kind: 'bastion.build', data: { bastionId: bastion.id, expectedRevision: bastion.revision,
+    name: 'Oficina', kind: 'special', size: 'roomy', hirelings: 1, defenders: 0, disabled: false, notes: '', costGp: 0, days: 0 } });
+  await send(gm, { kind: 'group.create', data: { name: 'Expedição', description: '', memberIds: [character.id] } });
+  const readBastion = async () => (await stateOf(gm)).bastions?.[bastion.id];
+
+  await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin', exact: true }).click();
+  const ownerSheet = player.page.getByRole('dialog', { name: 'Thorin', exact: true });
+  await ownerSheet.getByRole('tab', { name: 'Bastião', exact: true }).click();
+  const order = ownerSheet.getByRole('combobox', { name: 'Ordem de Oficina', exact: true });
+  await order.selectOption('Craft');
+  await expect.poll(readBastion).toMatchObject({ revision: 3, facilities: [{ name: 'Oficina', order: 'Craft' }] });
+  await expect(ownerSheet.getByRole('button', { name: 'Preparar próximo turno' })).toHaveCount(0);
+  await order.selectOption('');
+  await expect.poll(readBastion).toMatchObject({ revision: 4, turn: 0, history: [], facilities: [{ order: null }] });
+  await order.selectOption('Craft');
+  await expect.poll(readBastion).toMatchObject({ revision: 5, facilities: [{ order: 'Craft' }] });
+
+  await gm.page.getByRole('region', { name: 'Grupos' }).getByRole('button', { name: 'Expedição (1)', exact: true }).click();
+  const groupSheet = gm.page.getByRole('dialog', { name: 'Expedição', exact: true });
+  await groupSheet.getByRole('tab', { name: 'Bastiões', exact: true }).click();
+  await expect(groupSheet.locator('[data-tidy-section-key="bastion-orders"]').getByText('Fabricar', { exact: true })).toBeVisible();
+  await groupSheet.press('Escape');
+  await expect(groupSheet).toHaveCount(0);
+
+  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin', exact: true }).click();
+  const gmSheet = gm.page.getByRole('dialog', { name: 'Thorin', exact: true });
+  await gmSheet.getByRole('tab', { name: 'Bastião', exact: true }).click();
+  await gmSheet.getByRole('button', { name: 'Preparar próximo turno' }).click();
+  await gmSheet.getByLabel('Oficina — Fabricar').fill('As ferramentas foram preparadas.');
+  // A caixa nativa do Electron não abre no ambiente sem desktop. Só aceite a
+  // confirmação específica deste fluxo; toda a operação usa o Host real.
+  await gm.page.evaluate(() => {
+    window.confirm = (message) => message === 'Resolver ordens e avançar sete dias?';
+  });
+  await gmSheet.getByRole('button', { name: 'Resolver turno', exact: true }).click();
+  await expect.poll(readBastion).toMatchObject({ revision: 6, turn: 1, days: 7,
+    facilities: [{ name: 'Oficina', order: null }],
+    history: [{ results: [{ facilityName: 'Oficina', order: 'Craft', outcome: 'As ferramentas foram preparadas.' }] }] });
+  await expect(order).toHaveValue('');
+});
