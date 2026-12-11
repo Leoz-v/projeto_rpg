@@ -23,6 +23,16 @@ describe('group inventory metadata', () => {
     expect(result.items[0]).toMatchObject({ id: 'weapon_plus', kind: 'weapon', rarity: 'uncommon' });
     expect(result.items[0]?.name).toContain('Longsword');
   });
+  it('normalizes published lot prices to the item quantity unit', () => {
+    const catalog = { ...compendium, items: compendium.items.map(item => item.id === 'rope'
+      ? {...item, perPurchase: 5, cost: {amount: 10, coin:'gp' as const}} : item) };
+    expect(groupInventoryView(group([entry('rope')]), catalog).items[0]?.price).toEqual({value:2,denomination:'gp'});
+  });
+  it('does not substitute the mundane base price for an unpriced magic item', () => {
+    const catalog = { ...compendium, items: compendium.items.map(item => item.id === 'weapon_plus' && item.kind === 'magic_item'
+      ? {...item, cost:undefined, variants:item.variants.map(variant => ({...variant,cost:undefined}))} : item) };
+    expect(groupInventoryView(group([entry('weapon_plus', {variantId:'plus_1',baseItemId:'longsword'})]), catalog).items[0]?.price).toBeUndefined();
+  });
   it('keeps unresolved inventory rows without fabricating price or weight', () => {
     const result = groupInventoryView(group([entry('not_in_compendium')]), compendium);
     expect(result.items).toEqual([{ id: 'not_in_compendium', name: 'not in compendium', quantity: 1 }]);

@@ -11,7 +11,7 @@ import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type Sessi
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { characterSheet, creationOptions } from './character-sheet';
-import { groupInventoryView } from './group-inventory';
+import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { campaignCompendium } from './campaign-compendium';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
@@ -300,11 +300,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       return [variant?.name ?? item?.name ?? entry.itemId, base, spell].filter(Boolean).join(' · ');
     });
   });
-  handle(IpcChannel.groupInventory, (payload) => {
+  handle(IpcChannel.groupSheetSnapshot, (payload) => {
     const id = parse(UuidSchema, payload);
-    const group = table.view()?.state.groups?.[id];
-    if (!group) throw new TableError('Grupo não encontrado');
-    return groupInventoryView(group, getCompendium());
+    const view = table.view();
+    const group = view?.state.groups?.[id];
+    if (!view || !group) throw new TableError('Grupo não encontrado');
+    return groupSheetSnapshot(view, group, getCompendium(view.state));
   });
   handle(IpcChannel.characterSheet, (payload) => {
     const record = table.view()?.state.characters[parse(UuidSchema, payload)];

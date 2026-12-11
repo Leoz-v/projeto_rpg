@@ -50,9 +50,9 @@ export function projectGroupMember(character: SessionCharacter, authorized: bool
   const identity = {
     id: character.id, name: character.name, actorType: 'character' as const, isCharacter: true,
     image: character.portrait === null ? null : `vtt-asset://${character.portrait}`,
-    canObserve: authorized && !!sheet, hpKnown: !!sheet,
+    canObserve: authorized, contributesStatistics: !!sheet, hpKnown: !!sheet,
   };
-  if (!sheet) return { ...identity, subtitle: 'Estatísticas indisponíveis', hp: { value: 0, max: 0 } };
+  if (!sheet) return { ...identity, subtitle: authorized ? 'Estatísticas indisponíveis' : 'Visualização limitada', hp: { value: 0, max: 0 } };
   const dice = availableHitDice(sheet.hitDice, character.hitDiceSpent);
   return {
     ...identity,
@@ -62,7 +62,8 @@ export function projectGroupMember(character: SessionCharacter, authorized: bool
     inspiration: character.heroicInspiration,
     ...projectGroupStatistics(sheet, snapshot?.names ?? {}),
     inventorySummary: {
-      wealth: { value: purseInCp(character.inventory.currency) / COIN_VALUE_CP.gp, denomination: 'PO' },
+      wealth: { value: (purseInCp(character.inventory.currency) + (character.inventory.containers ?? []).reduce((sum, container) => sum + purseInCp(container.currency), 0)) / COIN_VALUE_CP.gp, denomination: 'PO' },
+      dead: character.deathSaves.dead,
       ...(sheet.inventoryLoad.unknownItems === 0 && sheet.inventoryLoad.capacity !== undefined ? { load: { value: sheet.inventoryLoad.weight, max: sheet.inventoryLoad.capacity, units: 'lb' } } : {}),
     },
   };

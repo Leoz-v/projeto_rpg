@@ -13,7 +13,8 @@ export function groupInventoryView(group: PartyGroup, compendium: Compendium): G
     const definition = row.magic?.item ?? row.item;
     const magic = definition.kind === 'magic_item' ? definition : undefined;
     const variant = magic?.variants.find(v => v.id === entry.variantId);
-    const cost = variant?.cost ?? definition.cost ?? row.item.cost;
+    // A base weapon's mundane price is not the price of an unpriced magic variant.
+    const cost = variant?.cost ?? definition.cost;
     const weight = inventoryUnitWeight(row);
     const charges = chargedItem(definition);
     const rarity = variant?.rarity ?? magic?.rarity;
@@ -23,7 +24,7 @@ export function groupInventoryView(group: PartyGroup, compendium: Compendium): G
       entry.spellId === undefined ? undefined : spells.get(entry.spellId) ?? entry.spellId].filter(Boolean).join(' · ');
     return { id: entry.instanceId, name, quantity: entry.quantity, kind,
       ...(weight === undefined ? {} : { weight }),
-      ...(cost === undefined ? {} : { price: { value: cost.amount, denomination: cost.coin } }),
+      ...(cost === undefined ? {} : { price: { value: cost.amount / (definition.perPurchase ?? 1), denomination: cost.coin } }),
       ...(rarity === undefined ? {} : { rarity }),
       ...(charges === undefined ? {} : { uses: { value: availableCharges(charges.max, entry), max: charges.max } }),
     };

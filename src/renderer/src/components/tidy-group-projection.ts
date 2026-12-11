@@ -1,11 +1,11 @@
-import type { TidyGroupSheetData, TidyGroupSheetProps } from 'tidy5e-sheet';
+import type { TidyGroupBastion, GroupPresentationUpdate } from 'tidy5e-sheet';
+import { canOpenFullCharacter } from './tidy-actor-access';
 import { bastionSpecialSlots } from 'rules-engine/bastions';
 import { COIN_VALUE_CP, purseInCp } from 'rules-engine/coins';
-import type { CharacterSheetView, TableView } from '../../../shared/ipc';
+import type { CharacterSheetView, GroupSheetSnapshot, TableView } from '../../../shared/ipc';
 import type { BastionOrder, Intent, PartyGroup } from '../../../shared/protocol';
 
-type Bastion = NonNullable<TidyGroupSheetData['bastions']>[number];
-type Update = Parameters<NonNullable<NonNullable<TidyGroupSheetProps['presentationActions']>['onUpdateField']>>[0];
+
 const ORDER: Record<BastionOrder, string> = { Craft:'Fabricar', Empower:'Fortalecer', Harvest:'Colher', Maintain:'Manter', Recruit:'Recrutar', Research:'Pesquisar', Trade:'Comerciar' };
 const SIZE = { cramped:'Apertada', roomy:'Espaçosa', vast:'Vasta' } as const;
 
@@ -17,16 +17,16 @@ export function groupWealth(currency: PartyGroup['inventory']['currency']) {
 export function groupAverageLevel(ids: readonly string[], sheets: ReadonlyMap<string, CharacterSheetView> | undefined): number | undefined {
   if (!ids.length || !sheets) return undefined;
   const levels = ids.map(id => sheets.get(id)?.sheet?.level);
-  if (levels.some(level => level === undefined)) return undefined;
+  if (levels.some(level => level === undefined || !Number.isSafeInteger(level) || level < 1)) return undefined;
   return Math.round(levels.reduce<number>((total, level) => total + (level ?? 0), 0) / levels.length * 10) / 10;
 }
 
 /** Bastions are public in the VTT protocol, but the group view limits details
  * to the same owner/GM access used by group statistics. Counts are not caps. */
-export function projectGroupBastions(group: PartyGroup, view: TableView, sheets?: ReadonlyMap<string, CharacterSheetView>): Bastion[] {
+export function projectGroupBastions(group: PartyGroup, view: TableView, sheets?: ReadonlyMap<string, CharacterSheetView>): TidyGroupBastion[] {
   return Object.values(view.state.bastions ?? {}).flatMap(b => {
     const owner = view.state.characters[b.characterId];
-    if (!group.memberIds.includes(b.characterId) || !owner || (view.info.role !== 'gm' && owner.ownerId !== view.info.playerId)) return [];
+    if (!group.memberIds.includes(b.characterId) || !owner || !canOpenFullCharacter(view, owner)) return [];
     const level = sheets?.get(owner.id)?.sheet?.level;
     return [{
       id:b.id, name:b.name, ownerId:b.characterId, ownerName:owner.name, revision:b.revision,
@@ -44,10 +44,24 @@ export function projectGroupBastions(group: PartyGroup, view: TableView, sheets?
   });
 }
 
-export function groupUpdateIntent(group: PartyGroup, request: Update, gm: boolean): Intent | undefined {
+export function groupUpdateIntent(group: PartyGroup, request: GroupPresentationUpdate, gm: boolean): Intent | undefined {
   if (!gm || request.groupId !== group.id || request.expectedRevision !== group.revision || typeof request.value !== 'string') return undefined;
   const name = request.field === 'name' ? request.value.trim() : group.name;
   const description = request.field === 'description' ? request.value : group.description;
   if ((request.field !== 'name' && request.field !== 'description') || !name || name.length > 100 || description.length > 4000) return undefined;
   return { kind:'group.update', data:{ groupId:group.id, expectedRevision:group.revision, name, description, memberIds:group.memberIds } };
+}
+
+/** Never project a snapshot from another campaign, viewer, group or revision. */
+export function currentGroupSnapshot(group: PartyGroup, view: TableView, snapshot: GroupSheetSnapshot | null): GroupSheetSnapshot | undefined {
+  if (!snapshot || snapshot.groupId !== group.id || snapshot.inventory.revision !== group.revision ||
+      snapshot.campaignId !== view.state.campaign.id || snapshot.playerId !== view.info.playerId ||
+      snapshot.role !== view.info.role || snapshot.viewRevision !== view.rev) return undefined;
+  return snapshot;
+}
+
+/** Rest records identify participants, not a group; do not claim a subset. */
+export function isGroupRest(memberIds: readonly string[], participants: readonly string[]): boolean {
+  return participants.length > 0 && memberIds.length === participants.length &&
+    new Set(participants).size === participants.length && participants.every(id => memberIds.includes(id));
 }

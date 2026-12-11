@@ -12,13 +12,14 @@ describe('group member privacy projection', () => {
     const projected = projectGroupMember(character as SessionCharacter, false);
     expect(projected).toEqual({
       id: character.id, name: character.name, image: null, actorType: 'character', isCharacter: true,
-      canObserve: false, hpKnown: false, subtitle: 'Estatísticas indisponíveis',
+      canObserve: false, contributesStatistics: false, hpKnown: false, subtitle: 'Visualização limitada',
       hp: { value: 0, max: 0 },
     });
   });
   it('keeps statistics unavailable until the authorized sheet is loaded', () => {
     const projected = projectGroupMember(character as SessionCharacter, true);
-    expect(projected.canObserve).toBe(false);
+    expect(projected.canObserve).toBe(true);
+    expect(projected.contributesStatistics).toBe(false);
     expect(projected.hpKnown).toBe(false);
     expect(projected).not.toHaveProperty('abilities');
     expect(projected).not.toHaveProperty('skills');

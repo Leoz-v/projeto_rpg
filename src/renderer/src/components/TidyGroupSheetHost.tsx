@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CharacterSheetView, GroupInventoryView } from '../../../shared/ipc';
-import { projectGroupBastions, groupUpdateIntent, groupAverageLevel, groupWealth } from './tidy-group-projection';
+import type { GroupSheetSnapshot } from '../../../shared/ipc';
+import { projectGroupBastions, groupUpdateIntent, groupAverageLevel, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { projectGroupMember } from './tidy-group-member';
-import { TidyGroupSheet, type TidyGroupSheetData, type TidyGroupSheetProps } from 'tidy5e-sheet';
+import { TidyGroupSheet, TidySettingsScope, type TidyGroupSheetData, type TidyGroupSheetProps } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
@@ -147,47 +147,37 @@ function GroupStock({ group, view, busy, run }: {
   </div>;
 }
 
-export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
-  group: PartyGroup; view: TableView; onOpenMember: (id: string) => void; onClose: () => void;
-}) {
+type GroupHostProps = { group: PartyGroup; view: TableView; onOpenMember: (id: string) => void; onClose: () => void };
+
+export function TidyGroupSheetHost(props: GroupHostProps) {
+  const { group, view } = props;
+  const scope = { campaignId: view.state.campaign.id, playerId: view.info.playerId };
+  const key = JSON.stringify([scope.campaignId, scope.playerId, view.info.role, group.id]);
+  return <TidySettingsScope scope={scope}><GroupHostInstance key={key} {...props} /></TidySettingsScope>;
+}
+
+function GroupHostInstance({ group, view, onOpenMember, onClose }: GroupHostProps) {
   const gm = view.info.role === 'gm';
-  const ids = group.memberIds.filter((id) => {
-    const character = view.state.characters[id];
-    return character !== undefined && canOpenFullCharacter(view, character);
-  });
-  const key = JSON.stringify(ids);
-  const [loaded, setLoaded] = useState<{ key: string; rev: number; sheets: ReadonlyMap<string, CharacterSheetView> } | null>(null);
+  const [loaded, setLoaded] = useState<GroupSheetSnapshot | null>(null);
   const { busy, error, run } = useGroupAction();
+  const campaignId = view.state.campaign.id;
+  const playerId = view.info.playerId;
+  const role = view.info.role;
   useEffect(() => {
     let alive = true;
-    const allowed = JSON.parse(key) as string[];
-    void Promise.allSettled(allowed.map(async (id) => {
-      const result = await window.vtt.characterSheet(id);
-      return result.ok && result.value.sheet ? [id, result.value] as const : null;
-    })).then((results) => {
-      if (!alive) return;
-      setLoaded({ key, rev: view.rev, sheets: new Map(results.flatMap((r) => r.status === 'fulfilled' && r.value ? [r.value] : [])) });
-    });
+    void window.vtt.groupSheetSnapshot(group.id).then(result => {
+      if (alive) setLoaded(result.ok ? result.value : null);
+    }).catch(() => { if (alive) setLoaded(null); });
     return () => { alive = false; };
-  }, [key, view.rev]);
-  const sheets = loaded?.key === key && loaded.rev === view.rev ? loaded.sheets : undefined;
-  const members = group.memberIds.flatMap((id) => {
+  }, [campaignId, playerId, role, group.id, group.revision, view.rev]);
+  const snapshot = currentGroupSnapshot(group, view, loaded);
+  const sheets = snapshot ? new Map(snapshot.members.map(entry => [entry.id, entry.snapshot])) : undefined;
+  const members = group.memberIds.flatMap(id => {
     const c = view.state.characters[id];
-    if (!c) return [];
-    return [projectGroupMember(c, canOpenFullCharacter(view, c), sheets?.get(id))];
+    return c ? [projectGroupMember(c, canOpenFullCharacter(view, c), sheets?.get(id))] : [];
   });
   const itemLabel = useInventoryLabels(group.inventory.items);
-  const [stock, setStock] = useState<{ groupId: string; viewRev: number; data: GroupInventoryView } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void window.vtt.groupInventory(group.id).then(result => {
-      if (alive && result.ok) setStock({ groupId: group.id, viewRev: view.rev, data: result.value });
-    }).catch(() => { /* The existing stock labels remain available. */ });
-    return () => { alive = false; };
-  }, [group.id, group.revision, view.rev]);
-  const inventory = stock?.groupId === group.id && stock.viewRev === view.rev && stock.data.revision === group.revision
-    ? stock.data.items
-    : group.inventory.items.map(entry => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity }));
+  const inventory = snapshot?.inventory.items ?? group.inventory.items.map(entry => ({ id: entry.instanceId, name: itemLabel(entry), quantity: entry.quantity }));
   const averageLevel = groupAverageLevel(group.memberIds, sheets);
   const data: TidyGroupSheetData = {
     id: group.id, name: group.name, revision: group.revision, description: group.description, members,
@@ -196,8 +186,10 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
     bastions: projectGroupBastions(group, view, sheets),
   };
   const rest = view.state.rest;
-  const groupRest = rest && rest.characterIds.length > 0 && rest.characterIds.every((id) => group.memberIds.includes(id));
-  const start = (kind: 'short' | 'long') => run({ kind: 'group.rest', data: { groupId: group.id, expectedRevision: group.revision, kind } });
+  const groupRest = rest && isGroupRest(group.memberIds, rest.characterIds);
+  const start = (kind: 'short' | 'long') => gm && !busy && !view.state.combat && !rest && group.memberIds.length > 0
+    ? run({ kind: 'group.rest', data: { groupId: group.id, expectedRevision: group.revision, kind } })
+    : Promise.resolve('Descanso indisponível.');
   const presentationActions: TidyGroupSheetProps['presentationActions'] = gm ? {
     editableFields: ['name', 'description'],
     onUpdateField: async request => {

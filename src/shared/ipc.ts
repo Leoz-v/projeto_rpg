@@ -29,7 +29,7 @@ export const IpcChannel = {
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
   inventoryLabels: 'compendium:inventory-labels',
-  groupInventory: 'table:group-inventory',
+  groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
   tokenVisionProfiles: 'table:token-vision-profiles',
   monsterActions: 'compendium:monster-actions',
@@ -96,6 +96,16 @@ export interface GroupInventoryRow {
   uses?: { value: number; max: number };
 }
 export interface GroupInventoryView { revision: number; items: GroupInventoryRow[] }
+/** One local-table snapshot, with derived sheets only for authorized members. */
+export interface GroupSheetSnapshot {
+  campaignId: string;
+  playerId: string;
+  role: Role;
+  groupId: string;
+  viewRevision: number;
+  inventory: GroupInventoryView;
+  members: { id: string; snapshot: CharacterSheetView }[];
+}
 
 export interface InventoryLabelRef { itemId: string; variantId?: string; baseItemId?: string; spellId?: string }
 
@@ -362,7 +372,7 @@ export interface VttApi {
   /** Itens do compêndio cujo nome contém o texto (até 30). */
   searchItems(query: string): Promise<IpcResult<ItemSummary[]>>;
   inventoryLabels(entries: readonly InventoryLabelRef[]): Promise<IpcResult<string[]>>;
-  groupInventory(groupId: string): Promise<IpcResult<GroupInventoryView>>;
+  groupSheetSnapshot(groupId: string): Promise<IpcResult<GroupSheetSnapshot>>;
   /** Ações de ataque e de salvaguarda do bloco de estatísticas de um monstro. */
   monsterActions(monsterId: string): Promise<IpcResult<MonsterAction[]>>;
   /** Bloco de estatísticas inteiro de um monstro; `null` se não existe. */
