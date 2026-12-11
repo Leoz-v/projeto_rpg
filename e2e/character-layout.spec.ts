@@ -39,4 +39,19 @@ test('the character action controls scroll with the list and inventory quantitie
   await quantity.getByRole('button', { name: 'Aumentar quantidade' }).click();
   await expect(quantity).toContainText('× 13');
   await expect.poll(async () => (await stateOf(player)).characters[character.id]?.inventory.items[0]?.quantity).toBe(13);
+
+  await sheet.getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await player.page.setViewportSize({ width: 790, height: 620 });
+  await player.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin', exact: true }).click();
+  const actionBar = actions.getByRole('group', { name: 'Filtrar ações', exact: true });
+  await expect(sheet.getByRole('button', { name: 'Recolher barra lateral' })).toHaveAttribute('aria-expanded', 'true');
+  const features = actionBar.getByRole('button', { name: 'Características', exact: true });
+  await expect.poll(() => features.evaluate(button => getComputedStyle(button, '::before').content)).toBe('"Caract."');
+  const search = actions.getByRole('textbox', { name: 'Filtrar ataques e ações…' });
+  await expect.poll(async () => (await search.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(140);
+  await search.fill('Unarmed');
+  const attacks = actionBar.getByRole('button', { name: 'Ataques', exact: true });
+  await attacks.press('Enter');
+  await expect(attacks).toHaveAttribute('aria-pressed', 'true');
+  await expect(attackName).toBeVisible();
 });
