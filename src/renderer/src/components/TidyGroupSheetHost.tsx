@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { currentHitPoints, type DerivedSheet } from 'rules-engine';
+import type { CharacterSheetView } from '../../../shared/ipc';
+import { canOpenFullCharacter } from './tidy-actor-access';
+import { projectGroupMember } from './tidy-group-member';
 import { TidyGroupSheet, type TidyGroupSheetData } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
@@ -148,16 +150,19 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
   group: PartyGroup; view: TableView; onOpenMember: (id: string) => void; onClose: () => void;
 }) {
   const gm = view.info.role === 'gm';
-  const ids = group.memberIds.filter((id) => gm || view.state.characters[id]?.ownerId === view.info.playerId);
+  const ids = group.memberIds.filter((id) => {
+    const character = view.state.characters[id];
+    return character !== undefined && canOpenFullCharacter(view, character);
+  });
   const key = JSON.stringify(ids);
-  const [loaded, setLoaded] = useState<{ key: string; rev: number; sheets: ReadonlyMap<string, DerivedSheet> } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; rev: number; sheets: ReadonlyMap<string, CharacterSheetView> } | null>(null);
   const { busy, error, run } = useGroupAction();
   useEffect(() => {
     let alive = true;
     const allowed = JSON.parse(key) as string[];
     void Promise.allSettled(allowed.map(async (id) => {
       const result = await window.vtt.characterSheet(id);
-      return result.ok && result.value.sheet ? [id, result.value.sheet] as const : null;
+      return result.ok && result.value.sheet ? [id, result.value] as const : null;
     })).then((results) => {
       if (!alive) return;
       setLoaded({ key, rev: view.rev, sheets: new Map(results.flatMap((r) => r.status === 'fulfilled' && r.value ? [r.value] : [])) });
@@ -168,13 +173,7 @@ export function TidyGroupSheetHost({ group, view, onOpenMember, onClose }: {
   const members = group.memberIds.flatMap((id) => {
     const c = view.state.characters[id];
     if (!c) return [];
-    const sheet = sheets?.get(id);
-    return [{
-      id, name: c.name, subtitle: sheet ? `Nível ${sheet.level}` : 'Estatísticas indisponíveis',
-      hp: { value: sheet ? currentHitPoints(sheet.hpMax.total, c.hp) : 0, max: sheet?.hpMax.total ?? 0, ...(sheet ? { temp: c.hp.temp } : {}) },
-      hpKnown: !!sheet,
-      ...(sheet ? { ac: sheet.ac.total, passivePerception: sheet.skills.perception.passive.total, passiveInvestigation: sheet.skills.investigation.passive.total, passiveInsight: sheet.skills.insight.passive.total } : {}),
-    }];
+    return [projectGroupMember(c, canOpenFullCharacter(view, c), sheets?.get(id))];
   });
   const itemLabel = useInventoryLabels(group.inventory.items);
   const data: TidyGroupSheetData = {
