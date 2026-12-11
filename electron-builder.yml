@@ -17,6 +17,7 @@ extraResources:
       - ASSET_LICENSES.md
       - assets/fonts/LICENSES.md
       - assets/fonts/**/OFL.txt
+      - assets/fonts/**/LICENSE.txt
 asarUnpack:
   - '**/*.node'
 win:

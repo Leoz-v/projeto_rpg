@@ -1,11 +1,10 @@
-# Licenses
+# Quadrone fonts and icons
 
-## Font Awesome Pro Icons
+| Asset | Copyright and license |
+| --- | --- |
+| Girassol | The Girassol Project Authors. SIL Open Font License 1.1; see [OFL.txt](girassol/OFL.txt). |
+| Roboto Condensed (regular and italic, v3.008) | Copyright 2011 Google Inc. All Rights Reserved. The bundled binaries specify Apache License 2.0; see [LICENSE.txt](roboto-condensed/LICENSE.txt). |
+| Signika Negative | Copyright 2018 The Signika Project Authors. SIL Open Font License 1.1; see [OFL.txt](signika-negative/OFL.txt). |
+| Font Awesome Free | Fonticons, Inc. The VTT uses the Free package, not the Pro fonts bundled with Foundry. See [LICENSE.txt](fontawesome-free/LICENSE.txt) for the terms covering fonts, icons and code. |
 
-The Tidy 5e Sheets module for Foundry VTT references Font Awesome Pro icons within its code. These icons are rendered by the Font Awesome Pro library bundled with Foundry VTT under Foundry's own licence agreement with Font Awesome.
-
-No Font Awesome Pro font files, SVGs, nor other assets are distributed as part of this module.
-
-The selection and use of Font Awesome Pro icons in this module is covered by a personal Font Awesome Pro licence held by the module author. This licence covers all Font Awesome icons available at the time of subscription, including the version bundled with the supported Foundry VTT releases listed below.
-
-This module is intended for use with Foundry VTT V12, V13 and V14 only. Use with other Foundry VTT versions is not supported and may fall outside the scope of the author's Font Awesome Pro licence.
+Artwork credits are listed in [ASSET_LICENSES.md](../../ASSET_LICENSES.md).
