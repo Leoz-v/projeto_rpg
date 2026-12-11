@@ -1,5 +1,5 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import type { TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemSheetData } from '../tidy';
 
 import { sharedActivityUses } from './activity-resources';
 type Activity = NonNullable<TidyItemSheetData['activities']>[number] & { uses?: ReturnType<typeof sharedActivityUses> };

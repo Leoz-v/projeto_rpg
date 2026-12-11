@@ -1,4 +1,4 @@
-import type { TidyGroupBastion, GroupBastionCancelRequest, GroupPresentationUpdate } from 'tidy5e-sheet';
+import type { TidyGroupBastion, GroupBastionCancelRequest, GroupPresentationUpdate } from '../tidy';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { bastionSpecialSlots } from 'rules-engine/bastions';
 import { COIN_VALUE_CP, purseInCp } from 'rules-engine/coins';

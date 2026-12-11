@@ -1,4 +1,4 @@
-import type { TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemSheetData } from '../tidy';
 import { z } from 'zod';
 import { HomebrewEquipmentPredicateSchema, HomebrewPassiveEffectsSchema, type HomebrewPassiveEffect } from '../../../shared/protocol';
 

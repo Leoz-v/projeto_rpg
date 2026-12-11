@@ -1,4 +1,4 @@
-import type { TidyContainerSheetProps } from 'tidy5e-sheet';
+import type { TidyContainerSheetProps } from '../tidy';
 
 export type EmbeddedThemeParent = NonNullable<TidyContainerSheetProps['themeParent']>;
 type ActorThemeOwner = { id: string; type: 'character' | 'npc' };

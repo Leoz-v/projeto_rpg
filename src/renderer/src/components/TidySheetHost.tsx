@@ -1,7 +1,7 @@
 import { featureActivityAvailable, spellRowAvailable, wildShapeAvailable } from './sheet-availability';
 import { useMemo } from 'react';
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import 'tidy5e-sheet/styles.css';
+import '../tidy/css/foundry-bridge.css';
 import {
   createWindowVttBridge,
   tidy5eProjetoRpgApi,
@@ -11,7 +11,7 @@ import {
   type TidyHostSlots,
   type TidyCharacterContext,
   type InventoryLine as TidyInventoryLine,
-} from 'tidy5e-sheet';
+} from '../tidy';
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
 import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';

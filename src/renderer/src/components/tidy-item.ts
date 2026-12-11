@@ -1,5 +1,5 @@
 import type { DerivedSheet, InventoryLine } from 'rules-engine';
-import type { TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemSheetData } from '../tidy';
 import type { InventoryItemDetail } from '../../../shared/ipc';
 import { toolDetails } from './tidy-tool';
 import { inventoryActivities } from './tidy-item-activities';

@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from 'tidy5e-sheet';
+import type { ContextMenuItem } from '../tidy';
 import type { VisualEffectAction, VisualEffectEntry } from './active-effects-model';
 
 export function canRunEffectAction(action: VisualEffectAction | undefined, canEdit: boolean, unlocked: boolean): boolean {

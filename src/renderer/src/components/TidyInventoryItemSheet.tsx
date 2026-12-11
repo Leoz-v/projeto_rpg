@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from 'tidy5e-sheet';
+import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
 import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';

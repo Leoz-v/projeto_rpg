@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from 'tidy5e-sheet';
+import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, HomebrewRestoreConditionSchema, HomebrewSummonCreatureSchema, type HomebrewRestoration, type Intent } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';

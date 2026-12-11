@@ -422,7 +422,7 @@
       &::after {
         content: "";
         background-color: var(--t5e-editor-notable-corner-color);
-        mask-image: url('../../modules/tidy5e-sheet/images/notable-right-corner.svg'), url('../../modules/tidy5e-sheet/images/notable-left-corner.svg');
+        mask-image: url('../../assets/images/notable-right-corner.svg'), url('../../assets/images/notable-left-corner.svg');
         mask-position: 0, 100%;
         mask-size: contain;
         mask-repeat: no-repeat;

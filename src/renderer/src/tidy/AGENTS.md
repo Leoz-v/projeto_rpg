@@ -13,4 +13,4 @@ This repository is a React port and fork of [kgar/foundry-vtt-tidy-5e-sheets](ht
 
 For upstream comparison, pin a commit, inspect the original Svelte component and applicable CSS, and translate only the host-dependent parts. A screenshot may identify a discrepancy, but the upstream source is the implementation specification.
 
-Run the host's `pnpm typecheck`, `pnpm test --project tidy`, and relevant Electron E2E tests from the repository root. This package is built from source by the host; do not generate or commit a separate distribution. Keep the IPC and rules boundary intact and preserve the asset license notices.
+Run the host's `pnpm typecheck`, `pnpm test src/renderer/src/tidy`, and relevant Electron E2E tests from the repository root. These sheets are part of the renderer; do not generate or commit a separate distribution. Keep the IPC and rules boundary intact and preserve the asset license notices.

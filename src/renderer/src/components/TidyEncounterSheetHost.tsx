@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TidyEncounterSheet } from 'tidy5e-sheet';
+import { TidyEncounterSheet } from '../tidy';
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
 import { CombatTracker } from './CombatTracker';
 import { buildEncounterData, encounterTokenIds } from './tidy-encounter';

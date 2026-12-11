@@ -1,5 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
-import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from 'tidy5e-sheet';
+import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from '../tidy';
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
 import { TidyEncounterSheetHost } from './TidyEncounterSheetHost';
 import { TidyGroupSheetHost } from './TidyGroupSheetHost';

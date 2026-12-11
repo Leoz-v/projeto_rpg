@@ -2,7 +2,7 @@ import { currentHitPoints } from 'rules-engine/hit-points';
 import { availableHitDice } from 'rules-engine/rest';
 import { ABILITIES, SKILLS } from 'rules-engine/schemas';
 import type { DerivedSheet } from 'rules-engine';
-import type { TidyGroupMember } from 'tidy5e-sheet';
+import type { TidyGroupMember } from '../tidy';
 import { purseInCp, COIN_VALUE_CP } from 'rules-engine/coins';
 import type { CharacterSheetView } from '../../../shared/ipc';
 import type { SessionCharacter } from '../../../shared/protocol';

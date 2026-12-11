@@ -23,18 +23,18 @@
   }
 
   .sheet-header {
-    --t5e-initiative-image: url('../../modules/tidy5e-sheet/images/badge_init_dark.webp');
-    --t5e-ability-image: url('../../modules/tidy5e-sheet/images/badge_ability_dark.webp');
-    --t5e-ability-proficient-image: url('../../modules/tidy5e-sheet/images/badge_ability_dark_prof.webp');
-    --t5e-score-image: url('../../modules/tidy5e-sheet/images/badge_score_dark.webp');
-    --t5e-score-image-hover: url('../../modules/tidy5e-sheet/images/badge_score_dark_hover.webp');
-    --t5e-score-proficient-image: url('../../modules/tidy5e-sheet/images/badge_score_dark_prof.webp');
-    --t5e-score-proficient-image-hover: url('../../modules/tidy5e-sheet/images/badge_score_dark_prof_hover.webp');
-    --t5e-shield-image: url('../../modules/tidy5e-sheet/images/badge_ac_npc_dark.svg');
-    --t5e-loyalty-image: url('../../modules/tidy5e-sheet/images/badge_loyalty_dark.webp');
-    --t5e-level-image: url('../../modules/tidy5e-sheet/images/badge_level_dark.webp');
-    --t5e-inspiration-image-single: url('../../modules/tidy5e-sheet/images/badge_inspiration_single_dark.webp');
-    --t5e-inspiration-image-stacked: url('../../modules/tidy5e-sheet/images/badge_inspiration_stacked_dark.webp');
+    --t5e-initiative-image: url('../../assets/images/badge_init_dark.webp');
+    --t5e-ability-image: url('../../assets/images/badge_ability_dark.webp');
+    --t5e-ability-proficient-image: url('../../assets/images/badge_ability_dark_prof.webp');
+    --t5e-score-image: url('../../assets/images/badge_score_dark.webp');
+    --t5e-score-image-hover: url('../../assets/images/badge_score_dark_hover.webp');
+    --t5e-score-proficient-image: url('../../assets/images/badge_score_dark_prof.webp');
+    --t5e-score-proficient-image-hover: url('../../assets/images/badge_score_dark_prof_hover.webp');
+    --t5e-shield-image: url('../../assets/images/badge_ac_npc_dark.svg');
+    --t5e-loyalty-image: url('../../assets/images/badge_loyalty_dark.webp');
+    --t5e-level-image: url('../../assets/images/badge_level_dark.webp');
+    --t5e-inspiration-image-single: url('../../assets/images/badge_inspiration_single_dark.webp');
+    --t5e-inspiration-image-stacked: url('../../assets/images/badge_inspiration_stacked_dark.webp');
     --header-padding: 1rem;
     --header-shadow: 0 0 var(--t5e-size-2x) rgba(0, 0, 0, 0.64);
     --portrait-border-color: var(--t5e-color-gold);
@@ -45,7 +45,7 @@
     /* These headers use var(--t5e-background-image).
     /* ------------------------------------------------------------ */
   &:where(:not(.theme-parchment)) {
-    --t5e-background-image: url('../../modules/tidy5e-sheet/images/banner-character.webp');
+    --t5e-background-image: url('../../assets/images/banner-character.webp');
 
     /* Background image */
     &::before {
@@ -1543,15 +1543,15 @@
     --color-text-selection-bg: var(--t5e-theme-color-default);
 
     .sheet-header {
-      --t5e-initiative-image: url('../../modules/tidy5e-sheet/images/badge_init_light.webp');
-      --t5e-ability-image: url('../../modules/tidy5e-sheet/images/badge_ability_light.webp');
-      --t5e-ability-proficient-image: url('../../modules/tidy5e-sheet/images/badge_ability_light_prof.webp');
-      --t5e-score-image: url('../../modules/tidy5e-sheet/images/badge_score_light.webp');
-      --t5e-score-image-hover: url('../../modules/tidy5e-sheet/images/badge_score_light_hover.webp');
-      --t5e-score-proficient-image: url('../../modules/tidy5e-sheet/images/badge_score_light_prof.webp');
-      --t5e-score-proficient-image-hover: url('../../modules/tidy5e-sheet/images/badge_score_light_prof_hover.webp');
-      --t5e-shield-image: url('../../modules/tidy5e-sheet/images/badge_ac_npc_light.svg');
-      --t5e-loyalty-image: url('../../modules/tidy5e-sheet/images/badge_loyalty_light.webp');
+      --t5e-initiative-image: url('../../assets/images/badge_init_light.webp');
+      --t5e-ability-image: url('../../assets/images/badge_ability_light.webp');
+      --t5e-ability-proficient-image: url('../../assets/images/badge_ability_light_prof.webp');
+      --t5e-score-image: url('../../assets/images/badge_score_light.webp');
+      --t5e-score-image-hover: url('../../assets/images/badge_score_light_hover.webp');
+      --t5e-score-proficient-image: url('../../assets/images/badge_score_light_prof.webp');
+      --t5e-score-proficient-image-hover: url('../../assets/images/badge_score_light_prof_hover.webp');
+      --t5e-shield-image: url('../../assets/images/badge_ac_npc_light.svg');
+      --t5e-loyalty-image: url('../../assets/images/badge_loyalty_light.webp');
       --header-shadow: none;
       --t5e-score-image-size: cover;
     }

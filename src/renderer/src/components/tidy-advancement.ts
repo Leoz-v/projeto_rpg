@@ -1,4 +1,4 @@
-import type { TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemSheetData } from '../tidy';
 import { AbilitySchema, SkillSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { HomebrewAdvancementSchema, type HomebrewAdvancementEffect } from '../../../shared/protocol';

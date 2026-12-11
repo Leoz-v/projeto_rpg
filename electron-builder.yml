@@ -10,13 +10,13 @@ files:
 extraResources:
   - from: resources/3d-assets
     to: 3d-assets
-  - from: packages/tidy5e-sheet
+  - from: src/renderer/src/tidy
     to: licenses/tidy5e-sheet
     filter:
       - LICENSE.txt
       - ASSET_LICENSES.md
-      - public/fonts/LICENSES.md
-      - public/fonts/**/OFL.txt
+      - assets/fonts/LICENSES.md
+      - assets/fonts/**/OFL.txt
 asarUnpack:
   - '**/*.node'
 win:

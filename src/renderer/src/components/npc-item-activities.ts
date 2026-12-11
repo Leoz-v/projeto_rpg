@@ -1,5 +1,5 @@
 import type { InventoryEntry } from 'rules-engine';
-import type { TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemSheetData } from '../tidy';
 import type { ItemSummary } from '../../../shared/ipc';
 
 import { sharedActivityUses } from './activity-resources';

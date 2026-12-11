@@ -1,5 +1,5 @@
 import { AbilitySchema, DamageTypeSchema, type Item } from 'rules-engine/schemas';
-import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from 'tidy5e-sheet';
+import type { TidyItemDefinitionSaveRequest, TidyItemSheetData } from '../tidy';
 import { z } from 'zod';
 import { toolDetails, parseToolDetails } from './tidy-tool';
 import { projectAdvancement, parseAdvancement } from './tidy-advancement';

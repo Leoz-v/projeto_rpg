@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
+import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
 import type { DerivedSheet, PendingChoice } from 'rules-engine';
 import { type Ability, ABILITIES, CUSTOM_BACKGROUND_ID, type Selection, type Skill, SKILLS } from 'rules-engine/schemas';
 import type { CharacterSheetView, CreationOptions, ProgressionSource } from '../../../shared/ipc';

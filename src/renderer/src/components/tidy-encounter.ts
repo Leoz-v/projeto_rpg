@@ -1,5 +1,5 @@
 import type { MonsterBlockView, TableView } from '../../../shared/ipc';
-import type { TidyEncounterMember, TidyEncounterSheetData } from 'tidy5e-sheet';
+import type { TidyEncounterMember, TidyEncounterSheetData } from '../tidy';
 import { currentHitPoints } from 'rules-engine/hit-points';
 
 export type EncounterMember = TidyEncounterMember & { crKnown: boolean; xpKnown: boolean; current: boolean };

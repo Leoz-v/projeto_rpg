@@ -50,8 +50,8 @@
     }
 
     .sheet-body {
-      --t5e-background-image-top: url('../../modules/tidy5e-sheet/images/parchment-texture-top.webp');
-      --t5e-background-image-bottom: url('../../modules/tidy5e-sheet/images/parchment-texture-bottom.webp');
+      --t5e-background-image-top: url('../../assets/images/parchment-texture-top.webp');
+      --t5e-background-image-bottom: url('../../assets/images/parchment-texture-bottom.webp');
       display: flex;
       flex: 1;
       flex-direction: row;
@@ -121,7 +121,7 @@
     --t5e-sheet-background-position: var(--t5e-actor-parchment-background-position);
     --t5e-sheet-background-repeat: var(--t5e-actor-parchment-background-repeat);
     --t5e-sheet-background-size: var(--t5e-actor-parchment-background-size);
-    --t5e-sheet-header-bg: url('../../modules/tidy5e-sheet/images/banner-npc.jpg');
+    --t5e-sheet-header-bg: url('../../assets/images/banner-npc.jpg');
     --t5e-actor-parchment-background: var(--t5e-component-card-darker);
     --t5e-actor-parchment-background-position: initial;
     --t5e-actor-parchment-background-repeat: initial;
@@ -132,14 +132,14 @@
     --t5e-actor-parchment-after-background-repeat: initial;
     --t5e-actor-parchment-after-background-size: initial;
     --t5e-actor-parchment-after-opacity: 1;
-    --t5e-actor-parchment-body-background-image: url('../../modules/tidy5e-sheet/images/texture-gray-2.webp');
+    --t5e-actor-parchment-body-background-image: url('../../assets/images/texture-gray-2.webp');
     --t5e-actor-parchment-body-background-color: var(--t5e-component-card-default);
     /* Fix for dark parchment texture overlays */
     --t5e-app-decor-content: '';
     --t5e-header-text-shadow: none;
 
     &::before {
-      background-image: url('../../modules/tidy5e-sheet/images/texture-gray-1.webp');
+      background-image: url('../../assets/images/texture-gray-1.webp');
       background-position: top center;
       background-repeat: no-repeat;
       filter: none;
@@ -168,13 +168,13 @@
     }
 
     &:where(.theme-dark) {
-      --t5e-actor-parchment-background: url('../../modules/tidy5e-sheet/images/denim065.png'),
+      --t5e-actor-parchment-background: url('../../assets/images/denim065.png'),
         var(--t5e-component-card-dark-darker);
       --t5e-actor-parchment-background-position: top center, center;
       --t5e-actor-parchment-background-repeat: repeat, no-repeat;
       --t5e-actor-parchment-background-size: auto, cover;
       --t5e-actor-parchment-before-opacity: 0.24;
-      --t5e-actor-parchment-after-background-image: url('../../modules/tidy5e-sheet/images/texture-gray-2.webp');
+      --t5e-actor-parchment-after-background-image: url('../../assets/images/texture-gray-2.webp');
       --t5e-actor-parchment-after-background-position: bottom center;
       --t5e-actor-parchment-after-background-repeat: no-repeat;
       --t5e-actor-parchment-after-background-size: cover;
@@ -1440,7 +1440,7 @@
     --t5e-actor-warning-icon-color: var(--t5e-color-yellow);
     --t5e-favorite-item-image-svg-background: none;
     --t5e-actor-body-background-color: var(--t5e-component-card-dark-darker);
-    --t5e-actor-body-background-image: url('../../modules/tidy5e-sheet/images/denim065.png');
+    --t5e-actor-body-background-image: url('../../assets/images/denim065.png');
     --t5e-actor-body-background-position: top center;
     --t5e-actor-body-background-repeat: repeat;
     --t5e-actor-body-background-size: auto;

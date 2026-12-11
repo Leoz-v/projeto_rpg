@@ -3,7 +3,7 @@ import type { GroupSheetSnapshot } from '../../../shared/ipc';
 import { projectGroupBastions, groupBastionCancelIntent, groupUpdateIntent, groupAverageLevel, groupWealth, currentGroupSnapshot, isGroupRest } from './tidy-group-projection';
 import { canOpenFullCharacter } from './tidy-actor-access';
 import { projectGroupMember } from './tidy-group-member';
-import { TidyGroupSheet, TidySettingsScope, type TidyGroupSheetData, type TidyGroupSheetProps } from 'tidy5e-sheet';
+import { TidyGroupSheet, TidySettingsScope, type TidyGroupSheetData, type TidyGroupSheetProps } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_PARTY_GROUPS, type Intent, type PartyGroup } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';

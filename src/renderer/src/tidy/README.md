@@ -1,6 +1,6 @@
 # Tidy 5e Sheets — React/TypeScript Edition for `projeto_rpg`
 
-A complete **1-to-1 React 19 + TypeScript port** of **Tidy 5e Sheets (Quadrone)** packaged as a standalone ESM library (`tidy5e-sheet`) for [**projeto_rpg**](https://github.com/Leoz-v/projeto_rpg), a desktop Virtual Tabletop for D&D 5e (Electron + React + PixiJS).
+The React and TypeScript port of **Tidy 5e Sheets (Quadrone)** is built into the renderer of [**projeto_rpg**](https://github.com/Leoz-v/projeto_rpg), a desktop Virtual Tabletop for D&D 5e (Electron + React + PixiJS).
 
 All upstream Foundry VTT and Svelte 5 code has been retired and replaced by native React components, TypeScript services, and an Electron CSP-compliant CSS bundle while preserving Tidy 5e's Quadrone visual design, layout, and Theme 3.0 engine.
 
@@ -21,24 +21,24 @@ All upstream Foundry VTT and Svelte 5 code has been retired and replaced by nati
   - Typed host-slot system (`TidyHostSlots`) and `FoundryBridgeAdapter` so `projeto_rpg`'s `rules-engine` and Host-authoritative intents remain the single source of truth.
 - **Electron CSP-Compliant Styling:**
   - The VTT build emits Quadrone art and fonts as local static files compatible with its Content Security Policy.
-  - Scoped host isolation (`src/css/host-isolation.css`) prevents host stylesheets from bleeding into `.tidy5e-sheet` while leaving `.tidy5e-embedded-panel` untouched.
+  - Scoped host isolation (`css/host-isolation.css`) prevents host stylesheets from bleeding into `.tidy5e-sheet` while leaving `.tidy5e-embedded-panel` untouched.
   - Uses `@fortawesome/fontawesome-free` (FA 7 Free) with CSS fallbacks for Pro-only glyphs.
 
 ---
 
 ## Using in `projeto_rpg`
 
-`projeto_rpg` consumes this private workspace package from source. It was imported from [MOTHblank/tidy-5e-sheets at `30104cc`](https://github.com/MOTHblank/tidy-5e-sheets/commit/30104cc16db72e1992e1a1df212a418cdb2e1993). No separate checkout or generated package is needed.
+`projeto_rpg` consumes these files as renderer source. It was imported from [MOTHblank/tidy-5e-sheets at `30104cc`](https://github.com/MOTHblank/tidy-5e-sheets/commit/30104cc16db72e1992e1a1df212a418cdb2e1993). There is no separate workspace package, checkout, or generated bundle.
 
 ### Importing in the Host App
 
 ```tsx
-import 'tidy5e-sheet/styles.css';
+import '../tidy/css/foundry-bridge.css';
 import {
   TidyCharacterSheet,
   TidyNpcSheet,
   TidyWorldSettingsDialog,
-} from 'tidy5e-sheet';
+} from '../tidy';
 ```
 
 ### Campaign-scoped preferences
@@ -64,17 +64,17 @@ From the VTT repository root:
 ```bash
 pnpm install --frozen-lockfile
 pnpm typecheck
-pnpm test --project tidy
+pnpm test src/renderer/src/tidy
 pnpm dev
 ```
 
-Edit this package directly; the VTT's Electron/Vite build uses its TypeScript, CSS and assets. The normal `pnpm test` also includes the Tidy suite. The checked-in translation catalogs are Brazilian Portuguese (`public/lang/pt-BR.json`) and US English (`public/lang/en.json`); retaining both does not imply runtime language switching.
+Edit these renderer files directly; the VTT's Electron/Vite build uses its TypeScript, CSS and assets. The normal `pnpm test` also includes the Tidy suite. The checked-in translation catalogs are Brazilian Portuguese (`assets/lang/pt-BR.json`) and US English (`assets/lang/en.json`); retaining both does not imply runtime language switching.
 
 ## Repository Structure
 
 ```text
-src/
-├── projeto-rpg/
+tidy/
+├── quadrone/
 │   ├── TidyCharacterSheet.tsx   # Main 9-tab Quadrone character sheet
 │   ├── TidyHeader.tsx           # Banner header, vitals, abilities, tabs
 │   ├── TidySidebar.tsx          # Skills, traits, combined, favorites sidebar
@@ -91,11 +91,11 @@ src/
 │   ├── features/                # Filtering, sorting, sections/columns, drag-and-drop
 │   ├── components/              # Shared Quadrone UI primitives
 │   └── applications/            # Sheet/World Settings & auxiliary dialogs
-└── css/
+├── css/
     ├── foundry-bridge.css       # Entry stylesheet (FA 7 Free + isolation + Quadrone + bridge)
     ├── host-isolation.css       # Zero-specificity host element resets
     └── tidy5e.css & sheets/     # Quadrone stylesheet suite
-public/                          # Fonts, banners, badges, and imagery
+└── assets/                      # Fonts, banners, badges, and translations
 ```
 
 ---

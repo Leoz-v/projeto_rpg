@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react';
-import { useTidyContextMenu, useTidySetting } from 'tidy5e-sheet';
+import { useTidyContextMenu, useTidySetting } from '../tidy';
 import { buildActorEffectMenu, canRunEffectAction } from './actor-effect-menu';
 import { ActorEffectSummary } from './ActorEffectSummary';
 import { ActiveEffectIcon } from './active-effects-icons';

@@ -16,16 +16,12 @@ export default defineConfig({
     },
   },
   renderer: {
-    // A folha vem do workspace local. Resolva os URLs da folha original para
-    // os assets versionados; o Vite do app emite os arquivos no mesmo build.
     build: {
-      assetsInlineLimit: path => /\.(?:woff2?|ttf|otf)$/i.test(path) || path.replaceAll('\\', '/').includes('/packages/tidy5e-sheet/public/') ? false : undefined,
+      // Preserve local Tidy assets and fonts as files under the renderer CSP.
+      assetsInlineLimit: path => /\.(?:woff2?|ttf|otf)$/i.test(path) || path.replaceAll('\\', '/').includes('/src/renderer/src/tidy/assets/') ? false : undefined,
     },
     resolve: {
-      alias: [
-        { find: '@renderer', replacement: resolve(import.meta.dirname, 'src/renderer/src') },
-        { find: /^(?:\.\.\/)+modules\/tidy5e-sheet\/(.*)$/, replacement: resolve(import.meta.dirname, 'packages/tidy5e-sheet/public').replaceAll('\\', '/') + '/$1' },
-      ],
+      alias: { '@renderer': resolve(import.meta.dirname, 'src/renderer/src') },
       dedupe: ['react', 'react-dom'],
     },
     plugins: [react()],

@@ -340,8 +340,8 @@
   }
 
   &:where(.theme-light) {
-    --t5e-app-decor-before-background: url('../../modules/tidy5e-sheet/images/texture-gray-1.webp') no-repeat top center;
-    --t5e-app-decor-after-background: url('../../modules/tidy5e-sheet/images/texture-gray-2.webp') no-repeat bottom center;
+    --t5e-app-decor-before-background: url('../../assets/images/texture-gray-1.webp') no-repeat top center;
+    --t5e-app-decor-after-background: url('../../assets/images/texture-gray-2.webp') no-repeat bottom center;
     --t5e-app-decor-background-size: cover;
   }
 
@@ -496,7 +496,7 @@
   }
 
   &:where(.theme-dark) {
-    --t5e-sheet-background: var(--app-background) url('../../modules/tidy5e-sheet/images/denim075.png');
+    --t5e-sheet-background: var(--app-background) url('../../assets/images/denim075.png');
     --t5e-sheet-background-size: auto;
     --t5e-app-border-color: var(--t5e-color-palette-gold-45);
     --t5e-app-decor-content: none;

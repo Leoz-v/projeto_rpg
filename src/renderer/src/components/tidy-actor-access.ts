@@ -1,6 +1,6 @@
 import type { TableView } from '../../../shared/ipc';
 import type { SessionCharacter, Token } from '../../../shared/protocol';
-import type { TidyActorLimitedData } from 'tidy5e-sheet';
+import type { TidyActorLimitedData } from '../tidy';
 
 /** A ficha completa exige propriedade do personagem (ou papel de mestre). */
 export function canOpenFullCharacter(view: TableView, character: SessionCharacter): boolean {

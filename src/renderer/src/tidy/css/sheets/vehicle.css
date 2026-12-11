@@ -1,5 +1,5 @@
 .tidy5e-sheet:where(.application.vehicle) {
-  --t5e-background-image: url('../../modules/tidy5e-sheet/images/banner-vehicle.webp');
+  --t5e-background-image: url('../../assets/images/banner-vehicle.webp');
   --t5e-text-warning: var(--t5e-color-palette-orange-70);
 
   .dr-container {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Inventory } from 'rules-engine';
-import { TidyContainerSheet, TidyItemSheet, TidySettingsScope, type TidyContainerSheetData, type TidyItemSheetData } from 'tidy5e-sheet';
+import { TidyContainerSheet, TidyItemSheet, TidySettingsScope, type TidyContainerSheetData, type TidyItemSheetData } from '../tidy';
 import { containedTransfer, type ContainerTransfer } from './contained-transfer';
 import { containerThemeReference, type EmbeddedThemeParent } from './tidy-embedded-theme';
 

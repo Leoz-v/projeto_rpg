@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
+import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from '../tidy';
 import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
 import { ContainerInspector } from './ContainerInspector';
 import { actorThemeParent, containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';

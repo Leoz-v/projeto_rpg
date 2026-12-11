@@ -22,11 +22,11 @@ Wizards of the Coast LLC.
 
 Tidy 5e Sheets
 --------------
-The React port of Quadrone, CSS and visual assets in packages/tidy5e-sheet/
+The React port of Quadrone, CSS and visual assets in src/renderer/src/tidy/
 are adapted from Tidy 5e Sheets (https://github.com/kgar/foundry-vtt-tidy-5e-sheets)
 via https://github.com/MOTHblank/tidy-5e-sheets. Preserve the original MIT
-notice in packages/tidy5e-sheet/LICENSE.txt. See packages/tidy5e-sheet/
-ASSET_LICENSES.md and public/fonts/LICENSES.md within the package for artwork
+notice in src/renderer/src/tidy/LICENSE.txt. See src/renderer/src/tidy/
+ASSET_LICENSES.md and assets/fonts/LICENSES.md for artwork
 and font attributions; assets may have different licenses.
 
 Visual Active Effects

@@ -1,6 +1,6 @@
 # Contributing to Tidy 5e Sheets
 
-For this in-tree port, use the [host workflow](../../CONTRIBUTING.md) and this package’s [README](README.md). The original fork contribution and Foundry-tooling guidance below is historical, not a build dependency.
+For this in-tree port, use the [host workflow](../../../../CONTRIBUTING.md) and the renderer folder’s [README](README.md). The original fork contribution and Foundry-tooling guidance below is historical, not a build dependency.
 
 Code contributions are accepted. Please feel free to submit issues to the issue tracker or submit pull requests for code changes. Approval for such requests involves code and (if necessary) design review by the Maintainer(s) of this repo. Please reach out on the [Tidy 5e Sheets discord server](https://discord.com/channels/1167985253072257115/1167985253512650755) with any questions.
 

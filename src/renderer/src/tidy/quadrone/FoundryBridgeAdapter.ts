@@ -1,5 +1,5 @@
 import { validContainerTransfer } from './features/host-inventory-drag';
-import ptBr from '../../public/lang/pt-BR.json';
+import ptBr from '../assets/lang/pt-BR.json';
 import {
   type Ability,
   type BiographyEdit,

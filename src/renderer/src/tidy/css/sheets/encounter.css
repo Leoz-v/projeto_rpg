@@ -1,7 +1,7 @@
 .tidy5e-sheet:where(.application.encounter) {
-  --t5e-background-image: url('../../modules/tidy5e-sheet/images/banner-encounter.jpg');
+  --t5e-background-image: url('../../assets/images/banner-encounter.jpg');
   --difficulty-display-size: 6rem;
-  --t5e-encounter-difficulty-badge-image: url('../../modules/tidy5e-sheet/images/badge_encounter_difficulty_dark.webp');
+  --t5e-encounter-difficulty-badge-image: url('../../assets/images/badge_encounter_difficulty_dark.webp');
 
   /* HEADER
   /* ------------------------------------------------------------ */
@@ -254,6 +254,6 @@
   /* Parchment light theme overrides
   /* ------------------------------------------------------------ */
   &:where(.theme-parchment.theme-light) {
-    --t5e-encounter-difficulty-badge-image: url('../../modules/tidy5e-sheet/images/badge_encounter_difficulty_light.webp');
+    --t5e-encounter-difficulty-badge-image: url('../../assets/images/badge_encounter_difficulty_light.webp');
   }
 }

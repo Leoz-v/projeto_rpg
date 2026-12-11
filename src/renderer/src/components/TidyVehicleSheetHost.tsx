@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { TidyVehicleSheet, type TidyVehicleSheetData } from 'tidy5e-sheet';
+import { TidyVehicleSheet, type TidyVehicleSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_REGISTERED_VEHICLES, type Intent, type RegisteredVehicle } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { TidyFactionSheet, type TidyFactionSheetData } from 'tidy5e-sheet';
+import { TidyFactionSheet, type TidyFactionSheetData } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_FACTIONS, MAX_COMBATANTS, type Intent, type RegisteredFaction, type FactionRelation } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';

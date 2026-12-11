@@ -1,5 +1,5 @@
 .tidy5e-sheet:where(.application.npc) {
-  --t5e-background-image: url('../../modules/tidy5e-sheet/images/banner-npc.jpg');
+  --t5e-background-image: url('../../assets/images/banner-npc.jpg');
 
   .actor-context-row {
     margin-block-start: var(--t5e-size-2x);

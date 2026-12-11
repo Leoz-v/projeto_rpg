@@ -493,7 +493,7 @@
           position: absolute;
           inset: 0;
           z-index: -1;
-          background: var(--t5e-sheet-header-bg, url('../../modules/tidy5e-sheet/images/banner-character.webp')) top center / cover no-repeat;
+          background: var(--t5e-sheet-header-bg, url('../../assets/images/banner-character.webp')) top center / cover no-repeat;
           filter: grayscale(100%);
           mix-blend-mode: luminosity;
           opacity: 0.4;
@@ -505,10 +505,10 @@
       }
 
       &:where(.world-theme-card-parchment) {
-        --_world-theme-card-background: var(--t5e-component-card-default) url('../../modules/tidy5e-sheet/images/texture-gray-2.webp');
+        --_world-theme-card-background: var(--t5e-component-card-default) url('../../assets/images/texture-gray-2.webp');
 
         &:where(.theme-dark) {
-          --_world-theme-card-background: var(--t5e-component-card-dark-darker) url('../../modules/tidy5e-sheet/images/denim065.png');
+          --_world-theme-card-background: var(--t5e-component-card-dark-darker) url('../../assets/images/denim065.png');
         }
       }
 

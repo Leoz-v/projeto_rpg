@@ -2,7 +2,7 @@
   --sidebar-expanded-width: 9rem;
   --sidebar-width: var(--sidebar-expanded-width);
   --window-border-color: var(--t5e-color-gold);
-  --sidebar-bg: var(--t5e-sidebar-bg, url('../../modules/tidy5e-sheet/images/sidebar-item-sheet.webp') top center / auto no-repeat,
+  --sidebar-bg: var(--t5e-sidebar-bg, url('../../assets/images/sidebar-item-sheet.webp') top center / auto no-repeat,
       var(--t5e-component-card-dark-darker));
 
   /* Items and Containers feature a sidebar that extends to the top of the sheet, inside the header area. */
@@ -314,7 +314,7 @@
         height: 4.25rem;
         margin-inline-end: calc(var(--t5e-size-2x) * -1);
         margin-block-end: calc(var(--t5e-size-4x) * -1);
-        background: url('../../modules/tidy5e-sheet/images/badge_level_dark.webp') no-repeat center / contain;
+        background: url('../../assets/images/badge_level_dark.webp') no-repeat center / contain;
         color: var(--t5e-color-text-default);
         font-family: var(--t5e-font-roboto-condensed);
         font-size: var(--font-size-32);

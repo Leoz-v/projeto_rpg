@@ -1,6 +1,6 @@
 # Sistema de RPG (VTT Próprio)
 
-Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa o port do Tidy 5e Sheets integrado ao workspace local (nota 0214).
+Virtual tabletop (VTT) desktop para jogar campanhas de D&D entre amigos. Projeto pessoal: o objetivo é um sistema **sólido, previsível e totalmente sob nosso controle**, sem depender do ecossistema de módulos do Foundry. A ficha usa o port do Tidy 5e Sheets integrado diretamente ao renderer (nota 0215).
 
 ## Evolução do Projeto
 
@@ -74,13 +74,13 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Integração das fichas (Tidy 5e Sheets)
 
-A decisão [0214](docs/decisions/0214-tidy-no-workspace.md) mantém Quadrone como o sistema de fichas do VTT e substitui o empacotamento externo da [0118](docs/decisions/0118-adaptacao-tidy-5e-sheets.md). O código, CSS, assets, testes e avisos de licença ficam em `packages/tidy5e-sheet`. A dependência `tidy5e-sheet: workspace:*` aponta para esse código; o Electron/Vite compila a ficha junto com o renderer.
+A decisão [0215](docs/decisions/0215-tidy-no-renderer.md) deixa Quadrone diretamente no renderer, em `src/renderer/src/tidy/`, sem pacote independente. O código, CSS, assets, testes e avisos de licença ficam juntos; o Electron/Vite compila a ficha juntamente com o restante da interface.
 
-- **No pacote local:** componentes das fichas, layout/CSS, adaptação da API do Foundry e interações de apresentação. Não duplicar as implementações no host.
+- **Nas fichas:** componentes, layout/CSS, adaptação da API do Foundry e interações de apresentação.
 - **No host:** motor de regras, permissões, persistência, protocolo, IPC e painéis da mesa. `src/renderer/src/components/TidySheetHost.tsx` integra as fichas, injeta `TidyHostSlots` e usa `useRoller`.
 - **Contrato:** `createWindowVttBridge` e `tidy5eProjetoRpgApi.setHostBridge` conectam a ficha a `window.vtt`. O Host valida as `Intent` e decide o resultado; `src/shared/` define os contratos.
 - **Identidade:** fichas de personagem recebem `characterId`; fichas de monstros recebem o token selecionado. O id do compêndio não substitui o id da instância.
-- **Mudanças:** editar o pacote e o host no mesmo checkout. Usar `pnpm typecheck`, `pnpm lint`, `pnpm test` e os testes E2E relevantes. Não há segunda compilação, sincronização de distribuição ou pin no GitHub. Nem todas as fichas exportadas pelo pacote estão habilitadas no VTT.
+- **Mudanças:** editar a ficha e o host no mesmo checkout. Usar `pnpm typecheck`, `pnpm lint`, `pnpm test` e os testes E2E relevantes. Não há segunda compilação, sincronização de distribuição ou pin no GitHub. Nem todas as fichas disponíveis no código estão habilitadas no VTT.
 - **Ajustes manuais:** no modo de edição, o mestre pode alterar nome e efeitos do mesmo ajuste preservando posição e estado ([nota 0212](docs/decisions/0212-edicao-ajustes-mestre.md)).
 - **Referências locais:** apenas condições tipadas pelo Host são vinculadas nas fichas de magia e característica ([nota 0213](docs/decisions/0213-referencias-condicoes-ficha.md)).
 

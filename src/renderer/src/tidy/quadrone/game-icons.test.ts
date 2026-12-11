@@ -13,10 +13,8 @@ describe('licensed standalone artwork', () => {
       expect(Object.hasOwn(SHEET_ICONS, school)).toBe(true);
     }
   });
-  it('includes attribution for every vendored glyph in the npm package', () => {
-    const attribution = readFileSync(new URL('../../ASSET_LICENSES.md', import.meta.url), 'utf8');
-    const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-    expect(pkg.files).toContain('ASSET_LICENSES.md');
+  it('includes attribution for every vendored glyph in the VTT source', () => {
+    const attribution = readFileSync(new URL('../ASSET_LICENSES.md', import.meta.url), 'utf8');
     for (const [name, icon] of Object.entries({ ...CONDITION_ICONS, ...SHEET_ICONS })) {
       expect(icon.paths.length).toBeGreaterThan(0);
       expect(icon.sha).toMatch(/^[0-9a-f]{40}$/);

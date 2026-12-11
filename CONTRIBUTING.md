@@ -48,7 +48,7 @@ Valeu por ajudar! O objetivo do projeto é um VTT **sólido e previsível**: pou
 
 ## Fichas Tidy
 
-Edite `packages/tidy5e-sheet/src` para mudanças nas fichas e `src/renderer/src/components/TidySheetHost.tsx` para integração com regras e estado da mesa. A instalação usa o lockfile raiz e o build do VTT compila ambos. `pnpm test --project tidy` roda só os testes do Tidy; o comando normal `pnpm test` também os inclui. Preserve os avisos e licenças dos assets importados.
+Edite `src/renderer/src/tidy` para mudanças nas fichas e `src/renderer/src/components/TidySheetHost.tsx` para integração com regras e estado da mesa. A ficha é compilada com o restante do renderer. `pnpm test src/renderer/src/tidy` roda só os testes da ficha; `pnpm test` também os inclui. Preserve os avisos e licenças dos assets importados.
 
 ## Como sai uma versão nova
 
