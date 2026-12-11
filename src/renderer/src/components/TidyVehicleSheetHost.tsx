@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TidyVehicleSheet, type TidyVehicleSheetData } from 'tidy5e-sheet';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_REGISTERED_VEHICLES, type Intent, type RegisteredVehicle } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
 import { useInventoryLabels } from './inventory-labels';
+import { vehicleOccupantRoleIntent } from './tidy-vehicle-role';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 type Coin = typeof COINS[number];
@@ -160,6 +161,14 @@ function VehicleCargo({ vehicle, view, action }: PanelProps) {
 export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: RegisteredVehicle; view: TableView; onClose: () => void }) {
   const gm = view.info.role === 'gm';
   const action = useVehicleAction();
+  const latest = useRef({ view, action });
+  useLayoutEffect(() => { latest.current = { view, action }; }, [view, action]);
+  const switchMemberRole = (characterId: string) => {
+    const current = latest.current;
+    if (current.action.busy || !current.view.state.characters[characterId]) return;
+    const intent = vehicleOccupantRoleIntent(vehicle, current.view.state.vehicles?.[vehicle.id], current.view.info.role, characterId);
+    if (intent) void current.action.run(intent);
+  };
   const crew = vehicle.occupants.filter((o) => o.role === 'crew').length + vehicle.hiredCrew;
   const linked = view.state.travel?.vehicleId === vehicle.id;
   const ready = vehicle.hp > 0 && crew >= vehicle.crewRequired && vehicle.cargoUnknown === 0 && vehicle.cargoWeight <= vehicle.cargoTons * 2000;
@@ -179,6 +188,7 @@ export function TidyVehicleSheetHost({ vehicle, view, onClose }: { vehicle: Regi
   };
   const extra = {
     hiredCrew: vehicle.hiredCrew, supportsEffects: false,
+    onSwitchMemberRole: gm && !action.busy ? switchMemberRole : undefined,
     statusPanel: <div className="stack"><p>CA {vehicle.ac} · Tripulação: {crew}/{vehicle.crewRequired} mínimo · {ready ? 'Condições básicas de viagem atendidas' : 'Veículo indisponível para viagem'}</p>
       <p>{linked ? 'Vinculado à viagem atual.' : 'Selecione este veículo no painel Viagem para vinculá-lo.'}</p></div>,
     crewPanel: gm ? <VehicleDetails vehicle={vehicle} view={view} action={action} /> : undefined,
