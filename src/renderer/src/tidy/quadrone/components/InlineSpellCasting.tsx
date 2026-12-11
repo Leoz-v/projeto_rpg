@@ -18,13 +18,14 @@ export function InlineSpellCasting({ spellName, theme, onClose, children }: {
 }) {
   const pending = useRef(false);
   const close = () => { if (!pending.current) onClose(); };
-  return typeof document === 'undefined' ? null : createPortal(
+  const window = (
     <DocumentSheetDialog title={spellName ?? 'Conjurar magia'} subtitle={spellName ? 'Conjuração' : undefined}
       initialTheme={theme} iconClass="fas fa-wand-sparkles" dialogClass="spell-casting-dialog" hideFooter onClose={close}>
       <div data-tidy-sheet-part="spell-casting-row">
         {children({ onCancel: close, onDone: onClose, onPendingChange: value => { pending.current = value; } })}
       </div>
-    </DocumentSheetDialog>,
-    document.body,
+    </DocumentSheetDialog>
   );
+  // Também permite renderização estática dos componentes nos testes.
+  return typeof document === 'undefined' ? window : createPortal(window, document.body);
 }
