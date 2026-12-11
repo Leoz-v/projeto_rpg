@@ -1,3 +1,5 @@
+import type { DerivedSheet } from 'rules-engine';
+import { derivedActorEffects } from './derived-actor-effects';
 import type { TableView } from '../../../shared/ipc';
 import { MAX_ADJUSTMENTS, type CreatureTarget, type Intent, type SessionAdjustment, type SessionCharacter, type TableCondition, type TimedEffect, type Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
@@ -45,6 +47,7 @@ export interface VisualEffectEntry {
   stateLabel?: string;
   description?: string;
   changes?: readonly EffectSummaryChange[];
+  rulesReference?: boolean;
   pills?: readonly EffectSummaryPill[];
   action?: VisualEffectAction;
   duplicateAction?: VisualEffectAction;
@@ -132,7 +135,7 @@ export function buildActiveEffects(view: TableView, token: Token): GroupedActive
 
 /** Character records exist independently of map tokens. Only a unique active
  * combat token can contribute token-specific timed effects to this sheet. */
-export function buildCharacterActiveEffects(view: TableView, characterId: string): GroupedActiveEffects {
+export function buildCharacterActiveEffects(view: TableView, characterId: string, sheet?: DerivedSheet): GroupedActiveEffects {
   const character = view.state.characters[characterId];
   if (!character) return { temporary: [], passive: [] };
   const combatantIds = new Set(view.state.combat?.combatants.map(row => row.tokenId) ?? []);
@@ -140,7 +143,8 @@ export function buildCharacterActiveEffects(view: TableView, characterId: string
     token.characterId === characterId && view.state.activeMapId !== null &&
     token.mapId === view.state.activeMapId && combatantIds.has(token.id));
   const token = candidates.length === 1 ? candidates[0] : undefined;
-  return buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+  const groups = buildEffects(view, token, character, view.info.role === 'gm' || character.ownerId === view.info.playerId);
+  return sheet ? { ...groups, passive: [...derivedActorEffects(sheet, character.resourcesSpent), ...groups.passive] } : groups;
 }
 
 /** Only standalone GM adjustments can be copied without losing lifecycle metadata. */

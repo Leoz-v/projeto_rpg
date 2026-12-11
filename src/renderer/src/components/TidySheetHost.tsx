@@ -351,11 +351,11 @@ export function TidyCharacterSheetHost({
         );
       },
 
-      ...{ actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id)) },
+      ...{ actorEffectFavorites: ({ ctx }: { ctx: TidyCharacterContext }) => actorEffectFavoriteEntries(buildCharacterActiveEffects(view, ctx.character.id, ctx.sheet as unknown as DerivedSheet)) },
       adjustments: ({ ctx }) => {
         const character = ctx.character as unknown as SessionCharacter;
         return <>
-          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id)} canEdit={ctx.canEdit} unlocked={ctx.unlocked} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite}
+          <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id, ctx.sheet as unknown as DerivedSheet)} characterLayout canEdit={ctx.canEdit} unlocked={ctx.unlocked} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite}
             {...(ctx.isGm && character.adjustments.length < MAX_ADJUSTMENTS ? { renderCreate: (onClose: () => void) => <NewAdjustment characterId={character.id} onDone={onClose} /> } : {})}
             canOpenSource={row => !!resolveEffectSource(row, ctx.sheet.inventory)}
             renderSource={(row, onClose) => {

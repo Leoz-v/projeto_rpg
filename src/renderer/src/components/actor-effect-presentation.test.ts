@@ -23,7 +23,7 @@ describe('actor effect presentation', () => {
 describe('actor effect interaction preferences', () => {
   it('validates section preferences independently and preserves an explicit empty selection', () => {
     expect(parseEffectPreferences('{')).toEqual(defaultEffectPreferences());
-    expect(parseEffectPreferences(JSON.stringify({ temporary: { collapsed: true, hidden: true, columns: ['duration', 'invalid', 'duration'] }, passive: { columns: [] } }))).toEqual({ temporary: { collapsed: true, hidden: true, columns: ['duration'] }, passive: { collapsed: false, hidden: false, columns: [] } });
+    expect(parseEffectPreferences(JSON.stringify({ temporary: { collapsed: true, hidden: true, columns: ['duration', 'invalid', 'duration'] }, passive: { columns: [] } }))).toEqual({ temporary: { collapsed: true, hidden: true, columns: ['duration'] }, passive: { collapsed: false, hidden: false, columns: [] }, inactive: defaultEffectPreferences().inactive });
     expect(parseEffectPreferences(JSON.stringify({ temporary: { columns: null, hidden: 'yes' } }))).toEqual(defaultEffectPreferences());
   });
   it('respects explicit columns before responsive hiding', () => {
@@ -48,4 +48,10 @@ it('resolves exact inventory instances only and rejects stale or ambiguous sourc
   expect(resolveEffectSource<typeof sword>(linked, [])).toBeUndefined();
   expect(resolveEffectSource(linked, [sword, sword])).toBeUndefined();
   expect(resolveEffectSource(row, [sword])).toBeUndefined();
+});
+
+it('presents the inactive category only on the character layout', () => {
+  const empty = { temporary: [], passive: [] };
+  expect(actorEffectSections(empty).map(section => section.key)).toEqual(['temporary','passive']);
+  expect(actorEffectSections(empty, true)[2]).toMatchObject({key:'inactive',rows:[]});
 });

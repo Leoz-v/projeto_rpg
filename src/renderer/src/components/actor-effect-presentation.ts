@@ -3,12 +3,13 @@ import type { GroupedActiveEffects, VisualEffectEntry } from './active-effects-m
 export const EFFECT_COLUMNS = [{ key: 'source', label: 'Fonte', widthRems: 8 }, { key: 'duration', label: 'Duração', widthRems: 6 }] as const;
 /** Upstream widths; reserve 10 rem for the primary cell. Duration has priority. */
 export type EffectColumnKey = typeof EFFECT_COLUMNS[number]['key'];
-export type EffectSectionKey = 'temporary' | 'passive';
+export type EffectSectionKey = 'temporary' | 'passive' | 'inactive';
 export interface EffectSectionPreference { collapsed: boolean; hidden: boolean; columns: EffectColumnKey[] }
 export type EffectPreferences = Record<EffectSectionKey, EffectSectionPreference>;
 export const defaultEffectPreferences = (): EffectPreferences => ({
   temporary: { collapsed: false, hidden: false, columns: ['source', 'duration'] },
   passive: { collapsed: false, hidden: false, columns: ['source', 'duration'] },
+  inactive: { collapsed: false, hidden: false, columns: ['source', 'duration'] },
 });
 export function parseEffectPreferences(raw: string | null): EffectPreferences {
   const result = defaultEffectPreferences();
@@ -16,7 +17,7 @@ export function parseEffectPreferences(raw: string | null): EffectPreferences {
   try {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== 'object') return result;
-    for (const key of ['temporary', 'passive'] as const) {
+    for (const key of ['temporary', 'passive', 'inactive'] as const) {
       const section = (value as Record<string, unknown>)[key];
       if (!section || typeof section !== 'object') continue;
       const fields = section as Record<string, unknown>;
@@ -39,10 +40,11 @@ export function visibleEffectColumns(width: number, rootFont: number, actionWidt
   }
   return EFFECT_COLUMNS.filter(column => visible.has(column.key));
 }
-export function actorEffectSections(groups: GroupedActiveEffects) {
+export function actorEffectSections(groups: GroupedActiveEffects, includeInactive = false) {
   return [
     { key: 'temporary' as const, name: 'Efeitos temporários', rows: groups.temporary },
     { key: 'passive' as const, name: 'Efeitos passivos', rows: groups.passive.filter(row => !row.id.startsWith('condition:') && row.id !== 'exhaustion') },
+    ...(includeInactive ? [{ key: 'inactive' as const, name: 'Efeitos inativos', rows: [] as VisualEffectEntry[] }] : []),
   ];
 }
 export const effectFavoriteId = (row: VisualEffectEntry): string => 'effect:' + row.id;
