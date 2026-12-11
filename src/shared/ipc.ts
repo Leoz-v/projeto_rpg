@@ -276,6 +276,11 @@ export interface SpellPresentation {
   school: string;
   castingTime: string;
   range: string;
+  duration?: string;
+  target?: string;
+  materials?: string;
+  body?: string;
+  resolutions?: readonly { kind: string; label?: string | undefined; saveAbility?: string | undefined }[];
 }
 
 /** Progressão do compêndio selecionada pelo personagem, sem editar as definições. */

@@ -62,6 +62,17 @@ describe('characterSheet', () => {
     expect(details['fire_bolt']).toMatch(/^Truque · evocation/);
   });
 
+  it('projects the real Entangle body, duration, area and save into the read-only item view', () => {
+    const { spellDetails } = characterSheet(draft({ steps: [{
+      kind: 'class_level', classId: 'druid', selections: [],
+    }] }), compendium);
+    const spell = compendium.spells.find(entry => entry.id === 'entangle')!;
+    expect(spellDetails?.entangle).toMatchObject({
+      body: spell.description, duration: spell.duration, target: 'Cubo de 20 ft', components: 'V, S',
+      resolutions: [{ kind: 'save', saveAbility: 'str' }],
+    });
+  });
+
   it('names and describes the candidates of pending choices', () => {
     const { sheet, names, details } = characterSheet(draft({ steps: [{ kind: 'class_level', classId: 'wizard', selections: [] }] }), compendium);
     const cantrips = sheet?.pending.find((p) => p.choiceId === 'cantrips');

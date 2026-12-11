@@ -124,12 +124,30 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     ...sheet.spellcasting.granted.map((g) => g.spellId),
     ...sheet.spellcasting.castable.map((s) => s.spellId),
   ]);
+  const templateLabel = (area: NonNullable<(typeof compendium.spells)[number]['area']>): string => {
+    switch (area.shape) {
+      case 'cube': return `Cubo de ${area.size} ft`;
+      case 'cone': return `Cone de ${area.length} ft`;
+      case 'cylinder': return `Cilindro de ${area.radius} ft de raio × ${area.height} ft de altura`;
+      case 'sphere': return `Esfera de ${area.radius} ft de raio`;
+      case 'emanation': return `Emanação de ${area.radius} ft de raio`;
+      case 'line': return `Linha de ${area.length} × ${area.width} ft`;
+    }
+  };
   const spellDetails: Record<string, SpellPresentation> = {};
   for (const spell of compendium.spells) {
     if (!spellIds.has(spell.id)) continue;
     const { level, ritual, concentration, school, castingTime, range } = spell;
     const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
-    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components };
+    const target = spell.area ? ('count' in spell.area && spell.area.count ? `${spell.area.count} × ` : '') + templateLabel(spell.area) : undefined;
+    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components,
+      duration: spell.duration, body: spell.description,
+      ...(target !== undefined ? { target } : {}),
+      ...(spell.components.material ? { materials: spell.components.material } : {}),
+      resolutions: spell.resolution.map(part => ({
+        kind: part.kind, label: part.label, ...(part.kind === 'save' ? { saveAbility: part.ability } : {}),
+      })),
+    };
   }
   for (const id of spellIds) {
     const description = index.details.get(`spell:${id}`);
