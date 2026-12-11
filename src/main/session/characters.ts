@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustment-state';
 import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
@@ -283,7 +284,30 @@ export function setAdjustmentEnabled(ctx: SessionContext, playerId: string, role
   if (adjustmentEnabled(adjustment) !== data.expectedEnabled) throw violation('O estado do ajuste mudou. Revise antes de tentar novamente.');
   if (data.enabled === data.expectedEnabled) return [];
   const { suspendedEffects, ...original } = adjustment;
-  const replacement = data.enabled ? { ...original, effects: suspendedEffects! } : { ...original, effects: [], suspendedEffects: original.effects };
+  const replacement = suspendedEffects ? { ...original, effects: suspendedEffects } : { ...original, effects: [], suspendedEffects: original.effects };
   const index = character.adjustments.indexOf(adjustment);
   return withCharacterExploredOps(ctx, character.id, [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(index)), value: replacement }]);
+}
+
+/** Updates the original standalone GM record; inactive edits never enter the live rules. */
+export function updateAdjustment(ctx: SessionContext, playerId: string, role: Role,
+  data: IntentData<'adjustment.update'>): PatchOp[] {
+  ctx.requireGm(role);
+  const character = ctx.ownCharacter(playerId, role, data.characterId);
+  const matches = character.adjustments.filter(record => record.id === data.adjustmentId);
+  const adjustment = matches[0];
+  if (matches.length !== 1 || !adjustment || !isToggleableAdjustment(adjustment)) {
+    throw violation('Apenas ajustes manuais do mestre podem ser editados.');
+  }
+  const enabled = adjustmentEnabled(adjustment);
+  const effects = adjustment.suspendedEffects ?? adjustment.effects;
+  if (enabled !== data.expected.enabled || adjustment.name !== data.expected.name || !isDeepStrictEqual(effects, data.expected.effects)) {
+    throw violation('O ajuste mudou. Feche o editor e abra novamente para revisar o estado atual.');
+  }
+  if (adjustment.name === data.name && isDeepStrictEqual(effects, data.effects)) return [];
+  const replacement = enabled
+    ? { ...adjustment, name: data.name, effects: data.effects }
+    : { ...adjustment, name: data.name, suspendedEffects: data.effects };
+  const ops: PatchOp[] = [{ op: 'replace', path: toPointer('characters', character.id, 'adjustments', String(character.adjustments.indexOf(adjustment))), value: replacement }];
+  return enabled ? withCharacterExploredOps(ctx, character.id, ops) : ops;
 }

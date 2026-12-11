@@ -53,6 +53,7 @@ export interface VisualEffectEntry {
   action?: VisualEffectAction;
   duplicateAction?: VisualEffectAction;
   toggleAction?: VisualEffectAction;
+  editableAdjustmentId?: string;
   /** Exact inventory instance supplied by the host; never inferred from the display label. */
   sourceInstanceId?: string;
 }
@@ -318,6 +319,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         changes: summarizeEffectChanges(definedEffects),
         ...(!enabled ? { stateLabel: 'Desativado · modificadores não aplicados' } : {}),
         ...(isGm && isToggleableAdjustment(adj) ? {
+          editableAdjustmentId: adj.id,
           toggleAction: {
             label: enabled ? 'Desativar ajuste' : 'Reativar ajuste',
             requiresUnlocked: true,

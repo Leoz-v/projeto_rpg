@@ -406,4 +406,9 @@ it('accepts suspended effects only for a standalone GM adjustment with no active
   const toggle = { kind: 'adjustment.set_enabled', data: { characterId: HERO, adjustmentId: ROLL, expectedEnabled: true, enabled: false } };
   expect(IntentSchema.safeParse(toggle).success).toBe(true);
   expect(IntentSchema.safeParse({ ...toggle, data: { ...toggle.data, expectedEnabled: undefined } }).success).toBe(false);
+  const data = { characterId: HERO, adjustmentId: ROLL, expected: { name: active.name, effects: active.effects, enabled: false }, name: 'Revisado', effects: active.effects };
+  expect(IntentSchema.safeParse({ kind: 'adjustment.update', data }).success).toBe(true);
+  for (const changed of [{ effects: [] }, { expected: { ...data.expected, enabled: undefined } }, { gmManual: true }, { name: 'X'.repeat(101) }]) {
+    expect(IntentSchema.safeParse({ kind: 'adjustment.update', data: { ...data, ...changed } }).success).toBe(false);
+  }
 });

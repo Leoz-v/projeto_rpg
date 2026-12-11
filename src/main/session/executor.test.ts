@@ -501,30 +501,83 @@ describe('HostSession: GM adjustments', () => {
   it('suspends and restores a GM adjustment in place with no stale or owner override', () => {
     const session = setup();
     session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
-    const id = Object.keys(session.state.characters)[0]!;
+    const id = Object.keys(session.state.characters)[0] ?? '';
     const fixture = CharacterSchema.parse(dwarfFighter.character);
     expect(applied(session.handle(GM.playerId, { kind: 'character.update',
       data: { characterId: id, baseScores: fixture.baseScores, steps: fixture.steps } }))).toBe(true);
-    const get = () => session.state.characters[id]!;
-    const ac = () => characterSheet(get(), compendium).sheet!.ac.total;
+    const get = () => {
+      const character = session.state.characters[id];
+      if (!character) throw new Error('Missing fixture character');
+      return character;
+    };
+    const ac = () => characterSheet(get(), compendium).sheet?.ac.total ?? NaN;
     const baseline = ac();
     const add = (name: string, value: number) => session.handle(GM.playerId, { kind: 'adjustment.add',
       data: { characterId: id, name, effects: [{ type: 'flat_bonus', target: 'ac', value }] } });
     expect(applied(add('A', 2))).toBe(true);
     expect(applied(add('B', 1))).toBe(true);
     const original = get().adjustments.slice();
+    const [prior] = original;
+    if (!prior) throw new Error('Missing fixture adjustment');
     const change = (expectedEnabled: boolean, enabled: boolean, by = GM.playerId) =>
-      session.handle(by, { kind: 'adjustment.set_enabled', data: { characterId: id, adjustmentId: original[0]!.id, expectedEnabled, enabled } });
+      session.handle(by, { kind: 'adjustment.set_enabled', data: { characterId: id, adjustmentId: prior.id, expectedEnabled, enabled } });
     expect(ac()).toBe(baseline + 3);
     expect(rejection(change(true, false, ANA.playerId))).toBe('not_allowed');
     expect(applied(change(true, false))).toBe(true);
     expect(ac()).toBe(baseline + 1);
-    expect(get().adjustments[0]).toMatchObject({ id: original[0]!.id, effects: [], suspendedEffects: original[0]!.effects });
+    expect(get().adjustments[0]).toMatchObject({ id: prior.id, effects: [], suspendedEffects: prior.effects });
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
     expect(rejection(change(true, false))).toBe('rule_violation');
     expect(applied(change(false, true))).toBe(true);
     expect(ac()).toBe(baseline + 3);
     expect(get().adjustments).toEqual(original);
+  });
+  it('edits active and suspended GM adjustments in place, rejecting stale drafts', () => {
+    const session = setup();
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = CharacterSchema.parse(dwarfFighter.character);
+    session.handle(GM.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+    const current = () => {
+      const character = session.state.characters[characterId];
+      if (!character) throw new Error('Missing fixture character');
+      return character;
+    };
+    const ac = () => characterSheet(current(), compendium).sheet?.ac.total ?? NaN;
+    const baseline = ac();
+    const effects = (value: number) => [{ type: 'flat_bonus' as const, target: 'ac' as const, value }];
+    for (const name of ['Primeiro', 'Segundo']) {
+      expect(applied(session.handle(GM.playerId, { kind: 'adjustment.add', data: { characterId, name, effects: effects(1) } }))).toBe(true);
+    }
+    const [first, second] = current().adjustments;
+    if (!first || !second) throw new Error('Missing fixture adjustments');
+    const adjustmentId = first.id;
+    const toggle = (enabled: boolean) => session.handle(GM.playerId, { kind: 'adjustment.set_enabled',
+      data: { characterId, adjustmentId, enabled, expectedEnabled: !enabled } });
+    const activeDraft = { name: 'Primeiro', enabled: true, effects: effects(1) };
+    const update = (expected = activeDraft, by = GM.playerId, id = adjustmentId) => session.handle(by, { kind: 'adjustment.update',
+      data: { characterId, adjustmentId: id, expected, name: 'Revisado', effects: effects(3) } });
+
+    expect(rejection(update(activeDraft, ANA.playerId))).toBe('not_allowed');
+    expect(rejection(update(activeDraft, GM.playerId, randomUUID()))).toBe('rule_violation');
+    expect(applied(toggle(false))).toBe(true);
+    expect(rejection(update())).toBe('rule_violation');
+    const inactiveDraft = { ...activeDraft, enabled: false };
+    expect(applied(update(inactiveDraft))).toBe(true);
+    expect(current().adjustments).toEqual([
+      { ...first, name: 'Revisado', effects: [], suspendedEffects: effects(3) }, second,
+    ]);
+    expect(ac()).toBe(baseline + 1);
+    expect(rejection(update(inactiveDraft))).toBe('rule_violation');
+    expect(applied(toggle(true))).toBe(true);
+    expect(ac()).toBe(baseline + 4);
+    const latestDraft = { name: 'Revisado', enabled: true, effects: effects(3) };
+    expect(applied(session.handle(GM.playerId, { kind: 'adjustment.update', data: {
+      characterId, adjustmentId, expected: latestDraft, name: 'Revisado ativo', effects: effects(5),
+    } }))).toBe(true);
+    expect(ac()).toBe(baseline + 6);
+    expect(current().adjustments).toEqual([{ ...first, name: 'Revisado ativo', effects: effects(5) }, second]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
 

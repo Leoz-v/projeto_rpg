@@ -8,11 +8,12 @@ import { actorEffectSections, effectFavoriteId, visibleEffectColumns, EFFECT_COL
 
 /** Native table presentation of the existing host effect projection.
  * No local effect toggles, attribute writes or speculative expiry. */
-export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, preferenceKey, renderCreate, canOpenSource, renderSource, unlocked = false, characterLayout = false }: {
+export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, preferenceKey, renderCreate, renderEdit, canOpenSource, renderSource, unlocked = false, characterLayout = false }: {
   groups: GroupedActiveEffects; canEdit: boolean; favorites?: ReadonlySet<string>; toggleFavorite?: (id: string) => void; preferenceKey: string;
   unlocked?: boolean;
   characterLayout?: boolean;
   renderCreate?: (onClose: () => void) => ReactNode;
+  renderEdit?: (adjustmentId: string, onClose: () => void) => ReactNode;
   canOpenSource?: (row: VisualEffectEntry) => boolean;
   renderSource?: (row: VisualEffectEntry, onClose: () => void) => ReactNode;
 }) {
@@ -32,6 +33,10 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
   const [menusEnabled] = useTidySetting('useContextMenu');
   const { openMenu, closeMenu } = useTidyContextMenu();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<{ rowId: string; adjustmentId: string } | null>(null);
+  const editAvailable = !!editing && !!renderEdit && canEdit && unlocked && isUniqueEffect(groups, editing.rowId)
+    && [...groups.passive, ...(groups.inactive ?? [])].some(row => row.id === editing.rowId && row.editableAdjustmentId === editing.adjustmentId);
+  if (editing && !editAvailable) setEditing(null);
   const [configure, setConfigure] = useState(false);
   const [sourceRow, setSourceRow] = useState<{ id: string; instanceId: string } | null>(null);
   const selectedSource = sourceRow && isUniqueEffect(groups, sourceRow.id)
@@ -54,7 +59,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
   const rootFont = typeof document === 'undefined' ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const hasFavorite = favorites !== undefined && toggleFavorite !== undefined;
   const hasToggle = characterLayout && canEdit && unlocked && [...groups.passive, ...(groups.inactive ?? [])].some(row => row.toggleAction);
-  const actionWidth = (menusEnabled ? 1.5 : 0) + (canEdit ? 1.5 : 0) + (hasFavorite && (!characterLayout || !menusEnabled) ? 1.5 : 0) + (!menusEnabled && canEdit && unlocked ? 1.5 : 0) + (hasToggle ? 1.5 : 0);
+  const actionWidth = (menusEnabled ? 1.5 : 0) + (canEdit ? 1.5 : 0) + (hasFavorite && (!characterLayout || !menusEnabled) ? 1.5 : 0) + (!menusEnabled && canEdit && unlocked ? 1.5 : 0) + (hasToggle ? 1.5 : 0) + (!menusEnabled && renderEdit && hasToggle ? 1.5 : 0);
   const widthStyle = (rems: number) => ({ '--tidy-table-column-width': String(rems) + 'rem' }) as CSSProperties;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggleExpanded = (id: string) => {
@@ -90,6 +95,13 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
       setSourceRow({ id: current.id, instanceId: current.sourceInstanceId });
     }
   };
+  const openEdit = (expected: VisualEffectEntry) => {
+    if (!latest.current.canEdit || !latest.current.unlocked || pending.current) return;
+    const current = resolveCurrent(expected);
+    if (!current?.editableAdjustmentId || current.editableAdjustmentId !== expected.editableAdjustmentId) return;
+    setCreating(false);
+    setEditing({ rowId: current.id, adjustmentId: current.editableAdjustmentId });
+  };
   const trigger = async (expected: VisualEffectEntry, kind: 'action' | 'duplicateAction' | 'toggleAction' = 'action'): Promise<void> => {
     const action = expected[kind];
     if (pending.current || !action || !canRunEffectAction(action, latest.current.canEdit, latest.current.unlocked)) return;
@@ -110,6 +122,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
   return <div ref={tableRef} className={`tidy-table-container${characterLayout ? ' tidy-actor-effects-compact' : ''}`} data-tidy-sheet-part="actor-effect-tables">
     {error && <p className="error" role="alert">{error}</p>}
     {creating && canEdit && unlocked && renderCreate?.(() => { setCreating(false); })}
+    {editAvailable && renderEdit(editing.adjustmentId, () => { setEditing(null); })}
     {sourceAvailable && renderSource(selectedSource, () => { setSourceRow(null); })}
     {displayed.map((section, index) => {
       const preference = preferences[section.key];
@@ -128,8 +141,8 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
         {columns.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
         {sectionActionWidth > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(sectionActionWidth)}>
           {characterLayout && canEdit && unlocked && index === 0 && <button type="button" className="tidy-table-button button button-borderless button-icon-only"
-            aria-label="Preferências de efeitos" aria-expanded={configure} title="Preferências de efeitos" onClick={() => setConfigure(value => !value)}><i className="fas fa-cog" aria-hidden="true" /></button>}
-          {section.key === 'passive' && renderCreate && canEdit && unlocked && !creating && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label="Criar ajuste" title="Criar ajuste" onClick={() => { setCreating(true); closeMenu(); }}><i className="fas fa-plus" aria-hidden="true" /></button>}</div>}
+            aria-label="Preferências de efeitos" aria-expanded={configure} title="Preferências de efeitos" onClick={() => { setConfigure(value => !value); }}><i className="fas fa-cog" aria-hidden="true" /></button>}
+          {section.key === 'passive' && renderCreate && canEdit && unlocked && !creating && !editing && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label="Criar ajuste" title="Criar ajuste" onClick={() => { setCreating(true); closeMenu(); }}><i className="fas fa-plus" aria-hidden="true" /></button>}</div>}
       </header>
       {!preference.collapsed && <div className="item-table-body">
         {!characterLayout && section.rows.length === 0 && <div className="empty-state-container">Nenhum efeito.</div>}
@@ -137,12 +150,14 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
           const unique = isUniqueEffect(groups, row.id);
           const open = unique && expanded.has(row.id);
           const hasSource = unique && !!renderSource && !!canOpenSource?.(row);
+          const canEditRow = unique && !!renderEdit && !!row.editableAdjustmentId && canEdit && unlocked;
           const showMenu = (event: MouseEvent<HTMLElement>) => {
             if (!menusEnabled || !unique) return;
             const items = buildActorEffectMenu({
               row, expanded: open, canEdit, unlocked, busy,
               ...(favorites && toggleFavorite ? { favorite: favorites.has(effectFavoriteId(row)), onFavorite: () => { favorite(row); } } : {}),
               ...(hasSource ? { onSource: () => { openSource(row); } } : {}),
+              ...(canEditRow ? { onEdit: () => { openEdit(row); } } : {}),
               onInspect: () => { if (resolveCurrent(row)) toggleExpanded(row.id); },
               onAction: kind => { void trigger(row, kind); },
             });
@@ -165,6 +180,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
                 {unique && favorites && toggleFavorite && (!characterLayout || !menusEnabled) && <button type="button" className="button button-borderless button-icon-only" aria-pressed={favorites.has(effectFavoriteId(row))} aria-label={(favorites.has(effectFavoriteId(row)) ? 'Remover dos favoritos: ' : 'Fixar nos favoritos: ') + row.name} onClick={() => { favorite(row); }}><i className={(favorites.has(effectFavoriteId(row)) ? 'fas color-text-gold' : 'far color-text-lightest') + ' fa-star'} aria-hidden="true" /></button>}
                 {unique && row.action && (!menusEnabled || !row.toggleAction) && canRunEffectAction(row.action, canEdit, unlocked) && <button type="button" className="tidy-table-button button button-borderless button-icon-only" disabled={busy} title={row.action.label} aria-label={row.action.label + ': ' + row.name} onClick={() => { void trigger(row); }}><i className="fas fa-times" aria-hidden="true" /></button>}
                 {!menusEnabled && unique && row.duplicateAction && canRunEffectAction(row.duplicateAction, canEdit, unlocked) && <button type="button" className="button button-borderless button-icon-only" disabled={busy} aria-label={row.duplicateAction.label + ': ' + row.name} title={row.duplicateAction.label} onClick={() => { void trigger(row, 'duplicateAction'); }}><i className="fas fa-copy" aria-hidden="true" /></button>}
+                {!menusEnabled && canEditRow && <button type="button" className="button button-borderless button-icon-only" disabled={busy} title="Editar ajuste" aria-label={'Editar ajuste: ' + row.name} onClick={() => { openEdit(row); }}><i className="fas fa-edit" aria-hidden="true" /></button>}
                 {unique && row.toggleAction && canRunEffectAction(row.toggleAction, canEdit, unlocked) &&
                   <button type="button" role="switch" aria-checked={row.category !== 'inactive'} disabled={busy}
                     className="tidy-table-button button button-borderless button-icon-only"
@@ -183,7 +199,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
         })}
       </div>}
     </section>; })}
-    {characterLayout && canEdit && unlocked && displayed.length === 0 && <button type="button" className="button button-borderless" onClick={() => setConfigure(value => !value)}>Preferências de efeitos</button>}
+    {characterLayout && canEdit && unlocked && displayed.length === 0 && <button type="button" className="button button-borderless" onClick={() => { setConfigure(value => !value); }}>Preferências de efeitos</button>}
     {(!characterLayout || (canEdit && unlocked && configure)) && <details className="tidy-table" open={characterLayout || undefined}>
       <summary>Preferências de efeitos</summary>
       {sections.map(section => <fieldset key={section.key}>

@@ -15,7 +15,7 @@ import {
 import type { CharacterSheetView, TableView } from '../../../shared/ipc';
 import { MAX_ADJUSTMENTS, type Intent, type SessionCharacter, type Token, type SheetRollTarget, type NpcRollTarget } from '../../../shared/protocol';
 import { AbilityScoresEditor } from './AbilityScoresEditor';
-import { Adjustments, NewAdjustment } from './Adjustments';
+import { AdjustmentEditor, Adjustments, NewAdjustment } from './Adjustments';
 import type { CharacterSettingsMode } from './tidy-settings-choices';
 import { BuildPanel, type ProgressionRequest } from './BuildPanel';
 import { CastSpellForm } from './Casting';
@@ -363,6 +363,10 @@ export function TidyCharacterSheetHost({
         return <>
           <ActorEffectsPanel key={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} preferenceKey={effectPreferenceKey(view.state.campaign.id, view.info.playerId, 'character', character.id)} groups={buildCharacterActiveEffects(view, character.id, ctx.sheet as unknown as DerivedSheet)} characterLayout canEdit={ctx.canEdit} unlocked={ctx.unlocked} favorites={ctx.favorites} toggleFavorite={ctx.toggleFavorite}
             {...(ctx.isGm && character.adjustments.length < MAX_ADJUSTMENTS ? { renderCreate: (onClose: () => void) => <NewAdjustment characterId={character.id} onDone={onClose} /> } : {})}
+            {...(ctx.isGm ? { renderEdit: (adjustmentId: string, onClose: () => void) => {
+              const record = view.state.characters[character.id]?.adjustments.find(adjustment => adjustment.id === adjustmentId);
+              return record ? <AdjustmentEditor key={record.id} characterId={character.id} initial={record} onDone={onClose} /> : null;
+            } } : {})}
             canOpenSource={row => !!resolveEffectSource(row, ctx.sheet.inventory)}
             renderSource={(row, onClose) => {
               const line = resolveEffectSource(row, ctx.sheet.inventory);

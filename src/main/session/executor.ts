@@ -3,7 +3,7 @@ import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type I
 import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
-import { addAdjustment, setAdjustmentEnabled, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
+import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
@@ -341,6 +341,8 @@ export class HostSession extends SessionContext {
         return removeTokenEffect(this, playerId, role, intent.data);
       case 'adjustment.set_enabled':
         return setAdjustmentEnabled(this, playerId, role, intent.data);
+      case 'adjustment.update':
+        return updateAdjustment(this, playerId, role, intent.data);
       case 'adjustment.remove': {
         const character = this.ownCharacter(playerId, role, intent.data.characterId);
         const index = character.adjustments.findIndex((a) => a.id === intent.data.adjustmentId);

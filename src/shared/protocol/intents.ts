@@ -321,6 +321,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('adjustment.set_enabled'), data: z.strictObject({
     characterId: UuidSchema, adjustmentId: UuidSchema, expectedEnabled: z.boolean(), enabled: z.boolean(),
   }) }),
+  z.strictObject({ kind: z.literal('adjustment.update'), data: z.strictObject({
+    characterId: UuidSchema, adjustmentId: UuidSchema,
+    expected: z.strictObject({ name: NameSchema, effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS), enabled: z.boolean() }),
+    name: NameSchema, effects: z.array(EffectSchema).min(1).max(MAX_ADJUSTMENT_EFFECTS),
+  }) }),
   z.strictObject({ kind: z.literal('adjustment.remove'), data: z.strictObject({ characterId: UuidSchema, adjustmentId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('roll.npc_d20'),

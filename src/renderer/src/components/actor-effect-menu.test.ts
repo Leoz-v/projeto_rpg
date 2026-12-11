@@ -13,6 +13,17 @@ describe('native actor effect menu', () => {
     expect(buildActorEffectMenu({ ...params, unlocked: false }).map(item => item.id)).toEqual(['source', 'inspect', 'favorite']);
     expect(buildActorEffectMenu({ ...params, canEdit: false }).map(item => item.id)).toEqual(['source', 'inspect', 'favorite']);
   });
+  it('shows a real editor only for eligible rows in edit mode', () => {
+    let opened = false;
+    const args = { ...params, row: { ...row, category: 'inactive' as const, editableAdjustmentId: 'a' }, onEdit: () => { opened = true; } };
+    const edit = buildActorEffectMenu(args).find(item => item.id === 'edit-adjustment');
+    expect(edit?.label).toBe('Editar ajuste');
+    edit?.onSelect();
+    expect(opened).toBe(true);
+    expect(buildActorEffectMenu({ ...args, unlocked: false }).some(item => item.id === 'edit-adjustment')).toBe(false);
+    expect(buildActorEffectMenu({ ...args, canEdit: false }).some(item => item.id === 'edit-adjustment')).toBe(false);
+    expect(buildActorEffectMenu({ ...args, row }).some(item => item.id === 'edit-adjustment')).toBe(false);
+  });
   it('preserves authorized play-mode lifecycle actions', () => {
     const action = { label: 'Encerrar concentração', intent: { kind: 'concentration.end' as const, data: { characterId: 'a' } } };
     expect(canRunEffectAction(action, true, false)).toBe(true);
