@@ -281,7 +281,7 @@ function AddItem({ character, onError }: { character: SessionCharacter; onError:
   );
 }
 
-export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet }: {
+export function Inventory({ character, sheet, state, canEdit, scope, isGm = false, renderItemSheet, inheritCharacterTheme = false }: {
   character: SessionCharacter;
   sheet: DerivedSheet;
   state: SessionState;
@@ -289,6 +289,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
   scope: { campaignId: string; playerId: string };
   isGm?: boolean;
   renderItemSheet?: (line: InventoryLine, onClose: () => void) => ReactNode;
+  inheritCharacterTheme?: boolean;
 }) {
   const [inspectingId, setInspectingId] = useState<string | null>(null);
   const inspectedItem = sheet.inventory.find((line) => line.instanceId === inspectingId);
@@ -314,7 +315,7 @@ export function Inventory({ character, sheet, state, canEdit, scope, isGm = fals
       <InventoryLoad load={sheet.inventoryLoad} />
       {isGm && <EncumbranceRuleControl character={character} />}
       <Coins character={character} canEdit={canEdit} onError={setError} />
-      <ContainerManager key={character.id} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
+      <ContainerManager key={character.id} inheritCharacterTheme={inheritCharacterTheme} character={character} sheet={sheet} state={state} canEdit={canEdit} scope={scope} />
       {sheet.inventory.length === 0 ? (
         <p className="hint">Nenhum item.</p>
       ) : (

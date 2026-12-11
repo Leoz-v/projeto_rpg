@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemSheetData } from 'tidy5e-sheet';
 import { npcItemCapabilities, npcItemSheetData } from './npc-item-activities';
 import { ContainerInspector } from './ContainerInspector';
+import { actorThemeParent, containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import { ActorTransferPanel } from './ActorTransferPanel';
 import { npcTransferEndpoint } from './actor-transfer-intent';
 import { CONTAINER_RULES, type Inventory, type InventoryEntry } from 'rules-engine';
@@ -238,6 +239,7 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
   tokenId: string; scope: { campaignId: string; playerId: string }; error: string | null;
 }) {
   const containers = inventory.containers ?? [];
+  const themeOwner = { id: tokenId, type: 'npc' as const };
   const [source, setSource] = useState('');
   const [destination, setDestination] = useState('');
   const [instance, setInstance] = useState('');
@@ -269,11 +271,12 @@ function Containers({ inventory, label, editable, busy, run, tokenId, scope, err
         onClick={() => void run({ kind: 'container.close', containerId: c.shell.instanceId })}>Desativar vazio</button>}
     </div>)}
     {inspecting && <ContainerInspector key={JSON.stringify([tokenId, inspecting.shell.instanceId])}
-      scope={scope} inventory={inventory} sourceId={inspecting.shell.instanceId} editable={editable} busy={busy} error={error}
+      scope={scope} inventory={inventory} sourceId={inspecting.shell.instanceId}
+      themeParent={inventoryContainerThemeParent(themeOwner, inspecting.shell.instanceId, containers)} editable={editable} busy={busy} error={error}
       onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
       onTransfer={data => { void run({ kind: 'container.transfer', ...data }); }}
       container={{
-        id: JSON.stringify(['npc', tokenId, inspecting.shell.instanceId]), name: label(inspecting.shell),
+        id: containerThemeId(themeOwner, inspecting.shell.instanceId), name: label(inspecting.shell),
         description: 'Capacidade e transferências verificadas pelo Host. Peso atual não disponível nesta ficha.',
         currency: inspecting.currency,
         weightlessContents: CONTAINER_RULES[inspecting.shell.itemId]?.weightless ?? false,
@@ -341,7 +344,7 @@ function NpcItemInspector({ row, run, tokenId, revision, scope, error, onClose }
     instancePanel: controls('instance'),
     renderActivityControls: (activity: Activity) => row.canUse || (row.isGm && row.editable && (activity.id === 'attack' || activity.id === 'scroll')) ? controls(activity.id) : null,
   };
-  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+  return createPortal(<TidySettingsScope scope={scope}><TidyItemSheet item={item} themeParent={actorThemeParent({ id: tokenId, type: 'npc' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }
 
 export function NpcInventoryPanel({ token, view }: { token: Token; view: TableView }) {

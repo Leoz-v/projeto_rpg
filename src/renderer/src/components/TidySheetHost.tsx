@@ -197,6 +197,7 @@ export function TidyCharacterSheetHost({
             canEdit={ctx.canEdit}
             isGm={ctx.isGm}
             scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}
+            inheritCharacterTheme
             renderItemSheet={(line, onClose) => <TidyInventoryItemSheet ctx={ctx} line={line} onClose={onClose} />}
           />
         );
@@ -205,7 +206,7 @@ export function TidyCharacterSheetHost({
       inventoryContainers: ({ ctx }: { ctx: TidyCharacterContext }) => (<>
         {ctx.isGm && <EncumbranceRuleControl character={ctx.character as unknown as SessionCharacter} />}
         {ctx.isGm && ctx.canEdit && <CharacterActorTransfers key={ctx.character.id} characterId={ctx.character.id} view={view} />}
-        <ContainerManager character={ctx.character as unknown as SessionCharacter}
+        <ContainerManager inheritCharacterTheme character={ctx.character as unknown as SessionCharacter}
           sheet={ctx.sheet as unknown as DerivedSheet} state={view.state} canEdit={ctx.canEdit}
           scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
       </>),

@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
 import { CONTAINER_RULES, type DerivedSheet } from 'rules-engine';
 import { ContainerInspector } from './ContainerInspector';
+import { containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
 
 const ROOT = '';
@@ -10,12 +11,14 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 
 type Coin = typeof COINS[number];
 const locationId = (value: string): string | null => value === ROOT ? null : value;
 
-export function ContainerManager({ character, sheet, state, canEdit, scope }: {
+export function ContainerManager({ character, sheet, state, canEdit, scope, inheritCharacterTheme = false }: {
   character: SessionCharacter; sheet: DerivedSheet; state: SessionState; canEdit: boolean;
   scope: { campaignId: string; playerId: string };
+  inheritCharacterTheme?: boolean;
 }) {
   const containers = sheet.containers ?? [];
   const stored = character.inventory.containers ?? [];
+  const themeOwner = { id: character.id, type: 'character' as const };
   const [source, setSource] = useState(ROOT);
   const [destination, setDestination] = useState(ROOT);
   const [itemId, setItemId] = useState('');
@@ -146,11 +149,12 @@ export function ContainerManager({ character, sheet, state, canEdit, scope }: {
       </>}
     </fieldset>}
     {inspecting && <ContainerInspector key={inspecting.id}
-    scope={scope} inventory={character.inventory} sourceId={inspecting.id} editable={editable} busy={busy} error={error}
+    scope={scope} inventory={character.inventory} sourceId={inspecting.id}
+    themeParent={inheritCharacterTheme ? inventoryContainerThemeParent(themeOwner, inspecting.id, stored) : undefined} editable={editable} busy={busy} error={error}
     onClose={() => { setInspectingId(null); }} onOpenContainer={id => { setInspectingId(id); }}
     onTransfer={data => { void run({ kind: 'container.transfer', data: { characterId: character.id, ...data } }); }}
     container={{
-      id: JSON.stringify([character.id, inspecting.id]), name: inspecting.name,
+      id: containerThemeId(themeOwner, inspecting.id), name: inspecting.name,
       description: [inspecting.description, inspecting.unknownItems > 0 ? 'Peso parcial: há itens sem peso conhecido.' : undefined].filter(Boolean).join('\n\n'),
       currency: inspecting.currency, weightlessContents: inspecting.weightlessContents,
       ...(inspecting.capacity === undefined ? {} : { capacity: { type: 'weight' as const, value: inspecting.contentWeight, max: inspecting.capacity, units: 'lb' } }),

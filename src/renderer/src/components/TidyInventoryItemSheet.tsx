@@ -9,6 +9,7 @@ import { ItemChargesControl } from './ItemCharges';
 import { ItemUseForm } from './ItemUse';
 import { SummonForm } from './Summons';
 import { toTidyItemSheetData } from './tidy-item';
+import { actorThemeParent } from './tidy-embedded-theme';
 import { resolveInventoryActivity } from './tidy-item-activities';
 import { sendIntent } from '../store/table';
 
@@ -112,7 +113,8 @@ function ItemActivityControls({ ctx, line, attack, activity }: { ctx: TidyCharac
 export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharacterContext; line: TidyInventoryLine; onClose: () => void }) {
   const view = ctx.sheetView as unknown as CharacterSheetView;
   if (!view.sheet) return null;
-  const derived = view.sheet.inventory.find((entry) => entry.instanceId === line.instanceId);
+  const matches = view.sheet.inventory.filter((entry) => entry.instanceId === line.instanceId);
+  const derived = matches.length === 1 ? matches[0] : undefined;
   if (!derived) return null;
   const attack = view.sheet.attacks.find((entry) => entry.instanceId === derived.instanceId);
   const item = toTidyItemSheetData(ctx.character.id, derived,
@@ -121,5 +123,5 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
   const extra = {
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     instancePanel: ctx.canEdit ? <ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} onClose={onClose} /> : undefined };
-  return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
+  return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
 }

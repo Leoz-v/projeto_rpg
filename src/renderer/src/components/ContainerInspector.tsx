@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import type { Inventory } from 'rules-engine';
 import { TidyContainerSheet, TidyItemSheet, TidySettingsScope, type TidyContainerSheetData, type TidyItemSheetData } from 'tidy5e-sheet';
 import { containedTransfer, type ContainerTransfer } from './contained-transfer';
+import { containerThemeReference, type EmbeddedThemeParent } from './tidy-embedded-theme';
 
 interface Props {
   scope: { campaignId: string; playerId: string };
   container: TidyContainerSheetData;
   inventory: Inventory;
   sourceId: string;
+  themeParent?: EmbeddedThemeParent;
   editable: boolean;
   busy: boolean;
   error: string | null;
@@ -25,7 +27,8 @@ export function ContainerInspector(props: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ expected: number; text: string } | null>(null);
   const [destination, setDestination] = useState('');
-  const source = inventory.containers?.find(c => c.shell.instanceId === sourceId);
+  const matchingSources = inventory.containers?.filter(c => c.shell.instanceId === sourceId);
+  const source = matchingSources?.length === 1 ? matchingSources[0] : undefined;
   const selected = source?.items.find(item => item.instanceId === selectedId);
   const display = container.items.find(item => item.id === selectedId);
   const children = inventory.containers ?? [];
@@ -72,7 +75,7 @@ export function ContainerInspector(props: Props) {
   if (!source) return null;
   const extra = { instancePanel: panel };
   return createPortal(<TidySettingsScope scope={scope}>
-    {item ? <TidyItemSheet key={item.id} item={item} canEdit={false} onClose={back} {...extra} />
-      : <TidyContainerSheet key={container.id} container={container} canEdit={false} onOpenItem={open} onClose={onClose} />}
+    {item ? <TidyItemSheet key={item.id} item={item} themeParent={containerThemeReference(container.id)} canEdit={false} onClose={back} {...extra} />
+      : <TidyContainerSheet key={container.id} container={container} themeParent={props.themeParent} canEdit={false} onOpenItem={open} onClose={onClose} />}
   </TidySettingsScope>, document.body);
 }
