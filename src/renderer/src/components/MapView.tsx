@@ -183,8 +183,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       onSelect: (ids) => {
         latest.current.onSelect(ids);
       },
-      onMove: (tokenId, to) => {
-        void sendIntent({ kind: 'token.move', data: { tokenId, to } }).then((refused) => {
+      onMove: (tokenId, to, mode) => {
+        void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
           setError(refused);
           if (refused) created?.revert(tokenId);
         });
@@ -279,7 +279,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
     void render3dMapTo2dCanvas(scene3dHash, mapName)
       .then((res) => {
         if (cancelled) return;
-        setRenderResult({ key: scene3dHash, bg: { key: scene3dHash, source: res.canvas, cellPx: res.cellPx } });
+        setRenderResult({ key: scene3dHash, bg: { key: scene3dHash, source: res.canvas, cellPx: res.cellPx, movementSurface: res.movementSurface } });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -397,8 +397,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       visionProfiles,
       characters: state.characters,
       bakedPropLights,
+      keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, wallTool]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, wallTool, lightPlacement.pending]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);

@@ -1,3 +1,4 @@
+import type { VttApi } from '../src/shared/ipc';
 import { chat, expect, openTool, test } from './support/app';
 import { canvas, createMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
 
@@ -265,4 +266,40 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await hud.getByRole('button', { name: 'Remover fonte de luz' }).click();
   await expect.poll(currentLight).toBeUndefined();
   await expect(hud).toHaveCount(0);
+});
+
+test('2D walking uses arrows and WASD, and only the GM can drag through a wall', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Caminhada');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: 'Ana' });
+  await expect.poll(() => tokenOf(player, 'Lobo')).toBeDefined();
+  const state = await stateOf(gm);
+  const mapId = state.activeMapId;
+  if (mapId === null) throw new Error('Mapa não encontrado');
+  const result = await gm.page.evaluate(({ mapId }) => {
+    return (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'wall.add', data: {
+      mapId, walls: [{ x1: 6, y1: 0, x2: 6, y2: 7, kind: 'wall' }],
+    } });
+  }, { mapId });
+  expect(result).toMatchObject({ ok: true });
+  await expect.poll(async () => (await stateOf(player)).maps[mapId]?.walls.length).toBe(1);
+
+  // Mesmo com controle do token, o jogador não atravessa uma parede arrastando.
+  await dragFromCenter(player, 150);
+  const playerMap = canvas(player);
+  await playerMap.click();
+  await playerMap.press('KeyD');
+  await playerMap.press('ArrowLeft');
+  await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 400, y: 300 });
+  await playerMap.press('KeyD');
+  await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 500, y: 300 });
+
+  const gmMap = canvas(gm);
+  await gmMap.click();
+  await gmMap.press('ArrowRight');
+  await gmMap.press('KeyW');
+  await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 500, y: 200 });
+  await gmMap.press('ArrowDown');
+  await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 500, y: 300 });
+  await dragFromCenter(gm, 150);
+  await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.position.x).toBeGreaterThan(500);
 });
