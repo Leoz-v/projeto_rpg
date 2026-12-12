@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type ChatEntry, defaultMapFog, type SessionState, SessionStateSchema } from '../../shared/protocol';
+import { type ChatEntry, defaultMapFog, type PatchOp, type SessionState, SessionStateSchema } from '../../shared/protocol';
+import { campaignChanges, campaignColumns } from './campaign-changes';
 import { migrate, type MigrateResult } from './migrate';
 import { type Database, openDatabase, transaction } from './sqlite';
 
@@ -202,9 +203,25 @@ const TokenRow = z.object({
 });
 const ChatRow = z.object({ entry: z.string() });
 const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string(), heroic_inspiration: z.number(), form: z.string(), portrait: z.string().nullable(), crafting: z.string(), biography: z.string(), journal: z.string(), movement_encumbrance: z.number(), wizard_preparation: z.string() });
-const CountRow = z.object({ n: z.number() });
+const ChatLengthRow = z.object({ n: z.number() });
+
+/** Dados do estado final: várias operações da mesma linha resultam numa gravação. */
+function* affectedRows<T>(rows: Record<string, T>, ids: ReadonlySet<string> | undefined): Generator<[string, T]> {
+  if (ids === undefined) {
+    yield* Object.entries(rows);
+    return;
+  }
+  for (const id of ids) {
+    if (Object.hasOwn(rows, id)) {
+      const row = rows[id];
+      if (row !== undefined) yield [id, row];
+    }
+  }
+}
 
 export class CampaignDb {
+  private needsFullSave = false;
+
   private constructor(
     private readonly db: Database,
     readonly migration: MigrateResult,
@@ -344,51 +361,91 @@ export class CampaignDb {
   }
 
   /**
-   * Grava o estado da sessão numa transação. O log só cresce: entram as
-   * entradas além das já gravadas. Mapas e tokens que saíram do estado são apagados.
+   * Grava as linhas e colunas afetadas numa transação. Sem patch (ou após
+   * uma falha), sincroniza a campanha inteira. O histórico só recebe novas entradas.
    */
-  save(state: SessionState): void {
+  save(state: SessionState, ops?: readonly PatchOp[]): void {
+    const changes = !this.needsFullSave && ops !== undefined ? campaignChanges(ops) : undefined;
+    if (changes && changes.fields.size === 0 && !changes.chat &&
+        Object.values(changes.rows).every((ids) => ids.size === 0)) return;
+    try {
+      this.write(state, changes);
+      this.needsFullSave = false;
+    } catch (err: unknown) {
+      // A sessão segue em memória. O próximo patch sozinho não cobre estas escritas.
+      this.needsFullSave = true;
+      throw err;
+    }
+  }
+
+  private write(state: SessionState, changes: ReturnType<typeof campaignChanges>): void {
     const { db } = this;
     transaction(db, () => {
-      db.prepare('UPDATE campaign SET name = ?, active_map_id = ?, combat = ?, rest = ?, travel = ?, groups_json = ?, vehicles_json = ?, factions_json = ?, bastions_json = ?, bastion_catalog_json = ?, sheet_preferences_json = ?, encounters_json = ?, banked_inspiration_json = ?, item_definition_drafts_json = ?, published_item_definitions_json = ?').run(state.campaign.name, state.activeMapId, state.combat === null ? null : JSON.stringify(state.combat), state.rest === null ? null : JSON.stringify(state.rest), state.travel === null ? null : JSON.stringify(state.travel), JSON.stringify(state.groups ?? {}), JSON.stringify(state.vehicles ?? {}), JSON.stringify(state.factions ?? {}), JSON.stringify(state.bastions ?? {}), JSON.stringify(state.bastionCatalog ?? {}), JSON.stringify(state.sheetPreferences ?? {}), JSON.stringify(state.encounters ?? {}), JSON.stringify(state.bankedInspiration ?? null), JSON.stringify(state.itemDefinitionDrafts ?? null), JSON.stringify(state.publishedItemDefinitions ?? null));
-
-      const upsertPlayer = db.prepare(
-        'INSERT INTO players (id, display_name, role) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, role = excluded.role',
-      );
-      for (const [id, p] of Object.entries(state.players)) upsertPlayer.run(id, p.displayName, p.role);
-
-      // Tokens antes dos mapas: apagar um mapa apaga os tokens dele (ON DELETE CASCADE).
-      this.removeMissing('tokens', Object.keys(state.tokens));
-      this.removeMissing('maps', Object.keys(state.maps));
-      const upsertMap = db.prepare(
-        `INSERT INTO maps (id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides, prop_light_settings = excluded.prop_light_settings, traps = excluded.traps`,
-      );
-      for (const m of Object.values(state.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), m.propLightSettings === undefined ? null : JSON.stringify(m.propLightSettings), JSON.stringify(m.traps));
-      const upsertToken = db.prepare(
-        `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,
-           monster_id = excluded.monster_id, image = excluded.image, owner_ids = excluded.owner_ids, character_id = excluded.character_id, hp = excluded.hp,
-           conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography`,
-      );
-      for (const t of Object.values(state.tokens)) {
-        upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}));
+      const columns = changes ? [...changes.fields].map((field) => campaignColumns[field]) : Object.values(campaignColumns);
+      if (columns.length > 0) {
+        // Os identificadores SQL vêm só da tabela estática campaignColumns.
+        db.prepare(`UPDATE campaign SET ${columns.map(([column]) => `${column} = ?`).join(', ')}`)
+          .run(...columns.map(([, value]) => value(state)));
       }
 
-      this.removeMissing('characters', Object.keys(state.characters));
-      const upsertCharacter = db.prepare(
-        `INSERT INTO characters (id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks, heroic_inspiration, form, portrait, crafting, biography, journal, movement_encumbrance, wizard_preparation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET owner_id = excluded.owner_id, name = excluded.name, build = excluded.build, inventory = excluded.inventory,
-           adjustments = excluded.adjustments, hp = excluded.hp, conditions = excluded.conditions, death_saves = excluded.death_saves, concentration = excluded.concentration, hit_dice_spent = excluded.hit_dice_spent, spell_slots_spent = excluded.spell_slots_spent, resources_spent = excluded.resources_spent, inspiration = excluded.inspiration, marks = excluded.marks, heroic_inspiration = excluded.heroic_inspiration, form = excluded.form, portrait = excluded.portrait, crafting = excluded.crafting, biography = excluded.biography, journal = excluded.journal, movement_encumbrance = excluded.movement_encumbrance, wizard_preparation = excluded.wizard_preparation`,
-      );
-      for (const c of Object.values(state.characters)) {
-        upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps, spellClassSources: c.spellClassSources, druidPreparation: c.druidPreparation }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks), c.heroicInspiration ? 1 : 0, JSON.stringify(c.form), c.portrait, JSON.stringify(c.crafting), JSON.stringify(c.biography ?? {}), JSON.stringify(c.journal ?? []), c.movementEncumbrance ? 1 : 0, JSON.stringify(c.wizardPreparation ?? null));
+      if (!changes || changes.rows.players.size > 0) {
+        const upsertPlayer = db.prepare(
+          'INSERT INTO players (id, display_name, role) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, role = excluded.role',
+        );
+        for (const [id, p] of affectedRows(state.players, changes?.rows.players)) upsertPlayer.run(id, p.displayName, p.role);
       }
 
-      const saved = CountRow.parse(db.prepare('SELECT COUNT(*) AS n FROM chat').get()).n;
-      const insertEntry = db.prepare('INSERT INTO chat (seq, id, entry) VALUES (?, ?, ?)');
-      state.chat.slice(saved).forEach((entry: ChatEntry, i) => insertEntry.run(saved + i, entry.id, JSON.stringify(entry)));
+      if (!changes || changes.rows.maps.size > 0) {
+        const upsertMap = db.prepare(
+          `INSERT INTO maps (id, name, width, height, background, cell_px, scene_3d, fog, walls, lighting, lights, prop_light_overrides, prop_light_settings, traps) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET name = excluded.name, width = excluded.width, height = excluded.height, background = excluded.background, cell_px = excluded.cell_px, scene_3d = excluded.scene_3d, fog = excluded.fog, walls = excluded.walls, lighting = excluded.lighting, lights = excluded.lights, prop_light_overrides = excluded.prop_light_overrides, prop_light_settings = excluded.prop_light_settings, traps = excluded.traps`,
+        );
+        for (const [, m] of affectedRows(state.maps, changes?.rows.maps)) upsertMap.run(m.id, m.name, m.width, m.height, m.background, m.cellPx, m.scene3d, JSON.stringify(m.fog), JSON.stringify(m.walls), JSON.stringify(m.lighting), JSON.stringify(m.lights), JSON.stringify(m.propLightOverrides), m.propLightSettings === undefined ? null : JSON.stringify(m.propLightSettings), JSON.stringify(m.traps));
+      }
+
+      if (!changes || changes.rows.tokens.size > 0) {
+        this.removeDeleted('tokens', state.tokens, changes?.rows.tokens);
+        const upsertToken = db.prepare(
+          `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,
+             monster_id = excluded.monster_id, image = excluded.image, owner_ids = excluded.owner_ids, character_id = excluded.character_id, hp = excluded.hp,
+             conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography`,
+        );
+        for (const [, t] of affectedRows(state.tokens, changes?.rows.tokens)) {
+          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}));
+        }
+      }
+
+      // Remover mapas só após mover os tokens: a FK apaga os tokens restantes em cascata.
+      this.removeDeleted('maps', state.maps, changes?.rows.maps);
+
+      if (!changes || changes.rows.characters.size > 0) {
+        this.removeDeleted('characters', state.characters, changes?.rows.characters);
+        const upsertCharacter = db.prepare(
+          `INSERT INTO characters (id, owner_id, name, build, inventory, adjustments, hp, conditions, death_saves, concentration, hit_dice_spent, spell_slots_spent, resources_spent, inspiration, marks, heroic_inspiration, form, portrait, crafting, biography, journal, movement_encumbrance, wizard_preparation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET owner_id = excluded.owner_id, name = excluded.name, build = excluded.build, inventory = excluded.inventory,
+             adjustments = excluded.adjustments, hp = excluded.hp, conditions = excluded.conditions, death_saves = excluded.death_saves, concentration = excluded.concentration, hit_dice_spent = excluded.hit_dice_spent, spell_slots_spent = excluded.spell_slots_spent, resources_spent = excluded.resources_spent, inspiration = excluded.inspiration, marks = excluded.marks, heroic_inspiration = excluded.heroic_inspiration, form = excluded.form, portrait = excluded.portrait, crafting = excluded.crafting, biography = excluded.biography, journal = excluded.journal, movement_encumbrance = excluded.movement_encumbrance, wizard_preparation = excluded.wizard_preparation`,
+        );
+        for (const [, c] of affectedRows(state.characters, changes?.rows.characters)) {
+          upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps, spellClassSources: c.spellClassSources, druidPreparation: c.druidPreparation }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks), c.heroicInspiration ? 1 : 0, JSON.stringify(c.form), c.portrait, JSON.stringify(c.crafting), JSON.stringify(c.biography ?? {}), JSON.stringify(c.journal ?? []), c.movementEncumbrance ? 1 : 0, JSON.stringify(c.wizardPreparation ?? null));
+        }
+      }
+
+      if (!changes || changes.chat) {
+        const saved = ChatLengthRow.parse(db.prepare('SELECT COALESCE(MAX(seq) + 1, 0) AS n FROM chat').get()).n;
+        const insertEntry = db.prepare('INSERT INTO chat (seq, id, entry) VALUES (?, ?, ?)');
+        state.chat.slice(saved).forEach((entry: ChatEntry, i) => insertEntry.run(saved + i, entry.id, JSON.stringify(entry)));
+      }
     });
+  }
+
+  private removeDeleted(table: 'maps' | 'tokens' | 'characters', rows: object, ids: ReadonlySet<string> | undefined): void {
+    if (ids === undefined) {
+      this.removeMissing(table, Object.keys(rows));
+    } else if (ids.size > 0) {
+      const remove = this.db.prepare(`DELETE FROM ${table} WHERE id = ?`);
+      for (const id of ids) if (!Object.hasOwn(rows, id)) remove.run(id);
+    }
   }
 
   private removeMissing(table: 'maps' | 'tokens' | 'characters', keep: readonly string[]): void {

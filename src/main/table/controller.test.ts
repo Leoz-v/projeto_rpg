@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { TableEvent } from '../../shared/ipc';
 import { HostAddressSchema } from '../../shared/ipc-schemas';
 import { AssetStore } from '../assets';
-import { AppDb, CampaignLibrary } from '../db';
+import { AppDb, CampaignDb, CampaignLibrary } from '../db';
 import { TableController, TableError, hostUrl } from './controller';
 
 /** Dois apps na mesma máquina: um hospeda, o outro entra (127.0.0.1, porta livre). */
@@ -196,6 +196,25 @@ describe('TableController: saved campaigns', () => {
     expect(view.state.activeMapId).not.toBeNull();
     expect(view.state.players[ana.playerId]).toEqual({ displayName: 'Ana', role: 'player', connected: false });
     expect(view.state.players[gm.playerId]).toEqual({ displayName: 'Mestre Leo', role: 'gm', connected: true });
+  });
+
+  it('persists a committed token move before the table is closed', async () => {
+    const { gm } = await hosted();
+    expect(await gm.controller.send({ kind: 'map.create', data: { name: 'Vale', width: 10, height: 10 } })).toMatchObject({ status: 'applied' });
+    const mapId = gm.controller.view()?.state.activeMapId;
+    const [saved] = gm.library.list();
+    if (!mapId || !saved) throw new Error('missing hosted map');
+    expect(await gm.controller.send({ kind: 'token.create', data: { mapId, name: 'Token', position: { x: 0, y: 0 }, size: 'medium' } })).toMatchObject({ status: 'applied' });
+    const [token] = Object.values(gm.controller.view()?.state.tokens ?? {});
+    if (!token) throw new Error('missing token');
+    const to = { x: 100, y: 200 };
+    expect(await gm.controller.send({ kind: 'token.move', data: { tokenId: token.id, to, mode: 'walk' } })).toMatchObject({ status: 'applied' });
+    const disk = CampaignDb.open(saved.file);
+    try {
+      expect(disk.load().tokens[token.id]?.position).toEqual(to);
+    } finally {
+      disk.close();
+    }
   });
 
   it('keeps the same player id across app restarts', () => {
