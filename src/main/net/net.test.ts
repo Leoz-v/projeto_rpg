@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { generateIdentityPrivateKey, proveIdentity } from '../identity';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
 import { ASSET_CHUNK_BYTES, ClientMessageSchema, HandshakeChallengeSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
+import { AssetStore, sha256Hex } from '../assets';
 import { HostSession } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { ConnectError, HostClient, type ConnectOptions } from './host-client';
@@ -469,6 +473,34 @@ describe('chat window (note 0047)', () => {
     server.dispatch(GM.playerId, { kind: 'chat.message', data: { text: 'nova' } });
     const state = await until(client, (s) => s.chat.length === 201);
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
+  });
+
+  it('rejects JSON disguised as an image before writing to the asset store', async () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-upload-'));
+    try {
+      const store = new AssetStore(dir);
+      const put = vi.spyOn(store, 'put');
+      const { url } = await host({ assets: store });
+      const ana = await join(url, 'Ana');
+      const json = Buffer.from('{"scene":{}}');
+      const sha = sha256Hex(json);
+
+      await expect(ana.uploadAsset(sha, 'image/png', json)).rejects.toThrow('A imagem não corresponde ao formato anunciado');
+      expect(put).not.toHaveBeenCalled();
+      expect(store.has(sha)).toBe(false);
+
+      // O mesmo cliente ainda pode enviar uma imagem válida.
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const pngSha = sha256Hex(png);
+      await expect(ana.uploadAsset(pngSha, 'image/png', png)).resolves.toBeUndefined();
+      expect(store.read(pngSha)).toEqual({ bytes: png, mime: 'image/png' });
+      expect(store.has(sha)).toBe(false);
+
+      // JSON continua permitido no armazenamento usado pelo mestre.
+      expect(store.put(json).mime).toBe('application/json');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('accepts a multi-chunk upload from a connected player and keeps chat available', async () => {
