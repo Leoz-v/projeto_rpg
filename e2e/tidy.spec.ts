@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { CharacterSchema } from 'rules-engine/schemas';
+import type { VttApi } from '../src/shared/ipc';
+import type { Intent } from '../src/shared/protocol';
 import { expect, freePort, hostCampaign, test } from './support/app';
 import { stateOf } from './support/map';
 
@@ -21,4 +25,80 @@ test('a GM renames a group through the Tidy sheet and the Host saves it', async 
   await expect(groups.getByRole('button', { name: 'Expedição da Mina (0)', exact: true })).toBeVisible();
   const group = Object.values((await stateOf(gm)).groups ?? {}).find(entry => entry.name === 'Expedição da Mina');
   expect(group?.revision).toBe(2);
+});
+
+test('sheet casting inherits map targets, supports upcasting and favorites, and resolves into chat', async ({ open }) => {
+  const gm = await open('Mestre');
+  const { page } = gm;
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await hostCampaign(gm, 'Conjuração Quadrone', await freePort());
+  const send = async (intent: Intent) => {
+    const result = await page.evaluate(request => (window as unknown as { vtt: VttApi }).vtt.sendIntent(request), intent);
+    expect(result, intent.kind).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+
+  await send({ kind: 'character.create', data: { name: 'Elara' } });
+  const actor = Object.values((await stateOf(gm)).characters).find(entry => entry.name === 'Elara');
+  if (!actor) throw new Error('Elara não encontrada');
+  const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/elf-wizard-7.json', 'utf8')) as { character: unknown };
+  const { baseScores, steps } = CharacterSchema.parse(fixture.character);
+  await send({ kind: 'character.update', data: { characterId: actor.id, baseScores, steps } });
+  const result = await page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.characterSheet(id), actor.id);
+  if (!result.ok || !result.value.sheet) throw new Error('Ficha indisponível');
+  const wizard = result.value.sheet.spellcasting.classes.find(entry => entry.classId === 'wizard');
+  if (!wizard) throw new Error('Mago não encontrado');
+  const spellIds = ['magic_missile', ...wizard.spells.filter(id => id !== 'magic_missile')].slice(0, wizard.preparedSpells);
+  await send({ kind: 'spell.prepare_wizard', data: { characterId: actor.id, expectedRevision: 0, spellIds } });
+
+  await send({ kind: 'map.create', data: { name: 'Arena', width: 10, height: 10 } });
+  const map = Object.values((await stateOf(gm)).maps).find(entry => entry.name === 'Arena');
+  if (!map) throw new Error('Mapa não encontrado');
+  await send({ kind: 'token.create', data: { mapId: map.id, name: 'Elara', position: { x: 100, y: 100 }, size: 'medium', characterId: actor.id } });
+  await send({ kind: 'token.create', data: { mapId: map.id, name: 'Goblin', position: { x: 150, y: 100 }, size: 'small', monsterId: 'goblin_warrior' } });
+  const target = Object.values((await stateOf(gm)).tokens).find(token => token.name === 'Goblin');
+  if (!target) throw new Error('Alvo não encontrado');
+  await send({ kind: 'token.target', data: { tokenIds: [target.id] } });
+
+  await page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Elara', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Elara', exact: true });
+  await sheet.locator('button[data-tab="spellbook"]').click();
+  const spellbook = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  const bolt = spellbook.getByRole('button', { name: 'Opções de conjuração: Fire Bolt', exact: true });
+  await bolt.click();
+  const cast = page.getByRole('dialog', { name: 'Fire Bolt', exact: true });
+  await expect(cast.getByLabel('Alvo 1', { exact: true })).toHaveValue(target.id);
+  await cast.getByRole('button', { name: 'Vantagem', exact: true }).click();
+  await expect(cast.getByRole('button', { name: 'Vantagem', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await cast.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(cast).toHaveCount(0);
+  expect((await stateOf(gm)).chat.some(entry => entry.kind === 'spell_cast')).toBe(false);
+
+  const missile = spellbook.getByRole('button', { name: 'Opções de conjuração: Magic Missile', exact: true });
+  await missile.click();
+  const missiles = page.getByRole('dialog', { name: 'Magic Missile', exact: true });
+  await missiles.getByLabel('Como conjurar').selectOption('slot-2');
+  for (let index = 1; index <= 4; index++) {
+    await expect(missiles.getByLabel(`Alvo ${index}`, { exact: true })).toHaveValue(target.id);
+  }
+  await missiles.getByRole('button', { name: 'Conjurar e resolver', exact: true }).click();
+  await expect(missiles).toHaveCount(0);
+  await expect.poll(async () => {
+    const state = await stateOf(gm);
+    const entry = state.chat.findLast(row => row.kind === 'spell_damage');
+    return entry?.kind === 'spell_damage' ? entry.results.map(row => row.targetTokenId) : [];
+  }).toEqual(Array<string>(4).fill(target.id));
+  expect((await stateOf(gm)).characters[actor.id]?.spellSlotsSpent.byLevel['2']).toBe(1);
+
+  await spellbook.locator('[data-item-id="fire_bolt"]').getByRole('button', { name: 'Fixar nos favoritos', exact: true }).click();
+  await sheet.locator('button[data-tab="favorites"]').click();
+  const favorite = sheet.locator('[data-favorite-id="spell:fire_bolt"]').getByRole('button', { name: 'Usar Fire Bolt', exact: true });
+  await favorite.click();
+  await expect(cast.getByLabel('Alvo 1', { exact: true })).toHaveValue(target.id);
+  await cast.getByRole('button', { name: 'Desvantagem', exact: true }).click();
+  await cast.getByRole('button', { name: 'Conjurar e resolver', exact: true }).click();
+  await expect(cast).toHaveCount(0);
+  await expect.poll(async () => {
+    const state = await stateOf(gm);
+    return state.chat.findLast(entry => entry.kind === 'attack_roll');
+  }).toMatchObject({ kind: 'attack_roll', mode: 'disadvantage', targetTokenId: target.id });
 });
