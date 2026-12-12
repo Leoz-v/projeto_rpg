@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+/// <reference types="electron-vite/node" />
+import { readFileSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
@@ -11,6 +13,8 @@ import { CraftChoiceSchema } from 'rules-engine/schemas';
 import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
+import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
+import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { browseCompendium } from './compendium-browser';
@@ -138,21 +142,13 @@ async function importAsset(assets: AssetStore, table: TableController): Promise<
   return stored;
 }
 
-function isExistingDir(dirPath: string): boolean {
-  try {
-    return existsSync(dirPath) && statSync(dirPath).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-function listAsset3dFolders(appDb: AppDb): Asset3dFolder[] {
+async function listAsset3dFolders(appDb: AppDb): Promise<Asset3dFolder[]> {
   const folders = appDb.preferences().asset3dFolders ?? [];
-  return folders.map((folderPath) => ({
-    path: folderPath,
-    name: basename(folderPath) || folderPath,
-    exists: isExistingDir(folderPath),
-  }));
+  return Promise.all(folders.map(async (path) => ({
+    path,
+    name: basename(path) || path,
+    exists: await stat(path).then(info => info.isDirectory()).catch(() => false),
+  })));
 }
 
 async function addAsset3dFolder(appDb: AppDb, catalog3d: Catalog3dController): Promise<Asset3dFolder[] | null> {
@@ -192,8 +188,14 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     catalog3d.invalidate();
     return listAsset3dFolders(appDb);
   });
-  handle(IpcChannel.reload3dAssets, () => {
+  handle(IpcChannel.asset3dCatalogStatus, () => catalog3d.status());
+  handle(IpcChannel.reload3dAssets, async () => {
     catalog3d.invalidate();
+    try {
+      await catalog3d.ready();
+    } catch {
+      throw new TableError('Não foi possível atualizar o catálogo 3D.');
+    }
     return null;
   });
   handle(IpcChannel.getAppInfo, (): AppInfo => ({ appVersion: app.getVersion(), protocolVersion: PROTOCOL_VERSION, rulesEngineVersion: RULES_ENGINE_VERSION }));
@@ -348,7 +350,12 @@ void app.whenReady().then(() => {
   const assets = new AssetStore(join(app.getPath('userData'), 'assets'));
   const bundled3dAssetsDir = app.isPackaged ? join(process.resourcesPath, '3d-assets') : join(app.getAppPath(), 'resources', '3d-assets');
   const user3dAssetsDir = join(app.getPath('userData'), '3d-assets');
-  const catalog3d = create3dAssetController(bundled3dAssetsDir, () => [user3dAssetsDir, ...(appDb.preferences().asset3dFolders ?? [])]);
+  const workerPath = app.isPackaged ? catalog3dWorkerPath.replace(/app\.asar([/\\])/, 'app.asar.unpacked$1') : catalog3dWorkerPath;
+  const catalogWorker = create3dCatalogWorkerRunner(workerPath);
+  const catalog3d = create3dAssetController(bundled3dAssetsDir, catalogWorker.scan,
+    () => [user3dAssetsDir, ...(appDb.preferences().asset3dFolders ?? [])], status => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannel.asset3dCatalogEvent, status);
+    });
   const controller = new TableController({
     assets,
     appVersion: app.getVersion(),
@@ -364,6 +371,7 @@ void app.whenReady().then(() => {
     spell: (id) => getCompendium().spells.find((s) => s.id === id),
     itemProblems: (entry, state) => inventoryEntryProblems(entry, getCompendium(state)),
     resolve3dAssetMetrics: (key) => catalog3d.getEntry(key),
+    prepare3dAssetMetrics: catalog3d.ready,
     addresses: localAddresses,
     emit,
     log: (message) => {
@@ -382,6 +390,7 @@ void app.whenReady().then(() => {
   });
   updates.start();
   app.on('will-quit', () => {
+    catalogWorker.close();
     appDb.close();
   });
   createWindow();

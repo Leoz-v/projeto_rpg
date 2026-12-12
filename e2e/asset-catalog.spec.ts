@@ -1,0 +1,51 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Asset3dCatalogStatus, VttApi } from '../src/shared/ipc';
+import { expect, openTool, test } from './support/app';
+
+test('refreshes local models through the worker and reuses unchanged headers', async ({ table: { gm } }) => {
+  const { page } = gm;
+  const profile = await gm.app.evaluate(({ app }) => app.getPath('userData'));
+  const folder = join(profile, '3d-assets', 'Teste do catálogo');
+  await mkdir(folder, { recursive: true });
+
+  await openTool(gm, 'Mapas');
+  await page.getByRole('button', { name: 'Novo mapa 3D', exact: true }).click();
+  await page.locator('[data-tool="ASSET"]').click();
+  const reload = page.getByRole('button', { name: 'Recarregar', exact: true });
+  await expect(reload).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => {
+    const status = await (window as unknown as { vtt: VttApi }).vtt.get3dAssetCatalogStatus();
+    return status.ok ? status.value.phase : 'error';
+  })).toBe('idle');
+  await writeFile(join(folder, 'Vaso de indexação.obj'), 'v 0 0 0\nv 1 1 1\nv 1 0 0\nf 1 2 3\n');
+
+  await page.evaluate(() => {
+    const browser = window as unknown as { vtt: VttApi; catalogEvents: Asset3dCatalogStatus[]; catalogLabels: string[] };
+    browser.catalogEvents = [];
+    browser.catalogLabels = [];
+    browser.vtt.on3dAssetCatalogStatus(event => { browser.catalogEvents.push(event); });
+    const inspector = document.querySelector('.vtt3d-editor-root .inspector');
+    if (!inspector) throw new Error('Editor 3D não encontrado');
+    new MutationObserver(() => {
+      const label = inspector.querySelector('#as-index-status:not([hidden]) [role="status"]');
+      if (label?.textContent) browser.catalogLabels.push(label.textContent);
+    }).observe(inspector, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  });
+  await reload.click();
+  await expect.poll(() => page.evaluate(() => {
+    const events = (window as unknown as { catalogEvents: Asset3dCatalogStatus[] }).catalogEvents;
+    return events.map(event => event.phase);
+  })).toEqual(expect.arrayContaining(['discovering', 'indexing', 'idle']));
+  expect(await page.evaluate(() => (window as unknown as { catalogLabels: string[] }).catalogLabels.some(text => text.startsWith('Indexando ')))).toBe(true);
+  await expect(reload).toBeEnabled();
+  await page.locator('#as-search').fill('Vaso de indexação');
+  await expect(page.locator('[data-asset-key]').filter({ hasText: /Vaso de indexação/ })).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { catalogEvents: Asset3dCatalogStatus[] }).catalogEvents.length = 0; });
+  await reload.click();
+  await expect.poll(() => page.evaluate(() => {
+    const events = (window as unknown as { catalogEvents: Asset3dCatalogStatus[] }).catalogEvents;
+    return events.some(event => event.phase === 'indexing' && event.processed === event.total && event.total > 0 && event.reused === event.total);
+  })).toBe(true);
+  await expect(reload).toBeEnabled();
+});

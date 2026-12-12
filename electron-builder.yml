@@ -20,6 +20,7 @@ extraResources:
       - assets/fonts/**/LICENSE.txt
 asarUnpack:
   - '**/*.node'
+  - 'out/main/chunks/catalog-3d-worker-*.js'
 win:
   target: nsis
 nsis:

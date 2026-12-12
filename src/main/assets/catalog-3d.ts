@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { inflateSync } from 'node:zlib';
+import type { Asset3dCatalogStatus } from '../../shared/ipc';
 
 /**
  * Protocolo `vtt-3d://` para servir os modelos 3D (GLB, FBX e OBJ) embutidos no app (`resources/3d-assets/`)
@@ -82,50 +83,71 @@ const ARCH_PACKS = new Set([
   'reedbank',
 ]);
 
-function loadCatalogFootprints(rootDir: string): Map<string, ParsedCatalogMeta> {
-  const index = new Map<string, ParsedCatalogMeta>();
-  if (!existsSync(rootDir)) return index;
+interface CatalogFileSet {
+  models: { path: string; format: Model3dFormat }[];
+  catalogs: string[];
+}
 
-  const stack: string[] = [rootDir];
-  while (stack.length > 0) {
-    const dir = stack.pop();
-    if (!dir) continue;
-    for (const item of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, item.name);
-      if (item.isDirectory()) {
-        stack.push(full);
-        continue;
+function discover3dFiles(rootDir: string): CatalogFileSet {
+  const files: CatalogFileSet = { models: [], catalogs: [] };
+  const stack = [rootDir];
+  for (let directory = stack.pop(); directory !== undefined; directory = stack.pop()) {
+    try {
+      for (const item of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, item.name);
+        if (item.isDirectory()) stack.push(path);
+        if (!item.isFile()) continue;
+        const name = item.name.toLowerCase();
+        if (name === 'catalog.json') files.catalogs.push(path);
+        const format = SUPPORTED_MODEL_FORMATS[extname(name)];
+        if (format) files.models.push({ path, format });
       }
-      if (item.name.toLowerCase() !== 'catalog.json') continue;
-      try {
-        const parsed = JSON.parse(readFileSync(full, 'utf8')) as { assets?: Record<string, unknown>[] };
-        for (const a of parsed.assets ?? []) {
-          const key = typeof a['key'] === 'string' ? a['key'] : '';
-          if (!key) continue;
-          const w =
-            typeof a['width'] === 'number' && a['width'] > 0
-              ? a['width']
-              : typeof a['widthTiles'] === 'number' && a['widthTiles'] > 0
-                ? a['widthTiles']
-                : 0;
-          const l =
-            typeof a['length'] === 'number' && a['length'] > 0
-              ? a['length']
-              : typeof a['lengthTiles'] === 'number' && a['lengthTiles'] > 0
-                ? a['lengthTiles']
-                : 0;
-          if (w > 0 || l > 0) {
-            const displayName = typeof a['name'] === 'string' ? a['name'] : undefined;
-            index.set(key, {
-              widthTiles: w > 0 ? w : 1,
-              lengthTiles: l > 0 ? l : 1,
-              ...(displayName !== undefined ? { displayName } : {}),
-            });
-          }
+    } catch {
+      // Pastas removidas ou inacessíveis não bloqueiam as restantes.
+    }
+  }
+  return files;
+}
+
+const MAX_METADATA_BYTES = 32 * 1024 * 1024;
+
+function readMetadataJson(path: string): unknown {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size > MAX_METADATA_BYTES) return undefined;
+  return JSON.parse(readFileSync(path, 'utf8')) as unknown;
+}
+
+function loadCatalogFootprints(catalogs: readonly string[]): Map<string, ParsedCatalogMeta> {
+  const index = new Map<string, ParsedCatalogMeta>();
+  for (const full of catalogs) {
+    try {
+      const parsed = readMetadataJson(full) as { assets?: Record<string, unknown>[] } | null | undefined;
+      for (const a of parsed?.assets ?? []) {
+        const key = typeof a['key'] === 'string' ? a['key'] : '';
+        if (!key) continue;
+        const w =
+          typeof a['width'] === 'number' && a['width'] > 0
+            ? a['width']
+            : typeof a['widthTiles'] === 'number' && a['widthTiles'] > 0
+              ? a['widthTiles']
+              : 0;
+        const l =
+          typeof a['length'] === 'number' && a['length'] > 0
+            ? a['length']
+            : typeof a['lengthTiles'] === 'number' && a['lengthTiles'] > 0
+              ? a['lengthTiles']
+              : 0;
+        if (w > 0 || l > 0) {
+          const displayName = typeof a['name'] === 'string' ? a['name'] : undefined;
+          index.set(key, {
+            widthTiles: w > 0 ? w : 1,
+            lengthTiles: l > 0 ? l : 1,
+            ...(displayName !== undefined ? { displayName } : {}),
+          });
         }
-      } catch {
-        // Ignora catalog.json malformado.
       }
+    } catch {
+      // Ignora catalog.json malformado.
     }
   }
   return index;
@@ -133,18 +155,16 @@ function loadCatalogFootprints(rootDir: string): Map<string, ParsedCatalogMeta> 
 
 /** Lê apenas o cabeçalho JSON de um arquivo GLB para extrair bounds, minY e animações. */
 function readGlbInfo(filePath: string): ModelHeaderInfo | null {
+  let fd: number | undefined;
   try {
-    const fd = openSync(filePath, 'r');
+    fd = openSync(filePath, 'r');
     const header = Buffer.alloc(20);
     const readHead = readSync(fd, header, 0, 20, 0);
-    if (readHead < 20 || header.readUInt32LE(0) !== 0x46546c67) {
-      closeSync(fd);
-      return null;
-    }
+    if (readHead < 20 || header.readUInt32LE(0) !== 0x46546c67) return null;
     const jsonLen = header.readUInt32LE(12);
+    if (jsonLen > MAX_METADATA_BYTES || jsonLen > fstatSync(fd).size - 20) return null;
     const jsonBuf = Buffer.alloc(jsonLen);
-    readSync(fd, jsonBuf, 0, jsonLen, 20);
-    closeSync(fd);
+    if (readSync(fd, jsonBuf, 0, jsonLen, 20) !== jsonLen) return null;
 
     const gltf = JSON.parse(jsonBuf.toString('utf8')) as {
       meshes?: { primitives?: { attributes?: { POSITION?: number } }[] }[];
@@ -240,6 +260,8 @@ function readGlbInfo(filePath: string): ModelHeaderInfo | null {
     };
   } catch {
     return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
 }
 
@@ -370,9 +392,11 @@ function readFbxBinaryInfo(buf: Buffer): ModelHeaderInfo | null {
 
   const expandVertexArray = (prop: { arrayLen: number; encoding: number; rawSlice: Buffer; type: string }): Float64Array | Float32Array | null => {
     if (prop.type !== 'd' && prop.type !== 'f') return null;
-    const data = prop.encoding === 1 ? inflateSync(prop.rawSlice) : prop.rawSlice;
     const elemSize = prop.type === 'd' ? 8 : 4;
-    if (data.byteLength < prop.arrayLen * elemSize) return null;
+    const bytes = prop.arrayLen * elemSize;
+    if (bytes === 0 || bytes > MAX_3D_ASSET_BYTES) return null;
+    const data = prop.encoding === 1 ? inflateSync(prop.rawSlice, { maxOutputLength: bytes }) : prop.rawSlice;
+    if (data.byteLength < bytes) return null;
     const ab = data.buffer.slice(data.byteOffset, data.byteOffset + prop.arrayLen * elemSize);
     return prop.type === 'd' ? new Float64Array(ab) : new Float32Array(ab);
   };
@@ -659,120 +683,178 @@ export function folderIdFor(resolvedDir: string): string {
 }
 
 export function scan3dAssets(rootDir: string, options?: Scan3dAssetsOptions): Catalog3dEntry[] {
-  if (!existsSync(rootDir)) return [];
-  const urlPrefix = options?.urlPrefix ?? `${VTT_3D_SCHEME}://models/`;
-  const defaultPackName = options?.defaultPackName ?? 'general';
-  const footprintIndex = loadCatalogFootprints(rootDir);
+  return index3dFiles(rootDir, discover3dFiles(rootDir), options ?? {}, readModelInfo);
+}
+
+function index3dFiles(
+  rootDir: string,
+  files: CatalogFileSet,
+  options: Scan3dAssetsOptions,
+  loadModel: (path: string, format: Model3dFormat) => ModelHeaderInfo | null,
+): Catalog3dEntry[] {
+  const urlPrefix = options.urlPrefix ?? `${VTT_3D_SCHEME}://models/`;
+  const defaultPackName = options.defaultPackName ?? 'general';
+  const footprintIndex = loadCatalogFootprints(files.catalogs);
   const entries: Catalog3dEntry[] = [];
   const seenKeys = new Set<string>();
 
-  const stack: string[] = [rootDir];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (!current) continue;
-    let items;
+  for (const { path: fullPath, format } of files.models) {
+    const ext = extname(fullPath);
+    const relFromAssets = relative(rootDir, fullPath).replace(/\\/g, '/');
+    const parts = relFromAssets.split('/');
+    const packName = parts.length > 1 && parts[0] ? parts[0] : defaultPackName;
+    const baseNoExt = fullPath.slice(0, -ext.length);
+    const sidecarPath = `${baseNoExt}.model.json`;
+    let meta: Record<string, unknown> = {};
     try {
-      items = readdirSync(current, { withFileTypes: true });
+      const value = readMetadataJson(sidecarPath);
+      if (typeof value === 'object' && value !== null && !Array.isArray(value)) meta = value as Record<string, unknown>;
     } catch {
-      continue;
+      // O modelo continua no catálogo mesmo sem metadados laterais.
     }
-    for (const item of items) {
-      const fullPath = join(current, item.name);
-      if (item.isDirectory()) {
-        stack.push(fullPath);
-        continue;
-      }
-      const ext = extname(item.name).toLowerCase();
-      const format = SUPPORTED_MODEL_FORMATS[ext];
-      if (!format) continue;
 
-      const relFromAssets = relative(rootDir, fullPath).replace(/\\/g, '/');
-      const parts = relFromAssets.split('/');
-      const packName = parts.length > 1 && parts[0] ? parts[0] : defaultPackName;
-      const baseNoExt = fullPath.slice(0, -ext.length);
-      const sidecarPath = `${baseNoExt}.model.json`;
-      let meta: Record<string, unknown> = {};
-      if (existsSync(sidecarPath)) {
-        try {
-          meta = JSON.parse(readFileSync(sidecarPath, 'utf8')) as Record<string, unknown>;
-        } catch {
-          meta = {};
-        }
-      }
-
-      const stem = basename(fullPath).slice(0, -ext.length);
-      const relKey = relFromAssets.slice(0, -ext.length).replace(/\//g, '.');
-      let key = typeof meta['key'] === 'string' && meta['key'].length > 0 ? meta['key'] : relKey;
-      if (seenKeys.has(key)) {
-        key = `${key}.${format}`;
-      }
-      seenKeys.add(key);
-      const unitsPerTile = typeof meta['unitsPerTile'] === 'number' && meta['unitsPerTile'] > 0 ? meta['unitsPerTile'] : 1;
-      const anchor = typeof meta['anchor'] === 'string' ? meta['anchor'].toUpperCase() : 'BOUNDS_MIN';
-      const assetKind = typeof meta['assetKind'] === 'string' ? meta['assetKind'].toUpperCase() : 'AUTO';
-      const fitFootprint = Boolean(meta['fitFootprint']);
-
-      const catMeta = footprintIndex.get(key) ?? footprintIndex.get(relKey);
-      const modelInfo = readModelInfo(fullPath, format);
-      const rawBounds = modelInfo?.bounds;
-      const rawMinY = modelInfo?.minY;
-      const animations = modelInfo?.animations ?? [];
-
-      let widthTiles = 1;
-      let lengthTiles = 1;
-      if (catMeta) {
-        widthTiles = catMeta.widthTiles;
-        lengthTiles = catMeta.lengthTiles;
-      } else if (
-        typeof meta['nominalWidthTiles'] === 'number' &&
-        meta['nominalWidthTiles'] > 0 &&
-        typeof meta['nominalLengthTiles'] === 'number' &&
-        meta['nominalLengthTiles'] > 0
-      ) {
-        widthTiles = meta['nominalWidthTiles'];
-        lengthTiles = meta['nominalLengthTiles'];
-      } else {
-        const hint = parseDimHintFromName(stem);
-        if (hint) {
-          widthTiles = hint[0];
-          lengthTiles = hint[1];
-        } else if (anchor === 'AUTHORED' && rawBounds) {
-          const tilesX = rawBounds[0] / unitsPerTile;
-          const tilesZ = rawBounds[2] / unitsPerTile;
-          widthTiles = tilesX > 1.35 ? Math.round(tilesX) : 1;
-          lengthTiles = tilesZ > 1.35 ? Math.round(tilesZ) : 1;
-        }
-      }
-
-      const displayName =
-        typeof meta['displayName'] === 'string' && meta['displayName'].trim().length > 0
-          ? meta['displayName'].trim()
-          : (catMeta?.displayName ?? stem.replace(/[_-]+/g, ' '));
-
-      entries.push({
-        key,
-        pack: packName,
-        name: displayName,
-        glbUrl: `${urlPrefix}${encodeRelPath(relFromAssets)}`,
-        format,
-        unitsPerTile,
-        nominalWidthTiles: widthTiles,
-        nominalLengthTiles: lengthTiles,
-        fitFootprint,
-        anchor,
-        assetKind,
-        category: inferCategory(packName, `${stem} ${displayName}`, assetKind),
-        placementRole: inferPlacementRole(`${stem} ${displayName}`, anchor, rawMinY),
-        ...(rawBounds !== undefined ? { rawBounds } : {}),
-        ...(rawMinY !== undefined ? { rawMinY } : {}),
-        hasAnimation: animations.length > 0,
-        ...(animations.length > 0 ? { animations } : {}),
-      });
+    const stem = basename(fullPath).slice(0, -ext.length);
+    const relKey = relFromAssets.slice(0, -ext.length).replace(/\//g, '.');
+    let key = typeof meta['key'] === 'string' && meta['key'].length > 0 ? meta['key'] : relKey;
+    if (seenKeys.has(key)) {
+      key = `${key}.${format}`;
     }
+    seenKeys.add(key);
+    const unitsPerTile = typeof meta['unitsPerTile'] === 'number' && meta['unitsPerTile'] > 0 ? meta['unitsPerTile'] : 1;
+    const anchor = typeof meta['anchor'] === 'string' ? meta['anchor'].toUpperCase() : 'BOUNDS_MIN';
+    const assetKind = typeof meta['assetKind'] === 'string' ? meta['assetKind'].toUpperCase() : 'AUTO';
+    const fitFootprint = Boolean(meta['fitFootprint']);
+
+    const catMeta = footprintIndex.get(key) ?? footprintIndex.get(relKey);
+    const modelInfo = loadModel(fullPath, format);
+    const rawBounds = modelInfo?.bounds;
+    const rawMinY = modelInfo?.minY;
+    const animations = modelInfo?.animations ?? [];
+
+    let widthTiles = 1;
+    let lengthTiles = 1;
+    if (catMeta) {
+      widthTiles = catMeta.widthTiles;
+      lengthTiles = catMeta.lengthTiles;
+    } else if (
+      typeof meta['nominalWidthTiles'] === 'number' &&
+      meta['nominalWidthTiles'] > 0 &&
+      typeof meta['nominalLengthTiles'] === 'number' &&
+      meta['nominalLengthTiles'] > 0
+    ) {
+      widthTiles = meta['nominalWidthTiles'];
+      lengthTiles = meta['nominalLengthTiles'];
+    } else {
+      const hint = parseDimHintFromName(stem);
+      if (hint) {
+        widthTiles = hint[0];
+        lengthTiles = hint[1];
+      } else if (anchor === 'AUTHORED' && rawBounds) {
+        const tilesX = rawBounds[0] / unitsPerTile;
+        const tilesZ = rawBounds[2] / unitsPerTile;
+        widthTiles = tilesX > 1.35 ? Math.round(tilesX) : 1;
+        lengthTiles = tilesZ > 1.35 ? Math.round(tilesZ) : 1;
+      }
+    }
+
+    const displayName =
+      typeof meta['displayName'] === 'string' && meta['displayName'].trim().length > 0
+        ? meta['displayName'].trim()
+        : (catMeta?.displayName ?? stem.replace(/[_-]+/g, ' '));
+
+    entries.push({
+      key,
+      pack: packName,
+      name: displayName,
+      glbUrl: `${urlPrefix}${encodeRelPath(relFromAssets)}`,
+      format,
+      unitsPerTile,
+      nominalWidthTiles: widthTiles,
+      nominalLengthTiles: lengthTiles,
+      fitFootprint,
+      anchor,
+      assetKind,
+      category: inferCategory(packName, `${stem} ${displayName}`, assetKind),
+      placementRole: inferPlacementRole(`${stem} ${displayName}`, anchor, rawMinY),
+      ...(rawBounds !== undefined ? { rawBounds } : {}),
+      ...(rawMinY !== undefined ? { rawMinY } : {}),
+      hasAnimation: animations.length > 0,
+      ...(animations.length > 0 ? { animations } : {}),
+    });
   }
 
   entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
   return entries;
+}
+
+export interface Catalog3dScanRequest {
+  root: string;
+  custom: [id: string, directory: string][];
+}
+
+export interface Catalog3dSnapshot {
+  json: string;
+  entries: Catalog3dEntry[];
+}
+
+export type Catalog3dProgress = Extract<Asset3dCatalogStatus, { phase: 'indexing' }>;
+export type Catalog3dScanner = (request: Catalog3dScanRequest, report: (progress: Catalog3dProgress) => void) => Promise<Catalog3dSnapshot>;
+
+/** Uma instância por worker: reaproveita os cabeçalhos dos modelos que não mudaram. */
+export function create3dCatalogIndexer() {
+  let cache = new Map<string, { fingerprint: string; info: ModelHeaderInfo | null }>();
+  return (request: Catalog3dScanRequest, report: (progress: Catalog3dProgress) => void): Catalog3dSnapshot => {
+    const folders = [[null, request.root] as const, ...request.custom]
+      .map(([id, directory]) => ({ id, directory, files: discover3dFiles(directory) }));
+    const total = folders.reduce((sum, folder) => sum + folder.files.models.length, 0);
+    let processed = 0;
+    let reused = 0;
+    let reportedAt = 0;
+    const nextCache = new Map<string, { fingerprint: string; info: ModelHeaderInfo | null }>();
+    const progress = () => {
+      reportedAt = Date.now();
+      report({ phase: 'indexing', processed, total, reused });
+    };
+    const loadModel = (path: string, format: Model3dFormat): ModelHeaderInfo | null => {
+      try {
+        const stat = lstatSync(path);
+        if (!stat.isFile() || stat.size > MAX_3D_ASSET_BYTES) return null;
+        const fingerprint = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+        const cached = cache.get(path);
+        if (cached?.fingerprint === fingerprint) {
+          reused++;
+          nextCache.set(path, cached);
+          return cached.info;
+        }
+        const info = readModelInfo(path, format);
+        nextCache.set(path, { fingerprint, info });
+        return info;
+      } catch {
+        return null;
+      } finally {
+        processed++;
+        if (processed === total || Date.now() - reportedAt >= 100) progress();
+      }
+    };
+    progress();
+    const entries: Catalog3dEntry[] = [];
+    const keys = new Set<string>();
+    for (const { id, directory, files } of folders) {
+      const options = id === null ? {} : {
+        urlPrefix: `${VTT_3D_SCHEME}://custom/${id}/`,
+        defaultPackName: basename(directory) || 'custom',
+      };
+      for (const entry of index3dFiles(directory, files, options, loadModel)) {
+        let key = entry.key;
+        if (id !== null && keys.has(key)) key = `${id}.${key}`;
+        keys.add(key);
+        entries.push(key === entry.key ? entry : { ...entry, key });
+      }
+    }
+    entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
+    cache = nextCache;
+    return { entries, json: JSON.stringify({ root: request.root, roots: folders.map(folder => folder.directory), count: entries.length, assets: entries }) };
+  };
 }
 
 const CORS_HEADERS = {
@@ -789,6 +871,8 @@ export interface Catalog3dController {
   handler: (request: Request) => Promise<Response>;
   getEntry: (key: string) => Catalog3dEntry | undefined;
   invalidate: () => void;
+  ready: () => Promise<void>;
+  status: () => Asset3dCatalogStatus;
 }
 
 function isWithinRoot(root: string, target: string): boolean {
@@ -859,10 +943,21 @@ async function serveFileFromRoot(rootResolved: string, relPath: string): Promise
  * Responde às URLs `vtt-3d://catalog.json`, `vtt-3d://models/<pack>/<arquivo>`
  * e `vtt-3d://custom/<folderId>/<arquivo>` para pastas adicionadas pelo usuário.
  */
-export function create3dAssetController(rootDir: string, getExtraDirs?: () => readonly string[]): Catalog3dController {
+export function create3dAssetController(
+  rootDir: string,
+  scan: Catalog3dScanner,
+  getExtraDirs?: () => readonly string[],
+  onStatus?: (value: Asset3dCatalogStatus) => void,
+): Catalog3dController {
   const rootResolved = resolve(rootDir);
-  let cachedCatalogJson: string | null = null;
-  let cachedByKey: Map<string, Catalog3dEntry> | null = null;
+  let revision = 0;
+  let current: { revision: number; byKey: Map<string, Catalog3dEntry>; json: string } | undefined;
+  let pending: Promise<void> | undefined;
+  let status: Asset3dCatalogStatus = { phase: 'idle' };
+  const report = (value: Asset3dCatalogStatus): void => {
+    status = value;
+    onStatus?.(value);
+  };
 
   const resolveExtraDirs = (): Map<string, string> => {
     const map = new Map<string, string>();
@@ -877,35 +972,30 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     return map;
   };
 
-  const ensureCatalogLoaded = (): { json: string; byKey: Map<string, Catalog3dEntry> } => {
-    if (cachedCatalogJson !== null && cachedByKey !== null) {
-      return { json: cachedCatalogJson, byKey: cachedByKey };
-    }
-    const entries = scan3dAssets(rootResolved);
-    const usedKeys = new Set(entries.map((e) => e.key));
-    const extraMap = resolveExtraDirs();
-    const roots = [rootResolved];
-
-    for (const [id, extraDir] of extraMap) {
-      roots.push(extraDir);
-      const customEntries = scan3dAssets(extraDir, {
-        urlPrefix: `${VTT_3D_SCHEME}://custom/${id}/`,
-        defaultPackName: basename(extraDir) || 'custom',
-      });
-      for (const entry of customEntries) {
-        let finalKey = entry.key;
-        if (usedKeys.has(finalKey)) {
-          finalKey = `${id}.${entry.key}`;
-        }
-        usedKeys.add(finalKey);
-        entries.push(finalKey === entry.key ? entry : { ...entry, key: finalKey });
+  const scanLatest = async (): Promise<void> => {
+    while (current?.revision !== revision) {
+      const scanning = revision;
+      report({ phase: 'discovering' });
+      try {
+        const snapshot = await scan({ root: rootResolved, custom: [...resolveExtraDirs()] }, value => {
+          if (scanning === revision) report(value);
+        });
+        if (scanning !== revision) continue;
+        current = { revision: scanning, json: snapshot.json, byKey: new Map(snapshot.entries.map(entry => [entry.key, entry])) };
+        report({ phase: 'idle' });
+      } catch (err) {
+        if (scanning !== revision) continue;
+        report({ phase: 'failed' });
+        throw err;
       }
     }
+  };
 
-    entries.sort((a, b) => a.pack.localeCompare(b.pack) || a.name.localeCompare(b.name));
-    cachedByKey = new Map(entries.map((e) => [e.key, e]));
-    cachedCatalogJson = JSON.stringify({ root: rootResolved, roots, count: entries.length, assets: entries });
-    return { json: cachedCatalogJson, byKey: cachedByKey };
+  const ready = async (): Promise<void> => {
+    while (current?.revision !== revision) {
+      pending ??= scanLatest().finally(() => { pending = undefined; });
+      await pending;
+    }
   };
 
   const handler = async (request: Request): Promise<Response> => {
@@ -919,11 +1009,16 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
     if (parsed.protocol !== `${VTT_3D_SCHEME}:`) return new Response(null, { status: 400 });
 
     if (parsed.hostname === 'catalog.json' && (parsed.pathname === '' || parsed.pathname === '/')) {
-      const { json } = ensureCatalogLoaded();
-      return new Response(json, {
-        status: 200,
-        headers: { 'Content-Type': 'application/json; charset=utf-8', ...CATALOG_HEADERS },
-      });
+      try {
+        await ready();
+        if (current) return new Response(current.json, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json; charset=utf-8', ...CATALOG_HEADERS },
+        });
+      } catch {
+        // O último índice permanece intacto; a tela pode tentar novamente.
+      }
+      return new Response('Catalog unavailable', { status: 503, headers: CATALOG_HEADERS });
     }
 
     if (parsed.hostname === 'models') {
@@ -949,14 +1044,9 @@ export function create3dAssetController(rootDir: string, getExtraDirs?: () => re
 
   return {
     handler,
-    getEntry: (key: string) => ensureCatalogLoaded().byKey.get(key),
-    invalidate: () => {
-      cachedCatalogJson = null;
-      cachedByKey = null;
-    },
+    getEntry: (key) => current?.byKey.get(key),
+    invalidate: () => { revision++; },
+    ready,
+    status: () => status,
   };
-}
-
-export function create3dAssetHandler(rootDir: string, getExtraDirs?: () => readonly string[]): (request: Request) => Promise<Response> {
-  return create3dAssetController(rootDir, getExtraDirs).handler;
 }

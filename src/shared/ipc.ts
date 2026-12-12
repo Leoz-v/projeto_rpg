@@ -27,6 +27,8 @@ export const IpcChannel = {
   add3dAssetFolder: 'assets3d:add-folder',
   remove3dAssetFolder: 'assets3d:remove-folder',
   reload3dAssets: 'assets3d:reload',
+  asset3dCatalogStatus: 'assets3d:status',
+  asset3dCatalogEvent: 'assets3d:progress',
   characterSheet: 'table:character-sheet',
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
@@ -372,6 +374,10 @@ export type UpdateStatus =
   /** Sem atualização automática (app de desenvolvimento, Mac sem assinatura). */
   | { state: 'unavailable'; reason: string };
 
+export type Asset3dCatalogStatus =
+  | { phase: 'idle' | 'discovering' | 'failed' }
+  | { phase: 'indexing'; processed: number; total: number; reused: number };
+
 /** Uma pasta local de modelos 3D (`.glb`) adicionada pelo usuário. */
 export interface Asset3dFolder {
   path: string;
@@ -437,8 +443,10 @@ export interface VttApi {
   add3dAssetFolder(): Promise<IpcResult<Asset3dFolder[] | null>>;
   /** Remove uma pasta local de modelos 3D da biblioteca. */
   remove3dAssetFolder(folderPath: string): Promise<IpcResult<Asset3dFolder[]>>;
-  /** Invalida o cache do catálogo 3D para reescanear as pastas. */
+  /** Atualiza o catálogo 3D no worker, reaproveitando os modelos que não mudaram. */
   reload3dAssets(): Promise<IpcResult<null>>;
+  get3dAssetCatalogStatus(): Promise<IpcResult<Asset3dCatalogStatus>>;
+  on3dAssetCatalogStatus(listener: (status: Asset3dCatalogStatus) => void): () => void;
   /** Avisa a cada estado novo e quando a mesa fecha. Devolve a função que cancela. */
   onTableEvent(listener: (event: TableEvent) => void): () => void;
   getUpdateStatus(): Promise<IpcResult<UpdateStatus>>;
