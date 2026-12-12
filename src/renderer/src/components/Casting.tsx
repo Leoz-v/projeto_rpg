@@ -3,7 +3,7 @@ import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
-import { applySpellBoosts, resolveSpellParts } from 'rules-engine/spells';
+import { applySpellBoosts, initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { transmuteParts, METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
@@ -95,14 +95,17 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
     },
   } : undefined;
   const previewParts = preview?.effect?.parts ?? [];
+  const initialParts = definition ? initialSpellPartIndices(definition) : [];
+  const immediate = !defer && initialParts.length > 0;
+  const laterCount = previewParts.length - initialParts.length;
   const cast = (): void => {
     if (!way || inFlight.current) return;
     const effects: SpellEffectDraft[] = [];
-    if (!defer) {
-      for (let index = 0; index < previewParts.length; index++) {
+    if (immediate) {
+      for (const index of initialParts) {
         const request = drafts.current[index]?.request();
         if (!request) {
-          setError('Complete os alvos e as opções de todas as partes da magia.');
+          setError('Complete os alvos e as opções das partes iniciais da magia.');
           return;
         }
         effects.push(request);
@@ -133,7 +136,7 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
     });
   };
   const castDisabled = busy || !way || !sheet.spellcasting.canCast || (transmuting && transmuteTo === '');
-  const castLabel = !defer && previewParts.length > 0 ? 'Conjurar e resolver' : 'Conjurar';
+  const castLabel = immediate ? 'Conjurar e resolver' : 'Conjurar';
   return (
     <form className={inDialog ? 'spell-cast-config' : 'cast-form'} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!castDisabled) cast(); }} aria-busy={busy}>
       <fieldset className="spell-cast-fields" disabled={busy}>
@@ -234,13 +237,16 @@ export function CastSpellForm({ character, sheet, names, initialSpellId, spellDe
             )}
             {preview && previewParts.length > 0 && <fieldset className="spell-cast-section">
               <legend>Efeitos e alvos {inDialog && <GoldHeaderUnderline />}</legend>
-              <label className={inDialog ? 'checkbox' : undefined}><input type="checkbox" checked={defer} onChange={event => { setDefer(event.target.checked); }} /> Resolver depois no chat</label>
-              {defer ? <p className="hint">Permite reações e posicionamento de gabaritos antes da resolução.</p> : <div className={inDialog ? 'spell-cast-parts' : 'spell-parts'}>
-                {previewParts.map((part, index) => <section className="spell-cast-part" key={JSON.stringify([spellId, index, part.kind, 'count' in part ? part.count : null, 'damage' in part ? part.damage.map(d => d.type) : null])}>
+              {initialParts.length > 0 && <label className={inDialog ? 'checkbox' : undefined}><input type="checkbox" checked={defer} onChange={event => { setDefer(event.target.checked); }} /> Aguardar reações ou gabarito antes de resolver</label>}
+              {initialParts.length === 0 ? <p className="hint">Esta magia tem efeitos condicionais, alternativos ou posteriores. Use-os no chat no momento apropriado.</p> :
+                defer ? <p className="hint">A magia será publicada sem rolar os efeitos. A mesa pode reagir antes da resolução no chat.</p> : <div className={inDialog ? 'spell-cast-parts' : 'spell-parts'}>
+                <p className="hint">Resolução imediata: não há pausa para Counterspell. Marque a opção acima se a mesa precisar reagir.</p>
+                {previewParts.map((part, index) => initialParts.includes(index) && <section className="spell-cast-part" key={JSON.stringify([spellId, index, part.kind, 'count' in part ? part.count : null, 'damage' in part ? part.damage.map(d => d.type) : null])}>
                   <p className="spell-cast-part-summary">{part.label && <strong>{part.label}: </strong>}{preview.effect && partSummary(part, preview.effect)}</p>
                   <SpellPartForm entry={preview} part={part} index={index} targets={targets} inDialog={inDialog} draftRef={handle => { drafts.current[index] = handle; }} />
                 </section>)}
-                {definition?.area && <p className="hint">Para posicionar um gabarito no mapa, escolha resolver depois.</p>}
+                {laterCount > 0 && <p className="hint">{laterCount} {laterCount === 1 ? 'parte fica disponível' : 'partes ficam disponíveis'} no chat para resolver depois.</p>}
+                {definition?.area && <p className="hint">Para posicionar um gabarito no mapa, escolha aguardar antes de resolver.</p>}
               </div>}
             </fieldset>}
           </>

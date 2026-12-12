@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDice, addFlat, cantripTier, multiplyDice, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
+import { addDice, addFlat, cantripTier, multiplyDice, initialSpellPartIndices, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
 import { SpellCureOptionSchema, SpellRevivePartSchema } from '../../src/schemas';
 import type { ResolvedSpellPart } from '../../src/engine/spells';
@@ -285,5 +285,25 @@ describe('spells with structured resolution in the SRD compendium', () => {
     const cantrips = structured.filter((s) => s.level === 0 && s.resolution.some((p) => 'damage' in p && p.damage.length > 0));
     expect(cantrips.length).toBeGreaterThan(10);
     expect(cantrips.filter((s) => !s.cantripUpgrade).map((s) => s.id)).toEqual([]);
+  });
+});
+
+describe('initial spell resolution', () => {
+  it.each([
+    ['fire_bolt', [0]], ['fireball', [0]], ['magic_missile', [0]],
+    ['hold_person', [0]], ['bless', [0]], ['guiding_bolt', [0]],
+    ['ice_knife', [0, 1]], ['acid_arrow', [0]], ['vitriolic_sphere', [0]],
+    ['storm_of_vengeance', [0]], ['searing_smite', [0]], ['geas', [0]],
+    ['fire_shield', []], ['delayed_blast_fireball', []], ['shield', []],
+    ['web', []], ['stinking_cloud', []], ['sleet_storm', []],
+    ['flame_blade', []], ['produce_flame', []], ['spirit_guardians', []],
+    ['enlarge_reduce', []], ['arcane_hand', []], ['prismatic_spray', []],
+    ['conjure_celestial', []], ['symbol', []],
+  ] as const)('only resolves the initial parts of %s', (id, expected) => {
+    expect(initialSpellPartIndices(spell(id))).toEqual(expected);
+  });
+
+  it('does not infer a lasting damage effect is immediate for a new spell', () => {
+    expect(initialSpellPartIndices({ ...spell('fire_shield'), id: 'custom_retaliation' })).toEqual([]);
   });
 });

@@ -2317,6 +2317,20 @@ describe('HostSession: structured spell effects (note 0055)', () => {
     expect(a.session.state).toEqual(before);
   });
 
+  it('rejects immediate retaliation and still allows Fire Shield to be cast for later use', () => {
+    const a = arena([4, 4]);
+    const before = a.session.state;
+    expect(rejection(a.session.handle(ANA.playerId, { kind: 'spell.cast', data: {
+      characterId: a.id, spellId: 'fire_shield', using: { slot: { level: 4 } },
+      effects: [{ part: 0, targetTokenIds: [a.goblin1], damageType: 'cold' }],
+    } }))).toBe('rule_violation');
+    expect(a.session.state).toEqual(before);
+    const { outcome, entryId } = a.cast('fire_shield', { slot: { level: 4 } });
+    expect(applied(outcome)).toBe(true);
+    expect(a.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_cast', spellId: 'fire_shield' });
+    expect(applied(a.use(entryId, [a.goblin1], { damageType: 'cold' }))).toBe(true);
+  });
+
   it('the cast records the caster DC, attack bonus and the parts at the slot and character level', () => {
     const a = arena([10]);
     const { entryId } = a.cast('fire_bolt', 'free');

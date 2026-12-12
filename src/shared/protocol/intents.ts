@@ -486,7 +486,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       spellId: IdSchema,
       using: z.union([z.strictObject({ slot: SpellSlotRefSchema }), z.literal('free'), z.literal('ritual')]),
       classId: IdSchema.optional(),
-      /** Partes configuradas antes de conjurar, resolvidas na mesma mudança. */
+      /** Partes iniciais configuradas antes de conjurar, resolvidas na mesma mudança. */
       effects: CastEffectsSchema.optional(),
       /** Atributo de conjuração, se a magia vem de mais de uma fonte (sem isso, o de maior CD). */
       ability: AbilitySchema.optional(),

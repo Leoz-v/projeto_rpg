@@ -1,4 +1,5 @@
 import { classSourceForCast, spellClassOptions } from '../../shared/spell-class-sources';
+import { initialSpellPartIndices } from 'rules-engine/spells';
 import {
   CONDITION_NAME,
   addFlat,
@@ -214,8 +215,10 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
   if (data.effects !== undefined) {
-    if (data.effects.length !== parts.length || new Set(data.effects.map(effect => effect.part)).size !== parts.length || data.effects.some(effect => parts[effect.part] === undefined)) {
-      throw violation('Configure todas as partes da magia ou resolva depois');
+    const initial = initialSpellPartIndices(spell);
+    if (data.effects.length !== initial.length || new Set(data.effects.map(effect => effect.part)).size !== initial.length ||
+      data.effects.some(effect => !initial.includes(effect.part) || parts[effect.part] === undefined)) {
+      throw violation('Configure apenas as partes iniciais da magia ou resolva depois');
     }
     const mapId = ctx.current.activeMapId;
     if (mapId === null || data.effects.some(effect => effect.targetTokenIds.some(id => ctx.current.tokens[id]?.mapId !== mapId))) {
