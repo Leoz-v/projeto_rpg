@@ -138,6 +138,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
 
     // Door closed -> Guard at 25 ft behind door is hidden and eastern half is unexplored
     expect(views[ANA.playerId]?.tokens[guardId]).toBeUndefined();
+    const denied = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } });
+    expect(denied.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
     const exploredBefore = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredBefore[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).toBe(0);
 
@@ -146,6 +149,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[ANA.playerId]?.tokens[guardId]).toBeDefined();
     const exploredAfter = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredAfter[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).not.toBe(0);
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([guardId]);
+    applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
   });
 
   it('applies Human vs Elf Darkvision, carried Torches, Magical Darkness vs Devil Sight, and Daylight', () => {
@@ -220,6 +227,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[ANA.playerId]?.tokens[elariaTokenId]?.name).toBe('Elaria');
 
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+    applyAndCheckViews(session, BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+
     // Cast Magical Darkness (level 2, 15 ft) centered at (8.5, 5.5) covering Inimigo Perto: both Ana (torch) and Bruno (Darkvision) lose sight!
     applyAndCheckViews(
       session,
@@ -235,6 +245,12 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
     expect(views[BRUNO.playerId]?.tokens[nearId]).toBeUndefined();
+
+    // Ana still detects the target imprecisely; Bruno no longer detects it at all.
+    expect(session.state.targets[ANA.playerId]).toEqual([nearId]);
+    expect(session.state.targets[BRUNO.playerId]).toBeUndefined();
+    const denied = session.handle(BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } });
+    expect(denied.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
 
     // Grant Elaria Devil's Sight adjustment -> Elf now sees through Magical Darkness!
     applyAndCheckViews(
@@ -252,6 +268,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
+
+    expect(session.state.targets[BRUNO.playerId]).toBeUndefined();
+    applyAndCheckViews(session, BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+    expect(session.state.targets[BRUNO.playerId]).toEqual([nearId]);
 
     // Cast level 3 Daylight overlapping Darkness -> Ana sees Inimigo Perto again!
     applyAndCheckViews(
@@ -308,6 +328,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[ANA.playerId]?.tokens[scoutId]?.detectionLevel).toBe('imprecise');
     expect(views[ANA.playerId]?.tokens[scoutId]?.name).toBe('Desconhecido');
+    // A detecção imprecisa ainda é visível e pode ser marcada.
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [scoutId] } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([scoutId]);
 
     // Raise cap to 60 ft -> Scout reappears; Blinded hides it again; removing Blinded brings it back
     applyAndCheckViews(

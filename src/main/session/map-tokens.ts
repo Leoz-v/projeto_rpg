@@ -22,6 +22,7 @@ import {
 } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { recordExploredOps } from './fog';
+import { targetVisibilityFor } from './visibility';
 import { leaveCombat } from './combat';
 import { dropInspirationWaits } from './inspiration';
 import { dropPendingSaves } from './legendary';
@@ -143,11 +144,10 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
 
 /** Define a lista de tokens mirados por um jogador na sessão (nota 0122). */
 export function setPlayerTargets(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.target'>): PatchOp[] {
+  const isVisible = targetVisibilityFor(ctx.current, { playerId, role }, ctx.vision);
   for (const tokenId of data.tokenIds) {
-    const token = ctx.token(tokenId);
-    if (role !== 'gm' && token.hidden && token.characterId === null) {
-      throw notAllowed('Token não está visível');
-    }
+    if (role === 'gm') ctx.token(tokenId);
+    else if (!isVisible(tokenId)) throw notAllowed('Token não está visível');
   }
   const prev = ctx.current.targets[playerId];
   if (data.tokenIds.length === 0) {

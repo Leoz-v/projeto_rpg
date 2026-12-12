@@ -393,6 +393,31 @@ function tokenDetectionInState(
   );
 }
 
+/** A mesma detecção usada nos snapshots e patches, para validar a mira no Host. */
+export function targetVisibilityFor(state: SessionState, viewer: Viewer, vision: SessionVisionResolver): (tokenId: string) => boolean {
+  const allTokens = Object.values(state.tokens);
+  return (tokenId) => {
+    const token = state.tokens[tokenId];
+    if (!token) return false;
+    if (viewer.role === 'gm') return true;
+    return tokenDetectionInState(state, allTokens, token, viewer, visionCacheFor(state, vision), vision).visible;
+  };
+}
+
+/** Limpa alvos que deixaram de ser percebidos pelo jogador que os marcou. */
+export function invalidTargetOps(state: SessionState, vision: SessionVisionResolver): PatchOp[] {
+  const ops: PatchOp[] = [];
+  for (const [playerId, ids] of Object.entries(state.targets)) {
+    const role = state.players[playerId]?.role ?? 'player';
+    const isVisible = targetVisibilityFor(state, { playerId, role }, vision);
+    const kept = ids.filter(isVisible);
+    if (kept.length === ids.length) continue;
+    const path = toPointer('targets', playerId);
+    ops.push(kept.length === 0 ? { op: 'remove', path } : { op: 'replace', path, value: kept });
+  }
+  return ops;
+}
+
 function detectionSignature(det: TargetDetectionResult): string {
   return `${det.level}:${det.filters.join(',')}`;
 }

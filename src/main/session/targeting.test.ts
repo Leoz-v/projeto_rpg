@@ -77,18 +77,29 @@ describe('HostSession: synchronized token targeting (token.target)', () => {
     applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: goblin2, hidden: true } }, views);
     applyAndCheckViews(session, GM.playerId, { kind: 'token.target', data: { tokenIds: [goblin1, goblin2] } }, views);
 
-    // GM sees both targets, Ana only sees visible Goblin 1 in both GM's and her own targets
+    // GM sees both targets; the Host has removed Goblin 2 from Ana's selection.
+    expect(session.state.targets[ANA.playerId]).toEqual([goblin1]);
+    // Ana only sees visible Goblin 1 in both GM's and her own targets
     expect(views[GM.playerId]?.targets[GM.playerId]).toEqual([goblin1, goblin2]);
     expect(views[ANA.playerId]?.targets[GM.playerId]).toEqual([goblin1]);
     expect(views[ANA.playerId]?.targets[ANA.playerId]).toEqual([goblin1]);
 
     // Ana cannot target hidden Goblin 2 directly
-    const hiddenAttempt = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [goblin2] } });
-    expect(hiddenAttempt.result.status).toBe('rejected');
+    const rev = session.rev;
+    const hiddenAttempt = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [goblin1, goblin2] } });
+    expect(hiddenAttempt.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state.targets[ANA.playerId]).toEqual([goblin1]);
+    expect(session.rev).toBe(rev);
+
+    // Revealing a token must not restore a player's discarded target.
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: goblin2, hidden: false } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([goblin1]);
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: goblin2, hidden: true } }, views);
 
     // Removing Goblin 1 removes it from everyone's targets
     applyAndCheckViews(session, GM.playerId, { kind: 'token.remove', data: { tokenId: goblin1 } }, views);
     expect(session.state.targets[GM.playerId]).toEqual([goblin2]);
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
     expect(views[ANA.playerId]?.targets[GM.playerId]).toBeUndefined();
 
     // Clearing targets removes the player's entry
