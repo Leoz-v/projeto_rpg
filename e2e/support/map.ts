@@ -38,6 +38,8 @@ export async function createMap(gm: Person, name: string): Promise<void> {
 /** Põe um monstro do compêndio no centro da tela. */
 export async function placeMonster(gm: Person, monster: string, options: { name: string; owner?: string }): Promise<void> {
   await openTool(gm, 'Tokens');
+  const add = gm.page.getByRole('button', { name: 'Adicionar token', exact: true });
+  if (await add.isVisible()) await add.click();
   const tokens = panel(gm, 'Tokens');
   const change = tokens.getByRole('button', { name: 'Trocar', exact: true });
   if (await change.isVisible()) await change.click();

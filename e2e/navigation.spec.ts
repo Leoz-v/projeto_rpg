@@ -19,8 +19,8 @@ test('changing lobby role keeps both drafts and exposes only the active form', a
 });
 
 test('role tools, compact navigation and quick rolls preserve drafts and roll privacy', async ({ table: { gm, player } }) => {
-  const rail = player.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
-  await expect(rail.getByRole('button')).toHaveText(['Fichas', /Sessão.*online/]);
+  const navigation = player.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
+  await expect(navigation.getByRole('button')).toHaveText(['Fichas', /Sessão.*online/]);
   await gm.page.setViewportSize({ width: 900, height: 640 });
   await gm.page.getByLabel('Novo personagem').fill('Lia');
   await openTool(gm, 'Mapas');
@@ -123,4 +123,34 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await options.click();
   await gm.page.getByRole('button', { name: 'Encerrar combate' }).click();
   await expect(player.page.getByRole('region', { name: 'Combate', exact: true })).toHaveCount(0);
+});
+
+test('the desktop toolbar returns all drawer space and switches between picking and placing tokens', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await player.page.setViewportSize({ width: 1920, height: 1080 });
+  await createMap(gm, 'Galeria');
+  for (const person of [gm, player]) {
+    const width = () => canvas(person).evaluate((element) => element.clientWidth);
+    const navigation = person.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
+    const active = navigation.getByRole('button', { pressed: true });
+    const tool = await active.getAttribute('aria-label');
+    const initial = await width();
+    const divider = person.page.getByRole('separator', { name: 'Largura das ferramentas' });
+    await expect(divider).toHaveAttribute('aria-valuenow', '264');
+    await person.page.getByRole('button', { name: 'Recolher painel' }).press('Escape');
+    await expect.poll(width).toBe(initial + 264);
+    const previous = navigation.getByRole('button', { name: tool ?? '', exact: true });
+    await expect(previous).toBeFocused();
+    await previous.press('Enter');
+    await expect.poll(width).toBe(initial);
+  }
+  await placeMonster(gm, 'Wolf', { name: 'Névoa' });
+  const picker = page.getByLabel('Selecionar token no mapa');
+  await picker.selectOption({ label: 'Névoa' });
+  await expect(page.getByLabel('Oculto dos jogadores')).toBeVisible();
+  await expect(page.getByLabel('Nome do token')).toBeHidden();
+  await page.getByRole('button', { name: 'Adicionar token', exact: true }).click();
+  await expect(picker).toHaveValue('');
+  await expect(page.getByLabel('Nome do token')).toBeVisible();
 });

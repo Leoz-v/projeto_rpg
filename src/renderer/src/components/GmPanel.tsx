@@ -22,7 +22,7 @@ import { FogPanel } from './FogPanel';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 import { MapCard } from './MapCard';
 import { MapGridModal } from './MapGridModal';
-import type { TableTool } from './TableScreen';
+import type { TableTool } from './TableTools';
 import type { MapViewerMode } from './MapView';
 import { clearActiveMapDrag, type MapDragPayload, startMapDrag } from './map-drag';
 import { countTokensByMap } from './map-preview';
@@ -231,6 +231,26 @@ function Maps({
       badge={mapList.length > 0 ? <span className="tag">{mapList.length}</span> : undefined}
       defaultOpen
     >
+      {!open && mapList.length > 0 && (
+        <div className="scene-directory">
+          <input type="search" placeholder="Buscar mapa" aria-label="Buscar mapa" value={search} onChange={(e) => { setSearch(e.target.value); }} />
+          {visibleMaps.length === 0 && <p className="hint">Nenhum mapa encontrado.</p>}
+          <ul className="map-cards">
+            {visibleMaps.map((m) => (
+              <MapCard
+                key={m.id}
+                map={m}
+                tokenCount={tokenCounts[m.id] ?? 0}
+                isActive={m.id === activeMapId}
+                activeViewerMode={activeViewerMode}
+                onActivate={activateMap}
+                onSwitchViewerMode={onSelectViewerMode}
+                onOpen3dEditor={onOpen3dEditor}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
       {open ? (
         <form className="stack" onSubmit={(e) => void create(e)}>
           <label>
@@ -320,7 +340,7 @@ function Maps({
                 setOpen(true);
               }}
             >
-              <Icon name="map" /> Novo mapa 2D
+              Novo mapa 2D
             </button>
             <button
               type="button"
@@ -329,18 +349,19 @@ function Maps({
                 onOpen3dEditor(null);
               }}
             >
-              <Icon name="cubes" /> Novo mapa 3D
+              Novo mapa 3D
             </button>
           </div>
           <button
             type="button"
-            className="secondary"
+            className="link"
+            title="Importar mapa 3D (.vttmap.json)"
             disabled={importing3d}
             onClick={() => {
               import3dInputRef.current?.click();
             }}
           >
-            {importing3d ? 'Importando mapa 3D…' : 'Importar mapa 3D (.vttmap.json)…'}
+            {importing3d ? 'Importando mapa 3D…' : 'Importar mapa 3D…'}
           </button>
           <input
             ref={import3dInputRef}
@@ -351,26 +372,6 @@ function Maps({
               void handleImport3dFile(e);
             }}
           />
-        </div>
-      )}
-      {!open && mapList.length > 0 && (
-        <div className="scene-directory">
-          <input type="search" placeholder="Buscar mapa" aria-label="Buscar mapa" value={search} onChange={(e) => { setSearch(e.target.value); }} />
-          {visibleMaps.length === 0 && <p className="hint">Nenhum mapa encontrado.</p>}
-          <ul className="map-cards">
-            {visibleMaps.map((m) => (
-              <MapCard
-                key={m.id}
-                map={m}
-                tokenCount={tokenCounts[m.id] ?? 0}
-                isActive={m.id === activeMapId}
-                activeViewerMode={activeViewerMode}
-                onActivate={activateMap}
-                onSwitchViewerMode={onSelectViewerMode}
-                onOpen3dEditor={onOpen3dEditor}
-              />
-            ))}
-          </ul>
         </div>
       )}
       {previewOpen && background && (
@@ -411,7 +412,7 @@ function useMonsterSearch(query: string): MonsterSummary[] {
   return active && found.query === query ? found.results : [];
 }
 
-function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: MapStageHandle | null; selectedId: string | null; onError: (m: string | null) => void }) {
+function Tokens({ view, stage, selectedId, onSelectToken, onError }: { onSelectToken: (id: string | null) => void; view: TableView; stage: MapStageHandle | null; selectedId: string | null; onError: (m: string | null) => void }) {
   const { state } = view;
   const map = state.activeMapId !== null ? state.maps[state.activeMapId] : undefined;
   const [query, setQuery] = useState('');
@@ -423,13 +424,13 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
   const [hpMax, setHpMax] = useState('');
   const results = useMonsterSearch(monster ? '' : query);
   const players = Object.entries(state.players).filter(([, p]) => p.role === 'player');
-  const selected = selectedId !== null ? state.tokens[selectedId] : undefined;
+  const selected = selectedId !== null && state.tokens[selectedId]?.mapId === map?.id ? state.tokens[selectedId] : undefined;
   const selectedHealth = selected ? tokenHealth(selected, state.characters, {}) : null;
 
   if (!map) return null;
-  const namesOnMap = Object.values(state.tokens)
-    .filter((t) => t.mapId === map.id)
-    .map((t) => t.name);
+  const onMap = Object.values(state.tokens).filter((t) => t.mapId === map.id)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+  const namesOnMap = onMap.map((t) => t.name);
 
   const choose = (m: MonsterSummary): void => {
     setMonster(m);
@@ -496,27 +497,26 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
   };
 
   return (
-    <SidebarSection
-      id="tokens"
-      title="Monstros e tokens avulsos"
-      ariaLabel="Tokens"
-      className="panel"
-      badge={namesOnMap.length > 0 ? <span className="tag">{namesOnMap.length}</span> : undefined}
-      defaultOpen
-      autoExpandWhen={selected !== undefined}
-    >
-      {selected && (
-        <div className="selected stack">
-          <div className="row">
-            <span>
-              Selecionado: <strong>{selected.name}</strong>
-              {selected.hidden && <span className="tag">oculto</span>}
-              {isTokenDead(selected, state.characters) && <span className="tag">morto</span>}
-            </span>
-            <button type="button" className="link danger" onClick={() => void sendIntent({ kind: 'token.remove', data: { tokenId: selected.id } }).then(onError)}>
-              Remover token
-            </button>
+    <>
+      {onMap.length > 0 && (
+        <div className="token-selection" role="region" aria-label="Tokens no mapa">
+          <label htmlFor="token-picker">No mapa <span>{onMap.length}</span></label>
+          <div className="directory-search">
+            <select id="token-picker" aria-label="Selecionar token no mapa" value={selected?.id ?? ''}
+              onChange={(event) => { onSelectToken(event.target.value || null); }}>
+              <option value="">Selecionar token</option>
+              {onMap.map((token) => <option key={token.id} value={token.id}>{token.name}{token.hidden ? ' (oculto)' : ''}</option>)}
+            </select>
+            {selected && (
+              <button type="button" title="Desmarcar e adicionar token" aria-label="Adicionar token" onClick={() => { onSelectToken(null); }}>
+                <Icon name="plus" />
+              </button>
+            )}
           </div>
+        </div>
+      )}
+      {selected && (
+        <div className="selected stack token-inspector sidebar-section">
           <div className="row">
             <label className="check">
               <input
@@ -584,155 +584,166 @@ function Tokens({ view, stage, selectedId, onError }: { view: TableView; stage: 
               />
             </>
           )}
-          <TokenVisionControl key={`vision:${selected.id}`} token={selected} defaultFeet={map.fog.visionFeet} onError={onError} />
+          <details>
+            <summary>Opções do token</summary>
+            <TokenVisionControl key={`vision:${selected.id}`} token={selected} defaultFeet={map.fog.visionFeet} onError={onError} />
+            <button type="button" className="link danger" onClick={() => void sendIntent({ kind: 'token.remove', data: { tokenId: selected.id } }).then(onError)}>
+              Remover token
+            </button>
+          </details>
         </div>
       )}
-      <form className="stack" onSubmit={(e) => void place(e)}>
-        {monster ? (
-          <div
-            className="chosen draggable-to-map"
-            draggable
-            title="Arraste para o mapa para colocar o token"
-            onDragStart={(e) => {
-              const payload = buildFormDragPayload();
-              if (payload) startMapDrag(e.dataTransfer, payload);
-            }}
-            onDragEnd={clearActiveMapDrag}
-          >
-            <span>
-              <span className="drag-grip" aria-hidden="true">
-                ⋮⋮
-              </span>{' '}
-              {monster.name}{' '}
-              <span className="hint">
-                ({sizeLabel(monster.size)}, ND {crLabel(monster.cr)})
-              </span>
-            </span>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setMonster(null);
-              }}
-            >
-              Trocar
-            </button>
-          </div>
-        ) : (
-          <label>
-            Monstro do compêndio (opcional)
-            <input
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-              }}
-              placeholder="ex.: goblin"
-            />
-          </label>
-        )}
-        {results.length > 0 && (
-          <ul className="results">
-            {results.map((m) => (
-              <li
-                key={m.id}
-                className="draggable-to-map"
+      <div hidden={!!selected}>
+        <SidebarSection id="tokens" title="Monstros e tokens avulsos" ariaLabel="Tokens" className="panel token-form">
+          <form className="stack" onSubmit={(e) => void place(e)}>
+            {monster ? (
+              <div
+                className="chosen draggable-to-map"
                 draggable
-                title="Clique para configurar ou arraste para o mapa"
+                title="Arraste para o mapa para colocar o token"
                 onDragStart={(e) => {
-                  startMapDrag(e.dataTransfer, { kind: 'monster', monsterId: m.id, name: m.name, size: m.size });
+                  const payload = buildFormDragPayload();
+                  if (payload) startMapDrag(e.dataTransfer, payload);
                 }}
                 onDragEnd={clearActiveMapDrag}
               >
-                <span className="drag-grip" aria-hidden="true">
-                  ⋮⋮
-                </span>{' '}
+                <span>
+                  <span className="drag-grip" aria-hidden="true">
+                    ⋮⋮
+                  </span>{' '}
+                  {monster.name}{' '}
+                  <span className="hint">
+                    ({sizeLabel(monster.size)}, ND {crLabel(monster.cr)})
+                  </span>
+                </span>
                 <button
                   type="button"
                   className="link"
                   onClick={() => {
-                    choose(m);
+                    setMonster(null);
                   }}
                 >
-                  {m.name}
-                </button>{' '}
-                <span className="hint">
-                  {sizeLabel(m.size)}, ND {crLabel(m.cr)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <label>
-          Nome do token
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-            required
-            maxLength={100}
-          />
-        </label>
-        <label>
-          Tamanho
-          <select
-            value={size}
-            onChange={(e) => {
-              setSize(SIZES.find((s) => s.value === e.target.value)?.value ?? 'medium');
-            }}
-          >
-            {SIZES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {players.length > 0 && (
-          <fieldset>
-            <legend>Quem pode mover</legend>
-            {players.map(([id, p]) => (
-              <label key={id} className="check">
+                  Trocar
+                </button>
+              </div>
+            ) : (
+              <label>
+                Monstro do compêndio (opcional)
                 <input
-                  type="checkbox"
-                  checked={owners.includes(id)}
+                  value={query}
                   onChange={(e) => {
-                    setOwners(e.target.checked ? [...owners, id] : owners.filter((o) => o !== id));
+                    setQuery(e.target.value);
                   }}
+                  placeholder="ex.: goblin"
                 />
-                {p.displayName}
               </label>
-            ))}
-          </fieldset>
-        )}
-        <label>
-          PV máximos (opcional)
-          <input
-            type="number"
-            min={1}
-            value={hpMax}
-            placeholder={monster ? 'média do monstro' : 'sem PV'}
-            onChange={(e) => {
-              setHpMax(e.target.value);
-            }}
-          />
-        </label>
-        <ImagePicker value={image} onChange={setImage} onError={onError} />
-        <button
-          type="submit"
-          className={name.trim() !== '' || monster ? 'draggable-to-map' : undefined}
-          draggable={name.trim() !== '' || monster !== null}
-          title={name.trim() !== '' || monster ? 'Clique para colocar no centro ou arraste para o mapa' : undefined}
-          onDragStart={(e) => {
-            const payload = buildFormDragPayload();
-            if (payload) startMapDrag(e.dataTransfer, payload);
-          }}
-          onDragEnd={clearActiveMapDrag}
-        >
-          Colocar no mapa
-        </button>
-      </form>
-    </SidebarSection>
+            )}
+            {results.length > 0 && (
+              <ul className="results">
+                {results.map((m) => (
+                  <li
+                    key={m.id}
+                    className="draggable-to-map"
+                    draggable
+                    title="Clique para configurar ou arraste para o mapa"
+                    onDragStart={(e) => {
+                      startMapDrag(e.dataTransfer, { kind: 'monster', monsterId: m.id, name: m.name, size: m.size });
+                    }}
+                    onDragEnd={clearActiveMapDrag}
+                  >
+                    <span className="drag-grip" aria-hidden="true">
+                      ⋮⋮
+                    </span>{' '}
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        choose(m);
+                      }}
+                    >
+                      {m.name}
+                    </button>{' '}
+                    <span className="hint">
+                      {sizeLabel(m.size)}, ND {crLabel(m.cr)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label>
+              Nome do token
+              <input
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+                required
+                maxLength={100}
+              />
+            </label>
+            <label>
+              Tamanho
+              <select
+                value={size}
+                onChange={(e) => {
+                  setSize(SIZES.find((s) => s.value === e.target.value)?.value ?? 'medium');
+                }}
+              >
+                {SIZES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {players.length > 0 && (
+              <fieldset>
+                <legend>Quem pode mover</legend>
+                {players.map(([id, p]) => (
+                  <label key={id} className="check">
+                    <input
+                      type="checkbox"
+                      checked={owners.includes(id)}
+                      onChange={(e) => {
+                        setOwners(e.target.checked ? [...owners, id] : owners.filter((o) => o !== id));
+                      }}
+                    />
+                    {p.displayName}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <label>
+              PV máximos (opcional)
+              <input
+                type="number"
+                min={1}
+                value={hpMax}
+                placeholder={monster ? 'média do monstro' : 'sem PV'}
+                onChange={(e) => {
+                  setHpMax(e.target.value);
+                }}
+              />
+            </label>
+            <ImagePicker value={image} onChange={setImage} onError={onError} />
+            <button
+              type="submit"
+              className={name.trim() !== '' || monster ? 'draggable-to-map' : undefined}
+              draggable={name.trim() !== '' || monster !== null}
+              title={name.trim() !== '' || monster ? 'Clique para colocar no centro ou arraste para o mapa' : undefined}
+              onDragStart={(e) => {
+                const payload = buildFormDragPayload();
+                if (payload) startMapDrag(e.dataTransfer, payload);
+              }}
+              onDragEnd={clearActiveMapDrag}
+            >
+              Colocar no mapa
+            </button>
+          </form>
+        </SidebarSection>
+        <CharacterTokens view={view} stage={stage} onError={onError} />
+      </div>
+    </>
   );
 }
 
@@ -864,6 +875,7 @@ export function GmPanel({
   view,
   stage,
   selectedId,
+  onSelectToken,
   fogTool,
   onFogTool,
   activeViewerMode,
@@ -874,6 +886,7 @@ export function GmPanel({
   view: TableView;
   stage: MapStageHandle | null;
   selectedId: string | null;
+  onSelectToken: (id: string | null) => void;
   fogTool: FogTool;
   onFogTool: (tool: FogTool) => void;
   activeViewerMode: MapViewerMode;
@@ -900,8 +913,7 @@ export function GmPanel({
       </div>
       <div className="tool-panel" hidden={tool !== 'tokens'}>
         {view.state.activeMapId === null && <p className="hint">Abra um mapa em Mapas para colocar personagens ou monstros.</p>}
-        <CharacterTokens view={view} stage={stage} onError={setError} />
-        <Tokens view={view} stage={stage} selectedId={selectedId} onError={setError} />
+        <Tokens view={view} stage={stage} selectedId={selectedId} onSelectToken={onSelectToken} onError={setError} />
       </div>
       <div className="tool-panel" hidden={tool !== 'encounters'}>
         {view.state.activeMapId !== null && (
@@ -916,6 +928,10 @@ export function GmPanel({
       <div className="tool-panel" hidden={tool !== 'journey'}>
         <RestPanel state={view.state} />
         <DawnPanel />
+        <SidebarSection id="travel" title="Viagem" ariaLabel="Viagem" className="panel" defaultOpen={false}>
+          <TravelPanel state={view.state} onError={setError} />
+        </SidebarSection>
+        <h3 className="tool-group">Obstáculos</h3>
         <SidebarSection id="traps" title="Armadilhas" ariaLabel="Armadilhas" className="panel" defaultOpen={false}>
           <TrapPanel state={view.state} onError={setError} />
         </SidebarSection>
@@ -924,9 +940,6 @@ export function GmPanel({
         </SidebarSection>
         <SidebarSection id="afflictions" title="Maldições e contágios" ariaLabel="Maldições e contágios" className="panel" defaultOpen={false}>
           <AfflictionPanel state={view.state} onError={setError} />
-        </SidebarSection>
-        <SidebarSection id="travel" title="Viagem" ariaLabel="Viagem" className="panel" defaultOpen={false}>
-          <TravelPanel state={view.state} onError={setError} />
         </SidebarSection>
       </div>
     </>

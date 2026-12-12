@@ -127,7 +127,7 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
                 setTargetId(e.target.value);
               }}
             >
-              {requireExplicitTarget && <option value="">Escolha um alvo</option>}
+              {targets.length === 0 ? <option value="">Sem outros alvos no mapa</option> : requireExplicitTarget && <option value="">Escolha um alvo</option>}
               {targets.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -172,7 +172,7 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
                   setTargetId(e.target.value);
                 }}
               >
-                {requireExplicitTarget && <option value="">Escolha um alvo</option>}
+                {targets.length === 0 ? <option value="">Sem outros alvos no mapa</option> : requireExplicitTarget && <option value="">Escolha um alvo</option>}
               {targets.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -286,4 +286,3 @@ export function MonsterActionControls({ tokenId, uses, targets, onError, actions
     </div>
   );
 }
-

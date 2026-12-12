@@ -70,13 +70,17 @@ export function Characters({ view, stage, onOpen }: { view: TableView; stage: Ma
       badge={characters.length > 0 ? <span className="tag">{characters.length}</span> : undefined}
       defaultOpen
     >
-      {characters.length === 0 ? (
-        <p className="hint">Crie o primeiro personagem para abrir a ficha.</p>
-      ) : (
+      {characters.length > 0 && (
         <>
-          <input type="search" aria-label="Buscar por personagem ou jogador" placeholder="Personagem ou jogador" value={query} onChange={(e) => { setQuery(e.target.value); }} />
-          {filtered.length === 0 && <p className="hint">Nenhum personagem encontrado.</p>}
-          <ul className="roster">
+          <div className="directory-search">
+            <input type="search" aria-label="Buscar por personagem ou jogador" placeholder="Personagem ou jogador" value={query} onChange={(e) => { setQuery(e.target.value); }} />
+            <button type="button" aria-expanded={adding} aria-label={adding ? 'Cancelar' : 'Novo personagem'}
+              title={adding ? 'Cancelar' : 'Novo personagem'} onClick={() => { setAdding(!adding); }}>
+              <Icon name={adding ? 'xmark' : 'plus'} />
+            </button>
+          </div>
+          {!adding && filtered.length === 0 && <p className="hint">Nenhum personagem encontrado.</p>}
+          {!adding && <ul className="roster">
             {filtered.map((c) => (
               <li
                 key={c.id}
@@ -119,16 +123,11 @@ export function Characters({ view, stage, onOpen }: { view: TableView; stage: Ma
                 )}
               </li>
             ))}
-          </ul>
+          </ul>}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {characters.length > 0 && (
-        <button type="button" className="secondary toggle-actor" aria-expanded={adding} onClick={() => { setAdding(!adding); }}>
-          <Icon name={adding ? 'xmark' : 'plus'} /> {adding ? 'Cancelar' : 'Novo personagem'}
-        </button>
-      )}
-      {(characters.length === 0 || adding) && <form className="stack" onSubmit={(e) => void create(e)}>
+      {(characters.length === 0 || adding) && <form className="stack new-character" onSubmit={(e) => void create(e)}>
         <label>
           Novo personagem
           <input
