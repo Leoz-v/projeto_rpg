@@ -23,7 +23,7 @@ import { RegisteredFactions } from './TidyFactionSheetHost';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
-import { HomebrewItemCatalog } from './HomebrewItemCatalog';
+import { CompendiumPanel } from './CompendiumPanel';
 import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { readSectionOpen, SidebarSection, writeSectionOpen } from './SidebarSection';
@@ -294,11 +294,11 @@ export function TableScreen({ view }: { view: TableView }) {
               onSelectViewerMode={setMapViewerMode}
               onOpen3dEditor={open3dEditor}
             />
-            <div className="tool-panel" hidden={tool !== 'catalog'}>
-              <HomebrewItemCatalog key={`homebrew:${campaignId}`} view={view} />
-            </div>
           </>
         )}
+        <div className="tool-panel" hidden={tool !== 'catalog'}>
+          <CompendiumPanel key={`compendium:${campaignId}`} view={view} active={tool === 'catalog'} />
+        </div>
       </ToolDrawer>
       {is3dEditorOpen ? (
         <div className="map" aria-hidden="true" />

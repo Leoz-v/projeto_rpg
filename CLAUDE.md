@@ -78,6 +78,8 @@ A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por 
 
 As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)).
 
+O Compêndio reúne consulta ao SRD e itens publicados da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)).
+
 ## Integração das fichas (Tidy 5e Sheets)
 
 O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).

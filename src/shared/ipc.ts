@@ -1,3 +1,4 @@
+import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -15,6 +16,7 @@ export const IpcChannel = {
   listCampaigns: 'campaigns:list',
   deleteCampaign: 'campaigns:delete',
   searchMonsters: 'compendium:search-monsters',
+  browseCompendium: 'compendium:browse',
   hostTable: 'table:host',
   joinTable: 'table:join',
   leaveTable: 'table:leave',
@@ -395,6 +397,7 @@ export interface VttApi {
   chatHistory(before: number, limit: number): Promise<IpcResult<ChatHistoryPage>>;
   /** Monstros do compêndio cujo nome contém o texto (até 20). */
   searchMonsters(query: string): Promise<IpcResult<MonsterSummary[]>>;
+  browseCompendium(query: CompendiumQuery): Promise<IpcResult<CompendiumPage>>;
   /** Ficha calculada de um personagem da mesa atual. */
   characterSheet(characterId: string): Promise<IpcResult<CharacterSheetView>>;
   /** Itens do compêndio cujo nome contém o texto (até 30). */

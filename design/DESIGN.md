@@ -12,13 +12,13 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Encontros | Preparar o encontro, abrir a ficha de encontro, iniciar combate | Mestre |
 | Combate | Acompanhar a ordem sob o mapa e passar a vez. A engrenagem permite ao mestre editar a iniciativa, incluir ou remover participantes e encerrar o combate | Ambos, durante o combate |
 | Jornada | Descanso, passagem de tempo e viagem | Mestre |
-| Homebrew | Consultar e editar o catálogo da campanha | Mestre |
+| Compêndio | Buscar no SRD e nos itens publicados; a seção Homebrew mantém rascunhos e publicação | Ambos (edição só para o mestre) |
 | Sessão | Consultar participantes, configurar fichas ou acessar Sobre. O anfitrião pode copiar o endereço | Ambos |
 | Mapa | Alternar visualização, mirar, medir e acessar o menu do token. Em 2D, usar os controles de zoom e enquadramento no canto inferior direito. O mestre coloca gabaritos em Área livre. Ferramentas de edição seguem as permissões do mestre | Ambos |
 | Chat | Responder às pendências, enviar mensagens ou rolar dados | Ambos |
 | Janelas abertas | Trazer uma ficha à frente ou restaurá-la pelo cabeçalho | Ambos, quando há janelas abertas |
 
-O cabeçalho reúne as ferramentas de cada papel. O jogador vê Fichas e Sessão. O mestre também tem Mapas, Tokens, Encontros, Jornada e Homebrew. Repetir a seleção recolhe o painel. O botão de recolher e a tecla Esc dentro do painel, fora dos campos e diálogos, devolvem o foco à ferramenta. As janelas das fichas conservam seu conteúdo e seus temas.
+O cabeçalho reúne as ferramentas de cada papel. O jogador vê Fichas, Compêndio e Sessão. O mestre também tem Mapas, Tokens, Encontros e Jornada, além de editar Homebrew no Compêndio. Repetir a seleção recolhe o painel. O botão de recolher e a tecla Esc dentro do painel, fora dos campos e diálogos, devolvem o foco à ferramenta. As janelas das fichas conservam seu conteúdo e seus temas.
 
 ## Composição e estados
 

@@ -444,13 +444,21 @@ test('Cutting Words: the Bard cuts the damage of an enemy roll from the chat, be
 });
 
 test('GM creates, edits and publishes a homebrew item through the Tidy sheet', async ({ table: { gm, player } }) => {
-  await openTool(gm, 'Homebrew');
+  await openTool(player, 'Compêndio');
+  const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  await library.getByLabel('Fonte').selectOption('campaign');
+  await library.getByLabel('Buscar no compêndio').fill('corda');
+  await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
+  await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
   const catalog = gm.page.getByRole('region', { name: 'Itens homebrew' });
   await expect(catalog.getByRole('button', { name: 'Itens homebrew' })).toHaveAttribute('aria-expanded', 'true');
   await catalog.getByLabel('Nome do novo item').fill('Corda de teste');
   await catalog.getByRole('button', { name: 'Criar rascunho' }).click();
   await expect(catalog.getByText('Corda de teste', { exact: true })).toBeVisible();
   await expect(player.page.getByRole('region', { name: 'Itens homebrew' })).toHaveCount(0);
+  await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
   await catalog.getByRole('button', { name: 'Editar ficha' }).click();
   const sheet = gm.page.getByRole('dialog', { name: 'Corda de teste', exact: true });
   await sheet.getByTitle('Alternar para Modo Edição').click();
@@ -462,6 +470,7 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await edited.getByRole('button', { name: 'Fechar ficha' }).click();
   await catalog.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]?.definition.name).toBe('Corda revisada');
+  await expect(library.getByText('Corda revisada', { exact: true })).toBeVisible();
   const result = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda revisada'));
   expect(result).toMatchObject({ ok: true, value: [{ name: 'Corda revisada' }] });
   await catalog.getByRole('button', { name: 'Ver ficha' }).click();
@@ -476,6 +485,8 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]).toMatchObject({ revision: 3, definition: { name: 'Corda final' } });
   await expect(revised.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
   await revised.getByRole('button', { name: 'Fechar ficha' }).click();
+  await expect(library.getByText('Corda final', { exact: true })).toBeVisible();
+  await expect(library.getByText('Corda revisada', { exact: true })).toHaveCount(0);
   const updated = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda final'));
   expect(updated).toMatchObject({ ok: true, value: [{ name: 'Corda final' }] });
   await catalog.getByRole('button', { name: 'Copiar para rascunho' }).click();

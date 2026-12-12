@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { loadSrdCompendium } from 'rules-engine';
+import { COMPENDIUM_PAGE_SIZE, CompendiumQuerySchema, type CompendiumQuery } from '../shared/compendium-browser';
+import { PublishedItemDefinitionsSchema } from '../shared/protocol';
+import { browseCompendium } from './compendium-browser';
+
+const srd = loadSrdCompendium();
+const all: CompendiumQuery = { query: '', category: 'all', source: 'all', page: 0 };
+const id = '123e4567-e89b-42d3-a456-426614174000';
+const publication = (name: string, revision: number) => PublishedItemDefinitionsSchema.parse({
+  [id]: { id, revision, definition: { id: 'homebrew_flask', name, kind: 'gear', description: 'Souvenir.' } },
+});
+
+describe('browseCompendium', () => {
+  it('combines accent-insensitive queries, source and category', () => {
+    const published = publication('Frasco do Dragão', 1);
+    const query = { ...all, query: 'DRAGAO frasco', category: 'items', source: 'campaign' } as const;
+    expect(browseCompendium(srd, published, query).entries).toMatchObject([
+      { id: 'homebrew_flask', name: 'Frasco do Dragão', source: 'campaign', description: 'Souvenir.' },
+    ]);
+    expect(browseCompendium(srd, published, { ...query, source: 'srd' }).total).toBe(0);
+    expect(browseCompendium(srd, published, { ...query, category: 'spells' }).total).toBe(0);
+    expect(browseCompendium(srd, undefined, query).total).toBe(0);
+  });
+
+  it('reflects the published revision without mutating the SRD or leaking to another campaign', () => {
+    const query = { ...all, query: 'frasco', source: 'campaign' } as const;
+    expect(browseCompendium(srd, publication('Frasco antigo', 1), query).entries[0]?.name).toBe('Frasco antigo');
+    expect(browseCompendium(srd, publication('Frasco novo', 2), query).entries[0]?.name).toBe('Frasco novo');
+    expect(browseCompendium(srd, undefined, query).entries).toEqual([]);
+    expect(srd.items.some(item => item.id === 'homebrew_flask')).toBe(false);
+  });
+
+  it('paginates without repeating entries and clamps the page if the result count shrinks', () => {
+    const first = browseCompendium(srd, undefined, all);
+    const next = browseCompendium(srd, undefined, { ...all, page: 1 });
+    const key = (entry: typeof first.entries[number]): string => `${entry.category}:${entry.kind}:${entry.id}`;
+    expect(first.entries).toHaveLength(COMPENDIUM_PAGE_SIZE);
+    expect(next.total).toBe(first.total);
+    expect(next.entries.some(row => first.entries.some(entry => key(row) === key(entry)))).toBe(false);
+    const filtered = browseCompendium(srd, undefined, { ...all, page: 99, category: 'spells', query: 'fireball' });
+    expect(filtered.page).toBe(0);
+    expect(filtered.entries[0]).toMatchObject({ id: 'fireball', source: 'srd' });
+    expect(filtered.entries[0]?.facts).toContain('3º círculo');
+  });
+
+  it('browses the official types and rejects malformed IPC queries', () => {
+    expect(browseCompendium(srd, undefined, { ...all, query: 'Goblin Warrior', category: 'creatures' }).entries[0])
+      .toMatchObject({ id: 'goblin_warrior', source: 'srd' });
+    expect(browseCompendium(srd, undefined, { ...all, query: 'alert', category: 'character' }).entries)
+      .toMatchObject([{ id: 'alert', kind: 'Talento' }]);
+    expect(CompendiumQuerySchema.safeParse({ ...all, page: -1 }).success).toBe(false);
+    expect(CompendiumQuerySchema.safeParse({ ...all, source: 'drafts' }).success).toBe(false);
+    expect(CompendiumQuerySchema.safeParse({ ...all, query: 'x'.repeat(101) }).success).toBe(false);
+  });
+});
