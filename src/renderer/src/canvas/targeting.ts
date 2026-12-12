@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { Token } from '../../../shared/protocol';
-import { TOKEN_MARKER_OUTLINE, TOKEN_MARKER_STROKE, TOKEN_TARGET_SHAPE } from './token-indicators';
+import { type TokenMarkerPart, tokenTargetMarker } from './token-indicators';
 
 /**
  * Mira de tokens (nota 0122): modos de clique, comportamento de seleção
@@ -279,11 +279,16 @@ export function computePipOrigin(
 }
 
 /** Desenha as marcas compartilhadas com o mapa 3D. */
-export function drawTokenMarker(g: Graphics, side: number, shape: readonly (readonly number[])[], color: number): void {
-  for (const points of shape) {
-    g.poly(points.map(point => (point + 0.5) * side))
-      .fill(color)
-      .stroke({ width: TOKEN_MARKER_STROKE * side, color: TOKEN_MARKER_OUTLINE, join: 'round' });
+export function drawTokenMarker(g: Graphics, side: number, parts: readonly TokenMarkerPart[]): void {
+  const pixel = (value: number): number => (value + 0.5) * side;
+  for (const part of parts) {
+    if (part.kind === 'circle') {
+      g.circle(pixel(part.x), pixel(part.y), part.radius * side);
+      if (part.fill !== undefined) g.fill(part.fill);
+    } else {
+      g.moveTo(pixel(part.x), pixel(part.y)).lineTo(pixel(part.toX), pixel(part.toY));
+    }
+    g.stroke({ color: part.color, width: part.width * side, cap: 'round' });
   }
 }
 
@@ -304,7 +309,7 @@ export function drawTargetReticle(
 
   switch (style) {
     case 'default':
-      drawTokenMarker(g, side, TOKEN_TARGET_SHAPE, fillColor);
+      drawTokenMarker(g, side, tokenTargetMarker(fillColor));
       break;
     case 'crosshair1': {
       const rw = 8 * scale;

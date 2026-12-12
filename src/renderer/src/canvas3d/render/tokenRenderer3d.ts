@@ -7,7 +7,7 @@ import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
 import {
-  TOKEN_MARKER_OUTLINE, TOKEN_MARKER_STROKE, TOKEN_SELECTION_COLOR, TOKEN_SELECTION_SHAPE, TOKEN_TARGET_SHAPE,
+  TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
@@ -76,7 +76,7 @@ interface Token3dEntry {
   /** Sprite vertical com billboard cilíndrico (visível em `perspective`/`orthographic`). */
   billboardMesh: Mesh3D;
   billboardMat: FlatMaterial;
-  /** Moldura dourada de seleção, coplanar ao retrato. */
+  /** Contorno de seleção, coplanar ao retrato. */
   selection: Mesh3D;
   /** Anel verde do combatente da vez no chão. */
   turnRing: Mesh3D;
@@ -227,31 +227,30 @@ function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, 
 }
 
 // A mesma geometria do Pixi 2D, em uma textura reutilizada por todos os tokens.
-const MARKER_PLANE_SCALE = 1.32;
-
-function createMarkerTexture(shape: readonly (readonly number[])[], color: number): Texture {
+function createMarkerTexture(parts: readonly TokenMarkerPart[]): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_SIZE;
   canvas.height = TEX_SIZE;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const side = TEX_SIZE / MARKER_PLANE_SCALE;
-    const toPixel = (point: number): number => TEX_SIZE / 2 + point * side;
-    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-    ctx.strokeStyle = `#${TOKEN_MARKER_OUTLINE.toString(16).padStart(6, '0')}`;
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = TOKEN_MARKER_STROKE * side;
-    for (const points of shape) {
+    const side = TEX_SIZE / TOKEN_MARKER_PLANE_SCALE;
+    const pixel = (point: number): number => TEX_SIZE / 2 + point * side;
+    const css = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+    ctx.lineCap = 'round';
+    for (const part of parts) {
       ctx.beginPath();
-      for (let i = 0; i < points.length; i += 2) {
-        const x = points[i];
-        const y = points[i + 1];
-        if (x === undefined || y === undefined) break;
-        if (i === 0) ctx.moveTo(toPixel(x), toPixel(y));
-        else ctx.lineTo(toPixel(x), toPixel(y));
+      if (part.kind === 'circle') {
+        ctx.arc(pixel(part.x), pixel(part.y), part.radius * side, 0, Math.PI * 2);
+        if (part.fill !== undefined) {
+          ctx.fillStyle = css(part.fill);
+          ctx.fill();
+        }
+      } else {
+        ctx.moveTo(pixel(part.x), pixel(part.y));
+        ctx.lineTo(pixel(part.toX), pixel(part.toY));
       }
-      ctx.closePath();
-      ctx.fill();
+      ctx.strokeStyle = css(part.color);
+      ctx.lineWidth = part.width * side;
       ctx.stroke();
     }
   }
@@ -347,7 +346,7 @@ export class TokenRenderer3d {
     this.hudContainer.addChild(this.lightMarkers);
 
     this.planeGeo = new PlaneGeometry({ width: 1, height: 1, flipV: true });
-    this.selectionTex = createMarkerTexture(TOKEN_SELECTION_SHAPE, TOKEN_SELECTION_COLOR);
+    this.selectionTex = createMarkerTexture(TOKEN_SELECTION_MARKER);
     this.selectionMat = new FlatMaterial({
       baseColorTexture: this.selectionTex,
       alphaMode: 'blend',
@@ -359,7 +358,7 @@ export class TokenRenderer3d {
       alphaMode: 'blend',
       doubleSided: true,
     });
-    this.targetMarkerTex = createMarkerTexture(TOKEN_TARGET_SHAPE, COLORS.target);
+    this.targetMarkerTex = createMarkerTexture(tokenTargetMarker(COLORS.target));
     this.targetMarkerMat = new FlatMaterial({
       baseColorTexture: this.targetMarkerTex,
       alphaMode: 'blend',
@@ -854,12 +853,12 @@ export class TokenRenderer3d {
     entry.billboardMesh.scale.set(standeeSize, standeeSize, 1);
     entry.billboardMesh.position.set(0, 0.04 + standeeSize * 0.5, 0);
 
-    entry.selection.scale.set(sideMeters * MARKER_PLANE_SCALE, sideMeters * MARKER_PLANE_SCALE, 1);
+    entry.selection.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
 
-    entry.turnRing.scale.set(sideMeters * 1.25, sideMeters * 1.25, 1);
+    entry.turnRing.scale.set(sideMeters * 1.31, sideMeters * 1.31, 1);
     entry.turnRing.position.set(0, 0.045, 0);
 
-    entry.targetMarker.scale.set(sideMeters * MARKER_PLANE_SCALE, sideMeters * MARKER_PLANE_SCALE, 1);
+    entry.targetMarker.scale.set(sideMeters * TOKEN_MARKER_PLANE_SCALE, sideMeters * TOKEN_MARKER_PLANE_SCALE, 1);
   }
 
   private applyViewMode(mode: CameraViewMode): void {

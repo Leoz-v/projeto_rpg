@@ -1,33 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { TOKEN_MARKER_STROKE, TOKEN_SELECTION_SHAPE, TOKEN_TARGET_SHAPE } from './token-indicators';
-
-const xs = (points: readonly number[]): number[] => points.filter((_, i) => i % 2 === 0);
-const ys = (points: readonly number[]): number[] => points.filter((_, i) => i % 2 === 1);
+import { TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, tokenTargetMarker } from './token-indicators';
 
 describe('token marker geometry', () => {
-  it('keeps the four selection corners away from the face and the horizontal aim markers', () => {
-    expect(TOKEN_SELECTION_SHAPE).toHaveLength(4);
-    const quadrants = new Set<string>();
-    for (const points of TOKEN_SELECTION_SHAPE) {
-      const x = xs(points);
-      const y = ys(points);
-      const [firstX] = x;
-      const [firstY] = y;
-      if (firstX === undefined || firstY === undefined) throw new Error('Empty corner');
-      quadrants.add(`${Math.sign(firstX)}:${Math.sign(firstY)}`);
-      expect(x.every(value => Math.sign(value) === Math.sign(firstX))).toBe(true);
-      expect(y.every(value => Math.sign(value) === Math.sign(firstY))).toBe(true);
-      expect(Math.min(...y.map(Math.abs)) - TOKEN_MARKER_STROKE / 2).toBeGreaterThan(0.15);
+  it('frames the portrait with an outline instead of drawing across the face', () => {
+    for (const part of TOKEN_SELECTION_MARKER) {
+      expect(part).toMatchObject({ kind: 'circle', x: 0, y: 0 });
+      if (part.kind !== 'circle') throw new Error('Invalid selection outline');
+      expect(part.radius - part.width / 2).toBeGreaterThan(0.455);
+      expect(part.radius + part.width / 2).toBeLessThan(0.54);
     }
-    expect(quadrants.size).toBe(4);
   });
 
-  it('places the target chevrons opposite each other without crossing the portrait or the top/bottom HUD', () => {
-    expect(TOKEN_TARGET_SHAPE).toHaveLength(2);
-    const [right, left] = TOKEN_TARGET_SHAPE;
-    if (!right) throw new Error('Missing chevron');
-    expect(left).toEqual(right.map((point, i) => i % 2 === 0 ? -point : point));
-    expect(Math.min(...xs(right)) - TOKEN_MARKER_STROKE / 2).toBeGreaterThan(0.44);
-    expect(Math.max(...ys(right).map(Math.abs)) + TOKEN_MARKER_STROKE / 2).toBeLessThan(0.15);
+  it('keeps the target badge clear of the portrait center and within the 3D texture', () => {
+    const parts = tokenTargetMarker(0xe74c3c);
+    const [badge] = parts;
+    if (badge?.kind !== 'circle') throw new Error('Missing target badge');
+    expect(badge.x - badge.radius - badge.width / 2).toBeGreaterThan(0.45);
+    expect(badge.x + badge.radius + badge.width / 2).toBeLessThan(TOKEN_MARKER_PLANE_SCALE / 2);
+    expect(Math.abs(badge.y) + badge.radius + badge.width / 2).toBeLessThan(0.4);
+    expect(parts.filter(part => part.kind === 'line')).toHaveLength(4);
   });
 });

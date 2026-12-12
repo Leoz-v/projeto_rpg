@@ -53,7 +53,7 @@ import {
   targetingVisualSignature,
   type TargetPipEntry,
 } from './targeting';
-import { TOKEN_SELECTION_COLOR, TOKEN_SELECTION_SHAPE } from './token-indicators';
+import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
@@ -210,7 +210,7 @@ interface TokenView {
   container: Container;
   /** Corpo rotacionável do token (disco, retrato e indicador de frente). */
   body: Container;
-  /** Moldura de seleção: só aparece ou some, sem redesenhar o token. */
+  /** Contorno de seleção: só aparece ou some, sem redesenhar o token. */
   selection: Graphics;
   /** Anel do combatente da vez. */
   turn: Graphics;
@@ -1031,7 +1031,7 @@ export class MapStage {
     }
 
     const selection = new Graphics();
-    drawTokenMarker(selection, side, TOKEN_SELECTION_SHAPE, TOKEN_SELECTION_COLOR);
+    drawTokenMarker(selection, side, TOKEN_SELECTION_MARKER);
     selection.visible = false;
     // Combatente da vez: um anel verde por fora do token.
     const turn = new Graphics().circle(radius, radius, radius * 1.1).stroke({ width: Math.max(4, side * 0.05), color: COLORS.active });
