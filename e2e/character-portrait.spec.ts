@@ -78,3 +78,34 @@ test('portrait defaults to unmasked actor artwork, preserves overrides and shows
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test('a player imports a portrait and the Host can display it', async ({ table: { gm, player } }) => {
+  const scratch = mkdtempSync(join(tmpdir(), 'tidy-player-art-'));
+  try {
+    const path = join(scratch, 'retrato.png');
+    const png = await player.app.evaluate(({ nativeImage }) => nativeImage
+      .createFromBitmap(Buffer.from([255, 0, 0, 255, 120, 120, 120, 255]), { width: 2, height: 1 })
+      .toPNG().toString('base64'));
+    writeFileSync(path, Buffer.from(png, 'base64'));
+    // Simula só a escolha do arquivo no diálogo nativo. Envio, gravação e leitura são reais.
+    await player.app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+    }, path);
+    const imported = await player.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.importAsset());
+    if (!imported.ok || !imported.value) throw new Error('Imagem de teste não importada');
+    const sha = imported.value.sha256;
+    const send = async (request: Intent) => {
+      const result = await player.page.evaluate(intent => (window as unknown as { vtt: VttApi }).vtt.sendIntent(intent), request);
+      expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+    };
+    await send({ kind: 'character.create', data: { name: 'Lia' } });
+    const pc = Object.values((await stateOf(player)).characters).find(entry => entry.name === 'Lia');
+    if (!pc) throw new Error('Personagem não encontrado');
+    await send({ kind: 'character.update', data: { characterId: pc.id, portrait: sha } });
+    await expect.poll(async () => (await stateOf(gm)).characters[pc.id]?.portrait).toBe(sha);
+    const artwork = gm.page.getByRole('region', { name: 'Personagens' }).locator(`img[src="vtt-asset://${sha}"]`);
+    await expect.poll(() => artwork.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(2);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

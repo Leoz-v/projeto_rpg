@@ -3,7 +3,7 @@ import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
+import { ASSET_CHUNK_BYTES, ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { HostSession } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
@@ -428,9 +428,10 @@ describe('chat window (note 0047)', () => {
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
   });
 
-  it('lets a connected player upload an image asset to the Host', async () => {
+  it('accepts a multi-chunk upload from a connected player and keeps chat available', async () => {
     const stored = new Map<string, { bytes: Buffer; mime: 'image/png' | 'image/jpeg' | 'image/webp' }>();
-    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const pngBytes = Buffer.alloc(ASSET_CHUNK_BYTES + 12);
+    pngBytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const { createHash } = await import('node:crypto');
     const sha = createHash('sha256').update(pngBytes).digest('hex');
 
@@ -446,7 +447,12 @@ describe('chat window (note 0047)', () => {
       },
     });
     const ana = await join(url, 'Ana');
-    await ana.uploadAsset(sha, 'image/png', pngBytes);
+    const bia = await join(url, 'Bia');
+    const upload = ana.uploadAsset(sha, 'image/png', pngBytes);
+    const chat = bia.send({ kind: 'chat.message', data: { text: 'Pronta!' } });
+    await expect(chat).resolves.toMatchObject({ status: 'applied' });
+    await upload;
     expect(stored.get(sha)?.bytes.equals(pngBytes)).toBe(true);
+    await until(ana, state => state.chat.length > 0);
   });
 });

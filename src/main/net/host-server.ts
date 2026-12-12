@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import {
-  ASSET_TIMEOUT_MS,
+  ASSET_CHUNK_BYTES,
   type AssetMime,
   type ClientMessage,
   ClientMessageSchema,
@@ -15,9 +15,10 @@ import {
   PONG_TIMEOUT_MS,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
-import { AssetError, ChunkAssembler, toChunks } from '../assets';
+import { AssetError, sniffImageMime, toChunks } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
+import { hostUploadBudget, hostUploadRate, PendingUploads, playerUploadRate, uploadChunkBytes, type UploadRate } from './upload-limits';
 
 /**
  * Servidor WebSocket do Host (docs/network-protocol.md): handshake, entrega
@@ -49,17 +50,14 @@ export interface HostServerOptions {
   };
 }
 
-interface PendingUpload {
-  assembler: ChunkAssembler;
-  timer: NodeJS.Timeout;
-}
-
 interface Peer {
   socket: WebSocket;
   playerId?: string;
   lastPong: number;
   handshakeTimer?: NodeJS.Timeout;
-  uploads?: Map<string, PendingUpload>;
+  uploads?: PendingUploads;
+  uploadRate?: UploadRate;
+  uploadRateNoticeAt?: number;
 }
 
 const DEFAULT_MAX_PLAYERS = 8;
@@ -68,6 +66,8 @@ export class HostServer {
   private server: WebSocketServer | undefined;
   private heartbeat: NodeJS.Timeout | undefined;
   private readonly peers = new Set<Peer>();
+  private readonly uploadBudget = hostUploadBudget();
+  private readonly uploadRate = hostUploadRate();
   private readonly timings: { handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number };
 
   constructor(private readonly options: HostServerOptions) {
@@ -95,7 +95,10 @@ export class HostServer {
   /** Fecha todas as conexões e a porta. */
   async stop(): Promise<void> {
     clearInterval(this.heartbeat);
-    for (const peer of this.peers) peer.socket.terminate();
+    for (const peer of this.peers) {
+      peer.uploads?.clear();
+      peer.socket.terminate();
+    }
     const server = this.server;
     this.server = undefined;
     if (server) await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
@@ -125,7 +128,10 @@ export class HostServer {
     this.peers.add(peer);
     socket.on('message', (raw: RawData, isBinary: boolean) => { this.receive(peer, raw, isBinary); });
     socket.on('close', () => { this.drop(peer); });
-    socket.on('error', (err) => { this.log(`erro na conexão: ${err.message}`); });
+    socket.on('error', (err) => {
+      peer.uploads?.clear();
+      this.log(`erro na conexão: ${err.message}`);
+    });
   }
 
   private send(peer: Peer, message: OutgoingHostMessage): void {
@@ -139,7 +145,7 @@ export class HostServer {
         this.send(peer, { type: 'Error', ...(decoded.replyTo !== undefined ? { replyTo: decoded.replyTo } : {}), payload: { code: 'invalid_message', message: decoded.message } });
         return;
       }
-      this.route(peer, decoded.value);
+      if (peer.socket.readyState === WebSocket.OPEN) this.route(peer, decoded.value);
     } catch (err: unknown) {
       this.log(`erro ao processar mensagem: ${err instanceof Error ? err.message : String(err)}`);
       this.send(peer, { type: 'Error', payload: { code: 'internal_error', message: 'Erro interno do Host' } });
@@ -197,45 +203,61 @@ export class HostServer {
     replyTo: string,
     payload: Extract<ClientMessage, { type: 'AssetUploadChunk' }>['payload'],
   ): void {
-    const put = this.options.assets?.put?.bind(this.options.assets);
-    if (!put) {
-      this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message: 'Envio de imagens não suportado' } });
+    const { uploadId } = payload;
+    const error = (id: string, message: string): void => {
+      this.send(peer, { type: 'Error', replyTo: id, payload: { code: 'invalid_message', message } });
+    };
+    const bytes = uploadChunkBytes(payload.data);
+    const start = payload.index === 0;
+    peer.uploadRate ??= playerUploadRate();
+    if (!peer.uploadRate.allow(bytes, start) || !this.uploadRate.allow(bytes, start)) {
+      peer.uploads?.finish(uploadId);
+      // Uma enxurrada de pedidos recusados não deve lotar a fila de saída.
+      const now = performance.now();
+      if (peer.uploadRateNoticeAt === undefined || now - peer.uploadRateNoticeAt >= 1000) {
+        peer.uploadRateNoticeAt = now;
+        error(replyTo, 'Limite de envio de imagens atingido. Aguarde e tente novamente.');
+      }
       return;
     }
-    peer.uploads ??= new Map();
-    const { uploadId } = payload;
-    let entry = peer.uploads.get(uploadId);
-    if (!entry) {
-      const timer = setTimeout(() => {
-        peer.uploads?.delete(uploadId);
-      }, ASSET_TIMEOUT_MS);
-      entry = { assembler: new ChunkAssembler(payload.sha256), timer };
-      peer.uploads.set(uploadId, entry);
+
+    const assets = this.options.assets;
+    if (!assets?.put) {
+      if (start) error(replyTo, 'Envio de imagens não suportado');
+      return;
     }
-    const cleanup = (): void => {
-      clearTimeout(entry.timer);
-      peer.uploads?.delete(uploadId);
-    };
+    peer.uploads ??= new PendingUploads(this.uploadBudget);
+    const uploads = peer.uploads;
+    let entry = uploads.get(uploadId);
+    // Pedaços atrasados de um envio encerrado não abrem outra reserva.
+    if (!entry && !start) return;
+    if (bytes < 1 || bytes > ASSET_CHUNK_BYTES || bytes > payload.totalSize) {
+      uploads.finish(uploadId);
+      error(replyTo, 'Tamanho do pedaço de imagem inválido');
+      return;
+    }
+    if (!entry) {
+      entry = uploads.begin(uploadId, payload.sha256, payload.totalSize, replyTo, id => {
+        error(id, 'Tempo esgotado ao receber a imagem. Tente novamente.');
+      });
+      if (!entry) {
+        error(replyTo, 'Limite de envios simultâneos atingido. Tente novamente quando houver espaço.');
+        return;
+      }
+    }
     try {
       const assembled = entry.assembler.add(payload);
       if (!assembled) {
-        clearTimeout(entry.timer);
-        entry.timer = setTimeout(() => {
-          peer.uploads?.delete(uploadId);
-        }, ASSET_TIMEOUT_MS);
+        entry.replyTo = replyTo;
         return;
       }
-      cleanup();
-      const stored = put(assembled.bytes, payload.sha256);
-      if (stored.mime === 'application/json') {
-        this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message: 'Apenas imagens (PNG, JPEG, WebP) são permitidas' } });
-        return;
-      }
+      if (sniffImageMime(assembled.bytes) !== assembled.mime) throw new AssetError('A imagem não corresponde ao formato anunciado');
+      const stored = assets.put(assembled.bytes, payload.sha256);
+      uploads.finish(uploadId);
       this.send(peer, { type: 'AssetUploadAck', replyTo, payload: { sha256: stored.sha256 } });
     } catch (err: unknown) {
-      cleanup();
-      const message = err instanceof AssetError ? err.message : 'Falha ao receber a imagem';
-      this.send(peer, { type: 'Error', replyTo, payload: { code: 'invalid_message', message } });
+      uploads.finish(uploadId);
+      error(replyTo, err instanceof AssetError ? err.message : 'Falha ao receber a imagem');
     }
   }
 
@@ -306,10 +328,7 @@ export class HostServer {
 
   private drop(peer: Peer): void {
     clearTimeout(peer.handshakeTimer);
-    if (peer.uploads) {
-      for (const upload of peer.uploads.values()) clearTimeout(upload.timer);
-      peer.uploads.clear();
-    }
+    peer.uploads?.clear();
     this.peers.delete(peer);
     if (peer.playerId === undefined) return;
     const change = this.options.session.disconnect(peer.playerId);
