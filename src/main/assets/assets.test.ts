@@ -52,6 +52,23 @@ describe('AssetStore', () => {
     expect(s.put(bytes)).toEqual(stored);
   });
 
+  it('opens stored assets asynchronously and reads only the requested slices', async () => {
+    const s = store();
+    const signal = new AbortController().signal;
+    const bytes = Buffer.from(' '.repeat(5_000) + '{"scene":{}}');
+    const { sha256 } = s.put(bytes);
+    const asset = await s.openDownload(sha256, signal);
+    if (!asset) throw new Error('expected asset');
+    try {
+      expect(asset.mime).toBe('application/json');
+      expect(asset.size).toBe(bytes.length);
+      expect(await asset.read(4_999, 8)).toEqual(bytes.subarray(4_999, 5_007));
+    } finally {
+      await asset.close();
+    }
+    await expect(s.openDownload('0'.repeat(64), signal)).resolves.toBeUndefined();
+  });
+
   it('refuses unsupported formats, empty files and content that does not match the hash', () => {
     const s = store();
     expect(() => s.put(Buffer.from('GIF89a'))).toThrow('Formato não suportado');

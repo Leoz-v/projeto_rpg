@@ -220,6 +220,8 @@ Quando o JSON UTF-8 de um `StateSnapshot` ou `StatePatch` filtrado excede 1 MiB,
 - Asset inexistente → `Error` com `code: "asset_not_found"` e `replyTo` do pedido.
 - MIME permitidos: `image/png`, `image/jpeg`, `image/webp` e `application/json` (documentos de mapa 3D). O tipo é conferido pelos primeiros bytes do arquivo (assinatura ou objeto JSON válido), não pela extensão.
 
+O Host lê o arquivo de forma assíncrona e monta um único pedaço por vez (nota 0229). Cada jogador tem um download ativo e até 32 pedidos na fila, com prazo de 25 segundos desde o pedido. A taxa é de até 8 MiB/s de dados brutos, com até 8 novos pedidos/s sustentados e uma rajada inicial para encher a fila. Se a fila de saída do socket passar de 1 MiB, a leitura do próximo pedaço aguarda; o Host também espera a confirmação de escrita de cada frame antes de avançar. Excesso de pedidos é recusado, com avisos agrupados para não inflar a própria fila. O limite de 32 MiB por asset e as mensagens existentes não mudam.
+
 ### 2.9.1 `AssetUploadChunk` / `AssetUploadAck`
 
 ```json
