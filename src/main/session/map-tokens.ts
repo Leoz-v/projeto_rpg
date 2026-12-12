@@ -27,10 +27,11 @@ import { dropInspirationWaits } from './inspiration';
 import { dropPendingSaves } from './legendary';
 import { removeTokenLights } from './lights';
 import { endTokenConcentration } from './monster-concentration';
-import { mountedMoveProblem, mountPartnerMove } from './mounts';
+import { mountedMoveProblem, mountPartnerMove, riderOf } from './mounts';
 import { concentrationBreaks, deathStateEntry } from './vitality';
 import { trapsOnMove } from './traps';
 import { zoneSavesOnEnter } from './spell-zones';
+import { requireElevatedSupport, requireVerticalMove } from './token-elevation';
 
 /** Mapas, tokens e rolagens livres do chat. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -81,6 +82,10 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
   // Players can never ignore collision/height; GM can only ignore when dragging (not when walking via WASD/arrows).
   const enforceCollision = role !== 'gm' || data.mode === 'walk';
   if (enforceCollision) {
+    const mount = token.mounted ? along?.partner : undefined;
+    if (role !== 'gm' || map.scene3d !== null) {
+      requireElevatedSupport(ctx, map, mount ?? token, mount && along ? along.to : data.to);
+    }
     const side = spaceSquares(token.size);
     const fromCenter = {
       x: token.position.x / WORLD_UNITS_PER_CELL + side * 0.5,
@@ -139,8 +144,28 @@ export function updateToken(ctx: SessionContext, playerId: string, role: Role, d
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
   const ops: PatchOp[] = [];
   if (data.rotation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'rotation'), value: data.rotation });
-  if (data.elevation !== undefined) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'elevation'), value: data.elevation });
-  return ops;
+  const { elevation, elevationMode } = data;
+  if (elevation === undefined || elevation === token.elevation) return ops;
+  const map = ctx.map(token.mapId);
+  const elevations = new Map([[token.id, elevation]]);
+  if (role !== 'gm' || elevationMode !== undefined) {
+    if (elevationMode === undefined) throw notAllowed('Escolha voo ou escalada; só o mestre pode reposicionar livremente');
+    if (token.mounted) throw violation('Mude a altura usando o token da montaria');
+    requireVerticalMove(ctx, map, token, elevation, elevationMode);
+    const rider = riderOf(ctx.current, token.id);
+    if (rider?.mapId === map.id) {
+      const riderElevation = rider.elevation + elevation - token.elevation;
+      if (riderElevation < 0 || riderElevation > 1000) throw violation('A elevação de quem monta ficaria fora dos limites');
+      elevations.set(rider.id, riderElevation);
+    }
+  }
+
+  for (const [id, next] of elevations) ops.push({ op: 'replace', path: toPointer('tokens', id, 'elevation'), value: next });
+  const nextTokens = Object.values(ctx.current.tokens).map((t) => {
+    const next = elevations.get(t.id);
+    return next === undefined ? t : { ...t, elevation: next };
+  });
+  return [...ops, ...recordExploredOps(ctx, map, nextTokens)];
 }
 
 /** Define a lista de tokens mirados por um jogador na sessão (nota 0122). */

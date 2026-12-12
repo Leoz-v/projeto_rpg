@@ -15,7 +15,8 @@ export type WallTool =
   | 'one_way'
   | 'door'
   | 'secret_door'
-  | 'erase';
+  | 'erase'
+  | 'height';
 
 export const ENVIRONMENT_LABELS: Record<MapEnvironment, string> = {
   exterior: 'Exterior',

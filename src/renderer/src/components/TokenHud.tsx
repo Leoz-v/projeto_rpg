@@ -6,7 +6,7 @@ import {
   type VisionProfile,
 } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
-import type { CreatureTarget, Point, Token } from '../../../shared/protocol';
+import type { CreatureTarget, IntentData, Point, Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { normalizeRotation } from '../canvas/geometry';
 import { isTokenDead, tokenHealth } from '../canvas/health';
@@ -54,6 +54,7 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
   const summonerOwner = by !== undefined && 'characterId' in by && state.characters[by.characterId]?.ownerId === info.playerId;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [elevationMode, setElevationMode] = useState<'fly' | 'climb'>('fly');
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -70,7 +71,7 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
   const conditions = tokenConditions(token, state.characters);
   const combatants = combatantOptions(state);
 
-  const updateField = (patch: { rotation?: number; elevation?: number }): void => {
+  const updateField = (patch: Omit<IntentData<'token.update'>, 'tokenId'>): void => {
     setBusy(true);
     void sendIntent({ kind: 'token.update', data: { tokenId: token.id, ...patch } }).then((refused) => {
       setBusy(false);
@@ -100,7 +101,7 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
 
   const adjustElevation = (delta: number): void => {
     const next = Math.max(-1000, Math.min(1000, token.elevation + delta));
-    if (next !== token.elevation) updateField({ elevation: next });
+    if (next !== token.elevation) updateField({ elevation: next, ...(isGm ? {} : { elevationMode }) });
   };
 
   const adjustRotation = (delta: number): void => {
@@ -172,18 +173,32 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
 
       {canControl && (
         <div className="token-hud-section">
+          {!isGm && token.mounted === null && (
+            <label className="token-hud-stepper">
+              <span>Movimento vertical</span>
+              <select
+                value={elevationMode}
+                disabled={busy}
+                onChange={(event) => { setElevationMode(event.target.value === 'climb' ? 'climb' : 'fly'); }}
+              >
+                <option value="fly">Voo</option>
+                <option value="climb">Escalada</option>
+              </select>
+            </label>
+          )}
           <div className="token-hud-stepper">
-            <span>Elevação</span>
+            <span>{isGm ? 'Elevação (mestre)' : 'Elevação'}</span>
             <div className="token-hud-stepper-controls">
-              <button type="button" className="secondary small" disabled={busy} onClick={() => { adjustElevation(-5); }}>
+              <button type="button" className="secondary small" disabled={busy || (!isGm && token.mounted !== null)} onClick={() => { adjustElevation(-5); }}>
                 −5
               </button>
               <strong>{token.elevation} ft</strong>
-              <button type="button" className="secondary small" disabled={busy} onClick={() => { adjustElevation(5); }}>
+              <button type="button" className="secondary small" disabled={busy || (!isGm && token.mounted !== null)} onClick={() => { adjustElevation(5); }}>
                 +5
               </button>
             </div>
           </div>
+          {!isGm && token.mounted !== null && <span className="hint">A montaria muda a elevação.</span>}
           <div className="token-hud-stepper">
             <span>Rotação</span>
             <div className="token-hud-stepper-controls">
