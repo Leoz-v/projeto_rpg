@@ -557,7 +557,7 @@ function SpellPartForm({ entry, part, index, targets, draftRef, inDialog = false
             <div className="button-group" role="group" aria-label={part.kind === 'save' ? 'Rolagem dos alvos' : 'Rolagem de ataque'}>
               {(['disadvantage', 'normal', 'advantage'] as const).map(value => <button key={value} type="button"
                 className={`button button-secondary button-toggle${mode === value ? ' active' : ''}`}
-                aria-pressed={mode === value} onClick={() => setMode(value)}>
+                aria-pressed={mode === value} onClick={() => { setMode(value); }}>
                 {value === 'disadvantage' ? 'Desvantagem' : value === 'advantage' ? 'Vantagem' : 'Normal'}
               </button>)}
             </div>
