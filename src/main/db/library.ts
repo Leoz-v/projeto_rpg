@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import type { PatchOp, SessionState } from '../../shared/protocol';
+import type { PlayerIdentityKeys } from '../identity';
 import type { AppDb, CampaignSummary } from './app-db';
 import { CampaignDb } from './campaign-db';
 
@@ -16,6 +17,7 @@ export interface OpenCampaign {
   campaign: SessionState['campaign'];
   /** O estado salvo; ausente numa campanha nova. */
   restored?: SessionState;
+  identityKeys: PlayerIdentityKeys;
   save(state: SessionState, ops?: readonly PatchOp[]): void;
   close(): void;
 }
@@ -67,7 +69,7 @@ export class CampaignLibrary {
     try {
       const restored = store.load();
       this.appDb.touchCampaign({ id: summary.id, name: restored.campaign.name, file: summary.file }, this.now());
-      return { campaign: restored.campaign, restored, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
+      return { campaign: restored.campaign, restored, identityKeys: { get: id => store.playerIdentityKey(id), register: (id, key) => { store.registerPlayerIdentityKey(id, key); } }, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
     } catch (err: unknown) {
       store.close();
       throw err;
@@ -81,7 +83,7 @@ export class CampaignLibrary {
     const store = CampaignDb.create(file, campaign, this.now());
     try {
       this.appDb.touchCampaign({ ...campaign, file }, this.now());
-      return { campaign, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
+      return { campaign, identityKeys: { get: id => store.playerIdentityKey(id), register: (id, key) => { store.registerPlayerIdentityKey(id, key); } }, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
     } catch (err: unknown) {
       store.close();
       throw err;
