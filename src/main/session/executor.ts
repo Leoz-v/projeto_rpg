@@ -1,6 +1,6 @@
 import { currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
-import { opsFor, viewOf, concealEntries, invalidTargetOps, visibleProposals } from './visibility';
+import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
@@ -140,15 +140,15 @@ export class HostSession extends SessionContext {
   snapshotFor(playerId: string): { state: SessionState; chatFrom: number } {
     const { state, chatFrom } = chatWindow(this.current);
     const viewer = { playerId, role: this.roleOf(playerId) ?? 'player' } as const;
-    // As propostas visíveis dependem da rolagem que as gerou, que pode ter saído da janela (nota 0088).
-    return { state: { ...viewOf(state, viewer, this.vision), proposals: visibleProposals(this.current, viewer) }, chatFrom };
+    // As propostas precisam consultar o log completo, sem enviá-lo ao jogador.
+    return { state: viewOf(this.current, viewer, this.vision, state.chat), chatFrom };
   }
 
   /** Entradas do chat antes de `before`, filtradas para esse jogador (`ChatHistoryRequest`). */
   chatHistory(playerId: string, before: number, limit: number): { from: number; entries: ChatEntry[] } {
     const { from, entries } = chatBefore(this.current.chat, before, limit);
-    const view = viewOf({ ...this.current, chat: entries }, { playerId, role: this.roleOf(playerId) ?? 'player' }, this.vision);
-    return { from, entries: view.chat };
+    const viewer = { playerId, role: this.roleOf(playerId) ?? 'player' } as const;
+    return { from, entries: entries.map((entry) => redactEntry(entry, viewer, this.current.tokens)) };
   }
 
   /** O patch para um jogador: mesmo `rev`, operações filtradas (podem ficar vazias). */

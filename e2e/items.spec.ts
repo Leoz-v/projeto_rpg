@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
-import type { Intent } from '../src/shared/protocol';
-import { chat, expect, openTool, type Person, test } from './support/app';
+import { type Intent, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
+import { chat, expect, joinTable, openTool, type Person, test } from './support/app';
 import { createMap, placeMonster, stateOf } from './support/map';
 
 /** Prepara a mesa pela API do preload; o que o teste confere passa pela tela. */
@@ -386,6 +386,36 @@ test('a spell scroll: the player picks the spell when adding it and reads it', a
   await expect(scroll).toHaveCount(0);
   await expect(chat(gm)).toContainText('Fireball');
   await expect(chat(gm)).toContainText('por item');
+});
+
+test('pending damage follows fog visibility across live updates and reconnect', async ({ table: { gm, player, port } }) => {
+  await createMap(gm, 'Caverna');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  const goblin = Object.values((await stateOf(gm)).tokens).find((token) => token.name === 'Goblin');
+  if (!goblin) throw new Error('Expected target');
+  await send(gm, {
+    kind: 'save.force',
+    data: { source: { custom: { name: 'Explosão', ability: 'dex', dc: 30, damage: [{ dice: '2d6', type: 'fire' }], onSuccess: 'none' } }, targetTokenIds: [goblin.id], visibility: 'public' },
+  });
+  const [proposalId] = Object.keys((await stateOf(gm)).proposals);
+  if (!proposalId) throw new Error('Expected damage proposal');
+  const playerProposals = async () => Object.keys((await stateOf(player)).proposals);
+  await expect.poll(playerProposals).toEqual([proposalId]);
+
+  const cells = [{
+    x: Math.floor(goblin.position.x / WORLD_UNITS_PER_CELL),
+    y: Math.floor(goblin.position.y / WORLD_UNITS_PER_CELL),
+  }];
+  await send(gm, { kind: 'fog.manual.paint', data: { mapId: goblin.mapId, mode: 'cover', cells } });
+  await expect.poll(playerProposals).toEqual([]);
+  expect(Object.keys((await stateOf(gm)).proposals)).toEqual([proposalId]);
+
+  await player.page.getByRole('button', { name: 'Sair da mesa' }).click();
+  await expect(gm.page.getByText('(desconectado)')).toBeAttached();
+  await joinTable(player, port);
+  await expect.poll(playerProposals).toEqual([]);
+  await send(gm, { kind: 'fog.manual.paint', data: { mapId: goblin.mapId, mode: 'reveal', cells } });
+  await expect.poll(playerProposals).toEqual([proposalId]);
 });
 
 test('a damage reaction: the player sees the proposed damage against the character and halves it before the GM applies', async ({ table: { gm, player } }) => {
