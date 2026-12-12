@@ -126,6 +126,27 @@ test('the same map opens in 3D and back, with the token in place', async ({ tabl
   expect(Object.keys((await stateOf(gm)).tokens)).toHaveLength(1);
 });
 
+test('a selected token can stay targeted while switching map views', async ({ table: { gm } }) => {
+  await createMap(gm, 'Arena');
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await canvas(gm).click();
+  await canvas(gm).click({ modifiers: ['Alt'] });
+  const targets = gm.page.getByRole('button', { name: 'Alvos (1)', exact: true });
+  await expect(targets).toBeVisible();
+
+  const viewer = gm.page.getByRole('group', { name: 'Visualizador' });
+  await viewer.getByRole('button', { name: '3D', exact: true }).click();
+  await gm.page.getByRole('button', { name: 'Topo', exact: true }).click();
+  await expect(targets).toBeVisible();
+  await gm.page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: '3D', exact: true }).click();
+  await expect(targets).toBeVisible();
+
+  await gm.page.getByTitle('Limpar todos os alvos (Alt+C)').click();
+  await expect(gm.page.getByRole('button', { name: 'Alvos', exact: true })).toBeVisible();
+  await viewer.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(targets).toHaveCount(0);
+});
+
 // A fonte é criada somente após a escolha de uma posição e mantém seu id ao mover.
 test('the GM places, cancels and moves a point light on the 2D map', async ({ table: { gm } }) => {
   await createMap(gm, 'Iluminação');

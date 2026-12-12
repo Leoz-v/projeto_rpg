@@ -6,6 +6,9 @@ import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
 import { DEFAULT_TARGETING_SETTINGS, shouldTargetOnLeftClick, type TargetingSettings } from '../../canvas/targeting';
+import {
+  TOKEN_MARKER_OUTLINE, TOKEN_MARKER_STROKE, TOKEN_SELECTION_COLOR, TOKEN_SELECTION_SHAPE, TOKEN_TARGET_SHAPE,
+} from '../../canvas/token-indicators';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
@@ -32,9 +35,8 @@ const COLORS = {
   playerToken: '#8f7cf7',
   otherToken: '#c0504d',
   outline: '#14121c',
-  selected: 0xffd166,
   active: 0x5fd38d,
-  target: '#ff5a5f',
+  target: 0xff5a5f,
   elevation: 0x6fb6ff,
   condition: 0xffd166,
   label: 0xe8e6ef,
@@ -74,12 +76,12 @@ interface Token3dEntry {
   /** Sprite vertical com billboard cilíndrico (visível em `perspective`/`orthographic`). */
   billboardMesh: Mesh3D;
   billboardMat: FlatMaterial;
-  /** Anel dourado de seleção no chão. */
-  selectRing: Mesh3D;
+  /** Moldura dourada de seleção, coplanar ao retrato. */
+  selection: Mesh3D;
   /** Anel verde do combatente da vez no chão. */
   turnRing: Mesh3D;
-  /** Retículo vermelho de alvo no chão. */
-  targetRing: Mesh3D;
+  /** Retículo vermelho de alvo, coplanar ao retrato. */
+  targetMarker: Mesh3D;
   /** Textura procedural do medalhão (descartada ao atualizar/destruir). */
   medallionTex: Texture;
   /** Textura da base circular (descartada ao atualizar/destruir). */
@@ -188,15 +190,15 @@ function createMedallionTexture(name: string, fillCss: string, img: HTMLImageEle
   return new Texture({ source: new ImageSource({ resource: canvas }) });
 }
 
-/** Gera uma textura circular de anel (para base, seleção, turno ou retículo de alvo). */
-function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, withFacingArrow = false, withTargetTicks = false): Texture {
+/** Gera uma textura circular para a base ou o turno. */
+function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, withFacingArrow = false): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_SIZE;
   canvas.height = TEX_SIZE;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const half = TEX_SIZE / 2;
-    const r = half - lineWidth - (withTargetTicks ? 12 : 0);
+    const r = half - lineWidth;
     ctx.beginPath();
     ctx.arc(half, half, r, 0, Math.PI * 2);
     if (fillCss) {
@@ -220,20 +222,36 @@ function createRingTexture(strokeCss: string, fillCss?: string, lineWidth = 14, 
       ctx.strokeStyle = COLORS.outline;
       ctx.stroke();
     }
+  }
+  return new Texture({ source: new ImageSource({ resource: canvas }) });
+}
 
-    if (withTargetTicks) {
+// A mesma geometria do Pixi 2D, em uma textura reutilizada por todos os tokens.
+const MARKER_PLANE_SCALE = 1.32;
+
+function createMarkerTexture(shape: readonly (readonly number[])[], color: number): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_SIZE;
+  canvas.height = TEX_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const side = TEX_SIZE / MARKER_PLANE_SCALE;
+    const toPixel = (point: number): number => TEX_SIZE / 2 + point * side;
+    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.strokeStyle = `#${TOKEN_MARKER_OUTLINE.toString(16).padStart(6, '0')}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = TOKEN_MARKER_STROKE * side;
+    for (const points of shape) {
       ctx.beginPath();
-      const tick = 22;
-      ctx.moveTo(half, half - r - tick / 2);
-      ctx.lineTo(half, half - r + tick / 2);
-      ctx.moveTo(half, half + r - tick / 2);
-      ctx.lineTo(half, half + r + tick / 2);
-      ctx.moveTo(half - r - tick / 2, half);
-      ctx.lineTo(half - r + tick / 2, half);
-      ctx.moveTo(half + r - tick / 2, half);
-      ctx.lineTo(half + r + tick / 2, half);
-      ctx.lineWidth = lineWidth;
-      ctx.strokeStyle = strokeCss;
+      for (let i = 0; i < points.length; i += 2) {
+        const x = points[i];
+        const y = points[i + 1];
+        if (x === undefined || y === undefined) break;
+        if (i === 0) ctx.moveTo(toPixel(x), toPixel(y));
+        else ctx.lineTo(toPixel(x), toPixel(y));
+      }
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
     }
   }
@@ -273,12 +291,12 @@ export class TokenRenderer3d {
   private readonly lightMarkers = new Container();
   private lightEntries: { target: LightHudTarget; badge: Container; x: number; z: number; elevation: number; tokenId: string | null }[] = [];
   private readonly planeGeo: PlaneGeometry;
-  private readonly selectRingTex: Texture;
-  private readonly selectRingMat: FlatMaterial;
+  private readonly selectionTex: Texture;
+  private readonly selectionMat: FlatMaterial;
   private readonly turnRingTex: Texture;
   private readonly turnRingMat: FlatMaterial;
-  private readonly targetRingTex: Texture;
-  private readonly targetRingMat: FlatMaterial;
+  private readonly targetMarkerTex: Texture;
+  private readonly targetMarkerMat: FlatMaterial;
   private readonly entries = new Map<string, Token3dEntry>();
   private visionMask: [Texture, number, number, boolean, boolean] | null = null;
   private scatterOffsets = new Map<string, Point>();
@@ -329,9 +347,9 @@ export class TokenRenderer3d {
     this.hudContainer.addChild(this.lightMarkers);
 
     this.planeGeo = new PlaneGeometry({ width: 1, height: 1, flipV: true });
-    this.selectRingTex = createRingTexture('#ffd166', undefined, 16);
-    this.selectRingMat = new FlatMaterial({
-      baseColorTexture: this.selectRingTex,
+    this.selectionTex = createMarkerTexture(TOKEN_SELECTION_SHAPE, TOKEN_SELECTION_COLOR);
+    this.selectionMat = new FlatMaterial({
+      baseColorTexture: this.selectionTex,
       alphaMode: 'blend',
       doubleSided: true,
     });
@@ -341,9 +359,9 @@ export class TokenRenderer3d {
       alphaMode: 'blend',
       doubleSided: true,
     });
-    this.targetRingTex = createRingTexture(COLORS.target, undefined, 14, false, true);
-    this.targetRingMat = new FlatMaterial({
-      baseColorTexture: this.targetRingTex,
+    this.targetMarkerTex = createMarkerTexture(TOKEN_TARGET_SHAPE, COLORS.target);
+    this.targetMarkerMat = new FlatMaterial({
+      baseColorTexture: this.targetMarkerTex,
       alphaMode: 'blend',
       doubleSided: true,
     });
@@ -412,9 +430,9 @@ export class TokenRenderer3d {
         entry.token = token;
       }
 
-      entry.selectRing.visible = selectedSet.has(token.id);
+      entry.selection.visible = selectedSet.has(token.id);
       entry.turnRing.visible = scene.activeId === token.id;
-      entry.targetRing.visible = targetedSet.has(token.id);
+      entry.targetMarker.visible = targetedSet.has(token.id);
       entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
 
       const condText = conditions.join(' · ');
@@ -564,6 +582,17 @@ export class TokenRenderer3d {
 
     const isTopDown = mode === 'top_down';
     for (const entry of this.entries.values()) {
+      if (!isTopDown && (entry.selection.visible || entry.targetMarker.visible)) {
+        // Na perspectiva, o retrato e a barra de PV podem encobrir o chão.
+        // Mantém as marcas no plano do retrato, um pouco à frente para evitar z-fighting.
+        const camera = this.sceneMgr.view.camera.position;
+        const dx = camera.x - entry.worldX;
+        const dz = camera.z - entry.worldZ;
+        const offset = 0.025 / (Math.hypot(dx, dz) || 1);
+        const markerY = 0.04 + entry.sideMeters * 0.47;
+        entry.selection.position.set(dx * offset, markerY, dz * offset);
+        entry.targetMarker.position.set(dx * offset, markerY, dz * offset);
+      }
       const topY = isTopDown ? entry.groundY + 0.06 : entry.groundY + entry.sideMeters * 1.24;
       const baseScreen = this.sceneMgr.view.worldToScreen({
         x: entry.worldX,
@@ -624,12 +653,12 @@ export class TokenRenderer3d {
     this.sceneMgr.hudLayer.removeChild(this.hudContainer);
     this.hudContainer.destroy({ children: true });
     this.planeGeo.destroy(true);
-    this.selectRingMat.destroy();
-    this.selectRingTex.destroy(true);
+    this.selectionMat.destroy();
+    this.selectionTex.destroy(true);
     this.turnRingMat.destroy();
     this.turnRingTex.destroy(true);
-    this.targetRingMat.destroy();
-    this.targetRingTex.destroy(true);
+    this.targetMarkerMat.destroy();
+    this.targetMarkerTex.destroy(true);
   }
 
   private getImage(sha256: string): Promise<HTMLImageElement | null> {
@@ -684,15 +713,14 @@ export class TokenRenderer3d {
       label: `token_billboard_${token.id}`,
     });
 
-    const selectRing = new Mesh3D({
+    const selection = new Mesh3D({
       geometry: this.planeGeo,
-      material: this.selectRingMat,
+      material: this.selectionMat,
       castShadow: false,
       receiveShadow: false,
       label: `token_select_${token.id}`,
     });
-    selectRing.rotation.set(-Math.PI / 2, 0, 0);
-    selectRing.visible = false;
+    selection.visible = false;
 
     const turnRing = new Mesh3D({
       geometry: this.planeGeo,
@@ -704,17 +732,16 @@ export class TokenRenderer3d {
     turnRing.rotation.set(-Math.PI / 2, 0, 0);
     turnRing.visible = false;
 
-    const targetRing = new Mesh3D({
+    const targetMarker = new Mesh3D({
       geometry: this.planeGeo,
-      material: this.targetRingMat,
+      material: this.targetMarkerMat,
       castShadow: false,
       receiveShadow: false,
       label: `token_target_${token.id}`,
     });
-    targetRing.rotation.set(-Math.PI / 2, 0, 0);
-    targetRing.visible = false;
+    targetMarker.visible = false;
 
-    root.addChild(turnRing, targetRing, facingGroup, selectRing, billboardMesh);
+    root.addChild(turnRing, targetMarker, facingGroup, selection, billboardMesh);
 
     const hud = new Container();
     if (token.hidden) hud.alpha = 0.65;
@@ -775,9 +802,9 @@ export class TokenRenderer3d {
       baseMat,
       billboardMesh,
       billboardMat,
-      selectRing,
+      selection,
       turnRing,
-      targetRing,
+      targetMarker,
       medallionTex,
       baseTex,
       hud,
@@ -827,14 +854,12 @@ export class TokenRenderer3d {
     entry.billboardMesh.scale.set(standeeSize, standeeSize, 1);
     entry.billboardMesh.position.set(0, 0.04 + standeeSize * 0.5, 0);
 
-    entry.selectRing.scale.set(sideMeters * 1.02, sideMeters * 1.02, 1);
-    entry.selectRing.position.set(0, 0.06, 0);
+    entry.selection.scale.set(sideMeters * MARKER_PLANE_SCALE, sideMeters * MARKER_PLANE_SCALE, 1);
 
-    entry.turnRing.scale.set(sideMeters * 1.14, sideMeters * 1.14, 1);
+    entry.turnRing.scale.set(sideMeters * 1.25, sideMeters * 1.25, 1);
     entry.turnRing.position.set(0, 0.045, 0);
 
-    entry.targetRing.scale.set(sideMeters * 1.24, sideMeters * 1.24, 1);
-    entry.targetRing.position.set(0, 0.055, 0);
+    entry.targetMarker.scale.set(sideMeters * MARKER_PLANE_SCALE, sideMeters * MARKER_PLANE_SCALE, 1);
   }
 
   private applyViewMode(mode: CameraViewMode): void {
@@ -843,6 +868,14 @@ export class TokenRenderer3d {
       entry.topDownMesh.visible = isTopDown;
       entry.baseMesh.visible = !isTopDown;
       entry.billboardMesh.visible = !isTopDown;
+      for (const marker of [entry.selection, entry.targetMarker]) {
+        marker.billboardMode = isTopDown ? 'none' : 'cylindrical';
+        marker.rotation.set(isTopDown ? -Math.PI / 2 : 0, 0, 0);
+      }
+      if (isTopDown) {
+        entry.selection.position.set(0, 0.06, 0);
+        entry.targetMarker.position.set(0, 0.055, 0);
+      }
     }
   }
 
