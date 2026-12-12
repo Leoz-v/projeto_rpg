@@ -4,6 +4,10 @@
 export const DEFAULT_PORT = 47820;
 /** Tamanho máximo de um frame de texto. */
 export const MAX_FRAME_BYTES = 1024 * 1024;
+/** Limites para um snapshot ou patch transferido em partes. */
+export const STATE_CHUNK_BYTES = 512 * 1024;
+export const MAX_STATE_TRANSFER_BYTES = 32 * 1024 * 1024;
+export const STATE_TRANSFER_TIMEOUT_MS = 30_000;
 /** Dados brutos por `AssetChunk`, antes do Base64. */
 export const ASSET_CHUNK_BYTES = 512 * 1024;
 /** Tamanho máximo de um asset. */

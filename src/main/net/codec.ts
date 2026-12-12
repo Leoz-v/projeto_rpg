@@ -32,9 +32,13 @@ function idOf(json: unknown): string | undefined {
 /** Valida um frame recebido. Frames binários não fazem parte do protocolo. */
 export function decode<T>(schema: z.ZodType<T>, raw: RawData, isBinary: boolean): Decoded<T> {
   if (isBinary) return { ok: false, message: 'Frames binários não são aceitos' };
+  return decodeText(schema, textOf(raw));
+}
+
+export function decodeText<T>(schema: z.ZodType<T>, text: string): Decoded<T> {
   let json: unknown;
   try {
-    json = JSON.parse(textOf(raw));
+    json = JSON.parse(text);
   } catch {
     return { ok: false, message: 'JSON inválido' };
   }

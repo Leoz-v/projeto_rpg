@@ -105,6 +105,18 @@ describe('HostSession: Shield as a reaction (note 0141)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('rejects concealed spell targets atomically, even in a mixed target list', () => {
+    const t = table();
+    expect(applied(t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } }))).toBe(true);
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: t.token('Goblin'), hidden: true } });
+    t.queue.push(4);
+    const before = t.session.state;
+    expect(t.effect(BIA, [t.token('Elara'), t.token('Elara'), t.token('Goblin')]).result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(t.session.state).toEqual(before);
+    expect(t.queue).toEqual([4]);
+    expect(applied(t.effect(GM, [t.token('Elara'), t.token('Elara'), t.token('Goblin')]))).toBe(true);
+  });
+
   it('negates the Magic Missile damage on the caster', () => {
     const t = table();
     t.cast(BIA, t.mage, 'magic_missile', { slot: { level: 1 } });

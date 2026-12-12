@@ -107,6 +107,33 @@ describe('HostSession: synchronized token targeting (token.target)', () => {
     expect(session.state.targets[GM.playerId]).toBeUndefined();
   });
 
+  it('rejects concealed, unknown and cross-map attack targets without changing state', () => {
+    const session = setup();
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 10, height: 10 } });
+    const mapId = session.state.activeMapId ?? '';
+    session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Other', width: 10, height: 10 } });
+    const otherMap = Object.keys(session.state.maps).find((id) => id !== mapId) ?? '';
+    const place = (name: string, map: string, owned = false) => {
+      expect(session.handle(GM.playerId, { kind: 'token.create', data: { mapId: map, name, position: { x: 100, y: 100 }, size: 'small', monsterId: 'goblin', ownerIds: owned ? [ANA.playerId] : [] } }).result.status).toBe('applied');
+      return Object.values(session.state.tokens).find((token) => token.name === name)?.id ?? '';
+    };
+    const attacker = place('Attacker', mapId, true);
+    const target = place('Target', mapId);
+    const remote = place('Remote', otherMap);
+    const attack = (id: string, actor = ANA.playerId) => session.handle(actor, { kind: 'attack.make', data: { attacker: { tokenId: attacker, actionId: 'scimitar' }, targetTokenId: id, visibility: 'public' } });
+    expect(attack(target).result.status).toBe('applied');
+    expect(session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [target] } }).result.status).toBe('applied');
+    session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: target, hidden: true } });
+    const before = session.state;
+    const rev = session.rev;
+    for (const id of [target, remote, randomUUID()]) {
+      expect(attack(id).result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+      expect(session.state).toEqual(before);
+      expect(session.rev).toBe(rev);
+    }
+    expect(attack(target, GM.playerId).result.status).toBe('applied');
+  });
+
   it('rejects unknown token ids', () => {
     const session = setup();
     const res = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [randomUUID()] } });

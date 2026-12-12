@@ -6,13 +6,14 @@ import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { ASSET_CHUNK_BYTES, ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
+import { ASSET_CHUNK_BYTES, ClientMessageSchema, type ClientMessage, defaultMapFog, defaultMapLighting, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { AssetStore, sha256Hex } from '../assets';
 import { HostSession } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { ConnectError, HostClient, type ConnectOptions } from './host-client';
 import { HostServer, type HostServerOptions } from './host-server';
+import { planStateTransfer } from './state-transfer';
 
 /** Integração do transporte: Host e clientes reais em 127.0.0.1, porta livre. */
 
@@ -94,6 +95,22 @@ async function raw(url: string): Promise<{ socket: WebSocket; next: () => Promis
     return queued ? Promise.resolve(queued) : new Promise((resolve) => waiting.push(resolve));
   };
   return { socket, next, closed };
+}
+
+/** Cenário de uso: sete mapas detalhados que permanecem na mesma campanha. */
+function largeMaps(): SessionState['maps'] {
+  return Object.fromEntries(Array.from({ length: 7 }, (_, i) => {
+    const id = randomUUID();
+    const map: SessionState['maps'][string] = {
+      id, name: `Área ${i} 🏰`, width: 100, height: 100, background: null, cellPx: null, scene3d: null,
+      fog: defaultMapFog(100, 100), lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [],
+      walls: Array.from({ length: 1_200 }, (_, j) => ({
+        id: randomUUID(), kind: 'wall', open: false, locked: false, layer: 'surface', source: 'manual',
+        x1: j % 60, y1: Math.floor(j / 60), x2: j % 60 + 1, y2: Math.floor(j / 60),
+      })),
+    };
+    return [id, map];
+  }));
 }
 
 const handshake = (playerId = randomUUID()) =>
@@ -198,6 +215,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
   client: HostClient;
   next: (type: ClientMessage['type']) => Promise<ClientMessage>;
   reply: (message: OutgoingHostMessage) => void;
+  frame: (bytes: string) => void;
   closed: Promise<void>;
 }> {
   const { session } = await host();
@@ -235,7 +253,7 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
     };
     peer.on('message', receive);
   });
-  return { client, next, reply: (message) => { peer.send(encode(message)); }, closed };
+  return { client, next, reply: (message) => { peer.send(encode(message)); }, frame: (bytes) => { peer.send(bytes); }, closed };
 }
 
 /** O Pong garante que o cliente já processou as mensagens anteriores no mesmo socket. */
@@ -382,6 +400,54 @@ describe('intents and patches', () => {
     const state = await until(ana, (s) => s.chat.length === 2);
     expect(state.chat.map((e) => (e.kind === 'message' ? e.text : ''))).toEqual(['um', 'dois']);
     expect(ana.rev).toBe(stale + 2);
+  });
+});
+
+describe('multipart state over WebSocket', () => {
+  it('joins and resyncs a campaign with several large maps using the real Host', async () => {
+    const { url, server, session } = await host();
+    const maps = largeMaps();
+    session.current = { ...session.state, maps };
+    const ana = await join(url, 'Ana');
+    expect(ana.state.maps).toEqual(maps);
+
+    const event = new Promise<{ state: SessionState; rev: number }>((resolve) => {
+      const stop = ana.subscribe((state, rev) => { stop(); resolve({ state, rev }); });
+    });
+    expect(await ana.send({ kind: 'session.resync', data: {} })).toMatchObject({ status: 'applied' });
+    expect(await event).toEqual({ state: ana.state, rev: session.rev });
+    expect(ana.state.maps).toEqual(maps);
+
+    server.dispatch(GM.playerId, { kind: 'chat.message', data: { text: 'Tudo pronto' } });
+    expect((await until(ana, (s) => s.chat.length === 1)).chat[0]).toMatchObject({ text: 'Tudo pronto' });
+    expect(ana.rev).toBe(session.rev);
+  });
+
+  it('publishes a large patch once, after the last part even if another message arrives during assembly', async () => {
+    const remote = await controlledHost({});
+    const maps = largeMaps();
+    const baseRev = remote.client.rev;
+    const observed: Array<{ rev: number; maps: number }> = [];
+    remote.client.subscribe((state, rev) => observed.push({ rev, maps: Object.keys(state.maps).length }));
+    const plan = planStateTransfer({
+      type: 'StatePatch',
+      payload: { rev: baseRev + 1, baseRev, ops: [{ op: 'replace', path: '/maps', value: maps }] },
+    });
+    if (!plan) throw new Error('expected an encodable patch');
+    const frames = [...plan.frames];
+    expect(frames.length).toBeGreaterThan(1);
+    for (const frame of frames.slice(0, -1)) remote.frame(frame);
+    await flushReplies(remote);
+    expect(observed).toEqual([]);
+    expect(remote.client.rev).toBe(baseRev);
+    expect(remote.client.state.maps).toEqual({});
+
+    const last = frames.at(-1);
+    if (!last) throw new Error('expected final part');
+    remote.frame(last);
+    await flushReplies(remote);
+    expect(observed).toEqual([{ rev: baseRev + 1, maps: 7 }]);
+    expect(remote.client.state.maps).toEqual(maps);
   });
 });
 
