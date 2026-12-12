@@ -24,6 +24,7 @@ const WALL_TOOLS: readonly { id: Exclude<WallTool, 'none'>; label: string; title
   { id: 'one_way', label: 'Mão única', title: 'Parede direcional (permite ver/passar pelo lado da seta; bloqueia pelo outro)' },
   { id: 'door', label: 'Porta', title: 'Porta clicável (bloqueia quando fechada; jogadores próximos podem abrir)' },
   { id: 'secret_door', label: 'Secreta', title: 'Porta secreta (parece parede comum aos jogadores até o mestre abrir)' },
+  { id: 'height', label: 'Editar altura', title: 'Defina a altura em pés e clique numa parede sólida ou de terreno' },
   { id: 'erase', label: 'Apagar', title: 'Clicar em um segmento existente para removê-lo' },
 ];
 
@@ -64,19 +65,19 @@ export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFee
         </div>
       </div>
 
-      {(wallTool === 'wall' || wallTool === 'terrain_wall') && (
+      {(wallTool === 'wall' || wallTool === 'terrain_wall' || wallTool === 'height') && (
         <label className="fog-popover-row">
-          Altura da nova parede (ft)
+          {wallTool === 'height' ? 'Altura da parede existente (ft)' : 'Altura da nova parede (ft)'}
           <input
             type="number"
-            min={1}
+            min={0}
             max={200}
             step={1}
-            placeholder="Sem escalada"
+            placeholder={wallTool === 'height' ? '0 para remover' : 'Sem escalada'}
             value={wallHeightFeet ?? ''}
             onChange={(event) => {
               const height = event.target.valueAsNumber;
-              onWallHeightFeet(Number.isFinite(height) ? Math.min(200, Math.max(1, Math.trunc(height))) : undefined);
+              onWallHeightFeet(Number.isFinite(height) ? Math.min(200, Math.max(0, Math.trunc(height))) : undefined);
             }}
           />
         </label>

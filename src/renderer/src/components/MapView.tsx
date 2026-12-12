@@ -237,8 +237,16 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       },
       onWallAdd: (mapId, wall) => {
         const heightFeet = latest.current.wallHeightFeet;
-        const finiteWall = (wall.kind === 'wall' || wall.kind === 'terrain_wall') && heightFeet !== undefined;
+        const finiteWall = (wall.kind === 'wall' || wall.kind === 'terrain_wall') && heightFeet !== undefined && heightFeet > 0;
         void sendIntent({ kind: 'wall.add', data: { mapId, walls: [finiteWall ? { ...wall, heightFeet } : wall] } }).then(setError);
+      },
+      onWallHeight: (mapId, wallId) => {
+        const heightFeet = latest.current.wallHeightFeet;
+        if (heightFeet === undefined) {
+          setError('Informe a altura antes de clicar na parede');
+          return;
+        }
+        void sendIntent({ kind: 'wall.update', data: { mapId, wallId, heightFeet: heightFeet === 0 ? null : heightFeet } }).then(setError);
       },
       onWallRemove: (mapId, wallIds) => {
         void sendIntent({ kind: 'wall.remove', data: { mapId, wallIds } }).then(setError);
