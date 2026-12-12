@@ -4,7 +4,6 @@ import {
   defaultMapFog,
   defaultMapLighting,
   extractDefaultLightingFrom3dMapDocument,
-  extractHeightfieldFromMapDoc,
   extractWallsFrom3dMapDocument,
   type GameMap,
   type IntentData,
@@ -53,7 +52,9 @@ function readScene3dJson(ctx: SessionContext, scene3d: string | undefined): unkn
   const bytes = ctx.deps.readAsset(scene3d);
   if (!bytes) return undefined;
   try {
-    return JSON.parse(bytes.toString('utf8')) as unknown;
+    const doc: unknown = JSON.parse(bytes.toString('utf8'));
+    ctx.sceneGeometry.prime(scene3d, doc);
+    return doc;
   } catch {
     return undefined;
   }
@@ -93,7 +94,7 @@ export function moveToken(ctx: SessionContext, playerId: string, role: Role, dat
       throw violation('Movimento bloqueado por parede ou porta fechada');
     }
     if (map.scene3d !== null) {
-      const hf = extractHeightfieldFromMapDoc(readScene3dJson(ctx, map.scene3d));
+      const hf = ctx.sceneGeometry.sceneFor(map).heightfield;
       if (hf) {
         const fromFeet = sampleHeightFeet(hf, fromCenter.x, fromCenter.y, 'surface') + token.elevation;
         const maxReachableFeet = fromFeet + MAX_STEP_UP_FEET + 1e-4;
