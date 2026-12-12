@@ -7,13 +7,13 @@ const tools = {
   tokens: ['Tokens', 'chess-pawn'],
   encounters: ['Encontros', 'shield-halved'],
   journey: ['Jornada', 'compass'],
-  catalog: ['Homebrew', 'book-open'],
+  catalog: ['Compêndio', 'book-open'],
   session: ['Sessão', 'users'],
 } as const;
 
 export type TableTool = keyof typeof tools;
 const gmTools: TableTool[] = ['sheets', 'maps', 'tokens', 'encounters', 'journey', 'catalog', 'session'];
-const playerTools: TableTool[] = ['sheets', 'session'];
+const playerTools: TableTool[] = ['sheets', 'catalog', 'session'];
 
 interface ToolProps {
   tool: TableTool | null;

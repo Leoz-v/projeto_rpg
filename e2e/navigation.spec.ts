@@ -20,7 +20,7 @@ test('changing lobby role keeps both drafts and exposes only the active form', a
 
 test('role tools, compact navigation and quick rolls preserve drafts and roll privacy', async ({ table: { gm, player } }) => {
   const navigation = player.page.getByRole('navigation', { name: 'Ferramentas da mesa' });
-  await expect(navigation.getByRole('button')).toHaveText(['Fichas', /Sessão.*online/]);
+  await expect(navigation.getByRole('button')).toHaveText(['Fichas', 'Compêndio', /Sessão.*online/]);
   await gm.page.setViewportSize({ width: 900, height: 640 });
   await gm.page.getByLabel('Novo personagem').fill('Lia');
   await openTool(gm, 'Mapas');

@@ -5,6 +5,7 @@ import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
+import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema } from 'rules-engine/schemas';
 import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
@@ -12,6 +13,7 @@ import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
+import { browseCompendium } from './compendium-browser';
 import { campaignCompendium } from './campaign-compendium';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
@@ -197,6 +199,9 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.getAppInfo, (): AppInfo => ({ appVersion: app.getVersion(), protocolVersion: PROTOCOL_VERSION, rulesEngineVersion: RULES_ENGINE_VERSION }));
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
+  handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
+    compendium ??= loadSrdCompendium(), table.view()?.state.publishedItemDefinitions, parse(CompendiumQuerySchema, payload),
+  ));
   handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
   handle(IpcChannel.deleteCampaign, async (payload) => {
     const id = parse(UuidSchema, payload);
