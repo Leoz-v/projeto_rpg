@@ -222,7 +222,7 @@ export function createSessionVisionResolver(
   deps: Pick<SessionDeps, 'characterSheet' | 'creature' | 'readAsset'>,
   sceneGeometry = createSceneGeometryCache(deps),
 ): SessionVisionResolver {
-  const sceneFor = sceneGeometry.sceneFor;
+  const sceneFor = (map: Pick<GameMap, 'scene3d'>): Scene3dVisionData => sceneGeometry.sceneFor(map);
 
   const profileFor = (state: SessionState, token: Token, map: GameMap): VisionProfile =>
     resolveTokenVisionProfile(state, token, deps, map.fog.visionFeet);
