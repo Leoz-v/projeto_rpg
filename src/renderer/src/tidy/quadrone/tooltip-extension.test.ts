@@ -1,31 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { computePosition, platform as domPlatform, type Platform } from '@floating-ui/react';
+import { measureOverlay } from './overlays/measure-overlay.test-support';
 import { tooltipPositionOptions } from './tooltips/TooltipPortal';
 import { extensionEnabled, invokeExtension } from './components/ExtensionBoundary';
 
-// Supply measured rectangles in Node while running the real Floating UI middleware.
-async function getTooltipPosition(
+function getTooltipPosition(
   trigger: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'>,
   tip: Pick<DOMRect, 'width' | 'height'>,
   width: number, height: number, x = 0, y = 0, direction?: 'RIGHT',
 ) {
-  const platform: Platform = {
-    ...domPlatform,
-    isRTL: () => false,
-    isElement: () => true,
-    getScale: () => ({ x: 1, y: 1 }),
-    getOffsetParent: () => ({} as Window),
-    convertOffsetParentRelativeRectToViewportRelativeRect: ({ rect }) => rect,
-    getElementRects: () => ({
-      reference: { x: trigger.left, y: trigger.top, width: trigger.width, height: trigger.bottom - trigger.top },
-      floating: { x: 0, y: 0, ...tip },
-    }),
-    getClippingRect: () => ({ x, y, width, height }),
-  };
-  const result = await computePosition({} as HTMLElement, {} as HTMLElement, {
-    ...tooltipPositionOptions(direction === 'RIGHT'), platform,
-  });
-  return { left: result.x, top: result.y };
+  return measureOverlay(tooltipPositionOptions(direction === 'RIGHT'),
+    { x: trigger.left, y: trigger.top, width: trigger.width, height: trigger.bottom - trigger.top },
+    tip, { x, y, width, height });
 }
 
 describe('tooltip positioning', () => {

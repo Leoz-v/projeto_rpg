@@ -41,7 +41,33 @@ test('an owner cancels a Bastion order from the group sheet without resolving it
   const queued = ownerGroup.locator('[data-tidy-section-key="bastion-orders"] [data-item-id]');
   const purse = (await stateOf(gm)).characters[character.id]?.inventory.currency;
   expect(purse).toBeDefined();
+  const menu = player.page.locator('.floating-context-menu[role="menu"]');
+  const actions = menu.locator('button[role="menuitem"]:enabled');
+  const expectMenuAt = async (x: number, y: number) => {
+    await expect(menu).toHaveCSS('opacity', '1');
+    await expect.poll(() => menu.evaluate((node, point) => {
+      const rect = node.getBoundingClientRect();
+      const left = Math.max(8, Math.min(point.x, window.innerWidth - rect.width - 8));
+      const top = Math.max(8, Math.min(point.y, window.innerHeight - rect.height - 8));
+      return Math.max(Math.abs(rect.left - left), Math.abs(rect.top - top));
+    }, { x, y })).toBeLessThan(1);
+  };
+  await queued.scrollIntoViewIfNeeded();
+  const row = await queued.evaluate(node => node.getBoundingClientRect().toJSON() as DOMRect);
+  const x = Math.floor(row.left + row.width / 2);
+  const y = Math.floor(row.top + row.height / 2);
+  await player.page.mouse.click(x, y, { button: 'right' });
+  await expectMenuAt(x, y);
+  await expect(actions.first()).toBeFocused();
+  await player.page.keyboard.press('ArrowUp');
+  await expect(actions.last()).toBeFocused();
+  await player.page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
   await queued.focus();
+  await queued.press('Shift+F10');
+  await expectMenuAt(row.left, row.bottom);
+  await player.page.keyboard.press('Escape');
+  await expect(queued).toBeFocused();
   await queued.press('Shift+F10');
   await player.page.getByRole('menuitem', { name: 'Cancelar ordem', exact: true }).click();
   await expect.poll(readBastion).toMatchObject({ revision: 4, turn: 0, days: 0, history: [], facilities: [{ order: null }] });

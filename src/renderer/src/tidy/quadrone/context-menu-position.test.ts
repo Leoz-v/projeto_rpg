@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { getContextMenuPosition, getContextMenuAnchor } from './context-menu/FloatingContextMenu';
+import { measureOverlay } from './overlays/measure-overlay.test-support';
+import { contextMenuPositionOptions, getContextMenuAnchor } from './context-menu/FloatingContextMenu';
 
 describe('Quadrone context menu positioning', () => {
-  it('clamps menus to every viewport edge', () => {
-    expect(getContextMenuPosition(-5, -10, 100, 150, 300, 300)).toEqual({ left: 8, top: 8 });
-    expect(getContextMenuPosition(290, 290, 100, 150, 300, 300)).toEqual({ left: 192, top: 142 });
+  const position = (x: number, y: number, width: number, height: number) =>
+    measureOverlay(contextMenuPositionOptions, { x, y, width: 0, height: 0 }, { width, height },
+      { x: 0, y: 0, width: 300, height: 300 });
+
+  it('clamps menus to every viewport edge', async () => {
+    expect(await position(-5, -10, 100, 150)).toEqual({ left: 8, top: 8 });
+    expect(await position(290, 290, 100, 150)).toEqual({ left: 192, top: 142 });
   });
-  it('keeps a fitting menu at its anchor and handles oversized content', () => {
-    expect(getContextMenuPosition(20, 25, 100, 150, 300, 300)).toEqual({ left: 20, top: 25 });
-    expect(getContextMenuPosition(20, 25, 500, 500, 300, 300)).toEqual({ left: 8, top: 8 });
+  it('keeps a fitting menu at its anchor and handles oversized content', async () => {
+    expect(await position(20, 25, 100, 150)).toEqual({ left: 20, top: 25 });
+    expect(await position(20, 25, 500, 500)).toEqual({ left: 8, top: 8 });
   });
 });
 

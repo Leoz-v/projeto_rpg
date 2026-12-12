@@ -24,15 +24,3 @@ export function constrainOverlay(node: HTMLElement, bounds: OverlayViewport, wid
   node.style.maxWidth = widthLimit ? `min(${widthLimit}, ${width})` : width;
   node.style.maxHeight = Math.max(0, bounds.height - 2 * OVERLAY_GAP) + 'px';
 }
-
-export function watchOverlayViewport(view: Window, reposition: () => void) {
-  const visual = view.visualViewport;
-  view.addEventListener('resize', reposition);
-  visual?.addEventListener('resize', reposition);
-  visual?.addEventListener('scroll', reposition);
-  return () => {
-    view.removeEventListener('resize', reposition);
-    visual?.removeEventListener('resize', reposition);
-    visual?.removeEventListener('scroll', reposition);
-  };
-}
