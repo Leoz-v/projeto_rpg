@@ -1,5 +1,5 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
-import { IpcChannel, type TableEvent, type UpdateStatus, type VttApi } from '../shared/ipc';
+import { IpcChannel, type Asset3dCatalogStatus, type TableEvent, type UpdateStatus, type VttApi } from '../shared/ipc';
 
 const api: VttApi = {
   getAppInfo: () => ipcRenderer.invoke(IpcChannel.getAppInfo),
@@ -19,6 +19,12 @@ const api: VttApi = {
   add3dAssetFolder: () => ipcRenderer.invoke(IpcChannel.add3dAssetFolder),
   remove3dAssetFolder: (folderPath) => ipcRenderer.invoke(IpcChannel.remove3dAssetFolder, folderPath),
   reload3dAssets: () => ipcRenderer.invoke(IpcChannel.reload3dAssets),
+  get3dAssetCatalogStatus: () => ipcRenderer.invoke(IpcChannel.asset3dCatalogStatus),
+  on3dAssetCatalogStatus: (listener) => {
+    const handler = (_event: IpcRendererEvent, status: Asset3dCatalogStatus): void => { listener(status); };
+    ipcRenderer.on(IpcChannel.asset3dCatalogEvent, handler);
+    return () => { ipcRenderer.removeListener(IpcChannel.asset3dCatalogEvent, handler); };
+  },
   characterSheet: (characterId) => ipcRenderer.invoke(IpcChannel.characterSheet, characterId),
   chatHistory: (before, limit) => ipcRenderer.invoke(IpcChannel.chatHistory, { before, limit }),
   creationOptions: () => ipcRenderer.invoke(IpcChannel.creationOptions),
