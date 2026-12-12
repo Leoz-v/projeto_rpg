@@ -20,6 +20,8 @@ import {
   type WallSegment,
   WORLD_UNITS_PER_CELL,
 } from '../../../shared/protocol';
+import { stepTokenByCameraDirection } from '../canvas3d/render/tokenGeometry3d';
+import { canTraverseMap, mapMoveDirection, type TokenMoveMode, type TopDownMovementSurface } from './token-movement';
 import { snapWallPoint, type LightHudTarget, type WallSnapKind, type WallTool } from '../components/lighting-hud-helpers';
 import {
   clampFogCell,
@@ -68,6 +70,7 @@ export interface RenderedMapBackground {
   key: string;
   source: HTMLCanvasElement;
   cellPx: number;
+  movementSurface: TopDownMovementSurface;
 }
 
 export interface Scene {
@@ -95,6 +98,7 @@ export interface Scene {
   fogTool: FogTool;
   /** Ferramenta de edição de paredes/portas no 2D (só para o mestre). */
   wallTool?: WallTool;
+  keyboardMovementBlocked?: boolean;
   /** Perfis de visão por token vindos da ficha/monstro (IPC). */
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   /** Personagens da sessão, para associar dono e condições à visão. */
@@ -126,7 +130,7 @@ export interface MapStageHandle {
 }
 
 export interface MapStageEvents {
-  onMove: (tokenId: string, to: Point) => void;
+  onMove: (tokenId: string, to: Point, mode: TokenMoveMode) => void;
   onSelect: (tokenIds: string[]) => void;
   onRotate: (tokenId: string, rotation: number) => void;
   onOpenSheet: (tokenId: string) => void;
@@ -452,6 +456,10 @@ export class MapStage {
     app.stage.on('pointercancel', () => {
       this.pointerCancel();
     });
+    app.canvas.tabIndex = 0;
+    app.canvas.setAttribute('aria-label', 'Mapa: setas ou WASD para mover os tokens selecionados');
+    app.canvas.addEventListener('pointerdown', this.focusCanvas);
+    app.canvas.addEventListener('keydown', this.onKeyDown);
     app.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     app.canvas.addEventListener('contextmenu', this.onContextMenu);
     // Pixi acompanha a janela. Recolher um painel muda só o elemento do mapa.
@@ -494,6 +502,8 @@ export class MapStage {
     if (this.visionMaskTexture !== Texture.EMPTY) this.visionMaskTexture?.destroy(true);
     this.lightTintSprite?.destroy();
     this.lightTintTexture?.destroy(true);
+    this.app.canvas.removeEventListener('pointerdown', this.focusCanvas);
+    this.app.canvas.removeEventListener('keydown', this.onKeyDown);
     this.app.canvas.removeEventListener('wheel', this.onWheel);
     this.app.canvas.removeEventListener('contextmenu', this.onContextMenu);
     this.app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true, texture: true });
@@ -527,6 +537,7 @@ export class MapStage {
 
   setScene(scene: Scene): void {
     if (this.destroyed) return;
+    if (this.scene.map?.id !== scene.map?.id) this.cancelDrag();
     this.scene = scene;
     const map = scene.map;
     const renderedKey = scene.renderedBackground?.key ?? '';
@@ -1724,9 +1735,10 @@ export class MapStage {
       const token = this.scene.tokens.find((t) => t.id === item.id);
       if (!view || !token) continue;
       const to = placeToken({ x: view.x, y: view.y }, token.size, map, snapToGrid);
-      if (to.x !== token.position.x || to.y !== token.position.y) {
+      if (token.mapId === map.id && this.scene.canDrag(token)
+        && (to.x !== token.position.x || to.y !== token.position.y) && this.canTraverse(token, to, 'drag')) {
         view.position.set(to.x, to.y);
-        this.events.onMove(token.id, to);
+        this.events.onMove(token.id, to, 'drag');
       } else {
         const pos = this.visualPosition(token);
         view.position.set(pos.x, pos.y);
@@ -2147,6 +2159,40 @@ export class MapStage {
         .stroke({ width: 4, color, alpha: 0.9 });
     }
   }
+
+  private canTraverse(token: Token, to: Point, mode: TokenMoveMode): boolean {
+    const { map, viewer, renderedBackground } = this.scene;
+    return map !== null && canTraverseMap(map, token, to, viewer.role, mode, renderedBackground?.movementSurface);
+  }
+
+  private readonly focusCanvas = (): void => {
+    this.app.canvas.focus({ preventScroll: true });
+  };
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const { map, canDrag, tokens, selectedIds, fogTool, keyboardMovementBlocked } = this.scene;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || !map
+      || this.drag || this.rulerMode || this.areaPlacement || fogTool !== 'none'
+      || this.activeWallTool() !== 'none' || keyboardMovementBlocked) return;
+    const direction = mapMoveDirection(event.code);
+    if (!direction) return;
+    event.preventDefault();
+    const movable = tokens.filter(token => token.mapId === map.id && selectedIds.includes(token.id)
+      && this.views.has(token.id) && canDrag(token));
+    if (movable.length === 0) {
+      this.events.onCloseHud();
+      const stride = WORLD_UNITS_PER_CELL * this.camera.zoom;
+      this.setCamera({ ...this.camera, x: this.camera.x - direction.strafe * stride, y: this.camera.y + direction.forward * stride });
+      return;
+    }
+    for (const token of movable) {
+      // Azimute zero corresponde à câmera fixa do mapa 2D: norte é para cima.
+      const to = stepTokenByCameraDirection(token, map, 0, direction.forward, direction.strafe);
+      if ((to.x !== token.position.x || to.y !== token.position.y) && this.canTraverse(token, to, 'walk')) {
+        this.events.onMove(token.id, to, 'walk');
+      }
+    }
+  };
 
   private readonly onContextMenu = (e: MouseEvent): void => {
     e.preventDefault();
