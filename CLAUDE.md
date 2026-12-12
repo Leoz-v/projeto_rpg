@@ -49,6 +49,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 - **Topologia multiplayer (sem nuvem):**
   - Todos os jogadores instalam o mesmo app. Qualquer instalação pode **hospedar** ou **entrar** em uma campanha (qualquer um pode mestrar).
   - Conexão direta entre máquinas via WebSocket puro (`ws://`, biblioteca `ws` no processo main) sobre rede virtual (Tailscale/ZeroTier) — sem TLS próprio, pois o túnel da rede virtual já criptografa e autentica o tráfego.
+  - Envios de imagens de jogadores têm limites por conexão e por Host, controle de taxa e prazo fixo (nota 0223).
   - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md)).
   - **Host é a autoridade** durante a sessão: guarda a campanha, resolve todas as regras, **rola todos os dados** (RNG exclusivo no Host) e transmite o estado resultante. Clientes nunca alteram estado nem rolam dados localmente — enviam intenções (`Intent`) ao Host.
   - Fluxo de uma ação: `renderer (cliente) -> IPC -> main (cliente) -> WS -> main (Host) -> rules-engine -> WS broadcast -> main -> IPC -> renderers`. O próprio mestre usa o mesmo fluxo via IPC local, sem atalhos.

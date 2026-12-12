@@ -30,11 +30,17 @@ export function sha256Hex(bytes: Uint8Array): string {
 const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean => signature.every((b, i) => bytes[offset + i] === b);
 
 /** O tipo do asset pela assinatura dos primeiros bytes; `undefined` se não for PNG, JPEG, WebP nem objeto JSON válido. */
-export function sniffMime(bytes: Uint8Array): AssetMime | undefined {
+export function sniffImageMime(bytes: Uint8Array): Exclude<AssetMime, 'application/json'> | undefined {
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
   // RIFF....WEBP
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+  return undefined;
+}
+
+export function sniffMime(bytes: Uint8Array): AssetMime | undefined {
+  const image = sniffImageMime(bytes);
+  if (image) return image;
   // Objeto JSON UTF-8 (documentos de mapa 3D).
   let i = 0;
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) i = 3;
