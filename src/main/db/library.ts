@@ -81,7 +81,12 @@ export class CampaignLibrary {
     const campaign = { id: randomUUID(), name };
     const file = join(this.dir, `${campaign.id}.db`);
     const store = CampaignDb.create(file, campaign, this.now());
-    this.appDb.touchCampaign({ ...campaign, file }, this.now());
-    return { campaign, identityKeys: { get: id => store.playerIdentityKey(id), register: (id, key) => { store.registerPlayerIdentityKey(id, key); } }, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
+    try {
+      this.appDb.touchCampaign({ ...campaign, file }, this.now());
+      return { campaign, identityKeys: { get: id => store.playerIdentityKey(id), register: (id, key) => { store.registerPlayerIdentityKey(id, key); } }, save: (s, ops) => { store.save(s, ops); }, close: () => { store.close(); } };
+    } catch (err: unknown) {
+      store.close();
+      throw err;
+    }
   }
 }

@@ -38,6 +38,7 @@ export interface ConnectOptions {
   displayName: string;
   appVersion: string;
   password?: string;
+  signal?: AbortSignal;
   /** Prazo para o handshake e o primeiro snapshot. */
   timeoutMs?: number;
   /** Prazo para a primeira resposta de cada Intent. */
@@ -58,7 +59,7 @@ export interface Welcome {
 /** Falha ao entrar na mesa; `message` já está em pt-BR para a tela. */
 export class ConnectError extends Error {
   constructor(
-    readonly reason: HandshakeRejectReason | 'timeout' | 'connection_failed',
+    readonly reason: HandshakeRejectReason | 'timeout' | 'connection_failed' | 'cancelled',
     message: string,
   ) {
     super(message);
@@ -148,6 +149,8 @@ export class HostClient {
 
   /** Conecta, faz o handshake e espera o primeiro `StateSnapshot`. */
   static connect(options: ConnectOptions): Promise<HostClient> {
+    const cancelled = (): ConnectError => new ConnectError('cancelled', 'A entrada na mesa foi cancelada');
+    if (options.signal?.aborted) return Promise.reject(cancelled());
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(options.url, { maxPayload: MAX_FRAME_BYTES });
       let welcome: Welcome | undefined;
@@ -160,12 +163,18 @@ export class HostClient {
       const fail = (error: ConnectError): void => {
         if (settled) return;
         settled = true;
+        options.signal?.removeEventListener('abort', abort);
         clearTimeout(timer);
         stateReceiver.clear();
         socket.removeAllListeners('message');
+        if (socket.readyState === WebSocket.CLOSED) {
+          reject(error);
+          return;
+        }
+        socket.once('close', () => { reject(error); });
         socket.terminate();
-        reject(error);
       };
+      const abort = (): void => { fail(cancelled()); };
       let timer = setTimeout(() => { fail(new ConnectError('timeout', 'O Host não respondeu')); }, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
 
       socket.on('error', () => { fail(new ConnectError('connection_failed', 'Não foi possível conectar ao Host')); });
@@ -214,6 +223,7 @@ export class HostClient {
             const state = stateReceiver.receive(message);
             if (state?.type !== 'StateSnapshot') return;
             settled = true;
+            options.signal?.removeEventListener('abort', abort);
             clearTimeout(timer);
             stateReceiver.clear();
             socket.removeAllListeners('message');
@@ -225,6 +235,7 @@ export class HostClient {
           }
         }
       });
+      options.signal?.addEventListener('abort', abort, { once: true });
     });
   }
 
@@ -303,6 +314,15 @@ export class HostClient {
     clearTimeout(pending.timer);
     this.pending.delete(id);
     pending.resolve(result);
+  }
+
+  /** Espera o fechamento real antes de liberar o controlador para outra mesa. */
+  closeAndWait(): Promise<void> {
+    if (this.socket.readyState === WebSocket.CLOSED) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      this.socket.once('close', () => { resolve(); });
+      this.close();
+    });
   }
 
   close(): void {
