@@ -11,17 +11,14 @@ import {
 } from 'rules-engine/vision';
 import {
   DEFAULT_VISION_FEET,
-  extractHeightfieldFromMapDoc,
-  extractPropLightsFrom3dMapDocument,
-  type ExtractedPropLight,
   type GameMap,
   type SessionCharacter,
   type SessionState,
-  type TerrainHeightfield,
   type Token,
 } from '../../shared/protocol';
 import type { SessionDeps } from './context';
 import { tokenBlock } from './token-block';
+import { createSceneGeometryCache, type Scene3dGeometry } from './scene-geometry';
 
 /** Com o Faerie Fire (nota 0142), o token não se beneficia de Invisível: os outros o veem. */
 function outlined(conditions: Condition[], adjustments: readonly { effects: readonly { type: string }[] }[]): Condition[] {
@@ -33,12 +30,7 @@ function outlined(conditions: Condition[], adjustments: readonly { effects: read
  * integrada ao motor de regras) e cache imutável de documentos 3D por SHA-256 (nota 0081).
  */
 
-export interface Scene3dVisionData {
-  readonly heightfield: TerrainHeightfield | null;
-  readonly bakedPropLights: readonly ExtractedPropLight[];
-}
-
-const EMPTY_SCENE: Scene3dVisionData = { heightfield: null, bakedPropLights: [] };
+export type Scene3dVisionData = Scene3dGeometry;
 
 export interface SessionVisionResolver {
   profileFor(state: SessionState, token: Token, map: GameMap): VisionProfile;
@@ -225,35 +217,12 @@ export function resolvePlayerObserverTokenIds(
   return resolveObserverTokenIdsWithSpectator(candidates, map.fog.spectatorMode);
 }
 
-/** Cria um resolvedor com cache em memória dos mapas 3D (indexado por SHA-256 imutável). */
+/** Cria um resolvedor que compartilha a geometria imutável das cenas da sessão. */
 export function createSessionVisionResolver(
   deps: Pick<SessionDeps, 'characterSheet' | 'creature' | 'readAsset'>,
+  sceneGeometry = createSceneGeometryCache(deps),
 ): SessionVisionResolver {
-  const sceneCache = new Map<string, Scene3dVisionData>();
-
-  const sceneFor = (map: Pick<GameMap, 'scene3d'>): Scene3dVisionData => {
-    if (map.scene3d === null || !deps.readAsset) return EMPTY_SCENE;
-    const cached = sceneCache.get(map.scene3d);
-    if (cached) return cached;
-
-    const bytes = deps.readAsset(map.scene3d);
-    if (!bytes) {
-      sceneCache.set(map.scene3d, EMPTY_SCENE);
-      return EMPTY_SCENE;
-    }
-    try {
-      const doc = JSON.parse(bytes.toString('utf8')) as unknown;
-      const data: Scene3dVisionData = {
-        heightfield: extractHeightfieldFromMapDoc(doc),
-        bakedPropLights: extractPropLightsFrom3dMapDocument(doc),
-      };
-      sceneCache.set(map.scene3d, data);
-      return data;
-    } catch {
-      sceneCache.set(map.scene3d, EMPTY_SCENE);
-      return EMPTY_SCENE;
-    }
-  };
+  const sceneFor = sceneGeometry.sceneFor;
 
   const profileFor = (state: SessionState, token: Token, map: GameMap): VisionProfile =>
     resolveTokenVisionProfile(state, token, deps, map.fog.visionFeet);

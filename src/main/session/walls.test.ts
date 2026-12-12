@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { seededRng } from 'rules-engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyPatch, extractWallsFrom3dMapDocument, type Intent, MAX_MAP_WALLS, type SessionState, SessionStateSchema, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { HostSession } from './executor';
 
@@ -12,7 +12,7 @@ const ANA = { playerId: randomUUID(), displayName: 'Ana' };
 const BRUNO = { playerId: randomUUID(), displayName: 'Bruno' };
 const SCENE_3D_SHA = 'c'.repeat(64);
 
-function setup(sceneDoc?: unknown): HostSession {
+function setup(sceneDoc?: unknown, onRead?: (sha: string) => void): HostSession {
   const session = new HostSession(CAMPAIGN, GM, {
     rng: seededRng(1),
     now: () => 1763769600000,
@@ -26,7 +26,10 @@ function setup(sceneDoc?: unknown): HostSession {
     item: () => undefined,
     spell: () => undefined,
     assetExists: (sha) => sha === SCENE_3D_SHA && sceneDoc !== undefined,
-    readAsset: (sha) => (sha === SCENE_3D_SHA && sceneDoc !== undefined ? Buffer.from(JSON.stringify(sceneDoc), 'utf8') : undefined),
+    readAsset: (sha) => {
+      onRead?.(sha);
+      return sha === SCENE_3D_SHA && sceneDoc !== undefined ? Buffer.from(JSON.stringify(sceneDoc), 'utf8') : undefined;
+    },
   });
   session.connect(ANA);
   session.connect(BRUNO);
@@ -241,7 +244,8 @@ describe('HostSession: walls, doors, and token movement collision', () => {
       terrain: { width, length, heights, holes: new Array<number>(width * length).fill(0) },
       props: [],
     };
-    const session = setup(doc);
+    const onRead = vi.fn();
+    const session = setup(doc, onRead);
     expect(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cliff', width, height: length, scene3d: SCENE_3D_SHA } }).result.status).toBe('applied');
     const mapId = Object.keys(session.state.maps)[0] ?? '';
     session.handle(GM.playerId, {
@@ -299,5 +303,17 @@ describe('HostSession: walls, doors, and token movement collision', () => {
         data: { tokenId: anaTokenId, to: { x: 6 * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'drag' },
       }).result.status,
     ).toBe('applied');
+    // Repetir a caminhada e calcular a visão não relê o asset já carregado na criação.
+    for (const x of [7, 8, 7, 6]) {
+      expect(
+        session.handle(GM.playerId, {
+          kind: 'token.move',
+          data: { tokenId: anaTokenId, to: { x: x * WORLD_UNITS_PER_CELL, y: 2 * WORLD_UNITS_PER_CELL }, mode: 'walk' },
+        }).result.status,
+      ).toBe('applied');
+      session.viewFor(ANA.playerId);
+    }
+    expect(onRead).toHaveBeenCalledTimes(1);
+    expect(onRead).toHaveBeenCalledWith(SCENE_3D_SHA);
   });
 });

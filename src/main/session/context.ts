@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
+import { createSceneGeometryCache, type SceneGeometryCache } from './scene-geometry';
 import { tokenBlock, tokenCombatDefenses } from './token-block';
 
 export type IntentResultPayload = z.infer<typeof IntentResultSchema>['payload'];
@@ -83,6 +84,7 @@ export class SessionContext {
   /** Estado completo (visão do mestre). */
   current!: SessionState;
   readonly vision: SessionVisionResolver;
+  readonly sceneGeometry: SceneGeometryCache;
 
   readonly deps: SessionDeps;
 
@@ -106,7 +108,8 @@ export class SessionContext {
       item: id => deps.item(id, this.current),
       characterSheet: character => raw(withAllyAuras(this.current, raw, character)),
     };
-    this.vision = createSessionVisionResolver(deps);
+    this.sceneGeometry = createSceneGeometryCache(deps);
+    this.vision = createSessionVisionResolver(deps, this.sceneGeometry);
   }
 
   /**
