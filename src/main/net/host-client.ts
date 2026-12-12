@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { proveIdentity } from '../identity';
 import { type RawData, WebSocket } from 'ws';
 import { AssetError, ChunkAssembler, toChunks } from '../assets';
 import {
@@ -33,6 +34,7 @@ const GM_APPROVAL_TIMEOUT_MS = 5 * 60_000;
 export interface ConnectOptions {
   url: string;
   playerId: string;
+  identityPrivateKey: string;
   displayName: string;
   appVersion: string;
   password?: string;
@@ -149,6 +151,8 @@ export class HostClient {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(options.url, { maxPayload: MAX_FRAME_BYTES });
       let welcome: Welcome | undefined;
+      const helloId = randomUUID();
+      let challengedCampaign: string | undefined;
       let settled = false;
       const stateReceiver = new StateReceiver(() => {
         fail(new ConnectError('timeout', 'O estado da mesa não chegou a tempo'));
@@ -169,6 +173,7 @@ export class HostClient {
       socket.once('open', () => {
         const hello: OutgoingClientMessage = {
           type: 'Handshake',
+          id: helloId,
           payload: {
             protocolVersion: options.protocolVersion ?? PROTOCOL_VERSION,
             appVersion: options.appVersion,
@@ -187,9 +192,17 @@ export class HostClient {
           return;
         }
         const message = decoded.value;
-        if (message.type === 'HandshakeReject') {
+        if (message.type === 'HandshakeReject' && message.replyTo === helloId) {
           fail(new ConnectError(message.payload.reason, message.payload.message));
-        } else if (message.type === 'HandshakeAccept' && !welcome) {
+        } else if (message.type === 'HandshakeChallenge' && message.replyTo === helloId && challengedCampaign === undefined) {
+          const { campaignId, nonce } = message.payload;
+          try {
+            challengedCampaign = campaignId;
+            socket.send(encode({ type: 'HandshakeProof', replyTo: message.id, payload: proveIdentity(options.identityPrivateKey, campaignId, options.playerId, nonce) }));
+          } catch {
+            fail(new ConnectError('identity_invalid', 'Chave de identidade local inválida'));
+          }
+        } else if (message.type === 'HandshakeAccept' && message.replyTo === helloId && challengedCampaign === message.payload.campaignId && !welcome) {
           const { campaignId, campaignName, hostAppVersion, role } = message.payload;
           welcome = { campaignId, campaignName, hostAppVersion, role };
           if (options.timeoutMs === undefined) {
@@ -476,6 +489,7 @@ export class HostClient {
         }
         return;
       }
+      case 'HandshakeChallenge':
       case 'HandshakeAccept':
       case 'HandshakeReject':
       case 'Pong':
