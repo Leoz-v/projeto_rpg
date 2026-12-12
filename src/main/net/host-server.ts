@@ -307,7 +307,6 @@ export class HostServer {
     if (!challenge) return;
     // Consome o desafio antes de qualquer validação; não pode ser repetido.
     delete peer.challenge;
-    clearTimeout(peer.handshakeTimer);
     const { session } = this.options;
     const message = challenge.hello;
     const hello = message.payload;
@@ -341,6 +340,7 @@ export class HostServer {
     }
 
     const change = session.connect({ playerId: hello.playerId, displayName: hello.displayName });
+    clearTimeout(peer.handshakeTimer);
     peer.playerId = hello.playerId;
     peer.lastPong = Date.now();
     const { campaign } = session.state;

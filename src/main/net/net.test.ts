@@ -251,10 +251,10 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
           if (!proof.ok || proof.value.type !== 'HandshakeProof' || proof.value.replyTo !== challengeId) throw new Error('esperava HandshakeProof');
           session.connect({ playerId: hello.payload.playerId, displayName: hello.payload.displayName });
           peer.send(encode({
-          type: 'HandshakeAccept', replyTo: hello.id,
-          payload: { protocolVersion: PROTOCOL_VERSION, hostAppVersion: '0.1.0', campaignId: campaign.id, campaignName: campaign.name, role: 'player' },
-        }));
-        peer.send(encode({ type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(hello.payload.playerId) } }));
+            type: 'HandshakeAccept', replyTo: hello.id,
+            payload: { protocolVersion: PROTOCOL_VERSION, hostAppVersion: '0.1.0', campaignId: campaign.id, campaignName: campaign.name, role: 'player' },
+          }));
+          peer.send(encode({ type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(hello.payload.playerId) } }));
           resolve(peer);
         });
       });

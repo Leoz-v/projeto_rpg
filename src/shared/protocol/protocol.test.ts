@@ -119,6 +119,9 @@ describe('client messages', () => {
 
   it('accepts the documented examples', () => {
     expect(ok(ClientMessageSchema, handshake)).toBe(true);
+    const proof = { type: 'HandshakeProof', id: ID, replyTo: REPLY, payload: { publicKey: 'a'.repeat(88), signature: 'b'.repeat(128) } };
+    expect(ok(ClientMessageSchema, proof)).toBe(true);
+    expect(ok(ClientMessageSchema, { ...proof, payload: { ...proof.payload, signature: 'b'.repeat(127) } })).toBe(false);
     expect(ok(ClientMessageSchema, { type: 'Intent', id: ID, payload: { kind: 'token.move', data: { tokenId: TOKEN, to: { x: 300, y: 500 } } } })).toBe(true);
     expect(ok(ClientMessageSchema, { type: 'AssetRequest', id: ID, payload: { sha256: SHA } })).toBe(true);
     expect(

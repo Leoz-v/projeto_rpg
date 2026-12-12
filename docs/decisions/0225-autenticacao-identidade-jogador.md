@@ -18,7 +18,7 @@ O cliente gera uma chave Ed25519 por instalação, mantida em `app.db` e usada a
 
 O transporte continua WebSocket sobre VPN confiável; a assinatura autentica o jogador, não substitui a autenticação do Host/túnel. A chave privada fica no SQLite local, protegida pelo perfil do sistema operacional (não há cofre criptográfico adicional); não compartilhe o arquivo `app.db`. Mantenha backup privado dele.
 
-Campanhas anteriores preservam jogadores, fichas e vínculos, mas não têm chaves dos jogadores antigos. Para evitar apropriação, o Host recusa esses ids até um vínculo explícito. Nesta versão, a recuperação é uma operação local e manual do mestre, com o app fechado e backup prévio dos bancos. Depois de iniciar a versão nova, o jogador envia **somente** o id e a chave pública (obtidos por uma ferramenta SQLite no seu `app.db`):
+Campanhas anteriores preservam jogadores, fichas e vínculos, mas não têm chaves dos jogadores antigos. Para evitar apropriação, o Host recusa esses ids até um vínculo explícito. Nesta versão, a recuperação é uma operação local e manual do mestre, com o app fechado e backup prévio dos bancos. Depois de tentar entrar na campanha pela versão nova (o app cria a chave local antes de conectar), o jogador envia **somente** o id e a chave pública (obtidos por uma ferramenta SQLite no seu `app.db`):
 
 ```sql
 SELECT key, value FROM settings
