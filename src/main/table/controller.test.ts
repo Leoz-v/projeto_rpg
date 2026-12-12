@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 /** Um app com o próprio `app.db` e a própria pasta de campanhas, como numa máquina. */
-function app(): { controller: TableController; events: TableEvent[]; playerId: string; library: CampaignLibrary; assets: AssetStore } {
+function app(prepare3dAssetMetrics?: () => Promise<void>): { controller: TableController; events: TableEvent[]; playerId: string; library: CampaignLibrary; assets: AssetStore } {
   const events: TableEvent[] = [];
   const dir = mkdtempSync(join(tmpdir(), 'vtt-table-'));
   dirs.push(dir);
@@ -49,6 +49,7 @@ function app(): { controller: TableController; events: TableEvent[]; playerId: s
     creature: () => undefined,
     item: () => undefined,
     spell: () => undefined,
+    ...(prepare3dAssetMetrics ? { prepare3dAssetMetrics } : {}),
     addresses: () => ['100.64.0.7'],
     emit: (e) => events.push(e),
     listenHost: '127.0.0.1',
@@ -80,6 +81,24 @@ describe('TableController', () => {
   it('hosts a table as GM and shows the addresses', async () => {
     const { gm } = await hosted();
     expect(gm.controller.view()?.info).toMatchObject({ mode: 'host', role: 'gm', campaignName: 'A Mina Perdida', addresses: ['100.64.0.7'] });
+  });
+
+  it('waits for 3D metrics without delaying 2D actions or writing to a replacement table', async () => {
+    let finishIndex: () => void = () => undefined;
+    const indexed = new Promise<void>(resolve => { finishIndex = resolve; });
+    const gm = app(() => indexed);
+    await gm.controller.host({ campaign: { kind: 'new', name: 'Primeira' }, displayName: 'Mestre', port: 0 });
+    const scene3d = gm.assets.put(Buffer.from('{"version":1}')).sha256;
+    const pending = gm.controller.send({ kind: 'map.create', data: { name: 'Cena 3D', width: 10, height: 10, scene3d } });
+    const rejected = expect(pending).rejects.toThrow('A mesa mudou');
+    expect(await gm.controller.send({ kind: 'map.create', data: { name: 'Mapa 2D', width: 10, height: 10 } }))
+      .toMatchObject({ status: 'applied' });
+    expect(Object.values(gm.controller.view()?.state.maps ?? {}).map(map => map.name)).toEqual(['Mapa 2D']);
+    await gm.controller.leave();
+    await gm.controller.host({ campaign: { kind: 'new', name: 'Segunda' }, displayName: 'Mestre', port: 0 });
+    finishIndex();
+    await rejected;
+    expect(gm.controller.view()?.state.maps).toEqual({});
   });
 
   it('lets a player join, and both see each other and the chat', async () => {

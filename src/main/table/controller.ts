@@ -32,6 +32,7 @@ export interface TableControllerDeps {
   item: SessionDeps['item'];
   spell: SessionDeps['spell'];
   resolve3dAssetMetrics?: SessionDeps['resolve3dAssetMetrics'];
+  prepare3dAssetMetrics?: () => Promise<void>;
   /** Endereços desta máquina para mostrar aos jogadores. */
   addresses(): string[];
   /** Entrega um evento à tela. */
@@ -197,7 +198,18 @@ export class TableController {
   async send(intent: Intent): Promise<IntentResultPayload> {
     const table = this.table;
     if (!table) throw new TableError('Você não está em uma mesa');
-    if (table.mode === 'host') return table.server.dispatch(this.deps.playerId, intent).result;
+    if (table.mode === 'host') {
+      // Só a importação/substituição da cena precisa do índice atualizado.
+      if ((intent.kind === 'map.create' || intent.kind === 'map.update') && intent.data.scene3d && this.deps.prepare3dAssetMetrics) {
+        try {
+          await this.deps.prepare3dAssetMetrics();
+        } catch {
+          throw new TableError('Não foi possível preparar o catálogo para salvar o mapa 3D.');
+        }
+        if (this.table !== table) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
+      }
+      return table.server.dispatch(this.deps.playerId, intent).result;
+    }
     return table.client.send(intent);
   }
 

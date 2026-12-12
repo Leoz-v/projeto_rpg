@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES } from '../../shared/protocol';
 import { type ChunkPayload, ChunkAssembler, toChunks } from './chunks';
 import { assetHashOf, assetResponse } from './protocol';
-import { create3dAssetController, create3dAssetHandler, MAX_3D_ASSET_BYTES, scan3dAssets } from './catalog-3d';
+import { create3dAssetController, create3dCatalogIndexer, MAX_3D_ASSET_BYTES, scan3dAssets } from './catalog-3d';
 import { AssetError, AssetStore, sha256Hex, sniffMime } from './store';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -140,6 +140,12 @@ describe('vtt-asset protocol', () => {
 });
 
 describe('vtt-3d protocol', () => {
+  const controllerFor = (dir: string, getExtraDirs?: () => readonly string[]) => {
+    const index = create3dCatalogIndexer();
+    return create3dAssetController(dir, (...args) => Promise.resolve(index(...args)), getExtraDirs);
+  };
+  const create3dAssetHandler = (dir: string) => controllerFor(dir).handler;
+
   it('serves the bundled 3D catalog and blocks path traversal', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vtt-3d-'));
     dirs.push(dir);
@@ -166,7 +172,7 @@ describe('vtt-3d protocol', () => {
     writeFileSync(join(customDir, 'my chair.glb'), glbBytes);
 
     let extraDirs: string[] = [join(tmpdir(), 'vtt-3d-nonexistent-folder')];
-    const controller = create3dAssetController(bundledDir, () => extraDirs);
+    const controller = controllerFor(bundledDir, () => extraDirs);
 
     // Nonexistent extra folder is skipped gracefully.
     const emptyBody = (await (await controller.handler(new Request('vtt-3d://catalog.json'))).json()) as { count: number };

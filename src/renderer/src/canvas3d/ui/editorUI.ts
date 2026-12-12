@@ -2,6 +2,7 @@
  * WorldLab-inspired Studio UI for the standalone PixiJS 3D D&D Map Prototype.
  */
 
+import type { Asset3dCatalogStatus } from '../../../../shared/ipc';
 import { heightUnitsToFeet } from '../terrain/constants';
 import {
   LIQUID_PRESETS,
@@ -158,6 +159,37 @@ export class EditorUI {
   private assetFolders: Asset3dFolder[] = [];
   private assetFoldersLoaded = false;
   private assetFoldersBusy = false;
+  private assetCatalogStatus: Asset3dCatalogStatus = { phase: 'idle' };
+  private unsubscribeAssetCatalog: (() => void) | null = null;
+
+  private bindAssetCatalogStatus(): void {
+    let eventReceived = false;
+    this.unsubscribeAssetCatalog = window.vtt.on3dAssetCatalogStatus(status => {
+      eventReceived = true;
+      this.showAssetCatalogStatus(status);
+    });
+    void window.vtt.get3dAssetCatalogStatus().then(result => {
+      if (this.unsubscribeAssetCatalog && !eventReceived && result.ok) this.showAssetCatalogStatus(result.value);
+    }).catch(() => undefined);
+  }
+
+  private showAssetCatalogStatus(status: Asset3dCatalogStatus = this.assetCatalogStatus): void {
+    this.assetCatalogStatus = status;
+    const container = this.inspectorEl.querySelector<HTMLElement>('#as-index-status');
+    const progress = container?.querySelector('progress');
+    const label = container?.querySelector('span');
+    if (!container || !progress || !label) return;
+    container.hidden = status.phase === 'idle';
+    progress.hidden = status.phase === 'failed';
+    const text = status.phase === 'discovering' ? 'Procurando modelos 3D…' :
+      status.phase === 'indexing' ? `Indexando ${status.processed} de ${status.total} modelos (${status.reused} em cache)` :
+        status.phase === 'failed' ? 'Não foi possível atualizar o catálogo. Tente recarregar.' : '';
+    if (label.textContent !== text) label.textContent = text;
+    if (status.phase === 'indexing') {
+      progress.max = Math.max(1, status.total);
+      progress.value = status.processed;
+    } else progress.removeAttribute('value');
+  }
 
   private async loadAssetFolders(): Promise<void> {
     if (this.assetFoldersLoaded) return;
@@ -265,6 +297,8 @@ export class EditorUI {
       assetFolders: [],
       assetFoldersLoaded: false,
       assetFoldersBusy: false,
+      assetCatalogStatus: { phase: 'idle' },
+      unsubscribeAssetCatalog: null,
     });
     controller.onStateChange = () => { ui.render(); };
     controller.onHoverChange = (telemetry) => { ui.renderStatus(telemetry); };
@@ -278,6 +312,7 @@ export class EditorUI {
     controller.onSaveAsShortcut = () => { ui.mapModals.openSaveAsMap(); };
     controller.onLoadShortcut = () => { ui.mapModals.openLoadMap(); };
     ui.bindGlobalShortcuts();
+    if (vttBridge) ui.bindAssetCatalogStatus();
     ui.render();
     ui.renderStatus({
       hit: null,
@@ -307,6 +342,8 @@ export class EditorUI {
   }
 
   destroy(): void {
+    this.unsubscribeAssetCatalog?.();
+    this.unsubscribeAssetCatalog = null;
     this.keydownAbort?.abort();
     this.keydownAbort = null;
     this.thumbObserver?.disconnect();
@@ -1804,6 +1841,10 @@ export class EditorUI {
             : ''
         }
 
+        <div id="as-index-status" class="asset-index-status" hidden>
+          <span role="status"></span>
+          <progress aria-label="Indexação dos modelos 3D"></progress>
+        </div>
         <div class="asset-active-card">
           <div class="asset-active-head">
             ${this.renderAssetThumbHtml(selectedAsset, 'active-thumb')}
@@ -2343,6 +2384,7 @@ export class EditorUI {
       };
     });
 
+    this.showAssetCatalogStatus();
     if (!this.assetFoldersLoaded) {
       void this.loadAssetFolders();
     }
@@ -2376,11 +2418,16 @@ export class EditorUI {
         this.renderInspector();
         void window.vtt
           .reload3dAssets()
-          .then(async () => {
+          .then(async (res) => {
+            if (!res.ok) {
+              this.showAssetCatalogStatus({ phase: 'failed' });
+              return;
+            }
             const foldersRes = await window.vtt.list3dAssetFolders();
             if (foldersRes.ok) this.assetFolders = foldersRes.value;
             await mgr.loadCatalog();
           })
+          .catch(() => { this.showAssetCatalogStatus({ phase: 'failed' }); })
           .finally(() => {
             this.assetFoldersBusy = false;
             this.renderInspector();

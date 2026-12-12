@@ -228,6 +228,8 @@ O cliente aguarda por padrão 30 s pela primeira resposta de cada ação. O prim
 - Permite que um jogador conectado envie uma imagem (`image/png`, `image/jpeg` ou `image/webp`, até 32 MiB) ao armazenamento do Host antes de referenciá-la num `Intent` (ex.: `portrait` em `character.update`).
 - Todos os pedaços de um mesmo envio compartilham `uploadId`, em ordem (`index` de `0` a `count - 1`). Ao receber o último pedaço, o Host valida tamanho, assinatura MIME e SHA-256, grava no `AssetStore` e responde `AssetUploadAck` com `replyTo` igual ao `id` do último pedaço (ou `Error` com `code: "invalid_message"` em caso de falha).
 
+- O Host limita bytes e envios em andamento por conexão e por mesa, além de limitar a taxa de início e processamento de pedaços. A reserva cobre os dados acumulados e a cópia final. O envio expira em até 30 s a partir do primeiro pedaço aceito; a reserva também é liberada ao concluir, falhar, desconectar ou encerrar a mesa ([decisão 0223](decisions/0223-limites-de-envio-de-assets.md)).
+
 ### 2.10 `Ping` / `Pong`
 
 ```json
