@@ -34,6 +34,49 @@ test('dragging a token moves it for everyone, and the player moves only the own 
   await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position.x).toBeLessThan(500);
 });
 
+test('a player uses the flight elevation controls and the GM sees the new height', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Vale');
+  await placeMonster(gm, 'Giant Eagle', { name: 'Águia', owner: 'Ana' });
+  await expect.poll(() => tokenOf(player, 'Águia')).toBeDefined();
+  const hud = await openHud(player, 'Águia');
+  await hud.getByLabel('Movimento vertical').selectOption('fly');
+  await hud.getByRole('button', { name: '+5', exact: true }).click();
+  await expect.poll(async () => (await tokenOf(gm, 'Águia'))?.elevation).toBe(5);
+  await expect(hud.getByText('5 ft', { exact: true })).toBeVisible();
+  await hud.getByRole('button', { name: '−5', exact: true }).click();
+  await expect.poll(async () => (await tokenOf(gm, 'Águia'))?.elevation).toBe(0);
+});
+
+test('the GM adds climbing height to an existing wall without redrawing it', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Pedreira');
+  const mapId = (await stateOf(gm)).activeMapId;
+  if (!mapId) throw new Error('expected active map');
+  const added = await gm.page.evaluate(async (id) => {
+    return (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'wall.add', data: {
+      mapId: id, walls: [{ x1: 5.5, y1: 1, x2: 5.5, y2: 6, kind: 'wall' }],
+    } });
+  }, mapId);
+  expect(added).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const [original] = (await stateOf(gm)).maps[mapId]?.walls ?? [];
+  if (!original) throw new Error('expected wall');
+  await gm.page.getByRole('button', { name: 'Paredes', exact: true }).click();
+  const wallTools = gm.page.getByRole('group', { name: 'Controles de paredes e portas' });
+  await wallTools.getByRole('button', { name: 'Editar altura' }).click();
+  await wallTools.getByLabel('Altura da parede existente (ft)').fill('15');
+  const box = await canvas(gm).boundingBox();
+  if (!box) throw new Error('expected canvas');
+  await gm.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(async () => (await stateOf(gm)).maps[mapId]?.walls).toEqual([{ ...original, heightFeet: 15 }]);
+  await gm.page.getByRole('button', { name: 'Paredes', exact: true }).click();
+
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Escalador', owner: 'Ana' });
+  await expect.poll(() => tokenOf(player, 'Escalador')).toBeDefined();
+  const hud = await openHud(player, 'Escalador');
+  await hud.getByLabel('Movimento vertical').selectOption('climb');
+  await hud.getByRole('button', { name: '+5', exact: true }).click();
+  await expect.poll(async () => (await tokenOf(gm, 'Escalador'))?.elevation).toBe(5);
+});
+
 test('a hidden token leaves the player view and the combat order, and comes back revealed', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: 'Ana' });

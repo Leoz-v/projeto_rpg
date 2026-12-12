@@ -200,3 +200,5 @@ export { npcArmorDefinition, npcArmorActive, npcArmorDefense, type NpcArmorLoado
 export { npcItemCastingSupported, npcItemCastingProblems, npcItemCaster, npcItemSpellChoices } from './npc-item-spells';
 
 export { npcScrollReading, type NpcScrollPermission } from './npc-scrolls';
+
+export { climbingDistance, creatureMovementSpeeds } from './movement';
