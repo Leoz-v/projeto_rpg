@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { type SyntheticEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -104,7 +105,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       );
     case 'roll':
       return (
-        <li className={`entry roll${entry.visibility === 'gm' ? ' secret' : ''}`}>
+        <li className={`entry roll manual${entry.visibility === 'gm' ? ' secret' : ''}`}>
           {header}
           <p>
             {entry.label && <span className="roll-label">{entry.label}: </span>}
@@ -480,7 +481,7 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
 
   return (
     <section className="chat" aria-label="Chat e rolagens">
-      <h2><i className="fa-solid fa-comments" aria-hidden /> Chat e rolagens</h2>
+      <h2><Icon name="comments" /> Chat e rolagens</h2>
       <ol className="log">
         {first > 0 && (
           <li className="chat-older">
@@ -491,7 +492,7 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
         )}
         {entries.length === 0 && (
           <li className="chat-empty">
-            <i className="fa-solid fa-feather-pointed" aria-hidden />
+            <Icon name="feather-pointed" />
             <strong>Início da conversa</strong>
             <span>Envie uma mensagem ou role um dado.</span>
             <span><code>/r 2d6+3</code> para a mesa<br /><code>/gr 1d20</code> só para você e o mestre</span>

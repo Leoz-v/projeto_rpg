@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { type ChangeEvent, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { Size } from 'rules-engine/schemas';
 import type { ImportedAsset, MonsterSummary, TableView } from '../../../shared/ipc';
@@ -319,7 +320,7 @@ function Maps({
                 setOpen(true);
               }}
             >
-              <i className="fa-solid fa-map" aria-hidden /> Novo mapa 2D
+              <Icon name="map" /> Novo mapa 2D
             </button>
             <button
               type="button"
@@ -328,7 +329,7 @@ function Maps({
                 onOpen3dEditor(null);
               }}
             >
-              <i className="fa-solid fa-cubes" aria-hidden /> Novo mapa 3D
+              <Icon name="cubes" /> Novo mapa 3D
             </button>
           </div>
           <button

@@ -1,44 +1,51 @@
 :root {
-  --bg: #131418;
-  --panel: #1d1e23;
-  --raised: #2b2c33;
-  --border: #45434a;
-  --field-border: #69676e;
+  --bg: #101217;
+  --panel: #1b1e25;
+  --raised: #282d37;
+  --border: #383d46;
+  --field-border: #676b73;
   --text: #f5f0e6;
   --ink: var(--text);
   --muted: #c0bbb5;
   --accent: #edbe7e;
-  --accent-soft: #583329;
+  --accent-soft: #593029;
   --ok: #77d5ae;
   --error: #ff9386;
   --crit: #ffd38d;
   --display: 'Girassol', Georgia, serif;
   --body: 'Signika Negative', system-ui, sans-serif;
-  --radius: 5px;
+  --radius: 8px;
+  --paper: #efdfc4;
+  --print: #2a211c;
+  --rubric: #873629;
+  --edge: #d9b68538;
+  --depth: 0 6px 20px #08091245;
+  --curve: cubic-bezier(.2,.85,.25,1);
   --brass: #9b784d;
   --gilt: linear-gradient(165deg, #ffdfa0, #d9a35f);
   --banner: linear-gradient(105deg, #823b2a, #51241f);
-  --press: 120ms ease-out;
-  --reveal: 180ms ease-out;
+  --press: 140ms var(--curve);
+  --reveal: 220ms var(--curve);
 }
 
 @keyframes reveal {
   from { opacity: 0; transform: translateY(4px); }
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button {
-  transition: background-color var(--press), color var(--press), border-color var(--press), filter var(--press);
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button {
+  transition: background-color var(--press), color var(--press), border-color var(--press), filter var(--press), scale var(--press);
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button:enabled:hover {
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button:enabled:hover {
   filter: brightness(1.15);
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) button:enabled:active {
-  filter: brightness(0.88);
+:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button:enabled:active {
+  filter: brightness(0.96);
+  scale: .97;
 }
 
-:is(.lobby, .table-header, .tool-drawer, .rail, .feed, .map) :focus-visible {
+:is(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) :focus-visible {
   outline: 2px solid var(--crit);
   outline-offset: 2px;
 }
@@ -78,4 +85,17 @@
 
 :is(.tool-drawer, .feed, .lobby-panel) button.danger {
   color: var(--error);
+}
+
+.line-icon { display: inline-block; vertical-align: -.17em; font-size: 1.15em; flex-shrink: 0; }
+:is(.tool-drawer, .chat, .lobby-panel, .battle-dock) { caret-color: var(--accent); }
+:is(.table, .lobby) ::selection { color: var(--bg); background: var(--crit); }
+:is(.tool-drawer, .feed, .lobby-panel, .battle-dock) :is(input, textarea, select) {
+  border-radius: var(--radius);
+  box-shadow: inset 0 2px 5px #08091233;
+}
+:is(.tool-drawer, .feed, .lobby-panel) :is(input, textarea, select):focus-visible {
+  border-color: var(--accent);
+  outline-width: 1px;
+  outline-offset: 1px;
 }

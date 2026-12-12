@@ -1,4 +1,6 @@
-import { type DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon';
+import { type DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
 import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
@@ -463,6 +465,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       onDrop={handleDrop}
     >
       <div ref={host} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
+      {map && stage && <MapZoom stage={stage} />}
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
@@ -528,7 +531,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 });
               }}
             >
-              <i className="fa-solid fa-crosshairs" aria-hidden /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+              <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
             </button>
             {targetedIds.length > 0 && (
               <button
@@ -558,7 +561,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 });
               }}
             >
-              <i className="fa-solid fa-ruler" aria-hidden /> Régua
+              <Icon name="ruler" /> Régua
             </button>
             <button
               type="button"
@@ -577,7 +580,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                 setLightingHudOpen(!lightingHudOpen);
               }}
             >
-              <i className="fa-solid fa-lightbulb" aria-hidden /> Luz
+              <Icon name="lightbulb" /> Luz
             </button>
             {isGm && (
               <>
@@ -599,7 +602,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                     }
                   }}
                 >
-                  <i className="fa-solid fa-door-open" aria-hidden /> Paredes
+                  <Icon name="door-open" /> Paredes
                 </button>
                 <button
                   type="button"
@@ -619,7 +622,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
                     }
                   }}
                 >
-                  <i className="fa-solid fa-cloud" aria-hidden /> Névoa
+                  <Icon name="cloud" /> Névoa
                 </button>
               </>
             )}
@@ -770,6 +773,24 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
   );
 }
 
+function MapZoom({ stage }: { stage: MapStage }) {
+  const zoom = useSyncExternalStore(stage.watchZoom, stage.zoomLevel);
+  return (
+    <div role="group" aria-label="Zoom do mapa" className="map-zoom">
+      <button type="button" title="Afastar" aria-label="Afastar" disabled={zoom <= MIN_ZOOM} onClick={() => { stage.zoomFromCenter(0.8); }}>
+        <Icon name="minus" />
+      </button>
+      <output>{Math.round(zoom * 100)}%</output>
+      <button type="button" title="Aproximar" aria-label="Aproximar" disabled={zoom >= MAX_ZOOM} onClick={() => { stage.zoomFromCenter(1.25); }}>
+        <Icon name="plus" />
+      </button>
+      <button type="button" title="Enquadrar mapa" aria-label="Enquadrar mapa" onClick={() => { stage.frameMap(); }}>
+        <Icon name="fit" />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Área livre do mestre (nota 0102): um gabarito que dura, para os efeitos de
  * cena (escuridão, fumaça, terreno difícil). O Cone, a Linha e a Emanação
@@ -790,27 +811,31 @@ function FreeArea({ fromTokenId }: { fromTokenId: string | undefined }) {
             ? { shape, length: feet }
             : { shape, length: feet, width: 5 };
   return (
-    <p className="row">
-      <select aria-label="Forma da área" value={shape} onChange={(e) => { setShape(e.target.value as typeof shape); }}>
-        <option value="sphere">Esfera</option>
-        <option value="cube">Cubo</option>
-        <option value="emanation">Emanação</option>
-        <option value="cone">Cone</option>
-        <option value="line">Linha</option>
-      </select>
-      <input type="number" aria-label="Tamanho em pés" min={5} step={5} max={500} value={feet} onChange={(e) => { setFeet(Math.max(5, Math.min(500, Number(e.target.value) || 5))); }} />
-      ft
-      <button
-        type="button"
-        className="secondary small"
-        disabled={needsFrom && fromTokenId === undefined}
-        title={needsFrom && fromTokenId === undefined ? 'Selecione o token de onde a área parte' : 'Uma área que dura, até alguém tirar'}
-        onClick={() => {
-          startAreaPlacement({ area: area(), label: 'Área', ...(needsFrom && fromTokenId !== undefined ? { fromTokenId } : {}) });
-        }}
-      >
-        Área livre
-      </button>
-    </p>
+    <details className="area-picker">
+      <summary><Icon name="area" /> Área livre</summary>
+      <div className="row">
+        <select aria-label="Forma da área" value={shape} onChange={(e) => { setShape(e.target.value as typeof shape); }}>
+          <option value="sphere">Esfera</option>
+          <option value="cube">Cubo</option>
+          <option value="emanation">Emanação</option>
+          <option value="cone">Cone</option>
+          <option value="line">Linha</option>
+        </select>
+        <input type="number" aria-label="Tamanho em pés" min={5} step={5} max={500} value={feet} onChange={(e) => { setFeet(Math.max(5, Math.min(500, Number(e.target.value) || 5))); }} />
+        ft
+        <button
+          type="button"
+          className="secondary small"
+          disabled={needsFrom && fromTokenId === undefined}
+          title={needsFrom && fromTokenId === undefined ? 'Selecione o token de onde a área parte' : 'Uma área que dura, até alguém tirar'}
+          onClick={() => {
+            startAreaPlacement({ area: area(), label: 'Área', ...(needsFrom && fromTokenId !== undefined ? { fromTokenId } : {}) });
+          }}
+        >
+          Posicionar
+        </button>
+      </div>
+      {needsFrom && fromTokenId === undefined && <p>Selecione o token de origem.</p>}
+    </details>
   );
 }

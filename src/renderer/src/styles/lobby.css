@@ -35,7 +35,7 @@
   text-shadow: 0 2px 8px #000;
 }
 
-.cover h1 i, .ornament { color: var(--accent); }
+.cover h1 .line-icon, .ornament { color: var(--accent); }
 
 .cover-caption {
   font-size: clamp(3rem, 5vw, 6rem);
@@ -84,7 +84,7 @@
 
 .roles button {
   flex: 1;
-  border-radius: 0;
+  border-radius: 10px 10px 0 0;
   border-bottom: 2px solid transparent;
   padding: 14px 8px;
   margin-bottom: -1px;
@@ -100,7 +100,7 @@
   border-color: currentColor;
 }
 
-.roles i { margin-right: 8px; }
+.roles .line-icon { margin-right: 8px; }
 
 .lobby-content form:not([hidden]) {
   display: grid;
@@ -123,12 +123,26 @@
 
 .lobby-content button[type='submit'] {
   background: var(--gilt);
-  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 22px;
+  border-radius: 28px;
+  height: 52px;
   margin-top: 8px;
   font-size: 1.08rem;
 }
 
-.lobby-content button[type='submit'] i { margin-left: 8px; }
+.lobby-content button[type='submit'] .line-icon {
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--accent);
+  padding: 9px;
+  width: 40px;
+  height: 40px;
+  transition: translate var(--reveal);
+}
+.lobby-content button[type='submit']:enabled:hover .line-icon { translate: -4px 0; }
 .lobby-content button:disabled { opacity: .8; }
 .lobby-content .error, .lobby-content .notice { overflow-wrap: anywhere; }
 

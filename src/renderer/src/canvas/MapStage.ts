@@ -1,6 +1,6 @@
 // O PixiJS gera código de shader com `new Function`, que a CSP da tela bloqueia; este módulo troca por versões prontas.
 import 'pixi.js/unsafe-eval';
-import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
+import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
 import type { Footprint, GridCell } from 'rules-engine/space';
@@ -53,6 +53,7 @@ import {
   type TargetPipEntry,
 } from './targeting';
 import { calculateTokenScatterOffsets } from './token-scatter';
+import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
 
 /**
@@ -146,11 +147,11 @@ export interface MapStageEvents {
 
 const COLORS = {
   background: 0x101115,
-  mapFloor: 0x29292e,
+  mapFloor: 0x252b33,
   grid: 0xffffff,
   border: 0xe9b66f,
-  playerToken: 0x619ab4,
-  otherToken: 0xc0504d,
+  playerToken: 0x347286,
+  otherToken: 0x9f4032,
   outline: 0x0e191c,
   selected: 0xffd166,
   active: 0x5fd38d,
@@ -224,6 +225,7 @@ interface TokenView {
   pipsSig: string;
   /** Rótulo de elevação (visível quando `elevation !== 0`). */
   elevationLabel: Text;
+  nameLabel: Text;
   /** Barra de PV, redesenhada a cada cena (barata). */
   bar: Graphics;
   /** O que, se mudar, exige redesenhar (posição, seleção, rotação e cursor não exigem). */
@@ -360,6 +362,7 @@ export class MapStage {
   private shownFogKey = '';
   private renderedBgTexture: Texture | null = null;
   private camera: Camera = { x: 0, y: 0, zoom: 1 };
+  private readonly zoomListeners = new Set<() => void>();
   private readonly observer: ResizeObserver;
   private scene: Scene = {
     map: null,
@@ -499,6 +502,21 @@ export class MapStage {
   /** Centro da área visível, no mundo: onde o mestre coloca um token novo. */
   viewCenter(): Point {
     return screenToWorld(this.camera, { x: this.app.screen.width / 2, y: this.app.screen.height / 2 });
+  }
+
+  readonly zoomLevel = (): number => this.camera.zoom;
+  readonly watchZoom = (listener: () => void) => {
+    this.zoomListeners.add(listener);
+    return () => { this.zoomListeners.delete(listener); };
+  };
+
+  zoomFromCenter(factor: number): void {
+    const { width, height } = this.app.screen;
+    this.setCamera(zoomAt(this.camera, { x: width / 2, y: height / 2 }, factor));
+  }
+
+  frameMap(): void {
+    if (this.scene.map) this.setCamera(fitMap(this.scene.map, this.app.screen));
   }
 
   /** Converte coordenadas de viewport (`clientX`, `clientY`) para o mundo lógico. */
@@ -670,9 +688,11 @@ export class MapStage {
   }
 
   private setCamera(camera: Camera): void {
+    const zoomChanged = this.camera.zoom !== camera.zoom;
     this.camera = camera;
     this.world.position.set(camera.x, camera.y);
     this.world.scale.set(camera.zoom);
+    if (zoomChanged) this.zoomListeners.forEach((listener) => { listener(); });
     this.positionRulerHud();
   }
 
@@ -785,8 +805,27 @@ export class MapStage {
     this.backgroundLayer.addChild(new Graphics().rect(0, 0, width, height).fill(COLORS.mapFloor));
     for (let x = 0; x <= width; x += WORLD_UNITS_PER_CELL) g.moveTo(x, 0).lineTo(x, height);
     for (let y = 0; y <= height; y += WORLD_UNITS_PER_CELL) g.moveTo(0, y).lineTo(width, y);
-    g.stroke({ width: 2, color: COLORS.grid, alpha: 0.12 });
-    g.rect(0, 0, width, height).stroke({ width: 4, color: COLORS.border, alpha: 0.6 });
+    g.stroke({ width: 1.5, color: COLORS.grid, alpha: 0.14 });
+    g.rect(0, 0, width, height).stroke({ width: 2, color: COLORS.border, alpha: 0.6 });
+    if (!map.background && !renderedBackground) {
+      // Marcas de cinco em cinco casas, sem alterar a imagem importada.
+      const step = WORLD_UNITS_PER_CELL * 5;
+      for (let x = step; x < width; x += step) {
+        g.moveTo(x, 0).lineTo(x, 10).moveTo(x, height).lineTo(x, height - 10);
+      }
+      for (let y = step; y < height; y += step) {
+        g.moveTo(0, y).lineTo(10, y).moveTo(width, y).lineTo(width - 10, y);
+      }
+      for (const x of [0, width]) {
+        for (const y of [0, height]) {
+          const dx = x === 0 ? 1 : -1;
+          const dy = y === 0 ? 1 : -1;
+          g.moveTo(x + dx * 36, y - dy * 5).lineTo(x - dx * 5, y - dy * 5).lineTo(x - dx * 5, y + dy * 36);
+          g.moveTo(x + dx * 18, y).lineTo(x, y + dy * 18);
+        }
+      }
+      g.stroke({ width: 2, color: COLORS.border, alpha: 0.85 });
+    }
 
     if (renderedBackground) {
       const texture = new Texture({ source: new ImageSource({ resource: renderedBackground.source }) });
@@ -862,6 +901,10 @@ export class MapStage {
     this.scatterOffsets = calculateTokenScatterOffsets(visible, {
       isDead: this.scene.isDead,
     });
+    const covered = coveredLabels(visible.map((token) => {
+      const side = tokenSide(token.size);
+      return { id: token.id, ...this.visualPosition(token), width: side, height: side };
+    }), HEALTH_BAR_HEIGHT + 8, 34);
     for (const token of visible) {
       const conditions = this.scene.conditions(token);
       const dead = this.scene.isDead(token);
@@ -879,6 +922,7 @@ export class MapStage {
         this.tokenLayer.addChild(view.container);
       }
       view.ring.visible = selectedSet.has(token.id);
+      view.nameLabel.visible = detLevel !== 'imprecise' && !covered.has(token.id);
       view.turn.visible = this.scene.activeId === token.id;
       const isTargeted = targetedSet.has(token.id);
       this.updateTokenReticle(view, token, isTargeted, targeting, visualSig);
@@ -915,6 +959,7 @@ export class MapStage {
     body.position.set(radius, radius);
 
     const imprecise = token.detectionLevel === 'imprecise';
+    const { mark, number, stem } = splitTokenName(token.name);
     const color = imprecise ? 0x334155 : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
     const strokeColor = imprecise ? 0x94a3b8 : token.hidden ? COLORS.hiddenRing : COLORS.outline;
     const disc = new Graphics()
@@ -1001,13 +1046,19 @@ export class MapStage {
 
     if (!token.image && !imprecise && !dead) {
       // A inicial permanece na vertical quando o jogador gira o token.
-      disc.circle(radius, radius, radius * 0.76).stroke({ color: COLORS.outline, alpha: 0.55, width: side * 0.02 });
+      disc.circle(radius, radius, radius * 0.89).stroke({ color: 0xffe3ac, alpha: 0.8, width: side * 0.022 })
+        .circle(radius, radius, radius * 0.76).fill({ color: COLORS.outline, alpha: 0.33 })
+        .stroke({ color: 0xffe3ac, alpha: 0.6, width: side * 0.012 });
+      for (const direction of [-1, 1]) {
+        disc.circle(radius * (1 + direction * 0.82), radius, side * 0.027).fill(0xffe3ac);
+      }
       const initial = new Text({
-        text: Array.from(token.name.trim())[0]?.toLocaleUpperCase('pt-BR') ?? '',
+        text: mark,
         style: { fill: 0xfff5df, fontSize: side * 0.48, fontFamily: 'Girassol', stroke: { color: COLORS.outline, width: side * 0.035 } },
         resolution: 2,
       });
       initial.anchor.set(0.5);
+      if (initial.width > side * 0.64) initial.scale.set((side * 0.64) / initial.width);
       initial.position.set(radius, radius);
       initial.alpha = body.alpha;
       container.addChild(initial);
@@ -1048,9 +1099,18 @@ export class MapStage {
 
     const label = new Text({
       text: token.hidden ? `${token.name} (oculto)` : token.name,
-      style: { fill: COLORS.label, fontSize: 24, fontFamily: 'system-ui, sans-serif', stroke: { color: COLORS.background, width: 6 } },
+      style: { fill: COLORS.label, fontSize: 23, fontFamily: 'Signika Negative', stroke: { color: COLORS.background, width: 6 } },
       resolution: 2,
     });
+    if (label.width > side - 4) {
+      const suffix = number ? ` ${number}` : '';
+      const prefix = Array.from(stem).slice(0, Math.max(2, Math.floor(side / 13) - suffix.length));
+      do {
+        prefix.pop();
+        label.text = `${prefix.join('')}…${suffix}${token.hidden ? ' (oculto)' : ''}`;
+      } while (prefix.length > 1 && label.width > side - 4);
+      if (label.width > side - 4) label.scale.set((side - 4) / label.width);
+    }
     if (token.hidden) label.alpha = 0.7;
     label.anchor.set(0.5, 0);
     label.position.set(radius, side + 4 + HEALTH_BAR_HEIGHT + 4);
@@ -1081,6 +1141,14 @@ export class MapStage {
     }
 
     container.eventMode = 'static';
+    container.hitArea = new Rectangle(0, 0, side, side);
+    if (!imprecise) {
+      const canvas = this.app.canvas;
+      const clearTitle = () => { if (canvas.title === token.name) canvas.removeAttribute('title'); };
+      container.on('pointerenter', () => { canvas.title = token.name; });
+      container.on('pointerleave', clearTitle);
+      container.on('destroyed', clearTitle);
+    }
     container.on('pointerdown', (e) => {
       this.tokenDown(token.id, e);
     });
@@ -1095,6 +1163,7 @@ export class MapStage {
       reticleSig: '',
       pipsSig: '',
       elevationLabel,
+      nameLabel: label,
       bar,
     };
   }
