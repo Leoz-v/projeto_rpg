@@ -138,6 +138,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
 
     // Door closed -> Guard at 25 ft behind door is hidden and eastern half is unexplored
     expect(views[ANA.playerId]?.tokens[guardId]).toBeUndefined();
+    const denied = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } });
+    expect(denied.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
     const exploredBefore = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredBefore[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).toBe(0);
 
@@ -146,6 +149,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[ANA.playerId]?.tokens[guardId]).toBeDefined();
     const exploredAfter = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredAfter[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).not.toBe(0);
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([guardId]);
+    applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
   });
 
   it('applies Human vs Elf Darkvision, carried Torches, Magical Darkness vs Devil Sight, and Daylight', () => {
@@ -308,6 +315,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[ANA.playerId]?.tokens[scoutId]?.detectionLevel).toBe('imprecise');
     expect(views[ANA.playerId]?.tokens[scoutId]?.name).toBe('Desconhecido');
+    // A detecção imprecisa ainda é visível e pode ser marcada.
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [scoutId] } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([scoutId]);
 
     // Raise cap to 60 ft -> Scout reappears; Blinded hides it again; removing Blinded brings it back
     applyAndCheckViews(

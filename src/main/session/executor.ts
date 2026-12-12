@@ -1,6 +1,6 @@
 import { currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
-import { opsFor, viewOf, concealEntries, visibleProposals } from './visibility';
+import { opsFor, viewOf, concealEntries, invalidTargetOps, visibleProposals } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
@@ -210,7 +210,11 @@ export class HostSession extends SessionContext {
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
     const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this)]), before.tokens);
-    this.current = applyPatch(this.current, ops);
+    // A mira precisa continuar válida depois de todas as consequências da intenção.
+    const committed = applyPatch(before, ops);
+    const targetOps = invalidTargetOps(committed, this.vision);
+    this.current = applyPatch(committed, targetOps);
+    ops.push(...targetOps);
     this.previous = before;
     const baseRev = this.revision;
     this.revision += 1;

@@ -120,9 +120,16 @@ describe('HostSession: fog of war', () => {
     expect(views[ANA.playerId]?.tokens[goblinId]).toBeDefined();
     expect(views[ANA.playerId]?.tokens[goblinId]?.hp).toBeNull(); // PV de monstro continuam ocultos
 
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [goblinId] } }, views);
+    expect(session.state.targets[ANA.playerId]).toEqual([goblinId]);
+
     // Ana volta para (0,0): célula (4,0) continua na memória explorada, mas Goblin sai da visão atual -> oculto!
     applyAndCheckViews(session, ANA.playerId, { kind: 'token.move', data: { tokenId: anaTokenId, to: { x: 0, y: 0 } } }, views);
     expect(views[ANA.playerId]?.tokens[goblinId]).toBeUndefined();
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
+    const hiddenAttempt = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [anaTokenId, goblinId] } });
+    expect(hiddenAttempt.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
     const anaExplored3 = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 10, 10);
     expect(getFogCell(anaExplored3, 10, 4, 0)).toBe(true);
 
@@ -130,9 +137,14 @@ describe('HostSession: fog of war', () => {
     applyAndCheckViews(session, GM.playerId, { kind: 'token.vision', data: { tokenId: anaTokenId, visionFeet: 25 } }, views);
     expect(views[ANA.playerId]?.tokens[goblinId]).toBeDefined();
 
+    expect(session.state.targets[ANA.playerId]).toBeUndefined();
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [anaTokenId, goblinId] } }, views);
+
     // Cobrir (4,0) com névoa manual esconde o Goblin mesmo dentro da visão de 25 ft
     applyAndCheckViews(session, GM.playerId, { kind: 'fog.manual.rect', data: { mapId, mode: 'cover', from: { x: 4, y: 0 }, to: { x: 4, y: 0 } } }, views);
     expect(views[ANA.playerId]?.tokens[goblinId]).toBeUndefined();
+
+    expect(session.state.targets[ANA.playerId]).toEqual([anaTokenId]);
 
     // Limpar memória só da Ana mantém a do Bruno
     applyAndCheckViews(session, GM.playerId, { kind: 'fog.memory.clear', data: { mapId, playerId: ANA.playerId } }, views);
