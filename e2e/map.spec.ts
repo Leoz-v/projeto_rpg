@@ -158,6 +158,71 @@ test('damage to 0 HP marks the monster dead for everyone, and healing clears it'
   await expect(hud.locator('.hp-summary strong')).toHaveText('3');
 });
 
+test('map tools follow their toolbar buttons and stay within both map views', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Oficina');
+  const toolbar = page.locator('.map').getByRole('toolbar');
+  const tool = (name: string) => toolbar.getByRole('button', { name, exact: true });
+  const panels = page.locator('.map-tool-panel');
+  const checkPanel = async (name: string) => {
+    await expect(panels).toHaveCount(1);
+    await expect(tool(name)).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => tool(name).evaluate(trigger => {
+      const parent = trigger.closest('[role="toolbar"]');
+      const map = parent?.closest('.map')?.getBoundingClientRect();
+      const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
+      if (!map || !parent || !panel || getComputedStyle(panel).opacity !== '1') return false;
+      const box = panel.getBoundingClientRect();
+      const end = Math.min(map.right - 12, trigger.getBoundingClientRect().right);
+      const left = Math.max(map.left + 12, end - box.width);
+      return box.width > 0 && box.height > 0 && Math.abs(box.left - left) < 1 &&
+        Math.abs(box.top - parent.getBoundingClientRect().bottom - 8) < 1 &&
+        box.bottom <= map.bottom - 11 && box.right <= map.right - 11;
+    })).toBe(true);
+  };
+  const playerTools = player.page.locator('.map').getByRole('toolbar');
+  await expect(playerTools).toBeVisible();
+  await expect(playerTools.getByRole('button', { name: /Paredes|Névoa/ })).toHaveCount(0);
+  for (const mode of ['2D', '3D']) {
+    if (mode === '3D') await toolbar.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+    await expect(page.getByRole('region', { name: `Mapa ${mode}: Oficina` })).toBeVisible();
+    await tool('Alvos').click();
+    await checkPanel('Alvos');
+    await page.keyboard.press('r');
+    await checkPanel('Régua');
+    await expect(tool('Alvos')).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+    await expect(panels).toHaveCount(0);
+    if (mode === '2D') {
+      await tool('Paredes').click();
+      await checkPanel('Paredes');
+    }
+    await tool('Névoa').click();
+    await checkPanel('Névoa');
+    await tool('Luz').click();
+    await checkPanel('Luz');
+    await page.setViewportSize({ width: 1100, height: 620 });
+    await checkPanel('Luz');
+    if (mode === '3D') {
+      // Narrow just the toolbar so the ruler can move independently of the canvas.
+      await toolbar.evaluate(node => { node.style.maxWidth = '280px'; });
+      await tool('Régua').click();
+      await checkPanel('Régua');
+      const before = await tool('Régua').evaluate(node => node.getBoundingClientRect().left);
+      await toolbar.evaluate(node => { node.scrollLeft = 0; });
+      await expect.poll(() => tool('Régua').evaluate(node => node.getBoundingClientRect().left)).toBeGreaterThan(before);
+      await checkPanel('Régua');
+      await toolbar.evaluate(node => { node.style.removeProperty('max-width'); });
+      await tool('Luz').click();
+    }
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await checkPanel('Luz');
+    await tool('Luz').click();
+    await expect(panels).toHaveCount(0);
+  }
+});
+
 test('the same map opens in 3D and back, with the token in place', async ({ table: { gm } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });

@@ -396,15 +396,15 @@
 .map .map3d-hud button { min-height: 34px; border-color: transparent; border-radius: 9px; font-size: .88rem; }
 .map3d-hud button .line-icon { color: var(--accent); margin-right: 3px; }
 .map3d-hud button.active .line-icon { color: inherit; }
-.map :is(.fog-popover, .ruler-popover) {
-  background: var(--panel);
+.map-tool-panel {
+  z-index: 10;
+  width: max-content;
   max-width: calc(100% - 24px);
-  max-height: calc(100% - 80px);
   overflow: auto;
-  top: 72px;
 }
 
-.map .lighting-popover { min-width: min(22rem, 90%); }
+.map :is(.fog-popover, .ruler-popover) { background: var(--panel); }
+.map .lighting-popover { min-width: min(22rem, 90cqw); }
 .map .map-areas, .map-zoom {
   background: #1b1e25f5;
   border: 1px solid var(--edge);

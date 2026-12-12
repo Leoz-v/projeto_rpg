@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { ImageSource, Texture } from 'pixi.js';
 import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -150,11 +151,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [error, setError] = useState<string | null>(null);
   const [camMode, setCamMode] = useState<CameraViewMode>('perspective');
   const [gridVisible, setGridVisible] = useState(true);
-  const [rulerActive, setRulerActive] = useState(false);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
-  const [targetHudOpen, setTargetHudOpen] = useState(false);
-  const [fogHudOpen, setFogHudOpen] = useState(false);
-  const [lightingHudOpen, setLightingHudOpen] = useState(false);
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
   const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
@@ -677,10 +674,12 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName]);
 
   const { state, info } = view;
+  const { active, button, toggle, setPanel, id, style } = useMapToolPanel(fogTool, onFogTool);
+  const rulerActive = active === 'ruler';
+  const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
-  const showFogHud = isGm && (fogHudOpen || fogTool !== 'none');
   const lightPlacement = useLightPlacement(
     hostRef, map, isGm && lightingHudOpen,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
@@ -740,17 +739,16 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       }
       if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setLightingHudOpen(false);
-        setRulerActive((prev) => !prev);
+        toggle('ruler');
       } else if (e.code === 'Escape') {
-        setRulerActive(false);
+        if (rulerActive) toggle('ruler');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [rulerActive, toggle]);
 
   const setCamera = (mode: CameraViewMode): void => {
     const v = viewerRef.current;
@@ -862,21 +860,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         </div>
         <button
           type="button"
-          className={targetHudOpen ? 'active' : ''}
-          aria-pressed={targetHudOpen}
+          {...button('targets')}
           title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
-          onClick={() => {
-            setTargetHudOpen((prev) => {
-              const next = !prev;
-              if (next) {
-                setRulerActive(false);
-                setLightingHudOpen(false);
-                setFogHudOpen(false);
-                onFogTool('none');
-              }
-              return next;
-            });
-          }}
         >
           <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
         </button>
@@ -891,58 +876,23 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         )}
         <button
           type="button"
-          className={rulerActive ? 'active' : ''}
-          aria-pressed={rulerActive}
+          {...button('ruler')}
           title="Medir distância ou área de impacto (R)"
-          onClick={() => {
-            setRulerActive((prev) => {
-              const next = !prev;
-              if (next) {
-                onFogTool('none');
-                setFogHudOpen(false);
-                setLightingHudOpen(false);
-              }
-              return next;
-            });
-          }}
         >
           <Icon name="ruler" /> Régua
         </button>
         <button
           type="button"
-          className={lightingHudOpen ? 'active' : ''}
-          aria-pressed={lightingHudOpen}
+          {...button('lighting')}
           title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão"
-          onClick={() => {
-            setLightingHudOpen((prev) => {
-              const next = !prev;
-              if (next) {
-                setRulerActive(false);
-                onFogTool('none');
-                setFogHudOpen(false);
-              }
-              return next;
-            });
-          }}
         >
           <Icon name="lightbulb" /> Luz
         </button>
         {isGm && (
           <button
             type="button"
-            className={showFogHud ? 'active' : ''}
-            aria-pressed={showFogHud}
+            {...button('fog')}
             title="Controles de névoa de guerra manual e automática"
-            onClick={() => {
-              if (showFogHud) {
-                setFogHudOpen(false);
-                onFogTool('none');
-              } else {
-                setRulerActive(false);
-                setLightingHudOpen(false);
-                setFogHudOpen(true);
-              }
-            }}
           >
             <Icon name="cloud" /> Névoa
           </button>
@@ -965,41 +915,45 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           </button>
         )}
       </div>
-      {targetHudOpen && (
-        <TargetHudControls
-          settings={targetingSettings}
-          targetCount={targetedIds.length}
-          isGm={isGm}
-          onChange={onTargetingSettings}
-          onClearTargets={onClearTargets}
-        />
-      )}
-      {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
-      {lightingHudOpen && (
-        <LightingHudControls
-          map={map}
-          isGm={isGm}
-          playerId={info.playerId}
-          selectedToken={selectedToken}
-          tokens={Object.values(state.tokens)}
-          characters={state.characters}
-          bakedPropLights={bakedPropLights}
-          pendingPlacement={lightPlacement.pending}
-          onStartPlacement={lightPlacement.start}
-          onCancelPlacement={lightPlacement.cancel}
-          onError={setError}
-        />
-      )}
-      {showFogHud && (
-        <FogHudControls
-          map={map}
-          fogTool={fogTool}
-          onFogTool={onFogTool}
-          selectedToken={selectedToken}
-          previewTokenVision={previewTokenVision}
-          onPreviewTokenVision={setPreviewTokenVision}
-          onError={setError}
-        />
+      {active && (
+        <div key={active} id={id} ref={setPanel} className="map-tool-panel" style={style}>
+          {active === 'targets' && (
+            <TargetHudControls
+              settings={targetingSettings}
+              targetCount={targetedIds.length}
+              isGm={isGm}
+              onChange={onTargetingSettings}
+              onClearTargets={onClearTargets}
+            />
+          )}
+          {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
+          {lightingHudOpen && (
+            <LightingHudControls
+              map={map}
+              isGm={isGm}
+              playerId={info.playerId}
+              selectedToken={selectedToken}
+              tokens={Object.values(state.tokens)}
+              characters={state.characters}
+              bakedPropLights={bakedPropLights}
+              pendingPlacement={lightPlacement.pending}
+              onStartPlacement={lightPlacement.start}
+              onCancelPlacement={lightPlacement.cancel}
+              onError={setError}
+            />
+          )}
+          {isGm && active === 'fog' && (
+            <FogHudControls
+              map={map}
+              fogTool={fogTool}
+              onFogTool={onFogTool}
+              selectedToken={selectedToken}
+              previewTokenVision={previewTokenVision}
+              onPreviewTokenVision={setPreviewTokenVision}
+              onError={setError}
+            />
+          )}
+        </div>
       )}
       {isGm && lightHud !== null && lightHud.target.mapId === map.id && (
         <LightHud key={lightHud.target.kind + lightHud.target.id} map={map} target={lightHud.target}

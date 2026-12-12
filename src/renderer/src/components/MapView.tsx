@@ -1,5 +1,6 @@
 import { Icon } from './Icon';
-import { type DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useMapToolPanel } from './useMapToolPanel';
+import { type DragEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
 import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
@@ -150,12 +151,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rulerActive, setRulerActive] = useState(false);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
-  const [targetHudOpen, setTargetHudOpen] = useState(false);
-  const [fogHudOpen, setFogHudOpen] = useState(false);
-  const [lightingHudOpen, setLightingHudOpen] = useState(false);
-  const [wallHudOpen, setWallHudOpen] = useState(false);
   const [wallTool, setWallTool] = useState<WallTool>('none');
   const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
@@ -270,6 +266,15 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
 
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const placing = useAreaPlacement();
+  const { active, button, toggle, setPanel, id, style } = useMapToolPanel(
+    isGm ? fogTool : 'none', onFogTool, useCallback((next) => {
+      if (next === 'lighting') cancelAreaPlacement();
+      setWallTool('none');
+    }, []),
+  );
+  const rulerActive = active === 'ruler';
+  const lightingHudOpen = active === 'lighting';
+  const stageWallTool = isGm && active === 'walls' ? wallTool : 'none';
   const lightPlacement = useLightPlacement(
     host, map, isGm && lightingHudOpen && !placing,
     (x, y) => stage?.clientToWorld(x, y) ?? null,
@@ -277,8 +282,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
-  const showFogHud = isGm && (fogHudOpen || fogTool !== 'none');
-  const showWallHud = isGm && (wallHudOpen || wallTool !== 'none');
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
   const bakedPropLights = useBaked3dPropLights(scene3dHash);
@@ -404,13 +407,13 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: { role: info.role, playerId: info.playerId, previewTokenId: isGm && previewTokenVision ? primarySelectedId : null },
       fogTool: isGm ? fogTool : 'none',
-      wallTool: isGm ? wallTool : 'none',
+      wallTool: stageWallTool,
       visionProfiles,
       characters: state.characters,
       bakedPropLights,
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, wallTool, lightPlacement.pending]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, stageWallTool, lightPlacement.pending]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
@@ -429,11 +432,10 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       }
       if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setLightingHudOpen(false);
-        setRulerActive((prev) => !prev);
+        toggle('ruler');
       } else if (e.code === 'Escape') {
         cancelAreaPlacement();
-        setRulerActive(false);
+        if (rulerActive) toggle('ruler');
         setWallTool('none');
       }
     };
@@ -441,7 +443,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [map]);
+  }, [map, rulerActive, toggle]);
 
   const handleDragOver = (e: DragEvent<HTMLElement>): void => {
     if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
@@ -525,23 +527,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
             </div>
             <button
               type="button"
-              className={targetHudOpen ? 'active' : ''}
-              aria-pressed={targetHudOpen}
+              {...button('targets')}
               title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
-              onClick={() => {
-                setTargetHudOpen((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    setRulerActive(false);
-                    setLightingHudOpen(false);
-                    setFogHudOpen(false);
-                    onFogTool('none');
-                    setWallHudOpen(false);
-                    setWallTool('none');
-                  }
-                  return next;
-                });
-              }}
             >
               <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
             </button>
@@ -556,41 +543,15 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
             )}
             <button
               type="button"
-              className={rulerActive ? 'active' : ''}
-              aria-pressed={rulerActive}
+              {...button('ruler')}
               title="Medir distância ou área de impacto (R)"
-              onClick={() => {
-                setRulerActive((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    onFogTool('none');
-                    setFogHudOpen(false);
-                    setLightingHudOpen(false);
-                    setWallHudOpen(false);
-                    setWallTool('none');
-                  }
-                  return next;
-                });
-              }}
             >
               <Icon name="ruler" /> Régua
             </button>
             <button
               type="button"
-              className={lightingHudOpen ? 'active' : ''}
-              aria-pressed={lightingHudOpen}
+              {...button('lighting')}
               title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão"
-              onClick={() => {
-                if (!lightingHudOpen) {
-                  cancelAreaPlacement();
-                  setRulerActive(false);
-                  onFogTool('none');
-                  setFogHudOpen(false);
-                  setWallHudOpen(false);
-                  setWallTool('none');
-                }
-                setLightingHudOpen(!lightingHudOpen);
-              }}
             >
               <Icon name="lightbulb" /> Luz
             </button>
@@ -598,41 +559,15 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               <>
                 <button
                   type="button"
-                  className={showWallHud ? 'active' : ''}
-                  aria-pressed={showWallHud}
+                  {...button('walls')}
                   title="Desenhar paredes, portas, janelas e bloqueios no mapa"
-                  onClick={() => {
-                    if (showWallHud) {
-                      setWallHudOpen(false);
-                      setWallTool('none');
-                    } else {
-                      setRulerActive(false);
-                      setLightingHudOpen(false);
-                      setFogHudOpen(false);
-                      onFogTool('none');
-                      setWallHudOpen(true);
-                    }
-                  }}
                 >
                   <Icon name="door-open" /> Paredes
                 </button>
                 <button
                   type="button"
-                  className={showFogHud ? 'active' : ''}
-                  aria-pressed={showFogHud}
+                  {...button('fog')}
                   title="Controles de névoa de guerra manual e automática"
-                  onClick={() => {
-                    if (showFogHud) {
-                      setFogHudOpen(false);
-                      onFogTool('none');
-                    } else {
-                      setRulerActive(false);
-                      setLightingHudOpen(false);
-                      setWallHudOpen(false);
-                      setWallTool('none');
-                      setFogHudOpen(true);
-                    }
-                  }}
                 >
                   <Icon name="cloud" /> Névoa
                 </button>
@@ -650,54 +585,58 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               </button>
             )}
           </div>
-          {targetHudOpen && (
-            <TargetHudControls
-              settings={targetingSettings}
-              targetCount={targetedIds.length}
-              isGm={isGm}
-              onChange={onTargetingSettings}
-              onClearTargets={onClearTargets}
-            />
-          )}
-          {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
-          {lightingHudOpen && !placing && (
-            <LightingHudControls
-              map={map}
-              isGm={isGm}
-              playerId={info.playerId}
-              selectedToken={selectedToken}
-              tokens={Object.values(state.tokens)}
-              characters={state.characters}
-              bakedPropLights={bakedPropLights}
-              pendingPlacement={lightPlacement.pending}
-              onStartPlacement={lightPlacement.start}
-              onCancelPlacement={lightPlacement.cancel}
-              onError={setError}
-            />
-          )}
-          {showWallHud && (
-            <WallHudControls
-              map={map}
-              wallTool={wallTool}
-              wallHeightFeet={wallHeightFeet}
-              onWallHeightFeet={setWallHeightFeet}
-              onWallTool={(tool) => {
-                onFogTool('none');
-                setWallTool(tool);
-              }}
-              onError={setError}
-            />
-          )}
-          {showFogHud && (
-            <FogHudControls
-              map={map}
-              fogTool={fogTool}
-              onFogTool={onFogTool}
-              selectedToken={selectedToken}
-              previewTokenVision={previewTokenVision}
-              onPreviewTokenVision={setPreviewTokenVision}
-              onError={setError}
-            />
+          {active && !(lightingHudOpen && placing) && (
+            <div key={active} id={id} ref={setPanel} className="map-tool-panel" style={style}>
+              {active === 'targets' && (
+                <TargetHudControls
+                  settings={targetingSettings}
+                  targetCount={targetedIds.length}
+                  isGm={isGm}
+                  onChange={onTargetingSettings}
+                  onClearTargets={onClearTargets}
+                />
+              )}
+              {rulerActive && <RulerOptionsBar options={rulerOptions} onChange={setRulerOptions} />}
+              {lightingHudOpen && (
+                <LightingHudControls
+                  map={map}
+                  isGm={isGm}
+                  playerId={info.playerId}
+                  selectedToken={selectedToken}
+                  tokens={Object.values(state.tokens)}
+                  characters={state.characters}
+                  bakedPropLights={bakedPropLights}
+                  pendingPlacement={lightPlacement.pending}
+                  onStartPlacement={lightPlacement.start}
+                  onCancelPlacement={lightPlacement.cancel}
+                  onError={setError}
+                />
+              )}
+              {isGm && active === 'walls' && (
+                <WallHudControls
+                  map={map}
+                  wallTool={wallTool}
+                  wallHeightFeet={wallHeightFeet}
+                  onWallHeightFeet={setWallHeightFeet}
+                  onWallTool={(tool) => {
+                    onFogTool('none');
+                    setWallTool(tool);
+                  }}
+                  onError={setError}
+                />
+              )}
+              {isGm && active === 'fog' && (
+                <FogHudControls
+                  map={map}
+                  fogTool={fogTool}
+                  onFogTool={onFogTool}
+                  selectedToken={selectedToken}
+                  previewTokenVision={previewTokenVision}
+                  onPreviewTokenVision={setPreviewTokenVision}
+                  onError={setError}
+                />
+              )}
+            </div>
           )}
           {isGm && lightHud !== null && lightHud.target.mapId === map.id && (
             <LightHud key={lightHud.target.kind + lightHud.target.id} map={map} target={lightHud.target}

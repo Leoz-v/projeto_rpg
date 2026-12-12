@@ -551,10 +551,8 @@ button.link.danger:focus-visible {
 }
 
 .ruler-popover {
-  position: absolute;
-  top: 3.45rem;
-  right: 0.75rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   padding: 0.28rem 0.45rem;
@@ -562,7 +560,6 @@ button.link.danger:focus-visible {
   background: rgba(15, 19, 26, 0.86);
   border: 1px solid var(--border);
   backdrop-filter: blur(6px);
-  z-index: 5;
 }
 
 .ruler-popover button {
@@ -590,9 +587,6 @@ button.link.danger:focus-visible {
 }
 
 .fog-popover {
-  position: absolute;
-  top: 3.45rem;
-  right: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -601,8 +595,6 @@ button.link.danger:focus-visible {
   border: 1px solid var(--border);
   border-radius: 8px;
   backdrop-filter: blur(6px);
-  z-index: 10;
-  max-width: calc(100% - 1.5rem);
 }
 
 .fog-popover-row {
@@ -655,12 +647,6 @@ button.link.danger:focus-visible {
   padding: 0.12rem 0.3rem;
   font-size: 0.76rem;
   text-align: right;
-}
-
-.lighting-popover {
-  min-width: 22rem;
-  max-height: 70vh;
-  overflow-y: auto;
 }
 
 .lighting-section {
