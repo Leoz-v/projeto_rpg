@@ -44,6 +44,20 @@ describe('browseCompendium', () => {
     expect(filtered.entries[0]?.facts).toContain('3º círculo');
   });
 
+  it('assigns each entry to an official pack or the campaign pack, independent of search filters', () => {
+    const published = publication('Frasco novo', 1);
+    const pack = browseCompendium(srd, published, { ...all, pack: 'published-items' });
+    expect(pack.entries).toMatchObject([{ id: 'homebrew_flask', pack: 'published-items', source: 'campaign' }]);
+    expect(pack.packCounts['published-items']).toBe(1);
+    expect(pack.packCounts.bestiary).toBe(srd.creatures.length);
+    expect(pack.packCounts.spells).toBe(srd.spells.length);
+    expect(browseCompendium(srd, published, { ...all, pack: 'bestiary', query: 'fireball' }).total).toBe(0);
+    const global = browseCompendium(srd, published, { ...all, query: 'fireball' });
+    expect(global.entries[0]).toMatchObject({ id: 'fireball', pack: 'spells' });
+    expect(global.packCounts).toEqual(pack.packCounts);
+    expect(CompendiumQuerySchema.safeParse({ ...all, pack: 'drafts' }).success).toBe(false);
+  });
+
   it('browses the official types and rejects malformed IPC queries', () => {
     expect(browseCompendium(srd, undefined, { ...all, query: 'Goblin Warrior', category: 'creatures' }).entries[0])
       .toMatchObject({ id: 'goblin_warrior', source: 'srd' });

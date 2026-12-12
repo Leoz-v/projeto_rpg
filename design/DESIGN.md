@@ -12,7 +12,7 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Encontros | Preparar o encontro, abrir a ficha de encontro, iniciar combate | Mestre |
 | Combate | Acompanhar a ordem sob o mapa e passar a vez. A engrenagem permite ao mestre editar a iniciativa, incluir ou remover participantes e encerrar o combate | Ambos, durante o combate |
 | Jornada | Descanso, passagem de tempo e viagem | Mestre |
-| Compêndio | Buscar no SRD e nos itens publicados; a seção Homebrew mantém rascunhos e publicação | Ambos (edição só para o mestre) |
+| Compêndio | Navegar por pacotes do SRD e da campanha ou buscar na biblioteca; Homebrew mantém rascunhos e publicação | Ambos (edição só para o mestre) |
 | Sessão | Consultar participantes, configurar fichas ou acessar Sobre. O anfitrião pode copiar o endereço | Ambos |
 | Mapa | Alternar visualização, mirar, medir e acessar o menu do token. Em 2D, usar os controles de zoom e enquadramento no canto inferior direito. O mestre coloca gabaritos em Área livre. Ferramentas de edição seguem as permissões do mestre | Ambos |
 | Chat | Responder às pendências, enviar mensagens ou rolar dados | Ambos |

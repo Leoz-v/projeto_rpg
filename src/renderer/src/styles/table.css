@@ -625,8 +625,8 @@
 #open-windows small { color: var(--muted); margin-left: auto; }
 
 .compendium-panel { padding: 8px 10px; }
-.compendium-switch { gap: 6px; }
-.compendium-switch button { flex: 1; }
+.compendium-switch { gap: 6px; align-items: stretch; }
+.compendium-switch button { flex: 1; white-space: nowrap; padding-inline: 4px; }
 .compendium-switch button[aria-pressed="true"] {
   background: var(--raised);
   border-color: var(--accent);
@@ -650,3 +650,33 @@
 .compendium-entry-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .compendium-note { border-top: 1px solid var(--border); padding-top: 6px; }
 .compendium-pages { justify-content: space-between; gap: 4px; }
+
+.compendium-shelf section { min-width: 0; }
+.compendium-shelf h3, .compendium-location h3 { margin: 0 0 5px; color: var(--text); }
+.compendium-shelf h3 { font: 400 1.2rem/1.2 var(--display); }
+.compendium-packs { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.compendium-packs button.compendium-pack {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  text-align: start;
+  background: var(--raised);
+  border-inline-start: 2px solid var(--accent);
+}
+.compendium-packs button.compendium-pack[data-source="campaign"] { border-inline-start-color: var(--ok); }
+.compendium-pack-icon {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+}
+.compendium-pack[data-source="campaign"] .compendium-pack-icon { color: var(--ok); }
+.compendium-pack-label { display: grid; gap: 3px; white-space: normal; }
+.compendium-pack-label small { color: var(--muted); line-height: 1.15; }
+.compendium-location > button { align-self: flex-start; }
+.compendium-location p { margin: 0; }

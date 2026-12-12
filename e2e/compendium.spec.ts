@@ -5,6 +5,15 @@ test('the player browses the SRD by name, source and category without editing to
   const library = player.page.getByRole('region', { name: 'Biblioteca do compêndio' });
   const results = library.getByRole('list', { name: 'Entradas do compêndio' });
   const search = library.getByLabel('Buscar no compêndio');
+  await expect(library.getByRole('button', { name: 'Abrir pacote: Itens publicados' })).toContainText('0 entradas');
+  const bestiary = library.getByRole('button', { name: 'Abrir pacote: Bestiário' });
+  await bestiary.click();
+  await expect(library.getByRole('heading', { name: 'Bestiário' })).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.fill('fireball');
+  await expect(library.getByText('Nenhuma entrada encontrada.')).toBeVisible();
+  await library.getByRole('button', { name: 'Pacotes', exact: true }).click();
+  await library.getByRole('button', { name: 'Ver todas as entradas' }).click();
   await expect(library.getByText(/Página 1 de /)).toBeVisible();
   await library.getByRole('button', { name: 'Próxima página' }).click();
   await expect(library.getByText(/Página 2 de /)).toBeVisible();
