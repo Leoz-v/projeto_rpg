@@ -48,12 +48,14 @@ import {
   computePipOrigin,
   DEFAULT_TARGETING_SETTINGS,
   drawTargetReticle,
+  drawTokenMarker,
   resolveReticleColor,
   shouldTargetOnLeftClick,
   type TargetingSettings,
   targetingVisualSignature,
   type TargetPipEntry,
 } from './targeting';
+import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
@@ -157,7 +159,6 @@ const COLORS = {
   playerToken: 0x347286,
   otherToken: 0x9f4032,
   outline: 0x0e191c,
-  selected: 0xffd166,
   active: 0x5fd38d,
   target: 0xff5a5f,
   facing: 0xffffff,
@@ -213,9 +214,9 @@ interface TokenView {
   container: Container;
   /** Corpo rotacionável do token (disco, retrato e indicador de frente). */
   body: Container;
-  /** Anel de seleção: só aparece ou some, sem redesenhar o token. */
-  ring: Graphics;
-  /** Anel do combatente da vez, como o de seleção. */
+  /** Contorno de seleção: só aparece ou some, sem redesenhar o token. */
+  selection: Graphics;
+  /** Anel do combatente da vez. */
   turn: Graphics;
   /** Retículo de alvo do jogador local. */
   targetRing: Graphics;
@@ -932,7 +933,7 @@ export class MapStage {
         this.views.set(token.id, view);
         this.tokenLayer.addChild(view.container);
       }
-      view.ring.visible = selectedSet.has(token.id);
+      view.selection.visible = selectedSet.has(token.id);
       view.nameLabel.visible = detLevel !== 'imprecise' && !covered.has(token.id);
       view.turn.visible = this.scene.activeId === token.id;
       const isTargeted = targetedSet.has(token.id);
@@ -1040,8 +1041,9 @@ export class MapStage {
       }
     }
 
-    const ring = new Graphics().circle(radius, radius, radius * 0.98).stroke({ width: Math.max(4, side * 0.06), color: COLORS.selected });
-    ring.visible = false;
+    const selection = new Graphics();
+    drawTokenMarker(selection, side, TOKEN_SELECTION_MARKER);
+    selection.visible = false;
     // Combatente da vez: um anel verde por fora do token.
     const turn = new Graphics().circle(radius, radius, radius * 1.1).stroke({ width: Math.max(4, side * 0.05), color: COLORS.active });
     turn.visible = false;
@@ -1053,7 +1055,7 @@ export class MapStage {
     targetCustomSprite.visible = false;
     const targetPips = new Container();
 
-    container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, ring, targetPips);
+    container.addChild(turn, detectionOverlay, targetRing, targetCustomSprite, body, selection, targetPips);
 
     if (!token.image && !imprecise && !dead) {
       // A inicial permanece na vertical quando o jogador gira o token.
@@ -1166,7 +1168,7 @@ export class MapStage {
     return {
       container,
       body,
-      ring,
+      selection,
       turn,
       targetRing,
       targetCustomSprite,
@@ -1201,16 +1203,12 @@ export class MapStage {
         child.destroy({ children: true });
       });
       if (useCustom) {
-        view.targetRing.clear();
+        drawTargetReticle(view.targetRing, side, 'default', color);
         const url = targeting.customImageUrl.trim();
         const scale = targeting.customImageScale;
         void this.customImageTexture(url).then((tex) => {
           if (view.container.destroyed || view.reticleSig !== nextSig) return;
-          if (!tex) {
-            drawTargetReticle(view.targetRing, side, 'default', color);
-            view.targetRing.visible = this.scene.targetedIds.includes(token.id);
-            return;
-          }
+          if (!tex) return;
           const sprite = new Sprite(tex);
           sprite.anchor.set(0.5);
           sprite.position.set(side / 2, side / 2);
@@ -1218,14 +1216,15 @@ export class MapStage {
           sprite.height = side * scale;
           view.targetCustomSprite.addChild(sprite);
           view.targetCustomSprite.visible = this.scene.targetedIds.includes(token.id);
+          view.targetRing.visible = false;
         });
       } else {
         const style = targeting.indicatorStyle === 'custom-image' ? 'default' : targeting.indicatorStyle;
         drawTargetReticle(view.targetRing, side, style, color);
       }
     }
-    view.targetRing.visible = !useCustom;
     view.targetCustomSprite.visible = useCustom && view.targetCustomSprite.children.length > 0;
+    view.targetRing.visible = !view.targetCustomSprite.visible;
   }
 
   private updateTokenPips(

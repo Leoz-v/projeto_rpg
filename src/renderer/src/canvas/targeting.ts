@@ -1,5 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { Token } from '../../../shared/protocol';
+import { type TokenMarkerPart, tokenTargetMarker } from './token-indicators';
 
 /**
  * Mira de tokens (nota 0122): modos de clique, comportamento de seleção
@@ -277,6 +278,20 @@ export function computePipOrigin(
   }
 }
 
+/** Desenha as marcas compartilhadas com o mapa 3D. */
+export function drawTokenMarker(g: Graphics, side: number, parts: readonly TokenMarkerPart[]): void {
+  const pixel = (value: number): number => (value + 0.5) * side;
+  for (const part of parts) {
+    if (part.kind === 'circle') {
+      g.circle(pixel(part.x), pixel(part.y), part.radius * side);
+      if (part.fill !== undefined) g.fill(part.fill);
+    } else {
+      g.moveTo(pixel(part.x), pixel(part.y)).lineTo(pixel(part.toX), pixel(part.toY));
+    }
+    g.stroke({ color: part.color, width: part.width * side, cap: 'round' });
+  }
+}
+
 /**
  * Desenha o retículo de mira em coordenadas locais do token (`0..side` × `0..side`),
  * usando a API nativa do PixiJS v8.
@@ -293,18 +308,9 @@ export function drawTargetReticle(
   const outline = 0x000000;
 
   switch (style) {
-    case 'default': {
-      const pad = 4 * scale;
-      const depth = 14 * scale;
-      const halfSpan = Math.max(10 * scale, side * 0.22);
-      g.poly([-pad, half, -pad - depth, half - halfSpan, -pad - depth, half + halfSpan])
-        .poly([side + pad, half, side + pad + depth, half - halfSpan, side + pad + depth, half + halfSpan])
-        .poly([half, -pad, half - halfSpan, -pad - depth, half + halfSpan, -pad - depth])
-        .poly([half, side + pad, half - halfSpan, side + pad + depth, half + halfSpan, side + pad + depth])
-        .fill({ color: fillColor, alpha: 1 })
-        .stroke({ width: Math.max(1.5, 1.5 * scale), color: outline });
+    case 'default':
+      drawTokenMarker(g, side, tokenTargetMarker(fillColor));
       break;
-    }
     case 'crosshair1': {
       const rw = 8 * scale;
       const rh = 26 * scale;
