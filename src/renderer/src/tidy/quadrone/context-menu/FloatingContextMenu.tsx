@@ -1,3 +1,4 @@
+import { autoUpdate, computePosition, shift, type ComputePositionConfig } from '@floating-ui/react';
 import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -12,7 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTidySettings } from '../settings/store';
 import { registerEscapeLayer } from '../overlays/escape-router';
-import { constrainOverlay, overlayViewport, watchOverlayViewport, OVERLAY_GAP } from '../overlays/overlay-viewport';
+import { constrainOverlay, overlayViewport, OVERLAY_GAP } from '../overlays/overlay-viewport';
 import { resolveOverlayTheme, watchOverlayTheme } from '../overlays/overlay-theme';
 
 export interface ContextMenuItem {
@@ -45,13 +46,12 @@ interface ContextMenuController {
   closeMenu: () => void;
 }
 
-export function getContextMenuPosition(x: number, y: number, width: number, height: number, viewportWidth: number, viewportHeight: number, viewportLeft = 0, viewportTop = 0) {
-  const gap = OVERLAY_GAP;
-  return {
-    left: Math.max(viewportLeft + gap, Math.min(x, viewportLeft + viewportWidth - width - gap)),
-    top: Math.max(viewportTop + gap, Math.min(y, viewportTop + viewportHeight - height - gap)),
-  };
-}
+// Preserve the invocation point, shifting inward only when the menu would clip.
+export const contextMenuPositionOptions: ComputePositionConfig = {
+  strategy: 'fixed',
+  placement: 'bottom-start',
+  middleware: [shift({ padding: OVERLAY_GAP, crossAxis: true })],
+};
 
 /** Keyboard-activated buttons often report (0,0); anchor to the invoking element instead. */
 export function getContextMenuAnchor(event: Pick<MenuEvent, 'clientX' | 'clientY' | 'detail'>, rect?: Pick<DOMRect, 'left' | 'bottom'>) {
@@ -78,7 +78,6 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
   const liveInvocation = useRef<number | null>(null);
   const restoreFocus = useCallback(() => { if (usableAnchor(previousFocus.current)) previousFocus.current.focus(); }, []);
   const [menu, setMenu] = useState<OpenMenuState | null>(null);
-  const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const closeMenu: () => void = useCallback(() => {
@@ -103,7 +102,6 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
       const point = getContextMenuAnchor(event, anchor?.getBoundingClientRect());
       event.preventDefault();
       event.stopPropagation();
-      setPos({ left: point.x, top: point.y });
       const id = ++invocation.current;
       liveInvocation.current = id;
       setMenu({ ...point, invocation:id, items: visibleItems, theme });
@@ -117,25 +115,30 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
     const view = node.ownerDocument.defaultView;
     if (!view) return;
     const releaseTheme = watchOverlayTheme(owner.current, node, menu.theme);
+    const point = new DOMRect(menu.x, menu.y, 0, 0);
+    const reference = { getBoundingClientRect: () => point };
+    let revision = 0;
     const reposition = () => {
+      const current = ++revision;
       const bounds = overlayViewport(view);
       constrainOverlay(node, bounds);
       // Preserve the native minimum except when the visible area is narrower.
       node.style.minWidth = `min(11.25rem, ${node.style.maxWidth})`;
-      const rect = node.getBoundingClientRect();
-      const next = getContextMenuPosition(menu.x, menu.y, rect.width, rect.height, bounds.width, bounds.height, bounds.left, bounds.top);
-      setPos((prev) => prev.left === next.left && prev.top === next.top ? prev : next);
+      void computePosition(reference, node, contextMenuPositionOptions).then(({ x, y }) => {
+        if (current !== revision || liveInvocation.current !== menu.invocation) return;
+        Object.assign(node.style, { left: x + 'px', top: y + 'px', opacity: '1' });
+      }).catch(() => {
+        if (current === revision && liveInvocation.current === menu.invocation) closeMenu();
+      });
     };
-    reposition();
-    const releaseViewport = watchOverlayViewport(view, reposition);
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reposition);
-    observer?.observe(node);
+    // Outside scroll dismisses the menu. Only track viewport and menu size changes.
+    const stopUpdating = autoUpdate(reference, node, reposition, { ancestorScroll: false });
     return () => {
-      observer?.disconnect();
-      releaseViewport();
+      revision++;
+      stopUpdating();
       releaseTheme();
     };
-  }, [menu]);
+  }, [menu, closeMenu]);
 
   useEffect(() => {
     if (!enabled) closeMenu();
@@ -213,14 +216,17 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            key={menu.invocation}
             ref={menuRef}
             className={`tidy5e-sheet floating-context-menu themed ${resolveOverlayTheme(owner.current, menu.theme)}`}
             role="menu"
             tabIndex={-1}
             style={{
               position: 'fixed',
-              left: `${pos.left}px`,
-              top: `${pos.top}px`,
+              left: 0,
+              top: 0,
+              // Keep the first action focusable while the initial measurement resolves.
+              opacity: 0,
               zIndex: 9999,
             }}
           >

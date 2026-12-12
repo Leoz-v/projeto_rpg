@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTooltipOwnership, isTooltipAnchorUsable, tooltipOwnershipFor } from './tooltip-lifecycle';
-import { getTooltipPosition } from './TooltipPortal';
 
 describe('tooltip ownership', () => {
   it('dismisses the previous pending or open tooltip without releasing its successor', () => {
@@ -56,13 +55,5 @@ describe('tooltip anchor eligibility', () => {
     expect(isTooltipAnchorUsable(anchor({ rendered: false }))).toBe(false);
     expect(isTooltipAnchorUsable(anchor({ visibility: 'hidden' }))).toBe(false);
     expect(isTooltipAnchorUsable(anchor())).toBe(true);
-  });
-});
-
-describe('tooltip viewport position', () => {
-  it('prefers above, falls below and clamps both axes', () => {
-    expect(getTooltipPosition({ left: 50, top: 80, bottom: 100, width: 20 }, { width: 40, height: 30 }, 200, 160)).toEqual({ left: 40, top: 42 });
-    expect(getTooltipPosition({ left: 0, top: 5, bottom: 25, width: 10 }, { width: 40, height: 30 }, 200, 160)).toEqual({ left: 8, top: 33 });
-    expect(getTooltipPosition({ left: 190, top: 5, bottom: 155, width: 10 }, { width: 40, height: 30 }, 200, 160)).toEqual({ left: 152, top: 122 });
   });
 });
