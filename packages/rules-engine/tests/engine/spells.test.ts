@@ -245,8 +245,21 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (178 of 339)', () => {
-    expect(structured).toHaveLength(178);
+  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (180 of 339)', () => {
+    expect(structured).toHaveLength(180);
+  });
+
+  it('grants movement speeds with concentration and an extra target per upcast slot', () => {
+    const fly = srd.spells.find((s) => s.id === 'fly');
+    const climb = srd.spells.find((s) => s.id === 'spider_climb');
+    expect(fly).toMatchObject({
+      concentration: true,
+      resolution: [{ kind: 'buff', count: { base: 1, perSlot: 1 }, effects: [{ type: 'grant_speed', speed: 'fly', value: 60 }] }],
+    });
+    expect(climb).toMatchObject({
+      concentration: true,
+      resolution: [{ kind: 'buff', count: { base: 1, perSlot: 1 }, effects: [{ type: 'grant_speed', speed: 'climb', value: 'walk' }] }],
+    });
   });
 
   it('reacts and defends (note 0141)', () => {

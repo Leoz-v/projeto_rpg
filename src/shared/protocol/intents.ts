@@ -129,8 +129,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         tokenId: UuidSchema,
         rotation: TokenRotationSchema.optional(),
         elevation: TokenElevationSchema.optional(),
+        elevationMode: z.enum(['fly', 'climb']).optional(),
       })
-      .refine((d) => d.rotation !== undefined || d.elevation !== undefined, { message: 'nada para alterar' }),
+      .refine((d) => d.rotation !== undefined || d.elevation !== undefined, { message: 'nada para alterar' })
+      .refine((d) => d.elevationMode === undefined || d.elevation !== undefined, { message: 'o modo exige elevação' }),
   }),
   z.strictObject({
     kind: z.literal('token.target'),

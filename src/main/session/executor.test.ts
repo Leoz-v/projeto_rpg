@@ -2206,6 +2206,28 @@ describe('HostSession: casting spells (note 0053)', () => {
     expect(w.session.state.chat.filter((e) => e.kind === 'concentration').at(-2)).toMatchObject({ event: 'ended', reason: 'replaced' });
   });
 
+  it('uses the Fly spell’s granted speed only while Concentration is active', () => {
+    const w = wizard();
+    expect(applied(w.session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Vale', width: 10, height: 10 } }))).toBe(true);
+    const mapId = w.session.state.activeMapId;
+    if (!mapId) throw new Error('expected map');
+    expect(applied(w.session.handle(GM.playerId, {
+      kind: 'token.create',
+      data: { mapId, name: 'Elara', position: { x: 100, y: 100 }, size: 'medium', characterId: w.id, ownerIds: [ANA.playerId] },
+    }))).toBe(true);
+    const [tokenId] = Object.keys(w.session.state.tokens);
+    if (!tokenId) throw new Error('expected token');
+    expect(applied(w.cast('fly', { slot: { level: 3 } }))).toBe(true);
+    const entryId = w.last('spell_cast')?.id;
+    if (!entryId) throw new Error('expected spell cast');
+    expect(applied(w.session.handle(ANA.playerId, { kind: 'spell.effect', data: { entryId, part: 0, targetTokenIds: [tokenId] } }))).toBe(true);
+    expect(applied(w.session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId, elevation: 5, elevationMode: 'fly' } }))).toBe(true);
+    expect(w.session.state.tokens[tokenId]?.elevation).toBe(5);
+    expect(applied(w.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: w.id } }))).toBe(true);
+    expect(rejection(w.session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId, elevation: 10, elevationMode: 'fly' } }))).toBe('rule_violation');
+    expect(w.session.state.tokens[tokenId]?.elevation).toBe(5);
+  });
+
   it('a spell granted once per Long Rest is cast for free from its use, and rituals need no slot', () => {
     const w = wizard();
     expect(applied(w.cast('misty_step', 'free'))).toBe(true);
@@ -2743,7 +2765,7 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
 });
 
 describe('HostSession: token.update (rotation & elevation)', () => {
-  it('allows GM and token owners to update rotation and elevation, and rejects other players', () => {
+  it('lets owners rotate and the GM reposition without a movement mode', () => {
     const session = setup();
     session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Arena', width: 10, height: 10 } });
     const mapId = session.state.activeMapId;
@@ -2767,8 +2789,8 @@ describe('HostSession: token.update (rotation & elevation)', () => {
     expect(anaToken.rotation).toBe(0);
     expect(anaToken.elevation).toBe(0);
 
-    expect(applied(session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId: anaToken.id, rotation: 135, elevation: 15 } }))).toBe(true);
-    expect(session.state.tokens[anaToken.id]).toMatchObject({ rotation: 135, elevation: 15 });
+    expect(applied(session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId: anaToken.id, rotation: 135 } }))).toBe(true);
+    expect(session.state.tokens[anaToken.id]).toMatchObject({ rotation: 135, elevation: 0 });
 
     expect(rejection(session.handle(ANA.playerId, { kind: 'token.update', data: { tokenId: goblinToken.id, rotation: 90 } }))).toBe('not_allowed');
     expect(applied(session.handle(GM.playerId, { kind: 'token.update', data: { tokenId: goblinToken.id, rotation: 270, elevation: -10 } }))).toBe(true);

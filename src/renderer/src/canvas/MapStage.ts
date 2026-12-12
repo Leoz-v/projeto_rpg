@@ -149,6 +149,7 @@ export interface MapStageEvents {
   onPropLightToggle?: (mapId: string, propLightId: string, nextState: 'on' | 'off') => void;
   onWallAdd?: (mapId: string, wall: NewWallSegment) => void;
   onWallRemove?: (mapId: string, wallIds: string[]) => void;
+  onWallHeight?: (mapId: string, wallId: string) => void;
 }
 
 const COLORS = {
@@ -1439,18 +1440,21 @@ export class MapStage {
       const world = screenToWorld(this.camera, e.global);
       const cellX = world.x / WORLD_UNITS_PER_CELL;
       const cellY = world.y / WORLD_UNITS_PER_CELL;
-      if (wallTool === 'erase') {
+      if (wallTool === 'erase' || wallTool === 'height') {
         let bestId: string | null = null;
         let bestDist = 0.4;
         for (const w of map.walls) {
-          if (w.layer !== 'surface') continue;
+          if (w.layer !== 'surface' || (wallTool === 'height' && w.kind !== 'wall' && w.kind !== 'terrain_wall')) continue;
           const d = pointToSegmentDistance({ x: cellX, y: cellY }, w);
           if (d <= bestDist) {
             bestDist = d;
             bestId = w.id;
           }
         }
-        if (bestId !== null) this.events.onWallRemove?.(map.id, [bestId]);
+        if (bestId !== null) {
+          if (wallTool === 'height') this.events.onWallHeight?.(map.id, bestId);
+          else this.events.onWallRemove?.(map.id, [bestId]);
+        }
         return;
       }
       const surfaceWalls = map.walls.filter((w) => w.layer === 'surface');
