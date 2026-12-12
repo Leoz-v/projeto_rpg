@@ -11,8 +11,6 @@ import {
   ChatEntrySchema,
   type Combat,
   CombatSchema,
-  type DamageProposal,
-  DamageProposalSchema,
   computeMapLightGrid,
   decodeFogBits,
   evaluateTokenDetectionByPlayer,
@@ -40,7 +38,7 @@ import { createSessionVisionResolver, type SessionVisionResolver } from './visio
  * - a rolagem secreta vira `hidden_roll` na mesma posição (quem rolou sempre vê a própria);
  * - os PV de tokens que não são personagens (monstros) chegam como `null`,
  *   a menos que o jogador seja dono do token; os usos limitados (`uses`), vazios;
- * - as propostas de dano (fila do mestre) não chegam;
+ * - as filas de combate são filtradas pela detecção de cada jogador;
  * - a iniciativa de tokens que não são personagens só chega ao mestre e aos
  *   donos do token: a ordem do combate é de todos, o valor não;
  * - em `maps[id].fog.explored`, cada jogador só recebe a própria entrada;
@@ -453,8 +451,13 @@ function ownSheetPreferences(state: SessionState, playerId: string): NonNullable
   return record ? { [playerId]: record } : {};
 }
 
-export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisionResolver = FALLBACK_VISION): SessionState {
-  if (viewer.role === 'gm') return state;
+export function viewOf(
+  state: SessionState,
+  viewer: Viewer,
+  vision: SessionVisionResolver = FALLBACK_VISION,
+  chat: SessionState['chat'] = state.chat,
+): SessionState {
+  if (viewer.role === 'gm') return chat === state.chat ? state : { ...state, chat };
   const visionCache = visionCacheFor(state, vision);
   const allTokens = Object.values(state.tokens);
   const visibleTokens: SessionState['tokens'] = {};
@@ -477,17 +480,14 @@ export function viewOf(state: SessionState, viewer: Viewer, vision: SessionVisio
   delete publicState.itemDefinitionDrafts;
   return {
     ...publicState,
-    chat: state.chat.map((e) => redactEntry(e, viewer, state.tokens)),
+    chat: chat.map((e) => redactEntry(e, viewer, state.tokens)),
     maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens)])),
     tokens: visibleTokens,
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
     ...(state.sheetPreferences === undefined ? {} : { sheetPreferences: ownSheetPreferences(state, viewer.playerId) }),
     ...(state.encounters === undefined ? {} : { encounters: {} }),
-    proposals: visibleProposals(state, viewer),
-    pendingSaves: {},
-    // Ataques que esperam a inspiração: só os públicos contra tokens visíveis (nota 0079); um alvo escondido depois some da lista.
-    pendingAttacks: Object.fromEntries(Object.entries(state.pendingAttacks).filter(([, p]) => state.tokens[p.targetTokenId]?.hidden !== true)),
+    ...combatQueuesFor(state, viewer, (id) => detections.get(id)?.level ?? DETECTION_LEVELS.NONE),
     combat: redactCombat(state.combat, viewer, state.tokens, isPreciseForCombat),
     // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
     templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, { ...t, targets: t.targets.filter((tokenId) => tokenId in visibleTokens) }])),
@@ -507,24 +507,86 @@ function redactTargets(targets: SessionState['targets'], isVisible: (tokenId: st
 
 const TEMPLATE_PATH = /^\/templates\/([^/]+)$/;
 
-const PROPOSAL_PATH = /^\/proposals\/([^/]+)$/;
+const COMBAT_QUEUES = ['pendingAttacks', 'pendingSaves', 'pendingInspirations', 'proposals'] as const;
 
-/**
- * O jogador vê a proposta de dano se vê a rolagem que a gerou: o dono do
- * alvo, para as reações ao dano (nota 0088), e os outros, para os usos na
- * rolagem dos outros (nota 0090). Sem o estado anterior, uma remoção não passa.
- */
-export function proposalVisible(state: SessionState, proposal: DamageProposal, viewer: Viewer): boolean {
-  if (viewer.role === 'gm') return true;
-  if (state.tokens[proposal.targetTokenId]?.hidden === true) return false;
-  const source = state.chat.find((e) => e.id === proposal.entryId);
-  return source !== undefined && redactEntry(source, viewer, state.tokens).kind !== 'hidden_roll';
+type CombatQueues = Pick<SessionState, (typeof COMBAT_QUEUES)[number]>;
+
+function combatQueuePath(path: string): (typeof COMBAT_QUEUES)[number] | undefined {
+  return COMBAT_QUEUES.find((key) => path === `/${key}` || path.startsWith(`/${key}/`));
 }
 
-/** As propostas de dano que esse cliente vê. Com a janela do chat, passar o estado com o log inteiro (a rolagem pode ter saído da janela). */
-export function visibleProposals(state: SessionState, viewer: Viewer): SessionState['proposals'] {
-  if (viewer.role === 'gm') return state.proposals;
-  return Object.fromEntries(Object.entries(state.proposals).filter(([, p]) => proposalVisible(state, p, viewer)));
+/** Mesma projeção para snapshots e transições. O mestre nunca passa por este filtro. */
+function combatQueuesFor(
+  state: SessionState,
+  viewer: Viewer,
+  detectionLevel: (id: string) => TargetDetectionResult['level'],
+): CombatQueues {
+  const precise = (id: string): boolean => detectionLevel(id) === DETECTION_LEVELS.PRECISE;
+  const visibleRolls = new Map<string, boolean>();
+  const seesRoll = (id: string): boolean => {
+    const cached = visibleRolls.get(id);
+    if (cached !== undefined) return cached;
+    // A rolagem original pode ter saído da janela enviada ao jogador.
+    const source = state.chat.findLast((e) => e.id === id);
+    const visible = source !== undefined && redactEntry(source, viewer, state.tokens).kind !== 'hidden_roll';
+    visibleRolls.set(id, visible);
+    return visible;
+  };
+  const pendingAttacks: SessionState['pendingAttacks'] = {};
+  for (const [id, attack] of Object.entries(state.pendingAttacks)) {
+    const detected = detectionLevel(attack.targetTokenId);
+    if (detected === DETECTION_LEVELS.PRECISE) {
+      pendingAttacks[id] = attack;
+    } else if (
+      detected === DETECTION_LEVELS.IMPRECISE &&
+      (attack.authorId === viewer.playerId || state.characters[attack.characterId]?.ownerId === viewer.playerId)
+    ) {
+      // O jogador ainda decide a inspiração contra o sinal impreciso que já vê no mapa.
+      pendingAttacks[id] = { ...attack, targetName: UNKNOWN_ACTOR, roll: { ...attack.roll, notes: [] } };
+    }
+  }
+
+  const pendingInspirations: SessionState['pendingInspirations'] = {};
+  for (const [id, pending] of Object.entries(state.pendingInspirations)) {
+    if (pending.wait.kind !== 'save') {
+      pendingInspirations[id] = pending;
+      continue;
+    }
+    const { save } = pending.wait;
+    if (!precise(save.targetTokenId)) continue;
+    const privateSource = !seesRoll(save.entryId) || (save.impose !== undefined && !precise(save.impose.actorTokenId)) ||
+      (save.item?.until !== undefined && !precise(save.item.until.tokenId));
+    if (privateSource && state.characters[pending.characterId]?.ownerId !== viewer.playerId) continue;
+    // A decisão usa só o UUID pendente. As consequências completas ficam no Host.
+    const label = privateSource ? 'Salvaguarda' : pending.label;
+    pendingInspirations[id] = {
+      ...pending,
+      label,
+      roll: privateSource ? { ...pending.roll, notes: [] } : pending.roll,
+      wait: { kind: 'save', save: { entryId: save.entryId, targetTokenId: save.targetTokenId, targetName: save.targetName, label } },
+    };
+  }
+
+  const proposals = Object.fromEntries(Object.entries(state.proposals).filter(
+    ([, proposal]) => precise(proposal.targetTokenId) && seesRoll(proposal.entryId),
+  ));
+
+  return { pendingAttacks, pendingSaves: {}, pendingInspirations, proposals };
+}
+
+function combatQueueOps(key: (typeof COMBAT_QUEUES)[number], before: CombatQueues, after: CombatQueues): PatchOp[] {
+  const ops: PatchOp[] = [];
+  const prev = before[key];
+  const next = after[key];
+  for (const id of Object.keys(prev)) {
+    if (!(id in next)) ops.push({ op: 'remove', path: toPointer(key, id) });
+  }
+  for (const [id, value] of Object.entries(next)) {
+    const old = prev[id];
+    if (old === undefined) ops.push({ op: 'add', path: toPointer(key, id), value });
+    else if (old !== value && JSON.stringify(old) !== JSON.stringify(value)) ops.push({ op: 'replace', path: toPointer(key, id), value });
+  }
+  return ops;
 }
 
 /** `/tokens/<id>/hp` ou `/uses`, ou abaixo: o id do token. */
@@ -641,18 +703,8 @@ export function opsFor(
       const combat = CombatSchema.nullable().safeParse(op.value);
       return [combat.success ? { ...op, value: redactCombat(combat.data, viewer, state.tokens, isPreciseForCombat) } : op];
     }
-    // Propostas de dano são a fila de trabalho do mestre; o dono do personagem alvo vê as dele, para as reações (nota 0088).
-    const proposal = PROPOSAL_PATH.exec(op.path);
-    if (proposal?.[1] !== undefined) {
-      if (op.op === 'remove') {
-        if (!prevState) return [];
-        const before = prevState.proposals[proposal[1]];
-        return before !== undefined && proposalVisible(prevState, before, viewer) ? [op] : [];
-      }
-      const value = DamageProposalSchema.safeParse(op.value);
-      return value.success && proposalVisible(state, value.data, viewer) ? [op] : [];
-    }
-    if (op.path.startsWith('/proposals/') || op.path.startsWith('/pendingSaves/')) return [];
+    // Não repasse valores nem caminhos brutos de itens fora da visão do jogador.
+    if (combatQueuePath(op.path) !== undefined) return [];
     if (TEMPLATE_PATH.test(op.path) && op.op !== 'remove') {
       const template = AreaTemplateSchema.safeParse(op.value);
       return [template.success ? { ...op, value: { ...template.data, targets: template.data.targets.filter((id) => isVisible(id)) } } : op];
@@ -727,6 +779,18 @@ export function opsFor(
   if (state.factions !== undefined && (factionOps || (prevState && JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(visibleFactions(state, viewer))))) {
     const after = visibleFactions(state, viewer);
     if (!prevState || prevState.factions === undefined || JSON.stringify(visibleFactions(prevState, viewer)) !== JSON.stringify(after)) filtered.push({ op: 'add', path: '/factions', value: after });
+  }
+  const queueChanges = prevState ? undefined : new Set(ops.flatMap((op) => combatQueuePath(op.path) ?? []));
+  if (prevState || queueChanges?.size) {
+    const after = combatQueuesFor(state, viewer, (id) => getDetAfter(id).level);
+    if (prevState) {
+      const before = combatQueuesFor(prevState, viewer, (id) => getDetBefore(id).level);
+      for (const key of COMBAT_QUEUES) filtered.push(...combatQueueOps(key, before, after));
+    } else {
+      for (const key of COMBAT_QUEUES) {
+        if (queueChanges?.has(key)) filtered.push({ op: 'replace', path: toPointer(key), value: after[key] });
+      }
+    }
   }
   if (!prevState) return filtered;
 

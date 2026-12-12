@@ -3,7 +3,7 @@ import { type Effect, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
-import { type ChatEntry, type DamageProposal, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, CHAT_WINDOW, type ChatEntry, type DamageProposal, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -182,6 +182,36 @@ describe('HostSession: damage reactions (note 0088)', () => {
     expect(applied(t.react(proposal.id, 'superior_hunters_defense', BRUNO.playerId, 'fire'))).toBe(true);
     // Fogo 6 → 3; Trovão fica 6.
     expect(t.session.state.proposals[proposal.id]?.amount).toBe(9);
+  });
+
+  it('withdraws proposals from observers when the target is obscured, not from its owner', () => {
+    const t = table([UNCANNY]);
+    const shown = t.hit(6);
+    const secret = t.hit(6, 'gm');
+    const mapId = t.session.state.activeMapId;
+    if (!mapId) throw new Error('Expected active map');
+
+    // Reconnecting still uses the source roll even after it leaves the chat window.
+    for (let index = 0; index < CHAT_WINDOW; index++) {
+      expect(applied(t.session.handle(GM.playerId, { kind: 'chat.message', data: { text: 'Continua' } }))).toBe(true);
+    }
+    const before = t.session.snapshotFor(CARLA.playerId).state;
+    expect(before.chat.some((entry) => entry.id === shown.entryId)).toBe(false);
+    expect(before.proposals).toEqual({ [shown.id]: shown });
+
+    const cover = t.session.handle(GM.playerId, { kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells: [{ x: 0, y: 0 }] } });
+    if (!cover.change) throw new Error('Expected fog patch');
+    const covered = applyPatch(before, t.session.patchFor(cover.change, CARLA.playerId).ops);
+    expect(covered.proposals).toEqual({});
+    expect(covered.proposals).toEqual(t.session.snapshotFor(CARLA.playerId).state.proposals);
+    expect(t.session.snapshotFor(BRUNO.playerId).state.proposals).toEqual({ [shown.id]: shown });
+    expect(t.session.snapshotFor(GM.playerId).state.proposals).toEqual({ [shown.id]: shown, [secret.id]: secret });
+
+    const reveal = t.session.handle(GM.playerId, { kind: 'fog.manual.paint', data: { mapId, mode: 'reveal', cells: [{ x: 0, y: 0 }] } });
+    if (!reveal.change) throw new Error('Expected fog patch');
+    const revealed = applyPatch(covered, t.session.patchFor(reveal.change, CARLA.playerId).ops);
+    expect(revealed.proposals).toEqual({ [shown.id]: shown });
+    expect(revealed.proposals).toEqual(t.session.snapshotFor(CARLA.playerId).state.proposals);
   });
 
   it('players see the proposals whose roll they see; the secret ones only the GM (notes 0088 and 0090)', () => {

@@ -4,7 +4,7 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import halflingBard from '../../../packages/rules-engine/tests/fixtures/halfling-bard-6.json';
-import { type ChatEntry, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Intent, type PatchOp, type SessionCharacter, SessionStateSchema, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 import { viewOf } from './visibility';
@@ -127,6 +127,60 @@ describe('HostSession: Bardic Inspiration (note 0079)', () => {
     expect(t.pending()).toEqual([]);
     expect(t.character(t.fighter).inspiration).toBeNull();
     expect(t.valid()).toBe(true);
+  });
+
+  it('keeps pending attacks in sync as observers lose and regain sight', () => {
+    const t = table();
+    const targetId = t.token('Goblin');
+    const target = t.session.state.tokens[targetId];
+    if (!target) throw new Error('Expected target');
+    const { mapId } = target;
+    expect(applied(t.inspire())).toBe(true);
+    expect(applied(t.attack(3))).toBe(true);
+    const [waiting] = t.pending();
+    if (!waiting) throw new Error('Expected pending attack');
+    const viewers = [GM.playerId, ANA.playerId, BRUNO.playerId];
+    const views = new Map(viewers.map((id) => [id, t.session.snapshotFor(id).state]));
+
+    function advance(intent: Intent) {
+      const outcome = t.session.handle(GM.playerId, intent);
+      expect(outcome.result.status).toBe('applied');
+      if (!outcome.change) throw new Error('Expected patch');
+      const patches = new Map<string, PatchOp[]>();
+      for (const id of viewers) {
+        const before = views.get(id);
+        if (!before) throw new Error('Expected view');
+        const patch = t.session.patchFor(outcome.change, id);
+        const next = applyPatch(before, patch.ops);
+        expect(next).toEqual(t.session.snapshotFor(id).state);
+        views.set(id, next);
+        patches.set(id, patch.ops);
+      }
+      return patches;
+    }
+
+    advance({ kind: 'lighting.config', data: { mapId, environment: 'interior', timeOfDay: 'night' } });
+    advance({ kind: 'fog.config', data: { mapId, autoEnabled: true, visionFeet: 60, rememberExplored: true } });
+    expect(views.get(ANA.playerId)?.tokens[targetId]?.detectionLevel).toBe('imprecise');
+    expect(views.get(ANA.playerId)?.pendingAttacks).toEqual({});
+    expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]?.targetName).toBe('Goblin');
+
+    const cells = [{ x: Math.floor(target.position.x / WORLD_UNITS_PER_CELL), y: 0 }];
+    const covered = advance({ kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells } });
+    expect(covered.get(BRUNO.playerId)).toContainEqual({ op: 'remove', path: `/pendingAttacks/${waiting.id}` });
+    expect(views.get(BRUNO.playerId)?.pendingAttacks).toEqual({});
+    expect(views.get(GM.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
+    advance({ kind: 'fog.manual.paint', data: { mapId, mode: 'reveal', cells } });
+    expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
+    advance({ kind: 'condition.add', data: { target: { tokenId: targetId }, condition: 'invisible' } });
+    expect(views.get(BRUNO.playerId)?.tokens[targetId]?.detectionLevel).toBe('imprecise');
+    expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]).toMatchObject({
+      targetName: 'Desconhecido', roll: { notes: [] },
+    });
+    expect(views.get(ANA.playerId)?.pendingAttacks).toEqual({});
+    advance({ kind: 'condition.remove', data: { target: { tokenId: targetId }, condition: 'invisible' } });
+    advance({ kind: 'lighting.config', data: { mapId, environment: 'exterior', timeOfDay: 'day' } });
+    expect(views.get(ANA.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
   });
 
   it('accepting the miss keeps the die; without a die the attack does not wait', () => {
