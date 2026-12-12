@@ -56,6 +56,7 @@ import { mirrorImage, sanctuaryBroken, sanctuaryCheck, withSpellDc } from './spe
 import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, linkOrigin, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
+import { requireCombatTargets } from './combat-targets';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -75,6 +76,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   const castable = spellcasting.castable.find((c) => c.spellId === data.spellId);
   const spell = ctx.deps.spell(data.spellId);
   if (!castable || !spell) throw violation(`${character.name} não conhece essa magia`);
+  for (const effect of data.effects ?? []) requireCombatTargets(ctx, playerId, role, effect.targetTokenIds, { characterId: character.id });
 
   // Quem conjura: o atributo pedido, ou o de maior CD (uma magia pode vir de duas classes).
   const eligibleCasters = castable.casters.filter(c => data.using === 'ritual' || !c.ritualOnly);
@@ -654,6 +656,10 @@ function requireWeapon(ctx: SessionContext, rule: NonNullable<Extract<SpellEffec
 export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>): PatchOp[] {
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   const part = entry?.kind === 'spell_cast' ? entry.effect?.parts[data.part] : undefined;
+  if (entry?.kind === 'spell_cast' && entry.effect && part) {
+    const user = spellUser(ctx, playerId, role, entry, entry.effect);
+    requireCombatTargets(ctx, playerId, role, data.targetTokenIds, user.link);
+  }
   // Sanctuary (nota 0141): uma magia de dano sem área contra a criatura protegida pede a salvaguarda de quem conjura; na falha, o alvo sai.
   const damaging = part !== undefined && (part.kind === 'attack' || part.kind === 'damage' || (part.kind === 'save' && part.damage.length > 0));
   if (entry?.kind !== 'spell_cast' || !entry.effect || entry.effect.area || !damaging) return applySpellPart(ctx, playerId, role, data);

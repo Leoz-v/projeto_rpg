@@ -1,4 +1,4 @@
-# 0225 — Autenticação da identidade do jogador
+# 0228 — Autenticação da identidade do jogador
 
 ## Contexto
 
@@ -6,7 +6,7 @@ O UUID do jogador é público no estado da mesa. A senha da campanha autoriza a 
 
 ## Decisão
 
-O cliente gera uma chave Ed25519 por instalação, mantida em `app.db` e usada apenas no processo main. Após o handshake inicial, o Host envia um desafio aleatório de 32 bytes. A assinatura vincula campanha, jogador e desafio; o Host verifica a prova e registra a chave pública para novos ids antes de conectar. Reconexões precisam da mesma chave. O banco da campanha recebe uma migração aditiva; a chave pública nunca entra nos snapshots ou patches. A senha da mesa, lotação, prazo e bloqueio do id do mestre continuam válidos. O protocolo sobe para 160.
+O cliente gera uma chave Ed25519 por instalação, mantida em `app.db` e usada apenas no processo main. Após o handshake inicial, o Host envia um desafio aleatório de 32 bytes. A assinatura vincula campanha, jogador e desafio; o Host verifica a prova e registra a chave pública para novos ids antes de conectar. Reconexões precisam da mesma chave. O banco da campanha recebe uma migração aditiva; a chave pública nunca entra nos snapshots ou patches. A senha da mesa, lotação, prazo e bloqueio do id do mestre continuam válidos. O protocolo sobe para 162.
 
 ## Alternativas descartadas
 

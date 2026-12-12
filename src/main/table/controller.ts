@@ -178,12 +178,12 @@ export class TableController {
     }
     const info: TableInfo = { mode: 'player', role: client.welcome.role, playerId: deps.playerId, campaignName: client.welcome.campaignName };
     const stopState = client.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, client.chatFrom) }); });
-    const stopClose = client.onClose(() => {
+    const stopClose = client.onClose((message) => {
       // Fechamento pedido por `leave` já limpou a mesa; aqui só a queda.
       if (this.table?.mode !== 'player' || this.table.client !== client) return;
       this.table.unsubscribe();
       this.table = undefined;
-      deps.emit({ kind: 'closed', message: 'A conexão com o Host caiu' });
+      deps.emit({ kind: 'closed', message: message ?? 'A conexão com o Host caiu' });
     });
     this.table = { mode: 'player', info, client, unsubscribe: () => { stopState(); stopClose(); } };
     return { info, rev: client.rev, ...chatWindow(client.state, client.chatFrom) };

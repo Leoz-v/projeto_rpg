@@ -141,6 +141,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     const denied = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } });
     expect(denied.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
     expect(session.state.targets[ANA.playerId]).toBeUndefined();
+    const save: Intent = { kind: 'save.force', data: { source: { custom: { name: 'Teste', ability: 'dex', dc: 10, damage: [], onSuccess: 'none' } }, targetTokenIds: [guardId], visibility: 'public' } };
+    const beforeSave = session.state;
+    expect(session.handle(ANA.playerId, save).result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state).toEqual(beforeSave);
     const exploredBefore = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredBefore[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).toBe(0);
 

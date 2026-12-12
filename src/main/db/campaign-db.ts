@@ -156,7 +156,7 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN banked_inspiration_json TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE campaign ADD COLUMN item_definition_drafts_json TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE campaign ADD COLUMN published_item_definitions_json TEXT NOT NULL DEFAULT 'null';`,
-  // Identidades remotas ficam fora do estado da sessão (nota 0225).
+  // Identidades remotas ficam fora do estado da sessão (nota 0228).
   `CREATE TABLE player_identity_keys (player_id TEXT PRIMARY KEY, public_key TEXT NOT NULL) STRICT;`,
 ] as const;
 

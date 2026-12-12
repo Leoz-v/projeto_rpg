@@ -20,6 +20,7 @@ import { PROTOCOL_VERSION } from '../../shared/versions';
 import { AssetError, sniffImageMime, toChunks } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
+import { planStateTransfer, STATE_CLOSE } from './state-transfer';
 import { hostUploadBudget, hostUploadRate, PendingUploads, playerUploadRate, uploadChunkBytes, type UploadRate } from './upload-limits';
 
 /**
@@ -66,6 +67,8 @@ interface Peer {
 }
 
 const DEFAULT_MAX_PLAYERS = 8;
+// Limita a fila por jogador, incluindo a expansão Base64 de um estado máximo.
+const MAX_STATE_QUEUE_BYTES = 48 * 1024 * 1024;
 
 export class HostServer {
   private server: WebSocketServer | undefined;
@@ -160,7 +163,7 @@ export class HostServer {
   }
 
   private route(peer: Peer, message: ClientMessage): void {
-    // Antes do `HandshakeAccept`, só o `Handshake` conta; o resto é ignorado.
+    // Antes do `HandshakeAccept`, somente o handshake e a prova de identidade são processados.
     if (peer.playerId === undefined) {
       if (message.type === 'Handshake' && !peer.challenge) this.handshake(peer, message);
       else if (message.type === 'HandshakeProof' && peer.challenge) this.completeHandshake(peer, message);
@@ -361,15 +364,36 @@ export class HostServer {
     if (outcome.change) this.broadcast(outcome.change);
   }
 
+  private sendState(
+    peer: Peer,
+    message: Extract<OutgoingHostMessage, { type: 'StateSnapshot' | 'StatePatch' }>,
+  ): 'sent' | 'too_large' | 'closed' {
+    if (peer.socket.readyState !== WebSocket.OPEN) return 'closed';
+    const plan = planStateTransfer(message);
+    if (!plan) return 'too_large';
+    if (peer.socket.bufferedAmount + plan.wireBytes > MAX_STATE_QUEUE_BYTES) {
+      peer.socket.close(STATE_CLOSE.slow);
+      return 'closed';
+    }
+    // Estas partes são enfileiradas juntas e não intercalam outra revisão.
+    for (const frame of plan.frames) peer.socket.send(frame);
+    return 'sent';
+  }
+
   private snapshot(peer: Peer, playerId: string): void {
     const { session } = this.options;
-    this.send(peer, { type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(playerId) } });
+    if (peer.socket.readyState !== WebSocket.OPEN) return;
+    if (this.sendState(peer, { type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(playerId) } }) === 'too_large') {
+      peer.socket.close(STATE_CLOSE.tooLarge);
+    }
   }
 
   private broadcast(change: StateChange, except?: Peer): void {
     for (const peer of this.peers) {
-      if (peer === except || peer.playerId === undefined) continue;
-      this.send(peer, { type: 'StatePatch', payload: this.options.session.patchFor(change, peer.playerId) });
+      if (peer === except || peer.playerId === undefined || peer.socket.readyState !== WebSocket.OPEN) continue;
+      const result = this.sendState(peer, { type: 'StatePatch', payload: this.options.session.patchFor(change, peer.playerId) });
+      // Um patch pode conter substituições grandes mesmo se o estado final couber.
+      if (result === 'too_large') this.snapshot(peer, peer.playerId);
     }
     this.options.onChange?.(change);
   }

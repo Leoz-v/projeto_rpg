@@ -30,6 +30,7 @@ import { repeatSavesOnDamage } from './repeat-saves';
 import { afterDamageRiders, displacementSuppressed, suppressOnDamage } from './item-wonders';
 import { travelDeclared } from './travel';
 import { swims } from './hazards';
+import { requireCombatTargets } from './combat-targets';
 
 /** Rolagens da ficha, ataques, maestrias, salvaguardas forçadas e aplicação de dano (Fase 4). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -424,6 +425,7 @@ export function makeAttack(
   /** Ação de arma derivada exclusivamente pelo Host após validar o inventário do NPC. */
   npcWeapon?: { action: NpcWeaponAttack; disadvantages: string[]; costs: PatchOp[]; notes: string[] },
 ): PatchOp[] {
+  requireCombatTargets(ctx, playerId, role, [data.targetTokenId], data.attacker);
   if (resume) return rollAttack(ctx, playerId, role, data, cleaveOf, resume, spellOf, npcWeapon);
   const target = ctx.token(data.targetTokenId);
   const attacker = 'tokenId' in data.attacker ? ctx.current.tokens[data.attacker.tokenId] : characterTokenOn(ctx, data.attacker.characterId, target.mapId);
@@ -1002,6 +1004,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
  * sucesso e das defesas, vira uma proposta para o mestre.
  */
 export function forceSave(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'save.force'>): PatchOp[] {
+  const targets = requireCombatTargets(ctx, playerId, role, data.targetTokenIds, 'tokenId' in data.source ? data.source : undefined);
   let actorName: string;
   let onFail: { imposes: ImposedConditions[]; actor: Token } | undefined;
   /** Na falha, engole (Swallow; nota 0097). */
@@ -1016,7 +1019,7 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     if (action?.kind !== 'save') throw violation('Ação de salvaguarda não encontrada no bloco do monstro');
     actorName = token.name;
     if (action.swallow) {
-      checkSwallow(ctx, token, action.swallow, data.targetTokenIds.map((id) => ctx.token(id)));
+      checkSwallow(ctx, token, action.swallow, targets);
       swallowing = { swallow: action.swallow, actor: token };
     }
     useOps = spendMonsterUse(ctx, token, action.id);
@@ -1027,7 +1030,6 @@ export function forceSave(ctx: SessionContext, playerId: string, role: Role, dat
     const custom = data.source.custom;
     effect = { ...custom, conditions: custom.conditions ?? [] };
   }
-  const targets = data.targetTokenIds.map((id) => ctx.token(id));
   const against: RollAgainst | undefined = data.against ?? (effect.conditions[0] ? { condition: effect.conditions[0] } : undefined);
   const imposing = onFail;
   const engulfing = swallowing;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { NameSchema, Sha256Schema, UuidSchema } from './common';
-import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY } from './constants';
+import { ASSET_CHUNK_BYTES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, MAX_STATE_TRANSFER_BYTES, STATE_CHUNK_BYTES } from './constants';
 import { IntentSchema } from './intents';
 import { ChatEntrySchema, RoleSchema, SessionStateSchema } from './state';
 
@@ -98,6 +98,16 @@ export const StatePatchSchema = message(
     .strictObject({ rev: RevSchema, baseRev: RevSchema, ops: z.array(PatchOpSchema) })
     .refine((p) => p.rev === p.baseRev + 1, { message: 'rev deve ser baseRev + 1' }),
 );
+export const StateTransferChunkSchema = message(
+  'StateTransferChunk',
+  z.strictObject({
+    transferId: UuidSchema,
+    messageType: z.enum(['StateSnapshot', 'StatePatch']),
+    totalBytes: z.int().positive().max(MAX_STATE_TRANSFER_BYTES),
+    index: z.int().nonnegative().max(Math.ceil(MAX_STATE_TRANSFER_BYTES / STATE_CHUNK_BYTES) - 1),
+    data: z.base64().max(4 * Math.ceil(STATE_CHUNK_BYTES / 3)),
+  }),
+);
 export const AssetRequestSchema = message('AssetRequest', z.strictObject({ sha256: Sha256Schema }));
 export const AssetChunkSchema = reply(
   'AssetChunk',
@@ -157,6 +167,7 @@ export type HostMessage =
   | z.infer<typeof IntentResultSchema>
   | z.infer<typeof StateSnapshotSchema>
   | z.infer<typeof StatePatchSchema>
+  | z.infer<typeof StateTransferChunkSchema>
   | z.infer<typeof ChatHistorySchema>
   | z.infer<typeof AssetChunkSchema>
   | z.infer<typeof AssetUploadAckSchema>
@@ -170,6 +181,7 @@ export const HostMessageSchema: z.ZodType<HostMessage> = z.discriminatedUnion('t
   IntentResultSchema,
   StateSnapshotSchema,
   StatePatchSchema,
+  StateTransferChunkSchema,
   ChatHistorySchema,
   AssetChunkSchema,
   AssetUploadAckSchema,
