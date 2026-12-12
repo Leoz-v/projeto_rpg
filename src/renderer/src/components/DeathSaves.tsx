@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { ChatEntry, DeathSaves } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -118,7 +119,7 @@ export function DeathSaveBody({ entry, header }: { entry: Extract<ChatEntry, { k
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
         <span className="total">= {entry.total}</span>
-        <span className="tag">{OUTCOME_LABEL[entry.outcome]}</span>
+        <RollOutcome success={good}>{OUTCOME_LABEL[entry.outcome]}</RollOutcome>
       </p>
       <p>
         <DeathSavesTally state={entry.deathSaves} />

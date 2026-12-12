@@ -1,3 +1,4 @@
+import { ChatText } from './ChatText';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { affordableUseCharges } from './activity-resources';
 import type { InventoryLine } from 'rules-engine';
@@ -209,7 +210,7 @@ export function ItemUsedBody({ entry, header }: { entry: Extract<ChatEntry, { ki
       )}
       <details>
         <summary>Texto do item</summary>
-        <p className="monster-text">{entry.description}</p>
+        <ChatText text={entry.description} rules />
       </details>
     </li>
   );

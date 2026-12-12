@@ -61,8 +61,21 @@ test('sheet casting inherits map targets, supports upcasting and favorites, and 
 
   await page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Elara', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Elara', exact: true });
+  await sheet.locator('button[data-tab="features"]').click();
+  await sheet.getByRole('button', { name: /^Menu da característica:/ }).first().click();
+  await page.getByText('Exibir no chat', { exact: true }).click();
+  const rules = page.getByRole('region', { name: 'Chat e rolagens' }).locator('.shared-rule');
+  await expect(rules.first().locator('.rule-kind')).toHaveText('Característica');
+  await expect(rules.first().locator('.rules-text')).toBeVisible();
+
   await sheet.locator('button[data-tab="spellbook"]').click();
   const spellbook = sheet.locator('.tidy-tab[data-tab="spellbook"]');
+  await spellbook.getByRole('button', { name: 'Menu da magia: Fire Bolt', exact: true }).click();
+  await page.getByText('Exibir no chat', { exact: true }).click();
+  const shared = rules.nth(1);
+  await expect(shared.getByRole('heading', { name: 'Fire Bolt' })).toBeVisible();
+  await expect(shared.locator('.rule-value').first()).toHaveText('1d10');
+
   const bolt = spellbook.getByRole('button', { name: 'Opções de conjuração: Fire Bolt', exact: true });
   await bolt.click();
   const cast = page.getByRole('dialog', { name: 'Fire Bolt', exact: true });

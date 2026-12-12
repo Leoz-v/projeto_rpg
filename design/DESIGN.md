@@ -25,6 +25,9 @@ O jogador tem Fichas e Sessão no cabeçalho. O mestre dispõe de uma faixa late
 - Cabeçalho de 60 px. Durante o combate, a ordem dos turnos ocupa uma faixa de cerca de 70 px sob a cena. A conversa mantém a mesma altura. Ferramentas começam com 304 px e a conversa com 342 px, dentro dos limites da janela. O mapa ocupa o restante. Acima de 1200 px, arrastar os divisores ou usar as setas muda as larguras no perfil local. Clique duplo volta ao padrão. Até 1080 px, chat e painel se alternam.
 - A entrada mantém um rascunho por papel. A mesa mantém cada ferramenta montada ao alternar painéis. Antes de uma cena, o mestre pode abrir mapas ou convidar participantes. O jogador pode abrir fichas.
 - Na rolagem rápida, escolher quantidade, visibilidade e dado. A mensagem em edição permanece no campo. Fórmulas digitadas usam a visibilidade do próprio comando. O Host continua resolvendo cada intenção.
+- Em **Exibir no chat**, a característica ou magia aparece com título, origem ou dados de conjuração e descrição. Textos extensos permitem expandir e recolher. **Novas mensagens** volta ao fim do histórico sem interromper a leitura.
+- A barra da mensagem oferece negrito, itálico, código, citação e lista. Ctrl/Cmd+B e Ctrl/Cmd+I alternam a ênfase na seleção. Enter envia e Shift+Enter quebra a linha.
+- A coroa identifica o mestre. Cada jogador ganha iniciais e uma cor, repetida após oito jogadores. Um teste resolvido usa verde com marca de confirmação ou vermelho com cruz, além do resultado por escrito. Rolagens sem veredito preservam a indicação dos dados e do total.
 - Verificar o fluxo completo em 1600 × 900 e 1920 × 1080, e conferir 2560 × 1440. Testar também a janela compacta, nomes longos, listas vazias e controles pelo teclado.
 
 ## Aparência

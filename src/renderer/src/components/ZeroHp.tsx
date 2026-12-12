@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { ChatEntry, PendingZeroHp, Role, SessionState } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -69,7 +70,7 @@ export function ZeroHpBody({ entry, header }: { entry: Extract<ChatEntry, { kind
             </span>
           ))}
           <span className="total">= {entry.save.total}</span>
-          <span className="tag">{entry.save.success ? 'sucesso' : 'falhou'}</span>
+          <RollOutcome success={entry.save.success}>{entry.save.success ? 'sucesso' : 'falhou'}</RollOutcome>
         </p>
       )}
       {entry.notes.map((n, i) => (

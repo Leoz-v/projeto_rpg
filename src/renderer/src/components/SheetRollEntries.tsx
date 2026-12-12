@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { PendingSave, ChatEntry, Role, SessionState, SheetRollTarget } from '../../../shared/protocol';
 import { tokenConditions } from '../canvas/conditions';
@@ -246,7 +247,7 @@ export function AttackRollBody({ entry, header, pending, mastery }: { entry: Att
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
         <span className="total">= {entry.total}</span>
-        <span className={`tag ${entry.hit ? 'hit-tag' : 'miss-tag'}`}>{entry.critical ? 'acerto crítico' : entry.hit ? 'acertou' : 'errou'}</span>
+        <RollOutcome success={entry.hit}>{entry.critical ? 'acerto crítico' : entry.hit ? 'acertou' : 'errou'}</RollOutcome>
       </p>
       {(entry.advantage.length > 0 || entry.disadvantage.length > 0) && (
         <p className="hint">
@@ -547,7 +548,7 @@ export function SaveRollBody({
                     → {changed.total}
                   </span>
                 )}
-                <span className={`tag ${success ? 'hit-tag' : 'miss-tag'}`}>{success ? 'sucesso' : 'falha'}</span>
+                <RollOutcome success={success} />
                 {r.mode !== 'normal' && <span className="tag">{MODE_LABEL[r.mode]}</span>}
                 {r.damage && <span className="hint">{proposal ? proposal.amount : r.damage.total} de dano</span>}
               </p>

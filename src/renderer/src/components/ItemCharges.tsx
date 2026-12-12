@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useRef, useState } from 'react';
 import type { InventoryLine } from 'rules-engine';
 import type { ChatEntry, SessionCharacter } from '../../../shared/protocol';
@@ -156,7 +157,7 @@ export function ScrollCheckBody({ entry, header }: { entry: Extract<ChatEntry, {
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
         <span className="total">= {entry.total}</span>
-        <span className="tag">{entry.success ? 'sucesso' : 'falha: o pergaminho se perdeu'}</span>
+        <RollOutcome success={entry.success}>{entry.success ? 'sucesso' : 'falha: o pergaminho se perdeu'}</RollOutcome>
       </p>
       {[...entry.advantage.map((a) => `Vantagem: ${a}`), ...entry.disadvantage.map((d) => `Desvantagem: ${d}`), ...entry.notes].map((n, i) => (
         <p key={i} className="hint">

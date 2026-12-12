@@ -1,9 +1,11 @@
 import { Icon } from './Icon';
-import { type SyntheticEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
-import { sendIntent } from '../store/table';
-import { DiceTray } from './DiceTray';
-import { parseChatInput } from './chat-command';
+import { ChatAuthor, chatAuthors } from './ChatAuthor';
+import { ChatHistory } from './ChatHistory';
+import { ChatComposer } from './ChatComposer';
+import { ChatMessage } from './ChatText';
+import { RollOutcome } from './RollOutcome';
 import { type RollPart, rollParts } from './roll-parts';
 import { addToChatLog, type ChatLog, chatLogEntries, chatLogWithWindow, EMPTY_CHAT_LOG, firstChatIndex } from './chat-log';
 import { FeatureUsedBody, StrikeFeatureActions } from './FeatureUses';
@@ -36,8 +38,6 @@ import { MountBody } from './Mounts';
 import { TrinketRolledBody } from './Trinkets';
 
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
-
-const time = (at: number): string => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 function Die({ part }: { part: RollPart }) {
   const { sides, value, negative } = part;
@@ -76,13 +76,14 @@ interface EntryContext {
   /** Os personagens de quem olha com Empowered ou Seeking Spell (nota 0110). */
   casters: ReadonlyMap<string, AfterRollCaster>;
   recent: ReadonlySet<string>;
+  authors: ReturnType<typeof chatAuthors>;
   state: SessionState;
   viewer: ChatViewer;
   /** Ataques cuja maestria já foi usada (alguma entrada tem `masteryOf` apontando para eles). */
   masteryUsed: ReadonlySet<string>;
 }
 
-function Entry({ entry, author, context }: { entry: ChatEntry; author: string; context: EntryContext }) {
+function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) {
   const { proposals } = context.state;
   const react = (part: 'roll' | 'damage', targetTokenId?: string) => (
     <>
@@ -90,17 +91,13 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
       {part === 'roll' && <MonsterReactionActions entry={entry} state={context.state} viewer={context.viewer} monsters={context.monsters} {...(targetTokenId !== undefined ? { targetTokenId } : {})} />}
     </>
   );
-  const header = (
-    <header>
-      <strong>{author}</strong> <time>{time(entry.at)}</time>
-    </header>
-  );
+  const header = <ChatAuthor author={context.authors.get(entry.authorId)} at={entry.at} self={context.viewer.playerId === entry.authorId} />;
   switch (entry.kind) {
     case 'message':
       return (
         <li className="entry message">
           {header}
-          <p>{entry.text}</p>
+          <ChatMessage text={entry.text} />
         </li>
       );
     case 'roll':
@@ -358,7 +355,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
         <li className="entry condition-event">
           {header}
           <p>
-            {entry.name} {entry.used ? 'usa Resistência Lendária e passa em' : 'aceita a falha em'} {entry.label}
+            {entry.name} <RollOutcome success={entry.used}>{entry.used ? 'usa Resistência Lendária e passa em' : 'aceita a falha em'}</RollOutcome> {entry.label}
           </p>
         </li>
       );
@@ -368,7 +365,7 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
           {header}
           <p>
             {entry.name}: recarga de {entry.actionName}, 1d6 = {entry.roll} (precisa de {entry.min})
-            <span className="hint"> {entry.roll >= entry.min ? 'recuperada' : 'continua gasta'}</span>
+            {' '}<RollOutcome success={entry.roll >= entry.min}>{entry.roll >= entry.min ? 'recuperada' : 'continua gasta'}</RollOutcome>
           </p>
         </li>
       );
@@ -422,10 +419,8 @@ function Entry({ entry, author, context }: { entry: ChatEntry; author: string; c
 }
 
 export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; state: SessionState; chatFrom: number; viewer: ChatViewer }) {
-  const [input, setInput] = useState('');
+  const authors = useMemo(() => chatAuthors(state.players), [state.players]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const end = useRef<HTMLLIElement>(null);
   // Páginas antigas do chat carregadas sob demanda, por campanha; a janela vem do estado (nota 0047).
   const [saved, setSaved] = useState<{ campaignId: string; log: ChatLog }>({ campaignId: state.campaign.id, log: EMPTY_CHAT_LOG });
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -438,14 +433,11 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
   const monsters = useMonsterReactions(state, viewer);
   const casters = useAfterRollCasters(state, viewer);
   const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
-  const context: EntryContext = { state, viewer, masteryUsed, reactors, monsters, casters, recent };
-  const lastId = state.chat.at(-1)?.id;
-
-  useEffect(() => {
-    if (visible) end.current?.scrollIntoView({ block: 'end' });
-  }, [lastId, visible]);
+  const context: EntryContext = { authors, state, viewer, masteryUsed, reactors, monsters, casters, recent };
+  const lastId = entries.findLast((entry) => entry.kind !== 'hidden_roll' || !entry.silent)?.id;
 
   const loadOlder = async (): Promise<void> => {
+    setError(null);
     setLoadingOlder(true);
     const result = await window.vtt.chatHistory(first, MAX_CHAT_HISTORY);
     setLoadingOlder(false);
@@ -457,34 +449,13 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
     setSaved({ campaignId: state.campaign.id, log: addToChatLog(log, result.value.from, result.value.entries) });
   };
 
-  const submit = async (event?: SyntheticEvent, quickRoll?: string): Promise<void> => {
-    event?.preventDefault();
-    if (busy) return;
-    const command = parseChatInput(quickRoll ?? input);
-    if (!command.ok) {
-      setError(command.message);
-      return;
-    }
-    setBusy(true);
-    const refused = await sendIntent(command.intent);
-    setBusy(false);
-    setError(refused);
-    if (!refused && !quickRoll) setInput((draft) => draft === input ? '' : draft);
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      void submit();
-    }
-  };
-
   return (
     <section className="chat" aria-label="Chat e rolagens">
       <h2><Icon name="comments" /> Chat e rolagens</h2>
-      <ol className="log">
+      <ChatHistory visible={visible} lastId={lastId}>
         {first > 0 && (
           <li className="chat-older">
+            {error && <p className="error" role="alert">{error}</p>}
             <button type="button" className="link" disabled={loadingOlder} onClick={() => void loadOlder()}>
               {loadingOlder ? 'Carregando…' : 'Carregar mensagens anteriores'}
             </button>
@@ -499,7 +470,7 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
           </li>
         )}
         {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} author={state.players[entry.authorId]?.displayName ?? 'Desconhecido'} context={context} />
+          <Entry key={entry.id} entry={entry} context={context} />
         ))}
         {Object.values(state.pendingAttacks).map((p) => (
           <PendingAttackEntry key={p.id} pending={p} state={state} viewer={viewer} />
@@ -510,30 +481,8 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
         {Object.values(state.pendingZeroHp).map((p) => (
           <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />
         ))}
-        <li ref={end} aria-hidden />
-      </ol>
-      <DiceTray busy={busy} onRoll={(command) => void submit(undefined, command)} />
-      <form className="composer" onSubmit={(e) => void submit(e)}>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <textarea
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            setError(null);
-          }}
-          onKeyDown={onKeyDown}
-          placeholder="Mensagem ou /r 2d6+3"
-          rows={2}
-          aria-label="Mensagem"
-        />
-        <button type="submit" disabled={busy || !input.trim()} aria-label="Enviar" title="Enviar (Enter)">
-          <i aria-hidden className="fa-solid fa-paper-plane" />
-        </button>
-      </form>
+      </ChatHistory>
+      <ChatComposer />
     </section>
   );
 }
