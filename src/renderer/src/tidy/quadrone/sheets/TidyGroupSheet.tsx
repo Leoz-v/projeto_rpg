@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildGroupMemberContextMenu } from '../context-menu/builders';
 import { currentMenuRow, rowMenuKeyboard } from '../context-menu/secondary-row-menu';
 import type { TidyGroupMember, TidyGroupSheetData } from '../host-api';
@@ -322,11 +323,8 @@ function GroupMemberTables({ members, theme, isGm, onOpenMember, onRemoveMember,
                     aria-label={`Remover ${m.name} do grupo`} onClick={() => { if (window.confirm(`Remover ${m.name} do grupo?`)) onRemoveMember?.(m.id); }}>
                     <i className="fa-solid fa-trash fa-fw" aria-hidden="true" />
                   </button>,
-                  menu: () => <button type="button" className="button button-borderless button-icon-only" aria-haspopup="menu"
-                    aria-label={`Ações de ${m.name}`} title="Ações" onClick={e => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      invoke({ clientX: rect.left, clientY: rect.bottom, target:e.target, currentTarget:e.currentTarget, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
-                    }}><i className="fa-solid fa-ellipsis-vertical fa-fw" aria-hidden="true" /></button>,
+                  menu: () => <TidyMenuButton className="button button-borderless button-icon-only"
+                    aria-label={`Ações de ${m.name}`} title="Ações" onClick={invoke}><i className="fa-solid fa-ellipsis-vertical fa-fw" aria-hidden="true" /></TidyMenuButton>,
                 }} />
               </div>}
             </div>;

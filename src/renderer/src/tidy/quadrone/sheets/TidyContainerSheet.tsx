@@ -12,6 +12,7 @@ import { ContainerCapacityBar } from '../components/ContainerCapacityBar';
 import { capacityPresentation } from './container-capacity';
 import { type ProjetoRpgTidyApi, tidy5eProjetoRpgApi, useTidyExtensions } from '../ProjetoRpgTidyApi';
 import { TidyContextMenuProvider, useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildItemContextMenu } from '../context-menu/builders';
 import { createDropZoneHandlers, type TidyDragPayload } from '../features/drag-and-drop';
 import type { Currency, TidyContainerItem, TidyContainerSheetData } from '../host-api';
@@ -324,7 +325,7 @@ function ContainerSheetInstance({
                         onContextMenu={event=>{if (selectedTab==='contents' && menu.length) openMenu(event,menu,theme);}}
                         columns={columns} actionWidthRems={actionWidth}
                         cell={key=>nested && !validNested ? <span>—</span> : <NestedCapacityCell item={item} column={key}/>}
-                        actions={useContextMenu ? menu.length>0 && <button type="button" className="button button-borderless button-icon-only" aria-label={'Opções de '+item.name} onClick={event=>openMenu(event,menu,theme)}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></button> : <>
+                        actions={useContextMenu ? menu.length>0 && <TidyMenuButton className="button button-borderless button-icon-only" aria-label={'Opções de '+item.name} onClick={event=>openMenu(event,menu,theme)}><i className="fas fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton> : <>
                           {canOpen && <button type="button" className="button button-borderless button-icon-only" aria-label={'Abrir '+item.name} onClick={()=>openItem(item)}><i className="fas fa-circle-info" aria-hidden="true"/></button>}
                           {canRemove && <button type="button" className="button button-borderless button-icon-only" aria-label={'Remover '+item.name} onClick={()=>removeItem(item)}><i className="fas fa-trash" aria-hidden="true"/></button>}
                         </>}

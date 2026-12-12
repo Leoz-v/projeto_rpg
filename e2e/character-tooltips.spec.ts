@@ -3,11 +3,10 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import type { Intent } from '../src/shared/protocol';
-import { expect, freePort, hostCampaign, test } from './support/app';
+import { expect, freePort, hostCampaign, test, type Person } from './support/app';
 import { stateOf } from './support/map';
 
-test('the character tooltip fits its content on hover and focus, without putting descriptions in skill rows', async ({ open }) => {
-  const gm = await open('Mestre');
+async function openCharacterSheet(gm: Person) {
   const { page } = gm;
   await page.setViewportSize({ width: 1160, height: 780 });
   await hostCampaign(gm, 'Dicas da ficha', await freePort());
@@ -26,6 +25,60 @@ test('the character tooltip fits its content on hover and focus, without putting
   await page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Thorin', exact: true }).click();
 
   const sheet = page.getByRole('dialog', { name: 'Thorin', exact: true });
+  return { page, sheet };
+}
+
+test('skill action menus follow the button until clipped and toggle independently of right-click', async ({ open }) => {
+  const { page, sheet } = await openCharacterSheet(await open('Mestre'));
+  await sheet.getByRole('tab', { name: 'Perícias e Traços', exact: true }).click();
+  const panel = sheet.getByRole('tabpanel', { name: 'Perícias e Traços', exact: true });
+  const list = panel.locator('[data-tidy-sheet-part="skills-list"]');
+  await list.evaluate(node => Object.assign(node.style, { maxHeight: '120px', overflowY: 'auto' }));
+  const trigger = panel.getByRole('button', { name: 'Opções de Acrobacia', exact: true });
+  const menu = page.locator('.floating-context-menu[role="menu"]');
+  const expectAttached = async () => {
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu).toHaveCSS('opacity', '1');
+    await expect.poll(() => trigger.evaluate(button => {
+      const popup = document.getElementById(button.getAttribute('aria-controls') ?? '');
+      if (!popup) return Infinity;
+      const anchor = button.getBoundingClientRect();
+      const box = popup.getBoundingClientRect();
+      return Math.min(Math.abs(box.top - anchor.bottom - 8), Math.abs(anchor.top - box.bottom - 8));
+    })).toBeLessThan(1);
+  };
+
+  await trigger.click();
+  await expectAttached();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await trigger.click();
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  await expectAttached();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(menu).toHaveCount(0);
+
+  await trigger.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await list.evaluate(node => { node.scrollBy(0, 6); });
+  await expect(menu).toHaveCount(0);
+
+  await trigger.click();
+  await expectAttached();
+  const top = await trigger.evaluate(node => node.getBoundingClientRect().top);
+  await list.evaluate(node => { node.scrollBy(0, 6); });
+  await expect.poll(() => trigger.evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(top - 4);
+  await expectAttached();
+  await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the character tooltip fits its content on hover and focus, without putting descriptions in skill rows', async ({ open }) => {
+  const { page, sheet } = await openCharacterSheet(await open('Mestre'));
   const tip = page.locator('.tidy-tooltip[role="tooltip"]');
   const metrics = (element: Locator) => element.evaluate(node => {
     const rect = node.getBoundingClientRect();

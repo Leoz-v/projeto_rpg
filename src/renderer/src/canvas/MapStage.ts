@@ -23,6 +23,7 @@ import {
 import { stepTokenByCameraDirection } from '../canvas3d/render/tokenGeometry3d';
 import { canTraverseMap, mapMoveDirection, type TokenMoveMode, type TopDownMovementSurface } from './token-movement';
 import { snapWallPoint, type LightHudTarget, type WallSnapKind, type WallTool } from '../components/lighting-hud-helpers';
+import type { MapHudEvents } from './map-hud';
 import {
   clampFogCell,
   fogSignature,
@@ -131,14 +132,11 @@ export interface MapStageHandle {
   viewCenter(): Point;
 }
 
-export interface MapStageEvents {
+export interface MapStageEvents extends MapHudEvents {
   onMove: (tokenId: string, to: Point, mode: TokenMoveMode) => void;
   onSelect: (tokenIds: string[]) => void;
   onRotate: (tokenId: string, rotation: number) => void;
   onOpenSheet: (tokenId: string) => void;
-  onOpenHud: (tokenId: string, screenPos: Point) => void;
-  onCloseHud: () => void;
-  onOpenLightHud?: (target: LightHudTarget, screenPos: Point) => void;
   onToggleTarget: (tokenId: string) => void;
   onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
   onTargetTemplate?: (tokenIds: string[], shiftKey: boolean) => void;
@@ -1657,7 +1655,16 @@ export class MapStage {
       }
       if (action.light && this.scene.viewer.role === 'gm' && this.scene.map?.id === action.light.mapId) {
         this.lastRightClick = undefined;
-        this.events.onOpenLightHud?.(action.light, action.startScreen);
+        const light = action.light;
+        this.events.onOpenLightHud(light, () => {
+          if (this.destroyed || this.scene.map?.id !== light.mapId) return null;
+          // Scene updates rebuild badges, so resolve the current one by identity.
+          const badge = this.lightOverlayLayer.getChildByLabel(light.kind + ':' + light.id);
+          if (!badge) return null;
+          const center = worldToScreen(this.camera, badge.position);
+          const radius = 14 * this.camera.zoom;
+          return { x: center.x - radius, y: center.y, width: 2 * radius };
+        });
         return;
       }
       if (action.tokenId !== null) {
@@ -1671,10 +1678,13 @@ export class MapStage {
         this.lastRightClick = { time: now, tokenId: action.tokenId };
         const token = this.scene.tokens.find((t) => t.id === action.tokenId);
         if (token) {
-          const side = tokenSide(token.size);
-          const pos = this.visualPosition(token);
-          const screenPos = worldToScreen(this.camera, { x: pos.x + side, y: pos.y + side / 2 });
-          this.events.onOpenHud(token.id, screenPos);
+          this.events.onOpenHud(token.id, () => {
+            const view = this.views.get(token.id);
+            if (this.destroyed || !view || !view.container.visible) return null;
+            const pos = worldToScreen(this.camera, view.container.position);
+            const width = view.body.pivot.x * 2 * this.camera.zoom;
+            return { x: pos.x, y: pos.y + width / 2, width };
+          });
         }
       } else {
         this.events.onCloseHud();
@@ -2107,6 +2117,7 @@ export class MapStage {
     target: LightHudTarget,
   ): Container {
     const c = new Container();
+    c.label = target.kind + ':' + target.id;
     c.position.set(x, y);
     const bg = new Graphics()
       .circle(0, 0, 14)

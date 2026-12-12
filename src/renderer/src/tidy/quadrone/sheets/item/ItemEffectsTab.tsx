@@ -7,6 +7,7 @@ import { useTabPanelActive } from '../../components/TidyPersistentTab';
 import type { TidyItemEffect, TidyItemSheetData } from '../../host-api';
 import type { TidyTheme } from '../../types';
 import { useTidyContextMenu } from '../../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../../context-menu/TidyMenuButton';
 import { buildEffectContextMenu } from '../../context-menu/builders';
 import { useTidySettings } from '../../settings/store';
 import { ItemEffectEditor } from './ItemEffectEditor';
@@ -123,7 +124,7 @@ export function ItemEffectsTab(props: Props) {
               </div>)}
               {actionWidth > 0 && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>
                 {rowEditable && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Editar ' + entry.name} onClick={() => edit(entry)}><i className="fas fa-pen-to-square" /></button>}
-                {useContextMenu ? <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.name} aria-haspopup="menu" disabled={!actions.length} onClick={menu}><i className="fas fa-ellipsis-vertical" /></button> : rowEditable ? <>
+                {useContextMenu ? <TidyMenuButton className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.name} disabled={!actions.length} onClick={menu}><i className="fas fa-ellipsis-vertical" /></TidyMenuButton> : rowEditable ? <>
                   <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Duplicar ' + entry.name} onClick={() => mutate(entry, 'duplicate')}><i className="fas fa-copy" /></button>
                   {!linked && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={(entry.disabled ? 'Ativar ' : 'Desativar ') + entry.name} onClick={() => mutate(entry, 'toggle')}><i className={entry.disabled?'fas fa-check':'fas fa-times'} /></button>}
                   {!referenced && <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Remover ' + entry.name} onClick={() => mutate(entry, 'delete')}><i className="fas fa-trash" /></button>}

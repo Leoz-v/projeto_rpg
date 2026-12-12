@@ -76,15 +76,14 @@
 .combat-actions .advance svg { margin-left: 6px; }
 .battle-dock > .error { max-width: 26%; }
 #battle-options {
-  inset: auto var(--activity) 74px auto;
-  margin: 0 12px;
+  inset: auto;
+  margin: 0;
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--brass);
   border-radius: 14px;
   padding: 16px;
   width: min(340px, 94vw);
-  max-height: 70vh;
   overflow: auto;
   overflow-wrap: anywhere;
 }
@@ -105,5 +104,4 @@
 }
 @media (max-width: 1200px) {
   .battle-dock { gap: 4px; padding: 6px; }
-  #battle-options { inset-inline: 0; margin-inline: auto; }
 }

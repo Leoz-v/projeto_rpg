@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react';
-import { useTidyContextMenu, useTidySetting } from '../tidy';
+import { TidyMenuButton, useTidyContextMenu, useTidySetting } from '../tidy';
 import { buildActorEffectMenu, canRunEffectAction } from './actor-effect-menu';
 import { ActorEffectSummary } from './ActorEffectSummary';
 import { ActiveEffectIcon } from './active-effects-icons';
@@ -162,10 +162,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
               onAction: kind => { void trigger(row, kind); },
             });
             const theme = tableRef.current?.closest('.tidy5e-sheet')?.classList.contains('theme-light') ? 'theme-light' : 'theme-dark';
-            const rect = event.currentTarget.getBoundingClientRect();
-            openMenu(event.detail === 0 && event.clientX === 0 && event.clientY === 0
-              ? { clientX: rect.left, clientY: rect.bottom, preventDefault: () => { event.preventDefault(); }, stopPropagation: () => { event.stopPropagation(); } }
-              : event, items, theme);
+            openMenu(event, items, theme);
           };
           return <div key={row.id} className="tidy-table-row-container" data-effect-id={row.id} onContextMenu={showMenu}>
             <div className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '') + (row.category === 'inactive' ? ' inactive-effect-row' : '')} data-tidy-table-row="" data-tidy-sheet-part="effect-table-row">
@@ -189,7 +186,7 @@ export function ActorEffectsPanel({ groups, canEdit, favorites, toggleFavorite, 
                     <i className={row.category === 'inactive' ? 'fas fa-toggle-off' : 'fas fa-toggle-on'} aria-hidden="true" />
                   </button>}
                 {characterLayout && row.rulesReference && <i className="fas fa-lock tidy-effect-rule-lock" title="Regra da ficha (somente leitura)" aria-label="Regra da ficha (somente leitura)" role="img" />}
-                {menusEnabled && unique && <button type="button" className="button button-borderless button-icon-only" data-effect-menu-trigger="" aria-label={'Ações: ' + row.name} aria-haspopup="menu" onClick={showMenu}><i className="fas fa-ellipsis-v" aria-hidden="true" /></button>}
+                {menusEnabled && unique && <TidyMenuButton className="button button-borderless button-icon-only" data-effect-menu-trigger="" aria-label={'Ações: ' + row.name} onClick={showMenu}><i className="fas fa-ellipsis-v" aria-hidden="true" /></TidyMenuButton>}
               </div>}
             </div>
             {open && <ActorEffectSummary row={row}

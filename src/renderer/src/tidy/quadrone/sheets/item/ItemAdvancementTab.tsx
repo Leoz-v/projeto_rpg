@@ -11,6 +11,7 @@ import { visibleItemColumns, type ItemColumn } from '../../components/TidyItemTa
 import { GameIcon } from '../../components/GameIcon';
 import { calculateRowActionWidthRems } from '../../features/row-actions';
 import { useTidyContextMenu, type ContextMenuItem } from '../../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../../context-menu/TidyMenuButton';
 import { useTidySettings } from '../../settings/store';
 import { advancementTypeChoices, advancementTypeLabel } from './definition-editing';
 import type { TidyItemAdvancement, TidyItemSheetData, TidyItemSubtype } from '../../host-api';
@@ -143,7 +144,7 @@ export function ItemAdvancementTab(props: Props) {
             {editable && <div className="tidy-table-cell tidy-table-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidth)}>
               <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Editar ' + entry.title} onClick={() => edit(entry)}><i className="fas fa-pen-to-square" aria-hidden="true" /></button>
               <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Remover ' + entry.title} onClick={() => mutate(entry, 'delete')}><i className="fas fa-trash" aria-hidden="true" /></button>
-              {useContextMenu ? <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.title} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></button> :
+              {useContextMenu ? <TidyMenuButton className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.title} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TidyMenuButton> :
                 <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Duplicar ' + entry.title} onClick={() => mutate(entry, 'duplicate')}><i className="fas fa-copy" aria-hidden="true" /></button>}
             </div>}
           </div>

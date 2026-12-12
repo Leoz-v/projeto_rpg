@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import type { HudAnchor } from '../canvas/map-hud';
+import { MapHudDialog } from './MapHudDialog';
+import { useState } from 'react';
 import {
   VISION_MODES,
   type SelectableVisionModeId,
@@ -6,7 +8,7 @@ import {
   type VisionProfile,
 } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
-import type { CreatureTarget, IntentData, Point, Token } from '../../../shared/protocol';
+import type { CreatureTarget, IntentData, Token } from '../../../shared/protocol';
 import { combatantOptions, tokenConditions } from '../canvas/conditions';
 import { normalizeRotation } from '../canvas/geometry';
 import { isTokenDead, tokenHealth } from '../canvas/health';
@@ -28,15 +30,12 @@ interface Props {
   token: Token;
   visionProfile?: VisionProfile | undefined;
   maxima: Record<string, number>;
-  position: Point;
+  anchor: HudAnchor;
   isTargeted: boolean;
   onToggleTarget: (tokenId: string) => void;
   onOpenSheet: (tokenId: string) => void;
   onClose: () => void;
 }
-
-const HUD_WIDTH = 280;
-const HUD_MARGIN = 12;
 
 const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus; readonly label: string }[] = [
   { status: 'inaudible', label: 'Inaudível' },
@@ -45,7 +44,7 @@ const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus;
   { status: 'burning', label: 'Em chamas' },
 ];
 
-export function TokenHud({ view, token, visionProfile, maxima, position, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
+export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
   const { state, info } = view;
   const isGm = info.role === 'gm';
   const canControl = isGm || token.ownerIds.includes(info.playerId);
@@ -55,16 +54,6 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [elevationMode, setElevationMode] = useState<'fly' | 'climb'>('fly');
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.code === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onClose]);
 
   const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
   const health = tokenHealth(token, state.characters, maxima);
@@ -118,34 +107,8 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
     });
   };
 
-  // Mantém a HUD próxima ao token sem sair pela esquerda ou topo do mapa.
-  const left = Math.max(HUD_MARGIN, position.x + 12);
-  const top = Math.max(HUD_MARGIN, position.y - 24);
-
   return (
-    <div
-      className="token-hud"
-      role="dialog"
-      aria-label={`Controles rápidos de ${token.name}`}
-      style={{ left: `min(${Math.round(left)}px, calc(100% - ${HUD_WIDTH + HUD_MARGIN}px))`, top: `min(${Math.round(top)}px, calc(100% - 260px))` }}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-      }}
-      onWheel={(e) => {
-        e.stopPropagation();
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-    >
-      <header className="token-hud-header">
-        <strong>{token.name}</strong>
-        <button type="button" className="link" aria-label="Fechar HUD" onClick={onClose}>
-          ×
-        </button>
-      </header>
-
+    <MapHudDialog label={`Controles rápidos de ${token.name}`} name={token.name} anchor={anchor} onClose={onClose}>
       <div className="token-hud-actions">
         <button
           type="button"
@@ -321,6 +284,6 @@ export function TokenHud({ view, token, visionProfile, maxima, position, isTarge
           {error}
         </p>
       )}
-    </div>
+    </MapHudDialog>
   );
 }

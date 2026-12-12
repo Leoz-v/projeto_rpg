@@ -1,5 +1,19 @@
+import type { Locator } from '@playwright/test';
 import { chat, expect, lobbyForm, openTool, test } from './support/app';
 import { canvas, createMap, openHud, placeMonster, tokenOf } from './support/map';
+
+async function expectAnchored(trigger: Locator, side: 'above' | 'below') {
+  await expect.poll(() => trigger.evaluate((button, placement) => {
+    const panel = (button as HTMLButtonElement).popoverTargetElement;
+    if (!panel?.matches(':popover-open') || getComputedStyle(panel).opacity !== '1') return false;
+    const anchor = button.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    const gap = placement === 'above' ? anchor.top - box.bottom : box.top - anchor.bottom;
+    const left = Math.max(8, Math.min(anchor.right - box.width, innerWidth - box.width - 8));
+    return Math.abs(gap - 8) < 1 && Math.abs(box.left - left) < 1 &&
+      box.top >= 7 && box.left >= 7 && box.bottom <= innerHeight - 7 && box.right <= innerWidth - 7;
+  }, side)).toBe(true);
+}
 
 test('changing lobby role keeps both drafts and exposes only the active form', async ({ open }) => {
   const person = await open('Lia');
@@ -72,8 +86,22 @@ test('desktop directory places a linked token and restores a minimized character
   await directory.getByLabel('Jogador').selectOption({ label: player.name });
   await directory.getByRole('button', { name: 'Criar personagem' }).click();
   await page.getByRole('button', { name: 'Minimizar janela' }).click();
-  await page.getByRole('button', { name: 'Janelas abertas' }).click();
+  const windows = page.getByRole('button', { name: 'Janelas abertas' });
+  await windows.click();
+  await expectAnchored(windows, 'below');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expectAnchored(windows, 'below');
+  // Relocate the trigger without a resize to exercise layout tracking and both edges.
+  const corner = await page.addStyleTag({
+    content: 'button[popovertarget="open-windows"] { position: fixed; left: 0; bottom: 0; }',
+  });
+  await expectAnchored(windows, 'above');
+  await corner.evaluate(node => { if (node instanceof HTMLStyleElement) node.remove(); });
+  await expectAnchored(windows, 'below');
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expectAnchored(windows, 'below');
   await page.locator('#open-windows').getByRole('button', { name: /Miranda/ }).click();
+  await expect(page.locator('#open-windows')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Minimizar janela' })).toBeVisible();
   await page.getByRole('button', { name: 'Fechar janela' }).click();
   const search = directory.getByLabel('Buscar por personagem ou jogador');
@@ -113,6 +141,9 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await expect(gm.page.getByText('rodada 2', { exact: true })).toBeVisible();
   const options = gm.page.getByRole('button', { name: 'Gerenciar combate' });
   await options.press('Enter');
+  await expectAnchored(options, 'above');
+  await gm.page.setViewportSize({ width: 1100, height: 700 });
+  await expectAnchored(options, 'above');
   const initiative = gm.page.getByLabel('Iniciativa de Companheiro');
   await initiative.fill('24');
   await initiative.press('Enter');
@@ -121,6 +152,7 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await expect(initiative).toBeHidden();
   await expect(options).toBeFocused();
   await options.click();
+  await expectAnchored(options, 'above');
   await gm.page.getByRole('button', { name: 'Encerrar combate' }).click();
   await expect(player.page.getByRole('region', { name: 'Combate', exact: true })).toHaveCount(0);
 });

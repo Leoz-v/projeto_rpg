@@ -551,10 +551,8 @@ button.link.danger:focus-visible {
 }
 
 .ruler-popover {
-  position: absolute;
-  top: 3.45rem;
-  right: 0.75rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   padding: 0.28rem 0.45rem;
@@ -562,7 +560,6 @@ button.link.danger:focus-visible {
   background: rgba(15, 19, 26, 0.86);
   border: 1px solid var(--border);
   backdrop-filter: blur(6px);
-  z-index: 5;
 }
 
 .ruler-popover button {
@@ -590,9 +587,6 @@ button.link.danger:focus-visible {
 }
 
 .fog-popover {
-  position: absolute;
-  top: 3.45rem;
-  right: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -601,8 +595,6 @@ button.link.danger:focus-visible {
   border: 1px solid var(--border);
   border-radius: 8px;
   backdrop-filter: blur(6px);
-  z-index: 10;
-  max-width: calc(100% - 1.5rem);
 }
 
 .fog-popover-row {
@@ -655,12 +647,6 @@ button.link.danger:focus-visible {
   padding: 0.12rem 0.3rem;
   font-size: 0.76rem;
   text-align: right;
-}
-
-.lighting-popover {
-  min-width: 22rem;
-  max-height: 70vh;
-  overflow-y: auto;
 }
 
 .lighting-section {
@@ -2483,6 +2469,9 @@ button.fog-tool.active {
 
 .token-hud {
   position: absolute;
+  visibility: hidden;
+  max-width: calc(100% - 24px);
+  overflow-wrap: anywhere;
   z-index: 25;
   width: 280px;
   max-height: calc(100% - 24px);
@@ -2786,7 +2775,7 @@ button.map-card-preview:hover .map-card-image {
   border-color: #40916c;
 }
 
-.light-hud { width: 320px; max-width: calc(100% - 12px); }
+.light-hud { width: 320px; }
 .light-hud .token-hud-actions { align-items: center; }
 .light-hud-settings { gap: 0.65rem; }
 .light-hud-effect { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.25rem 0.5rem; }

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import type { ExtractedPropLight, GameMap, Point, PropLightSettings } from '../../../shared/protocol';
+import type { HudAnchor } from '../canvas/map-hud';
+import { MapHudDialog } from './MapHudDialog';
+import { useState } from 'react';
+import type { ExtractedPropLight, GameMap, PropLightSettings } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { LightColorSwatches } from './LightColorSwatches';
 import { adjustLightRadii, createLatestSaveQueue, type LightRadii, type LightRadiusField } from './light-radius';
@@ -9,11 +11,11 @@ interface Props {
   map: GameMap;
   target: LightHudTarget;
   bakedPropLights: readonly ExtractedPropLight[];
-  position: Point;
+  anchor: HudAnchor;
   onClose: () => void;
 }
 
-export function LightHud({ map, target, bakedPropLights, position, onClose }: Props) {
+export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(true);
@@ -23,11 +25,6 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
   const [radiusQueue] = useState(() => createLatestSaveQueue<LightRadii>());
   const light = target.kind === 'runtime' ? map.lights.find((l) => l.id === target.id) : undefined;
   const prop = target.kind === 'prop' ? bakedPropLights.find((p) => p.id === target.id) : undefined;
-  useEffect(() => {
-    const close = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', close);
-    return () => { window.removeEventListener('keydown', close); };
-  }, [onClose]);
   if (target.mapId !== map.id || (!light && !prop)) return null;
 
   const name = light?.name ?? prop?.name ?? 'Luz';
@@ -107,15 +104,7 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
   };
 
   return (
-    <div className="token-hud light-hud" role="dialog" aria-label={`Controles de luz: ${name}`}
-      style={{ left: `max(0px, min(${Math.round(position.x + 12)}px, calc(100% - 344px)))`, top: `max(0px, min(${Math.round(position.y - 24)}px, calc(100% - 490px)))` }}
-      onPointerDown={(e) => { e.stopPropagation(); }}
-      onWheel={(e) => { e.stopPropagation(); }}
-      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-      <header className="token-hud-header">
-        <strong>{name}</strong>
-        <button type="button" className="link" aria-label="Fechar HUD" onClick={onClose}>×</button>
-      </header>
+    <MapHudDialog className="light-hud" label={`Controles de luz: ${name}`} name={name} anchor={anchor} onClose={onClose}>
       <div className="token-hud-actions">
         <button type="button" className="secondary small" disabled={busy} onClick={toggle}>
           {enabled ? 'Apagar' : propState === 'removed' && prop ? 'Restaurar e acender' : 'Acender'}
@@ -194,6 +183,6 @@ export function LightHud({ map, target, bakedPropLights, position, onClose }: Pr
           <button type="button" className="link danger" disabled={busy} onClick={remove}>Remover fonte de luz</button>
         </div>
       )}
-    </div>
+    </MapHudDialog>
   );
 }

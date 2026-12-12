@@ -102,10 +102,10 @@
 /* Flyout tooltip card opening to the left of the icon column */
 .vae-tooltip {
   position: absolute;
-  top: 0;
-  right: calc(100% + 10px);
-  width: var(--vae-max-width);
+  visibility: hidden;
+  width: min(var(--vae-max-width), calc(100cqw - 24px));
   max-height: 320px;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   background: var(--vae-backdrop-color);
   color: #e6eaf2;

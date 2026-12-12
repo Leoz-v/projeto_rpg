@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { TidyTheme } from '../types';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildDescriptionContextMenu } from '../context-menu/builders';
 import { useTidySetting } from '../settings/store';
 
@@ -37,11 +38,11 @@ export function DescriptionControls(props: DescriptionControlsProps) {
   const edit = () => { current()?.onEdit?.(); };
   const buttonClass = 'button button-borderless button-icon-only flexshrink';
   return <>
-    {menusEnabled && <button type="button" className={buttonClass + ' menu'} aria-label={'Opções: ' + label} aria-haspopup="menu" disabled={!active || (!value && !onEdit)}
+    {menusEnabled && <TidyMenuButton className={buttonClass + ' menu'} aria-label={'Opções: ' + label} disabled={!active || (!value && !onEdit)}
       onClick={event => { if (current()) openMenu(event, buildDescriptionContextMenu({
         onEdit: onEdit ? edit : undefined, onCopy: value ? () => copy() : undefined,
         onCopyPlain: value ? () => copy(true) : undefined,
-      }), theme); }}><i className="fa-solid fa-ellipsis-vertical fa-fw" aria-hidden="true" /></button>}
+      }), theme); }}><i className="fa-solid fa-ellipsis-vertical fa-fw" aria-hidden="true" /></TidyMenuButton>}
     <button type="button" className={buttonClass + ' copy'} aria-label={'Copiar: ' + label} disabled={!active || !value} onClick={()=>copy()}><i className="fa-solid fa-copy fa-fw" aria-hidden="true" /></button>
     {onEdit && <button type="button" className={buttonClass + ' edit'} aria-label={'Editar: ' + label} disabled={!active} onClick={edit}><i className="fa-solid fa-feather fa-fw" aria-hidden="true" /></button>}
   </>;

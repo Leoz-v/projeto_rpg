@@ -17,7 +17,8 @@ export function TooltipButton({
   const reference = referenceText?.trim();
   const description = [title && props['aria-label'] && title !== props['aria-label'] ? title : undefined, reference].filter(Boolean).join('\n');
   const content = reference ? <section><h3>{referenceName ?? label}</h3><p style={{ whiteSpace: 'pre-line' }}>{reference}</p>{title && <p>{title}</p>}</section> : label;
-  return <TidyTooltip content={content} disabled={(!label && !reference) || props.disabled} onAnchorChange={onAnchorChange}
+  const menuOpen = props['aria-haspopup'] === 'menu' && props['aria-expanded'] === true;
+  return <TidyTooltip content={content} disabled={menuOpen || (!label && !reference) || props.disabled} onAnchorChange={onAnchorChange}
     accessibleDescription={description || undefined}
     renderTrigger={trigger => <button {...props} {...trigger}
       title={props.disabled ? [label, reference].filter(Boolean).join('\n') || undefined : undefined}
