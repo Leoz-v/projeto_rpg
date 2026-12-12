@@ -5,7 +5,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
 import { placeArea } from 'rules-engine/areas';
 import type { VisionProfile } from 'rules-engine/vision';
 import type { TableView } from '../../../shared/ipc';
-import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, type Point, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
+import { extractPropLightsFrom3dMapDocument, type ExtractedPropLight, type GameMap, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { conditionLabels, spellEffectLabels, timedEffectLabels, tokenConditions } from '../canvas/conditions';
 import type { FogTool } from '../canvas/fog-render';
 import { isTokenDead, tokenHealth } from '../canvas/health';
@@ -20,14 +20,12 @@ import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import { useLightPlacement } from './use-light-placement';
-import { LightHud } from './LightHud';
-import type { LightHudTarget } from './lighting-hud-helpers';
+import { MapHud, useMapHud } from './MapHud';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
-import { TokenHud } from './TokenHud';
 import { WallHudControls } from './WallHudControls';
 
 /**
@@ -155,8 +153,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const [wallTool, setWallTool] = useState<WallTool>('none');
   const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
-  const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
-  const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
+  const { hud, hudEvents } = useMapHud();
+  useEffect(() => hudEvents.onCloseHud, [view.state.activeMapId, hudEvents]);
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [renderResult, setRenderResult] = useState<
     { key: string; bg: RenderedMapBackground } | { key: string; error: string } | null
@@ -195,18 +193,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       onOpenSheet: (tokenId) => {
         latest.current.onOpenSheet(tokenId);
       },
-      onOpenHud: (tokenId, screenPos) => {
-        setLightHud(null);
-        setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
-      },
-      onOpenLightHud: (target, screenPos) => {
-        setHudState(null);
-        setLightHud((prev) => prev?.target.mapId === target.mapId && prev.target.kind === target.kind && prev.target.id === target.id ? null : { target, pos: screenPos });
-      },
-      onCloseHud: () => {
-        setHudState(null);
-        setLightHud(null);
-      },
+      ...hudEvents,
       onToggleTarget: (tokenId) => {
         latest.current.onToggleTarget(tokenId);
       },
@@ -262,7 +249,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       created?.destroy();
       latest.current.onStage(null);
     };
-  }, []);
+  }, [hudEvents]);
 
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const placing = useAreaPlacement();
@@ -281,7 +268,6 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
   const bakedPropLights = useBaked3dPropLights(scene3dHash);
@@ -638,25 +624,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
               )}
             </div>
           )}
-          {isGm && lightHud !== null && lightHud.target.mapId === map.id && (
-            <LightHud key={lightHud.target.kind + lightHud.target.id} map={map} target={lightHud.target}
-              bakedPropLights={bakedPropLights} position={lightHud.pos} onClose={() => { setLightHud(null); }} />
-          )}
-          {hudState !== null && hudToken !== null && (
-            <TokenHud
-              view={view}
-              token={hudToken}
-              visionProfile={visionProfiles[hudToken.id]}
-              maxima={maxima}
-              position={hudState.pos}
-              isTargeted={targetedIds.includes(hudToken.id)}
-              onToggleTarget={onToggleTarget}
-              onOpenSheet={onOpenSheet}
-              onClose={() => {
-                setHudState(null);
-              }}
-            />
-          )}
+          {hud && <MapHud hud={hud} map={map} view={view} maxima={maxima} visionProfiles={visionProfiles}
+            bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
+            onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}
           <ActiveEffectsHud view={view} selectedIds={selectedIds} />
         </>
       )}

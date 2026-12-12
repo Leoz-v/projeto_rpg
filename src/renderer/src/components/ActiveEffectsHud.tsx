@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
+import { attachEffectCard } from './MapHudDialog';
 import { sendIntent } from '../store/table';
 import { ActiveEffectIcon } from './active-effects-icons';
 import { buildActiveEffects, resolveActiveEffectsToken, type VisualEffectEntry } from './active-effects-model';
@@ -70,7 +71,7 @@ function EffectTile({
       </button>
 
       {isOpen && (
-        <div className={`vae-tooltip ${entry.category}`} role={isPinned ? 'dialog' : 'tooltip'} aria-label={entry.name}>
+        <div ref={attachEffectCard} className={`vae-tooltip ${entry.category}`} role={isPinned ? 'dialog' : 'tooltip'} aria-label={entry.name}>
           <div className="vae-tooltip-header">
             <h3 className="vae-tooltip-name">{entry.name}</h3>
             <div className="vae-tags">

@@ -2469,6 +2469,9 @@ button.fog-tool.active {
 
 .token-hud {
   position: absolute;
+  visibility: hidden;
+  max-width: calc(100% - 24px);
+  overflow-wrap: anywhere;
   z-index: 25;
   width: 280px;
   max-height: calc(100% - 24px);
@@ -2772,7 +2775,7 @@ button.map-card-preview:hover .map-card-image {
   border-color: #40916c;
 }
 
-.light-hud { width: 320px; max-width: calc(100% - 12px); }
+.light-hud { width: 320px; }
 .light-hud .token-hud-actions { align-items: center; }
 .light-hud-settings { gap: 0.65rem; }
 .light-hud-effect { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.25rem 0.5rem; }

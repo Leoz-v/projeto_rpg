@@ -10,7 +10,6 @@ import {
   extractPropLightsFrom3dMapDocument,
   type ExtractedPropLight,
   type GameMap,
-  type Point,
   resolveActiveLightSources,
   type SessionCharacter,
   type Token,
@@ -49,13 +48,11 @@ import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import { useLightPlacement } from './use-light-placement';
-import { LightHud } from './LightHud';
-import type { LightHudTarget } from './lighting-hud-helpers';
+import { MapHud, useMapHud } from './MapHud';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import type { MapViewerMode } from './MapView';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
-import { TokenHud } from './TokenHud';
 
 /**
  * Visualização 3D da mesa (somente leitura do terreno): usada por jogadores e
@@ -153,8 +150,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [gridVisible, setGridVisible] = useState(true);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
-  const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
-  const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
+  const { hud, hudEvents } = useMapHud();
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
 
   const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken });
@@ -302,18 +298,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         onOpenSheet: (tokenId) => {
           latest.current.onOpenSheet(tokenId);
         },
-        onOpenHud: (tokenId, screenPos) => {
-          setLightHud(null);
-          setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
-        },
-        onOpenLightHud: (target, screenPos) => {
-          setHudState(null);
-          setLightHud((prev) => prev?.target.mapId === target.mapId && prev.target.kind === target.kind && prev.target.id === target.id ? null : { target, pos: screenPos });
-        },
-        onCloseHud: () => {
-          setHudState(null);
-          setLightHud(null);
-        },
+        ...hudEvents,
         onToggleTarget: (tokenId) => {
           latest.current.onToggleTarget(tokenId);
         },
@@ -505,18 +490,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           onOpenSheet: (tokenId) => {
             latest.current.onOpenSheet(tokenId);
           },
-          onOpenHud: (tokenId, screenPos) => {
-            setLightHud(null);
-            setHudState((prev) => (prev?.tokenId === tokenId ? null : { tokenId, pos: screenPos }));
-          },
-          onOpenLightHud: (target, screenPos) => {
-            setHudState(null);
-            setLightHud((prev) => prev?.target.mapId === target.mapId && prev.target.kind === target.kind && prev.target.id === target.id ? null : { target, pos: screenPos });
-          },
-          onCloseHud: () => {
-            setHudState(null);
-            setLightHud(null);
-          },
+          ...hudEvents,
           onToggleTarget: (tokenId) => {
             latest.current.onToggleTarget(tokenId);
           },
@@ -667,11 +641,12 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     return () => {
       cancelled = true;
       viewerRef.current = null;
+      hudEvents.onCloseHud();
       setViewer(null);
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName]);
+  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents]);
 
   const { state, info } = view;
   const { active, button, toggle, setPanel, id, style } = useMapToolPanel(fogTool, onFogTool);
@@ -679,7 +654,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const hudToken = hudState !== null ? (state.tokens[hudState.tokenId] ?? null) : null;
   const lightPlacement = useLightPlacement(
     hostRef, map, isGm && lightingHudOpen,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
@@ -955,24 +929,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           )}
         </div>
       )}
-      {isGm && lightHud !== null && lightHud.target.mapId === map.id && (
-        <LightHud key={lightHud.target.kind + lightHud.target.id} map={map} target={lightHud.target}
-          bakedPropLights={bakedPropLights} position={lightHud.pos} onClose={() => { setLightHud(null); }} />
-      )}
-      {hudState !== null && hudToken !== null && (
-        <TokenHud
-          view={view}
-          token={hudToken}
-          maxima={maxima}
-          position={hudState.pos}
-          isTargeted={targetedIds.includes(hudToken.id)}
-          onToggleTarget={onToggleTarget}
-          onOpenSheet={onOpenSheet}
-          onClose={() => {
-            setHudState(null);
-          }}
-        />
-      )}
+      {hud && <MapHud hud={hud} map={map} view={view} maxima={maxima} visionProfiles={visionProfiles}
+        bakedPropLights={bakedPropLights} targetedIds={targetedIds} onToggleTarget={onToggleTarget}
+        onOpenSheet={onOpenSheet} onClose={hudEvents.onCloseHud} />}
       <ActiveEffectsHud view={view} selectedIds={selectedIds} />
       {loading && <p className="map-empty hint">Carregando mapa 3D…</p>}
       {error && (

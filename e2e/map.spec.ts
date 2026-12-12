@@ -1,6 +1,68 @@
+import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
 import { chat, expect, openTool, test } from './support/app';
 import { canvas, createMap, dragFromCenter, openHud, placeMonster, stateOf, tokenOf } from './support/map';
+
+async function expectInsideMap(card: Locator) {
+  await expect(card).toBeVisible();
+  await expect.poll(() => card.evaluate(node => {
+    const map = node.closest('.map')?.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    if (!map) return -1;
+    return Math.min(box.left - map.left, map.right - box.right, box.top - map.top, map.bottom - box.bottom);
+  })).toBeGreaterThanOrEqual(11);
+}
+
+test('token HUD follows its target, flips at the edge and keeps effect cards on the map', async ({ table: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Auras');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  const token = await tokenOf(gm, 'Lobo');
+  if (!token) throw new Error('Missing HUD target');
+  const move = async (x: number) => {
+    const result = await page.evaluate(({ tokenId, x }) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+      kind: 'token.move', data: { tokenId, to: { x, y: 300 }, mode: 'drag' },
+    }), { tokenId: token.id, x });
+    expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+  };
+  const hud = await openHud(gm, 'Lobo');
+  await expectInsideMap(hud);
+  const center = await canvas(gm).evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  });
+  const start = await hud.evaluate(node => node.getBoundingClientRect().left);
+  expect(start).toBeGreaterThan(center + 12);
+  const cell = (start - center - 12) * 2;
+  await move(1000);
+  // Five cells right of center, the panel must flip to the token's left.
+  await expect.poll(() => hud.evaluate(node => node.getBoundingClientRect().right)).toBeCloseTo(center + 4.5 * cell - 12, 0);
+  await expectInsideMap(hud);
+  await page.setViewportSize({ width: 1050, height: 560 });
+  await expectInsideMap(hud);
+  await page.keyboard.press('Escape');
+  await expect(hud).toHaveCount(0);
+  await move(500);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const added = await page.evaluate(tokenId => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'condition.add', data: { target: { tokenId }, condition: 'poisoned' },
+  }), token.id);
+  expect(added).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await canvas(gm).click();
+  const icon = page.locator('.vae-panel').getByRole('button', { name: 'Envenenado' });
+  await icon.hover();
+  await expectInsideMap(page.getByRole('tooltip', { name: 'Envenenado' }));
+  await icon.click();
+  await page.mouse.move(1, 1);
+  await expectInsideMap(page.getByRole('dialog', { name: 'Envenenado' }));
+  await page.keyboard.press('Escape');
+  await expect(icon).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+  await expect(page.getByText('Carregando mapa 3D…')).toBeHidden();
+  await page.getByRole('button', { name: 'Topo', exact: true }).click();
+  await expectInsideMap(await openHud(gm, 'Lobo'));
+});
 
 test('the map and the token reach the player, without the monster HP', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
@@ -323,7 +385,7 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await lighting.click();
   await gm.page.mouse.click(x, y, { button: 'right' });
   const hud = gm.page.getByRole('dialog', { name: 'Controles de luz: Luz de teste' });
-  await expect(hud).toBeVisible();
+  await expectInsideMap(hud);
   await hud.getByRole('button', { name: 'Apagar', exact: true }).click();
   await expect.poll(async () => (await currentLight())?.enabled).toBe(false);
   await hud.getByRole('button', { name: 'Acender', exact: true }).click();
@@ -361,6 +423,7 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await color.fill('#123456');
   await expect.poll(async () => (await currentLight())?.color).toBe('#123456');
   await expect(hud.getByRole('button', { name: 'Arcana', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expectInsideMap(hud);
   await hud.getByRole('button', { name: 'Fechar HUD' }).click();
   await lighting.click();
   await expect(panel.getByLabel('Cor de Luz de teste')).toHaveValue('#123456');
@@ -371,6 +434,13 @@ test('the GM controls a map light from its right-click HUD', async ({ table: { g
   await expect(dim).toHaveValue('45');
   await expect(link).toHaveAttribute('aria-pressed', 'true');
   await expect(player.page.getByRole('dialog', { name: 'Controles de luz: Luz de teste' })).toHaveCount(0);
+  await gm.page.keyboard.press('Escape');
+  await expect(hud).toHaveCount(0);
+  await gm.page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+  await expect(gm.page.getByText('Carregando mapa 3D…')).toBeHidden();
+  await gm.page.getByRole('button', { name: 'Topo', exact: true }).click();
+  await canvas(gm).click({ button: 'right' });
+  await expectInsideMap(hud);
   await hud.getByRole('button', { name: 'Remover fonte de luz' }).click();
   await expect.poll(currentLight).toBeUndefined();
   await expect(hud).toHaveCount(0);

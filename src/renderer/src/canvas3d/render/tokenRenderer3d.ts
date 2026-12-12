@@ -2,6 +2,7 @@ import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
+import type { MapHudEvents } from '../../canvas/map-hud';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
@@ -49,14 +50,11 @@ const TEX_SIZE = 256;
 const DRAG_THRESHOLD_PX = 5;
 const DOUBLE_CLICK_MS = 350;
 
-export interface TokenRenderer3dEvents {
+export interface TokenRenderer3dEvents extends MapHudEvents {
   onSelect: (tokenIds: string[]) => void;
   onMove: (tokenId: string, to: Point, mode: 'drag' | 'walk') => void;
   onRotate: (tokenId: string, rotation: number) => void;
   onOpenSheet: (tokenId: string) => void;
-  onOpenHud: (tokenId: string, screenPos: Point) => void;
-  onCloseHud: () => void;
-  onOpenLightHud?: (target: LightHudTarget, screenPos: Point) => void;
   onToggleTarget: (tokenId: string) => void;
   onTargetToken?: (tokenId: string, shiftKey: boolean) => void;
 }
@@ -1069,8 +1067,13 @@ export class TokenRenderer3d {
         if (down?.button === 2 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < DRAG_THRESHOLD_PX) {
           if (down.light && this.sceneState.viewer.role === 'gm' && this.sceneState.map?.id === down.light.mapId) {
             this.lastRightClick = null;
-            const rect = canvas.getBoundingClientRect();
-            this.events.onOpenLightHud?.(down.light, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+            const light = down.light;
+            this.events.onOpenLightHud(light, () => {
+              if (this.destroyed || this.sceneState.map?.id !== light.mapId) return null;
+              const marker = this.lightEntries.find(({ target }) => target.id === light.id && target.kind === light.kind);
+              if (!marker?.badge.visible) return null;
+              return { x: marker.badge.x - 14, y: marker.badge.y, width: 28 };
+            });
           } else if (down.tokenId !== null) {
             const now = performance.now();
             if (this.lastRightClick && this.lastRightClick.tokenId === down.tokenId && now - this.lastRightClick.time <= DOUBLE_CLICK_MS) {
@@ -1080,8 +1083,16 @@ export class TokenRenderer3d {
               return;
             }
             this.lastRightClick = { time: now, tokenId: down.tokenId };
-            const rect = canvas.getBoundingClientRect();
-            this.events.onOpenHud(down.tokenId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+            const tokenId = down.tokenId;
+            this.events.onOpenHud(tokenId, () => {
+              const entry = this.entries.get(tokenId);
+              if (this.destroyed || !entry?.hud.visible) return null;
+              const center = this.sceneMgr.view.worldToScreen({
+                x: entry.worldX, z: entry.worldZ,
+                y: entry.groundY + (this.sceneMgr.viewMode === 'top_down' ? 0.06 : entry.sideMeters / 2),
+              });
+              return center ? { x: center.x, y: center.y, width: 0 } : null;
+            });
           } else {
             this.events.onCloseHud();
           }
