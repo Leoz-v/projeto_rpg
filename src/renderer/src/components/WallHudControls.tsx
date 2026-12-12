@@ -9,6 +9,8 @@ import type { WallTool } from './lighting-hud-helpers';
 interface Props {
   map: GameMap;
   wallTool: WallTool;
+  wallHeightFeet: number | undefined;
+  onWallHeightFeet: (height: number | undefined) => void;
   onWallTool: (tool: WallTool) => void;
   onError: (message: string | null) => void;
 }
@@ -25,7 +27,7 @@ const WALL_TOOLS: readonly { id: Exclude<WallTool, 'none'>; label: string; title
   { id: 'erase', label: 'Apagar', title: 'Clicar em um segmento existente para removê-lo' },
 ];
 
-export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
+export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFeet, onWallTool, onError }: Props) {
   const doors = map.walls.filter((w) => wallIsDoor(w));
   const wallCount = map.walls.filter((w) => !wallIsDoor(w)).length;
   const manualCount = map.walls.filter((w) => w.source === 'manual').length;
@@ -62,6 +64,23 @@ export function WallHudControls({ map, wallTool, onWallTool, onError }: Props) {
         </div>
       </div>
 
+      {(wallTool === 'wall' || wallTool === 'terrain_wall') && (
+        <label className="fog-popover-row">
+          Altura da nova parede (ft)
+          <input
+            type="number"
+            min={1}
+            max={200}
+            step={1}
+            placeholder="Sem escalada"
+            value={wallHeightFeet ?? ''}
+            onChange={(event) => {
+              const height = event.target.valueAsNumber;
+              onWallHeightFeet(Number.isFinite(height) ? Math.min(200, Math.max(1, Math.trunc(height))) : undefined);
+            }}
+          />
+        </label>
+      )}
       <div className="fog-popover-row">
         <span className="hint">
           {wallCount} paredes · {doors.length} portas

@@ -34,6 +34,19 @@ test('dragging a token moves it for everyone, and the player moves only the own 
   await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position.x).toBeLessThan(500);
 });
 
+test('a player uses the flight elevation controls and the GM sees the new height', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Vale');
+  await placeMonster(gm, 'Giant Eagle', { name: 'Águia', owner: 'Ana' });
+  await expect.poll(() => tokenOf(player, 'Águia')).toBeDefined();
+  const hud = await openHud(player, 'Águia');
+  await hud.getByLabel('Movimento vertical').selectOption('fly');
+  await hud.getByRole('button', { name: '+5', exact: true }).click();
+  await expect.poll(async () => (await tokenOf(gm, 'Águia'))?.elevation).toBe(5);
+  await expect(hud.getByText('5 ft', { exact: true })).toBeVisible();
+  await hud.getByRole('button', { name: '−5', exact: true }).click();
+  await expect.poll(async () => (await tokenOf(gm, 'Águia'))?.elevation).toBe(0);
+});
+
 test('a hidden token leaves the player view and the combat order, and comes back revealed', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Caverna');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: 'Ana' });

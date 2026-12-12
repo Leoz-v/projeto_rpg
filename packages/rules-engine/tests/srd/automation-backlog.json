@@ -1365,9 +1365,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:fly": {
+    "spell:fly#fall": {
       "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
+      "reason": "O deslocamento de voo é concedido; a queda ao perder Concentração ainda precisa ser decidida pelo mestre."
     },
     "spell:fog_cloud": {
       "category": "gm",
@@ -1689,9 +1689,9 @@
       "category": "gm",
       "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
     },
-    "spell:spider_climb": {
+    "spell:spider_climb#ceilings": {
       "category": "gm",
-      "reason": "Utilidade, exploração, deslocamento ou narrativa: o texto basta e o mestre decide."
+      "reason": "O deslocamento de escalada é concedido; tetos e superfícies especiais ainda dependem da adjudicação do mestre."
     },
     "spell:stone_shape": {
       "category": "gm",

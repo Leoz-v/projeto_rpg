@@ -157,6 +157,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const [lightingHudOpen, setLightingHudOpen] = useState(false);
   const [wallHudOpen, setWallHudOpen] = useState(false);
   const [wallTool, setWallTool] = useState<WallTool>('none');
+  const [wallHeightFeet, setWallHeightFeet] = useState<number | undefined>();
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
   const [hudState, setHudState] = useState<{ tokenId: string; pos: Point } | null>(null);
   const [lightHud, setLightHud] = useState<{ target: LightHudTarget; pos: Point } | null>(null);
@@ -169,9 +170,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   const isGm = info.role === 'gm';
 
   // O palco é criado uma vez; os callbacks leem sempre a versão atual.
-  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate });
+  const latest = useRef({ onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet });
   useLayoutEffect(() => {
-    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate };
+    latest.current = { onSelect, onStage, onOpenSheet, onToggleTarget, onTargetToken, onTargetTemplate, wallHeightFeet };
   });
 
   useEffect(() => {
@@ -235,7 +236,9 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
         void sendIntent({ kind: 'map_prop_light.set', data: { mapId, propLightId, state: nextState } }).then(setError);
       },
       onWallAdd: (mapId, wall) => {
-        void sendIntent({ kind: 'wall.add', data: { mapId, walls: [wall] } }).then(setError);
+        const heightFeet = latest.current.wallHeightFeet;
+        const finiteWall = (wall.kind === 'wall' || wall.kind === 'terrain_wall') && heightFeet !== undefined;
+        void sendIntent({ kind: 'wall.add', data: { mapId, walls: [finiteWall ? { ...wall, heightFeet } : wall] } }).then(setError);
       },
       onWallRemove: (mapId, wallIds) => {
         void sendIntent({ kind: 'wall.remove', data: { mapId, wallIds } }).then(setError);
@@ -668,6 +671,8 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
             <WallHudControls
               map={map}
               wallTool={wallTool}
+              wallHeightFeet={wallHeightFeet}
+              onWallHeightFeet={setWallHeightFeet}
               onWallTool={(tool) => {
                 onFogTool('none');
                 setWallTool(tool);
