@@ -1,6 +1,7 @@
 import { type Ability, addInspirationDie, applyOwnUse, availableUses, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, inspirationUseless, type D20RollResult, type DerivedSheet, type InspirationRoll, inspirationRollOf, type OwnRoll, type OwnRollResult, type SelfUse, type SheetSelfInspiration, type SourceLabel } from 'rules-engine';
 import { type IntentData, type PatchOp, type PendingAttack, type PendingInspiration, type Role, type SessionCharacter, type Token, toPointer } from '../../shared/protocol';
 import { makeAttack, targetOf } from './attacks';
+import { requireCombatTargets } from './combat-targets';
 import { notAllowed, type SessionContext, violation } from './context';
 import { settleSave } from './legendary';
 import { changeResource } from './resources';
@@ -211,6 +212,7 @@ export function resolvePendingAttack(ctx: SessionContext, playerId: string, role
   const character = ctx.current.characters[pending.characterId];
   if (!character) throw violation('Personagem não encontrado');
   if (role !== 'gm' && character.ownerId !== playerId && pending.authorId !== playerId) throw notAllowed('Só quem atacou (ou o mestre) decide');
+  requireCombatTargets(ctx, pending.authorId, pending.role, [pending.targetTokenId], { characterId: pending.characterId });
   const ops: PatchOp[] = [{ op: 'remove', path: toPointer('pendingAttacks', pending.id) }];
   let roll: D20RollResult = { dice: pending.roll.dice, natural: pending.roll.natural, die: pending.roll.die, total: pending.roll.total, critical: false, fumble: pending.roll.natural === 1, steps: [] };
   const notes = [...pending.roll.notes];
