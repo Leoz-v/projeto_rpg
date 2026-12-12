@@ -1,4 +1,4 @@
-import { autoUpdate, computePosition, shift, type ComputePositionConfig } from '@floating-ui/react';
+import { autoUpdate, computePosition, flip, hide, offset, shift, size, type ComputePositionConfig } from '@floating-ui/react';
 import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,17 +28,17 @@ export interface ContextMenuItem {
   onSelect: () => void;
 }
 
-interface OpenMenuState {
+type OpenMenuState = {
   invocation: number;
-  x: number;
-  y: number;
   items: readonly ContextMenuItem[];
   theme?: 'theme-dark' | 'theme-light';
-}
+} & ({ button: HTMLButtonElement } | { button: null; x: number; y: number });
 
-export type MenuEvent = Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & Partial<Pick<MouseEvent, 'detail' | 'target' | 'currentTarget'>>;
+export type MenuEvent = Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & Partial<Pick<MouseEvent, 'type' | 'detail' | 'target' | 'currentTarget'>>;
 
 interface ContextMenuController {
+  menuId?: string;
+  buttonId?: string;
   openMenu: (
     event: MenuEvent | ReactMouseEvent,
     items: readonly ContextMenuItem[],
@@ -51,6 +52,24 @@ export const contextMenuPositionOptions: ComputePositionConfig = {
   strategy: 'fixed',
   placement: 'bottom-start',
   middleware: [shift({ padding: OVERLAY_GAP, crossAxis: true })],
+};
+
+// Keep the trigger reachable even when a long menu must scroll on the larger side.
+const buttonMenuPositionOptions: ComputePositionConfig = {
+  strategy: 'fixed',
+  placement: 'bottom-start',
+  middleware: [
+    offset(OVERLAY_GAP),
+    flip({ padding: OVERLAY_GAP, crossAxis: false }),
+    shift({ padding: OVERLAY_GAP }),
+    size({
+      padding: OVERLAY_GAP,
+      apply({ elements, availableHeight }) {
+        elements.floating.style.maxHeight = Math.max(0, availableHeight) + 'px';
+      },
+    }),
+    hide(),
+  ],
 };
 
 /** Keyboard-activated buttons often report (0,0); anchor to the invoking element instead. */
@@ -72,6 +91,7 @@ let activeMenuCloser: (() => void) | undefined;
  */
 export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
   const { useContextMenu: enabled } = useTidySettings();
+  const menuId = useId();
   const previousFocus = useRef<HTMLElement | null>(null);
   const owner = useRef<HTMLElement | null>(null);
   const invocation = useRef(0);
@@ -91,22 +111,27 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
       if (!enabled) return;
       const visibleItems = items.filter((item) => item.visible !== false);
       if (visibleItems.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const invoking = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+      const button = event.type === 'click' && invoking instanceof HTMLButtonElement ? invoking : null;
+      if (button && menu?.button === button) {
+        closeMenu();
+        return;
+      }
       if (activeMenuCloser && activeMenuCloser !== closeMenu) activeMenuCloser();
       activeMenuCloser = closeMenu;
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button, a[href], input, [tabindex]') : null;
-      const invoking = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const anchor = target ?? invoking ?? focused;
       owner.current = invoking ?? anchor;
       previousFocus.current = target ?? (invoking && invoking.contains(focused) ? focused : invoking?.matches('button, a[href], input, [tabindex]') ? invoking : null) ?? (invoking ? null : focused);
-      const point = getContextMenuAnchor(event, anchor?.getBoundingClientRect());
-      event.preventDefault();
-      event.stopPropagation();
+      const position = button ? { button } : { button: null, ...getContextMenuAnchor(event, anchor?.getBoundingClientRect()) };
       const id = ++invocation.current;
       liveInvocation.current = id;
-      setMenu({ ...point, invocation:id, items: visibleItems, theme });
+      setMenu({ ...position, invocation:id, items: visibleItems, theme });
     },
-    [enabled, closeMenu],
+    [enabled, closeMenu, menu?.button],
   );
 
   useLayoutEffect(() => {
@@ -115,8 +140,10 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
     const view = node.ownerDocument.defaultView;
     if (!view) return;
     const releaseTheme = watchOverlayTheme(owner.current, node, menu.theme);
-    const point = new DOMRect(menu.x, menu.y, 0, 0);
-    const reference = { getBoundingClientRect: () => point };
+    const reference = menu.button === null
+      ? { getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0) }
+      : menu.button;
+    const options = menu.button ? buttonMenuPositionOptions : contextMenuPositionOptions;
     let revision = 0;
     const reposition = () => {
       const current = ++revision;
@@ -124,15 +151,15 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
       constrainOverlay(node, bounds);
       // Preserve the native minimum except when the visible area is narrower.
       node.style.minWidth = `min(11.25rem, ${node.style.maxWidth})`;
-      void computePosition(reference, node, contextMenuPositionOptions).then(({ x, y }) => {
+      void computePosition(reference, node, options).then(({ x, y, middlewareData }) => {
         if (current !== revision || liveInvocation.current !== menu.invocation) return;
+        if (middlewareData.hide?.referenceHidden) { closeMenu(); return; }
         Object.assign(node.style, { left: x + 'px', top: y + 'px', opacity: '1' });
       }).catch(() => {
         if (current === revision && liveInvocation.current === menu.invocation) closeMenu();
       });
     };
-    // Outside scroll dismisses the menu. Only track viewport and menu size changes.
-    const stopUpdating = autoUpdate(reference, node, reposition, { ancestorScroll: false });
+    const stopUpdating = autoUpdate(reference, node, reposition, { ancestorScroll: !!menu.button });
     return () => {
       revision++;
       stopUpdating();
@@ -148,6 +175,8 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!menu) return;
     const onPointerDown = (e: PointerEvent): void => {
+      // Let the subsequent click toggle this button instead of reopening it.
+      if (e.button === 0 && menu.button?.contains(e.target as Node)) return;
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         closeMenu();
       }
@@ -182,7 +211,7 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
       closeMenu();
     };
-    window.addEventListener('scroll', onScroll, true);
+    if (!menu.button) window.addEventListener('scroll', onScroll, true);
     const observer = typeof MutationObserver === 'undefined' || !owner.current ? undefined : new MutationObserver(() => {
       if (owner.current && !usableAnchor(owner.current)) closeMenu();
     });
@@ -210,13 +239,15 @@ export function TidyContextMenuProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ContextMenuContext.Provider value={{ openMenu, closeMenu }}>
+    <ContextMenuContext.Provider value={{ openMenu, closeMenu, menuId: enabled ? menuId : undefined, buttonId: menu?.button?.id }}>
       {children}
       {menu &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
             key={menu.invocation}
+            id={menuId}
+            aria-labelledby={menu.button?.id}
             ref={menuRef}
             className={`tidy5e-sheet floating-context-menu themed ${resolveOverlayTheme(owner.current, menu.theme)}`}
             role="menu"

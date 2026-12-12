@@ -5,6 +5,7 @@ import {staysInDropTarget} from '../features/drag-lifecycle';
 import { SECTION_ASSIGNMENT_MIME, liveSectionDrag, sectionAssignmentChange, type SectionAssignmentDrag } from '../features/section-assignment-drag';
 import { rowMenuKeyboard } from '../context-menu/secondary-row-menu';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildSectionContextMenu } from '../context-menu/builders';
 import { useTidySetting } from '../settings/store';
 import { useTabPanelActive } from './TidyPersistentTab';
@@ -196,7 +197,7 @@ export function TidyItemTable<T>({ sectionKey, title, rows, columns = [], action
         </TooltipButton>
         <h3>{title}</h3><span className="table-header-count">{rows.length}</span>
         {headerEnd}
-        {menusEnabled && panelActive && (controls.canConfigure && (!forceOpen || customTitle) || extensionItems.length > 0) && <TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label="Opções da seção" aria-haspopup="menu" onClick={menu}><i className="fa-solid fa-ellipsis-vertical" aria-hidden="true"/></TooltipButton>}
+        {menusEnabled && panelActive && (controls.canConfigure && (!forceOpen || customTitle) || extensionItems.length > 0) && <TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only" aria-label="Opções da seção" onClick={menu}><i className="fa-solid fa-ellipsis-vertical" aria-hidden="true"/></TidyMenuButton>}
       </div>
       {visible.map(column => <div key={column.key} className="tidy-table-header-cell" data-tidy-column-key={column.key} style={widthStyle(column.widthRems)}>{column.label}</div>)}
       {actionWidthRems > 0 && <div className="tidy-table-header-cell header-cell-actions" data-tidy-column-key="row-actions" style={widthStyle(actionWidthRems)}>{headerActions}</div>}

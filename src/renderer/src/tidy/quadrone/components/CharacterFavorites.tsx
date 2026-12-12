@@ -13,6 +13,7 @@ import { SpellSlotTracker } from './SpellSlotTracker';
 import { spellSlotPools, spellSlotIntent, type SpellSlotPool } from '../spell-slots';
 import { CONDITION_LABEL, TABLE_CONDITIONS, nameOf } from '../labels';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildFavoriteContextMenu, buildItemContextMenu } from '../context-menu/builders';
 import { characterSkillMenu } from '../context-menu/character-skill-menu';
 import type { ContextMenuItem } from '../context-menu/FloatingContextMenu';
@@ -256,8 +257,8 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
               {row.primary && <span className="primary">{row.primary}</span>}
               {row.secondary && <span className="secondary font-default-medium">{row.secondary}</span>}
             </div>}
-            {menusEnabled ? <TooltipButton type="button" className="button button-borderless button-icon-only" title="Opções" aria-haspopup="menu" aria-label={'Opções de ' + row.name}
-              onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TooltipButton> : <FavoriteAction active toggle={() => ctx.toggleFavorite(row.id)} /> }
+            {menusEnabled ? <TidyMenuButton tooltip className="button button-borderless button-icon-only" title="Opções" aria-label={'Opções de ' + row.name}
+              onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TidyMenuButton> : <FavoriteAction active toggle={() => ctx.toggleFavorite(row.id)} /> }
           </div>
           {row.after}
         </Fragment>;

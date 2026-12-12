@@ -13,6 +13,7 @@ import { matchesItem } from './TidyItemTable';
 import { signed } from '../labels';
 import { spellbookSections } from '../spellbook';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { useTidySetting, useTidySettingsStore } from '../settings/store';
 import { buildFavoriteContextMenu } from '../context-menu/builders';
 import type { TidyCharacterContext } from '../types';
@@ -206,7 +207,7 @@ export function SheetPins({ ctx, tab, search, onCast, renderControls }: {
             {pin.value !== undefined ? <div className="pin-counter"><span className="font-data-medium">{pin.value}</span></div> :
               pin.subtitle && <div className="pin-context"><span className="subtitle font-default-medium color-text-lighter truncate">{pin.subtitle}</span></div>}
           </div>
-          {panelActive && (menusEnabled ? <TooltipButton type="button" className="button button-icon-only button-borderless" aria-label={'Opções de ' + pin.name} aria-haspopup="menu" onClick={menu}><i className="fas fa-ellipsis-vertical" /></TooltipButton> : <TooltipButton type="button" className="button button-icon-only button-borderless" aria-label={'Desafixar ' + pin.name} onClick={unpin}><i className="fa-regular fa-thumbtack"/></TooltipButton>)}
+          {panelActive && (menusEnabled ? <TidyMenuButton tooltip className="button button-icon-only button-borderless" aria-label={'Opções de ' + pin.name} onClick={menu}><i className="fas fa-ellipsis-vertical" /></TidyMenuButton> : <TooltipButton type="button" className="button button-icon-only button-borderless" aria-label={'Desafixar ' + pin.name} onClick={unpin}><i className="fa-regular fa-thumbtack"/></TooltipButton>)}
         </div>;
       })}
     </div>}

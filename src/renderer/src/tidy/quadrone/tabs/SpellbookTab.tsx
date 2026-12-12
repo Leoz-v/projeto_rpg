@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { DocumentSheetDialog } from '../applications/Dialogs';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { useTidySetting } from '../settings/store';
 import { buildItemContextMenu } from '../context-menu/builders';
 import { useInlineSpellCasting } from '../features/use-inline-spell-casting';
@@ -519,10 +520,10 @@ export function SpellTables({ ctx, controls, sections, castingRowKey, onCastRow,
           </span>} />,
           section: () => <SectionAssignmentAction controls={controls} id={'spell:'+spell.id} name={spell.name} />,
           favorite: () => <FavoriteAction active={ctx.favorites.has('spell:' + spell.id)} toggle={() => ctx.toggleFavorite('spell:' + spell.id)} />,
-          menu: () => showRowMenu && <TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only"
-            aria-label={`Menu da magia: ${spell.name}`} title="Menu da magia" aria-haspopup="menu" onClick={showRowMenu}>
+          menu: () => showRowMenu && <TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only"
+            aria-label={`Menu da magia: ${spell.name}`} title="Menu da magia" onClick={showRowMenu}>
             <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
-          </TooltipButton>,
+          </TidyMenuButton>,
         }} /><RowExtensionActions actions={rowExtensions.inline} /></>} />;
     }} />; })}</>;
 }

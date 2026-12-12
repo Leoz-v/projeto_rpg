@@ -150,6 +150,7 @@ export {
   useTidyContextMenu,
   type ContextMenuItem,
 } from './context-menu/FloatingContextMenu';
+export { TidyMenuButton } from './context-menu/TidyMenuButton';
 export {
   buildActivityContextMenu,
   buildEffectContextMenu,

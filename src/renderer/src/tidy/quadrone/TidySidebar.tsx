@@ -6,6 +6,7 @@ import { CharacterIdentityRows } from './components/CharacterIdentityRows';
 import { useTidySetting, useTidySettingsStore } from './settings/store';
 import { FiligreeCard } from './components/FiligreeCard';
 import { useTidyContextMenu } from './context-menu/FloatingContextMenu';
+import { TidyMenuButton } from './context-menu/TidyMenuButton';
 import { characterSkillMenu } from './context-menu/character-skill-menu';
 import {
   conditionLabel,
@@ -85,8 +86,7 @@ export function CharacterSkillsCards({ ctx, showFiligree = false, visible = true
                     <li key={skill.key} className="skill-list-item aux-config" data-key={skill.key}
                       data-tidy-sheet-part="skill-container" data-tooltip-direction="RIGHT">
                       <ProficiencyIndicator value={proficiencyValue(skill.proficiency)} name={skill.label} />
-                      <TooltipButton
-                        type="button"
+                      <TidyMenuButton tooltip
                         className="button button-borderless skill-ability font-label-medium color-text-gold-emphasis"
                         aria-label={`Opções de ${skill.label}`}
                         title={`Opções de ${skill.label}`}
@@ -94,7 +94,7 @@ export function CharacterSkillsCards({ ctx, showFiligree = false, visible = true
                         onContextMenu={(e) => skillMenu(e, skill)}
                       >
                         {skill.abilityAbbr}
-                      </TooltipButton>
+                      </TidyMenuButton>
                       <TooltipButton
                         type="button"
                         className="button button-borderless use-ability-roll-button"

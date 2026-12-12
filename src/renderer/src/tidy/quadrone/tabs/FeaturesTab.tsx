@@ -7,6 +7,7 @@ import { RowActionsColumn } from '../components/RowActionsColumn';
 import { resolveRowActions, getRowActionWidthRems, FEATURE_ROW_ACTIONS } from '../features/row-actions';
 import { SheetPins } from '../components/SheetPins';
 import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildItemContextMenu } from '../context-menu/builders';
 import { useTidySetting, useTidySettingsStore } from '../settings/store';
 import { changeTabPinMembership, effectiveTabPins, tabPinScope } from '../features/tab-pin-preferences';
@@ -214,10 +215,10 @@ export function FeatureTables({ ctx, controls, sections }: { ctx: TidyCharacterC
           section: () => <SectionAssignmentAction controls={controls} id={favKey} name={entry.feature.name} />,
           favorite: () => <FavoriteAction active={ctx.favorites.has(favKey)} toggle={() => ctx.toggleFavorite(favKey)} />,
           inspect: () => <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Abrir ficha da característica" onClick={inspect}><i className="fas fa-circle-info" /></TooltipButton>,
-          menu: () => showMenu && <TooltipButton type="button" className="tidy-table-button button button-borderless button-icon-only"
-            aria-label={`Menu da característica: ${entry.feature.name}`} title="Menu da característica" aria-haspopup="menu" onClick={showMenu}>
+          menu: () => showMenu && <TidyMenuButton tooltip className="tidy-table-button button button-borderless button-icon-only"
+            aria-label={`Menu da característica: ${entry.feature.name}`} title="Menu da característica" onClick={showMenu}>
             <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
-          </TooltipButton>,
+          </TidyMenuButton>,
         }} />} />;
     }} />; })}</>;
 }
