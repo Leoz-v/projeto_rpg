@@ -742,7 +742,7 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
                       names={load.view.names}
                       onSelect={setDetail}
                       slots={<SpellSlotsControl character={record} spellcasting={load.view.sheet.spellcasting} canEdit={canEdit} conversion={load.view.sheet.slotConversion} resources={load.view.sheet.resources} />}
-                      cast={canEdit ? <CastSpellForm character={record} sheet={load.view.sheet} names={load.view.names} /> : null}
+                      cast={canEdit ? <CastSpellForm character={record} sheet={load.view.sheet} names={load.view.names} spellDetails={load.view.spellDetails} /> : null}
                     />
                     <Traits characterId={record.id} sheet={load.view.sheet} adjustments={record.adjustments} isGm={isGm} names={load.view.names} onSelect={setDetail} />
                   </div>

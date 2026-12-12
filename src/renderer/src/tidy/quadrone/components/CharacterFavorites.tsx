@@ -168,8 +168,8 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
       const description = spellDescription(sheetView.details, id);
       row.referenceText = description;
       row.inspect = () => ctx.openItemReference?.(pinnedSpellReference(ctx, id, pin.name));
-      if (visible && opened === pin.id && canCast) row.after = <InlineSpellCasting spellName={pin.name} onClose={() => setOpened(null)}>
-        {slots.castSpellForm?.({ ctx, spellId: id })}
+      if (visible && opened === pin.id && canCast) row.after = <InlineSpellCasting spellName={pin.name} theme={ctx.theme} onClose={() => setOpened(null)}>
+        {dialog => slots.castSpellForm?.({ ctx, spellId: id, ...dialog })}
       </InlineSpellCasting>;
     }
     rows.set(row.id, row);

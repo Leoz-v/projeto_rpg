@@ -2277,6 +2277,60 @@ describe('HostSession: structured spell effects (note 0055)', () => {
     return { session, id, cast, use, goblin1: token('Goblin 1'), goblin2: token('Goblin 2') };
   }
 
+  it('casts and rolls an attack with declared advantage in one accepted intent', () => {
+    const a = arena([4, 15, 6, 4]);
+    expect(applied(a.session.handle(ANA.playerId, { kind: 'spell.cast', data: {
+      characterId: a.id, spellId: 'fire_bolt', using: 'free',
+      effects: [{ part: 0, targetTokenIds: [a.goblin1], advantage: true }],
+    } }))).toBe(true);
+    const entry = a.session.state.chat.find(e => e.kind === 'spell_cast');
+    expect(entry).toBeDefined();
+    expect(a.session.state.chat.at(-1)).toMatchObject({
+      kind: 'attack_roll', mode: 'advantage', targetTokenId: a.goblin1, hit: true,
+      spellOf: { entryId: entry?.id, part: 0 },
+    });
+    expect(Object.keys(a.session.state.proposals)).toHaveLength(1);
+    expect(rejection(a.use(entry?.id ?? '', [a.goblin2]))).toBe('rule_violation');
+    expect(SessionStateSchema.safeParse(a.session.state).success).toBe(true);
+  });
+
+  it('spends a leveled slot once and rolls every configured projectile', () => {
+    const a = arena([2, 3, 4]);
+    expect(applied(a.session.handle(ANA.playerId, { kind: 'spell.cast', data: {
+      characterId: a.id, spellId: 'magic_missile', using: { slot: { level: 1 } },
+      effects: [{ part: 0, targetTokenIds: [a.goblin1, a.goblin1, a.goblin2] }],
+    } }))).toBe(true);
+    expect(a.session.state.characters[a.id]?.spellSlotsSpent).toEqual({ byLevel: { '1': 1 }, pact: 0 });
+    expect(a.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_damage', results: [
+      { targetTokenId: a.goblin1, total: 3 }, { targetTokenId: a.goblin1, total: 4 }, { targetTokenId: a.goblin2, total: 5 },
+    ] });
+  });
+
+  it('rejects an invalid combined cast without spending slots or publishing chat entries', () => {
+    const a = arena([3]);
+    const before = a.session.state;
+    const outcome = a.session.handle(ANA.playerId, { kind: 'spell.cast', data: {
+      characterId: a.id, spellId: 'magic_missile', using: { slot: { level: 1 } },
+      effects: [{ part: 0, targetTokenIds: [a.goblin1, a.goblin1, a.goblin1, a.goblin2] }],
+    } });
+    expect(rejection(outcome)).toBe('rule_violation');
+    expect(a.session.state).toEqual(before);
+  });
+
+  it('rejects immediate retaliation and still allows Fire Shield to be cast for later use', () => {
+    const a = arena([4, 4]);
+    const before = a.session.state;
+    expect(rejection(a.session.handle(ANA.playerId, { kind: 'spell.cast', data: {
+      characterId: a.id, spellId: 'fire_shield', using: { slot: { level: 4 } },
+      effects: [{ part: 0, targetTokenIds: [a.goblin1], damageType: 'cold' }],
+    } }))).toBe('rule_violation');
+    expect(a.session.state).toEqual(before);
+    const { outcome, entryId } = a.cast('fire_shield', { slot: { level: 4 } });
+    expect(applied(outcome)).toBe(true);
+    expect(a.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_cast', spellId: 'fire_shield' });
+    expect(applied(a.use(entryId, [a.goblin1], { damageType: 'cold' }))).toBe(true);
+  });
+
   it('the cast records the caster DC, attack bonus and the parts at the slot and character level', () => {
     const a = arena([10]);
     const { entryId } = a.cast('fire_bolt', 'free');

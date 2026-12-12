@@ -1,4 +1,5 @@
 import { classSourceForCast, spellClassOptions } from '../../shared/spell-class-sources';
+import { initialSpellPartIndices } from 'rules-engine/spells';
 import {
   CONDITION_NAME,
   addFlat,
@@ -94,6 +95,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
   // Reação a uma entrada (Shield; nota 0141): confere antes de gastar o espaço.
   if (data.trigger && data.counter) throw violation('Uma reação por conjuração');
+  if (data.effects && (data.trigger || data.counter)) throw violation('Uma conjuração de reação não resolve partes adicionais');
   const trigger = data.trigger ? spellTrigger(ctx, character, spell, data.trigger.entryId) : undefined;
 
   const notes: string[] = [...(counter?.notes ?? []), ...(trigger?.notes ?? [])];
@@ -212,6 +214,18 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
+  if (data.effects !== undefined) {
+    const initial = initialSpellPartIndices(spell);
+    if (data.effects.length !== initial.length || new Set(data.effects.map(effect => effect.part)).size !== initial.length ||
+      data.effects.some(effect => !initial.includes(effect.part) || parts[effect.part] === undefined)) {
+      throw violation('Configure apenas as partes iniciais da magia ou resolva depois');
+    }
+    const mapId = ctx.current.activeMapId;
+    if (mapId === null || data.effects.some(effect => effect.targetTokenIds.some(id => ctx.current.tokens[id]?.mapId !== mapId))) {
+      throw violation('Escolha alvos no mapa ativo');
+    }
+    return ctx.inSequence(castOps, [...data.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, role, { ...effect, entryId: base.id })));
+  }
   if (!trigger) return castOps;
   // O efeito entra em quem conjura na hora; depois, o ataque é conferido de novo (ou o dano da magia sai).
   const link = { characterId: character.id, spellId: spell.id };

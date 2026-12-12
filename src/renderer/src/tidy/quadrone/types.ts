@@ -202,7 +202,7 @@ export interface TidyHostSlots {
   spellbookCatalog?: (props: { ctx: TidyCharacterContext; level: number; mode: 'browse' | 'grant'; onDone: () => void }) => ReactNode;
   canGrantSpell?: (ctx: TidyCharacterContext) => boolean;
   /** Optional spell selection opens the existing host casting workflow. */
-  castSpellForm?: (props: { ctx: TidyCharacterContext; spellId?: string }) => ReactNode;
+  castSpellForm?: (props: { ctx: TidyCharacterContext; spellId?: string; onDone?: () => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void }) => ReactNode;
   buildPanel?: (props: { ctx: TidyCharacterContext; progressionRequest?: ProgressionRequest; onProgressionRequestHandled?: (request: ProgressionRequest) => void; panelActive?: boolean }) => ReactNode;
   conditionsControl?: (props: {
     ctx: TidyCharacterContext;

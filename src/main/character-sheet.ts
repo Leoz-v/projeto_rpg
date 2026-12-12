@@ -142,7 +142,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
     const components = [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ');
     const target = spell.area ? ('count' in spell.area && spell.area.count ? `${spell.area.count} × ` : '') + templateLabel(spell.area) : undefined;
     const conditions = spellConditionReferences(spell.resolution);
-    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components,
+    spellDetails[spell.id] = { level, ritual, concentration, school, castingTime, range, components, definition: spell,
       duration: spell.duration, body: spell.description,
       ...(conditions.length ? { conditionReferences: conditions } : {}),
       ...(target !== undefined ? { target } : {}),

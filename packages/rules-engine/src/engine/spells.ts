@@ -127,6 +127,53 @@ export interface ResolvedSpellRepeat {
   stage?: RepeatStage | undefined;
 }
 
+/**
+ * Partes que podem ser resolvidas junto da conjuração. O catálogo não guarda
+ * o momento de todas as partes: efeitos alternativos, reativos ou posteriores
+ * ficam no chat. Magias duradouras de dano/salvaguarda novas são manuais até
+ * sua resolução inicial ser conferida; a duração sozinha não define o momento.
+ * Os índices continuam sendo os de resolution (e de resolveSpellParts).
+ */
+const INITIAL_MULTI_PARTS: Readonly<Record<string, readonly number[]>> = {
+  acid_arrow: [0],
+  ice_knife: [0, 1],
+  vitriolic_sphere: [0],
+  earthquake: [0],
+  ensnaring_strike: [0],
+  geas: [0],
+  phantasmal_force: [0],
+  searing_smite: [0],
+  storm_of_vengeance: [0],
+  tsunami: [0],
+  wall_of_ice: [0],
+  wall_of_thorns: [0],
+};
+
+const INITIAL_LASTING_ROLLS = new Set([
+  'animal_friendship', 'arcane_sword', 'bane', 'bestow_curse', 'black_tentacles',
+  'blade_barrier', 'blindness_deafness', 'call_lightning', 'charm_monster',
+  'charm_person', 'cloudkill', 'conjure_fey', 'contagion', 'dominate_beast',
+  'dominate_monster', 'dominate_person', 'entangle', 'faerie_fire', 'fear',
+  'flesh_to_stone', 'grease', 'guiding_bolt', 'heat_metal', 'hideous_laughter',
+  'hold_monster', 'hold_person', 'hypnotic_pattern', 'incendiary_cloud',
+  'insect_plague', 'irresistible_dance', 'mass_suggestion', 'mind_spike',
+  'moonbeam', 'phantasmal_killer', 'ray_of_enfeeblement', 'shining_smite',
+  'sleep', 'slow', 'spiritual_weapon', 'suggestion', 'sunbeam',
+  'vampiric_touch', 'wall_of_fire', 'weird', 'wind_wall',
+]);
+
+export function initialSpellPartIndices(spell: Pick<Spell, 'id' | 'duration' | 'castingTime' | 'resolution'>): number[] {
+  if (spell.castingTime.startsWith('Reaction')) return [];
+  const { resolution } = spell;
+  if (resolution.length > 1) {
+    return (INITIAL_MULTI_PARTS[spell.id] ?? []).filter(index => resolution[index] !== undefined);
+  }
+  const part = resolution[0];
+  if (!part || (part.kind === 'save' && part.zone) || (part.kind === 'buff' && part.reaction)) return [];
+  if (spell.duration === 'Instantaneous' || INITIAL_LASTING_ROLLS.has(spell.id)) return [0];
+  return part.kind === 'buff' || part.kind === 'condition' || part.kind === 'heal' || part.kind === 'cure' || part.kind === 'revive' ? [0] : [];
+}
+
 export function resolveSpellParts(spell: Spell, options: SpellCastOptions): ResolvedSpellPart[] {
   const above = spell.level === 0 ? 0 : Math.max(0, (options.slotLevel ?? spell.level) - spell.level);
   const tier = spell.level === 0 ? cantripTier(options.characterLevel) : 1;

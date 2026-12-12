@@ -13,6 +13,7 @@
     "./hit-points": "./src/engine/hit-points.ts",
     "./rest": "./src/engine/rest.ts",
     "./spell-slots": "./src/engine/spell-slots.ts",
+    "./spells": "./src/engine/spells.ts",
     "./resources": "./src/engine/resources.ts",
     "./monster-uses": "./src/engine/monster-uses.ts",
     "./multiattack": "./src/engine/multiattack.ts",
