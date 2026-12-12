@@ -1,3 +1,5 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { memoryIdentityKeys, type PlayerIdentityKeys, verifyIdentity } from '../identity';
 import type { AddressInfo } from 'node:net';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import {
@@ -38,6 +40,8 @@ export interface HostServerOptions {
   password?: string;
   /** Máximo de jogadores remotos conectados ao mesmo tempo. */
   maxPlayers?: number;
+  /** Registro persistente por campanha; testes isolados podem usar memória. */
+  identityKeys?: PlayerIdentityKeys;
   /** Prazos (só os testes mudam). */
   timings?: Partial<{ handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number }>;
   /** Cada mudança de estado, para a tela do mestre (visão completa). */
@@ -56,6 +60,7 @@ interface Peer {
   playerId?: string;
   lastPong: number;
   handshakeTimer?: NodeJS.Timeout;
+  challenge?: { hello: Extract<ClientMessage, { type: 'Handshake' }>; id: string; nonce: string };
   uploads?: PendingUploads;
   uploadRate?: UploadRate;
   uploadRateNoticeAt?: number;
@@ -71,9 +76,11 @@ export class HostServer {
   private readonly peers = new Set<Peer>();
   private readonly uploadBudget = hostUploadBudget();
   private readonly uploadRate = hostUploadRate();
+  private readonly identityKeys: PlayerIdentityKeys;
   private readonly timings: { handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number };
 
   constructor(private readonly options: HostServerOptions) {
+    this.identityKeys = options.identityKeys ?? memoryIdentityKeys();
     this.timings = {
       handshakeMs: options.timings?.handshakeMs ?? HANDSHAKE_TIMEOUT_MS,
       pingIntervalMs: options.timings?.pingIntervalMs ?? PING_INTERVAL_MS,
@@ -156,13 +163,15 @@ export class HostServer {
   }
 
   private route(peer: Peer, message: ClientMessage): void {
-    // Antes do `HandshakeAccept`, só o `Handshake` conta; o resto é ignorado.
+    // Antes do `HandshakeAccept`, somente o handshake e a prova de identidade são processados.
     if (peer.playerId === undefined) {
-      if (message.type === 'Handshake') this.handshake(peer, message);
+      if (message.type === 'Handshake' && !peer.challenge) this.handshake(peer, message);
+      else if (message.type === 'HandshakeProof' && peer.challenge) this.completeHandshake(peer, message);
       return;
     }
     switch (message.type) {
       case 'Handshake':
+      case 'HandshakeProof':
         return;
       case 'Intent':
         this.intent(peer, peer.playerId, message);
@@ -285,17 +294,56 @@ export class HostServer {
   }
 
   private handshake(peer: Peer, message: Extract<ClientMessage, { type: 'Handshake' }>): void {
-    const { session } = this.options;
-    const hello = message.payload;
-    clearTimeout(peer.handshakeTimer);
+    const reason = this.refusal(message.payload);
+    if (reason) {
+      this.rejectHandshake(peer, message.id, reason);
+      return;
+    }
+    const id = randomUUID();
+    const nonce = randomBytes(32).toString('hex');
+    peer.challenge = { hello: message, id, nonce };
+    this.send(peer, { type: 'HandshakeChallenge', id, replyTo: message.id, payload: { campaignId: this.options.session.state.campaign.id, nonce } });
+  }
 
+  private completeHandshake(peer: Peer, proof: Extract<ClientMessage, { type: 'HandshakeProof' }>): void {
+    const challenge = peer.challenge;
+    if (!challenge) return;
+    // Consome o desafio antes de qualquer validação; não pode ser repetido.
+    delete peer.challenge;
+    const { session } = this.options;
+    const message = challenge.hello;
+    const hello = message.payload;
     const reason = this.refusal(hello);
     if (reason) {
       this.rejectHandshake(peer, message.id, reason);
       return;
     }
+    const { publicKey, signature } = proof.payload;
+    if (proof.replyTo !== challenge.id || !verifyIdentity(publicKey, signature, session.state.campaign.id, hello.playerId, challenge.nonce)) {
+      this.rejectHandshake(peer, message.id, 'identity_invalid');
+      return;
+    }
+    try {
+      const registered = this.identityKeys.get(hello.playerId);
+      if (registered !== undefined && registered !== publicKey) {
+        this.rejectHandshake(peer, message.id, 'identity_invalid');
+        return;
+      }
+      if (registered === undefined) {
+        // Não permite que o primeiro a chegar se aproprie de um id de campanha antiga.
+        if (session.roleOf(hello.playerId) !== undefined) {
+          this.rejectHandshake(peer, message.id, 'identity_required');
+          return;
+        }
+        this.identityKeys.register(hello.playerId, publicKey);
+      }
+    } catch {
+      this.rejectHandshake(peer, message.id, 'identity_unavailable');
+      return;
+    }
 
     const change = session.connect({ playerId: hello.playerId, displayName: hello.displayName });
+    clearTimeout(peer.handshakeTimer);
     peer.playerId = hello.playerId;
     peer.lastPong = Date.now();
     const { campaign } = session.state;

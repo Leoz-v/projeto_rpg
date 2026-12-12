@@ -13,7 +13,7 @@ const message = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
 const reply = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
   z.strictObject({ type: z.literal(type), id: UuidSchema, replyTo: UuidSchema, payload });
 
-export const HandshakeRejectReasonSchema = z.enum(['protocol_mismatch', 'bad_password', 'duplicate_player', 'session_full']);
+export const HandshakeRejectReasonSchema = z.enum(['protocol_mismatch', 'bad_password', 'duplicate_player', 'session_full', 'identity_invalid', 'identity_required', 'identity_unavailable']);
 export type HandshakeRejectReason = z.infer<typeof HandshakeRejectReasonSchema>;
 
 /** Texto exibido para cada recusa (seção 2.3). */
@@ -22,6 +22,9 @@ export const HANDSHAKE_REJECT_MESSAGES: Record<HandshakeRejectReason, string> = 
   bad_password: 'Senha da mesa incorreta',
   duplicate_player: 'Este jogador já está conectado',
   session_full: 'A mesa está cheia',
+  identity_invalid: 'Credencial de jogador inválida',
+  identity_required: 'Identidade antiga sem credencial. Peça ao mestre para autorizar a chave.',
+  identity_unavailable: 'Não foi possível registrar a identidade do jogador',
 };
 
 export const IntentRejectCodeSchema = z.enum(['invalid_intent', 'not_allowed', 'rule_violation', 'gm_rejected', 'internal_error']);
@@ -52,6 +55,15 @@ export const HandshakeSchema = message(
     displayName: NameSchema,
     sessionPassword: z.string().min(1).optional(),
   }),
+);
+export const IdentityPublicKeySchema = z.string().regex(/^[0-9a-f]{88}$/);
+export const HandshakeChallengeSchema = reply(
+  'HandshakeChallenge',
+  z.strictObject({ campaignId: UuidSchema, nonce: Sha256Schema }),
+);
+export const HandshakeProofSchema = reply(
+  'HandshakeProof',
+  z.strictObject({ publicKey: IdentityPublicKeySchema, signature: z.string().regex(/^[0-9a-f]{128}$/) }),
 );
 export const HandshakeAcceptSchema = reply(
   'HandshakeAccept',
@@ -132,6 +144,7 @@ export const ErrorMessageSchema = message('Error', z.strictObject({ code: ErrorC
 /** O que o Host aceita de um cliente. */
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   HandshakeSchema,
+  HandshakeProofSchema,
   IntentMessageSchema,
   ChatHistoryRequestSchema,
   AssetRequestSchema,
@@ -148,6 +161,7 @@ export type ClientMessage = z.infer<typeof ClientMessageSchema>;
  * consegue escrever numa declaração (TS7056 nos projetos `composite`).
  */
 export type HostMessage =
+  | z.infer<typeof HandshakeChallengeSchema>
   | z.infer<typeof HandshakeAcceptSchema>
   | z.infer<typeof HandshakeRejectSchema>
   | z.infer<typeof IntentResultSchema>
@@ -161,6 +175,7 @@ export type HostMessage =
   | z.infer<typeof PongSchema>
   | z.infer<typeof ErrorMessageSchema>;
 export const HostMessageSchema: z.ZodType<HostMessage> = z.discriminatedUnion('type', [
+  HandshakeChallengeSchema,
   HandshakeAcceptSchema,
   HandshakeRejectSchema,
   IntentResultSchema,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { generateIdentityPrivateKey, identityPublicKey } from '../identity';
 import { z } from 'zod';
 import { type Preferences, PreferencesSchema } from '../../shared/ipc-schemas';
 import { migrate, type MigrateResult } from './migrate';
@@ -69,6 +70,16 @@ export class AppDb {
     const id = randomUUID();
     this.setSetting('player_id', id);
     return id;
+  }
+
+  /** Chave Ed25519 desta instalação, criada uma vez e mantida no processo main. */
+  playerIdentityPrivateKey(): string {
+    const key = this.setting('player_identity_private_key') ?? generateIdentityPrivateKey();
+    // Nunca gera silenciosamente outra identidade se a chave existente estiver corrompida.
+    const publicKey = identityPublicKey(key);
+    this.setSetting('player_identity_private_key', key);
+    this.setSetting('player_identity_public_key', publicKey);
+    return key;
   }
 
   /** Preferências da tela inicial; um valor corrompido volta ao padrão em vez de travar o app. */

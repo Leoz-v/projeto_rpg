@@ -18,6 +18,7 @@ export interface TableControllerDeps {
   appVersion: string;
   /** Id deste app (`app.db`). */
   playerId: string;
+  identityPrivateKey(): string;
   /** Abre ou cria a campanha a hospedar (`CampaignLibrary`). */
   campaigns: { open(choice: CampaignChoice): OpenCampaign };
   /** Imagens: as do mestre (Host) e o cache do que veio do Host (jogador). */
@@ -99,6 +100,7 @@ export class TableController {
     );
     const server = new HostServer({
       session,
+      identityKeys: store.identityKeys,
       appVersion: deps.appVersion,
       assets: deps.assets,
       port: request.port ?? DEFAULT_PORT,
@@ -154,11 +156,18 @@ export class TableController {
   async join(request: JoinTableRequest): Promise<TableView> {
     this.requireIdle();
     const { deps } = this;
+    let identityPrivateKey: string;
+    try {
+      identityPrivateKey = deps.identityPrivateKey();
+    } catch {
+      throw new TableError('Não foi possível abrir a credencial local do jogador');
+    }
     let client: HostClient;
     try {
       client = await HostClient.connect({
         url: hostUrl(request.address),
         playerId: deps.playerId,
+        identityPrivateKey,
         displayName: request.displayName,
         appVersion: deps.appVersion,
         ...(request.password !== undefined ? { password: request.password } : {}),
