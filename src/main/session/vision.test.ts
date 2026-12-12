@@ -227,6 +227,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(views[ANA.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[ANA.playerId]?.tokens[elariaTokenId]?.name).toBe('Elaria');
 
+    applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+    applyAndCheckViews(session, BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+
     // Cast Magical Darkness (level 2, 15 ft) centered at (8.5, 5.5) covering Inimigo Perto: both Ana (torch) and Bruno (Darkvision) lose sight!
     applyAndCheckViews(
       session,
@@ -242,6 +245,12 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
     expect(views[BRUNO.playerId]?.tokens[nearId]).toBeUndefined();
+
+    // Ana still detects the target imprecisely; Bruno no longer detects it at all.
+    expect(session.state.targets[ANA.playerId]).toEqual([nearId]);
+    expect(session.state.targets[BRUNO.playerId]).toBeUndefined();
+    const denied = session.handle(BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } });
+    expect(denied.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
 
     // Grant Elaria Devil's Sight adjustment -> Elf now sees through Magical Darkness!
     applyAndCheckViews(
@@ -259,6 +268,10 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[ANA.playerId]?.tokens[nearId]?.detectionLevel).toBe('imprecise');
+
+    expect(session.state.targets[BRUNO.playerId]).toBeUndefined();
+    applyAndCheckViews(session, BRUNO.playerId, { kind: 'token.target', data: { tokenIds: [nearId] } }, views);
+    expect(session.state.targets[BRUNO.playerId]).toEqual([nearId]);
 
     // Cast level 3 Daylight overlapping Darkness -> Ana sees Inimigo Perto again!
     applyAndCheckViews(

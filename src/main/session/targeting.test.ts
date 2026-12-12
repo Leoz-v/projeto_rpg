@@ -85,8 +85,11 @@ describe('HostSession: synchronized token targeting (token.target)', () => {
     expect(views[ANA.playerId]?.targets[ANA.playerId]).toEqual([goblin1]);
 
     // Ana cannot target hidden Goblin 2 directly
-    const hiddenAttempt = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [goblin2] } });
-    expect(hiddenAttempt.result.status).toBe('rejected');
+    const rev = session.rev;
+    const hiddenAttempt = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [goblin1, goblin2] } });
+    expect(hiddenAttempt.result).toMatchObject({ status: 'rejected', code: 'not_allowed' });
+    expect(session.state.targets[ANA.playerId]).toEqual([goblin1]);
+    expect(session.rev).toBe(rev);
 
     // Revealing a token must not restore a player's discarded target.
     applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: goblin2, hidden: false } }, views);
