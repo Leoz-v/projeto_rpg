@@ -3,11 +3,7 @@ import type { GameMap } from '../../../shared/protocol';
 import type { MapViewerMode } from './MapView';
 import { defaultViewerModeForMap, formatMapMeta, mapKind, render3dPreviewDataUrl } from './map-preview';
 
-/**
- * Card visual de um mapa criado na campanha: mostra miniatura (imagem 2D,
- * mapa de terreno 3D top-down ou prévia estilizada do grid), badges de tipo e
- * estado ativo, metadados e ações rápidas.
- */
+/** Miniatura e ações da cena no diretório de mapas da campanha. */
 
 function use3dPreview(scene3d: string | null, mapName: string): string | null {
   const [loaded, setLoaded] = useState<{ hash: string; url: string } | null>(null);
@@ -72,21 +68,8 @@ export function MapCard({
       ) : (
         <div className={`map-card-placeholder kind-${kind}`} aria-hidden="true">
           <div className="map-card-grid-frame" style={{ aspectRatio: `${map.width} / ${map.height}` }} />
-          <span className="map-card-placeholder-label">{kind === '3d' ? 'Cena 3D' : `${map.width} × ${map.height}`}</span>
         </div>
       )}
-      <div className="map-card-scrim" aria-hidden="true" />
-      <div className="map-card-badges">
-        <span className={`map-card-badge kind-${kind}`}>
-          {kind === '3d' ? '3D' : kind === 'image2d' ? '2D' : 'Grid'}
-        </span>
-        {isActive && (
-          <span className="map-card-badge live">
-            <span className="map-card-live-dot" aria-hidden="true" />
-            na tela ({activeViewerMode.toUpperCase()})
-          </span>
-        )}
-      </div>
     </>
   );
 
@@ -111,7 +94,9 @@ export function MapCard({
           <strong className="map-card-title" title={map.name}>
             {map.name}
           </strong>
-          <span className="map-card-meta">{meta}</span>
+          <span className="map-card-meta">
+            {isActive ? <strong>Em uso · {activeViewerMode.toUpperCase()}</strong> : kind === '3d' ? '3D' : '2D'} · {meta}
+          </span>
         </div>
         <div className="map-card-actions">
           {isActive ? (

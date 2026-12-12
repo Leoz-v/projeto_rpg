@@ -32,20 +32,20 @@
   from { opacity: 0; transform: translateY(4px); }
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button {
+:where(.lobby, .table-header, .tool-drawer, .feed, .map, .battle-dock) button {
   transition: background-color var(--press), color var(--press), border-color var(--press), filter var(--press), scale var(--press);
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button:enabled:hover {
+:where(.lobby, .table-header, .tool-drawer, .feed, .map, .battle-dock) button:enabled:hover {
   filter: brightness(1.15);
 }
 
-:where(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) button:enabled:active {
+:where(.lobby, .table-header, .tool-drawer, .feed, .map, .battle-dock) button:enabled:active {
   filter: brightness(0.96);
   scale: .97;
 }
 
-:is(.lobby, .table-header, .tool-drawer, .rail, .feed, .map, .battle-dock) :focus-visible {
+:is(.lobby, .table-header, .tool-drawer, .feed, .map, .battle-dock) :focus-visible {
   outline: 2px solid var(--crit);
   outline-offset: 2px;
 }

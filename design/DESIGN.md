@@ -8,7 +8,7 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | --- | --- | --- |
 | Fichas | Buscar personagem ou jogador, abrir retrato, criar personagem e consultar grupos, veículos e facções | Ambos, com as permissões da mesa |
 | Mapas | Criar, importar, escolher a cena ou abrir o estúdio 3D | Mestre |
-| Tokens | Colocar e editar tokens. Também é possível arrastar uma ficha para a cena ou usar o alfinete na lista de personagens | Mestre |
+| Tokens | Escolher um token da cena para editar ou usar o botão de adicionar para voltar à criação. Também é possível arrastar uma ficha para a cena ou usar o alfinete na lista de personagens | Mestre |
 | Encontros | Preparar o encontro, abrir a ficha de encontro, iniciar combate | Mestre |
 | Combate | Acompanhar a ordem sob o mapa e passar a vez. A engrenagem permite ao mestre editar a iniciativa, incluir ou remover participantes e encerrar o combate | Ambos, durante o combate |
 | Jornada | Descanso, passagem de tempo e viagem | Mestre |
@@ -18,11 +18,11 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 | Chat | Responder às pendências, enviar mensagens ou rolar dados | Ambos |
 | Janelas abertas | Trazer uma ficha à frente ou restaurá-la pelo cabeçalho | Ambos, quando há janelas abertas |
 
-O jogador tem Fichas e Sessão no cabeçalho. O mestre dispõe de uma faixa lateral de 76 px. Repetir a seleção recolhe o painel. As janelas das fichas conservam seu conteúdo e seus temas.
+O cabeçalho reúne as ferramentas de cada papel. O jogador vê Fichas e Sessão. O mestre também tem Mapas, Tokens, Encontros, Jornada e Homebrew. Repetir a seleção recolhe o painel. O botão de recolher e a tecla Esc dentro do painel, fora dos campos e diálogos, devolvem o foco à ferramenta. As janelas das fichas conservam seu conteúdo e seus temas.
 
 ## Composição e estados
 
-- Cabeçalho de 60 px. Durante o combate, a ordem dos turnos ocupa uma faixa de cerca de 70 px sob a cena. A conversa mantém a mesma altura. Ferramentas começam com 304 px e a conversa com 342 px, dentro dos limites da janela. O mapa ocupa o restante. Acima de 1200 px, arrastar os divisores ou usar as setas muda as larguras no perfil local. Clique duplo volta ao padrão. Até 1080 px, chat e painel se alternam.
+- Cabeçalho de 60 px. Durante o combate, a ordem dos turnos ocupa uma faixa de cerca de 70 px sob a cena. A conversa mantém a mesma altura. Ferramentas começam com 264 px e a conversa com 342 px, dentro dos limites da janela. O mapa ocupa o restante. Acima de 1200 px, arrastar os divisores ou usar as setas muda as larguras no perfil local. Clique duplo volta ao padrão. Até 1080 px, chat e painel se alternam.
 - A entrada mantém um rascunho por papel. A mesa mantém cada ferramenta montada ao alternar painéis. Antes de uma cena, o mestre pode abrir mapas ou convidar participantes. O jogador pode abrir fichas.
 - Na rolagem rápida, escolher quantidade, visibilidade e dado. A mensagem em edição permanece no campo. Fórmulas digitadas usam a visibilidade do próprio comando. O Host continua resolvendo cada intenção.
 - Em **Exibir no chat**, a característica ou magia aparece com título, origem ou dados de conjuração e descrição. Textos extensos permitem expandir e recolher. **Novas mensagens** volta ao fim do histórico sem interromper a leitura.

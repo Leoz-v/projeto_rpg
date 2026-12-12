@@ -26,20 +26,8 @@ import { GmPanel } from './GmPanel';
 import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
-import { SidebarSection } from './SidebarSection';
-
-const tools = {
-  sheets: ['Fichas', 'address-book'],
-  maps: ['Mapas', 'map'],
-  tokens: ['Tokens', 'chess-pawn'],
-  encounters: ['Encontros', 'shield-halved'],
-  journey: ['Jornada', 'compass'],
-  catalog: ['Homebrew', 'book-open'],
-  session: ['Sessão', 'users'],
-} as const;
-
-export type TableTool = keyof typeof tools;
-const gmTools: TableTool[] = ['maps', 'tokens', 'encounters', 'journey', 'catalog'];
+import { readSectionOpen, SidebarSection, writeSectionOpen } from './SidebarSection';
+import { TableTools, ToolDrawer, type TableTool } from './TableTools';
 
 function Players({ view }: { view: TableView }) {
   const players = Object.entries(view.state.players).sort(([, a], [, b]) => (a.role === b.role ? a.displayName.localeCompare(b.displayName, 'pt-BR') : a.role === 'gm' ? -1 : 1));
@@ -125,7 +113,7 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 }
 
 export function TableScreen({ view }: { view: TableView }) {
-  const [tool, selectTool] = useState<TableTool | null>('sheets');
+  const [tool, selectTool] = useState<TableTool | null>(() => readSectionOpen('tool-drawer', true) ? 'sheets' : null);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
   const [showChat, setShowChat] = useState(() => !compact);
   const chatOpen = showChat && (!compact || !tool);
@@ -137,6 +125,7 @@ export function TableScreen({ view }: { view: TableView }) {
   }, []);
   function setTool(next: TableTool | null) {
     if (compact && next) setShowChat(false);
+    writeSectionOpen('tool-drawer', next !== null);
     selectTool(next);
   }
   function setChatOpen(next: boolean) {
@@ -144,7 +133,6 @@ export function TableScreen({ view }: { view: TableView }) {
     setShowChat(next);
   }
   const gm = view.info.role === 'gm';
-  const rail: TableTool[] = ['sheets', ...(gm ? gmTools : []), 'session'];
   const online = Object.values(view.state.players).filter((player) => player.connected).length;
   const pending = [view.state.pendingAttacks, view.state.pendingInspirations, view.state.pendingZeroHp]
     .reduce((sum, entries) => sum + Object.keys(entries).length, 0);
@@ -250,31 +238,18 @@ export function TableScreen({ view }: { view: TableView }) {
     await leaveTable();
   };
 
-  const navigation = (
-    <nav className={gm ? 'rail' : 'player-tools'} aria-label="Ferramentas da mesa">
-      {rail.map((key) => (
-        <button key={key} type="button" aria-label={tools[key][0]} aria-pressed={tool === key} aria-controls="table-panel"
-          aria-describedby={!gm && key === 'session' ? 'player-count' : undefined}
-          onClick={() => { setTool(tool === key ? null : key); }}>
-          <Icon name={tools[key][1]} />
-          {tools[key][0]}
-          {!gm && key === 'session' && <span id="player-count" className="online-count">{online} online</span>}
-        </button>
-      ))}
-    </nav>
-  );
-
   return (
-    <TableFrame withRail={gm} drawer={tool !== null} feed={chatOpen}>
+    <TableFrame drawer={tool !== null} feed={chatOpen}>
       <header className="table-header">
         <Icon name="dice-d20" className="emblem" />
-        <h1 title={view.state.campaign.name}>{view.state.campaign.name}</h1>
-        <span className="role">{gm ? 'Mestre' : 'Jogador'}</span>
-        {activeMap && <span className="scene-name" title={activeMap.name}><Icon name="map" /> {activeMap.name}</span>}
+        <div className="table-identity">
+          <h1 title={view.state.campaign.name}>{view.state.campaign.name}</h1>
+          <div><span className="role">{gm ? 'Mestre' : 'Jogador'}</span>
+            {activeMap && <span className="scene-name" title={activeMap.name}>{activeMap.name}</span>}
+          </div>
+        </div>
+        <TableTools gm={gm} online={online} tool={tool} onChange={setTool} />
         {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
-        {gm ? <button type="button" className="participants" aria-label={`Sessão, ${online} online`} aria-pressed={tool === 'session'} onClick={() => { setTool(tool === 'session' ? null : 'session'); }}>
-          <Icon name="users" /> {online} <span>online</span>
-        </button> : navigation}
         <OpenWindows view={view} manager={sheetWindows} />
         <button type="button" aria-expanded={chatOpen} aria-controls="table-feed" onClick={() => { setChatOpen(!chatOpen); }}>
           <Icon name="comments" /> Chat
@@ -285,14 +260,7 @@ export function TableScreen({ view }: { view: TableView }) {
           <Icon name="arrow-right-from-bracket" />
         </button>
       </header>
-      {gm && navigation}
-      <aside className="tool-drawer" id="table-panel" aria-label={tool ? tools[tool][0] : undefined} hidden={!tool}>
-        <div className="panel-title">
-          {tool && <><Icon name={tools[tool][1]} /> {tools[tool][0]}</>}
-          <button type="button" aria-label="Recolher painel" onClick={() => { setTool(null); }}>
-            <Icon name="angles-left" />
-          </button>
-        </div>
+      <ToolDrawer tool={tool} onChange={setTool}>
         <div className="tool-panel" hidden={tool !== 'session'}>
           <Players view={view} />
           <HostAddresses view={view} />
@@ -319,6 +287,7 @@ export function TableScreen({ view }: { view: TableView }) {
               view={view}
               stage={stage}
               selectedId={selectedId}
+              onSelectToken={selectSingle}
               fogTool={fogTool}
               onFogTool={setFogTool}
               activeViewerMode={activeViewerMode}
@@ -330,7 +299,7 @@ export function TableScreen({ view }: { view: TableView }) {
             </div>
           </>
         )}
-      </aside>
+      </ToolDrawer>
       {is3dEditorOpen ? (
         <div className="map" aria-hidden="true" />
       ) : !activeMap ? (

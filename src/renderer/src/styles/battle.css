@@ -1,5 +1,5 @@
 .battle-dock {
-  grid-area: 3 / 3;
+  grid-area: 3 / 2;
   min-width: 0;
   container-type: inline-size;
   display: flex;

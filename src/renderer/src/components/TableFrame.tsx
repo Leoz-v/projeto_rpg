@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useState, useSyncExternalStore } from 'react';
 
 const panels = {
-  drawer: { label: 'Largura das ferramentas', id: 'table-panel', min: 284, max: 460, initial: 304, direction: 1 },
+  drawer: { label: 'Largura das ferramentas', id: 'table-panel', min: 248, max: 460, initial: 264, direction: 1 },
   feed: { label: 'Largura da conversa', id: 'table-feed', min: 308, max: 540, initial: 342, direction: -1 },
 };
 type Side = keyof typeof panels;
@@ -20,8 +20,7 @@ function preferred(side: Side) {
 }
 
 // Só a moldura muda durante o arraste. A árvore da mesa é recebida por children.
-export function TableFrame({ withRail, drawer, feed, children }: { withRail: boolean; drawer: boolean; feed: boolean; children: ReactNode }) {
-  const railWidth = withRail ? 76 : 0;
+export function TableFrame({ drawer, feed, children }: { drawer: boolean; feed: boolean; children: ReactNode }) {
   const viewport = useSyncExternalStore(subscribe, () => window.innerWidth);
   const [sizes, setSizes] = useState(() => ({ drawer: preferred('drawer'), feed: preferred('feed') }));
   const max = (side: Side) => Math.max(panels[side].min, Math.min(panels[side].max, Math.floor(viewport * (side === 'drawer' ? 0.24 : 0.26))));
@@ -36,7 +35,7 @@ export function TableFrame({ withRail, drawer, feed, children }: { withRail: boo
         try { localStorage.setItem(`vtt:width:${side}`, String(next)); } catch { /* Só nesta sessão. */ }
       }
     }
-    const position = (x: number) => side === 'drawer' ? x - railWidth : viewport - x;
+    const position = (x: number) => side === 'drawer' ? x : viewport - x;
     return (
       <div className={`divider divider-${side}`} role="separator" tabIndex={0} aria-label={label}
         aria-orientation="vertical" aria-controls={id} aria-valuenow={width(side)} aria-valuemin={min} aria-valuemax={max(side)}
@@ -63,7 +62,7 @@ export function TableFrame({ withRail, drawer, feed, children }: { withRail: boo
   }
 
   return (
-    <div className="table" style={{ '--rail': `${railWidth}px`, '--drawer': `${drawer ? width('drawer') : 0}px`, '--activity': `${feed ? width('feed') : 0}px` } as CSSProperties}>
+    <div className="table" style={{ '--side-width': `${width('drawer')}px`, '--drawer': drawer ? 'var(--side-width)' : '0px', '--activity': `${feed ? width('feed') : 0}px` } as CSSProperties}>
       {children}
       {viewport > 1200 && drawer && divider('drawer')}
       {viewport > 1200 && feed && divider('feed')}
