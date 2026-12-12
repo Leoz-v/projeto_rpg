@@ -74,7 +74,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 ## Interface da mesa
 
-A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis ([decisão 0216](docs/decisions/0216-interface-da-mesa.md)). A ordem dos turnos ocupa uma faixa sob o mapa, independente do chat ([decisão 0217](docs/decisions/0217-combate-independente-do-chat.md)). Consulte o [guia de navegação e estilos](design/DESIGN.md).
+A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis ([decisão 0216](docs/decisions/0216-interface-da-mesa.md)). A ordem dos turnos ocupa uma faixa sob o mapa, independente do chat ([decisão 0217](docs/decisions/0217-combate-independente-do-chat.md)). No chat, o React formata o texto compartilhado e distingue os autores e os resultados resolvidos pelo Host ([decisão 0218](docs/decisions/0218-apresentacao-do-chat.md)). Consulte o [guia de navegação e estilos](design/DESIGN.md).
 
 ## Integração das fichas (Tidy 5e Sheets)
 

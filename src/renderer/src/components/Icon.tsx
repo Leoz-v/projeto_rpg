@@ -18,6 +18,8 @@ const paths = {
   minus: 'M4 12h16',
   fit: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M8 8h8v8H8Z',
   area: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 2v20M2 12h20M6 6l12 12M6 18 18 6',
+  list: 'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
+  check: 'm4 12 5 5L20 6',
   xmark: 'm5 5 14 14M5 19 19 5',
   'map-pin': 'M12 22S4 14 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12ZM12 7a3 3 0 1 0 .01 6A3 3 0 0 0 12 7',
   'paper-plane': 'M2 10 22 2l-7 20-4-9ZM11 13 22 2',

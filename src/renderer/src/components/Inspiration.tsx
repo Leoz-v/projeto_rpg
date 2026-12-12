@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetSelfInspiration } from 'rules-engine';
 import type { Ability } from 'rules-engine/schemas';
@@ -202,7 +203,7 @@ export function InspirationRollBody({ entry, header }: { entry: Extract<ChatEntr
         {entry.effect === 'twenty' ? <span className="hint">o d20 vira</span> : entry.effect === 'reroll' ? <span className="hint">rolou de novo</span> : <code>{entry.dice}</code>}
         <span className="die">{entry.value}</span>
         <span className="total">novo total = {entry.total}</span>
-        {entry.success !== undefined && <span className="tag">{entry.success ? 'passou' : 'falhou'}</span>}
+        {entry.success !== undefined && <RollOutcome success={entry.success}>{entry.success ? 'passou' : 'falhou'}</RollOutcome>}
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

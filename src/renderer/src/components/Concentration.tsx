@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { ChatEntry, Concentration } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -126,7 +127,7 @@ export function ConcentrationSaveBody({ entry, header }: { entry: Extract<ChatEn
         ))}
         <span className="modifier">{signed(entry.modifier)}</span>
         <span className="total">= {entry.total}</span>
-        <span className="tag">{entry.success ? 'mantém' : 'perde'}</span>
+        <RollOutcome success={entry.success}>{entry.success ? 'mantém' : 'perde'}</RollOutcome>
       </p>
       {(entry.advantage.length > 0 || entry.disadvantage.length > 0) && (
         <p className="hint">

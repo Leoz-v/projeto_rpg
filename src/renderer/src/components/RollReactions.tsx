@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SheetRollReaction } from 'rules-engine/damage-reactions';
 import { inspirationRollOf } from 'rules-engine/inspiration';
@@ -183,7 +184,7 @@ export function RollReactionBody({ entry, header }: { entry: Extract<ChatEntry, 
         <span className="total">
           {entry.before} → {entry.after}
         </span>
-        {entry.target && <span className={`tag ${entry.target.after ? 'hit-tag' : 'miss-tag'}`}>{entry.target.after ? 'sucesso' : 'falha'}</span>}
+        {entry.target && <RollOutcome success={entry.target.after} />}
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

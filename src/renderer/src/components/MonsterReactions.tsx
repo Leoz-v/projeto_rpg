@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { MonsterReaction } from 'rules-engine/schemas';
 import type { ChatEntry, Role, SessionState, Token } from '../../../shared/protocol';
@@ -142,7 +143,7 @@ export function MonsterReactionBody({ entry, header }: { entry: Extract<ChatEntr
       <p>
         <span className="roll-label">{entry.actionName}</span> · {entry.monsterName}
         {entry.target && entry.target.name !== entry.monsterName ? ` (${entry.target.name})` : ''}
-        {entry.hit && <span className={`tag ${entry.hit.after ? 'hit-tag' : 'miss-tag'}`}>{entry.hit.after ? 'continua acertando' : 'agora erra'}</span>}
+        {entry.hit && <RollOutcome success={entry.hit.after}>{entry.hit.after ? 'continua acertando' : 'agora erra'}</RollOutcome>}
         {entry.visibility === 'gm' && <span className="tag">secreta</span>}
       </p>
       {entry.notes.map((n, i) => (

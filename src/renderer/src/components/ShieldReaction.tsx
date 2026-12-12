@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useState } from 'react';
 import type { ChatEntry, SessionState, SpellSlotRef } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -67,7 +68,7 @@ export function SpellReactionBody({ entry, header }: { entry: Extract<ChatEntry,
       {header}
       <p>
         <span className="roll-label">{entry.spellName}</span> · {entry.characterName}
-        {entry.hit && <span className={`tag ${entry.hit.after ? 'hit-tag' : 'miss-tag'}`}>{entry.hit.after ? 'continua acertando' : 'agora erra'}</span>}
+        {entry.hit && <RollOutcome success={entry.hit.after}>{entry.hit.after ? 'continua acertando' : 'agora erra'}</RollOutcome>}
       </p>
       {entry.notes.map((n, i) => (
         <p key={i} className="hint">

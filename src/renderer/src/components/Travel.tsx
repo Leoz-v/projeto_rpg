@@ -1,3 +1,4 @@
+import { RollOutcome } from './RollOutcome';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { TravelModeChoice, TravelPace } from 'rules-engine/schemas';
 import { exertionPerHour, maxTravelPace, PACE_NAME, TERRAIN_NAME, TRAVEL, TRAVEL_CHECK, TRAVEL_DAY_HOURS, travelMiles, travelSetupProblem, travelTerrain } from 'rules-engine/travel';
@@ -321,7 +322,7 @@ export function TravelBody({ entry, header }: { entry: Extract<ChatEntry, { kind
         <ul className="hint">
           {entry.checks.map((c) => (
             <li key={c.characterId}>
-              {c.characterName}: {c.total} [{c.dice.join(', ')}]{c.mode === 'advantage' ? ' com Vantagem' : c.mode === 'disadvantage' ? ' com Desvantagem' : ''} contra CD {c.dc}, <strong>{c.success ? 'sucesso' : 'falha'}</strong>
+              {c.characterName}: {c.total} [{c.dice.join(', ')}]{c.mode === 'advantage' ? ' com Vantagem' : c.mode === 'disadvantage' ? ' com Desvantagem' : ''} contra CD {c.dc}, <RollOutcome success={c.success} />
             </li>
           ))}
         </ul>

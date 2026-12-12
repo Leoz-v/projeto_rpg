@@ -1,0 +1,154 @@
+/* O mesmo autor assina conversas e jogadas, inclusive no papel claro. */
+.chat .entry { overflow-wrap: anywhere; }
+.chat-author {
+  --tone: #ded6c8;
+  --dye: #463f37;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-style: normal;
+}
+.chat-author[data-tone="gm"] { --tone: #ffd394; --dye: #754023; }
+.chat-author[data-tone="0"] { --tone: #90dbf6; --dye: #15526c; }
+.chat-author[data-tone="1"] { --tone: #d2b7ff; --dye: #593681; }
+.chat-author[data-tone="2"] { --tone: #ffb2d4; --dye: #803456; }
+.chat-author[data-tone="3"] { --tone: #82e0d4; --dye: #155b55; }
+.chat-author[data-tone="4"] { --tone: #ffb696; --dye: #823d22; }
+.chat-author[data-tone="5"] { --tone: #b1c3ff; --dye: #374982; }
+.chat-author[data-tone="6"] { --tone: #d8df93; --dye: #525c1c; }
+.chat-author[data-tone="7"] { --tone: #f1abfa; --dye: #713376; }
+.author-seal {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tone);
+  background-color: var(--dye);
+  border: 1px solid currentColor;
+  font: 1rem/1 var(--display);
+}
+.chat-author[data-tone="gm"] .author-seal { border-radius: 5px 5px 12px 12px; }
+.chat-author strong { color: var(--tone); font-size: 1rem; }
+.chat-author small { color: var(--muted); font-size: .8rem; }
+.chat-author time { margin-left: auto; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.manual:not(.secret) .chat-author strong { color: var(--dye); }
+.manual:not(.secret) .chat-author small { color: #66523e; }
+
+.chat-text { line-height: 1.45; overflow-wrap: anywhere; }
+.chat-text :is(p, ul, blockquote) { margin: 0; white-space: pre-wrap; }
+.chat-text ul { padding-left: 1.2em; }
+.chat-text li::marker { color: var(--accent); }
+.chat-text blockquote {
+  border-left: 2px solid var(--brass);
+  padding: 2px 0 2px 10px;
+  font-style: italic;
+  color: #e4d6bf;
+}
+.chat-text code, .chat-text .rule-value {
+  color: var(--crit);
+  background: #100e0c80;
+  padding-inline: .23em;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.rule-value { font-weight: 600; }
+.shared-rule {
+  margin-top: 8px;
+  background: linear-gradient(115deg, #d9984520, transparent 95px), #24262e;
+  border-block: 1px solid var(--edge);
+  border-left: 3px solid var(--brass);
+  padding: 12px 14px;
+}
+.shared-rule .rule-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: .84rem;
+}
+.shared-rule h3 { margin: 5px 0; font: 1.55rem/1.1 var(--display); color: var(--text); }
+.rule-source { color: #d4cbbd; font-size: .9rem; line-height: 1.35; white-space: pre-wrap; }
+.rules-text { font-size: .96rem; padding: 10px 0 0; }
+.chat-text.rules-text > * + * { margin-top: .6em; }
+.rules-text strong { color: var(--crit); }
+.shared-rule .rules-text { margin-top: 10px; border-top: 1px solid var(--edge); }
+.rule-preview { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(black 83%, transparent); }
+.shared-rule button.link { margin-top: 10px; }
+
+/* O resultado pertence à jogada ou ao alvo, nunca ao bloco inteiro. */
+.roll-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--verdict);
+  background: color-mix(in srgb, var(--verdict) 12%, transparent);
+}
+.roll-outcome .line-icon { flex: none; stroke-width: 2.7; }
+.roll-outcome.hit-tag, .roll-result:has(> .hit-tag) { --verdict: var(--ok); }
+.roll-outcome.miss-tag, .roll-result:has(> .miss-tag) { --verdict: var(--error); }
+.chat .roll-result:has(> .roll-outcome) .total:not(:has(~ .total)) { color: var(--verdict); }
+.chat .entry.roll .roll-result:has(> .roll-outcome) .die:not(.dropped) { border-color: var(--verdict); }
+.chat .save-results .roll-result > strong { flex-basis: 100%; }
+.chat .entry.roll .die.crit { color: var(--ok); border-color: var(--ok); }
+.chat .entry.roll .die.fumble { color: var(--error); border-color: var(--error); }
+.chat .entry.roll.manual:not(.secret) .die:is(.crit, .fumble) { color: white; }
+.chat .tag.crit-tag { color: var(--ok); border-color: currentColor; }
+.chat .tag.miss-tag { color: var(--error); border-color: currentColor; }
+
+.chat .composer {
+  margin: 0 14px 14px;
+  padding: 6px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--bg);
+  align-items: center;
+  gap: 4px;
+}
+.chat .composer:focus-within { border-color: var(--accent); }
+.chat .composer textarea {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  background: transparent;
+  font-size: .96rem;
+  outline: none;
+}
+.chat .composer .error { padding: 4px 6px; }
+.format-actions { display: flex; gap: 3px; }
+.format-actions button, .composer [type="submit"] {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.format-actions button { background: transparent; border: none; color: var(--muted); font-size: 1rem; }
+.format-actions .quote-mark { font: bold 1.5rem/1 Georgia, serif; padding-top: 7px; }
+.format-actions button:hover { color: var(--accent); background: var(--raised); }
+.format-actions button i { font: italic bold 1.1rem Georgia, serif; }
+.format-actions button code { font-size: .85rem; }
+.composer [type="submit"] { background: var(--gilt); color: var(--bg); border-radius: 50%; }
+.jump-to-chat {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  background: var(--accent-soft);
+  color: var(--crit);
+  border-radius: 0;
+  font-size: .92rem;
+}
+.jump-to-chat svg { rotate: 90deg; }

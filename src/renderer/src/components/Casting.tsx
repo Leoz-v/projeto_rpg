@@ -1,3 +1,4 @@
+import { ChatText } from './ChatText';
 import { waysToCast } from './sheet-availability';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
@@ -836,7 +837,7 @@ export function SpellCastBody({ entry, header, state, viewer }: { entry: CastEnt
       )}
       <details>
         <summary>Texto da magia</summary>
-        <p className="spell-text">{entry.description}</p>
+        <ChatText text={entry.description} rules />
       </details>
     </li>
   );

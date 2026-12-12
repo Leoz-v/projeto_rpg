@@ -389,7 +389,6 @@
 .chat .log { gap: 16px; padding: 18px; scrollbar-width: thin; scrollbar-color: var(--field-border) transparent; }
 .chat .log > li { flex-shrink: 0; }
 .chat .entry.message { padding: 0; border: none; }
-.entry header strong { color: var(--accent); font-size: .96rem; }
 .chat .entry.roll {
   border-radius: 10px;
   border-color: var(--edge);
@@ -403,7 +402,7 @@
   box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #94663852;
   padding: 16px 18px;
 }
-.chat .manual:not(.secret) header strong, .chat .entry.manual:not(.secret) .total { color: var(--rubric); }
+.chat .entry.manual:not(.secret) .total { color: var(--rubric); }
 .chat .manual:not(.secret) :is(header time, .modifier, p code) { color: #66523e; }
 .chat .manual:not(.secret) .roll-result { margin-top: 10px; border-top: 1px solid #9466384d; }
 .chat .manual:not(.secret) .die { color: var(--text); }
@@ -414,7 +413,6 @@
 .chat .entry.roll .die { background: var(--bg); border-color: var(--brass); padding: 4px 6px; }
 .chat .entry.roll .total { margin-left: auto; font: 1.9rem/1 var(--display); }
 .chat .entry.roll:not(.manual) code { color: var(--muted); font-size: .84rem; }
-.chat .entry.message p { line-height: 1.4; }
 .chat .total { color: var(--crit); }
 .chat-empty {
   display: grid;
@@ -473,9 +471,6 @@
 .polyhedron text { font: 600 14px var(--body); }
 .polyhedron:hover svg { transform: translateY(-3px) rotate(-6deg); }
 .polyhedron:active svg { transform: scale(.88); }
-.chat .composer { border: 0; padding: 0 14px 14px; align-items: center; }
-.composer button { height: 44px; width: 44px; padding: 0; border-radius: 50%; background: var(--gilt); }
-.chat .composer textarea { font-size: .96rem; border-radius: 14px; padding-inline: 12px; }
 
 @media (max-width: 1080px) {
   .table-header .role { display: none; }
