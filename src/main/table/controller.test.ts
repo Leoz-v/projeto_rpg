@@ -1,9 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer, type AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { seededRng } from 'rules-engine';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocketServer } from 'ws';
 import type { TableEvent } from '../../shared/ipc';
 import { HostAddressSchema } from '../../shared/ipc-schemas';
 import { AssetStore } from '../assets';
@@ -26,7 +28,7 @@ afterEach(async () => {
 });
 
 /** Um app com o próprio `app.db` e a própria pasta de campanhas, como numa máquina. */
-function app(prepare3dAssetMetrics?: () => Promise<void>): { controller: TableController; events: TableEvent[]; playerId: string; library: CampaignLibrary; assets: AssetStore } {
+function app(prepare3dAssetMetrics?: () => Promise<void>, addresses = () => ['100.64.0.7']): { controller: TableController; events: TableEvent[]; playerId: string; library: CampaignLibrary; assets: AssetStore } {
   const events: TableEvent[] = [];
   const dir = mkdtempSync(join(tmpdir(), 'vtt-table-'));
   dirs.push(dir);
@@ -50,7 +52,7 @@ function app(prepare3dAssetMetrics?: () => Promise<void>): { controller: TableCo
     item: () => undefined,
     spell: () => undefined,
     ...(prepare3dAssetMetrics ? { prepare3dAssetMetrics } : {}),
-    addresses: () => ['100.64.0.7'],
+    addresses,
     emit: (e) => events.push(e),
     listenHost: '127.0.0.1',
   });
@@ -151,6 +153,123 @@ describe('TableController', () => {
     const error = await lost.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(TableError);
     await expect(lost.controller.send({ kind: 'chat.message', data: { text: 'oi' } })).rejects.toThrow('Você não está em uma mesa');
+  });
+});
+
+describe('TableController: lifecycle transitions', () => {
+  const newTable = (name: string, port = 0) => ({ campaign: { kind: 'new' as const, name }, displayName: 'Mestre', port });
+
+  it('reserves the table before opening a second campaign or starting a join', async () => {
+    const gm = app();
+    const opening = gm.controller.host(newTable('Primeira'));
+    await Promise.all([
+      expect(gm.controller.host(newTable('Segunda'))).rejects.toThrow('Aguarde'),
+      expect(gm.controller.join({ address: '127.0.0.1:47820', displayName: 'Ana' })).rejects.toThrow('Aguarde'),
+    ]);
+    expect((await opening).state.campaign.name).toBe('Primeira');
+    expect(gm.library.list().map(({ name }) => name)).toEqual(['Primeira']);
+  });
+
+  it('reserves the table while awaiting a player handshake', async () => {
+    const { gm, port } = await hosted();
+    const ana = app();
+    const request = { address: `127.0.0.1:${port}`, displayName: 'Ana' };
+    const joining = ana.controller.join(request);
+    await Promise.all([
+      expect(ana.controller.join(request)).rejects.toThrow('Aguarde'),
+      expect(ana.controller.host(newTable('Não criada'))).rejects.toThrow('Aguarde'),
+    ]);
+    expect((await joining).info.mode).toBe('player');
+    expect(ana.library.list()).toEqual([]);
+    expect(Object.values(gm.controller.view()?.state.players ?? {}).filter((player) => player.connected)).toHaveLength(2);
+  });
+
+  it('cancels and waits for a pending host to clean up before reopening', async () => {
+    const gm = app();
+    const hosting = gm.controller.host(newTable('Cancelada'));
+    const rejected = expect(hosting).rejects.toThrow('A abertura da mesa foi cancelada');
+    const [saved] = gm.library.list();
+    if (!saved) throw new Error('expected campaign');
+    expect(gm.controller.isHosting(saved.id)).toBe(true);
+    const cleanup = gm.controller.leave();
+    expect(gm.controller.leave()).toBe(cleanup);
+    await expect(gm.controller.host(newTable('Ainda ocupada'))).rejects.toThrow('Aguarde');
+    await Promise.all([cleanup, rejected]);
+    expect(gm.controller.isHosting(saved.id)).toBe(false);
+    expect(gm.controller.view()).toBeNull();
+    const restarted = await gm.controller.host({ campaign: { kind: 'existing', id: saved.id }, displayName: 'Mestre', port: 0 });
+    expect(restarted.state.campaign.id).toBe(saved.id);
+  });
+
+  it('closes an unfinished handshake when leaving, then allows joining another table', async () => {
+    const remote = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    const accepted = new Promise<void>((resolve) => {
+      remote.once('connection', (peer) => { peer.once('message', () => { resolve(); }); });
+    });
+    const closed = new Promise<void>((resolve) => {
+      remote.once('connection', (peer) => { peer.once('close', () => { resolve(); }); });
+    });
+    await new Promise<void>((resolve, reject) => { remote.once('listening', resolve); remote.once('error', reject); });
+    const { port } = remote.address() as AddressInfo;
+    const ana = app();
+    try {
+      const entering = ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+      const rejected = expect(entering).rejects.toThrow('A entrada na mesa foi cancelada');
+      await accepted;
+      const leaving = ana.controller.leave();
+      await expect(ana.controller.host(newTable('Ainda ocupada'))).rejects.toThrow('Aguarde');
+      await Promise.all([leaving, rejected, closed]);
+      expect(ana.controller.view()).toBeNull();
+
+      const live = await hosted();
+      await expect(ana.controller.join({ address: `127.0.0.1:${live.port}`, displayName: 'Ana' }))
+        .resolves.toMatchObject({ info: { mode: 'player' } });
+    } finally {
+      for (const peer of remote.clients) peer.terminate();
+      await new Promise<void>((resolve) => { remote.close(() => { resolve(); }); });
+    }
+  });
+
+  it('keeps the campaign reserved and blocks reopening until host shutdown completes', async () => {
+    const { gm, port } = await hosted();
+    const id = gm.controller.view()?.state.campaign.id;
+    if (!id) throw new Error('expected active campaign');
+    const closing = gm.controller.leave();
+    expect(gm.controller.leave()).toBe(closing);
+    expect(gm.controller.view()).toBeNull();
+    expect(gm.controller.isHosting(id)).toBe(true);
+    await expect(gm.controller.host(newTable('Cedo', port))).rejects.toThrow('Aguarde');
+    await closing;
+    expect(gm.controller.isHosting(id)).toBe(false);
+    await expect(gm.controller.host(newTable('Agora', port))).resolves.toMatchObject({ info: { port } });
+  });
+
+  it('releases the listening port and the database if setup fails after binding', async () => {
+    const probe = createServer();
+    await new Promise<void>((resolve, reject) => { probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { resolve(); }); });
+    const { port } = probe.address() as AddressInfo;
+    await new Promise<void>((resolve, reject) => { probe.close((err) => { if (err) reject(err); else resolve(); }); });
+
+    let ready = false;
+    const gm = app(undefined, () => {
+      if (!ready) throw new Error('Falha de endereços');
+      return ['127.0.0.1'];
+    });
+    const open = gm.library.open.bind(gm.library);
+    const closed = vi.fn();
+    const spy = vi.spyOn(gm.library, 'open').mockImplementation((choice) => {
+      const resource = open(choice);
+      return { ...resource, close: () => { resource.close(); closed(); } };
+    });
+    try {
+      await expect(gm.controller.host(newTable('Falha', port))).rejects.toThrow('Falha de endereços');
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(gm.controller.view()).toBeNull();
+      ready = true;
+      await expect(gm.controller.host(newTable('Tentativa', port))).resolves.toMatchObject({ info: { port } });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

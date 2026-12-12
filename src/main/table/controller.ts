@@ -55,6 +55,19 @@ type Table =
   | { mode: 'host'; info: TableInfo; session: HostSession; server: HostServer; store: OpenCampaign }
   | { mode: 'player'; info: TableInfo; client: HostClient; unsubscribe: () => void };
 
+interface OpeningTable {
+  phase: 'opening';
+  abort: AbortController;
+  done: Promise<void>;
+  campaignId?: string;
+}
+
+type Lifecycle =
+  | { phase: 'idle' }
+  | OpeningTable
+  | { phase: 'active'; table: Table }
+  | { phase: 'closing'; table: Table; done: Promise<void> };
+
 const hasCode = (err: unknown, code: string): boolean => err instanceof Error && 'code' in err && err.code === code;
 
 /** `100.64.0.7` → `ws://100.64.0.7:47820`; mantém a porta se vier. */
@@ -63,7 +76,11 @@ export function hostUrl(address: string): string {
 }
 
 export class TableController {
-  private table: Table | undefined;
+  private lifecycle: Lifecycle = { phase: 'idle' };
+
+  private get table(): Table | undefined {
+    return this.lifecycle.phase === 'active' ? this.lifecycle.table : undefined;
+  }
 
   constructor(private readonly deps: TableControllerDeps) {}
 
@@ -87,45 +104,68 @@ export class TableController {
     }
   }
 
-  async host(request: HostTableRequest): Promise<TableView> {
-    this.requireIdle();
+  host(request: HostTableRequest): Promise<TableView> {
+    return this.openTable((opening) => this.startHosting(request, opening));
+  }
+
+  private async startHosting(request: HostTableRequest, opening: OpeningTable): Promise<TableView> {
     const { deps } = this;
-    const store = this.openCampaign(request.campaign);
-    const session = new HostSession(
-      store.campaign,
-      { playerId: deps.playerId, displayName: request.displayName },
-      { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell },
-      store.restored,
-    );
-    const server = new HostServer({
-      session,
-      appVersion: deps.appVersion,
-      assets: deps.assets,
-      port: request.port ?? DEFAULT_PORT,
-      ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
-      ...(request.password !== undefined ? { password: request.password } : {}),
-      // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
-      onChange: (change) => {
-        if (this.table?.mode !== 'host' || this.table.session !== session) return;
-        this.persist(store, session, change.ops);
-        // Só a janela do chat vai à tela: o custo do IPC não cresce com a campanha (nota 0047).
-        deps.emit({ kind: 'state', rev: change.rev, ...chatWindow(session.state) });
-      },
-    });
-    let port: number;
+    let store: OpenCampaign | undefined;
+    let server: HostServer | undefined;
     try {
-      port = await server.start();
+      const campaign = this.openCampaign(request.campaign);
+      store = campaign;
+      opening.campaignId = campaign.campaign.id;
+      const session = new HostSession(
+        campaign.campaign,
+        { playerId: deps.playerId, displayName: request.displayName },
+        { rng: deps.rng, now: Date.now, newId: randomUUID, monsterExists: (id) => deps.monsterExists(id), assetExists: (sha) => deps.assets.has(sha), readAsset: (sha) => deps.assets.read(sha)?.bytes, ...(deps.resolve3dAssetMetrics ? { resolve3dAssetMetrics: deps.resolve3dAssetMetrics } : {}), pruneSteps: deps.pruneSteps, itemProblems: deps.itemProblems, characterSheet: deps.characterSheet, monsterHpMax: deps.monsterHpMax, creature: deps.creature, item: deps.item, spell: deps.spell },
+        campaign.restored,
+      );
+      server = new HostServer({
+        session,
+        appVersion: deps.appVersion,
+        assets: deps.assets,
+        port: request.port ?? DEFAULT_PORT,
+        ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
+        ...(request.password !== undefined ? { password: request.password } : {}),
+        // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
+        onChange: (change) => {
+          if (this.table?.mode !== 'host' || this.table.session !== session) return;
+          this.persist(campaign, session, change.ops);
+          // Só a janela do chat vai à tela: o custo do IPC não cresce com a campanha (nota 0047).
+          deps.emit({ kind: 'state', rev: change.rev, ...chatWindow(session.state) });
+        },
+      });
+      const port = await server.start();
+      opening.abort.signal.throwIfAborted();
+      const info: TableInfo = { mode: 'host', role: 'gm', playerId: deps.playerId, campaignName: campaign.campaign.name, port, addresses: deps.addresses() };
+      const view = { info, rev: session.rev, ...chatWindow(session.state) };
+      // Grava o mestre desta sessão logo ao abrir.
+      this.persist(campaign, session);
+      opening.abort.signal.throwIfAborted();
+      this.lifecycle = { phase: 'active', table: { mode: 'host', info, session, server, store: campaign } };
+      return view;
     } catch (err: unknown) {
-      store.close();
+      try {
+        await server?.stop();
+      } catch (cleanup: unknown) {
+        this.logCleanup(cleanup);
+      }
+      try {
+        store?.close();
+      } catch (cleanup: unknown) {
+        this.logCleanup(cleanup);
+      }
+      if (opening.abort.signal.aborted) throw new TableError('A abertura da mesa foi cancelada');
       if (hasCode(err, 'EADDRINUSE')) throw new TableError(`A porta ${request.port ?? DEFAULT_PORT} já está em uso`);
-      if (hasCode(err, 'EACCES')) throw new TableError(`Sem permissão para usar a porta ${request.port ?? DEFAULT_PORT}`);
+      if (hasCode(err, 'EACCES')) throw new TableError('Sem permissão para usar a porta escolhida');
       throw err;
     }
-    // Grava o mestre desta sessão (e o nome dele) logo ao abrir.
-    this.persist(store, session);
-    const info: TableInfo = { mode: 'host', role: 'gm', playerId: deps.playerId, campaignName: store.campaign.name, port, addresses: deps.addresses() };
-    this.table = { mode: 'host', info, session, server, store };
-    return { info, rev: session.rev, ...chatWindow(session.state) };
+  }
+
+  private logCleanup(error: unknown): void {
+    this.deps.log?.(`falha ao fechar recursos da mesa: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   private openCampaign(choice: CampaignChoice): OpenCampaign {
@@ -146,53 +186,107 @@ export class TableController {
     }
   }
 
-  /** A campanha está aberta nesta mesa (não pode ser excluída agora). */
+  /** A campanha não pode ser excluída enquanto seu arquivo estiver em uso. */
   isHosting(campaignId: string): boolean {
-    return this.table?.mode === 'host' && this.table.store.campaign.id === campaignId;
+    const current = this.lifecycle;
+    if (current.phase === 'opening') return current.campaignId === campaignId;
+    return (current.phase === 'active' || current.phase === 'closing') &&
+      current.table.mode === 'host' && current.table.store.campaign.id === campaignId;
   }
 
-  async join(request: JoinTableRequest): Promise<TableView> {
-    this.requireIdle();
+  join(request: JoinTableRequest): Promise<TableView> {
+    return this.openTable((opening) => this.startJoining(request, opening));
+  }
+
+  private async startJoining(request: JoinTableRequest, opening: OpeningTable): Promise<TableView> {
     const { deps } = this;
-    let client: HostClient;
+    let client: HostClient | undefined;
+    let stopState: (() => void) | undefined;
+    let stopClose: (() => void) | undefined;
     try {
-      client = await HostClient.connect({
+      const connected = await HostClient.connect({
         url: hostUrl(request.address),
         playerId: deps.playerId,
         displayName: request.displayName,
         appVersion: deps.appVersion,
+        signal: opening.abort.signal,
         ...(request.password !== undefined ? { password: request.password } : {}),
       });
+      client = connected;
+      opening.abort.signal.throwIfAborted();
+      const info: TableInfo = { mode: 'player', role: connected.welcome.role, playerId: deps.playerId, campaignName: connected.welcome.campaignName };
+      const view = { info, rev: connected.rev, ...chatWindow(connected.state, connected.chatFrom) };
+      stopState = connected.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, connected.chatFrom) }); });
+      stopClose = connected.onClose((message) => {
+        // Uma mesa encerrada (ou substituída) não aceita eventos do cliente anterior.
+        const table = this.table;
+        if (table?.mode !== 'player' || table.client !== connected) return;
+        table.unsubscribe();
+        this.lifecycle = { phase: 'idle' };
+        deps.emit({ kind: 'closed', message: message ?? 'A conexão com o Host caiu' });
+      });
+      this.lifecycle = {
+        phase: 'active',
+        table: { mode: 'player', info, client: connected, unsubscribe: () => { stopState?.(); stopClose?.(); } },
+      };
+      return view;
     } catch (err: unknown) {
+      stopState?.();
+      stopClose?.();
+      await client?.closeAndWait();
+      if (opening.abort.signal.aborted) throw new TableError('A entrada na mesa foi cancelada');
       if (err instanceof ConnectError) throw new TableError(err.message);
       throw err;
     }
-    const info: TableInfo = { mode: 'player', role: client.welcome.role, playerId: deps.playerId, campaignName: client.welcome.campaignName };
-    const stopState = client.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, client.chatFrom) }); });
-    const stopClose = client.onClose((message) => {
-      // Fechamento pedido por `leave` já limpou a mesa; aqui só a queda.
-      if (this.table?.mode !== 'player' || this.table.client !== client) return;
-      this.table.unsubscribe();
-      this.table = undefined;
-      deps.emit({ kind: 'closed', message: message ?? 'A conexão com o Host caiu' });
-    });
-    this.table = { mode: 'player', info, client, unsubscribe: () => { stopState(); stopClose(); } };
-    return { info, rev: client.rev, ...chatWindow(client.state, client.chatFrom) };
   }
 
-  /** Sai da mesa; no modo `host`, encerra a mesa para todos. */
-  async leave(): Promise<void> {
-    const table = this.table;
-    this.table = undefined;
-    if (!table) return;
-    if (table.mode === 'host') {
-      await table.server.stop();
-      this.persist(table.store, table.session);
-      table.store.close();
+  /** Reserva a transição antes de abrir o banco ou iniciar a conexão. */
+  private async openTable(start: (opening: OpeningTable) => Promise<TableView>): Promise<TableView> {
+    const phase = this.lifecycle.phase;
+    if (phase === 'active') throw new TableError('Você já está em uma mesa');
+    if (phase !== 'idle') throw new TableError('Aguarde a abertura ou o encerramento da mesa');
+    let finish = (): void => undefined;
+    const done = new Promise<void>((resolve) => { finish = resolve; });
+    const opening: OpeningTable = { phase: 'opening', abort: new AbortController(), done };
+    this.lifecycle = opening;
+    try {
+      return await start(opening);
+    } finally {
+      if (this.lifecycle === opening) this.lifecycle = { phase: 'idle' };
+      finish();
+    }
+  }
+
+  /** Cancela uma abertura ou encerra a mesa; libera a vaga só após a limpeza. */
+  leave(): Promise<void> {
+    const current = this.lifecycle;
+    if (current.phase === 'idle') return Promise.resolve();
+    if (current.phase === 'opening') {
+      current.abort.abort();
+      return current.done;
+    }
+    if (current.phase === 'closing') return current.done;
+
+    const { table } = current;
+    const done = Promise.resolve().then(() => this.closeTable(table)).finally(() => {
+      this.lifecycle = { phase: 'idle' };
+    });
+    this.lifecycle = { phase: 'closing', table, done };
+    return done;
+  }
+
+  private async closeTable(table: Table): Promise<void> {
+    if (table.mode === 'player') {
+      table.unsubscribe();
+      await table.client.closeAndWait();
       return;
     }
-    table.unsubscribe();
-    table.client.close();
+    try {
+      await table.server.stop();
+      this.persist(table.store, table.session);
+    } finally {
+      table.store.close();
+    }
   }
 
   async send(intent: Intent): Promise<IntentResultPayload> {
@@ -247,7 +341,4 @@ export class TableController {
     await table.client.uploadAsset(sha256, local.mime, local.bytes);
   }
 
-  private requireIdle(): void {
-    if (this.table) throw new TableError('Você já está em uma mesa');
-  }
 }

@@ -1,3 +1,4 @@
+import type { VttApi } from '../src/shared/ipc';
 import { chat, expect, freePort, hostCampaign, joinTable, lobbyForm, openTool, requestJoin, say, test } from './support/app';
 
 test('host a campaign, join it and talk', async ({ table: { gm, player } }) => {
@@ -14,6 +15,26 @@ test('host a campaign, join it and talk', async ({ table: { gm, player } }) => {
     await expect(chat(person).getByText('Olá, mesa!')).toBeVisible();
     await expect(chat(person).getByText('Vamos começar.')).toBeVisible();
   }
+});
+
+test('two simultaneous host requests create only one campaign', async ({ open }) => {
+  const gm = await open('Mestre');
+  const port = await freePort();
+  const results = await gm.page.evaluate((listenPort) => {
+    const vtt = (window as unknown as { vtt: VttApi }).vtt;
+    const host = (name: string) => vtt.hostTable({ campaign: { kind: 'new', name }, displayName: 'Mestre', port: listenPort });
+    return Promise.all([host('Campanha única'), host('Campanha concorrente')]);
+  }, port);
+  const winners = results.filter((result) => result.ok);
+  expect(winners).toHaveLength(1);
+  const winner = winners[0];
+  if (!winner?.ok) throw new Error('Nenhuma mesa abriu');
+  const name = winner.value.state.campaign.name;
+  const campaigns = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.listCampaigns());
+  expect(campaigns).toMatchObject({ ok: true, value: [{ name }] });
+  const player = await open('Ana');
+  await joinTable(player, port);
+  await expect(player.page.getByRole('heading', { level: 1, name })).toBeVisible();
 });
 
 test('the Host rolls the dice, and everyone sees the same result', async ({ table: { gm, player } }) => {
