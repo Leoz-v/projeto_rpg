@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Rng } from 'rules-engine';
 import type { ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
-import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent } from '../../shared/protocol';
+import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
 import { CampaignDbError, CampaignNotFoundError, DatabaseTooNewError, type OpenCampaign } from '../db';
@@ -107,7 +107,7 @@ export class TableController {
       // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
       onChange: (change) => {
         if (this.table?.mode !== 'host' || this.table.session !== session) return;
-        this.persist(store, session);
+        this.persist(store, session, change.ops);
         // Só a janela do chat vai à tela: o custo do IPC não cresce com a campanha (nota 0047).
         deps.emit({ kind: 'state', rev: change.rev, ...chatWindow(session.state) });
       },
@@ -138,9 +138,9 @@ export class TableController {
   }
 
   /** Salvar nunca derruba a mesa: a falha é registrada e a sessão segue em memória. */
-  private persist(store: OpenCampaign, session: HostSession): void {
+  private persist(store: OpenCampaign, session: HostSession, ops?: readonly PatchOp[]): void {
     try {
-      store.save(session.state);
+      store.save(session.state, ops);
     } catch (err: unknown) {
       this.deps.log?.(`falha ao salvar a campanha: ${err instanceof Error ? err.message : String(err)}`);
     }

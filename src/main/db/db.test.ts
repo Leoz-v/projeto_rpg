@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultMapFog, defaultMapLighting, type SessionState } from '../../shared/protocol';
+import { defaultMapFog, defaultMapLighting, toPointer, type SessionState } from '../../shared/protocol';
 import { APP_DB_SCHEMA_VERSION, AppDb } from './app-db';
 import { CAMPAIGN_DB_MIGRATIONS, CAMPAIGN_DB_SCHEMA_VERSION, CampaignDb, CampaignDbError } from './campaign-db';
 import { CampaignLibrary, CampaignNotFoundError } from './library';
@@ -329,6 +329,118 @@ describe('CampaignDb', () => {
     }).toThrow();
     expect(db.load().campaign.name).toBe('A Mina Perdida');
     db.close();
+  });
+
+  it('writes one token row for a move and skips writes for session-only changes', () => {
+    const file = join(tempDir(), 'campaign.db');
+    const s = state();
+    const db = CampaignDb.create(file, s.campaign, 0);
+    db.save(s);
+    const probe = openDatabase(file);
+    try {
+      probe.exec(`
+        CREATE TABLE writes (table_name TEXT, row_id TEXT);
+        CREATE TRIGGER token_write AFTER UPDATE ON tokens BEGIN INSERT INTO writes VALUES ('tokens', new.id); END;
+        CREATE TRIGGER map_write AFTER UPDATE ON maps BEGIN INSERT INTO writes VALUES ('maps', new.id); END;
+        CREATE TRIGGER character_write AFTER UPDATE ON characters BEGIN INSERT INTO writes VALUES ('characters', new.id); END;
+        CREATE TRIGGER player_write AFTER UPDATE ON players BEGIN INSERT INTO writes VALUES ('players', new.id); END;
+        CREATE TRIGGER campaign_write AFTER UPDATE ON campaign BEGIN INSERT INTO writes VALUES ('campaign', new.id); END;
+        CREATE TRIGGER chat_write AFTER INSERT ON chat BEGIN INSERT INTO writes VALUES ('chat', new.id); END;
+      `);
+      const token = s.tokens[TOKEN];
+      if (!token) throw new Error('missing token fixture');
+      const position = { x: 500, y: 600 };
+      db.save({ ...s, tokens: { ...s.tokens, [TOKEN]: { ...token, position } } }, [
+        { op: 'replace', path: toPointer('tokens', TOKEN, 'position', 'x'), value: position.x },
+        { op: 'replace', path: toPointer('tokens', TOKEN, 'position', 'y'), value: position.y },
+      ]);
+      expect(db.load().tokens[TOKEN]?.position).toEqual(position);
+      db.save(s, [
+        { op: 'replace', path: toPointer('players', ANA, 'connected'), value: false },
+        { op: 'add', path: toPointer('targets', GM), value: [TOKEN] },
+      ]);
+      expect(probe.prepare('SELECT * FROM writes').all()).toEqual([{ table_name: 'tokens', row_id: TOKEN }]);
+    } finally {
+      probe.close();
+      db.close();
+    }
+  });
+
+  it('commits inserts, updates, removals and chat together like a full save', () => {
+    const s = state();
+    const delta = CampaignDb.create(':memory:', s.campaign, 0);
+    const full = CampaignDb.create(':memory:', s.campaign, 0);
+    try {
+      delta.save(s);
+      full.save(s);
+      const original = s.maps[MAP];
+      const token = s.tokens[TOKEN];
+      const hero = s.characters[HERO];
+      if (!original || !token || !hero) throw new Error('missing fixture');
+      const destination = { ...original, id: randomUUID(), name: 'Vale' };
+      const migrated = { ...token, mapId: destination.id };
+      const playerId = randomUUID();
+      const player = { displayName: 'Bia', role: 'player' as const, connected: true };
+      const character = { ...hero, id: randomUUID(), ownerId: playerId };
+      const entry = { kind: 'message' as const, id: randomUUID(), at: 10, authorId: playerId, text: 'Oi' };
+      // Mover um token e remover seu mapa anterior no mesmo patch preserva o token.
+      const next = {
+        ...s,
+        maps: { [destination.id]: destination },
+        activeMapId: destination.id,
+        tokens: { [TOKEN]: migrated },
+        players: { ...s.players, [playerId]: player },
+        characters: { [character.id]: character },
+        chat: [...s.chat, entry],
+      };
+      delta.save(next, [
+        { op: 'remove', path: toPointer('maps', MAP) },
+        { op: 'add', path: toPointer('maps', destination.id), value: destination },
+        { op: 'replace', path: '/activeMapId', value: destination.id },
+        { op: 'replace', path: toPointer('tokens', TOKEN, 'mapId'), value: migrated.mapId },
+        { op: 'remove', path: toPointer('tokens', HERO_TOKEN) },
+        { op: 'add', path: toPointer('players', playerId), value: player },
+        { op: 'remove', path: toPointer('characters', HERO) },
+        { op: 'add', path: toPointer('characters', character.id), value: character },
+        { op: 'add', path: '/chat/-', value: entry },
+      ]);
+      full.save(next);
+      expect(delta.load()).toEqual(full.load());
+      expect(delta.load().chat).toHaveLength(s.chat.length + 1);
+    } finally {
+      delta.close();
+      full.close();
+    }
+  });
+
+  it('rolls back a failed incremental transaction and reconciles on the next commit', () => {
+    const s = state();
+    const file = join(tempDir(), 'campaign.db');
+    const db = CampaignDb.create(file, s.campaign, 0);
+    db.save(s);
+    const probe = openDatabase(file);
+    try {
+      const token = s.tokens[TOKEN];
+      if (!token) throw new Error('missing token fixture');
+      const position = { x: 99, y: 98 };
+      const next = { ...s, campaign: { ...s.campaign, name: 'Renomeada' }, tokens: { ...s.tokens, [TOKEN]: { ...token, position } } };
+      probe.exec("CREATE TRIGGER fail_token BEFORE UPDATE ON tokens BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+      expect(() => { db.save(next, [
+        { op: 'replace', path: '/campaign/name', value: next.campaign.name },
+        { op: 'replace', path: toPointer('tokens', TOKEN, 'position'), value: position },
+      ]); }).toThrow('test failure');
+      expect(db.load().campaign.name).toBe(s.campaign.name);
+      expect(db.load().tokens[TOKEN]?.position).toEqual(token.position);
+      probe.exec('DROP TRIGGER fail_token');
+      const entry = { kind: 'message' as const, id: randomUUID(), at: 10, authorId: GM, text: 'Depois' };
+      db.save({ ...next, chat: [...next.chat, entry] }, [{ op: 'add', path: '/chat/-', value: entry }]);
+      expect(db.load().campaign.name).toBe(next.campaign.name);
+      expect(db.load().tokens[TOKEN]?.position).toEqual(position);
+      expect(db.load().chat.at(-1)).toEqual(entry);
+    } finally {
+      probe.close();
+      db.close();
+    }
   });
 
   it('refuses to create a campaign over an existing one, and to load an empty file', () => {
