@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { useAnchoredPopover } from './useAnchoredPopover';
 import { splitTokenName } from '../canvas/token-names';
 import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
@@ -140,6 +141,7 @@ export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (
   const mapTokens = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId);
 
   const active = useRef<HTMLLIElement>(null);
+  const { setTrigger, attachPanel, style } = useAnchoredPopover('top-end');
   const current = combat && !combat.hiddenTurn ? combat.combatants[combat.turn] : undefined;
   useEffect(() => {
     active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -184,10 +186,10 @@ export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (
       <div className="combat-actions">
         {gm && (
           <>
-            <button type="button" className="secondary" popoverTarget="battle-options" aria-label="Gerenciar combate" title="Gerenciar combate">
+            <button type="button" className="secondary" ref={setTrigger} popoverTarget="battle-options" aria-label="Gerenciar combate" title="Gerenciar combate">
               <Icon name="gear" />
             </button>
-            <div id="battle-options" popover="auto">
+            <div id="battle-options" popover="auto" ref={attachPanel} style={style}>
               <h3>Iniciativa</h3>
               <ul>
                 {combat.combatants.map((c) => {

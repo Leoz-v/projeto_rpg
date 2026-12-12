@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { useAnchoredPopover } from './useAnchoredPopover';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
 import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from '../tidy';
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
@@ -161,7 +162,7 @@ function windowLabel(view: TableView, spec: TidyWindowSpec): string | undefined 
 }
 
 export function OpenWindows({ view, manager }: { view: TableView; manager: ReturnType<typeof useTidyWindowManager> }) {
-  const menu = useRef<HTMLDivElement>(null);
+  const { setTrigger, attachPanel, style, close } = useAnchoredPopover('bottom-end');
   const visible = manager.windows.flatMap((win) => {
     const label = windowLabel(view, win.spec);
     return label ? [{ ...win, label }] : [];
@@ -169,15 +170,15 @@ export function OpenWindows({ view, manager }: { view: TableView; manager: Retur
   if (!visible.length) return null;
   return (
     <>
-      <button type="button" popoverTarget="open-windows" aria-label="Janelas abertas" title="Janelas abertas">
+      <button type="button" ref={setTrigger} popoverTarget="open-windows" aria-label="Janelas abertas" title="Janelas abertas">
         <Icon name="window-restore" /> {visible.length}
       </button>
-      <div popover="auto" ref={menu} id="open-windows">
+      <div id="open-windows" popover="auto" ref={attachPanel} style={style}>
         <strong>Janelas abertas</strong>
         {visible.map(({ spec, label, minimized }) => (
           <button type="button" key={spec.id} onClick={() => {
             manager.openWindow(spec);
-            menu.current?.hidePopover();
+            close();
           }}>
             <Icon name={minimized ? 'window-restore' : 'window-maximize'} />
             {label}
