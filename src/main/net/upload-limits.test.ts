@@ -60,6 +60,29 @@ it('times out at the original deadline and cancels timers when the connection is
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('releases an expired reservation even when its timer has not run yet', () => {
+  vi.useFakeTimers();
+  let now = 0;
+  const budget = new UploadBudget(2 * MAX_ASSET_BYTES, 1);
+  const ana = new PendingUploads(budget, () => now);
+  const bia = new PendingUploads(budget, () => now);
+  const expired = vi.fn<(replyTo: string) => void>();
+  try {
+    expect(ana.begin('a', 'hash', MAX_ASSET_BYTES, 'reply-a', expired)).toBeDefined();
+    now = ASSET_TIMEOUT_MS - 1;
+    expect(ana.get('a')).toBeDefined();
+    now++;
+    expect(ana.get('a')).toBeUndefined();
+    expect(expired).toHaveBeenCalledExactlyOnceWith('reply-a');
+    expect(bia.begin('b', 'hash', MAX_ASSET_BYTES, 'reply-b', ignoreTimeout)).toBeDefined();
+  } finally {
+    ana.clear();
+    bia.clear();
+  }
+  vi.advanceTimersByTime(ASSET_TIMEOUT_MS);
+  expect(expired).toHaveBeenCalledTimes(1);
+});
+
 it('refills processing and start allowances independently', () => {
   let now = 0;
   const rate = new UploadRate(ASSET_CHUNK_BYTES, ASSET_CHUNK_BYTES, 1, 1, () => now);

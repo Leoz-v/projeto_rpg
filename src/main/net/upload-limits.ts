@@ -31,6 +31,8 @@ interface PendingUpload {
   assembler: ChunkAssembler;
   replyTo: string;
   timer: NodeJS.Timeout;
+  deadline: number;
+  onExpire: (replyTo: string) => void;
   release: () => void;
 }
 
@@ -39,10 +41,19 @@ export class PendingUploads {
   private readonly local = playerUploadBudget();
   private readonly entries = new Map<string, PendingUpload>();
 
-  constructor(private readonly host: UploadBudget) {}
+  constructor(
+    private readonly host: UploadBudget,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
 
   get(id: string): PendingUpload | undefined {
-    return this.entries.get(id);
+    const entry = this.entries.get(id);
+    if (entry && this.now() >= entry.deadline) {
+      // O callback do timer pode estar atrasado pelo loop de eventos.
+      this.expire(id);
+      return undefined;
+    }
+    return entry;
   }
 
   begin(id: string, sha256: string, size: number, replyTo: string, expire: (replyTo: string) => void): PendingUpload | undefined {
@@ -57,14 +68,20 @@ export class PendingUploads {
     const entry: PendingUpload = {
       assembler: new ChunkAssembler(sha256),
       replyTo,
-      timer: setTimeout(() => {
-        this.finish(id);
-        expire(entry.replyTo);
-      }, ASSET_TIMEOUT_MS),
+      deadline: this.now() + ASSET_TIMEOUT_MS,
+      onExpire: expire,
+      timer: setTimeout(() => { this.expire(id); }, ASSET_TIMEOUT_MS),
       release: () => { releaseLocal(); releaseHost(); },
     };
     this.entries.set(id, entry);
     return entry;
+  }
+
+  private expire(id: string): void {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    this.finish(id);
+    entry.onExpire(entry.replyTo);
   }
 
   finish(id: string): void {
