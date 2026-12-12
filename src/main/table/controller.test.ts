@@ -39,6 +39,7 @@ function app(prepare3dAssetMetrics?: () => Promise<void>): { controller: TableCo
     assets,
     appVersion: '0.1.0',
     playerId,
+    identityPrivateKey: appDb.playerIdentityPrivateKey(),
     campaigns: library,
     rng: seededRng(3),
     monsterExists: (id) => id === 'goblin',
@@ -196,6 +197,7 @@ describe('TableController: saved campaigns', () => {
     expect(view.state.activeMapId).not.toBeNull();
     expect(view.state.players[ana.playerId]).toEqual({ displayName: 'Ana', role: 'player', connected: false });
     expect(view.state.players[gm.playerId]).toEqual({ displayName: 'Mestre Leo', role: 'gm', connected: true });
+    await expect(ana.controller.join({ address: `127.0.0.1:${view.info.port ?? 0}`, displayName: 'Ana' })).resolves.toMatchObject({ info: { playerId: ana.playerId } });
   });
 
   it('persists a committed token move before the table is closed', async () => {
@@ -222,8 +224,10 @@ describe('TableController: saved campaigns', () => {
     dirs.push(dir);
     const first = AppDb.open(join(dir, 'app.db'));
     const id = first.playerId();
+    const identity = first.playerIdentityPrivateKey();
     first.close();
     const second = AppDb.open(join(dir, 'app.db'));
+    expect(second.playerIdentityPrivateKey()).toBe(identity);
     expect(second.playerId()).toBe(id);
     second.close();
   });

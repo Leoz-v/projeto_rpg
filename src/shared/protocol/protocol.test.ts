@@ -149,6 +149,7 @@ describe('client messages', () => {
 describe('host messages', () => {
   it('accepts the documented examples', () => {
     const messages = [
+      { type: 'HandshakeChallenge', id: ID, replyTo: REPLY, payload: { campaignId: CAMPAIGN, nonce: 'a'.repeat(64) } },
       { type: 'HandshakeAccept', id: ID, replyTo: REPLY, payload: { protocolVersion: 1, hostAppVersion: '0.1.0', campaignId: CAMPAIGN, campaignName: 'A Mina Perdida', role: 'player' } },
       { type: 'HandshakeReject', id: ID, replyTo: REPLY, payload: { reason: 'protocol_mismatch', message: 'Atualize o app', hostProtocolVersion: 2 } },
       { type: 'IntentResult', id: ID, replyTo: REPLY, payload: { status: 'applied', rev: 42 } },

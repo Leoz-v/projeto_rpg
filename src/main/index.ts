@@ -360,6 +360,7 @@ void app.whenReady().then(() => {
     assets,
     appVersion: app.getVersion(),
     playerId: appDb.playerId(),
+    identityPrivateKey: appDb.playerIdentityPrivateKey(),
     campaigns: library,
     rng: cryptoRng,
     monsterExists,

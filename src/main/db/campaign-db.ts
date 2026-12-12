@@ -156,6 +156,8 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN banked_inspiration_json TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE campaign ADD COLUMN item_definition_drafts_json TEXT NOT NULL DEFAULT 'null';`,
   `ALTER TABLE campaign ADD COLUMN published_item_definitions_json TEXT NOT NULL DEFAULT 'null';`,
+  // Identidades remotas ficam fora do estado da sessão (nota 0225).
+  `CREATE TABLE player_identity_keys (player_id TEXT PRIMARY KEY, public_key TEXT NOT NULL) STRICT;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -251,6 +253,15 @@ export class CampaignDb {
 
   close(): void {
     this.db.close();
+  }
+
+  playerIdentityKey(playerId: string): string | undefined {
+    const row = this.db.prepare('SELECT public_key FROM player_identity_keys WHERE player_id = ?').get(playerId);
+    return row ? z.object({ public_key: z.string().regex(/^[0-9a-f]{88}$/) }).parse(row).public_key : undefined;
+  }
+
+  registerPlayerIdentityKey(playerId: string, publicKey: string): void {
+    this.db.prepare('INSERT INTO player_identity_keys (player_id, public_key) VALUES (?, ?)').run(playerId, publicKey);
   }
 
   private hasCampaign(): boolean {

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { generateIdentityPrivateKey, proveIdentity } from '../identity';
 import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { ASSET_CHUNK_BYTES, ClientMessageSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
+import { ASSET_CHUNK_BYTES, ClientMessageSchema, HandshakeChallengeSchema, type ClientMessage, MAX_FRAME_BYTES, type SessionState } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import { HostSession } from '../session';
 import { decode, encode, type OutgoingHostMessage } from './codec';
@@ -53,8 +54,8 @@ async function host(options: Partial<HostServerOptions> = {}): Promise<{ server:
   return { server, session, url: `ws://127.0.0.1:${port}` };
 }
 
-async function join(url: string, displayName: string, extra: { playerId?: string; password?: string; protocolVersion?: number } = {}): Promise<HostClient> {
-  const client = await HostClient.connect({ url, playerId: extra.playerId ?? randomUUID(), displayName, appVersion: '0.1.0', ...extra });
+async function join(url: string, displayName: string, extra: { playerId?: string; password?: string; protocolVersion?: number; identityPrivateKey?: string } = {}): Promise<HostClient> {
+  const client = await HostClient.connect({ url, playerId: extra.playerId ?? randomUUID(), displayName, appVersion: '0.1.0', identityPrivateKey: generateIdentityPrivateKey(), ...extra });
   clients.push(client);
   return client;
 }
@@ -92,8 +93,11 @@ async function raw(url: string): Promise<{ socket: WebSocket; next: () => Promis
   return { socket, next, closed };
 }
 
-const handshake = (playerId = randomUUID()) =>
-  JSON.stringify({ type: 'Handshake', id: randomUUID(), payload: { protocolVersion: PROTOCOL_VERSION, appVersion: '0.1.0', playerId, displayName: 'Cru' } });
+async function rawHandshake(socket: WebSocket, next: () => Promise<Record<string, unknown>>, playerId = randomUUID()): Promise<void> {
+  socket.send(encode({ type: 'Handshake', payload: { protocolVersion: PROTOCOL_VERSION, appVersion: '0.1.0', playerId, displayName: 'Cru' } }));
+  const challenge = HandshakeChallengeSchema.parse(await next());
+  socket.send(encode({ type: 'HandshakeProof', replyTo: challenge.id, payload: proveIdentity(generateIdentityPrivateKey(), challenge.payload.campaignId, playerId, challenge.payload.nonce) }));
+}
 
 const connectError = async (promise: Promise<unknown>): Promise<ConnectError> => {
   try {
@@ -134,6 +138,39 @@ describe('handshake', () => {
     expect(await connectError(join(url, 'Impostor', { playerId: GM.playerId }))).toMatchObject({ reason: 'duplicate_player' });
   });
 
+  it('requires the enrolled key after disconnect, even with the table password', async () => {
+    const { url, session } = await host({ password: TABLE_PASSWORD });
+    const playerId = randomUUID();
+    const identityPrivateKey = generateIdentityPrivateKey();
+    const ana = await join(url, 'Ana', { playerId, identityPrivateKey, password: TABLE_PASSWORD });
+    ana.close();
+    await vi.waitFor(() => { expect(session.isConnected(playerId)).toBe(false); });
+    expect(await connectError(join(url, 'Impostor', { playerId, password: TABLE_PASSWORD }))).toMatchObject({ reason: 'identity_invalid' });
+    expect(session.isConnected(playerId)).toBe(false);
+    await expect(join(url, 'Ana', { playerId, identityPrivateKey, password: TABLE_PASSWORD })).resolves.toBeInstanceOf(HostClient);
+  });
+
+  it('does not allow a legacy identity to be claimed by the first connection', async () => {
+    const { url, session } = await host();
+    const playerId = randomUUID();
+    session.connect({ playerId, displayName: 'Ana' });
+    session.disconnect(playerId);
+    expect(await connectError(join(url, 'Impostor', { playerId }))).toMatchObject({ reason: 'identity_required' });
+    expect(session.isConnected(playerId)).toBe(false);
+  });
+
+  it('rejects a proof signed for a different challenge before admitting the player', async () => {
+    const { url, session } = await host();
+    const { socket, next } = await raw(url);
+    const playerId = randomUUID();
+    socket.send(encode({ type: 'Handshake', payload: { protocolVersion: PROTOCOL_VERSION, appVersion: '0.1.0', playerId, displayName: 'Ana' } }));
+    const challenge = HandshakeChallengeSchema.parse(await next());
+    const wrongNonce = challenge.payload.nonce === '0'.repeat(64) ? '1'.repeat(64) : '0'.repeat(64);
+    socket.send(encode({ type: 'HandshakeProof', replyTo: challenge.id, payload: proveIdentity(generateIdentityPrivateKey(), challenge.payload.campaignId, playerId, wrongNonce) }));
+    expect(await next()).toMatchObject({ type: 'HandshakeReject', payload: { reason: 'identity_invalid' } });
+    expect(session.roleOf(playerId)).toBeUndefined();
+  });
+
   it('rejects when the table is full', async () => {
     const { url } = await host({ maxPlayers: 1 });
     await join(url, 'Ana');
@@ -150,7 +187,7 @@ describe('handshake', () => {
     const { url } = await host();
     const { socket, next } = await raw(url);
     socket.send(JSON.stringify({ type: 'Ping', id: randomUUID(), payload: { t: 1 } }));
-    socket.send(handshake());
+    await rawHandshake(socket, next);
     expect((await next()).type).toBe('HandshakeAccept');
   });
 
@@ -165,7 +202,7 @@ describe('invalid messages', () => {
   it('answers with invalid_message and keeps the connection', async () => {
     const { url } = await host();
     const { socket, next } = await raw(url);
-    socket.send(handshake());
+    await rawHandshake(socket, next);
     await next(); // HandshakeAccept
     await next(); // StateSnapshot
 
@@ -207,18 +244,24 @@ async function controlledHost(options: Pick<ConnectOptions, 'intentTimeoutMs' | 
         if (!decoded.ok || decoded.value.type !== 'Handshake') throw new Error('esperava Handshake');
         const hello = decoded.value;
         const { campaign } = session.state;
-        session.connect({ playerId: hello.payload.playerId, displayName: hello.payload.displayName });
-        peer.send(encode({
+        const challengeId = randomUUID();
+        peer.send(encode({ type: 'HandshakeChallenge', id: challengeId, replyTo: hello.id, payload: { campaignId: campaign.id, nonce: '0'.repeat(64) } }));
+        peer.once('message', (proofData, proofBinary) => {
+          const proof = decode(ClientMessageSchema, proofData, proofBinary);
+          if (!proof.ok || proof.value.type !== 'HandshakeProof' || proof.value.replyTo !== challengeId) throw new Error('esperava HandshakeProof');
+          session.connect({ playerId: hello.payload.playerId, displayName: hello.payload.displayName });
+          peer.send(encode({
           type: 'HandshakeAccept', replyTo: hello.id,
           payload: { protocolVersion: PROTOCOL_VERSION, hostAppVersion: '0.1.0', campaignId: campaign.id, campaignName: campaign.name, role: 'player' },
         }));
         peer.send(encode({ type: 'StateSnapshot', payload: { rev: session.rev, ...session.snapshotFor(hello.payload.playerId) } }));
-        resolve(peer);
+          resolve(peer);
+        });
       });
     });
   });
   const { port } = server.address() as AddressInfo;
-  const client = await HostClient.connect({ url: `ws://127.0.0.1:${port}`, playerId: randomUUID(), displayName: 'Ana', appVersion: '0.1.0', ...options });
+  const client = await HostClient.connect({ url: `ws://127.0.0.1:${port}`, playerId: randomUUID(), displayName: 'Ana', appVersion: '0.1.0', identityPrivateKey: generateIdentityPrivateKey(), ...options });
   clients.push(client);
   const peer = await connection;
   const closed = new Promise<void>((resolve) => { peer.once('close', () => { resolve(); }); });
@@ -387,7 +430,7 @@ describe('heartbeat', () => {
     const { url } = await host({ timings: { pingIntervalMs: 25, pongTimeoutMs: 1000 } });
     const ana = await join(url, 'Ana');
     const { socket, next, closed } = await raw(url);
-    socket.send(handshake());
+    await rawHandshake(socket, next);
     await next();
     await next();
     // A Ana responde aos Ping (o HostClient faz isso sozinho); o cliente cru não.
