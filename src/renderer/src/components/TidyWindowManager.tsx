@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
 import { TidyActorLimitedSheet, TidySettingsScope, TidyWorldSettingsDialog } from '../tidy';
 import { canInspectToken, canOpenFullCharacter, canOpenFullNpc, limitedCharacter, limitedToken } from './tidy-actor-access';
@@ -169,7 +170,7 @@ export function OpenWindows({ view, manager }: { view: TableView; manager: Retur
   return (
     <>
       <button type="button" popoverTarget="open-windows" aria-label="Janelas abertas" title="Janelas abertas">
-        <i className="fa-solid fa-window-restore" aria-hidden /> {visible.length}
+        <Icon name="window-restore" /> {visible.length}
       </button>
       <div popover="auto" ref={menu} id="open-windows">
         <strong>Janelas abertas</strong>
@@ -178,7 +179,7 @@ export function OpenWindows({ view, manager }: { view: TableView; manager: Retur
             manager.openWindow(spec);
             menu.current?.hidePopover();
           }}>
-            <i className={minimized ? 'fa-solid fa-window-restore' : 'fa-solid fa-window-maximize'} aria-hidden />
+            <Icon name={minimized ? 'window-restore' : 'window-maximize'} />
             {label}
             {minimized && <small>Minimizada</small>}
           </button>
@@ -257,7 +258,7 @@ function FloatingFrame({
         className="sheet-handle"
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <i className="fa-solid fa-grip-vertical" aria-hidden /> {label}
+          <Icon name="grip-vertical" /> {label}
         </span>
         <div style={{ display: 'flex', gap: '0.25rem' }}>
           <button
@@ -266,7 +267,7 @@ function FloatingFrame({
             aria-label={win.minimized ? 'Restaurar janela' : 'Minimizar janela'}
             onClick={onToggleMinimize}
           >
-            <i className={win.minimized ? 'fa-solid fa-window-restore' : 'fa-solid fa-minus'} aria-hidden />
+            <Icon name={win.minimized ? 'window-restore' : 'minus'} />
           </button>
           <button
             type="button"
@@ -274,7 +275,7 @@ function FloatingFrame({
             aria-label="Fechar janela"
             onClick={onClose}
           >
-            <i className="fa-solid fa-xmark" aria-hidden />
+            <Icon name="xmark" />
           </button>
         </div>
       </div>

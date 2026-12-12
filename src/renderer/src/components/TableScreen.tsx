@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import type { GameMap } from '../../../shared/protocol';
@@ -97,7 +98,7 @@ function HostAddresses({ view }: { view: TableView }) {
               <code>{a}:{port}</code>
               <button type="button" className="secondary" title="Copiar endereço" aria-label={`Copiar ${a}:${port}`}
                 onClick={() => void copy(`${a}:${port}`)}>
-                <i className="fa-solid fa-copy" aria-hidden />
+                <Icon name="copy" />
               </button>
             </li>
           ))}
@@ -255,7 +256,7 @@ export function TableScreen({ view }: { view: TableView }) {
         <button key={key} type="button" aria-label={tools[key][0]} aria-pressed={tool === key} aria-controls="table-panel"
           aria-describedby={!gm && key === 'session' ? 'player-count' : undefined}
           onClick={() => { setTool(tool === key ? null : key); }}>
-          <i className={`fa-solid fa-${tools[key][1]}`} aria-hidden />
+          <Icon name={tools[key][1]} />
           {tools[key][0]}
           {!gm && key === 'session' && <span id="player-count" className="online-count">{online} online</span>}
         </button>
@@ -266,37 +267,37 @@ export function TableScreen({ view }: { view: TableView }) {
   return (
     <TableFrame withRail={gm} drawer={tool !== null} feed={chatOpen}>
       <header className="table-header">
-        <i className="fa-solid fa-dice-d20 emblem" aria-hidden />
+        <Icon name="dice-d20" className="emblem" />
         <h1 title={view.state.campaign.name}>{view.state.campaign.name}</h1>
         <span className="role">{gm ? 'Mestre' : 'Jogador'}</span>
-        {activeMap && <span className="scene-name" title={activeMap.name}><i className="fa-solid fa-map" aria-hidden /> {activeMap.name}</span>}
+        {activeMap && <span className="scene-name" title={activeMap.name}><Icon name="map" /> {activeMap.name}</span>}
         {selectedId !== null && <SelectedActor view={view} tokenId={selectedId} onOpen={openTokenSheet} />}
         {gm ? <button type="button" className="participants" aria-label={`Sessão, ${online} online`} aria-pressed={tool === 'session'} onClick={() => { setTool(tool === 'session' ? null : 'session'); }}>
-          <i className="fa-solid fa-users" aria-hidden /> {online} <span>online</span>
+          <Icon name="users" /> {online} <span>online</span>
         </button> : navigation}
         <OpenWindows view={view} manager={sheetWindows} />
         <button type="button" aria-expanded={chatOpen} aria-controls="table-feed" onClick={() => { setChatOpen(!chatOpen); }}>
-          <i className="fa-solid fa-comments" aria-hidden /> Chat{view.state.combat && !chatOpen && ' · Combate'}
+          <Icon name="comments" /> Chat
           {pending > 0 && <span className="tag">{pending} pendente(s)</span>}
         </button>
         <button type="button" className="leave" onClick={() => void leave()} disabled={leaving}
           aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
-          <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden />
+          <Icon name="arrow-right-from-bracket" />
         </button>
       </header>
       {gm && navigation}
       <aside className="tool-drawer" id="table-panel" aria-label={tool ? tools[tool][0] : undefined} hidden={!tool}>
         <div className="panel-title">
-          {tool && <><i className={`fa-solid fa-${tools[tool][1]}`} aria-hidden /> {tools[tool][0]}</>}
+          {tool && <><Icon name={tools[tool][1]} /> {tools[tool][0]}</>}
           <button type="button" aria-label="Recolher painel" onClick={() => { setTool(null); }}>
-            <i className="fa-solid fa-angles-left" aria-hidden />
+            <Icon name="angles-left" />
           </button>
         </div>
         <div className="tool-panel" hidden={tool !== 'session'}>
           <Players view={view} />
           <HostAddresses view={view} />
           <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
-            <i className="fa-solid fa-gear" aria-hidden /> Temas e regras da ficha
+            <Icon name="gear" /> Temas e regras da ficha
           </button>
           <AboutButton className="secondary" />
         </div>
@@ -310,9 +311,7 @@ export function TableScreen({ view }: { view: TableView }) {
           <>
             <div className="tool-panel" hidden={tool !== 'encounters'}>
               {!view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
-              {view.state.combat && !chatOpen && (
-                <button type="button" className="secondary" onClick={() => { setChatOpen(true); }}>Ver combate no chat</button>
-              )}
+
               {activeMap && <button type="button" onClick={() => { sheetWindows.openEncounter(activeMap.id); }}>Ficha de encontro</button>}
             </div>
             <GmPanel
@@ -341,7 +340,7 @@ export function TableScreen({ view }: { view: TableView }) {
             <h2>{gm ? 'Prepare a mesa' : 'Aguardando o mapa'}</h2>
             <p>{gm ? 'Escolha um mapa para começar ou convide o grupo para a sessão.' : 'Enquanto o mestre prepara a cena, você pode abrir sua ficha.'}</p>
             {(gm || tool !== 'sheets') && <button type="button" onClick={() => { setTool(gm ? 'maps' : 'sheets'); }}>
-              <i className={gm ? 'fa-solid fa-map' : 'fa-solid fa-address-book'} aria-hidden /> {gm ? 'Abrir mapas' : 'Abrir fichas'}
+              <Icon name={gm ? 'map' : 'address-book'} /> {gm ? 'Abrir mapas' : 'Abrir fichas'}
             </button>}
             {gm && <button className="secondary" type="button" onClick={() => { setTool('session'); }}>Convidar jogadores</button>}
           </div>
@@ -367,8 +366,8 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
+      {view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
       <aside className="feed" id="table-feed" hidden={!chatOpen} aria-label="Atividade da mesa">
-        {view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
         <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} visible={chatOpen} />
       </aside>
       <TidyWindowLayer view={view} manager={sheetWindows} />

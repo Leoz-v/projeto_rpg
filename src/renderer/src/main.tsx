@@ -5,6 +5,7 @@ import { App } from './App';
 import './styles.css';
 import './styles/lobby.css';
 import './styles/table.css';
+import './styles/battle.css';
 import './styles/visual-active-effects.css';
 
 // Evita a sondagem `new Function("")` do JIT do Zod v4 sob a CSP restritiva do Electron.

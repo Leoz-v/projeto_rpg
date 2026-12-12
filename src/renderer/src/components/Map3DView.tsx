@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { ImageSource, Texture } from 'pixi.js';
 import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -877,7 +878,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          <i className="fa-solid fa-crosshairs" aria-hidden /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
+          <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
         </button>
         {targetedIds.length > 0 && (
           <button
@@ -905,7 +906,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          <i className="fa-solid fa-ruler" aria-hidden /> Régua
+          <Icon name="ruler" /> Régua
         </button>
         <button
           type="button"
@@ -924,7 +925,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             });
           }}
         >
-          <i className="fa-solid fa-lightbulb" aria-hidden /> Luz
+          <Icon name="lightbulb" /> Luz
         </button>
         {isGm && (
           <button
@@ -943,7 +944,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
               }
             }}
           >
-            <i className="fa-solid fa-cloud" aria-hidden /> Névoa
+            <Icon name="cloud" /> Névoa
           </button>
         )}
         <button type="button" className={gridVisible ? 'active' : ''} onClick={toggleGrid}>

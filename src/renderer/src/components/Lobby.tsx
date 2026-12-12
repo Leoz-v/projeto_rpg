@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { type SyntheticEvent, useEffect, useState } from 'react';
 import type { AppInfo, CampaignChoice, CampaignSummary, Preferences } from '../../../shared/ipc';
 import { DEFAULT_PORT } from '../../../shared/protocol';
@@ -71,10 +72,10 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
           {selected === NEW_CAMPAIGN ? null : (
             <>
               <button type="button" className="secondary" disabled={busy} onClick={() => { setSelected(NEW_CAMPAIGN); onError(null); }}>
-                <i className="fa-solid fa-plus" aria-hidden /> Nova
+                <Icon name="plus" /> Nova
               </button>
               <button type="button" className="secondary danger" title="Excluir esta campanha" aria-label="Excluir esta campanha" onClick={() => void remove()} disabled={busy}>
-                <i className="fa-solid fa-trash-can" aria-hidden />
+                <Icon name="trash-can" />
               </button>
             </>
           )}
@@ -97,7 +98,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
         </label>
       </div>
       <button type="submit" disabled={busy || !displayName.trim() || (selected === NEW_CAMPAIGN && !campaignName.trim())}>
-        {busy ? 'Abrindo…' : 'Hospedar mesa'} <i className="fa-solid fa-arrow-right" aria-hidden />
+        {busy ? 'Abrindo…' : 'Hospedar mesa'} <Icon name="arrow-right" />
       </button>
     </form>
   );
@@ -132,7 +133,7 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
         <input type="password" autoComplete="off" maxLength={100} placeholder="Sem senha" value={password} onChange={(e) => { setPassword(e.target.value); }} />
       </label>
       <button type="submit" disabled={busy || !displayName.trim() || !address.trim()}>
-        {busy ? 'Conectando…' : 'Entrar na mesa'} <i className="fa-solid fa-arrow-right" aria-hidden />
+        {busy ? 'Conectando…' : 'Entrar na mesa'} <Icon name="arrow-right" />
       </button>
     </form>
   );
@@ -177,7 +178,7 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
   return (
     <main className="lobby">
       <div className="cover">
-        <h1><i className="fa-solid fa-dice-d20" aria-hidden /> VTT</h1>
+        <h1><Icon name="dice-d20" /> VTT</h1>
         <div className="cover-caption">
           <div aria-hidden className="ornament">✦</div>
           Mesa virtual
@@ -189,10 +190,10 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
           <UpdateNotice />
           <div className="roles" role="group" aria-label="Papel na mesa">
             <button type="button" aria-pressed={host} disabled={busy} onClick={() => { setHost(true); setError(null); }}>
-              <i className="fa-solid fa-crown" aria-hidden /> Mestre
+              <Icon name="crown" /> Mestre
             </button>
             <button type="button" aria-pressed={!host} disabled={busy} onClick={() => { setHost(false); setError(null); }}>
-              <i className="fa-solid fa-hat-wizard" aria-hidden /> Jogador
+              <Icon name="hat-wizard" /> Jogador
             </button>
           </div>
           {notice && !error && <p className="notice" role="status">{notice}</p>}

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { Icon } from './Icon';
+import { splitTokenName } from '../canvas/token-names';
+import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { type Intent, MAX_INITIATIVE, MIN_INITIATIVE, type Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -94,7 +96,7 @@ function JoinForm({ tokens, label, kind }: { tokens: readonly Token[]; label: st
 }
 
 /** Iniciativa editável pelo mestre (override): grava ao sair do campo ou com Enter. */
-function InitiativeInput({ tokenId, value }: { tokenId: string; value: number }) {
+function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: number; name: string }) {
   const [draft, setDraft] = useState(String(value));
   const [saved, setSaved] = useState(value);
   const { send } = useSend();
@@ -115,7 +117,7 @@ function InitiativeInput({ tokenId, value }: { tokenId: string; value: number })
     <input
       type="number"
       className="initiative-input"
-      aria-label="Iniciativa"
+      aria-label={`Iniciativa de ${name}`}
       min={MIN_INITIATIVE}
       max={MAX_INITIATIVE}
       value={draft}
@@ -137,6 +139,12 @@ export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (
   const { send, error, busy } = useSend();
   const mapTokens = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId);
 
+  const active = useRef<HTMLLIElement>(null);
+  const current = combat && !combat.hiddenTurn ? combat.combatants[combat.turn] : undefined;
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [current?.tokenId, combat?.round]);
+
   if (!combat) {
     if (!gm) return null;
     return (
@@ -146,90 +154,81 @@ export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (
     );
   }
 
-  const current = combat.hiddenTurn ? undefined : combat.combatants[combat.turn];
   const currentToken = current ? state.tokens[current.tokenId] : undefined;
   const outside = mapTokens.filter((t) => !combat.combatants.some((c) => c.tokenId === t.id));
   return (
-    <SidebarSection
-      id="combat"
-      title="Combate"
-      ariaLabel="Combate"
-      className="combat active"
-      badge={<span className="tag">rodada {combat.round}</span>}
-      defaultOpen
-      autoExpandWhen
-    >
-      <ol className="turn-order">
+    <section className="combat battle-dock" aria-label="Combate">
+      <div className="round">
+        <span>{combat.hiddenTurn ? 'Vez do mestre' : 'Combate'}</span>
+        <strong>rodada {combat.round}</strong>
+      </div>
+      <ol className="turn-order" aria-label="Ordem dos turnos">
         {combat.combatants.map((c) => {
           const token = state.tokens[c.tokenId];
+          const name = token?.name ?? 'Fora da visão';
+          const { stem, number } = splitTokenName(name);
           const isCurrent = c === current;
           return (
-            <li key={c.tokenId} className={isCurrent ? 'current' : undefined} aria-current={isCurrent ? 'step' : undefined}>
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  onSelect(c.tokenId);
-                }}
-              >
-                {token?.name ?? 'Fora da visão'}
+            <li key={c.tokenId} ref={isCurrent ? active : null} className={isCurrent ? 'current' : undefined} aria-current={isCurrent ? 'step' : undefined}>
+              <button type="button" className="link" title={name} aria-label={name} onClick={() => { onSelect(c.tokenId); }}>
+                {token?.image && token.detectionLevel !== 'imprecise'
+                  ? <img src={`vtt-asset://${token.image}`} alt="" />
+                  : <Icon name="chess-pawn" />}
+                <span>{stem}</span>{number && <strong>{number}</strong>}
               </button>
-              {gm && c.initiative !== null ? (
-                <InitiativeInput tokenId={c.tokenId} value={c.initiative} />
-              ) : (
-                <span className="initiative" title={c.initiative === null ? 'Iniciativa só para o mestre' : 'Iniciativa'}>
-                  {c.initiative ?? '?'}
-                </span>
-              )}
-              {gm && (
-                <button
-                  type="button"
-                  className="link"
-                  title="Tirar do combate"
-                  aria-label={`Tirar ${token?.name ?? 'token'} do combate`}
-                  onClick={() => {
-                    send({ kind: 'combat.remove', data: { tokenId: c.tokenId } });
-                  }}
-                >
-                  ×
-                </button>
-              )}
+              {c.initiative !== null && <span className="initiative" title="Iniciativa">{c.initiative}</span>}
             </li>
           );
         })}
       </ol>
-      {combat.hiddenTurn && <p className="hint">Vez do mestre</p>}
       <div className="combat-actions">
         {gm && (
-          <button type="button" className="secondary small" disabled={busy} onClick={() => { send({ kind: 'combat.previous', data: {} }); }}>
-            Turno anterior
-          </button>
+          <>
+            <button type="button" className="secondary" popoverTarget="battle-options" aria-label="Gerenciar combate" title="Gerenciar combate">
+              <Icon name="gear" />
+            </button>
+            <div id="battle-options" popover="auto">
+              <h3>Iniciativa</h3>
+              <ul>
+                {combat.combatants.map((c) => {
+                  const name = state.tokens[c.tokenId]?.name ?? 'Fora da visão';
+                  return (
+                    <li key={c.tokenId}>
+                      <span>{name}</span>
+                      {c.initiative !== null && <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />}
+                      <button type="button" className="secondary danger" disabled={busy}
+                        title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
+                        onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>
+                        <Icon name="xmark" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {outside.length > 0 && (
+                <details>
+                  <summary>Adicionar ao combate</summary>
+                  <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
+                </details>
+              )}
+              <button type="button" className="secondary danger" disabled={busy}
+                onClick={() => { if (window.confirm('Encerrar o combate?')) send({ kind: 'combat.end', data: {} }); }}>
+                Encerrar combate
+              </button>
+            </div>
+            <button type="button" className="secondary previous" title="Turno anterior" aria-label="Turno anterior" disabled={busy}
+              onClick={() => { send({ kind: 'combat.previous', data: {} }); }}>
+              <Icon name="arrow-right" />
+            </button>
+          </>
         )}
         {(gm || controls(view, currentToken)) && (
-          <button type="button" className="small" disabled={busy} onClick={() => { send({ kind: 'combat.next', data: {} }); }}>
-            {gm ? 'Próximo turno' : 'Encerrar meu turno'}
-          </button>
-        )}
-        {gm && (
-          <button
-            type="button"
-            className="secondary small danger"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm('Encerrar o combate?')) send({ kind: 'combat.end', data: {} });
-            }}
-          >
-            Encerrar combate
+          <button type="button" className="advance" disabled={busy} onClick={() => { send({ kind: 'combat.next', data: {} }); }}>
+            {gm ? 'Próximo turno' : 'Encerrar meu turno'} <Icon name="arrow-right" />
           </button>
         )}
       </div>
-      {error && <p className="error">{error}</p>}
-      {gm && outside.length > 0 && (
-        <details>
-          <summary>Adicionar ao combate</summary>
-          <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
-        </details>
-      )}
-    </SidebarSection>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

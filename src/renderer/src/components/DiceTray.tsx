@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useState } from 'react';
 
 // Silhueta e arestas de cada dado. O valor continua como texto legível pelo Chromium.
@@ -23,7 +24,7 @@ export function DiceTray({ busy, onRoll }: { busy: boolean; onRoll: (command: st
         <button type="button" disabled={busy || count === 100} aria-label="Adicionar dado" onClick={() => { setCount(count + 1); }}>+</button>
         <button type="button" aria-pressed={secret} disabled={busy} onClick={() => { setSecret(!secret); }}
           title={secret ? 'Só você e o mestre veem a rolagem rápida' : 'Todos veem a rolagem rápida'}>
-          <i className={secret ? 'fa-solid fa-lock' : 'fa-solid fa-users'} aria-hidden /> {secret ? 'Secreta' : 'Pública'}
+          <Icon name={secret ? 'lock' : 'users'} /> {secret ? 'Secreta' : 'Pública'}
         </button>
       </div>
       {dice.map(([die, shape]) => {

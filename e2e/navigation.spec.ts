@@ -1,5 +1,5 @@
 import { chat, expect, lobbyForm, openTool, test } from './support/app';
-import { canvas, createMap, openHud, tokenOf } from './support/map';
+import { canvas, createMap, openHud, placeMonster, tokenOf } from './support/map';
 
 test('changing lobby role keeps both drafts and exposes only the active form', async ({ open }) => {
   const person = await open('Lia');
@@ -56,6 +56,17 @@ test('desktop directory places a linked token and restores a minimized character
   await player.page.setViewportSize({ width: 1920, height: 1080 });
   await createMap(gm, 'Travessia');
   await openTool(gm, 'Fichas');
+  const zoom = page.getByRole('group', { name: 'Zoom do mapa' });
+  const scale = zoom.locator('output');
+  const fitted = await scale.innerText();
+  await zoom.getByRole('button', { name: 'Aproximar' }).click();
+  await expect(scale).not.toHaveText(fitted);
+  await zoom.getByRole('button', { name: 'Enquadrar mapa' }).click();
+  await expect(scale).toHaveText(fitted);
+  await page.getByText('Área livre', { exact: true }).click();
+  await page.getByLabel('Forma da área').selectOption('cone');
+  await expect(page.getByRole('button', { name: 'Posicionar', exact: true })).toBeDisabled();
+  await page.getByText('Área livre', { exact: true }).click();
   const directory = page.getByRole('region', { name: 'Personagens' });
   await directory.getByLabel('Novo personagem').fill('Miranda');
   await directory.getByLabel('Jogador').selectOption({ label: player.name });
@@ -83,4 +94,33 @@ test('desktop directory places a linked token and restores a minimized character
   await page.getByRole('button', { name: 'Chat', exact: true }).click();
   await expect.poll(width).toBeGreaterThan(initial);
   await openHud(gm, 'Miranda');
+});
+
+test('initiative remains usable with chat closed and GM edits stay private', async ({ table: { gm, player } }) => {
+  await gm.page.setViewportSize({ width: 1600, height: 900 });
+  await player.page.setViewportSize({ width: 1920, height: 1080 });
+  await createMap(gm, 'Ruínas');
+  await placeMonster(gm, 'Wolf', { name: 'Companheiro', owner: player.name });
+  await openTool(gm, 'Encontros');
+  await gm.page.getByRole('button', { name: 'Iniciar combate' }).click();
+  for (const person of [gm, player]) {
+    await person.page.getByRole('button', { name: 'Chat', exact: true }).click();
+    await expect(chat(person)).toBeHidden();
+    await expect(person.page.getByRole('region', { name: 'Combate', exact: true })).toContainText('Companheiro');
+  }
+  await expect(player.page.getByRole('button', { name: 'Gerenciar combate' })).toHaveCount(0);
+  await player.page.getByRole('button', { name: 'Encerrar meu turno' }).click();
+  await expect(gm.page.getByText('rodada 2', { exact: true })).toBeVisible();
+  const options = gm.page.getByRole('button', { name: 'Gerenciar combate' });
+  await options.press('Enter');
+  const initiative = gm.page.getByLabel('Iniciativa de Companheiro');
+  await initiative.fill('24');
+  await initiative.press('Enter');
+  await expect(gm.page.locator('.turn-order .initiative')).toHaveText('24');
+  await initiative.press('Escape');
+  await expect(initiative).toBeHidden();
+  await expect(options).toBeFocused();
+  await options.click();
+  await gm.page.getByRole('button', { name: 'Encerrar combate' }).click();
+  await expect(player.page.getByRole('region', { name: 'Combate', exact: true })).toHaveCount(0);
 });

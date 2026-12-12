@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { sendIntent } from '../store/table';
@@ -113,7 +114,7 @@ export function Characters({ view, stage, onOpen }: { view: TableView; stage: Ma
                       void dropTokenOnMap({ kind: 'character', characterId: c.id, label: c.name }, stage.viewCenter(), map, view.state)
                         .then((message) => { setError(message); setPlacing(null); });
                     }}>
-                    <i className="fa-solid fa-map-pin" aria-hidden />
+                    <Icon name="map-pin" />
                   </button>
                 )}
               </li>
@@ -124,7 +125,7 @@ export function Characters({ view, stage, onOpen }: { view: TableView; stage: Ma
       {error && <p className="error" role="alert">{error}</p>}
       {characters.length > 0 && (
         <button type="button" className="secondary toggle-actor" aria-expanded={adding} onClick={() => { setAdding(!adding); }}>
-          <i className={adding ? 'fa-solid fa-xmark' : 'fa-solid fa-plus'} aria-hidden /> {adding ? 'Cancelar' : 'Novo personagem'}
+          <Icon name={adding ? 'xmark' : 'plus'} /> {adding ? 'Cancelar' : 'Novo personagem'}
         </button>
       )}
       {(characters.length === 0 || adding) && <form className="stack" onSubmit={(e) => void create(e)}>
