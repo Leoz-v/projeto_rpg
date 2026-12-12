@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type AssetMime, MAX_ASSET_BYTES, Sha256Schema } from '../../shared/protocol';
 
@@ -21,6 +22,45 @@ export interface StoredAsset {
   sha256: string;
   mime: AssetMime;
   size: number;
+}
+
+export interface AssetDownloadSource {
+  size: number;
+  mime: AssetMime;
+  read(offset: number, length: number): Promise<Buffer>;
+  close(): Promise<void>;
+}
+
+async function readSlice(file: FileHandle, offset: number, length: number): Promise<Buffer> {
+  const bytes = Buffer.allocUnsafe(length);
+  let filled = 0;
+  while (filled < length) {
+    const { bytesRead } = await file.read(bytes, filled, length - filled, offset + filled);
+    if (bytesRead === 0) throw new AssetError('Asset incompleto');
+    filled += bytesRead;
+  }
+  return bytes;
+}
+
+/** O JSON já foi validado no put; aqui só identificamos o tipo sem reler o documento inteiro. */
+async function downloadMime(file: FileHandle, size: number, signal: AbortSignal): Promise<AssetMime | undefined> {
+  const head = await readSlice(file, 0, Math.min(size, 4_096));
+  const image = sniffImageMime(head);
+  if (image) return image;
+  let start = startsWith(head, [0xef, 0xbb, 0xbf]) ? 3 : 0;
+  let offset = 0;
+  let part = head;
+  for (;;) {
+    signal.throwIfAborted();
+    for (let i = start; i < part.length; i++) {
+      const b = part[i];
+      if (b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) return b === 0x7b ? 'application/json' : undefined;
+    }
+    offset += part.length;
+    if (offset >= size) return undefined;
+    part = await readSlice(file, offset, Math.min(4_096, size - offset));
+    start = 0;
+  }
 }
 
 export function sha256Hex(bytes: Uint8Array): string {
@@ -74,6 +114,35 @@ export class AssetStore {
     const bytes = readFileSync(this.pathOf(sha256));
     const mime = sniffMime(bytes);
     return mime ? { bytes, mime } : undefined;
+  }
+
+  /** Abre um asset imutável para download sem carregar o arquivo em memória. */
+  async openDownload(sha256: string, signal: AbortSignal): Promise<AssetDownloadSource | undefined> {
+    signal.throwIfAborted();
+    let file: FileHandle;
+    try {
+      file = await open(this.pathOf(sha256), 'r');
+    } catch (err: unknown) {
+      if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return undefined;
+      throw err;
+    }
+    let handedOff = false;
+    try {
+      const stats = await file.stat();
+      if (!stats.isFile() || stats.size < 1 || stats.size > MAX_ASSET_BYTES) return undefined;
+      signal.throwIfAborted();
+      const mime = await downloadMime(file, stats.size, signal);
+      signal.throwIfAborted();
+      if (!mime) return undefined;
+      handedOff = true;
+      return {
+        size: stats.size, mime,
+        read: (offset, length) => readSlice(file, offset, length),
+        close: () => file.close(),
+      };
+    } finally {
+      if (!handedOff) await file.close();
+    }
   }
 
   /**

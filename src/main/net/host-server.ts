@@ -15,8 +15,10 @@ import {
   PONG_TIMEOUT_MS,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
-import { AssetError, sniffImageMime, toChunks } from '../assets';
+import { type AssetDownloadSource, AssetError, sniffImageMime } from '../assets';
 import type { HostSession, IntentOutcome, StateChange } from '../session';
+import { AssetDownloads } from './asset-downloads';
+import { DOWNLOAD_HIGH_WATER_BYTES, waitForDownloadSocket, writeDownloadFrame } from './download-socket';
 import { decode, encode, type OutgoingHostMessage } from './codec';
 import { hostUploadBudget, hostUploadRate, PendingUploads, playerUploadRate, uploadChunkBytes, type UploadRate } from './upload-limits';
 
@@ -45,7 +47,7 @@ export interface HostServerOptions {
   log?: (message: string) => void;
   /** Assets que o Host entrega (`AssetRequest`) e recebe (`AssetUploadChunk`); sem ele, todo pedido é `asset_not_found`. */
   assets?: {
-    read(sha256: string): { bytes: Buffer; mime: AssetMime } | undefined;
+    openDownload?(sha256: string, signal: AbortSignal): Promise<AssetDownloadSource | undefined>;
     put?(bytes: Buffer, expectedSha256?: string): { sha256: string; mime: AssetMime; size: number };
   };
 }
@@ -55,6 +57,7 @@ interface Peer {
   playerId?: string;
   lastPong: number;
   handshakeTimer?: NodeJS.Timeout;
+  downloads?: AssetDownloads;
   uploads?: PendingUploads;
   uploadRate?: UploadRate;
   uploadRateNoticeAt?: number;
@@ -96,6 +99,7 @@ export class HostServer {
   async stop(): Promise<void> {
     clearInterval(this.heartbeat);
     for (const peer of this.peers) {
+      peer.downloads?.stop();
       peer.uploads?.clear();
       peer.socket.terminate();
     }
@@ -129,6 +133,7 @@ export class HostServer {
     socket.on('message', (raw: RawData, isBinary: boolean) => { this.receive(peer, raw, isBinary); });
     socket.on('close', () => { this.drop(peer); });
     socket.on('error', (err) => {
+      peer.downloads?.stop();
       peer.uploads?.clear();
       this.log(`erro na conexão: ${err.message}`);
     });
@@ -187,14 +192,22 @@ export class HostServer {
     }
   }
 
-  /** Manda o asset em pedaços, em ordem, todos como resposta ao mesmo pedido. */
+  /** Enfileira o pedido sem ler o arquivo no caminho das ações da mesa. */
   private sendAsset(peer: Peer, replyTo: string, sha256: string): void {
-    const asset = this.options.assets?.read(sha256);
-    if (!asset) {
-      this.send(peer, { type: 'Error', replyTo, payload: { code: 'asset_not_found', message: 'Asset não encontrado' } });
-      return;
-    }
-    for (const chunk of toChunks(sha256, asset.mime, asset.bytes)) this.send(peer, { type: 'AssetChunk', replyTo, payload: chunk });
+    const assets = this.options.assets;
+    peer.downloads ??= new AssetDownloads({
+      open: (sha, signal) => assets?.openDownload?.(sha, signal) ?? Promise.resolve(undefined),
+      ready: (signal) => waitForDownloadSocket(peer.socket, signal),
+      send: (id, payload, signal) => writeDownloadFrame(peer.socket, { type: 'AssetChunk', replyTo: id, payload }, signal),
+      fail: (id, code, message) => {
+        // Não acrescente respostas de erro a um socket que não está drenando.
+        if (peer.socket.bufferedAmount <= DOWNLOAD_HIGH_WATER_BYTES) {
+          this.send(peer, { type: 'Error', replyTo: id, payload: { code, message } });
+        }
+      },
+      log: (message) => { this.log(message); },
+    });
+    peer.downloads.request(replyTo, sha256);
   }
 
   /** Recebe pedaços de uma imagem enviada por um jogador, valida e grava no `AssetStore`. */
@@ -328,6 +341,7 @@ export class HostServer {
 
   private drop(peer: Peer): void {
     clearTimeout(peer.handshakeTimer);
+    peer.downloads?.stop();
     peer.uploads?.clear();
     this.peers.delete(peer);
     if (peer.playerId === undefined) return;

@@ -109,3 +109,35 @@ test('a player imports a portrait and the Host can display it', async ({ table: 
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test('the player downloads and displays a portrait imported only on the Host', async ({ table: { gm, player } }) => {
+  const scratch = mkdtempSync(join(tmpdir(), 'tidy-host-download-'));
+  try {
+    const path = join(scratch, 'origem.png');
+    const png = await gm.app.evaluate(({ nativeImage }) => nativeImage
+      .createFromBitmap(Buffer.from([12, 80, 220, 255, 240, 175, 30, 255]), { width: 2, height: 1 })
+      .toPNG().toString('base64'));
+    writeFileSync(path, Buffer.from(png, 'base64'));
+    await gm.app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
+    }, path);
+    const imported = await gm.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.importAsset());
+    if (!imported.ok || !imported.value) throw new Error('Imagem de teste não importada');
+    const sha = imported.value.sha256;
+    const ownerId = Object.entries((await stateOf(gm)).players).find(([, p]) => p.displayName === 'Ana')?.[0];
+    if (!ownerId) throw new Error('Jogadora não encontrada');
+    const send = async (request: Intent): Promise<void> => {
+      const result = await gm.page.evaluate((intent) => (window as unknown as { vtt: VttApi }).vtt.sendIntent(intent), request);
+      expect(result).toMatchObject({ ok: true, value: { status: 'applied' } });
+    };
+    await send({ kind: 'character.create', data: { name: 'Nina', ownerId } });
+    const pc = Object.values((await stateOf(gm)).characters).find((entry) => entry.name === 'Nina');
+    if (!pc) throw new Error('Personagem não encontrado');
+    await send({ kind: 'character.update', data: { characterId: pc.id, portrait: sha } });
+    await openTool(player, 'Fichas');
+    const artwork = player.page.getByRole('region', { name: 'Personagens' }).locator(`img[src="vtt-asset://${sha}"]`);
+    await expect.poll(() => artwork.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(2);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

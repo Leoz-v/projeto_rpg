@@ -432,6 +432,53 @@ describe('chat window (note 0047)', () => {
     expect(state.chat.at(-1)).toMatchObject({ kind: 'message', text: 'nova' });
   });
 
+  it('streams a stored asset while chat and another player’s download proceed', async () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-download-'));
+    let markStarted = (): void => undefined;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    try {
+      const store = new AssetStore(dir);
+      const png = Buffer.alloc(ASSET_CHUNK_BYTES * 2 + 9);
+      png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const pngSha = store.put(png).sha256;
+      const json = Buffer.from('  {"version":1}');
+      const jsonSha = store.put(json).sha256;
+      const open = store.openDownload.bind(store);
+      const syncRead = vi.spyOn(store, 'read');
+      const { url } = await host({ assets: {
+        openDownload: async (sha, signal) => {
+          const source = await open(sha, signal);
+          if (!source || sha !== pngSha) return source;
+          return { ...source, read: async (offset, length) => {
+            if (offset === 0) {
+              markStarted();
+              await gate;
+            }
+            return source.read(offset, length);
+          } };
+        },
+      } });
+      const ana = await join(url, 'Ana');
+      const bia = await join(url, 'Bia');
+      const download = ana.requestAsset(pngSha);
+      await started;
+      const second = ana.requestAsset(jsonSha);
+      const otherPlayer = bia.requestAsset(jsonSha);
+      const chat = ana.send({ kind: 'chat.message', data: { text: 'Abrindo o mapa' } });
+      await expect(chat).resolves.toMatchObject({ status: 'applied' });
+      await expect(otherPlayer).resolves.toEqual({ bytes: json, mime: 'application/json' });
+      release();
+      await expect(download).resolves.toEqual({ bytes: png, mime: 'image/png' });
+      await expect(second).resolves.toEqual({ bytes: json, mime: 'application/json' });
+      expect(syncRead).not.toHaveBeenCalled();
+    } finally {
+      release();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('rejects JSON disguised as an image before writing to the asset store', async () => {
     const dir = mkdtempSync(joinPath(tmpdir(), 'vtt-upload-'));
     try {
@@ -469,7 +516,6 @@ describe('chat window (note 0047)', () => {
 
     const { url } = await host({
       assets: {
-        read: (h) => stored.get(h),
         put: (bytes, expected) => {
           const hash = createHash('sha256').update(bytes).digest('hex');
           if (expected !== undefined && hash !== expected) throw new Error('hash mismatch');

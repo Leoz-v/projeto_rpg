@@ -423,7 +423,7 @@ export class HostClient {
       case 'Error': {
         const download = message.replyTo !== undefined ? this.downloads.get(message.replyTo) : undefined;
         if (download && message.replyTo !== undefined) {
-          this.failDownload(message.replyTo, download, new AssetError(message.payload.code === 'asset_not_found' ? 'O Host não tem essa imagem' : 'Erro do Host ao enviar a imagem'));
+          this.failDownload(message.replyTo, download, new AssetError(message.payload.code === 'asset_not_found' ? 'O Host não tem essa imagem' : message.payload.message));
           return;
         }
         const upload = message.replyTo !== undefined ? this.uploads.get(message.replyTo) : undefined;
