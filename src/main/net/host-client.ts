@@ -14,10 +14,12 @@ import {
   PatchError,
   type Role,
   type SessionState,
+  STATE_TRANSFER_TIMEOUT_MS,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/versions';
 import type { IntentResultPayload } from '../session';
 import { decode, encode, type OutgoingClientMessage } from './codec';
+import { STATE_CLOSE, stateCloseMessage, StateReceiver, StateTransferError } from './state-transfer';
 
 /**
  * Conexão de um jogador com o Host (processo main do cliente): faz o
@@ -96,8 +98,11 @@ export class HostClient {
   private revision: number;
   private readonly pending = new Map<string, PendingIntent>();
   private readonly listeners = new Set<Listener>();
-  private readonly closeListeners = new Set<() => void>();
+  private readonly closeListeners = new Set<(message?: string) => void>();
+  private readonly stateReceiver = new StateReceiver(() => { this.abortState(STATE_CLOSE.timeout); });
   private resyncing = false;
+  private resyncTimer: NodeJS.Timeout | undefined;
+  private stateError: string | undefined;
   /** Posição de `current.chat[0]` no log do Host (janela do chat, nota 0047). */
   private chatStart: number;
   /** Pedidos de histórico do chat em andamento, pelo `id` do `ChatHistoryRequest`. */
@@ -122,7 +127,9 @@ export class HostClient {
     this.revision = snapshot.rev;
     this.chatStart = snapshot.chatFrom;
     socket.on('message', (raw: RawData, isBinary: boolean) => { this.receive(raw, isBinary); });
-    socket.on('close', () => {
+    socket.on('close', (code) => {
+      this.stateReceiver.clear();
+      clearTimeout(this.resyncTimer);
       for (const id of this.pending.keys()) {
         this.finishIntent(id, { status: 'rejected', code: 'internal_error', message: 'Conexão com o Host perdida' });
       }
@@ -133,7 +140,7 @@ export class HostClient {
         history.reject(new Error('Conexão com o Host perdida'));
       }
       this.histories.clear();
-      for (const listener of this.closeListeners) listener();
+      for (const listener of this.closeListeners) listener(this.stateError ?? stateCloseMessage(code));
     });
   }
 
@@ -143,18 +150,22 @@ export class HostClient {
       const socket = new WebSocket(options.url, { maxPayload: MAX_FRAME_BYTES });
       let welcome: Welcome | undefined;
       let settled = false;
+      const stateReceiver = new StateReceiver(() => {
+        fail(new ConnectError('timeout', 'O estado da mesa não chegou a tempo'));
+      });
       const fail = (error: ConnectError): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        stateReceiver.clear();
         socket.removeAllListeners('message');
         socket.terminate();
         reject(error);
       };
-      const timer = setTimeout(() => { fail(new ConnectError('timeout', 'O Host não respondeu')); }, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+      let timer = setTimeout(() => { fail(new ConnectError('timeout', 'O Host não respondeu')); }, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
 
       socket.on('error', () => { fail(new ConnectError('connection_failed', 'Não foi possível conectar ao Host')); });
-      socket.on('close', () => { fail(new ConnectError('connection_failed', 'O Host encerrou a conexão')); });
+      socket.on('close', (code) => { fail(new ConnectError('connection_failed', stateCloseMessage(code) ?? 'O Host encerrou a conexão')); });
       socket.once('open', () => {
         const hello: OutgoingClientMessage = {
           type: 'Handshake',
@@ -170,19 +181,35 @@ export class HostClient {
       });
       socket.on('message', (raw: RawData, isBinary: boolean) => {
         const decoded = decode(HostMessageSchema, raw, isBinary);
-        if (!decoded.ok || settled) return;
+        if (settled) return;
+        if (!decoded.ok) {
+          if (stateReceiver.active) fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
+          return;
+        }
         const message = decoded.value;
         if (message.type === 'HandshakeReject') {
           fail(new ConnectError(message.payload.reason, message.payload.message));
-        } else if (message.type === 'HandshakeAccept') {
+        } else if (message.type === 'HandshakeAccept' && !welcome) {
           const { campaignId, campaignName, hostAppVersion, role } = message.payload;
           welcome = { campaignId, campaignName, hostAppVersion, role };
-        } else if (message.type === 'StateSnapshot' && welcome) {
-          settled = true;
-          clearTimeout(timer);
-          socket.removeAllListeners('message');
-          socket.removeAllListeners('close');
-          resolve(new HostClient(socket, welcome, message.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs));
+          if (options.timeoutMs === undefined) {
+            clearTimeout(timer);
+            timer = setTimeout(() => { fail(new ConnectError('timeout', 'O estado da mesa não chegou a tempo')); }, STATE_TRANSFER_TIMEOUT_MS);
+          }
+        } else if (welcome) {
+          try {
+            const state = stateReceiver.receive(message);
+            if (state?.type !== 'StateSnapshot') return;
+            settled = true;
+            clearTimeout(timer);
+            stateReceiver.clear();
+            socket.removeAllListeners('message');
+            socket.removeAllListeners('close');
+            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs));
+          } catch (err: unknown) {
+            if (!(err instanceof StateTransferError)) throw err;
+            fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
+          }
         }
       });
     });
@@ -224,7 +251,7 @@ export class HostClient {
     return () => this.listeners.delete(listener);
   }
 
-  onClose(listener: () => void): () => void {
+  onClose(listener: (message?: string) => void): () => void {
     this.closeListeners.add(listener);
     return () => this.closeListeners.delete(listener);
   }
@@ -369,15 +396,26 @@ export class HostClient {
   }
 
   private receive(raw: RawData, isBinary: boolean): void {
+    if (this.socket.readyState !== WebSocket.OPEN) return;
     const decoded = decode(HostMessageSchema, raw, isBinary);
     if (!decoded.ok) {
+      if (this.stateReceiver.active) {
+        this.abortState(STATE_CLOSE.invalid);
+        return;
+      }
       this.write({ type: 'Error', ...(decoded.replyTo !== undefined ? { replyTo: decoded.replyTo } : {}), payload: { code: 'invalid_message', message: decoded.message } });
       return;
     }
-    this.route(decoded.value);
+    try {
+      const message = this.stateReceiver.receive(decoded.value);
+      if (message) this.route(message);
+    } catch (err: unknown) {
+      if (!(err instanceof StateTransferError)) throw err;
+      this.abortState(STATE_CLOSE.invalid);
+    }
   }
 
-  private route(message: HostMessage): void {
+  private route(message: Exclude<HostMessage, { type: 'StateTransferChunk' }>): void {
     switch (message.type) {
       case 'IntentResult': {
         const pending = this.pending.get(message.replyTo);
@@ -394,7 +432,9 @@ export class HostClient {
         return;
       }
       case 'StateSnapshot':
+        if (message.payload.rev < this.revision) return;
         this.resyncing = false;
+        clearTimeout(this.resyncTimer);
         this.chatStart = message.payload.chatFrom;
         this.update(message.payload.state, message.payload.rev);
         return;
@@ -460,7 +500,15 @@ export class HostClient {
   /** Lacuna ou patch que não cabe: descarta e pede o estado inteiro. */
   private resync(): void {
     this.resyncing = true;
+    this.resyncTimer = setTimeout(() => { this.abortState(STATE_CLOSE.timeout); }, STATE_TRANSFER_TIMEOUT_MS);
     void this.send({ kind: 'session.resync', data: {} });
+  }
+
+  private abortState(code: number): void {
+    this.stateReceiver.clear();
+    clearTimeout(this.resyncTimer);
+    this.stateError = stateCloseMessage(code);
+    this.socket.close(code);
   }
 
   private update(state: SessionState, rev: number): void {
