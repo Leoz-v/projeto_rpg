@@ -8,6 +8,7 @@ import {
 } from '@pixi/3d';
 import { Application } from 'pixi.js';
 import type { GameMap } from '../../../../shared/protocol';
+import type { TopDownMovementSurface } from '../../canvas/token-movement';
 import type { ImageSize } from '../../canvas/map-grid';
 import {
   DEFAULT_INTERIOR_DEPTH_FEET,
@@ -81,6 +82,7 @@ export interface Rendered3dTopDown {
   readonly width: number;
   readonly height: number;
   readonly cellPx: number;
+  readonly movementSurface: TopDownMovementSurface;
 }
 
 /**
@@ -412,6 +414,13 @@ async function render3dMapTo2dCanvasUncached(sceneHash: string, mapName: string)
       width: spec.pixelWidth,
       height: spec.pixelHeight,
       cellPx: spec.pixelsPerTile,
+      movementSurface: {
+        grid: surfaceGrid,
+        walkableSurfaces: assets.getWalkableSurfaceColliders('surface'),
+        blockingObstacles: assets.getBlockingObstacleColliders('surface'),
+        propLightByCollider: new Map(assets.getPlacedForLayer('surface').flatMap((prop) =>
+          prop.propLightId ? [[prop.id, prop.propLightId] as const] : [])),
+      },
     };
   } finally {
     assets?.destroy();
