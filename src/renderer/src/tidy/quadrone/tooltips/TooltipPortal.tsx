@@ -1,3 +1,4 @@
+import { autoUpdate, computePosition, flip, offset, shift, type ComputePositionConfig } from '@floating-ui/react';
 import {
   type HTMLAttributes,
   type ReactNode,
@@ -10,7 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTabPanelActive } from '../components/TidyPersistentTab';
 import { registerEscapeLayer } from '../overlays/escape-router';
-import { constrainOverlay, overlayAnchorVisible, overlayViewport, watchOverlayViewport, OVERLAY_GAP } from '../overlays/overlay-viewport';
+import { constrainOverlay, overlayAnchorVisible, overlayViewport, OVERLAY_GAP } from '../overlays/overlay-viewport';
 import { resolveOverlayTheme, watchOverlayTheme } from '../overlays/overlay-theme';
 import { tooltipOwnershipFor, isTooltipAnchorUsable } from './tooltip-lifecycle';
 
@@ -40,29 +41,22 @@ type TooltipProps =
     renderTrigger: (props: TooltipTriggerProps) => ReactNode;
   });
 
-export function getTooltipPosition(
-  trigger: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'>,
-  tip: Pick<DOMRect, 'width' | 'height'>,
-  viewportWidth: number,
-  viewportHeight: number,
-  viewportLeft = 0,
-  viewportTop = 0,
-  direction?: 'RIGHT',
-): { left: number; top: number } {
-  const gap = OVERLAY_GAP;
-  const left = Math.max(viewportLeft + gap, Math.min(trigger.left + (trigger.width - tip.width) / 2, viewportLeft + viewportWidth - tip.width - gap));
-  if (direction === 'RIGHT') {
-    const right = trigger.left + trigger.width + gap;
-    const before = trigger.left - tip.width - gap;
-    const side = right + tip.width <= viewportLeft + viewportWidth - gap ? right : before;
-    if (side >= viewportLeft + gap) {
-      return { left: side, top: Math.max(viewportTop + gap, Math.min((trigger.top + trigger.bottom - tip.height) / 2, viewportTop + viewportHeight - tip.height - gap)) };
-    }
-  }
-  const above = trigger.top - tip.height - gap;
-  const below = trigger.bottom + gap;
-  const preferred = above >= viewportTop + gap ? above : below;
-  return { left, top: Math.max(viewportTop + gap, Math.min(preferred, viewportTop + viewportHeight - tip.height - gap)) };
+export function tooltipPositionOptions(right: boolean): ComputePositionConfig {
+  return {
+    strategy: 'fixed',
+    placement: right ? 'right' : 'top',
+    middleware: [
+      offset(OVERLAY_GAP),
+      // Keep the sheet's placement order. Once below, clamp even if neither side fits.
+      flip(({ placement }) => ({
+        padding: OVERLAY_GAP,
+        fallbackPlacements: right ? ['left', 'top', 'bottom'] : ['bottom'],
+        mainAxis: placement !== 'bottom',
+        crossAxis: false,
+      })),
+      shift({ padding: OVERLAY_GAP, crossAxis: true }),
+    ],
+  };
 }
 
 /**
@@ -84,7 +78,6 @@ export function TidyTooltip({
   const hovered = useRef(false);
   const focused = useRef(false);
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const triggerRef = useRef<HTMLElement | null>(null);
   const setTriggerRef = useCallback((element: HTMLElement | null) => {
     triggerRef.current = element;
@@ -166,6 +159,7 @@ export function TidyTooltip({
     if (!trigger || !tip || !view) return;
     const releaseTheme = watchOverlayTheme(trigger, tip, theme);
     let listening = true;
+    let revision = 0;
     const reposition = () => {
       if (!listening) return;
       if (!ownerRef.current?.owns(hide) || !isTooltipAnchorUsable(trigger)) { hide(); return; }
@@ -173,22 +167,22 @@ export function TidyTooltip({
       const rect = trigger.getBoundingClientRect();
       if (!overlayAnchorVisible(rect, bounds)) { hide(); return; }
       constrainOverlay(tip, bounds, '22rem');
-      const next = getTooltipPosition(rect, tip.getBoundingClientRect(), bounds.width, bounds.height, bounds.left, bounds.top,
-        trigger.closest('[data-tooltip-direction]')?.getAttribute('data-tooltip-direction') === 'RIGHT' ? 'RIGHT' : undefined);
-      setCoords((prev) => prev.left === next.left && prev.top === next.top ? prev : next);
+      const right = trigger.closest('[data-tooltip-direction]')?.getAttribute('data-tooltip-direction') === 'RIGHT';
+      const current = ++revision;
+      void computePosition(trigger, tip, tooltipPositionOptions(right)).then(({ x, y }) => {
+        if (!listening || current !== revision || !ownerRef.current?.owns(hide)) return;
+        Object.assign(tip.style, { left: x + 'px', top: y + 'px', visibility: 'visible' });
+      }).catch(() => {
+        if (listening && current === revision) hide();
+      });
     };
-    reposition();
-    const releaseViewport = watchOverlayViewport(view, reposition);
-    view.addEventListener('scroll', reposition, true);
+    const stopUpdating = autoUpdate(trigger, tip, reposition);
     const realm = view as Window & typeof globalThis;
     const intersection = typeof realm.IntersectionObserver === 'undefined' ? undefined : new realm.IntersectionObserver(entries => {
       const entry = [...entries].reverse().find(candidate => candidate.target === trigger);
       if (listening && entry && (!entry.isIntersecting || entry.intersectionRect.width <= 0 || entry.intersectionRect.height <= 0)) hide();
     });
     intersection?.observe(trigger);
-    const observer = typeof realm.ResizeObserver === 'undefined' ? undefined : new realm.ResizeObserver(reposition);
-    observer?.observe(trigger);
-    observer?.observe(tip);
     const mutations = typeof realm.MutationObserver === 'undefined' ? undefined : new realm.MutationObserver(reposition);
     for (let node: HTMLElement | null = trigger; node; node = node.parentElement) {
       mutations?.observe(node, { childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'style', 'class', 'open'] });
@@ -196,10 +190,8 @@ export function TidyTooltip({
     return () => {
       listening = false;
       mutations?.disconnect();
-      view.removeEventListener('scroll', reposition, true);
+      stopUpdating();
       intersection?.disconnect();
-      observer?.disconnect();
-      releaseViewport();
       releaseTheme();
     };
   }, [active, open, disabled, hide, theme]);
@@ -237,8 +229,9 @@ export function TidyTooltip({
         className={`tidy5e-sheet application quadrone tooltip tidy-tooltip themed ${resolveOverlayTheme(triggerRef.current, theme)}`}
         style={{
           position: 'fixed',
-          left: `${coords.left}px`,
-          top: `${coords.top}px`,
+          left: 0,
+          top: 0,
+          visibility: 'hidden',
           zIndex: 9998,
           overflow: 'hidden',
           pointerEvents: 'none',

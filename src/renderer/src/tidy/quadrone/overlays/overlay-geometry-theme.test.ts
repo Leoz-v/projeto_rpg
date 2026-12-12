@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { getContextMenuPosition } from '../context-menu/FloatingContextMenu';
-import { getTooltipPosition } from '../tooltips/TooltipPortal';
 import { overlayAnchorVisible, overlayViewport } from './overlay-viewport';
 import { overlayThemeValues } from './overlay-theme';
 
@@ -12,8 +11,6 @@ describe('overlay viewport and local theme', () => {
     expect(overlayAnchorVisible({ left: 12, right: 40, top: 65, bottom: 80 }, viewport)).toBe(false);
     expect(overlayAnchorVisible({ left: 12, right: 41, top: 65, bottom: 80 }, viewport)).toBe(true);
     expect(getContextMenuPosition(300, 200, 50, 40, 160, 120, 40, 50)).toEqual({ left: 142, top: 122 });
-    expect(getTooltipPosition({ left: 42, top: 55, bottom: 75, width: 8 }, { width: 50, height: 40 }, 160, 120, 40, 50))
-      .toEqual({ left: 48, top: 83 });
   });
 
   it('carries theme colors, not unrelated rules or images, across the portal', () => {

@@ -54,6 +54,19 @@ test('the character tooltip fits its content on hover and focus, without putting
   await theme.focus();
   await expect(tip).toHaveText('Mudar para tema claro');
   await expectCompact(64);
+  const expectAnchored = async () => {
+    await expect.poll(async () => {
+      const anchor = await metrics(theme);
+      const box = await metrics(tip);
+      return Math.min(Math.abs(anchor.top - box.bottom - 8), Math.abs(box.top - anchor.bottom - 8));
+    }).toBeLessThan(1);
+  };
+  await expectAnchored();
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expectAnchored();
+  await expectCompact(64);
+  await page.setViewportSize({ width: 1160, height: 780 });
+  await expectAnchored();
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
   await expect(sheet).toBeVisible();
@@ -77,11 +90,30 @@ test('the character tooltip fits its content on hover and focus, without putting
   };
 
   await sheet.getByRole('tab', { name: 'Perícias e Traços', exact: true }).click();
-  const sidebarSkill = await compactSkill(sheet.getByRole('tabpanel', { name: 'Perícias e Traços', exact: true }));
+  const sidebarPanel = sheet.getByRole('tabpanel', { name: 'Perícias e Traços', exact: true });
+  const sidebarSkill = await compactSkill(sidebarPanel);
+  // Keep the first row visible while scrolling a nested list, even on tall displays.
+  const list = sidebarPanel.locator('[data-tidy-sheet-part="skills-list"]');
+  await list.evaluate(node => Object.assign(node.style, { maxHeight: '120px', overflowY: 'auto' }));
   await sidebarSkill.hover();
   await expect(tip.getByRole('heading', { name: 'Acrobacia', exact: true })).toBeVisible();
   await expect(tip).toContainText('Atributo: Destreza');
   await expectCompact(220);
+
+  await sidebarSkill.focus();
+  await page.mouse.move(1, 1);
+  const expectCentered = async () => {
+    await expect.poll(async () => {
+      const anchor = await metrics(sidebarSkill);
+      const box = await metrics(tip);
+      return Math.abs((anchor.top + anchor.bottom - box.top - box.bottom) / 2);
+    }).toBeLessThan(1);
+  };
+  await expectCentered();
+  const before = await metrics(sidebarSkill);
+  await list.evaluate(node => { node.scrollBy(0, 6); });
+  await expect.poll(async () => (await metrics(sidebarSkill)).top).toBeLessThan(before.top - 4);
+  await expectCentered();
 
   await sheet.getByRole('tab', { name: 'Atributos', exact: true }).click();
   await compactSkill(sheet.locator('.tidy-tab[data-tab="attributes"]'));
