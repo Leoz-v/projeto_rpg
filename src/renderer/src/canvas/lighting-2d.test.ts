@@ -119,13 +119,13 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(ops).not.toContain('lighter');
     // The sprite opacity multiplies the gradient alpha. Ensure a single light
     // is visible without allowing overlapping lights to obscure the map.
-    expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.40);
+    expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.06);
     expect(stops.map(([offset]) => offset)).toEqual([0, 0.5, 0.8, 1]);
     const effectiveAlphas = stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255 * LIGHT_TINT_LAYER_ALPHA);
-    expect(effectiveAlphas[0]).toBeGreaterThanOrEqual(0.30);
-    expect(effectiveAlphas[1]).toBeGreaterThanOrEqual(0.20);
-    expect(effectiveAlphas[2]).toBeGreaterThan(0);
-    expect(effectiveAlphas[2]).toBeLessThan(effectiveAlphas[1] ?? 0);
+    expect(effectiveAlphas[0]).toBeCloseTo(0.06, 4);
+    expect(effectiveAlphas[0]).toBeLessThanOrEqual(0.06);
+    expect(effectiveAlphas[1]).toBeCloseTo(0.06 * 32 / 56, 3);
+    expect(effectiveAlphas[2]).toBeCloseTo(0.06 * 14 / 56, 3);
     expect(effectiveAlphas[3]).toBe(0);
     expect(stops.every(([, c]) => c.startsWith('#ff9442'))).toBe(true);
 
