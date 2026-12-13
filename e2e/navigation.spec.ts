@@ -141,9 +141,9 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await expect(gm.page.getByText('rodada 2', { exact: true })).toBeVisible();
   const options = gm.page.getByRole('button', { name: 'Gerenciar combate' });
   await options.press('Enter');
-  await expectAnchored(options, 'above');
+  await expectAnchored(options, 'below');
   await gm.page.setViewportSize({ width: 1100, height: 700 });
-  await expectAnchored(options, 'above');
+  await expectAnchored(options, 'below');
   const initiative = gm.page.getByLabel('Iniciativa de Companheiro');
   await initiative.fill('24');
   await initiative.press('Enter');
@@ -152,7 +152,7 @@ test('initiative remains usable with chat closed and GM edits stay private', asy
   await expect(initiative).toBeHidden();
   await expect(options).toBeFocused();
   await options.click();
-  await expectAnchored(options, 'above');
+  await expectAnchored(options, 'below');
   await gm.page.getByRole('button', { name: 'Encerrar combate' }).click();
   await expect(player.page.getByRole('region', { name: 'Combate', exact: true })).toHaveCount(0);
 });

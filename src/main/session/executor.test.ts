@@ -1178,6 +1178,147 @@ describe('HostSession: combat and initiative', () => {
     expect(rejection(a.session.handle(ANA.playerId, { kind: 'combat.previous', data: {} }))).toBe('not_allowed');
   });
 
+  it('restricts action counters to controllers and refreshes them on their own next turn', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    start(a);
+    const mark = { kind: 'combat.mark', data: { tokenId: a.thorin, resource: 'bonus', spent: true } } as const;
+    expect(rejection(a.session.handle(BRUNO.playerId, mark))).toBe('not_allowed');
+    expect(applied(a.session.handle(ANA.playerId, mark))).toBe(true);
+    next(a);
+    expect(a.session.viewFor(BRUNO.playerId).combat?.combatants[2]?.spent?.bonus).toBe(true);
+    next(a);
+    expect(a.session.state.combat?.combatants[2]?.spent?.bonus).toBeUndefined();
+  });
+
+  it('prepares without firing turn triggers, protects flags and can automatically begin', () => {
+    const a = arena([10, 4, 15]);
+    const gm = GM.playerId;
+    expect(applied(a.session.handle(gm, { kind: 'combat.prepare', data: { tokenIds: [a.thorin, a.goblin1] } }))).toBe(true);
+    expect(a.session.state.combat?.preparing).toBe(true);
+    expect(rejection(next(a))).toBe('rule_violation');
+    a.session.handle(gm, { kind: 'combat.options', data: { autoBegin: true, shareInitiative: true } });
+    a.session.handle(ANA.playerId, { kind: 'combat.roll', data: { tokenId: a.thorin } });
+    expect(a.session.state.combat?.preparing).toBe(true);
+    a.session.handle(gm, { kind: 'combat.reroll', data: { scope: 'npc' } });
+    expect(a.session.state.combat?.preparing).toBe(false);
+    expect(current(a)).toBe('Goblin 1');
+    expect(a.session.viewFor(ANA.playerId).combat?.combatants[0]?.initiative).toBe(17);
+    const flag = { kind: 'combat.flag', data: { tokenId: a.goblin1, flag: 'hidden', value: true } } as const;
+    expect(rejection(a.session.handle(ANA.playerId, flag))).toBe('not_allowed');
+    a.session.handle(gm, flag);
+    const player = a.session.viewFor(ANA.playerId);
+    expect(player.combat?.hiddenTurn).toBe(true);
+    expect(player.tokens[a.goblin1]?.hidden).toBe(false);
+    expect(rejection(a.session.handle(ANA.playerId, { kind: 'combat.ping', data: { tokenId: a.goblin1 } }))).toBe('not_allowed');
+    a.session.handle(gm, { kind: 'combat.ping', data: { tokenId: a.goblin1 } });
+    expect(a.session.viewFor(ANA.playerId).combat?.ping).toBeUndefined();
+    a.session.handle(gm, { kind: 'combat.flag', data: { tokenId: a.thorin, flag: 'defeated', value: true } });
+    expect(a.session.state.tokens[a.thorin]?.dead).toBe(false);
+    a.session.handle(gm, { kind: 'combat.options', data: { hideFirst: true } });
+    expect(a.session.viewFor(ANA.playerId).combat?.combatants.map(c => c.tokenId)).toEqual([a.thorin]);
+    a.session.handle(gm, { kind: 'combat.round', data: { direction: 1 } });
+    expect(a.session.viewFor(ANA.playerId).combat?.round).toBe(2);
+  });
+
+  it('reveals NPCs individually at their first turn while owners retain their controls', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    start(a);
+    a.session.handle(GM.playerId, { kind: 'combat.options', data: { hideFirst: true } });
+    const ids = () => a.session.viewFor(ANA.playerId).combat?.combatants.map(c => c.tokenId);
+    expect(ids()).toEqual([a.goblin1, a.thorin]);
+    next(a);
+    expect(ids()).toEqual([a.goblin1, a.goblin2, a.thorin]);
+    next(a);
+    expect(applied(next(a, ANA.playerId))).toBe(true);
+    expect(ids()).toContain(a.barrel);
+  });
+
+  it('runs private and permanent event turns without treating them as creatures', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    start(a);
+    const gm = GM.playerId;
+    a.session.handle(gm, { kind: 'combat.add_event', data: { name: 'Eco', initiative: 15, duration: 1, hidden: true } });
+    a.session.handle(gm, { kind: 'combat.add_event', data: { name: 'Lava', initiative: 14, duration: 0, hidden: false } });
+    expect(current(a)).toBe('Goblin 1');
+    expect(applied(next(a))).toBe(true);
+    expect(a.session.state.combat?.combatants[1]?.event?.name).toBe('Eco');
+    expect(a.session.viewFor(ANA.playerId).combat?.hiddenTurn).toBe(true);
+    expect(applied(next(a))).toBe(true);
+    expect(a.session.viewFor(ANA.playerId).combat?.combatants[1]?.event?.name).toBe('Lava');
+    expect(rejection(next(a, ANA.playerId))).toBe('not_allowed');
+    a.session.handle(gm, { kind: 'combat.round', data: { direction: 1 } });
+    expect(a.session.state.combat?.combatants.filter(c => c.event).map(c => c.event?.name)).toEqual(['Lava']);
+    expect(current(a)).toBe('Goblin 1');
+  });
+
+  it('automates NPC defeat, recovery and ending only when enabled', () => {
+    const a = arena([10, 4, 15]);
+    const gm = GM.playerId;
+    a.session.handle(gm, { kind: 'combat.start', data: { tokenIds: [a.thorin, a.goblin1] } });
+    a.session.handle(gm, { kind: 'combat.options', data: { autoDefeat: true } });
+    const hp = (kind: 'damage' | 'healing') => a.session.handle(gm, { kind: 'hp.change', data: {
+      target: { tokenId: a.goblin1 }, change: { kind, amount: 40 },
+    } });
+    hp('damage');
+    expect(a.session.state.combat?.combatants[0]?.defeated).toBe(true);
+    hp('healing');
+    expect(a.session.state.combat?.combatants[0]?.defeated).toBe(false);
+    a.session.handle(gm, { kind: 'combat.options', data: { autoEnd: true } });
+    hp('damage');
+    expect(a.session.state.combat).toBeNull();
+  });
+
+  it('expires events when removing the last turn advances the round', () => {
+    const a = arena([10, 4, 15, 9, 3]);
+    start(a);
+    a.session.handle(GM.playerId, { kind: 'combat.event', data: { name: 'Nevoeiro', duration: 1 } });
+    next(a);
+    next(a);
+    next(a);
+    expect(current(a)).toBe('Barril');
+    a.session.handle(GM.playerId, { kind: 'combat.remove', data: { tokenId: a.barrel } });
+    expect(a.session.state.combat).toMatchObject({ round: 2, events: [] });
+  });
+
+  it('lets a controller roll once after reset and keeps private events on the host', () => {
+    const a = arena([10, 4, 15, 9, 3, 7, 8]);
+    start(a);
+    a.session.handle(GM.playerId, { kind: 'combat.reroll', data: { scope: 'reset' } });
+    const roll = { kind: 'combat.roll', data: { tokenId: a.thorin } } as const;
+    expect(rejection(a.session.handle(BRUNO.playerId, roll))).toBe('not_allowed');
+    expect(applied(a.session.handle(ANA.playerId, roll))).toBe(true);
+    expect(rejection(a.session.handle(ANA.playerId, roll))).toBe('rule_violation');
+    a.session.handle(GM.playerId, { kind: 'combat.event', data: { name: 'Emboscada', duration: 3, hidden: true } });
+    expect(a.session.state.combat?.events).toHaveLength(1);
+    expect(a.session.viewFor(ANA.playerId).combat?.events).toEqual([]);
+  });
+
+  it('keeps the active combatant through drag, reset and NPC rerolls and expires public events', () => {
+    const a = arena([10, 4, 15, 9, 3, 7, 8, 9, 10]);
+    start(a);
+    const actor = current(a);
+    const actions = [
+      { kind: 'combat.reorder', data: { tokenId: a.barrel, destination: a.goblin1 } },
+      { kind: 'combat.reroll', data: { scope: 'reset' } },
+      { kind: 'combat.reroll', data: { scope: 'npc' } },
+      { kind: 'combat.event', data: { name: 'Chuva', duration: 1 } },
+      { kind: 'combat.round', data: { direction: 1 } },
+    ] as const;
+    for (const action of actions) {
+      expect(rejection(a.session.handle(ANA.playerId, action))).toBe('not_allowed');
+      expect(applied(a.session.handle(GM.playerId, action))).toBe(true);
+      if (action.kind !== 'combat.round') expect(current(a)).toBe(actor);
+      if (action.kind === 'combat.reorder') expect(order(a)[0]).toBe('Barril');
+      if (action.kind === 'combat.reroll') {
+        const entries = a.session.state.combat?.combatants ?? [];
+        expect(entries.find(c => c.tokenId === a.thorin)?.initiative).toBe(0);
+        expect(entries.every(c => c.initiative === 0)).toBe(action.data.scope === 'reset');
+      }
+      if (action.kind === 'combat.event') expect(a.session.viewFor(ANA.playerId).combat?.events).toEqual([{ name: 'Chuva', expires: 2 }]);
+    }
+    expect(a.session.state.combat).toMatchObject({ round: 2, turn: 0, events: [] });
+  });
+
   it('lets the GM override initiative, reordering without changing whose turn it is', () => {
     const a = arena([10, 4, 15, 9, 3]);
     start(a);

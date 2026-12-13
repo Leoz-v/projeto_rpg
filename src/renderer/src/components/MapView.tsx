@@ -41,6 +41,7 @@ interface Props {
   view: TableView;
   viewerMode: MapViewerMode;
   onViewerModeChange: (mode: MapViewerMode) => void;
+  highlightId?: string | null | undefined;
   selectedIds: readonly string[];
   targetedIds: readonly string[];
   targetingSettings: TargetingSettings;
@@ -128,6 +129,7 @@ interface Map2DProps {
   view: TableView;
   maxima: Record<string, number>;
   visionProfiles: Record<string, VisionProfile>;
+  highlightId?: string | null | undefined;
   selectedIds: readonly string[];
   targetedIds: readonly string[];
   targetingSettings: TargetingSettings;
@@ -145,7 +147,7 @@ interface Map2DProps {
   onEdit3dMap?: ((map: GameMap) => void) | undefined;
 }
 
-function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
+function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -387,7 +389,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       targetedIds,
       targeting: targetingSettings,
       otherTargets,
-      activeId: state.combat && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null,
+      activeId: highlightId ?? (state.combat && !state.combat.preparing && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null),
       conditions: (token) => [...conditionLabels(tokenConditions(token, state.characters)), ...spellEffectLabels(token, state.characters), ...timedEffectLabels(token, { combat: state.combat, tokens: state.tokens })],
       health: (token) => tokenHealth(token, state.characters, maxima),
       isDead: (token) => isTokenDead(token, state.characters),
@@ -399,7 +401,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
       bakedPropLights,
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, stageWallTool, lightPlacement.pending]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, stageWallTool, lightPlacement.pending]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
@@ -640,7 +642,7 @@ function Map2DView({ view, maxima, visionProfiles, selectedIds, targetedIds, tar
   );
 }
 
-export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
+export function MapView({ view, viewerMode, onViewerModeChange, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
   const { state, info } = view;
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const maxima = useHpMaxima(state.characters);
@@ -654,7 +656,7 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
         maxima={maxima}
         visionProfiles={visionProfiles}
         bakedPropLights={bakedPropLights}
-        selectedIds={selectedIds}
+        highlightId={highlightId} selectedIds={selectedIds}
         targetedIds={targetedIds}
         targetingSettings={targetingSettings}
         onTargetingSettings={onTargetingSettings}
@@ -677,7 +679,7 @@ export function MapView({ view, viewerMode, onViewerModeChange, selectedIds, tar
       view={view}
       maxima={maxima}
       visionProfiles={visionProfiles}
-      selectedIds={selectedIds}
+      highlightId={highlightId} selectedIds={selectedIds}
       targetedIds={targetedIds}
       targetingSettings={targetingSettings}
       onTargetingSettings={onTargetingSettings}

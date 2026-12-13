@@ -7,7 +7,7 @@ import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema }
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
-import { WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -619,10 +619,24 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('concentration.set'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema }) }),
   z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),
+  z.strictObject({ kind: z.literal('combat.prepare'), data: CombatJoinSchema }),
+  z.strictObject({ kind: z.literal('combat.begin'), data: z.strictObject({}) }),
+  z.strictObject({ kind: z.literal('combat.options'), data: CombatOptionsSchema }),
+  z.strictObject({ kind: z.literal('combat.mark'), data: z.strictObject({ tokenId: UuidSchema, resource: z.enum(['action', 'bonus', 'reaction']), spent: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('combat.flag'), data: z.strictObject({ tokenId: UuidSchema, flag: z.enum(['hidden', 'defeated']), value: z.boolean() }) }),
+  z.strictObject({ kind: z.literal('combat.ping'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('combat.add_event'), data: z.strictObject({
+    name: NameSchema, initiative: InitiativeSchema, duration: z.int().min(0).max(100), hidden: z.boolean(), image: Sha256Schema.optional(),
+  }) }),
   z.strictObject({ kind: z.literal('combat.start'), data: CombatJoinSchema }),
   z.strictObject({ kind: z.literal('combat.add'), data: CombatJoinSchema }),
   z.strictObject({ kind: z.literal('combat.remove'), data: z.strictObject({ tokenId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('combat.set_initiative'), data: z.strictObject({ tokenId: UuidSchema, initiative: InitiativeSchema }) }),
+  z.strictObject({ kind: z.literal('combat.roll'), data: z.strictObject({ tokenId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('combat.reroll'), data: z.strictObject({ scope: z.enum(['all', 'npc', 'reset']) }) }),
+  z.strictObject({ kind: z.literal('combat.reorder'), data: z.strictObject({ tokenId: UuidSchema, destination: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('combat.round'), data: z.strictObject({ direction: z.union([z.literal(1), z.literal(-1)]) }) }),
+  z.strictObject({ kind: z.literal('combat.event'), data: z.strictObject({ name: NameSchema, duration: z.int().min(0).max(100), hidden: z.boolean().optional() }) }),
   z.strictObject({ kind: z.literal('combat.next'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('combat.previous'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('combat.end'), data: z.strictObject({}) }),

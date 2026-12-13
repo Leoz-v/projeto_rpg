@@ -1,0 +1,82 @@
+import { useState } from 'react';
+
+const defaults = {
+  showAc: true, showSpeed: true, showPools: true, maxResource: '', shadePool: false, initiativeImage: '',
+  x: 50, y: 18, alignment: 'center', counters: true, damageColor: '#e62121', background: '', border: '', details: true, resource: '', position: 'top', order: 'center', size: 70, aspect: 1.5, radius: 0,
+  bars: 'left', resources: 'both', color: '#41aa7d', secondary: '#ffcd00',
+  fit: true, initiative: true, effects: true, names: false, hideDead: false,
+  compact: false, actor: true, damage: false, disposition: true,
+};
+type Preferences = typeof defaults;
+const key = 'vtt.combat-dock.v1';
+
+function read(): Preferences {
+  const settings = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+    for (const [field, value] of Object.entries(defaults)) {
+      if (typeof saved[field] === typeof value) Object.assign(settings, { [field]: saved[field] });
+    }
+  } catch { /* Use defaults if storage is unavailable. */ }
+  return settings;
+}
+
+export function useDockPreferences() {
+  const [prefs, set] = useState(read);
+  function update(changes: Partial<Preferences>) {
+    const next = { ...prefs, ...changes };
+    set(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
+  return { prefs, update };
+}
+
+const toggles = {
+  counters: 'Ação, bônus e reação', fit: 'Ajustar ao espaço', initiative: 'Iniciativa', effects: 'Efeitos', names: 'Nomes',
+  hideDead: 'Ocultar derrotados', compact: 'Menos botões', actor: 'Preferir retrato da ficha',
+  details: 'Atributos no cartão', showAc: 'Classe de Armadura', showSpeed: 'Deslocamento', showPools: 'Recursos da ficha', damage: 'Destacar dano', disposition: 'Cores de vínculo',
+} as const;
+
+export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPreferences>) {
+  return <details className="dock-settings">
+    <summary>Aparência do carrossel</summary>
+    <label>Posição<select value={prefs.position} onChange={e => { update({ position: e.target.value }); }}>
+      <option value="top">Topo</option><option value="bottom">Base</option>
+      <option value="left">Esquerda</option><option value="right">Direita</option>
+      <option value="float">Flutuante horizontal</option><option value="column">Flutuante vertical</option>
+    </select></label>
+    <label>Alinhamento<select value={prefs.alignment} onChange={e => { update({ alignment: e.target.value }); }}>
+      <option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option>
+    </select></label>
+    <label>Ordem<select value={prefs.order} onChange={e => { update({ order: e.target.value }); }}>
+      <option value="center">Centralizar a vez</option><option value="first">Vez no início</option><option value="fixed">Iniciativa fixa</option>
+    </select></label>
+    {([['size', 'Tamanho', 44, 150, 1], ['aspect', 'Proporção', 1, 2, 0.1], ['radius', 'Arredondamento', 0, 50, 1]] as const)
+      .map(([field, title, min, max, step]) => <label key={field}>{title}
+        <input type="range" min={min} max={max} step={step} value={prefs[field]} onChange={e => { update({ [field]: e.target.valueAsNumber }); }} />
+        {prefs[field]}</label>)}
+    <label>PV<select value={prefs.resources} onChange={e => { update({ resources: e.target.value }); }}>
+      <option value="both">Barras e valores</option><option value="bar">Barras</option><option value="text">Valores</option><option value="off">Ocultar</option>
+    </select></label>
+    <label>Barras<select value={prefs.bars} onChange={e => { update({ bars: e.target.value }); }}>
+      <option value="left">Esquerda</option><option value="right">Direita</option>
+    </select></label>
+    <label>PV<input type="color" value={prefs.color} onChange={e => { update({ color: e.target.value }); }} /></label>
+    <label>PV temporários<input type="color" value={prefs.secondary} onChange={e => { update({ secondary: e.target.value }); }} /></label>
+    <label>Recurso secundário<input placeholder="PV temporários" title="Nome ou ID da ficha. Use * para o primeiro recurso." value={prefs.resource} onChange={e => { update({ resource: e.target.value }); }} /></label>
+    <label>Máximo da barra<input placeholder="Automático" title="Número positivo, PV ou nome de outro recurso da ficha" value={prefs.maxResource} onChange={e => { update({ maxResource: e.target.value }); }} /></label>
+    <label>Colorir retrato pelo recurso secundário<input type="checkbox" checked={prefs.shadePool} onChange={e => { update({ shadePool: e.target.checked }); }} /></label>
+    <label>Dano<input type="color" value={prefs.damageColor} onChange={e => { update({ damageColor: e.target.value }); }} /></label>
+    {(['background', 'border', 'initiativeImage'] as const).map(field => <div key={field} className="event-presets">
+      <button type="button" className="secondary" onClick={() => {
+        void window.vtt.importAsset().then(result => {
+          if (result.ok && result.value) update({ [field]: result.value.sha256 });
+        });
+      }}>{field === 'background' ? 'Fundo do retrato…' : field === 'border' ? 'Ornamento…' : 'Ícone de iniciativa…'}</button>
+      {prefs[field] && <button type="button" onClick={() => { update({ [field]: '' }); }}>Remover</button>}
+    </div>)}
+    {Object.entries(toggles).map(([field, title]) => <label key={field}>{title}
+      <input type="checkbox" checked={prefs[field as keyof typeof toggles]} onChange={e => { update({ [field]: e.target.checked }); }} /></label>)}
+    <button type="button" className="secondary" onClick={() => { update(defaults); }}>Restaurar padrão</button>
+  </details>;
+}

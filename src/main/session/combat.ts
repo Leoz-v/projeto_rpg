@@ -5,7 +5,7 @@ import { digest } from './monster-actions';
 import { hazardTurn } from './hazards';
 import { afflictionsAtTurnEnd, afflictionsAtTurnStart } from './afflictions';
 import { auraDamage, auraSaves, characterAuraDamage } from './monster-auras';
-import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Combat, type ConditionState, type TimedEffect, type Intent, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, MAX_TURN_TRIGGER_ITEMS, MAX_COMBATANTS, MAX_INITIATIVE, MIN_INITIATIVE, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { repeatSavesAt } from './repeat-saves';
 import { zoneSavesAtStart } from './spell-zones';
@@ -104,6 +104,13 @@ export function joinCombat(ctx: SessionContext, playerId: string, data: IntentDa
   const combat = ctx.combat();
   if (data.tokenIds.some((id) => combat.combatants.some((c) => c.tokenId === id))) throw violation('Token já está no combate');
   if (combat.combatants.length + data.tokenIds.length > MAX_COMBATANTS) throw violation(`No máximo ${MAX_COMBATANTS} combatentes`);
+  if (combat.preparing) {
+    const added = data.tokenIds.map(id => ({
+      tokenId: ctx.token(id).id, initiative: 0, modifier: 0, pendingRoll: true,
+      ...(data.surprisedTokenIds?.includes(id) ? { surprised: true } : {}),
+    }));
+    return [ctx.replaceCombat({ ...combat, combatants: [...combat.combatants, ...added] })];
+  }
   const { combatants, entry } = rollInitiatives(ctx, data);
   const order = ordered(ctx, [...combat.combatants, ...combatants], combat.combatants[combat.turn]?.tokenId);
   return [
@@ -113,30 +120,87 @@ export function joinCombat(ctx: SessionContext, playerId: string, data: IntentDa
   ];
 }
 
+function roundEvents(combat: Combat, round: number): Pick<Combat, 'events'> {
+  return combat.events ? { events: combat.events.filter(event => event.expires > round) } : {};
+}
+
 /** Tira o token do combate (se estiver nele); o último a sair encerra o combate. */
 export function leaveCombat(ctx: SessionContext, playerId: string, tokenId: string): PatchOp[] {
   const combat = ctx.current.combat;
   const index = combat ? combat.combatants.findIndex((c) => c.tokenId === tokenId) : -1;
   if (!combat || index < 0) return [];
   const position = turnAfterRemoval(combat, index, combat.combatants.length);
-  if (!position) {
+  if (!position || !combat.combatants.some(c => !c.event && c.tokenId !== tokenId)) {
+    if (combat.preparing) return [ctx.replaceCombat(null)];
     const all = expire(ctx, combat, () => true, playerId);
     return [...all.ops, ctx.replaceCombat(null), ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'ended', round: combat.round })];
   }
+  const remaining = combat.combatants.filter((_, i) => i !== index);
+  if (combat.preparing) return [ctx.replaceCombat({ ...combat, turn: 0, combatants: remaining })];
   // Durações presas aos turnos de quem saiu não teriam fim: terminam agora, como os efeitos que ele causou ou sofria.
   const expired = expire(ctx, combat, (until) => until.tokenId === tokenId, playerId, (e) => e.sourceTokenId === tokenId || e.targetTokenId === tokenId);
-  const combatants = combat.combatants.filter((_, i) => i !== index);
+  const combatants = remaining.filter(c => !c.event?.expires || c.event.expires > position.round);
   return [
     ...expired.ops,
-    ctx.replaceCombat({ ...combat, round: position.round, turn: position.turn, combatants, effects: expired.effects }),
+    ctx.replaceCombat({ ...combat, ...roundEvents(combat, position.round), round: position.round, turn: position.turn, combatants, effects: expired.effects }),
     ...(position.newRound ? [ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'round', round: position.round })] : []),
   ];
+}
+
+export function changeOrder(ctx: SessionContext, playerId: string, intent: Extract<Intent, { kind: 'combat.reroll' | 'combat.reorder' | 'combat.roll' }>): PatchOp[] {
+  const combat = ctx.combat();
+  const current = combat.combatants[combat.turn]?.tokenId;
+  const leads = combat.combatants.filter(c => !c.follows);
+  const updates = new Map<string, Partial<Combat['combatants'][number]>>();
+  const chat: PatchOp[] = [];
+  const surprised = (ids: string[]) => combat.preparing ? leads.filter(c => c.surprised && ids.includes(c.tokenId)).map(c => c.tokenId) : [];
+  if (intent.kind === 'combat.roll') {
+    const { tokenId } = intent.data;
+    if (!leads.some(c => c.tokenId === tokenId && c.pendingRoll)) throw violation('Iniciativa já definida');
+    const rolled = rollInitiatives(ctx, { tokenIds: [tokenId], surprisedTokenIds: surprised([tokenId]) });
+    updates.set(tokenId, { ...rolled.combatants[0], pendingRoll: false });
+    chat.push(ctx.appendChat({ kind: 'initiative_roll', ...ctx.entryBase(playerId), results: rolled.entry }));
+  } else if (intent.kind === 'combat.reorder') {
+    const from = leads.findIndex(c => c.tokenId === intent.data.tokenId);
+    const to = leads.findIndex(c => c.tokenId === intent.data.destination);
+    const moved = leads[from];
+    if (!moved || to < 0) throw violation('Invocações acompanham o invocador');
+    leads.splice(from, 1);
+    leads.splice(to, 0, moved);
+    const upper = leads[to - 1]?.initiative ?? MAX_INITIATIVE + 1;
+    const lower = leads[to + 1]?.initiative ?? MIN_INITIATIVE - 1;
+    if (upper - lower > 1) {
+      updates.set(moved.tokenId, { pendingRoll: false, initiative: to === 0 ? lower + 1 : upper - 1 });
+    } else {
+      // Integer initiatives cannot split a tie. Keep adjacent scores where possible.
+      let ceiling = MAX_INITIATIVE;
+      leads.forEach((c, index) => {
+        const floor = MIN_INITIATIVE + leads.length - index - 1;
+        const initiative = Math.max(floor, Math.min(ceiling, c.initiative ?? 0));
+        updates.set(c.tokenId, { initiative });
+        ceiling = initiative - 1;
+      });
+    }
+  } else {
+    const { scope } = intent.data;
+    if (scope === 'reset') {
+      leads.filter(c => !c.event).forEach(c => updates.set(c.tokenId, { initiative: 0, pendingRoll: true }));
+    } else {
+      const tokenIds = leads.filter(c => !c.event && (!combat.preparing || c.pendingRoll)).map(c => c.tokenId).filter(id => scope === 'all' || (!ctx.token(id).characterId && !ctx.token(id).ownerIds.length));
+      if (!tokenIds.length) throw violation('Nenhuma iniciativa disponível para rolar');
+      const rolled = rollInitiatives(ctx, { tokenIds, surprisedTokenIds: surprised(tokenIds) });
+      rolled.combatants.forEach(c => updates.set(c.tokenId, { ...c, pendingRoll: false }));
+      chat.push(ctx.appendChat({ kind: 'initiative_roll', ...ctx.entryBase(playerId), results: rolled.entry }));
+    }
+  }
+  const order = ordered(ctx, combat.combatants.map(c => ({ ...c, ...updates.get(c.tokenId) })), current);
+  return [ctx.replaceCombat({ ...combat, ...order }), ...chat];
 }
 
 export function setInitiative(ctx: SessionContext, tokenId: string, initiative: number): PatchOp[] {
   const combat = ctx.combat();
   const index = ctx.combatant(tokenId);
-  const combatants = combat.combatants.map((c, i) => (i === index ? { ...c, initiative } : c));
+  const combatants = combat.combatants.map((c, i) => (i === index ? { ...c, initiative, pendingRoll: false } : c));
   const order = ordered(ctx, combatants, combat.combatants[combat.turn]?.tokenId);
   return [ctx.replaceCombat({ ...combat, turn: order.turn, combatants: order.combatants })];
 }
@@ -149,6 +213,7 @@ const withoutTurnDamage = (combat: Combat): Combat => {
 
 export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): PatchOp[] {
   const combat = ctx.combat();
+  if (combat.preparing) throw violation('Combate ainda não iniciado');
   if (role !== 'gm') {
     const current = combat.combatants[combat.turn];
     const token = current ? ctx.current.tokens[current.tokenId] : undefined;
@@ -156,8 +221,20 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
   }
   const position = nextTurn(combat, combat.combatants.length);
   // Termina o que vai até o fim do turno que acabou e até o início do turno que começa.
-  const ended = combat.combatants[combat.turn]?.tokenId;
-  const started = combat.combatants[position.turn]?.tokenId;
+  const combatants = position.newRound
+    ? combat.combatants.filter(c => !c.event?.expires || c.event.expires > position.round)
+    : combat.combatants;
+  const out = combat.combatants[combat.turn];
+  const incoming = combatants[position.turn];
+  // Manual tracker counters are independent of the rules engine's action costs.
+  const refreshed = combatants.map(c => {
+    const reset = c === incoming && c.spent;
+    const reveal = combat.options?.hideFirst && combat.round === 1 && (c === incoming || c === out);
+    return reset || reveal ? { ...c, ...(reset ? { spent: {} } : {}), ...(reveal ? { revealed: true } : {}) } : c;
+  });
+  // Event turns have no creature, so never run a save or a creature trigger for them.
+  const ended = out?.event ? undefined : out?.tokenId;
+  const started = incoming?.event ? undefined : incoming?.tokenId;
   const events: TurnExpiry[] = [
     ...(ended !== undefined ? [{ at: 'turn_end' as const, tokenId: ended, round: combat.round }] : []),
     ...(started !== undefined ? [{ at: 'turn_start' as const, tokenId: started, round: position.round }] : []),
@@ -181,7 +258,7 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
     ...startOps,
     ...repeatStart,
     // O dano por tipo do turno zera (Loathsome Limbs; nota 0120).
-    ctx.replaceCombat({ ...withoutTurnDamage(combat), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
+    ctx.replaceCombat({ ...withoutTurnDamage(combat), combatants: refreshed, ...roundEvents(combat, position.round), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];
   // As áreas de magia em que o token começa o turno (Stinking Cloud; nota 0146), já no turno novo.
   return started !== undefined ? ctx.inSequence(advanced, [() => zoneSavesAtStart(ctx, playerId, started)]) : advanced;

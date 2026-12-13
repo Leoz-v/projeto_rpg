@@ -1,3 +1,4 @@
+import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
 import { currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
 import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
@@ -13,7 +14,7 @@ import { mutateFaction } from './factions';
 import { mutateEncounter } from './encounters';
 import { mutateBastion } from './bastions';
 import { mutateItemDefinition } from './item-definitions';
-import { advanceTurn, expire, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
+import { changeOrder, advanceTurn, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
 import { changeSpellSlot, convertSpellSlot } from './spell-slots';
@@ -209,7 +210,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this), () => syncDefeat(this, before), () => automateCombat(this, this.gm.playerId)]), before.tokens);
     // A mira precisa continuar válida depois de todas as consequências da intenção.
     const committed = applyPatch(before, ops);
     const targetOps = invalidTargetOps(committed, this.vision);
@@ -502,6 +503,46 @@ export class HostSession extends SessionContext {
         return [...forceSave(this, playerId, role, intent.data), ...settleTemplate(this, intent.data.templateId)];
       case 'mastery.use':
         return useMastery(this, playerId, role, intent.data);
+      case 'combat.prepare':
+        this.requireGm(role);
+        return prepareCombat(this, intent.data);
+      case 'combat.begin':
+        this.requireGm(role);
+        return beginCombat(this, playerId);
+      case 'combat.options': {
+        this.requireGm(role);
+        const combat = this.combat();
+        const combatants = intent.data.hideFirst && !combat.preparing && combat.round === 1
+          ? combat.combatants.map((c, index) => index <= combat.turn ? { ...c, revealed: true } : c)
+          : combat.combatants;
+        return [this.replaceCombat({ ...combat, combatants, options: { ...combat.options, ...intent.data } })];
+      }
+      case 'combat.mark': {
+        const { tokenId, resource, spent } = intent.data;
+        const combat = this.combat();
+        const index = this.combatant(tokenId);
+        if (combat.preparing || combat.combatants[index]?.event) throw violation('Sem ações disponíveis');
+        if (role !== 'gm' && (!this.controls(playerId, this.token(tokenId)) ||
+          !this.viewFor(playerId).combat?.combatants.some(c => c.tokenId === tokenId))) throw notAllowed('Sem controle do combatente');
+        const combatants = combat.combatants.map((c, i) => i === index ? { ...c, spent: { ...c.spent, [resource]: spent } } : c);
+        return [this.replaceCombat({ ...combat, combatants })];
+      }
+      case 'combat.flag': {
+        this.requireGm(role);
+        const { tokenId, flag, value } = intent.data;
+        const combat = this.combat();
+        const index = this.combatant(tokenId);
+        const combatants = combat.combatants.map((c, i) => i === index ? { ...c, [flag]: value } : c);
+        return [this.replaceCombat({ ...combat, combatants })];
+      }
+      case 'combat.ping': {
+        const { tokenId } = intent.data;
+        if (!this.viewFor(playerId).combat?.combatants.some(c => c.tokenId === tokenId && !c.event)) throw notAllowed('Token fora da visão');
+        return [this.replaceCombat({ ...this.combat(), ping: { tokenId, id: this.deps.newId() } })];
+      }
+      case 'combat.add_event':
+        this.requireGm(role);
+        return addEvent(this, intent.data);
       case 'combat.start':
         this.requireGm(role);
         return startCombat(this, playerId, intent.data);
@@ -515,22 +556,46 @@ export class HostSession extends SessionContext {
       case 'combat.set_initiative':
         this.requireGm(role);
         return setInitiative(this, intent.data.tokenId, intent.data.initiative);
+      case 'combat.roll':
+        if (role !== 'gm' && !this.controls(playerId, this.token(intent.data.tokenId))) throw notAllowed('Somente o controlador pode rolar a iniciativa');
+        return changeOrder(this, playerId, intent);
+      case 'combat.reroll':
+      case 'combat.reorder':
+        this.requireGm(role);
+        return changeOrder(this, playerId, intent);
+      case 'combat.event': {
+        this.requireGm(role);
+        const combat = this.combat();
+        const { name, duration } = intent.data;
+        const events = (combat.events ?? []).filter(e => e.name !== name);
+        if (duration) events.push({ name, expires: combat.round + duration, ...(intent.data.hidden ? { hidden: true } : {}) });
+        if (events.length > 20) throw violation('No máximo 20 eventos');
+        return [this.replaceCombat({ ...combat, events })];
+      }
+      case 'combat.round': {
+        this.requireGm(role);
+        const combat = this.combat();
+        if (combat.preparing) throw violation('Combate ainda não iniciado');
+        if (intent.data.direction === -1) {
+          return [this.replaceCombat({ ...combat, turn: 0, round: Math.max(1, combat.round - 1) })];
+        }
+        // Execute every intervening turn so effects, saves and reminders still fire.
+        return this.inSequence([], combat.combatants.slice(combat.turn).map(() => () =>
+          this.inSequence(severLimbs(this, playerId), [() => advanceTurn(this, playerId, role)])));
+      }
       case 'combat.next':
         // Os membros decepados no turno que acaba vêm antes (Loathsome Limbs; nota 0120).
         return this.inSequence(severLimbs(this, playerId), [() => advanceTurn(this, playerId, role)]);
       case 'combat.previous': {
         this.requireGm(role);
         const combat = this.combat();
+        if (combat.preparing) throw violation('Combate ainda não iniciado');
         const position = previousTurn(combat, combat.combatants.length);
         return [this.replaceCombat({ ...combat, ...position })];
       }
-      case 'combat.end': {
+      case 'combat.end':
         this.requireGm(role);
-        const combat = this.combat();
-        // As durações por turno não fazem sentido fora do combate: terminam todas.
-        const expired = expire(this, combat, () => true, playerId);
-        return [...expired.ops, this.replaceCombat(null), this.appendChat({ kind: 'combat_event', ...this.entryBase(playerId), event: 'ended', round: combat.round })];
-      }
+        return endCombat(this, playerId);
       case 'damage.apply':
         this.requireGm(role);
         return applyProposal(this, playerId, intent.data.proposalId, intent.data.amount);

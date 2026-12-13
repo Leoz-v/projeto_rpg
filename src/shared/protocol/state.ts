@@ -1705,7 +1705,23 @@ export type PendingInspiration = z.infer<typeof PendingInspirationSchema>;
 export const InitiativeSchema = z.int().min(MIN_INITIATIVE).max(MAX_INITIATIVE);
 
 /** Combatente: o token e a iniciativa (`null` para quem não pode ver, seção 2.12). */
+export const CombatOptionsSchema = z.strictObject({
+  autoBegin: z.boolean().optional(),
+  autoDefeat: z.boolean().optional(),
+  autoEnd: z.boolean().optional(),
+  hideFirst: z.boolean().optional(),
+  shareInitiative: z.boolean().optional(),
+  shareParty: z.boolean().optional(),
+});
+
 export const CombatantSchema = z.strictObject({
+  hidden: z.boolean().optional(),
+  defeated: z.boolean().optional(),
+  surprised: z.boolean().optional(),
+  event: z.strictObject({ name: NameSchema, image: Sha256Schema.optional(), expires: z.int().positive().optional(), duration: z.int().positive().optional() }).optional(),
+  spent: z.strictObject({ action: z.boolean().optional(), bonus: z.boolean().optional(), reaction: z.boolean().optional() }).optional(),
+  revealed: z.boolean().optional(),
+  pendingRoll: z.boolean().optional(),
   tokenId: UuidSchema,
   initiative: InitiativeSchema.nullable(),
   /** Desempate: o modificador da iniciativa (`null` como a iniciativa). */
@@ -1745,6 +1761,10 @@ export const CombatSchema = z
     turn: z.int().min(0),
     /** Na visão de um jogador, a vez é de um token oculto: `turn` não vale (seção 2.12, nota 0071). */
     hiddenTurn: z.boolean().optional(),
+    preparing: z.boolean().optional(),
+    options: CombatOptionsSchema.optional(),
+    ping: z.strictObject({ tokenId: UuidSchema, id: UuidSchema }).optional(),
+    events: z.array(z.strictObject({ name: NameSchema, expires: z.int().positive(), hidden: z.boolean().optional() })).max(20).optional(),
     combatants: z.array(CombatantSchema).min(1).max(MAX_COMBATANTS),
     /** Combates gravados antes da versão 13 não têm o campo: começam sem efeitos. */
     effects: z.array(TimedEffectSchema).max(MAX_COMBATANTS * 4).default([]),

@@ -481,3 +481,88 @@ test('2D walking uses arrows and WASD, and only the GM can drag through a wall',
   await dragFromCenter(gm, 150);
   await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.position.x).toBeGreaterThan(500);
 });
+
+test('combat carousel stays clear of map tools at desktop sizes and synchronizes events', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await createMap(gm, 'Passagem');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await placeMonster(gm, 'Wolf', { name: 'Lobo 2' });
+  await openTool(gm, 'Encontros');
+  await page.getByRole('button', { name: 'Iniciar combate' }).click();
+  const dock = page.locator('.battle-dock');
+  await expect(dock.locator('.portrait')).toHaveCount(3);
+  for (const [width, height] of [[1600, 900], [1920, 1080], [2560, 1440]] as const) {
+    await page.setViewportSize({ width, height });
+    await dock.locator('.current .link').hover();
+    await expect.poll(async () => {
+      const box = await dock.boundingBox();
+      const toolbar = await page.getByRole('toolbar', { name: 'Ferramentas do mapa' }).boundingBox();
+      return box && toolbar && box.y + box.height < toolbar.y && box.x >= 0 && box.x + box.width <= width;
+    }).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('dock-' + String(width) + '.png') });
+  }
+  const order = dock.locator('.turn-order li');
+  const first = await order.first().getAttribute('data-id');
+  await order.first().dragTo(order.last());
+  await expect(order.last()).toHaveAttribute('data-id', first ?? '');
+  await dock.getByRole('button', { name: 'Adicionar evento' }).click();
+  await dock.getByLabel('Evento', { exact: true }).fill('Tempestade');
+  await dock.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(player.page.locator('.turn-order .event-portrait')).toContainText('Tempestade');
+  await page.keyboard.press('Escape');
+  await dock.getByRole('button', { name: 'Remover evento Tempestade' }).click();
+  await expect(player.page.locator('.turn-order .event-portrait')).toHaveCount(0);
+  await dock.getByRole('button', { name: 'Zerar iniciativas' }).click();
+  const roll = player.page.getByRole('button', { name: 'Rolar iniciativa de Lobo', exact: true });
+  await roll.click();
+  await expect(roll).toHaveCount(0);
+  await expect(dock.locator('.initiative')).toHaveCount(1);
+  await dock.getByRole('button', { name: 'Rolar todas as iniciativas' }).click();
+  await expect(dock.locator('.initiative')).toHaveCount(3);
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  await dock.getByText('Aparência do carrossel').click();
+  await dock.getByLabel('Posição').selectOption('left');
+  await expect(dock).toHaveClass(/dock-left/);
+  await page.keyboard.press('Escape');
+  await expect(dock.locator('.current')).toBeInViewport();
+});
+
+test('combat carousel separates initiative preparation and tracker flags from map state', async ({ table: { gm, player } }) => {
+  await gm.page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Sala');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await openTool(gm, 'Encontros');
+  await gm.page.getByRole('button', { name: 'Preparar iniciativa' }).click();
+  const dock = gm.page.locator('.battle-dock');
+  await expect(dock.locator('.current')).toHaveCount(0);
+  await player.page.getByRole('button', { name: 'Rolar iniciativa de Lobo' }).click();
+  await dock.getByRole('button', { name: 'Rolar iniciativas de NPCs' }).click();
+  await expect(dock.locator('.initiative')).toHaveCount(2);
+  await dock.getByRole('button', { name: 'Começar rodada' }).click();
+  await expect(dock.locator('.current')).toHaveCount(1);
+  await player.page.getByRole('button', { name: 'Ação de Lobo', exact: true }).click();
+  await expect(dock.getByRole('button', { name: 'Ação de Lobo', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const goblin = dock.locator('.portrait').filter({ hasText: 'Goblin' });
+  await goblin.getByTitle('Ocultar no carrossel').click();
+  await expect(player.page.locator('.turn-order')).not.toContainText('Goblin');
+  expect(await tokenOf(player, 'Goblin')).toBeDefined();
+  await goblin.getByTitle('Marcar como derrotado').click();
+  await expect(goblin).toHaveClass(/defeated/);
+  expect((await tokenOf(gm, 'Goblin'))?.dead).toBe(false);
+  await goblin.getByTitle('Revelar no carrossel').click();
+  await expect(player.page.locator('.turn-order')).toContainText('Goblin');
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  await dock.getByText('Aparência do carrossel').click();
+  await dock.getByLabel('Posição').selectOption('float');
+  await gm.page.keyboard.press('Escape');
+  const handle = dock.getByRole('button', { name: 'Mover carrossel' });
+  const before = await handle.boundingBox();
+  if (!before) throw new Error('Sem alça');
+  await handle.hover();
+  await gm.page.mouse.down();
+  await gm.page.mouse.move(before.x + 120, before.y + 100, { steps: 5 });
+  await gm.page.mouse.up();
+  await expect.poll(async () => (await handle.boundingBox())?.x).toBeGreaterThan(before.x + 50);
+});

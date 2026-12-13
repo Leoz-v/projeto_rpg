@@ -1,3 +1,4 @@
+import { WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import { Icon } from './Icon';
 import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
@@ -70,6 +71,7 @@ interface Props {
   maxima: Record<string, number>;
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   bakedPropLights?: readonly ExtractedPropLight[];
+  highlightId?: string | null | undefined;
   selectedIds: readonly string[];
   targetedIds: readonly string[];
   targetingSettings: TargetingSettings;
@@ -140,7 +142,7 @@ function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
   });
 }
 
-export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap }: Props) {
+export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
@@ -365,6 +367,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       viewerRef.current = active;
       setViewer(active);
       latest.current.onStage({
+        centerOn: ({ x, y }) => {
+          scene.orbit.target.x = x * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+          scene.orbit.target.z = y * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+        },
         viewCenter: () => cameraTargetToWorld2d(scene.orbit.target.x, scene.orbit.target.z),
       });
       setLoading(false);
@@ -599,6 +605,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       viewerRef.current = active;
       setViewer(active);
       latest.current.onStage({
+        centerOn: ({ x, y }) => {
+          scene.orbit.target.x = x * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+          scene.orbit.target.z = y * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+        },
         viewCenter: () => cameraTargetToWorld2d(scene.orbit.target.x, scene.orbit.target.z),
       });
 
@@ -670,7 +680,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       selectedIds,
       targetedIds,
       targeting: targetingSettings,
-      activeId: state.combat && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null,
+      activeId: highlightId ?? (state.combat && !state.combat.preparing && !state.combat.hiddenTurn ? (state.combat.combatants[state.combat.turn]?.tokenId ?? null) : null),
       conditions: (token) => [
         ...conditionLabels(tokenConditions(token, state.characters)),
         ...spellEffectLabels(token, state.characters),
@@ -683,7 +693,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       bakedPropLights,
     });
     viewer.syncLightingAndVision(map, tokens, viewerInfo, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, fogTool, bakedPropLights]);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, fogTool, bakedPropLights]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;

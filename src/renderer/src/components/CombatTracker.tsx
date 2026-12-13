@@ -1,7 +1,9 @@
+import { CombatSettings, EventForm, EventPortrait } from './DockEvents';
 import { Icon } from './Icon';
 import { useAnchoredPopover } from './useAnchoredPopover';
-import { splitTokenName } from '../canvas/token-names';
-import { useEffect, useRef, useState } from 'react';
+import { CombatPortrait, type DockProps } from './CombatPortrait';
+import { DockPreferences, useDockPreferences } from './DockPreferences';
+import { type CSSProperties, useId, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import { type Intent, MAX_INITIATIVE, MIN_INITIATIVE, type Token } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
@@ -91,6 +93,10 @@ function JoinForm({ tokens, label, kind }: { tokens: readonly Token[]; label: st
       >
         {label}
       </button>
+      {kind === 'combat.start' && <button type="button" className="small secondary" disabled={busy || !ids.length}
+        onClick={() => { send({ kind: 'combat.prepare', data: { tokenIds: ids, surprisedTokenIds: ids.filter(id => surprised.has(id)) } }); }}>
+        Preparar iniciativa
+      </button>}
       {error && <p className="error">{error}</p>}
     </div>
   );
@@ -133,19 +139,71 @@ function InitiativeInput({ tokenId, value, name }: { tokenId: string; value: num
   );
 }
 
-export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (tokenId: string) => void }) {
+
+export function CombatTracker(props: DockProps) {
+  const { view } = props;
   const { state, info } = view;
   const combat = state.combat;
   const gm = info.role === 'gm';
   const { send, error, busy } = useSend();
-  const mapTokens = Object.values(state.tokens).filter((t) => t.mapId === state.activeMapId);
+  const mapTokens = Object.values(state.tokens).filter(t => t.mapId === state.activeMapId);
+  const preferences = useDockPreferences();
+  const { prefs } = preferences;
+  const vertical = ['left', 'right', 'column'].includes(prefs.position);
+  const floating = prefs.position === 'float' || prefs.position === 'column';
+  const move = useRef<{ x: number; y: number } | null>(null);
+  const { setTrigger, attachPanel, style: panelStyle } = useAnchoredPopover(prefs.position === 'bottom' ? 'top-end' : 'bottom-end');
+  const panelId = useId();
 
+  const list = useRef<HTMLOListElement>(null);
   const active = useRef<HTMLLIElement>(null);
-  const { setTrigger, attachPanel, style } = useAnchoredPopover('top-end');
-  const current = combat && !combat.hiddenTurn ? combat.combatants[combat.turn] : undefined;
+  const positions = useRef(new Map<string, number>());
+  const dragged = useRef('');
+  const [available, setAvailable] = useState(0);
+  const [maxima, setMaxima] = useState<Record<string, number>>({});
+  const current = combat && !combat.preparing && !combat.hiddenTurn ? combat.combatants[combat.turn] : undefined;
+  const hasActors = combat?.combatants.some(c => state.tokens[c.tokenId]?.characterId);
+  const running = !!combat;
+  useLayoutEffect(() => {
+    const before = positions.current;
+    const after = new Map<string, number>();
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const node of list.current?.querySelectorAll('li') ?? []) {
+      const id = node.dataset.id;
+      if (!id) continue;
+      const position = vertical ? node.offsetTop : node.offsetLeft;
+      const previous = before.get(id);
+      after.set(id, position);
+      if (animate && previous !== undefined && previous !== position) {
+        const from = (vertical ? 'translateY(' : 'translateX(') + String(previous - position) + 'px)';
+        node.animate([{ transform: from }, { transform: 'none' }], { duration: 230, easing: 'ease-out' });
+      }
+    }
+    positions.current = after;
+  }, [current?.tokenId, combat?.combatants, vertical, prefs.order, prefs.hideDead]);
   useEffect(() => {
-    active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [current?.tokenId, combat?.round]);
+    if (!hasActors) return;
+    let alive = true;
+    void window.vtt.characterHpMaxima().then(result => {
+      if (alive) setMaxima(result.ok ? result.value : {});
+    }, () => { if (alive) setMaxima({}); });
+    return () => { alive = false; };
+  }, [hasActors, view.rev]);
+
+  useEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    const container = node.closest('.table')?.querySelector('.map') ?? node.parentElement?.parentElement;
+    if (!container) return;
+    const observer = new ResizeObserver(() => {
+      setAvailable(vertical ? container.clientHeight - 245 : container.clientWidth - 80);
+    });
+    observer.observe(container);
+    return () => { observer.disconnect(); };
+  }, [vertical, running]);
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [current?.tokenId, combat?.round, prefs.order, available]);
 
   if (!combat) {
     if (!gm) return null;
@@ -156,81 +214,137 @@ export function CombatTracker({ view, onSelect }: { view: TableView; onSelect: (
     );
   }
 
-  const currentToken = current ? state.tokens[current.tokenId] : undefined;
-  const outside = mapTokens.filter((t) => !combat.combatants.some((c) => c.tokenId === t.id));
+  const outside = mapTokens.filter(t => !combat.combatants.some(c => c.tokenId === t.id));
+  const roster = combat.combatants.filter(c => c === current || !prefs.hideDead || !c.defeated);
+  const turn = current ? roster.indexOf(current) : -1;
+  const start = turn < 0 || prefs.order === 'fixed' ? 0 :
+    (turn + roster.length - (prefs.order === 'center' ? Math.floor(roster.length / 2) : 0)) % roster.length;
+  const fit = (available - (vertical ? 52 : 72)) / ((roster.length * 1.2 + .2) * (vertical ? prefs.aspect : 1));
+  const size = prefs.fit && available ? Math.max(44, Math.min(fit, prefs.size)) : prefs.size;
+  const style = { '--size': String(size) + 'px', '--aspect': prefs.aspect, '--radius': String(prefs.radius) + '%',
+    '--alignment': prefs.alignment, '--hp': prefs.color, '--temp': prefs.secondary, '--damage': prefs.damageColor,
+    '--float-x': String(prefs.x) + '%', '--float-y': String(prefs.y) + '%',
+    ...(prefs.background ? { '--portrait-bg': 'url(vtt-asset://' + prefs.background + ')' } : {}) } as CSSProperties;
+  const command = (icon: string, title: string, action: () => void) =>
+    <button type="button" title={title} aria-label={title} disabled={busy} onClick={action}><i className={'fa-solid fa-' + icon} /></button>;
+  const end = () => { if (window.confirm('Encerrar o combate?')) send({ kind: 'combat.end', data: {} }); };
+  const manage = (selector: string) => {
+    const button = document.getElementById(panelId + '-trigger') as HTMLButtonElement | null;
+    if (!button) return;
+    if (!button.popoverTargetElement?.matches(':popover-open')) button.click();
+    const input = button.popoverTargetElement?.querySelector<HTMLInputElement>(selector);
+    input?.focus();
+    input?.select();
+  };
+
   return (
-    <section className="combat battle-dock" aria-label="Combate">
-      <div className="round">
-        <span>{combat.hiddenTurn ? 'Vez do mestre' : 'Combate'}</span>
-        <strong>rodada {combat.round}</strong>
-      </div>
-      <ol className="turn-order" aria-label="Ordem dos turnos">
-        {combat.combatants.map((c) => {
-          const token = state.tokens[c.tokenId];
-          const name = token?.name ?? 'Fora da visão';
-          const { stem, number } = splitTokenName(name);
-          const isCurrent = c === current;
-          return (
-            <li key={c.tokenId} ref={isCurrent ? active : null} className={isCurrent ? 'current' : undefined} aria-current={isCurrent ? 'step' : undefined}>
-              <button type="button" className="link" title={name} aria-label={name} onClick={() => { onSelect(c.tokenId); }}>
-                {token?.image && token.detectionLevel !== 'imprecise'
-                  ? <img src={`vtt-asset://${token.image}`} alt="" />
-                  : <Icon name="chess-pawn" />}
-                <span>{stem}</span>{number && <strong>{number}</strong>}
-              </button>
-              {c.initiative !== null && <span className="initiative" title="Iniciativa">{c.initiative}</span>}
-            </li>
-          );
+    <section className={'combat battle-dock dock-' + prefs.position + (vertical ? ' vertical' : '')}
+      aria-label="Combate" style={style}>
+      {floating && <button type="button" aria-label="Mover carrossel" className="drag-dock" onPointerDown={e => {
+        const dock = e.currentTarget.parentElement;
+        if (!dock) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const box = dock.getBoundingClientRect();
+        move.current = { x: e.clientX - box.left, y: e.clientY - box.top };
+      }} onPointerMove={e => {
+        const dock = e.currentTarget.parentElement;
+        const surface = dock?.closest('.table')?.querySelector('.map');
+        if (!dock || !surface || !move.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const box = surface.getBoundingClientRect();
+        const percent = (delta: number, span: number) => Math.max(0, Math.min(100, 100 * delta / Math.max(1, span)));
+        preferences.update({
+          x: percent(e.clientX - box.left - move.current.x, box.width - dock.offsetWidth),
+          y: percent(e.clientY - box.top - move.current.y, box.height - dock.offsetHeight),
+        });
+      }} onLostPointerCapture={() => { move.current = null; }}><i className="fa-solid fa-up-down-left-right" /></button>}
+      {gm && <div className="dock-tools">
+        {command('users', 'Rolar todas as iniciativas', () => { send({ kind: 'combat.reroll', data: { scope: 'all' } }); })}
+        {command('users-gear', 'Rolar iniciativas de NPCs', () => { send({ kind: 'combat.reroll', data: { scope: 'npc' } }); })}
+        {!prefs.compact && command('rotate-left', 'Zerar iniciativas', () => {
+          if (window.confirm('Zerar todas as iniciativas?')) send({ kind: 'combat.reroll', data: { scope: 'reset' } });
         })}
+        {!combat.preparing && command('chevron-left', 'Turno anterior', () => { send({ kind: 'combat.previous', data: {} }); })}
+        {!combat.preparing && !prefs.compact && command('angles-left', 'Rodada anterior', () => { send({ kind: 'combat.round', data: { direction: -1 } }); })}
+      </div>}
+      <ol className="turn-order" aria-label="Ordem dos turnos" ref={list}
+        onWheel={e => { if (!vertical && list.current) list.current.scrollLeft += e.deltaY; }}>
+        {roster.map((c, i) => {
+          const token = state.tokens[c.tokenId];
+          const isCurrent = c === current;
+          return <li key={c.tokenId} data-id={c.tokenId} ref={isCurrent ? active : null} className={isCurrent ? 'current' : undefined}
+            style={{ order: (i + roster.length - start) % roster.length, animationDelay: String(Math.min(8, (i + roster.length - start) % roster.length) * 35) + 'ms' }} aria-current={isCurrent ? 'step' : undefined}
+            draggable={gm && !c.follows} onDragStart={e => { dragged.current = c.tokenId; e.dataTransfer.effectAllowed = 'move'; }}
+            onDragEnd={() => { dragged.current = ''; }}
+            onDragOver={e => { if (gm && dragged.current && !c.follows) e.preventDefault(); }}
+            onDrop={e => {
+              e.preventDefault();
+              const tokenId = dragged.current;
+              if (gm && tokenId && tokenId !== c.tokenId && !c.follows) send({ kind: 'combat.reorder', data: { tokenId, destination: c.tokenId } });
+            }}>
+            {c.event && <EventPortrait entry={c} round={combat.round} gm={gm} busy={busy} send={send}
+              manage={() => { manage('[data-token="' + c.tokenId + '"] input'); }} />}
+            {token && <CombatPortrait {...props} token={token} entry={c} prefs={prefs} maxima={maxima}
+              send={send} busy={busy} controlled={controls(view, token)} pass={!gm && isCurrent && controls(view, token)}
+              manage={() => { manage('[data-token="' + token.id + '"] input'); }} />}
+          </li>;
+        })}
+        <div role="presentation" className="round-marker" style={{ order: roster.length - start - 1 }}>
+          <i className={'fa-solid fa-angle-' + (vertical ? 'down' : 'right')} />
+          <span aria-live="polite">{combat.preparing ? 'Iniciativa' : 'rodada ' + String(combat.round)}</span>
+        </div>
       </ol>
-      <div className="combat-actions">
-        {gm && (
-          <>
-            <button type="button" className="secondary" ref={setTrigger} popoverTarget="battle-options" aria-label="Gerenciar combate" title="Gerenciar combate">
-              <Icon name="gear" />
-            </button>
-            <div id="battle-options" popover="auto" ref={attachPanel} style={style}>
-              <h3>Iniciativa</h3>
-              <ul>
-                {combat.combatants.map((c) => {
-                  const name = state.tokens[c.tokenId]?.name ?? 'Fora da visão';
-                  return (
-                    <li key={c.tokenId}>
-                      <span>{name}</span>
-                      {c.initiative !== null && <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />}
-                      <button type="button" className="secondary danger" disabled={busy}
-                        title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
-                        onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>
-                        <Icon name="xmark" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {outside.length > 0 && (
-                <details>
-                  <summary>Adicionar ao combate</summary>
-                  <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
-                </details>
-              )}
-              <button type="button" className="secondary danger" disabled={busy}
-                onClick={() => { if (window.confirm('Encerrar o combate?')) send({ kind: 'combat.end', data: {} }); }}>
-                Encerrar combate
-              </button>
-            </div>
-            <button type="button" className="secondary previous" title="Turno anterior" aria-label="Turno anterior" disabled={busy}
-              onClick={() => { send({ kind: 'combat.previous', data: {} }); }}>
-              <Icon name="arrow-right" />
-            </button>
-          </>
-        )}
-        {(gm || controls(view, currentToken)) && (
-          <button type="button" className="advance" disabled={busy} onClick={() => { send({ kind: 'combat.next', data: {} }); }}>
-            {gm ? 'Próximo turno' : 'Encerrar meu turno'} <Icon name="arrow-right" />
-          </button>
-        )}
+      <div className="dock-tools">
+        {gm && command('globe', 'Adicionar evento', () => { manage('[name="event"]'); })}
+        {gm && command('ban', 'Finalizar encontro', end)}
+        <button type="button" id={panelId + '-trigger'} ref={setTrigger}
+          popoverTarget={panelId} aria-label={gm ? 'Gerenciar combate' : 'Aparência do carrossel'} title={gm ? 'Gerenciar combate' : 'Aparência do carrossel'}>
+          <i className="fa-solid fa-gear" />
+        </button>
+        {gm && combat.preparing && command('play', 'Começar rodada', () => { send({ kind: 'combat.begin', data: {} }); })}
+        {gm && !combat.preparing && command('chevron-right', 'Próximo turno', () => { send({ kind: 'combat.next', data: {} }); })}
+        {gm && !combat.preparing && !prefs.compact && command('angles-right', 'Próxima rodada', () => {
+          if (window.confirm('Processar os turnos restantes e iniciar a próxima rodada?')) send({ kind: 'combat.round', data: { direction: 1 } });
+        })}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <div className="dock-notices">
+        {combat.hiddenTurn && <span>Vez do mestre</span>}
+        {combat.events?.map(event => <span key={event.name}>{event.hidden && <i className="fa-solid fa-eye-slash" />}{event.name} · {event.expires - combat.round}
+          {gm && command('xmark', 'Remover evento ' + event.name, () => { send({ kind: 'combat.event', data: { name: event.name, duration: 0 } }); })}</span>)}
+        {error && <span role="alert">{error}</span>}
+      </div>
+      <div id={panelId} className="battle-options" popover="auto" ref={attachPanel} style={panelStyle}>
+        {gm && <>
+          <h3>Iniciativa</h3>
+          <ul>
+            {combat.combatants.map((c) => {
+              const name = c.event?.name ?? state.tokens[c.tokenId]?.name ?? 'Fora da visão';
+              return (
+                <li key={c.tokenId} data-token={c.tokenId}>
+                  <span>{name}</span>
+                  {c.initiative !== null && <InitiativeInput tokenId={c.tokenId} value={c.initiative} name={name} />}
+                  <button type="button" className="secondary danger" disabled={busy}
+                    title="Tirar do combate" aria-label={`Tirar ${name} do combate`}
+                    onClick={() => { send({ kind: 'combat.remove', data: { tokenId: c.tokenId } }); }}>
+                    <Icon name="xmark" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {outside.length > 0 && (
+            <details>
+              <summary>Adicionar ao combate</summary>
+              <JoinForm tokens={outside} label="Adicionar" kind="combat.add" />
+            </details>
+          )}
+
+          <EventForm key={state.campaign.id} campaign={state.campaign.id} send={send} busy={busy} />
+          <CombatSettings combat={combat} send={send} busy={busy} />
+        </>}
+        <DockPreferences {...preferences} />
+        {gm && <button type="button" className="secondary danger" disabled={busy} onClick={end}>Encerrar combate</button>}
+        {error && <p role="alert">{error}</p>}
+      </div>
     </section>
   );
 }

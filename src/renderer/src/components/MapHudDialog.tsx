@@ -5,7 +5,8 @@ import type { HudAnchor } from '../canvas/map-hud';
 /** Keep the card inside the map, even when neither side has enough room. */
 function positionCard(panel: HTMLElement, map: HTMLElement, reference: Element | VirtualElement) {
   const canvas = !(reference instanceof Element);
-  const bounds = { boundary: map, padding: 12 };
+  const padding = { top: 12, bottom: 12, left: 12, right: 12 };
+  const bounds = { boundary: map, padding };
   const options: ComputePositionConfig = {
     placement: canvas ? 'right-start' : 'left-start',
     middleware: [
@@ -23,6 +24,14 @@ function positionCard(panel: HTMLElement, map: HTMLElement, reference: Element |
   let revision = 0;
   const update = () => {
     const current = ++revision;
+    if (canvas) {
+      const dock = map.parentElement?.querySelector<HTMLElement>(':scope > .battle-dock');
+      padding.top = dock?.classList.contains('dock-top') ? dock.offsetHeight + 12 : 12;
+      padding.bottom = dock?.classList.contains('dock-bottom') ? dock.offsetHeight + 80 : 12;
+      padding.left = dock?.classList.contains('dock-left') ? dock.offsetWidth + 12 : 12;
+      padding.right = dock?.classList.contains('dock-right') ? dock.offsetWidth + 12 : 12;
+      panel.style.maxHeight = 'max(120px, calc(100% - ' + String(padding.top + padding.bottom) + 'px))';
+    }
     void computePosition(reference, panel, options).then(({ x, y, middlewareData }) => {
       if (current !== revision) return;
       const visibility = middlewareData.hide?.referenceHidden ? 'hidden' : 'visible';
@@ -33,10 +42,13 @@ function positionCard(panel: HTMLElement, map: HTMLElement, reference: Element |
   const stop = autoUpdate(reference, panel, update, { animationFrame: canvas });
   const resize = new ResizeObserver(update);
   resize.observe(map);
+  const siblings = new MutationObserver(update);
+  if (canvas && map.parentElement) siblings.observe(map.parentElement, { childList: true });
   return () => {
     revision++;
     stop();
     resize.disconnect();
+    siblings.disconnect();
   };
 }
 
