@@ -176,13 +176,22 @@ function redactCombat(
   isPreciseVisible?: (tokenId: string) => boolean,
 ): Combat | null {
   if (!combat || viewer.role === 'gm') return combat;
+  const concealed = new Set(combat.combatants.filter(c => c.hidden).map(c => c.tokenId));
   const isHidden = (id: string): boolean => {
+    if (concealed.has(id)) return true;
     const token = tokens[id];
     if (token?.hidden === true) return true;
     // Combat Tracker `vision-5e`: só exibe combatentes com detecção PRECISE (combat-tracker.mjs).
     if (isPreciseVisible && token && !isPreciseVisible(id)) return true;
     return false;
   };
+  if (combat.options?.hideFirst && combat.round === 1) {
+    for (const [index, c] of combat.combatants.entries()) {
+      const token = tokens[c.tokenId];
+      const visible = c.revealed || (!combat.preparing && index === combat.turn);
+      if (token && !token.characterId && !token.ownerIds.length && !visible) concealed.add(c.tokenId);
+    }
+  }
   const visible = combat.combatants.filter((c) => !isHidden(c.tokenId));
   if (visible.length === 0) return null;
   const current = combat.combatants[combat.turn]?.tokenId;
@@ -190,12 +199,25 @@ function redactCombat(
   // O que cada um já usou no turno é conta do Host (e cita o token da vez, que pode ser oculto).
   const shown = { ...combat };
   delete shown.usedRiders;
+  if (combat.options?.shareParty) shown.options = { shareParty: true };
+  else delete shown.options;
+  if (shown.ping && !visible.some(c => c.tokenId === shown.ping?.tokenId)) delete shown.ping;
+  if (shown.events) shown.events = shown.events.filter(event => !event.hidden);
   return {
     ...shown,
     turn: Math.max(0, turn),
     ...(turn < 0 ? { hiddenTurn: true } : {}),
     effects: combat.effects.filter((e) => !isHidden(e.sourceTokenId) && !isHidden(e.targetTokenId)),
-    combatants: visible.map((c) => (seesInitiative(tokens[c.tokenId], viewer) ? c : { ...c, initiative: null, modifier: null })),
+    combatants: visible.map(c => {
+      const copy = { ...c };
+      delete copy.surprised;
+      if (copy.follows && isHidden(copy.follows)) delete copy.follows;
+      if (!c.event && !combat.options?.shareInitiative && !seesInitiative(tokens[c.tokenId], viewer)) {
+        copy.initiative = null;
+        copy.modifier = null;
+      }
+      return copy;
+    }),
   };
 }
 

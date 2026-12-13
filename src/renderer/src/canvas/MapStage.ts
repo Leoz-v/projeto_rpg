@@ -130,6 +130,7 @@ export interface AreaPlacement {
 export interface MapStageHandle {
   /** Centro da área visível em unidades lógicas do mundo: onde o mestre coloca um token novo. */
   viewCenter(): Point;
+  centerOn?(point: Point): void;
 }
 
 export interface MapStageEvents extends MapHudEvents {
@@ -523,6 +524,11 @@ export class MapStage {
   zoomFromCenter(factor: number): void {
     const { width, height } = this.app.screen;
     this.setCamera(zoomAt(this.camera, { x: width / 2, y: height / 2 }, factor));
+  }
+
+  centerOn(point: Point): void {
+    const { zoom } = this.camera;
+    this.setCamera({ zoom, x: this.app.screen.width / 2 - point.x * zoom, y: this.app.screen.height / 2 - point.y * zoom });
   }
 
   frameMap(): void {

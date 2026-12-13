@@ -1,5 +1,6 @@
+import { tokenSide } from '../canvas/geometry';
 import { Icon } from './Icon';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
 import type { GameMap } from '../../../shared/protocol';
 import { leaveTable, sendIntent } from '../store/table';
@@ -140,6 +141,30 @@ export function TableScreen({ view }: { view: TableView }) {
   const [stage, setStage] = useState<MapStageHandle | null>(null);
   const [selected, setSelectedIds] = useState<string[]>([]);
   const [targetingSettings, setTargetingSettings] = useState<TargetingSettings>(() => loadTargetingSettings());
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pinged, setPinged] = useState<string | null>(null);
+  const ping = view.state.combat?.ping;
+  const hoverToken = view.state.combat?.combatants.some(c => c.tokenId === hovered) ? hovered : null;
+  const lastPing = useRef(ping?.id);
+  const centerToken = useCallback((id: string) => {
+    const token = view.state.tokens[id];
+    if (!token || token.mapId !== view.state.activeMapId) return;
+    const half = tokenSide(token.size) / 2;
+    stage?.centerOn?.({ x: token.position.x + half, y: token.position.y + half });
+  }, [stage, view.state.tokens, view.state.activeMapId]);
+  useEffect(() => {
+    if (!ping || ping.id === lastPing.current) return;
+    lastPing.current = ping.id;
+    centerToken(ping.tokenId);
+  }, [ping, centerToken]);
+  const pingId = ping?.id;
+  const pingToken = ping?.tokenId;
+  useEffect(() => {
+    if (!pingId || !pingToken) return;
+    const start = window.setTimeout(() => { setPinged(pingToken); }, 0);
+    const stop = window.setTimeout(() => { setPinged(null); }, 1800);
+    return () => { window.clearTimeout(start); window.clearTimeout(stop); };
+  }, [pingId, pingToken]);
   const [fogTool, setFogTool] = useState<FogTool>('none');
   // Tokens removidos deixam de estar selecionados ou marcados como alvo.
   const selectedIds = selected.filter((id) => id in view.state.tokens);
@@ -319,6 +344,7 @@ export function TableScreen({ view }: { view: TableView }) {
           view={view}
           viewerMode={activeViewerMode}
           onViewerModeChange={handleActiveViewerChange}
+          highlightId={(ping && pinged) ?? hoverToken}
           selectedIds={selectedIds}
           targetedIds={targetedIds}
           targetingSettings={targetingSettings}
@@ -335,7 +361,11 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
-      {view.state.combat && <CombatTracker view={view} onSelect={selectSingle} />}
+      {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}
+        targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {
+          selectSingle(id);
+          centerToken(id);
+        }} />}
       <aside className="feed" id="table-feed" hidden={!chatOpen} aria-label="Atividade da mesa">
         <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} visible={chatOpen} />
       </aside>

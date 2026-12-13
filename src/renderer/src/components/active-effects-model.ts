@@ -43,6 +43,7 @@ export interface VisualEffectEntry {
   tint: string;
   badge?: { kind: 'clock' } | { kind: 'level'; text: string };
   durationLabel?: string;
+  untilRound?: number;
   sourceLabel?: string;
   /** Explicit host-projected state, not inferred disabled/suppressed status. */
   stateLabel?: string;
@@ -216,6 +217,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       tint: CONDITION_TINT[condition],
       sourceLabel: 'Condição',
       pills: [{ label: CONDITION_LABEL[condition] }, ...(spell ? [{ label: 'Origem: magia' }] : []), ...(endsOnDamage ? [{ label: 'Pode terminar ao sofrer dano' }] : []), ...(linkedCondition ? [{ label: 'Vinculada a: ' + CONDITION_LABEL[linkedCondition] }] : [])],
+      ...(until ? { untilRound: until.round } : {}),
       ...(duration ? { badge: { kind: 'clock' }, durationLabel: duration } : {}),
       ...(canControl
         ? {
@@ -267,6 +269,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
       icon: effect.kind === 'resistance' ? 'resistance' : 'timed',
       tint: effect.kind === 'resistance' || effect.kind === 'defended' || effect.kind === 'steady' ? '#7dd8b8' : '#f2a27c',
       badge: { kind: 'clock' },
+      untilRound: effect.until.round,
       durationLabel: untilLabel(effect.until, names),
       ...(sourceName ? { sourceLabel: sourceName } : {}),
       ...(effect.kind === 'suppressed' ? { stateLabel: 'Ilusão temporariamente suprimida' } : {}),
@@ -285,6 +288,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         icon: 'spell',
         tint: '#9ec0ff',
         badge: { kind: 'clock' },
+        ...(spellEffect.until ? { untilRound: spellEffect.until.round } : {}),
         durationLabel: spellEffect.until ? untilLabel(spellEffect.until, names) : spellEffect.oneAttack ? 'Próximo ataque' : 'Efeito de magia',
         sourceLabel: 'Magia',
         changes: summarizeEffectChanges(spellEffect.effects),
@@ -318,6 +322,7 @@ function buildEffects(view: TableView, token: Token | undefined, character: Sess
         category: !enabled ? 'inactive' : isTemp ? 'temporary' : 'passive',
         icon: isSpell ? 'spell' : isFeature ? 'feature' : 'adjustment',
         tint: isSpell ? '#9ec0ff' : isFeature ? '#c3a6ff' : '#ffe699',
+        ...(adj.until ? { untilRound: adj.until.round } : {}),
         ...(isTemp ? { badge: { kind: 'clock' }, durationLabel: adj.until ? untilLabel(adj.until, names) : adj.oneAttack ? 'Próximo ataque' : isSpell ? 'Magia ativa' : 'Característica ativa' } : {}),
         sourceLabel: adj.weapon ? 'Arma' : isSpell ? 'Magia' : isFeature ? 'Característica' : 'Ajuste do mestre',
         changes: summarizeEffectChanges(definedEffects),

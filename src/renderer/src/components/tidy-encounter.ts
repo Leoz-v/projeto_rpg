@@ -23,7 +23,7 @@ export function buildEncounterData(view: TableView, mapId: string,
   const { state } = view;
   const combat = state.combat;
   const initiative = new Map(combat?.combatants.map((entry) => [entry.tokenId, entry.initiative]));
-  const currentId = combat?.hiddenTurn ? undefined : combat?.combatants[combat.turn]?.tokenId;
+  const currentId = combat?.preparing || combat?.hiddenTurn ? undefined : combat?.combatants[combat.turn]?.tokenId;
   const members = (combat || !roster ? encounterTokenIds(view, mapId) : roster.filter((id) => state.tokens[id]?.mapId === mapId)).flatMap((id): EncounterMember[] => {
     const token = state.tokens[id];
     if (!token) return [];
