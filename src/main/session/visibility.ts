@@ -265,7 +265,19 @@ function redactFog(fog: MapFog, playerId: string): MapFog {
   return { ...fog, explored: redactExplored(fog.explored, playerId) };
 }
 
-/** Preserva a iluminação sem revelar o portador que o jogador não detecta precisamente. */
+/** Remove metadados de uma fonte cujo portador ou conjurador não pode ser identificado. */
+function anonymousLight(light: GameMap['lights'][number]): GameMap['lights'][number] {
+  const anonymous = { ...light };
+  delete anonymous.spell;
+  delete anonymous.itemInstanceId;
+  return {
+    ...anonymous,
+    name: light.kind === 'darkness' ? 'Escuridão' : 'Luz',
+    ownerId: null,
+  };
+}
+
+/** Preserva a iluminação sem revelar o portador ou conjurador que o jogador não detecta precisamente. */
 function visibleLights(
   map: GameMap,
   tokens: SessionState['tokens'],
@@ -273,24 +285,22 @@ function visibleLights(
 ): GameMap['lights'] {
   let sources: Map<string, ReturnType<typeof resolveActiveLightSources>[number]> | undefined;
   return map.lights.flatMap((light): GameMap['lights'] => {
-    if (light.attach.kind !== 'token') return [light];
+    // O conjurador pode ser diferente do portador (ou a fonte pode estar fixa no mapa).
+    const concealedCaster = light.spell !== undefined && 'tokenId' in light.spell && !isPrecise(light.spell.tokenId);
+    const projected = concealedCaster ? anonymousLight(light) : light;
+    if (light.attach.kind !== 'token') return [projected];
     const holder = tokens[light.attach.tokenId];
     // Tokens ocultos pelo mestre continuam sem fontes no estado do jogador.
     if (!holder || holder.hidden || holder.mapId !== map.id) return [];
-    if (isPrecise(holder.id)) return [light];
+    if (isPrecise(holder.id)) return [projected];
 
     // Usa a mesma posição/atividade que o solver 2D/3D, inclusive para tokens etéreos.
     sources ??= new Map(resolveActiveLightSources(map, Object.values(tokens)).map((source) => [source.id, source]));
     const source = sources.get(light.id);
     if (!source) return [];
 
-    const anonymous = { ...light };
-    delete anonymous.spell;
-    delete anonymous.itemInstanceId;
     return [{
-      ...anonymous,
-      name: light.kind === 'darkness' ? 'Escuridão' : 'Luz',
-      ownerId: null,
+      ...anonymousLight(light),
       attach: { kind: 'point', x: source.x, y: source.y },
     }];
   });
