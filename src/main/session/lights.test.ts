@@ -11,6 +11,7 @@ import {
   extractPropLightsFrom3dMapDocument,
   resolveActiveLightSources,
   type Intent,
+  IntentSchema,
   type SessionState,
   SessionStateSchema,
   WORLD_UNITS_PER_CELL,
@@ -104,6 +105,16 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     // Bruno cannot toggle or remove Ana's lantern
     expect(session.handle(BRUNO.playerId, { kind: 'light.toggle', data: { mapId, lightId: lanternId } }).result.status).toBe('rejected');
     expect(session.handle(BRUNO.playerId, { kind: 'light.remove', data: { mapId, lightId: lanternId } }).result.status).toBe('rejected');
+
+    // Strength is visual only and uses the same ownership rules as other light edits.
+    for (const invalid of [-0.1, 100.1]) {
+      expect(IntentSchema.safeParse({ kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: invalid } }).success).toBe(false);
+    }
+    expect(session.handle(BRUNO.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 100 } }).result.status).toBe('rejected');
+    apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 0 } });
+    expect(session.state.maps[mapId]?.lights[0]).toMatchObject({ tintStrength2d: 0, brightFeet: 60, dimFeet: 60 });
+    apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 100 } });
+    expect(session.state.maps[mapId]?.lights[0]?.tintStrength2d).toBe(100);
 
     // Ana rotates and toggles her lantern
     apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, directionDeg: 180 } });
@@ -225,7 +236,7 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     ).toBe('applied');
     expect(session.state.maps[mapId]?.propLightOverrides[firstTorch.id]).toBeUndefined();
 
-    const edit: Intent = { kind: 'map_prop_light.update', data: { mapId, propLightId: firstTorch.id, settings: { color: '#123456', brightFeet: 35, flicker: false } } };
+    const edit: Intent = { kind: 'map_prop_light.update', data: { mapId, propLightId: firstTorch.id, settings: { color: '#123456', brightFeet: 35, flicker: false, tintStrength2d: 5 } } };
     expect(session.handle(ANA.playerId, edit).result.status).toBe('rejected');
     expect(session.handle(GM.playerId, { ...edit, data: { ...edit.data, propLightId: 'missing' } }).result.status).toBe('rejected');
     const before = session.viewFor(ANA.playerId);
@@ -236,8 +247,8 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     const map = session.state.maps[mapId];
     if (!map) throw new Error('Expected map');
     expect(map.scene3d).toBe(SEWER_SHA);
-    expect(map.propLightSettings?.[firstTorch.id]).toEqual({ color: '#123456', brightFeet: 35, dimFeet: firstTorch.dimFeet, flicker: false });
-    expect(resolveActiveLightSources(map, [], extracted).find((l) => l.id === firstTorch.id)).toMatchObject({ color: '#123456', brightFeet: 35, flicker: false });
+    expect(map.propLightSettings?.[firstTorch.id]).toEqual({ color: '#123456', brightFeet: 35, dimFeet: firstTorch.dimFeet, flicker: false, tintStrength2d: 5 });
+    expect(resolveActiveLightSources(map, [], extracted).find((l) => l.id === firstTorch.id)).toMatchObject({ color: '#123456', brightFeet: 35, flicker: false, tintStrength2d: 5 });
     expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'off' } }).result.status).toBe('applied');
     expect(session.handle(GM.playerId, { kind: 'map_prop_light.set', data: { mapId, propLightId: firstTorch.id, state: 'on' } }).result.status).toBe('applied');
     expect(session.state.maps[mapId]?.propLightSettings?.[firstTorch.id]?.color).toBe('#123456');

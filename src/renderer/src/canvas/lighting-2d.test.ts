@@ -66,8 +66,9 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(pixel(mask, 0, 0)).toEqual([...MASK_BRIGHT]);
   });
 
-  it('paints light tints non-additively with subtle stops and a hard layer opacity cap', () => {
+  it('paints visible light tints non-additively with a hard layer opacity cap', () => {
     const ops: string[] = [];
+    const sourceAlphas: number[] = [];
     const stops: Array<[number, string]> = [];
     const noop = (): void => undefined;
     const tintCtx = new Proxy(
@@ -82,6 +83,7 @@ describe('composeSmooth2dVisionAndLight', () => {
         get: (target, key) => (key in target ? target[key as keyof typeof target] : noop),
         set: (_target, key, value) => {
           if (key === 'globalCompositeOperation') ops.push(String(value));
+          if (key === 'globalAlpha') sourceAlphas.push(Number(value));
           return true;
         },
       },
@@ -117,10 +119,33 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(ops).toContain('source-over');
     expect(ops).not.toContain('screen');
     expect(ops).not.toContain('lighter');
-    expect(LIGHT_TINT_LAYER_ALPHA).toBeGreaterThan(0);
-    expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.15);
-    expect(stops.length).toBeGreaterThanOrEqual(4);
-    const maxStopAlpha = Math.max(...stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255));
-    expect(maxStopAlpha * LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.05);
+    // The sprite opacity multiplies the gradient alpha. Ensure a single light
+    // retains its default intensity while allowing the full adjustable range.
+    expect(LIGHT_TINT_LAYER_ALPHA).toBe(1);
+    expect(stops.map(([offset]) => offset)).toEqual([0, 0.5, 0.8, 1]);
+    expect(sourceAlphas).toEqual([3.1 / 100]);
+    const effectiveAlphas = stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255 * LIGHT_TINT_LAYER_ALPHA * (sourceAlphas[0] ?? 0));
+    expect(effectiveAlphas[0]).toBeCloseTo(0.031, 4);
+    expect(effectiveAlphas[1]).toBeCloseTo(0.018, 3);
+    expect(effectiveAlphas[2]).toBeCloseTo(0.008, 3);
+    expect(effectiveAlphas[3]).toBe(0);
+    expect(stops.every(([, c]) => c.startsWith('#ff9442'))).toBe(true);
+
+    // Recolor the same light: repaint its gradient but preserve perception.
+    const previousMask = mask.data.slice();
+    stops.length = 0;
+    const recolored = { ...map, lights: map.lights.map((light) => ({ ...light, color: '#3366ff' })) };
+    composeSmooth2dVisionAndLight(mask, tintCanvas, recolored, [], { role: 'gm', playerId: 'gm' });
+    expect(stops).toHaveLength(4);
+    expect(stops.every(([, c]) => c.startsWith('#3366ff'))).toBe(true);
+    expect(mask.data).toEqual(previousMask);
+
+    for (const strength of [0, 6, 25, 100]) {
+      sourceAlphas.length = 0;
+      const adjusted = { ...map, lights: map.lights.map((light) => ({ ...light, tintStrength2d: strength })) };
+      composeSmooth2dVisionAndLight(mask, tintCanvas, adjusted, [], { role: 'gm', playerId: 'gm' });
+      expect(sourceAlphas).toEqual([strength / 100]);
+      expect(mask.data).toEqual(previousMask);
+    }
   });
 });

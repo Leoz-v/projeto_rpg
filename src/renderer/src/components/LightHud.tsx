@@ -1,7 +1,7 @@
 import type { HudAnchor } from '../canvas/map-hud';
 import { MapHudDialog } from './MapHudDialog';
 import { useState } from 'react';
-import type { ExtractedPropLight, GameMap, PropLightSettings } from '../../../shared/protocol';
+import { DEFAULT_LIGHT_TINT_PERCENT, MAX_LIGHT_TINT_PERCENT, type ExtractedPropLight, type GameMap, type PropLightSettings } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { LightColorSwatches } from './LightColorSwatches';
 import { adjustLightRadii, createLatestSaveQueue, type LightRadii, type LightRadiusField } from './light-radius';
@@ -19,6 +19,8 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(true);
+  const [tintDraft, setTintDraft] = useState<number | null>(null);
+  const [tintQueue] = useState(() => createLatestSaveQueue<number>());
   const [radiusDraft, setRadiusDraft] = useState<LightRadii | null>(null);
   const [radiusStatus, setRadiusStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [radiusError, setRadiusError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
   const editable = light ?? (prop ? {
     kind: 'light' as const,
     color: propSettings?.color ?? prop.color,
+    tintStrength2d: propSettings?.tintStrength2d,
     brightFeet: propSettings?.brightFeet ?? prop.brightFeet,
     dimFeet: propSettings?.dimFeet ?? prop.dimFeet,
     flicker: propSettings?.flicker ?? prop.flicker,
@@ -57,6 +60,20 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
     }
   };
   const radii = radiusDraft ?? editable;
+  const tintStrength = tintDraft ?? editable?.tintStrength2d ?? DEFAULT_LIGHT_TINT_PERCENT;
+  const changeTintStrength = (value: number): void => {
+    setTintDraft(value);
+    setError(null);
+    tintQueue.submit(value, (tintStrength2d) => {
+      const request: Parameters<typeof sendIntent>[0] = light
+        ? { kind: 'light.update', data: { mapId: map.id, lightId: light.id, tintStrength2d } }
+        : { kind: 'map_prop_light.update', data: { mapId: map.id, propLightId: target.id, settings: { tintStrength2d } } };
+      return sendIntent(request).catch(() => 'Não foi possível salvar a intensidade da luz.');
+    }, (message) => {
+      setError(message);
+      setTintDraft(null);
+    });
+  };
   const saveRadii = (next: LightRadii): void => {
     setRadiusDraft(next);
     setRadiusStatus('saving');
@@ -127,6 +144,15 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
                 />
               </label>
               <LightColorSwatches color={editable.color} onChange={changeColor} disabled={busy} />
+              <label className="light-hud-range">
+                <span>Intensidade da cor (2D) <strong>{tintStrength.toFixed(1).replace('.', ',')}%</strong></span>
+                <input type="range" min={0} max={MAX_LIGHT_TINT_PERCENT} step={0.1}
+                  aria-label="Intensidade da cor (2D)" aria-valuetext={`${tintStrength}%`}
+                  value={tintStrength} onChange={(e) => { changeTintStrength(e.currentTarget.valueAsNumber); }} />
+              </label>
+              <button type="button" className="secondary small" disabled={tintStrength === DEFAULT_LIGHT_TINT_PERCENT}
+                onClick={() => { changeTintStrength(DEFAULT_LIGHT_TINT_PERCENT); }}>Restaurar intensidade padrão</button>
+              <small className="hint">Ajusta apenas a cor no mapa 2D, sem mudar o alcance ou a visão.</small>
               <div className="light-hud-effect">
                 <span>Oscilação da luz</span>
                 <button type="button" className="secondary small" aria-pressed={editable.flicker} disabled={busy}

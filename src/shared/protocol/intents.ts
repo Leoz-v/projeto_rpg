@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
-import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
+import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
@@ -859,6 +859,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
         angleDeg: z.number().min(5).max(360).optional(),
         directionDeg: z.number().min(-360).max(360).optional(),
         color: HexColorSchema.optional(),
+        tintStrength2d: LightTintPercentSchema.optional(),
         flicker: z.boolean().optional(),
         layer: MapLayerSchema.optional(),
         elevationFeet: z.number().min(-20).max(100).optional(),
@@ -875,6 +876,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
           d.angleDeg !== undefined ||
           d.directionDeg !== undefined ||
           d.color !== undefined ||
+          d.tintStrength2d !== undefined ||
           d.flicker !== undefined ||
           d.layer !== undefined ||
           d.elevationFeet !== undefined ||
@@ -1039,7 +1041,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       mapId: UuidSchema,
       propLightId: PropLightIdSchema,
       settings: PropLightSettingsSchema.refine(
-        (s) => s.color !== undefined || s.brightFeet !== undefined || s.dimFeet !== undefined || s.flicker !== undefined,
+        (s) => s.color !== undefined || s.brightFeet !== undefined || s.dimFeet !== undefined || s.flicker !== undefined || s.tintStrength2d !== undefined,
         { message: 'nada para alterar' },
       ),
     }),

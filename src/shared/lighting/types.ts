@@ -36,6 +36,11 @@ export type LightAttachment = z.infer<typeof LightAttachmentSchema>;
 export const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const LightRadiusFeetSchema = z.int().min(0).max(300);
 
+/** Opacidade de cor 2D no centro da fonte, em pontos percentuais. */
+export const DEFAULT_LIGHT_TINT_PERCENT = 3.1;
+export const MAX_LIGHT_TINT_PERCENT = 100;
+export const LightTintPercentSchema = z.number().min(0).max(MAX_LIGHT_TINT_PERCENT);
+
 export const MapLightSourceSchema = z.strictObject({
   id: UuidSchema,
   name: NameSchema,
@@ -48,6 +53,7 @@ export const MapLightSourceSchema = z.strictObject({
   angleDeg: z.number().min(5).max(360).default(360),
   directionDeg: z.number().min(-360).max(360).default(0),
   color: HexColorSchema.default('#ff9442'),
+  tintStrength2d: LightTintPercentSchema.optional(),
   flicker: z.boolean().default(false),
   layer: MapLayerSchema.default('surface'),
   elevationFeet: z.number().min(-20).max(100).default(5),
@@ -69,6 +75,7 @@ export const NewMapLightSourceSchema = z.strictObject({
   angleDeg: z.number().min(5).max(360).optional(),
   directionDeg: z.number().min(-360).max(360).optional(),
   color: HexColorSchema.optional(),
+  tintStrength2d: LightTintPercentSchema.optional(),
   flicker: z.boolean().optional(),
   layer: MapLayerSchema.optional(),
   elevationFeet: z.number().min(-20).max(100).optional(),
@@ -90,6 +97,7 @@ export const PropLightSettingsSchema = z.strictObject({
   color: HexColorSchema.optional(),
   brightFeet: LightRadiusFeetSchema.optional(),
   dimFeet: LightRadiusFeetSchema.optional(),
+  tintStrength2d: LightTintPercentSchema.optional(),
   flicker: z.boolean().optional(),
 });
 export type PropLightSettings = z.infer<typeof PropLightSettingsSchema>;

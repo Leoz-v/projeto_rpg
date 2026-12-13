@@ -3,6 +3,8 @@ import {
   ambientAtPoint,
   computeVisibilityPolygon,
   decodeFogBits,
+  DEFAULT_LIGHT_TINT_PERCENT,
+  MAX_LIGHT_TINT_PERCENT,
   emptyFogBits,
   getFogCell,
   LIGHT_CODE_BRIGHT,
@@ -54,10 +56,11 @@ const MAX_CANVAS_PX = 440;
 /**
  * Teto de opacidade da camada de cor das luzes 2D.
  * Revelar o mapa fica a cargo da máscara de visão (`VisionLightingFilter`); o tingimento
- * colorido entra só como pista atmosférica sutil, sem lavar nem esconder o mapa mesmo quando
- * várias fontes se sobrepõem.
+ * colorido é ajustável por fonte (0–100%), com padrão de 3,1% no centro.
+ * Os stops preservam aproximadamente as proporções originais da queda de intensidade.
+ * A composição source-over evita somar canais de cor acima do limite normal de opacidade.
  */
-export const LIGHT_TINT_LAYER_ALPHA = 0.14;
+export const LIGHT_TINT_LAYER_ALPHA = MAX_LIGHT_TINT_PERCENT / 100;
 
 function pxScaleForMap(width: number, height: number): number {
   const maxDim = Math.max(1, width, height);
@@ -103,10 +106,11 @@ function paintLightGradient(
 
   // Mistura suave (não aditiva): evita estouro para branco e acúmulo agressivo ao sobrepor luzes.
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = (src.tintStrength2d ?? DEFAULT_LIGHT_TINT_PERCENT) / MAX_LIGHT_TINT_PERCENT;
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radiusPx);
-  grad.addColorStop(0, `${src.color}38`);
-  grad.addColorStop(brightStop, `${src.color}20`);
-  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}0e`);
+  grad.addColorStop(0, `${src.color}ff`);
+  grad.addColorStop(brightStop, `${src.color}92`);
+  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}40`);
   grad.addColorStop(1, `${src.color}00`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, pxW, pxH);
@@ -317,7 +321,7 @@ function bestPerceptionForPixel(
 }
 
 /**
- * Compõe o buffer de máscara de visão/iluminação (`mask`) e a camada aditiva de cores
+ * Compõe o buffer de máscara de visão/iluminação (`mask`) e a camada de cores
  * de luz (`tintCanvas`) em sub-resolução suave por polígonos ocluídos.
  *
  * A máscara guarda dados (não cor) nos quatro canais, inclusive com alfa 0
