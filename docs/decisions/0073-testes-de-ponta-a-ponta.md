@@ -10,7 +10,7 @@ Os testes cobrem o motor e o processo main, mas ninguém abria o app: cada relea
 - Cada pessoa abre o app num **perfil temporário** (`--user-data-dir`), com o próprio id de jogador, e as janelas se conectam por WebSocket em `127.0.0.1`, numa porta livre.
 - Um erro no console ou uma exceção na tela reprova o teste. Na falha, a tela de cada pessoa vai no relatório.
 - **Sem repetição automática:** um teste instável precisa aparecer.
-- **CI:** um job próprio, só no Linux (com `xvfb`). Os outros testes continuam nos três sistemas.
+- **CI:** quatro shards do Playwright, só no Linux (com `xvfb`), cada um em um runner independente e com um único worker. O check `e2e` exige sucesso de todos os shards; os relatórios de falha são separados por shard. Os outros testes continuam nos três sistemas.
 - **Mapa:** conferido pela interface e pelo estado, sem comparar imagens do canvas.
 
 ## Alternativas descartadas
