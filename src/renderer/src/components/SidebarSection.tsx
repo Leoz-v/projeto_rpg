@@ -3,7 +3,7 @@ import { Button, Disclosure, DisclosurePanel } from 'react-aria-components';
 
 /**
  * Seção expansível do menu lateral da mesa. Mantém a semântica de região
- * (`<section aria-label>`) e lembra a preferência aberta/fechada por seção.
+ * (`<div role="region" aria-label>`) e lembra a preferência aberta/fechada por seção.
  */
 
 export interface KeyValueStorage {
@@ -55,7 +55,7 @@ export interface SidebarSectionProps {
   defaultOpen?: boolean;
   /** Expande automaticamente quando esta condição muda de `false` para `true`. */
   autoExpandWhen?: boolean;
-  /** Classes extras aplicadas na `<section>`. */
+  /** Classes extras aplicadas à região. */
   className?: string;
   children: ReactNode;
 }
@@ -87,7 +87,7 @@ export function SidebarSection({
 
   return (
     <Disclosure
-      render={props => <section {...props} aria-label={ariaLabel ?? title} />}
+      render={props => <div {...props} role="region" aria-label={ariaLabel ?? title} />}
       className={sectionClass}
       isExpanded={open}
       onExpandedChange={changeExpanded}
