@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
+const sizes = [70, 105, 140] as const;
+
 const defaults = {
   showAc: true, showSpeed: true, showPools: true, maxResource: '', shadePool: false, initiativeImage: '',
-  x: 50, y: 18, alignment: 'center', counters: true, damageColor: '#e62121', background: '', border: '', details: true, resource: '', position: 'top', order: 'center', size: 70, aspect: 1.5, radius: 0,
+  x: 50, y: 18, alignment: 'center', counters: true, damageColor: '#e62121', background: '', border: '', details: true, resource: '', position: 'top', order: 'center', size: sizes[0] as number, aspect: 1.5, radius: 0,
   bars: 'left', resources: 'both', color: '#41aa7d', secondary: '#ffcd00',
   fit: true, initiative: true, effects: true, names: false, hideDead: false,
   compact: false, actor: true, damage: false, disposition: true,
@@ -18,6 +20,9 @@ function read(): Preferences {
       if (typeof saved[field] === typeof value) Object.assign(settings, { [field]: saved[field] });
     }
   } catch { /* Use defaults if storage is unavailable. */ }
+  // Map previously saved slider values to the nearest supported preset.
+  settings.size = sizes.reduce((nearest, size) =>
+    Math.abs(size - settings.size) < Math.abs(nearest - settings.size) ? size : nearest);
   return settings;
 }
 
@@ -51,7 +56,12 @@ export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPref
     <label>Ordem<select value={prefs.order} onChange={e => { update({ order: e.target.value }); }}>
       <option value="center">Centralizar a vez</option><option value="first">Vez no início</option><option value="fixed">Iniciativa fixa</option>
     </select></label>
-    {([['size', 'Tamanho', 44, 150, 1], ['aspect', 'Proporção', 1, 2, 0.1], ['radius', 'Arredondamento', 0, 50, 1]] as const)
+    <label>Tamanho<select value={prefs.size} onChange={e => { update({ size: Number(e.target.value) }); }}>
+      <option value={sizes[0]}>Pequeno (100%)</option>
+      <option value={sizes[1]}>Médio (150%)</option>
+      <option value={sizes[2]}>Grande (200%)</option>
+    </select></label>
+    {([['aspect', 'Proporção', 1, 2, 0.1], ['radius', 'Arredondamento', 0, 50, 1]] as const)
       .map(([field, title, min, max, step]) => <label key={field}>{title}
         <input type="range" min={min} max={max} step={step} value={prefs[field]} onChange={e => { update({ [field]: e.target.valueAsNumber }); }} />
         {prefs[field]}</label>)}
