@@ -54,10 +54,10 @@ const MAX_CANVAS_PX = 440;
 /**
  * Teto de opacidade da camada de cor das luzes 2D.
  * Revelar o mapa fica a cargo da máscara de visão (`VisionLightingFilter`); o tingimento
- * colorido entra só como pista atmosférica sutil, sem lavar nem esconder o mapa mesmo quando
+ * colorido deve ser perceptível mesmo de dia, sem lavar nem esconder o mapa quando
  * várias fontes se sobrepõem.
  */
-export const LIGHT_TINT_LAYER_ALPHA = 0.14;
+export const LIGHT_TINT_LAYER_ALPHA = 0.40;
 
 function pxScaleForMap(width: number, height: number): number {
   const maxDim = Math.max(1, width, height);
@@ -104,9 +104,9 @@ function paintLightGradient(
   // Mistura suave (não aditiva): evita estouro para branco e acúmulo agressivo ao sobrepor luzes.
   ctx.globalCompositeOperation = 'source-over';
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radiusPx);
-  grad.addColorStop(0, `${src.color}38`);
-  grad.addColorStop(brightStop, `${src.color}20`);
-  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}0e`);
+  grad.addColorStop(0, `${src.color}d9`);
+  grad.addColorStop(brightStop, `${src.color}99`);
+  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}38`);
   grad.addColorStop(1, `${src.color}00`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, pxW, pxH);
@@ -317,7 +317,7 @@ function bestPerceptionForPixel(
 }
 
 /**
- * Compõe o buffer de máscara de visão/iluminação (`mask`) e a camada aditiva de cores
+ * Compõe o buffer de máscara de visão/iluminação (`mask`) e a camada de cores
  * de luz (`tintCanvas`) em sub-resolução suave por polígonos ocluídos.
  *
  * A máscara guarda dados (não cor) nos quatro canais, inclusive com alfa 0
