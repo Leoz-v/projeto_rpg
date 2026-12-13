@@ -62,7 +62,8 @@ test('map toolbar navigates the same way in 2D and 3D and returns focus from its
     const toolbar = map.getByRole('toolbar');
     const targets = toolbar.getByRole('button', { name: 'Alvos' });
     const ruler = toolbar.getByRole('button', { name: 'Régua' });
-    await targets.press('ArrowRight');
+    await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
+    await targets.press('ArrowDown');
     await expect(ruler).toBeFocused();
     await expect(ruler).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
