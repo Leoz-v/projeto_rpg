@@ -506,7 +506,8 @@ test('combat carousel stays clear of map tools at desktop sizes', async ({ table
     await expect.poll(async () => {
       const box = await dock.boundingBox();
       const toolbar = await page.getByRole('toolbar', { name: 'Ferramentas do mapa' }).boundingBox();
-      return box && toolbar && (box.y + box.height <= toolbar.y || toolbar.y + toolbar.height <= box.y || box.x + box.width <= toolbar.x || toolbar.x + toolbar.width <= box.x) && box.x >= 0 && box.x + box.width <= width;
+      const map = await page.locator('.map').boundingBox();
+      return box && toolbar && map && Math.abs(toolbar.y - map.y - 12) < 2 && (box.y + box.height <= toolbar.y || toolbar.y + toolbar.height <= box.y || box.x + box.width <= toolbar.x || toolbar.x + toolbar.width <= box.x) && box.x >= 0 && box.x + box.width <= width;
     }).toBe(true);
     await page.screenshot({ path: test.info().outputPath('dock-' + String(width) + '.png') });
   }
