@@ -34,6 +34,7 @@ test('sidebar disclosures keep a named target and save keyboard changes', async 
   const { page } = gm;
   await openTool(gm, 'Mapas');
   const section = page.getByRole('region', { name: 'Mapas', exact: true });
+  await expect(section).toHaveJSProperty('tagName', 'DIV');
   const toggle = section.getByRole('button', { name: 'Cenas da campanha' });
   const panel = section.getByRole('group', { name: 'Cenas da campanha', includeHidden: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
