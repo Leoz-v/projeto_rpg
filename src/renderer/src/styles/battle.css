@@ -13,7 +13,9 @@
   font: 16px "Palatino Linotype", serif;
   --height: calc(var(--size) * var(--aspect));
 }
-.table:has(> .dock-top) > .map .map3d-hud { top: auto; bottom: 68px; }
+.table:has(> .dock-top) > .map .map3d-hud { top: auto; bottom: 68px; max-height: calc(100% - 220px); }
+.table:has(> .dock-bottom) > .map .map3d-hud { max-height: calc(100% - 220px); }
+.table:has(> .dock-right) > .map .map3d-hud { right: auto; left: 12px; }
 .table:has(> .dock-top) > .map .map-areas { bottom: 12px; }
 .table:has(> .dock-top) > .map .map-areas:has(details[open]) { z-index: 14; }
 .battle-dock.dock-bottom { margin-bottom: 68px; align-self: end; align-items: flex-end; }
