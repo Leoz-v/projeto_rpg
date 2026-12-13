@@ -34,6 +34,10 @@
   pointer-events: none;
 }
 
+/* The vertical map toolbar owns the outermost column. */
+.map:has(.map3d-hud) .vae-panel { right: calc(.75rem + 68px); }
+.table:has(> .dock-right) > .map:has(.map3d-hud) .vae-panel { right: auto; left: calc(.75rem + 68px); align-items: flex-start; flex-wrap: wrap; }
+
 .vae-panel > * {
   pointer-events: auto;
 }

@@ -24,9 +24,9 @@ interface Props {
 }
 
 const cameras = [
-  ['perspective', '3D'],
-  ['orthographic', 'Ortogonal'],
-  ['top_down', 'Topo'],
+  ['perspective', 'Perspectiva', 'cubes'],
+  ['orthographic', 'Ortogonal', 'camera-orthographic'],
+  ['top_down', 'Topo', 'camera-top'],
 ] as const;
 
 export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerModeChange, onEdit, onEscape, camera }: Props) {
@@ -49,7 +49,7 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
   }, [active, toggle, onEscape]);
 
   return (
-    <Toolbar className="map3d-hud" aria-label={camera ? 'Controles da câmera 3D' : 'Ferramentas do mapa'}>
+    <Toolbar orientation="vertical" className="map3d-hud" aria-label={camera ? 'Controles da câmera 3D' : 'Ferramentas do mapa'}>
       <div className="map3d-hud-group" role="group" aria-label="Visualizador">
         {(['2d', '3d'] as const).map(view => (
           <button key={view} type="button" aria-pressed={view === mode} className={view === mode ? 'active' : ''}
@@ -60,46 +60,47 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
       </div>
       {camera && (
         <div className="map3d-hud-group" role="group" aria-label="Câmera">
-          {cameras.map(([key, label]) => (
+          {cameras.map(([key, label, icon]) => (
             <button key={key} type="button" aria-pressed={camera.mode === key} className={camera.mode === key ? 'active' : ''}
-              onClick={() => { camera.select(key); }}>
-              {label}
+              aria-label={label} title={label} onClick={() => { camera.select(key); }}>
+              <Icon name={icon} />
             </button>
           ))}
         </div>
       )}
-      <button type="button" {...button('targets')} title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)">
-        <Icon name="crosshairs" /> {targetCount > 0 ? `Alvos (${targetCount})` : 'Alvos'}
+      <button type="button" {...button('targets')} aria-label={targetCount > 0 ? `Alvos (${targetCount})` : 'Alvos'} title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)">
+        <Icon name="crosshairs" />
+        {targetCount > 0 && <span className="map-target-count" aria-hidden="true">{targetCount}</span>}
       </button>
       {targetCount > 0 && (
-        <button type="button" title="Limpar todos os alvos (Alt+C)" aria-keyshortcuts="Alt+C" onClick={onClearTargets}>
-          Limpar alvos
+        <button type="button" title="Limpar todos os alvos (Alt+C)" aria-label="Limpar alvos" aria-keyshortcuts="Alt+C" onClick={onClearTargets}>
+          <Icon name="target-clear" />
         </button>
       )}
-      <button type="button" {...button('ruler')} aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
-        <Icon name="ruler" /> Régua
+      <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
+        <Icon name="ruler" />
       </button>
-      <button type="button" {...button('lighting')} title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão">
-        <Icon name="lightbulb" /> Luz
+      <button type="button" {...button('lighting')} aria-label="Luz" title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão">
+        <Icon name="lightbulb" />
       </button>
       {isGm && !camera && (
-        <button type="button" {...button('walls')} title="Desenhar paredes, portas, janelas e bloqueios no mapa">
-          <Icon name="door-open" /> Paredes
+        <button type="button" {...button('walls')} aria-label="Paredes" title="Desenhar paredes, portas, janelas e bloqueios no mapa">
+          <Icon name="door-open" />
         </button>
       )}
       {isGm && (
-        <button type="button" {...button('fog')} title="Controles de névoa de guerra manual e automática">
-          <Icon name="cloud" /> Névoa
+        <button type="button" {...button('fog')} aria-label="Névoa" title="Controles de névoa de guerra manual e automática">
+          <Icon name="cloud" />
         </button>
       )}
       {camera && <>
-        <button type="button" className={camera.gridVisible ? 'active' : ''} aria-pressed={camera.gridVisible} onClick={camera.toggleGrid}>
-          Grade
+        <button type="button" className={camera.gridVisible ? 'active' : ''} aria-pressed={camera.gridVisible} aria-label="Grade" title="Grade" onClick={camera.toggleGrid}>
+          <Icon name="grid" />
         </button>
-        <button type="button" onClick={camera.reset}>Centralizar</button>
+        <button type="button" aria-label="Centralizar" title="Centralizar" onClick={camera.reset}><Icon name="fit" /></button>
       </>}
       {isGm && onEdit && (
-        <button type="button" className="map3d-edit-btn" aria-haspopup="dialog" onClick={onEdit}>Editar mapa 3D</button>
+        <button type="button" className="map3d-edit-btn" aria-haspopup="dialog" aria-label="Editar mapa 3D" title="Editar mapa 3D" onClick={onEdit}><Icon name="map-edit" /></button>
       )}
     </Toolbar>
   );

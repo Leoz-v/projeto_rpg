@@ -44,7 +44,7 @@ export function WallHudControls({ map, wallTool, wallHeightFeet, onWallHeightFee
   };
 
   return (
-    <div className="fog-popover" role="group" aria-label="Controles de paredes e portas">
+    <div className="fog-popover wall-popover" role="group" aria-label="Controles de paredes e portas">
       <div className="fog-popover-row">
         <span className="ruler-hint">Segmentos</span>
         <div className="map3d-hud-group" role="group" aria-label="Ferramenta de paredes e portas" style={{ flexWrap: 'wrap' }}>

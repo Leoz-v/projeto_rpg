@@ -36,6 +36,11 @@ const paths = {
   'hat-wizard': 'm5 16 6-13h8l-4 4 4 9M2 19q10-6 20 0-10 5-20 0ZM10 12h6',
   gear: 'M4 6h4l2-4h4l2 4h4l2 4-2 2 2 3-2 4h-5l-1 3h-4l-1-3H4l-2-4 2-3-2-2ZM12 8a4 4 0 1 0 .01 8A4 4 0 0 0 12 8',
   'feather-pointed': 'M3 21 16 8M6 18v-6l8-8a5 5 0 0 1 7 7l-4 4h-4l1 2-2 1Z',
+  grid: 'M3 3h18v18H3ZM9 3v18M15 3v18M3 9h18M3 15h18',
+  'camera-orthographic': 'M3 8 10 3h11v11l-7 7H3ZM3 8h11v13M14 8l7-5',
+  'camera-top': 'M3 3h18v18H3ZM8 8h8v8H8ZM12 1v4m0 14v4M1 12h4m14 0h4',
+  'target-clear': 'M12 4a8 8 0 1 0 8 8M12 1v6M1 12h6m5 5v6M16 4l6 6m-6 0 6-6',
+  'map-edit': 'M2 5 9 2l6 3 7-3v5M2 5v17l7-3 6 3 7-3v-5M9 2v17M15 5v3m-2 9 2-5 5-5 3 3-5 5-5 2Z',
   'grip-vertical': 'M9 5v.5m6-.5v.5M9 12v.5m6-.5v.5M9 19v.5m6-.5v.5',
 } as const;
 

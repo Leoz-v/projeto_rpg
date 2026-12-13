@@ -58,7 +58,14 @@ test('token HUD follows its target, flips at the edge and keeps effect cards on 
   await expectInsideMap(page.getByRole('dialog', { name: 'Envenenado' }));
   await page.keyboard.press('Escape');
   await expect(icon).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+  // Active effects and the viewer toggles must remain independently clickable.
+  const viewer = page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' });
+  await expect.poll(async () => {
+    const effect = await icon.boundingBox();
+    const rail = await viewer.boundingBox();
+    return effect && rail && (effect.x + effect.width <= rail.x || rail.x + rail.width <= effect.x);
+  }).toBe(true);
+  await viewer.click();
   await expect(page.getByText('Carregando mapa 3D…')).toBeHidden();
   await page.getByRole('button', { name: 'Topo', exact: true }).click();
   await expectInsideMap(await openHud(gm, 'Lobo'));
@@ -127,6 +134,11 @@ test('the GM adds climbing height to an existing wall without redrawing it', asy
   await wallTools.getByLabel('Altura da parede existente (ft)').fill('15');
   const box = await canvas(gm).boundingBox();
   if (!box) throw new Error('expected canvas');
+  // The wall panel must not intercept editing at the center of the map.
+  await expect.poll(() => canvas(gm).evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === node;
+  })).toBe(true);
   await gm.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(async () => (await stateOf(gm)).maps[mapId]?.walls).toEqual([{ ...original, heightFeet: 15 }]);
   await gm.page.getByRole('button', { name: 'Paredes', exact: true }).click();
@@ -236,11 +248,11 @@ test('map tools follow their toolbar buttons and stay within both map views', as
       const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
       if (!map || !parent || !panel || getComputedStyle(panel).opacity !== '1') return false;
       const box = panel.getBoundingClientRect();
-      const end = Math.min(map.right - 12, trigger.getBoundingClientRect().right);
-      const left = Math.max(map.left + 12, end - box.width);
-      return box.width > 0 && box.height > 0 && Math.abs(box.left - left) < 1 &&
-        Math.abs(box.top - parent.getBoundingClientRect().bottom - 8) < 1 &&
-        box.bottom <= map.bottom - 11 && box.right <= map.right - 11;
+      const rail = parent.getBoundingClientRect();
+      const top = Math.max(map.top + 12, Math.min(trigger.getBoundingClientRect().top, map.bottom - 12 - box.height));
+      return box.width > 0 && box.height > 0 && Math.abs(box.right - (rail.left - 8)) < 1 &&
+        Math.abs(box.top - top) < 1 && box.left >= map.left + 11 &&
+        box.bottom <= map.bottom - 11;
     })).toBe(true);
   };
   const playerTools = player.page.locator('.map').getByRole('toolbar');
@@ -249,6 +261,19 @@ test('map tools follow their toolbar buttons and stay within both map views', as
   for (const mode of ['2D', '3D']) {
     if (mode === '3D') await toolbar.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
     await expect(page.getByRole('region', { name: `Mapa ${mode}: Oficina` })).toBeVisible();
+    await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
+    await expect(tool('Alvos')).toHaveText('');
+    await expect(tool('Alvos').locator('svg')).toBeVisible();
+    await expect(tool('Régua').locator('svg')).toBeVisible();
+    const targetsBox = await tool('Alvos').boundingBox();
+    const rulerBox = await tool('Régua').boundingBox();
+    expect(targetsBox && rulerBox && Math.abs(targetsBox.x - rulerBox.x) < 1 && targetsBox.y < rulerBox.y).toBe(true);
+    if (mode === '3D') {
+      for (const name of ['Perspectiva', 'Ortogonal', 'Topo', 'Grade', 'Centralizar']) {
+        await expect(tool(name)).toHaveText('');
+        await expect(tool(name).locator('svg')).toBeVisible();
+      }
+    }
     await tool('Alvos').click();
     await checkPanel('Alvos');
     await page.keyboard.press('r');
@@ -267,15 +292,15 @@ test('map tools follow their toolbar buttons and stay within both map views', as
     await page.setViewportSize({ width: 1100, height: 620 });
     await checkPanel('Luz');
     if (mode === '3D') {
-      // Narrow just the toolbar so the ruler can move independently of the canvas.
-      await toolbar.evaluate(node => { node.style.maxWidth = '280px'; });
+      // Shorten just the rail so the ruler can move independently of the canvas.
+      await toolbar.evaluate(node => { node.style.maxHeight = '240px'; });
       await tool('Régua').click();
       await checkPanel('Régua');
-      const before = await tool('Régua').evaluate(node => node.getBoundingClientRect().left);
-      await toolbar.evaluate(node => { node.scrollLeft = 0; });
-      await expect.poll(() => tool('Régua').evaluate(node => node.getBoundingClientRect().left)).toBeGreaterThan(before);
+      const before = await tool('Régua').evaluate(node => node.getBoundingClientRect().top);
+      await toolbar.evaluate(node => { node.scrollTop += 16; });
+      await expect.poll(() => tool('Régua').evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(before);
       await checkPanel('Régua');
-      await toolbar.evaluate(node => { node.style.removeProperty('max-width'); });
+      await toolbar.evaluate(node => { node.style.removeProperty('max-height'); });
       await tool('Luz').click();
     }
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -301,7 +326,7 @@ test('the map retains its token and targets when switching between 2D and 3D', a
   await expect(gm.page.locator('.map canvas').first()).toBeVisible();
   await gm.page.getByRole('button', { name: 'Topo', exact: true }).click();
   await expect(targets).toBeVisible();
-  await gm.page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: '3D', exact: true }).click();
+  await gm.page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Perspectiva', exact: true }).click();
   await expect(targets).toBeVisible();
 
   await gm.page.getByTitle('Limpar todos os alvos (Alt+C)').click();
@@ -493,7 +518,8 @@ test('combat carousel stays clear of map tools at desktop sizes', async ({ table
     await expect.poll(async () => {
       const box = await dock.boundingBox();
       const toolbar = await page.getByRole('toolbar', { name: 'Ferramentas do mapa' }).boundingBox();
-      return box && toolbar && box.y + box.height < toolbar.y && box.x >= 0 && box.x + box.width <= width;
+      const map = await page.locator('.map').boundingBox();
+      return box && toolbar && map && Math.abs(toolbar.y - map.y - 12) < 2 && (box.y + box.height <= toolbar.y || toolbar.y + toolbar.height <= box.y || box.x + box.width <= toolbar.x || toolbar.x + toolbar.width <= box.x) && box.x >= 0 && box.x + box.width <= width;
     }).toBe(true);
     await page.screenshot({ path: test.info().outputPath('dock-' + String(width) + '.png') });
   }
