@@ -68,6 +68,7 @@ describe('composeSmooth2dVisionAndLight', () => {
 
   it('paints visible light tints non-additively with a hard layer opacity cap', () => {
     const ops: string[] = [];
+    const sourceAlphas: number[] = [];
     const stops: Array<[number, string]> = [];
     const noop = (): void => undefined;
     const tintCtx = new Proxy(
@@ -82,6 +83,7 @@ describe('composeSmooth2dVisionAndLight', () => {
         get: (target, key) => (key in target ? target[key as keyof typeof target] : noop),
         set: (_target, key, value) => {
           if (key === 'globalCompositeOperation') ops.push(String(value));
+          if (key === 'globalAlpha') sourceAlphas.push(Number(value));
           return true;
         },
       },
@@ -121,11 +123,11 @@ describe('composeSmooth2dVisionAndLight', () => {
     // is visible without allowing overlapping lights to obscure the map.
     expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.06);
     expect(stops.map(([offset]) => offset)).toEqual([0, 0.5, 0.8, 1]);
-    const effectiveAlphas = stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255 * LIGHT_TINT_LAYER_ALPHA);
-    expect(effectiveAlphas[0]).toBeCloseTo(0.06, 4);
-    expect(effectiveAlphas[0]).toBeLessThanOrEqual(0.06);
-    expect(effectiveAlphas[1]).toBeCloseTo(0.06 * 32 / 56, 3);
-    expect(effectiveAlphas[2]).toBeCloseTo(0.06 * 14 / 56, 3);
+    expect(sourceAlphas).toEqual([3.1 / 6]);
+    const effectiveAlphas = stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255 * LIGHT_TINT_LAYER_ALPHA * (sourceAlphas[0] ?? 0));
+    expect(effectiveAlphas[0]).toBeCloseTo(0.031, 4);
+    expect(effectiveAlphas[1]).toBeCloseTo(0.018, 3);
+    expect(effectiveAlphas[2]).toBeCloseTo(0.008, 3);
     expect(effectiveAlphas[3]).toBe(0);
     expect(stops.every(([, c]) => c.startsWith('#ff9442'))).toBe(true);
 
@@ -137,5 +139,13 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(stops).toHaveLength(4);
     expect(stops.every(([, c]) => c.startsWith('#3366ff'))).toBe(true);
     expect(mask.data).toEqual(previousMask);
+
+    for (const strength of [0, 6]) {
+      sourceAlphas.length = 0;
+      const adjusted = { ...map, lights: map.lights.map((light) => ({ ...light, tintStrength2d: strength })) };
+      composeSmooth2dVisionAndLight(mask, tintCanvas, adjusted, [], { role: 'gm', playerId: 'gm' });
+      expect(sourceAlphas).toEqual([strength / 6]);
+      expect(mask.data).toEqual(previousMask);
+    }
   });
 });
