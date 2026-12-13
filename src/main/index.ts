@@ -44,7 +44,7 @@ function createWindow(): void {
 
   let closeApproved = false;
   win.on('close', (event) => {
-    if (quitApproved || closeApproved || !table || BrowserWindow.getAllWindows().length > 1) return;
+    if (quitApproved || closeApproved || !table?.hasTableLifecycle() || BrowserWindow.getAllWindows().length > 1) return;
     event.preventDefault();
     finishTableShutdown(() => {
       closeApproved = true;
@@ -127,7 +127,7 @@ function createUpdateService(controller: TableController): UpdateService {
     emit: (status) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannel.updateEvent, status);
     },
-    atTable: () => controller.view() !== null,
+    atTable: () => controller.hasTableLifecycle(),
     log: (message) => {
       console.error(`[atualização] ${message}`);
     },
@@ -224,13 +224,23 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.hostTable, async (payload) => {
     const request = parse(HostTableRequestSchema, payload);
     const view = await table.host(request);
-    appDb.savePreferences({ displayName: request.displayName, ...(request.port !== undefined ? { lastPort: request.port } : {}) });
+    try {
+      appDb.savePreferences({ displayName: request.displayName, ...(request.port !== undefined ? { lastPort: request.port } : {}) });
+    } catch (err: unknown) {
+      // O banco de preferências também pode falhar (ex.: disco cheio).
+      // Não esconda a mesa já aberta, nem sua interface de recuperação.
+      console.error('[preferências da mesa]', err);
+    }
     return view;
   });
   handle(IpcChannel.joinTable, async (payload) => {
     const request = parse(JoinTableRequestSchema, payload);
     const view = await table.join(request);
-    appDb.savePreferences({ displayName: request.displayName, lastAddress: request.address });
+    try {
+      appDb.savePreferences({ displayName: request.displayName, lastAddress: request.address });
+    } catch (err: unknown) {
+      console.error('[preferências da mesa]', err);
+    }
     return view;
   });
   handle(IpcChannel.leaveTable, async () => {
@@ -242,7 +252,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     return null;
   });
   handle(IpcChannel.exportRecovery, async () => {
-    const snapshot = table.recoverySnapshot();
+    const capture = table.prepareRecoveryExport();
     const win = BrowserWindow.getFocusedWindow();
     const options: Electron.SaveDialogOptions = {
       title: 'Exportar recuperação da campanha',
@@ -251,6 +261,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     };
     const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return false;
+    const snapshot = capture();
     try {
       // Não sobrescreva outra cópia de emergência.
       await writeFile(result.filePath, snapshot, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
@@ -260,7 +271,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     }
     return true;
   });
-  handle(IpcChannel.getTable, () => table.view());
+  handle(IpcChannel.getTable, () => table.viewWhenStable());
   handle(IpcChannel.sendIntent, (payload) => table.send(parse(IntentSchema, payload)));
   handle(IpcChannel.chatHistory, (payload) => {
     const { before, limit } = parse(z.strictObject({ before: z.int().nonnegative(), limit: z.int().min(1).max(MAX_CHAT_HISTORY) }), payload);
@@ -452,7 +463,7 @@ void app.whenReady().then(() => {
 });
 
 app.on('before-quit', (event) => {
-  if (quitApproved || !table) return;
+  if (quitApproved || !table?.hasTableLifecycle()) return;
   event.preventDefault();
   finishTableShutdown(() => {
     quitApproved = true;
@@ -462,5 +473,5 @@ app.on('before-quit', (event) => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
-  else if (!quitApproved) finishTableShutdown(() => undefined);
+  else if (!quitApproved && table?.hasTableLifecycle()) finishTableShutdown(() => undefined);
 });

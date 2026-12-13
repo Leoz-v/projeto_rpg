@@ -309,6 +309,18 @@ describe('TableController: chat window (note 0047)', () => {
 });
 
 describe('TableController: persistence failures', () => {
+  it('captures the latest recovery state and rejects an export from a replaced session', async () => {
+    const { gm } = await hosted();
+    const capture = gm.controller.prepareRecoveryExport();
+    await gm.controller.send({ kind: 'chat.message', data: { text: 'Durante o diálogo' } });
+    expect(JSON.parse(capture()).state.chat).toHaveLength(1);
+    await gm.controller.leave();
+    expect(gm.controller.hasTableLifecycle()).toBe(false);
+    expect(await gm.controller.viewWhenStable()).toBeNull();
+    await gm.controller.host({ campaign: { kind: 'new', name: 'Outra mesa' }, displayName: 'Mestre', port: 0 });
+    expect(capture).toThrow('A mesa mudou');
+  });
+
   it('reports initial save failure and recovers by explicitly retrying the full state', async () => {
     const gm = app();
     const save = vi.spyOn(CampaignDb.prototype, 'save').mockImplementationOnce(() => { throw new Error('disk unavailable'); });
@@ -370,7 +382,11 @@ describe('TableController: persistence failures', () => {
       .mockImplementationOnce(function (this: CampaignDb, state, ops) { originalSave.call(this, state, ops); })
       .mockImplementationOnce(() => { throw new Error('disk unavailable after shutdown'); });
     try {
-      await expect(gm.controller.leave()).rejects.toThrow('A rede foi encerrada');
+      const leaving = gm.controller.leave();
+      expect(gm.controller.hasTableLifecycle()).toBe(true);
+      const reloading = gm.controller.viewWhenStable();
+      await expect(leaving).rejects.toThrow('A rede foi encerrada');
+      expect((await reloading)?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
       expect(gm.controller.view()?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
       await expect(gm.controller.send({ kind: 'chat.message', data: { text: 'Não aceitar' } })).rejects.toThrow('A rede foi encerrada');
       expect(JSON.parse(gm.controller.recoverySnapshot()).state.players[ana.playerId].connected).toBe(false);

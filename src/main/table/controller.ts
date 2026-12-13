@@ -97,6 +97,24 @@ export class TableController {
     return { info: table.info, rev: table.client.rev, ...chatWindow(table.client.state, table.client.chatFrom) };
   }
 
+  /** Inclui abertura/encerramento, inclusive enquanto a rede está sendo fechada. */
+  hasTableLifecycle(): boolean {
+    return this.lifecycle.phase !== 'idle';
+  }
+
+  /** Recarregar a janela durante uma transição não deve perder a tela de recuperação. */
+  async viewWhenStable(): Promise<TableView | null> {
+    while (this.lifecycle.phase === 'opening' || this.lifecycle.phase === 'closing') {
+      const transition = this.lifecycle;
+      try {
+        await transition.done;
+      } catch {
+        // Uma falha de persistência restaura a mesa ativa antes de rejeitar.
+      }
+    }
+    return this.view();
+  }
+
   /** Entradas antigas do chat: do estado do Host (o mestre vê tudo) ou pedidas ao Host (`ChatHistoryRequest`). */
   async chatHistory(before: number, limit: number): Promise<ChatHistoryPage> {
     const table = this.table;
@@ -215,9 +233,17 @@ export class TableController {
 
   /** Cópia de emergência completa do estado em memória, somente no processo main. */
   recoverySnapshot(): string {
+    return this.prepareRecoveryExport()();
+  }
+
+  /** Captura o estado mais recente depois do diálogo, sem trocar de campanha/sessão. */
+  prepareRecoveryExport(): () => string {
     const table = this.table;
     if (table?.mode !== 'host') throw new TableError('Somente o mestre pode exportar a recuperação');
-    return JSON.stringify({ format: 'vtt-campaign-recovery', version: 1, exportedAt: new Date().toISOString(), rev: table.session.rev, state: table.session.state }, null, 2);
+    return () => {
+      if (this.table !== table) throw new TableError('A mesa mudou durante a exportação da recuperação.');
+      return JSON.stringify({ format: 'vtt-campaign-recovery', version: 1, exportedAt: new Date().toISOString(), rev: table.session.rev, state: table.session.state }, null, 2);
+    };
   }
 
   /** A campanha não pode ser excluída enquanto seu arquivo estiver em uso. */
