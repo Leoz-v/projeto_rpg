@@ -73,6 +73,7 @@ export interface ResolvedLightSource {
   readonly angleDeg: number;
   readonly directionDeg: number;
   readonly color: string;
+  readonly tintStrength2d?: number;
   readonly flicker: boolean;
   readonly layer: MapLayer;
   readonly elevationFeet: number;
