@@ -538,6 +538,18 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await expect(dock.locator('.initiative')).toHaveCount(3);
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
   await dock.getByText('Aparência do carrossel').click();
+  const size = dock.getByLabel('Tamanho', { exact: true });
+  await expect(size).toHaveValue('70');
+  await dock.getByLabel('Ajustar ao espaço').uncheck();
+  const portrait = dock.locator('.turn-order li:not(.current) .portrait').first();
+  await expect(portrait).toHaveCSS('width', '70px');
+  await size.selectOption('105');
+  await expect(portrait).toHaveCSS('width', '105px');
+  await size.selectOption('140');
+  await expect(portrait).toHaveCSS('width', '140px');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('vtt.combat-dock.v1') ?? '{}').size)).toBe(140);
+  await size.selectOption('70');
+  await dock.getByLabel('Ajustar ao espaço').check();
   await dock.getByLabel('Posição').selectOption('left');
   await expect(dock).toHaveClass(/dock-left/);
   await page.keyboard.press('Escape');
