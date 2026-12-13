@@ -86,9 +86,9 @@ test('native item attack activity targets a token and the Host resolves the atta
   });
 });
 
-test('native consumable activity applies healing and consumes the exact inventory instance', async ({ table: { gm, player } }) => {
+test('both potion entry points heal and consume the same inventory instance', async ({ table: { gm, player } }) => {
   const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
-  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });
+  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 3 } });
   await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 30 } } });
   const instance = (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.itemId === 'potion_of_healing')?.instanceId;
   expect(instance).toBeDefined();
@@ -99,12 +99,33 @@ test('native consumable activity applies healing and consumes the exact inventor
   const panel = row.locator('[data-tidy-sheet-part="activity-use"]');
   await panel.getByRole('button', { name: 'Usar item', exact: true }).click();
   await panel.getByRole('button', { name: 'Confirmar uso', exact: true }).click();
-  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instance)?.quantity).toBe(1);
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instance)?.quantity).toBe(2);
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.hp.damage).toBeLessThan(30);
   const healed = 30 - ((await stateOf(gm)).characters[id]?.hp.damage ?? 30);
   expect(healed).toBeGreaterThanOrEqual(8);
   expect(healed).toBeLessThanOrEqual(20);
   await expect(chat(gm)).toContainText('usou Potion of Healing (greater)');
+  await expect.poll(async () => (await stateOf(player)).characters[id]?.hp.damage).toBe(30 - healed);
+
+  // Repõe apenas o dano para conferir a segunda entrada da interface com a mesma pilha.
+  await player.page.getByRole('dialog', { name: 'Potion of Healing (greater)', exact: true }).getByRole('button', { name: 'Fechar ficha', exact: true }).click();
+  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: healed } } });
+  await expect.poll(async () => (await stateOf(player)).characters[id]?.hp.damage).toBe(30);
+  const potion = tidyRow(inventory, 'Potion of Healing (greater)');
+  const quantity = potion.locator('[data-tidy-sheet-part="item-summary"]');
+  // A ficha do item já expandiu a linha; se necessário, abre novamente o resumo.
+  if (!await quantity.isVisible()) await potion.getByRole('button', { name: 'Potion of Healing (greater)', exact: true }).click();
+  await expect(quantity).toContainText('× 2');
+  await potion.getByRole('button', { name: 'usar', exact: true }).click();
+  await potion.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect(quantity).toContainText('× 1');
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.find(entry => entry.instanceId === instance)?.quantity).toBe(1);
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.hp.damage).toBeLessThan(30);
+  const inlineHealed = 30 - ((await stateOf(gm)).characters[id]?.hp.damage ?? 30);
+  expect(inlineHealed).toBeGreaterThanOrEqual(8);
+  expect(inlineHealed).toBeLessThanOrEqual(20);
+  await expect.poll(async () => (await stateOf(player)).characters[id]?.hp.damage).toBe(30 - inlineHealed);
+  await expect(chat(gm)).toContainText(`Thorin: +${inlineHealed} PV`);
 });
 
 test('native item casting activity preserves Host eligibility checks and spends only item charges', async ({ table: { gm, player } }) => {
@@ -153,31 +174,6 @@ test('native scroll activity consumes its instance without spending a spell slot
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(entry => entry.instanceId === instance)).toBe(false);
   await expect.poll(async () => (await stateOf(gm)).chat.findLast(entry => entry.kind === 'spell_cast')).toMatchObject({ spellId: 'fireball', using: { item: 'Spell Scroll' } });
   expect((await stateOf(gm)).characters[id]?.spellSlotsSpent).toEqual(slotsBefore);
-});
-
-test('the player drinks a potion from the sheet: the Host rolls, heals and takes it from the inventory', async ({ table: { gm, player } }) => {
-  const id = await createCharacter(player, 'dwarf-fighter-5', 'Thorin');
-  await send(player, { kind: 'inventory.add', data: { characterId: id, itemId: 'potion_of_healing', variantId: 'greater', quantity: 2 } });
-  await send(gm, { kind: 'hp.change', data: { target: { characterId: id }, change: { kind: 'damage', amount: 30 } } });
-
-  const inventory = await openInventory(player, 'Thorin');
-  const potion = tidyRow(inventory, 'Potion of Healing (greater)');
-  // The quantity column may be hidden on a narrow sheet; the expanded row
-  // always exposes the same authoritative quantity.
-  await potion.getByRole('button', { name: 'Potion of Healing (greater)', exact: true }).click();
-  const quantity = potion.locator('[data-tidy-sheet-part="item-summary"]');
-  await expect(quantity).toContainText('× 2');
-  await potion.getByRole('button', { name: 'usar', exact: true }).click();
-  await potion.getByRole('button', { name: 'Confirmar uso' }).click();
-
-  await expect(quantity).toContainText('× 1');
-  await expect.poll(async () => (await stateOf(gm)).characters[id]?.hp.damage).toBeLessThan(30);
-  // 4d4+4: entre 8 e 20.
-  const healed = 30 - ((await stateOf(player)).characters[id]?.hp.damage ?? 0);
-  expect(healed).toBeGreaterThanOrEqual(8);
-  expect(healed).toBeLessThanOrEqual(20);
-  await expect(chat(gm)).toContainText('usou Potion of Healing (greater)');
-  await expect(chat(gm)).toContainText(`Thorin: +${healed} PV`);
 });
 
 test('a wand: the player casts with charges, the GM resolves the damage and the dawn recharges it', async ({ table: { gm, player } }) => {
