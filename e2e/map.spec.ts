@@ -58,7 +58,14 @@ test('token HUD follows its target, flips at the edge and keeps effect cards on 
   await expectInsideMap(page.getByRole('dialog', { name: 'Envenenado' }));
   await page.keyboard.press('Escape');
   await expect(icon).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' }).click();
+  // Active effects and the viewer toggles must remain independently clickable.
+  const viewer = page.getByRole('group', { name: 'Visualizador' }).getByRole('button', { name: '3D' });
+  await expect.poll(async () => {
+    const effect = await icon.boundingBox();
+    const rail = await viewer.boundingBox();
+    return effect && rail && (effect.x + effect.width <= rail.x || rail.x + rail.width <= effect.x);
+  }).toBe(true);
+  await viewer.click();
   await expect(page.getByText('Carregando mapa 3D…')).toBeHidden();
   await page.getByRole('button', { name: 'Topo', exact: true }).click();
   await expectInsideMap(await openHud(gm, 'Lobo'));
@@ -127,6 +134,11 @@ test('the GM adds climbing height to an existing wall without redrawing it', asy
   await wallTools.getByLabel('Altura da parede existente (ft)').fill('15');
   const box = await canvas(gm).boundingBox();
   if (!box) throw new Error('expected canvas');
+  // The wall panel must not intercept editing at the center of the map.
+  await expect.poll(() => canvas(gm).evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === node;
+  })).toBe(true);
   await gm.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(async () => (await stateOf(gm)).maps[mapId]?.walls).toEqual([{ ...original, heightFeet: 15 }]);
   await gm.page.getByRole('button', { name: 'Paredes', exact: true }).click();
