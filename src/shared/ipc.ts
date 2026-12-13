@@ -20,6 +20,8 @@ export const IpcChannel = {
   hostTable: 'table:host',
   joinTable: 'table:join',
   leaveTable: 'table:leave',
+  retryPersistence: 'table:retry-persistence',
+  exportRecovery: 'table:export-recovery',
   getTable: 'table:get',
   importAsset: 'assets:import',
   save3dMapAsset: 'assets:save-3d-map',
@@ -348,14 +350,25 @@ export interface CreationOptions {
  * nota 0047); `chatFrom` é a posição da primeira no log completo, e as
  * anteriores vêm por `chatHistory`.
  */
+export interface CampaignPersistence {
+  status: 'saved' | 'unsaved' | 'failed';
+  /** Rede já encerrada; mantenha a mesa disponível apenas para recuperação. */
+  recoveryOnly: boolean;
+}
+
 export interface TableView {
   info: TableInfo;
+  /** Exclusivo do Host local, não faz parte do protocolo de rede. */
+  persistence?: CampaignPersistence;
   rev: number;
   state: SessionState;
   chatFrom: number;
 }
 
-export type TableEvent = { kind: 'state'; rev: number; state: SessionState; chatFrom: number } | { kind: 'closed'; message: string };
+export type TableEvent =
+  | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; persistence?: CampaignPersistence }
+  | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
+  | { kind: 'closed'; message: string };
 
 /** Entradas antigas do chat, com a posição da primeira no log completo. */
 export interface ChatHistoryPage {
@@ -396,6 +409,8 @@ export interface VttApi {
   hostTable(request: HostTableRequest): Promise<IpcResult<TableView>>;
   joinTable(request: JoinTableRequest): Promise<IpcResult<TableView>>;
   leaveTable(): Promise<IpcResult<null>>;
+  retryPersistence(): Promise<IpcResult<null>>;
+  exportRecovery(): Promise<IpcResult<boolean>>;
   /** A mesa atual, ou `null` (ex.: depois de recarregar a janela). */
   getTable(): Promise<IpcResult<TableView | null>>;
   sendIntent(intent: Intent): Promise<IpcResult<IntentResultPayload>>;

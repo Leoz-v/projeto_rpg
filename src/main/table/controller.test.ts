@@ -308,6 +308,59 @@ describe('TableController: chat window (note 0047)', () => {
   });
 });
 
+describe('TableController: persistence failures', () => {
+  it('reports initial save failure and recovers by explicitly retrying the full state', async () => {
+    const gm = app();
+    const save = vi.spyOn(CampaignDb.prototype, 'save').mockImplementationOnce(() => { throw new Error('disk unavailable'); });
+    try {
+      const view = await gm.controller.host({ campaign: { kind: 'new', name: 'Recuperação' }, displayName: 'Mestre', port: 0 });
+      expect(view.persistence).toEqual({ status: 'failed', recoveryOnly: false });
+      gm.controller.retryPersistence();
+      expect(gm.controller.view()?.persistence?.status).toBe('saved');
+      expect(save).toHaveBeenLastCalledWith(expect.anything(), undefined);
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it('keeps unsaved changes visible, blocks closing and recovers all missed writes', async () => {
+    const { gm, port } = await hosted();
+    const ana = app();
+    const save = vi.spyOn(CampaignDb.prototype, 'save');
+    // Preserve the original implementation via mockRestore before retrying.
+    save.mockImplementation(() => { throw new Error('disk unavailable'); });
+    try {
+      await gm.controller.send({ kind: 'chat.message', data: { text: 'Primeira' } });
+      await gm.controller.send({ kind: 'chat.message', data: { text: 'Segunda' } });
+      expect(gm.controller.view()?.persistence?.status).toBe('failed');
+      expect(gm.events).toContainEqual(expect.objectContaining({ kind: 'persistence', persistence: { status: 'unsaved', recoveryOnly: false } }));
+      expect(gm.events.at(-1)).toMatchObject({ kind: 'state', persistence: { status: 'failed', recoveryOnly: false } });
+      await expect(gm.controller.leave()).rejects.toThrow('A mesa foi mantida aberta');
+      expect(gm.controller.view()?.persistence?.status).toBe('failed');
+      expect(gm.controller.isHosting(gm.controller.view()?.state.campaign.id ?? '')).toBe(true);
+      expect(JSON.parse(gm.controller.recoverySnapshot()).state.chat).toHaveLength(2);
+      await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+      expect(ana.controller.view()?.persistence).toBeUndefined();
+      expect(() => ana.controller.retryPersistence()).toThrow('Somente o mestre');
+      expect(() => ana.controller.recoverySnapshot()).toThrow('Somente o mestre');
+    } finally {
+      save.mockRestore();
+    }
+    gm.controller.retryPersistence();
+    expect(gm.controller.view()?.persistence?.status).toBe('saved');
+    const [saved] = gm.library.list();
+    if (!saved) throw new Error('missing campaign');
+    const disk = CampaignDb.open(saved.file);
+    try {
+      expect(disk.load().chat.map(entry => entry.kind === 'message' ? entry.text : '')).toEqual(['Primeira', 'Segunda']);
+    } finally {
+      disk.close();
+    }
+    await gm.controller.leave();
+    expect(gm.controller.view()).toBeNull();
+  });
+});
+
 describe('TableController: saved campaigns', () => {
   it('restores the log, maps and players when the GM hosts the same campaign again', async () => {
     const { gm, port } = await hosted();

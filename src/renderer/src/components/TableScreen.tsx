@@ -139,6 +139,8 @@ export function TableScreen({ view }: { view: TableView }) {
   const pending = [view.state.pendingAttacks, view.state.pendingInspirations, view.state.pendingZeroHp]
     .reduce((sum, entries) => sum + Object.keys(entries).length, 0);
   const [leaving, setLeaving] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
   const [stage, setStage] = useState<MapStageHandle | null>(null);
   const [selected, setSelectedIds] = useState<string[]>([]);
   const [targetingSettings, setTargetingSettings] = useState<TargetingSettings>(() => loadTargetingSettings());
@@ -257,8 +259,38 @@ export function TableScreen({ view }: { view: TableView }) {
   const leave = async (): Promise<void> => {
     if (isHost && !window.confirm('Encerrar a mesa para todos os jogadores?')) return;
     setLeaving(true);
-    await leaveTable();
+    setPersistenceMessage(null);
+    try {
+      const error = await leaveTable();
+      if (error) setPersistenceMessage(error);
+    } catch {
+      setPersistenceMessage('Não foi possível encerrar a mesa. Tente novamente.');
+    } finally {
+      setLeaving(false);
+    }
   };
+
+  const recover = async (exportFile: boolean): Promise<void> => {
+    setRecovering(true);
+    setPersistenceMessage(null);
+    try {
+      if (exportFile) {
+        const result = await window.vtt.exportRecovery();
+        if (!result.ok) setPersistenceMessage(result.error.message);
+        else if (result.value) setPersistenceMessage('Estado exportado. O JSON é uma cópia de emergência para recuperação manual; não é uma campanha importável nem inclui imagens ou credenciais.');
+      } else {
+        const result = await window.vtt.retryPersistence();
+        if (!result.ok) setPersistenceMessage(result.error.message);
+      }
+    } catch {
+      setPersistenceMessage('Não foi possível concluir a operação de recuperação.');
+    } finally {
+      setRecovering(false);
+    }
+  };
+
+  const persistence = isHost ? view.persistence : undefined;
+  const saveLabel = persistence?.status === 'saved' ? 'Campanha salva' : persistence?.status === 'failed' ? 'Falha ao salvar' : 'Alterações não salvas';
 
   return (
     <TableFrame drawer={tool !== null} feed={chatOpen}>
@@ -277,7 +309,20 @@ export function TableScreen({ view }: { view: TableView }) {
           <Icon name="comments" /> Chat
           {pending > 0 && <span className="tag">{pending} pendente(s)</span>}
         </button>
-        <button type="button" className="leave" onClick={() => void leave()} disabled={leaving}
+        {persistence && (
+          <div className={`campaign-persistence campaign-persistence--${persistence.status}`}>
+            <span role="status" title={persistence.recoveryOnly ? 'Rede encerrada; salve antes de sair.' : saveLabel}>{saveLabel}</span>
+            {(persistence.status === 'failed' || persistence.recoveryOnly) && (
+              <div className="campaign-recovery" role="group" aria-label="Recuperação da campanha">
+                <span>{persistence.recoveryOnly ? 'Rede encerrada. Recupere a campanha antes de sair.' : 'Alterações ainda em memória. Não feche o app.'}</span>
+                <button type="button" disabled={leaving || recovering} onClick={() => void recover(false)}>Tentar salvar</button>
+                <button type="button" disabled={leaving || recovering} onClick={() => void recover(true)} title="Cópia JSON para recuperação manual, sem imagens ou credenciais">Exportar recuperação</button>
+              </div>
+            )}
+          </div>
+        )}
+        {persistenceMessage && <span className="campaign-persistence-message" role="status">{persistenceMessage} <button type="button" onClick={() => setPersistenceMessage(null)} aria-label="Dispensar mensagem">×</button></span>}
+        <button type="button" className="leave" onClick={() => void leave()} disabled={leaving || recovering}
           aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
           <Icon name="arrow-right-from-bracket" />
         </button>

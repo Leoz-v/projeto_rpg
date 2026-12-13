@@ -1,6 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { readFileSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
@@ -40,6 +40,16 @@ function createWindow(): void {
       nodeIntegration: false,
       webSecurity: true,
     },
+  });
+
+  let closeApproved = false;
+  win.on('close', (event) => {
+    if (quitApproved || closeApproved || !table || BrowserWindow.getAllWindows().length > 1) return;
+    event.preventDefault();
+    finishTableShutdown(() => {
+      closeApproved = true;
+      if (!win.isDestroyed()) win.close();
+    });
   });
 
   win.once('ready-to-show', () => {
@@ -227,6 +237,29 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     await table.leave();
     return null;
   });
+  handle(IpcChannel.retryPersistence, () => {
+    table.retryPersistence();
+    return null;
+  });
+  handle(IpcChannel.exportRecovery, async () => {
+    const snapshot = table.recoverySnapshot();
+    const win = BrowserWindow.getFocusedWindow();
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exportar recuperação da campanha',
+      defaultPath: `campanha-recuperacao-${Date.now()}.json`,
+      filters: [{ name: 'Estado da campanha (JSON)', extensions: ['json'] }],
+    };
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return false;
+    try {
+      // Não sobrescreva outra cópia de emergência.
+      await writeFile(result.filePath, snapshot, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    } catch (err: unknown) {
+      console.error('[recuperação da campanha]', err);
+      throw new TableError('Não foi possível exportar a recuperação. Escolha outro arquivo ou disco.');
+    }
+    return true;
+  });
   handle(IpcChannel.getTable, () => table.view());
   handle(IpcChannel.sendIntent, (payload) => table.send(parse(IntentSchema, payload)));
   handle(IpcChannel.chatHistory, (payload) => {
@@ -333,6 +366,23 @@ function openAppDb(): AppDb | undefined {
 }
 
 let table: TableController | undefined;
+let shutdownPending = false;
+let quitApproved = false;
+
+/** Não destrua a última janela nem saia do app antes de confirmar a persistência. */
+function finishTableShutdown(onSuccess: () => void): void {
+  if (shutdownPending) return;
+  shutdownPending = true;
+  void (table?.leave() ?? Promise.resolve()).then(() => {
+    shutdownPending = false;
+    onSuccess();
+  }, (err: unknown) => {
+    shutdownPending = false;
+    dialog.showErrorBox('Não foi possível encerrar a mesa', err instanceof Error ? err.message : 'Falha ao encerrar a mesa. Tente novamente.');
+    // Se a janela já foi destruída, reabra a interface para permitir recuperação.
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+}
 
 // `vtt-asset://<sha256>`: imagens e documentos 3D da mesa; `vtt-3d://`: catálogo e modelos GLB embutidos (precisa vir antes do `ready`).
 protocol.registerSchemesAsPrivileged([
@@ -401,9 +451,16 @@ void app.whenReady().then(() => {
   });
 });
 
-app.on('window-all-closed', () => {
-  // Fechar a janela encerra a mesa (CLAUDE.md: o app do Host precisa ficar aberto).
-  void (table?.leave() ?? Promise.resolve()).finally(() => {
-    if (process.platform !== 'darwin') app.quit();
+app.on('before-quit', (event) => {
+  if (quitApproved || !table) return;
+  event.preventDefault();
+  finishTableShutdown(() => {
+    quitApproved = true;
+    app.quit();
   });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+  else if (!quitApproved) finishTableShutdown(() => undefined);
 });
