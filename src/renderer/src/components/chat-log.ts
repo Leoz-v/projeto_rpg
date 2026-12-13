@@ -36,8 +36,13 @@ export function chatLogEntries(log: ChatLog): ChatEntry[] {
  * descartadas (o botão "Carregar mensagens anteriores" busca de novo).
  */
 export function chatLogWithWindow(saved: ChatLog, from: number, window: readonly ChatEntry[]): ChatLog {
+  if (window.length === 0) return EMPTY_CHAT_LOG;
+  // A limpeza e a primeira mensagem nova podem chegar na mesma renderização.
+  // Um índice reutilizado com outro id invalida também as páginas em trânsito.
+  const overlap = saved.get(from);
+  if (overlap && overlap.id !== window[0]?.id) return addToChatLog(EMPTY_CHAT_LOG, from, window);
   let last = -1;
   for (const index of saved.keys()) if (index > last) last = index;
-  const base = saved.size > 0 && last < from - 1 ? EMPTY_CHAT_LOG : saved;
+  const base = last < from - 1 || last >= from + window.length ? EMPTY_CHAT_LOG : saved;
   return addToChatLog(base, from, window);
 }

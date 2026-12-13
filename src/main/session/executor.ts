@@ -224,6 +224,14 @@ export class HostSession extends SessionContext {
 
   private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' }>): PatchOp[] {
     switch (intent.kind) {
+      case 'chat.clear':
+        this.requireGm(role);
+        // As decisões em aberto ainda podem consultar a rolagem de origem.
+        if ([this.current.proposals, this.current.pendingSaves, this.current.pendingAttacks,
+          this.current.pendingInspirations, this.current.pendingZeroHp].some((pending) => Object.keys(pending).length > 0)) {
+          throw violation('Resolva as ações pendentes antes de limpar o histórico.');
+        }
+        return [{ op: 'replace', path: '/chat', value: [] }];
       case 'chat.message':
         return [this.appendChat({ kind: 'message', ...this.entryBase(playerId), text: intent.data.text })];
       case 'dice.roll':

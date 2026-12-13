@@ -524,7 +524,9 @@ export class HostClient {
       return;
     }
     try {
-      this.update(applyPatch(this.current, ops), rev);
+      const next = applyPatch(this.current, ops);
+      if (ops.some((op) => op.path === '/chat')) this.chatStart = 0;
+      this.update(next, rev);
     } catch (err: unknown) {
       if (!(err instanceof PatchError)) throw err;
       this.resync();

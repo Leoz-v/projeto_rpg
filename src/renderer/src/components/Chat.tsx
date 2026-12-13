@@ -1,3 +1,4 @@
+import { sendIntent } from '../store/table';
 import { Icon } from './Icon';
 import { useMemo, useState } from 'react';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
@@ -418,14 +419,46 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
   }
 }
 
-export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; state: SessionState; chatFrom: number; viewer: ChatViewer }) {
+interface ChatProps {
+  visible: boolean;
+  state: SessionState;
+  chatFrom: number;
+  viewer: ChatViewer;
+}
+
+export function Chat(props: ChatProps) {
+  const { state, viewer } = props;
+  const [error, setError] = useState<string | null>(null);
+  const clear = async () => {
+    if (!window.confirm('Apagar todas as mensagens e rolagens da campanha para todos? As ações dessas rolagens ficarão indisponíveis. Isso não pode ser desfeito.')) return;
+    setError(await sendIntent({ kind: 'chat.clear', data: {} }));
+  };
+
+  return (
+    <section className="chat" aria-label="Chat e rolagens">
+      <h2>
+        <Icon name="comments" /> Chat e rolagens
+        {viewer.role === 'gm' && state.chat.length > 0 && (
+          <button type="button" className="link clear-chat" title="Limpar histórico" aria-label="Limpar histórico" onClick={() => void clear()}>
+            <Icon name="trash-can" />
+          </button>
+        )}
+      </h2>
+      {error && <p className="error" role="alert">{error}</p>}
+      {/* Ao limpar, descarte também as páginas em trânsito, preservando o rascunho. */}
+      <Conversation key={state.campaign.id + (state.chat.length ? ':log' : ':empty')} {...props} />
+      <ChatComposer />
+    </section>
+  );
+}
+
+function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
   const authors = useMemo(() => chatAuthors(state.players), [state.players]);
   const [error, setError] = useState<string | null>(null);
   // Páginas antigas do chat carregadas sob demanda, por campanha; a janela vem do estado (nota 0047).
-  const [saved, setSaved] = useState<{ campaignId: string; log: ChatLog }>({ campaignId: state.campaign.id, log: EMPTY_CHAT_LOG });
+  const [saved, setSaved] = useState<ChatLog>(EMPTY_CHAT_LOG);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const base = saved.campaignId === state.campaign.id ? saved.log : EMPTY_CHAT_LOG;
-  const log = useMemo(() => chatLogWithWindow(base, chatFrom, state.chat), [base, chatFrom, state.chat]);
+  const log = useMemo(() => chatLogWithWindow(saved, chatFrom, state.chat), [saved, chatFrom, state.chat]);
   const entries = useMemo(() => chatLogEntries(log), [log]);
   const first = firstChatIndex(log);
   const masteryUsed = useMemo(() => new Set(entries.flatMap((e) => ('masteryOf' in e && e.masteryOf !== undefined ? [e.masteryOf] : []))), [entries]);
@@ -434,7 +467,7 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
   const casters = useAfterRollCasters(state, viewer);
   const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
   const context: EntryContext = { authors, state, viewer, masteryUsed, reactors, monsters, casters, recent };
-  const lastId = entries.findLast((entry) => entry.kind !== 'hidden_roll' || !entry.silent)?.id;
+  const messages = useMemo(() => entries.filter((entry) => entry.kind !== 'hidden_roll' || !entry.silent), [entries]);
 
   const loadOlder = async (): Promise<void> => {
     setError(null);
@@ -446,43 +479,39 @@ export function Chat({ state, chatFrom, viewer, visible }: { visible: boolean; s
       return;
     }
     // Guarda a janela atual junto: ela pode sair da janela antes do próximo pedido.
-    setSaved({ campaignId: state.campaign.id, log: addToChatLog(log, result.value.from, result.value.entries) });
+    setSaved(addToChatLog(log, result.value.from, result.value.entries));
   };
 
+  const pending = [
+    ...Object.values(state.pendingAttacks).map((p) => <PendingAttackEntry key={p.id} pending={p} state={state} viewer={viewer} />),
+    ...Object.values(state.pendingInspirations).map((p) => <PendingInspirationEntry key={p.id} pending={p} state={state} viewer={viewer} />),
+    ...Object.values(state.pendingZeroHp).map((p) => <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />),
+  ];
+
   return (
-    <section className="chat" aria-label="Chat e rolagens">
-      <h2><Icon name="comments" /> Chat e rolagens</h2>
-      <ChatHistory visible={visible} lastId={lastId}>
-        {first > 0 && (
-          <li className="chat-older">
-            {error && <p className="error" role="alert">{error}</p>}
-            <button type="button" className="link" disabled={loadingOlder} onClick={() => void loadOlder()}>
-              {loadingOlder ? 'Carregando…' : 'Carregar mensagens anteriores'}
-            </button>
-          </li>
+    <>
+      {error && <p className="error" role="alert">{error}</p>}
+      <ChatHistory
+        visible={visible}
+        messages={messages}
+        lastId={messages.at(-1)?.id}
+        renderEntry={(entry) => <Entry entry={entry} context={context} />}
+        pending={pending}
+        older={first > 0 && (
+          <button type="button" className="link" disabled={loadingOlder} onClick={() => void loadOlder()}>
+            {loadingOlder ? 'Carregando…' : 'Carregar mensagens anteriores'}
+          </button>
         )}
+      >
         {entries.length === 0 && (
-          <li className="chat-empty">
+          <div className="chat-empty">
             <Icon name="feather-pointed" />
             <strong>Início da conversa</strong>
             <span>Envie uma mensagem ou role um dado.</span>
             <span><code>/r 2d6+3</code> para a mesa<br /><code>/gr 1d20</code> só para você e o mestre</span>
-          </li>
+          </div>
         )}
-        {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} context={context} />
-        ))}
-        {Object.values(state.pendingAttacks).map((p) => (
-          <PendingAttackEntry key={p.id} pending={p} state={state} viewer={viewer} />
-        ))}
-        {Object.values(state.pendingInspirations).map((p) => (
-          <PendingInspirationEntry key={p.id} pending={p} state={state} viewer={viewer} />
-        ))}
-        {Object.values(state.pendingZeroHp).map((p) => (
-          <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />
-        ))}
       </ChatHistory>
-      <ChatComposer />
-    </section>
+    </>
   );
 }

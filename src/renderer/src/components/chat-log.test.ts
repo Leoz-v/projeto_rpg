@@ -30,6 +30,13 @@ describe('chat log', () => {
 });
 
 describe('chat log with the window', () => {
+  it('discards stale pages even if a new message immediately follows a clear', () => {
+    const saved = addToChatLog(EMPTY_CHAT_LOG, 0, [entry(0), entry(1), entry(2)]);
+    expect(chatLogWithWindow(saved, 0, []).size).toBe(0);
+    expect(texts(chatLogEntries(chatLogWithWindow(saved, 0, [entry(8)])))).toEqual(['m8']);
+    expect(texts(chatLogEntries(chatLogWithWindow(saved, 2, [entry(8), entry(9)])))).toEqual(['m8', 'm9']);
+  });
+
   it('keeps saved pages that touch the window and drops them after a gap', () => {
     const saved = addToChatLog(EMPTY_CHAT_LOG, 0, [entry(0), entry(1), entry(2)]);
     expect(texts(chatLogEntries(chatLogWithWindow(saved, 3, [entry(3)])))).toEqual(['m0', 'm1', 'm2', 'm3']);
