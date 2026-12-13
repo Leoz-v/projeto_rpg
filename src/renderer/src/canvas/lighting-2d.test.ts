@@ -120,10 +120,10 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(ops).not.toContain('screen');
     expect(ops).not.toContain('lighter');
     // The sprite opacity multiplies the gradient alpha. Ensure a single light
-    // is visible without allowing overlapping lights to obscure the map.
-    expect(LIGHT_TINT_LAYER_ALPHA).toBeLessThanOrEqual(0.06);
+    // retains its default intensity while allowing the full adjustable range.
+    expect(LIGHT_TINT_LAYER_ALPHA).toBe(1);
     expect(stops.map(([offset]) => offset)).toEqual([0, 0.5, 0.8, 1]);
-    expect(sourceAlphas).toEqual([3.1 / 6]);
+    expect(sourceAlphas).toEqual([3.1 / 100]);
     const effectiveAlphas = stops.map(([, c]) => parseInt(c.slice(7, 9), 16) / 255 * LIGHT_TINT_LAYER_ALPHA * (sourceAlphas[0] ?? 0));
     expect(effectiveAlphas[0]).toBeCloseTo(0.031, 4);
     expect(effectiveAlphas[1]).toBeCloseTo(0.018, 3);
@@ -140,11 +140,11 @@ describe('composeSmooth2dVisionAndLight', () => {
     expect(stops.every(([, c]) => c.startsWith('#3366ff'))).toBe(true);
     expect(mask.data).toEqual(previousMask);
 
-    for (const strength of [0, 6]) {
+    for (const strength of [0, 6, 25, 100]) {
       sourceAlphas.length = 0;
       const adjusted = { ...map, lights: map.lights.map((light) => ({ ...light, tintStrength2d: strength })) };
       composeSmooth2dVisionAndLight(mask, tintCanvas, adjusted, [], { role: 'gm', playerId: 'gm' });
-      expect(sourceAlphas).toEqual([strength / 6]);
+      expect(sourceAlphas).toEqual([strength / 100]);
       expect(mask.data).toEqual(previousMask);
     }
   });
