@@ -56,8 +56,9 @@ const MAX_CANVAS_PX = 440;
 /**
  * Teto de opacidade da camada de cor das luzes 2D.
  * Revelar o mapa fica a cargo da máscara de visão (`VisionLightingFilter`); o tingimento
- * colorido tem limite de 6% inclusive quando várias fontes se sobrepõem.
+ * colorido é ajustável por fonte (0–100%), com padrão de 3,1% no centro.
  * Os stops preservam aproximadamente as proporções originais da queda de intensidade.
+ * A composição source-over evita somar canais de cor acima do limite normal de opacidade.
  */
 export const LIGHT_TINT_LAYER_ALPHA = MAX_LIGHT_TINT_PERCENT / 100;
 
