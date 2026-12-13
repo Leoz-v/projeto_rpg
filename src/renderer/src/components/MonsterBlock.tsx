@@ -7,6 +7,7 @@ import { sendIntent } from '../store/table';
 import { describeEffect } from './effect-forms';
 import { ABILITY_LABEL, SIZE_LABEL, SKILL_LABEL } from './sheet-labels';
 import { shiftedVariant } from 'rules-engine/forms';
+import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /** Bloco de estatísticas de um token de monstro, com os usos limitados (nota 0064). */
 
@@ -181,130 +182,113 @@ export function MonsterBlock({ token, isGm, onClose }: { token: Token; isGm: boo
       alive = false;
     };
   }, [monsterId]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-
   const hasLair = creature !== null && (creature.legendaryActionUses?.lairCount !== undefined || [...creature.actions, ...creature.traits].some((f) => f.limit && 'lairCount' in f.limit));
   const hasLimits = creature !== null && [...creature.actions, ...creature.traits].some((f) => f.limit);
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-dialog monster-dialog" role="dialog" aria-modal="true" aria-labelledby="monster-title">
-        <header className="modal-header">
-          <div>
-            <h2 id="monster-title">{token.name}</h2>
-            {creature && (
-              <p className="hint">
-                {creature.name} · {creature.size.map((s) => SIZE_LABEL[s]).join(' ou ')} · {creature.type}
-                {creature.tags.length > 0 ? ` (${creature.tags.join(', ')})` : ''}
-                {creature.alignment !== undefined ? ` · ${creature.alignment}` : ''}
-              </p>
-            )}
-          </div>
-          <div className="row">
-            {isGm && hasLair && (
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={token.uses.lair}
-                  onChange={(e) => {
-                    void sendIntent({ kind: 'monster.lair', data: { tokenId: token.id, lair: e.target.checked } }).then(setError);
-                  }}
-                />
-                No covil
-              </label>
-            )}
-            {isGm && hasLimits && (
-              <button type="button" className="secondary" onClick={() => void sendIntent({ kind: 'monster.rest', data: { tokenId: token.id } }).then(setError)}>
-                Recuperar tudo
-              </button>
-            )}
-            <button type="button" className="secondary" onClick={onClose}>
-              Fechar
-            </button>
-          </div>
-        </header>
-        <div className="monster-body stack">
-          {error !== null && (
-            <p className="error" role="alert">
-              {error}
+    <ModalDialog className="monster-dialog" onClose={onClose}>
+      <header className="modal-header">
+        <div>
+          <ModalTitle>{token.name}</ModalTitle>
+          {creature && (
+            <p className="hint">
+              {creature.name} · {creature.size.map((s) => SIZE_LABEL[s]).join(' ou ')} · {creature.type}
+              {creature.tags.length > 0 ? ` (${creature.tags.join(', ')})` : ''}
+              {creature.alignment !== undefined ? ` · ${creature.alignment}` : ''}
             </p>
           )}
-          {creature && (
-            <>
-              <p>
-                CA {creature.ac} · PV {creature.hp.average} ({creature.hp.formula}) · Iniciativa {signed(creature.initiative)} · ND {creature.cr} ({creature.xp} XP)
-              </p>
-              <p>
-                Deslocamento {creature.speed.walk} ft
-                {creature.speed.fly !== undefined ? `, voo ${creature.speed.fly} ft${creature.speed.hover === true ? ' (paira)' : ''}` : ''}
-                {creature.speed.swim !== undefined ? `, natação ${creature.speed.swim} ft` : ''}
-                {creature.speed.climb !== undefined ? `, escalada ${creature.speed.climb} ft` : ''}
-                {creature.speed.burrow !== undefined ? `, escavação ${creature.speed.burrow} ft` : ''}
-                {creature.speed.note !== undefined ? ` (${creature.speed.note})` : ''}
-              </p>
-              <p>
-                {ABILITIES.map((a) => {
-                  const stat = block?.abilities[a];
-                  return `${ABILITY_LABEL[a].short} ${creature.abilities[a]}${stat ? ` (${signed(stat.modifier)}, salv. ${signed(stat.save)})` : ''}`;
-                }).join(' · ')}
-              </p>
-              <p className="hint">
-                Percepção passiva {creature.passivePerception}
-                {Object.keys(creature.skills).length > 0 && ` · ${Object.entries(creature.skills).map(([k, v]) => `${SKILL_LABEL[k as keyof typeof SKILL_LABEL]} ${signed(v)}`).join(', ')}`}
-                {creature.languages !== undefined && ` · Idiomas: ${creature.languages}`}
-                {creature.telepathy !== undefined && ` · Telepatia ${creature.telepathy} ft`}
-              </p>
-              {(creature.effects.length > 0 || creature.notes.length > 0) && <p className="hint">{[...creature.effects.map(describeEffect), ...creature.notes].join(' · ')}</p>}
-              {creature.traits.length > 0 && (
-                <section>
-                  <h3>Traços</h3>
+        </div>
+        <div className="row">
+          {isGm && hasLair && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={token.uses.lair}
+                onChange={(e) => {
+                  void sendIntent({ kind: 'monster.lair', data: { tokenId: token.id, lair: e.target.checked } }).then(setError);
+                }}
+              />
+              No covil
+            </label>
+          )}
+          {isGm && hasLimits && (
+            <button type="button" className="secondary" onClick={() => void sendIntent({ kind: 'monster.rest', data: { tokenId: token.id } }).then(setError)}>
+              Recuperar tudo
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={onClose}>
+            Fechar
+          </button>
+        </div>
+      </header>
+      <div className="monster-body stack">
+        {error !== null && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {creature && (
+          <>
+            <p>
+              CA {creature.ac} · PV {creature.hp.average} ({creature.hp.formula}) · Iniciativa {signed(creature.initiative)} · ND {creature.cr} ({creature.xp} XP)
+            </p>
+            <p>
+              Deslocamento {creature.speed.walk} ft
+              {creature.speed.fly !== undefined ? `, voo ${creature.speed.fly} ft${creature.speed.hover === true ? ' (paira)' : ''}` : ''}
+              {creature.speed.swim !== undefined ? `, natação ${creature.speed.swim} ft` : ''}
+              {creature.speed.climb !== undefined ? `, escalada ${creature.speed.climb} ft` : ''}
+              {creature.speed.burrow !== undefined ? `, escavação ${creature.speed.burrow} ft` : ''}
+              {creature.speed.note !== undefined ? ` (${creature.speed.note})` : ''}
+            </p>
+            <p>
+              {ABILITIES.map((a) => {
+                const stat = block?.abilities[a];
+                return `${ABILITY_LABEL[a].short} ${creature.abilities[a]}${stat ? ` (${signed(stat.modifier)}, salv. ${signed(stat.save)})` : ''}`;
+              }).join(' · ')}
+            </p>
+            <p className="hint">
+              Percepção passiva {creature.passivePerception}
+              {Object.keys(creature.skills).length > 0 && ` · ${Object.entries(creature.skills).map(([k, v]) => `${SKILL_LABEL[k as keyof typeof SKILL_LABEL]} ${signed(v)}`).join(', ')}`}
+              {creature.languages !== undefined && ` · Idiomas: ${creature.languages}`}
+              {creature.telepathy !== undefined && ` · Telepatia ${creature.telepathy} ft`}
+            </p>
+            {(creature.effects.length > 0 || creature.notes.length > 0) && <p className="hint">{[...creature.effects.map(describeEffect), ...creature.notes].join(' · ')}</p>}
+            {creature.traits.length > 0 && (
+              <section>
+                <h3>Traços</h3>
+                <ul>
+                  {creature.traits.map((t) => (
+                    <Feature key={t.id} token={token} feature={t} onError={setError} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {block && block.spells.length > 0 && (
+              <section>
+                <h3>Magias</h3>
+                <MonsterSpells token={token} spells={block.spells} onError={setError} />
+              </section>
+            )}
+            {GROUPS.map(({ activation, title }) => {
+              const list = creature.actions.filter((a) => a.activation === activation);
+              if (list.length === 0) return null;
+              const legendary = activation === 'legendary' ? creature.legendaryActionUses : undefined;
+              return (
+                <section key={activation}>
+                  <h3>
+                    {title}
+                  </h3>
+                  {legendary && <Uses token={token} feature={{ id: LEGENDARY_ACTIONS_ID, limit: { per: 'round', ...legendary } }} onError={setError} />}
                   <ul>
-                    {creature.traits.map((t) => (
-                      <Feature key={t.id} token={token} feature={t} onError={setError} />
+                    {list.map((a) => (
+                      <Feature key={a.id} token={token} feature={a} onError={setError} />
                     ))}
                   </ul>
                 </section>
-              )}
-              {block && block.spells.length > 0 && (
-                <section>
-                  <h3>Magias</h3>
-                  <MonsterSpells token={token} spells={block.spells} onError={setError} />
-                </section>
-              )}
-              {GROUPS.map(({ activation, title }) => {
-                const list = creature.actions.filter((a) => a.activation === activation);
-                if (list.length === 0) return null;
-                const legendary = activation === 'legendary' ? creature.legendaryActionUses : undefined;
-                return (
-                  <section key={activation}>
-                    <h3>
-                      {title}
-                    </h3>
-                    {legendary && <Uses token={token} feature={{ id: LEGENDARY_ACTIONS_ID, limit: { per: 'round', ...legendary } }} onError={setError} />}
-                    <ul>
-                      {list.map((a) => (
-                        <Feature key={a.id} token={token} feature={a} onError={setError} />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </>
-          )}
-        </div>
+              );
+            })}
+          </>
+        )}
       </div>
-    </div>
+    </ModalDialog>
   );
 }

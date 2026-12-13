@@ -280,6 +280,7 @@ function Maps({
               <button
                 type="button"
                 className="secondary"
+                aria-haspopup="dialog"
                 onClick={() => {
                   setPreviewOpen(true);
                 }}

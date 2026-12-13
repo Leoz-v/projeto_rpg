@@ -1,4 +1,5 @@
 import { tokenSide } from '../canvas/geometry';
+import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { Icon } from './Icon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TableView } from '../../../shared/ipc';
@@ -207,11 +208,7 @@ export function TableScreen({ view }: { view: TableView }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        return;
-      }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC') {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC' && allowsMapShortcut(e)) {
         e.preventDefault();
         handleClearTargets();
       }

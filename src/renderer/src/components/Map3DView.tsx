@@ -1,5 +1,5 @@
 import { WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
-import { Icon } from './Icon';
+import { MapToolbar } from './MapToolbar';
 import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { ImageSource, Texture } from 'pixi.js';
@@ -659,7 +659,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents]);
 
   const { state, info } = view;
-  const { active, button, toggle, setPanel, id, style } = useMapToolPanel(fogTool, onFogTool);
+  const tools = useMapToolPanel(fogTool, onFogTool);
+  const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
@@ -715,24 +716,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     viewer.ruler3d?.setOptions(rulerOptions);
   }, [viewer, rulerOptions]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        return;
-      }
-      if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggle('ruler');
-      } else if (e.code === 'Escape') {
-        if (rulerActive) toggle('ruler');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [rulerActive, toggle]);
 
   const setCamera = (mode: CameraViewMode): void => {
     const v = viewerRef.current;
@@ -798,109 +781,17 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
         </p>
       )}
-      <div className="map3d-hud" role="toolbar" aria-label="Controles da câmera 3D">
-        <div className="map3d-hud-group" role="group" aria-label="Visualizador">
-          <button
-            type="button"
-            aria-pressed="false"
-            onClick={() => {
-              onViewerModeChange('2d');
-            }}
-          >
-            2D
-          </button>
-          <button type="button" className="active" aria-pressed="true">
-            3D
-          </button>
-        </div>
-        <div className="map3d-hud-group" role="group" aria-label="Câmera">
-          <button
-            type="button"
-            className={camMode === 'perspective' ? 'active' : ''}
-            onClick={() => {
-              setCamera('perspective');
-            }}
-          >
-            3D
-          </button>
-          <button
-            type="button"
-            className={camMode === 'orthographic' ? 'active' : ''}
-            onClick={() => {
-              setCamera('orthographic');
-            }}
-          >
-            Ortogonal
-          </button>
-          <button
-            type="button"
-            className={camMode === 'top_down' ? 'active' : ''}
-            onClick={() => {
-              setCamera('top_down');
-            }}
-          >
-            Topo
-          </button>
-        </div>
-        <button
-          type="button"
-          {...button('targets')}
-          title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
-        >
-          <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
-        </button>
-        {targetedIds.length > 0 && (
-          <button
-            type="button"
-            title="Limpar todos os alvos (Alt+C)"
-            onClick={onClearTargets}
-          >
-            Limpar alvos
-          </button>
-        )}
-        <button
-          type="button"
-          {...button('ruler')}
-          title="Medir distância ou área de impacto (R)"
-        >
-          <Icon name="ruler" /> Régua
-        </button>
-        <button
-          type="button"
-          {...button('lighting')}
-          title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão"
-        >
-          <Icon name="lightbulb" /> Luz
-        </button>
-        {isGm && (
-          <button
-            type="button"
-            {...button('fog')}
-            title="Controles de névoa de guerra manual e automática"
-          >
-            <Icon name="cloud" /> Névoa
-          </button>
-        )}
-        <button type="button" className={gridVisible ? 'active' : ''} onClick={toggleGrid}>
-          Grade
-        </button>
-        <button type="button" onClick={resetCamera}>
-          Centralizar
-        </button>
-        {isGm && onEditMap && map.scene3d !== null && (
-          <button
-            type="button"
-            className="map3d-edit-btn"
-            onClick={() => {
-              onEditMap(map);
-            }}
-          >
-            Editar mapa 3D
-          </button>
-        )}
-      </div>
+      <MapToolbar
+        tools={tools}
+        isGm={isGm}
+        targetCount={targetedIds.length}
+        onClearTargets={onClearTargets}
+        onViewerModeChange={onViewerModeChange}
+        onEdit={onEditMap && map.scene3d !== null ? () => { onEditMap(map); } : undefined}
+        camera={{ mode: camMode, select: setCamera, gridVisible, toggleGrid, reset: resetCamera }}
+      />
       {active && (
-        <div key={active} id={id} ref={setPanel} className="map-tool-panel" style={style}>
+        <div key={active} className="map-tool-panel" {...panelProps}>
           {active === 'targets' && (
             <TargetHudControls
               settings={targetingSettings}

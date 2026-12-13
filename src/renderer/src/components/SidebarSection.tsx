@@ -1,4 +1,5 @@
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { Button, Disclosure, DisclosurePanel } from 'react-aria-components';
 
 /**
  * Seção expansível do menu lateral da mesa. Mantém a semântica de região
@@ -71,43 +72,36 @@ export function SidebarSection({
 }: SidebarSectionProps) {
   const [open, setOpen] = useState<boolean>(() => readSectionOpen(id, defaultOpen));
   const [prevAutoExpand, setPrevAutoExpand] = useState(autoExpandWhen);
-  const bodyId = useId();
 
   if (autoExpandWhen !== prevAutoExpand) {
     setPrevAutoExpand(autoExpandWhen);
     if (autoExpandWhen && !open) setOpen(true);
   }
 
-  const toggle = (): void => {
-    setOpen((current) => {
-      const next = !current;
-      writeSectionOpen(id, next);
-      return next;
-    });
+  const changeExpanded = (expanded: boolean): void => {
+    setOpen(expanded);
+    writeSectionOpen(id, expanded);
   };
 
   const sectionClass = ['sidebar-section', open ? 'open' : 'collapsed', className].filter(Boolean).join(' ');
 
   return (
-    <section className={sectionClass} aria-label={ariaLabel ?? title}>
+    <Disclosure
+      render={props => <section {...props} aria-label={ariaLabel ?? title} />}
+      className={sectionClass}
+      isExpanded={open}
+      onExpandedChange={changeExpanded}
+    >
       <h2 className="sidebar-section-heading">
-        <button
-          type="button"
-          className="sidebar-section-toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={toggle}
-        >
+        <Button slot="trigger" className="sidebar-section-toggle">
           <span className="sidebar-section-title">{title}</span>
           {badge !== undefined && <span className="sidebar-section-badge">{badge}</span>}
           <span className="sidebar-section-chevron" aria-hidden="true" />
-        </button>
+        </Button>
       </h2>
-      {open && (
-        <div id={bodyId} className="sidebar-section-body">
-          {children}
-        </div>
-      )}
-    </section>
+      <DisclosurePanel className="sidebar-section-body">
+        {open && children}
+      </DisclosurePanel>
+    </Disclosure>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from '@pixi/3d';
 import { OrbitCamera } from '@pixi/3d/extras';
 import { Application, Container, Graphics, Text } from 'pixi.js';
+import { allowsMapShortcut } from '../../canvas/map-keyboard';
 import { DEFAULT_MAP_SIZE, TILE_SIZE_METERS } from '../terrain/constants';
 import type { Ray3 } from '../terrain/raycast';
 import { StylizedSkybox } from './skybox';
@@ -117,10 +118,7 @@ export class SceneManager {
     this.hudLayer.addChild(this.selectionBox);
 
     this.onKeyDown = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        return;
-      }
+      if (!allowsMapShortcut(e, app.canvas)) return;
       this.heldKeys.add(e.code);
     };
     this.onKeyUp = (e: KeyboardEvent): void => {

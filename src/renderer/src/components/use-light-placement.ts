@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { GameMap, Point } from '../../../shared/protocol';
+import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { pointLightAttachment, type PointLightAttachment } from './lighting-hud-helpers';
 
 export interface LightPlacementRequest {
@@ -68,7 +69,8 @@ export function useLightPlacement(
     }, options);
 
     window.addEventListener('keydown', (event) => {
-      if (event.code !== 'Escape' || !latest.current.pending) return;
+      if (event.code !== 'Escape' || !latest.current.pending || !allowsMapShortcut(event)) return;
+      event.preventDefault();
       latest.current = { ...latest.current, pending: null };
       setRequest(null);
     }, options);

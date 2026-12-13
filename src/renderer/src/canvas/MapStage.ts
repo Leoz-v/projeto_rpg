@@ -2197,6 +2197,8 @@ export class MapStage {
     const direction = mapMoveDirection(event.code);
     if (!direction) return;
     event.preventDefault();
+    // Um passo pelo teclado interrompe a sequência de duplo clique.
+    this.lastLeftClick = undefined;
     const movable = tokens.filter(token => token.mapId === map.id && selectedIds.includes(token.id)
       && this.views.has(token.id) && canDrag(token));
     if (movable.length === 0) {

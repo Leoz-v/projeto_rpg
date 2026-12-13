@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/ipc';
+import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /**
  * Tela "Sobre" (nota 0046): versões, licença do app e a atribuição do SRD 5.2.1
@@ -16,6 +17,7 @@ export function AboutButton({ className = 'link' }: { className?: string }) {
     <>
       <button
         type="button"
+        aria-haspopup="dialog"
         className={className}
         onClick={() => {
           setOpen(true);
@@ -42,49 +44,41 @@ function About({ onClose }: { onClose: () => void }) {
     });
   }, []);
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
-        <header className="modal-header">
-          <h2 id="about-title">Sobre o VTT</h2>
-          <button type="button" className="secondary" onClick={onClose}>
-            Fechar
-          </button>
-        </header>
-        <div className="about-body">
-          <p>Mesa virtual desktop para campanhas compatíveis com a 5ª edição, baseada no System Reference Document 5.2.1.</p>
-          {info && (
-            <p className="hint">
-              App {info.appVersion} · protocolo {info.protocolVersion} · motor de regras {info.rulesEngineVersion}
-            </p>
-          )}
-
-          <h3>Licença do app</h3>
-          <p>
-            Código aberto sob a licença MIT. Código-fonte:{' '}
-            <a href="https://github.com/Leoz-v/projeto_rpg" target="_blank" rel="noreferrer">
-              github.com/Leoz-v/projeto_rpg
-            </a>
-            .
-          </p>
-
-          <h3>Conteúdo do SRD 5.2.1</h3>
-          <p>As regras, magias, monstros e itens do compêndio vêm do SRD 5.2.1, sob a licença Creative Commons Attribution 4.0 International (CC-BY 4.0):</p>
-          <blockquote lang="en">{SRD_ATTRIBUTION}</blockquote>
+    <ModalDialog className="about-dialog" onClose={onClose}>
+      <header className="modal-header">
+        <ModalTitle>Sobre o VTT</ModalTitle>
+        <button type="button" className="secondary" onClick={onClose}>
+          Fechar
+        </button>
+      </header>
+      <div className="about-body">
+        <p>Mesa virtual desktop para campanhas compatíveis com a 5ª edição, baseada no System Reference Document 5.2.1.</p>
+        {info && (
           <p className="hint">
-            Este app não é afiliado à Wizards of the Coast nem endossado por ela. Licença:{' '}
-            <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noreferrer">
-              CC-BY 4.0
-            </a>
-            .
+            App {info.appVersion} · protocolo {info.protocolVersion} · motor de regras {info.rulesEngineVersion}
           </p>
-        </div>
+        )}
+
+        <h3>Licença do app</h3>
+        <p>
+          Código aberto sob a licença MIT. Código-fonte:{' '}
+          <a href="https://github.com/Leoz-v/projeto_rpg" target="_blank" rel="noreferrer">
+            github.com/Leoz-v/projeto_rpg
+          </a>
+          .
+        </p>
+
+        <h3>Conteúdo do SRD 5.2.1</h3>
+        <p>As regras, magias, monstros e itens do compêndio vêm do SRD 5.2.1, sob a licença Creative Commons Attribution 4.0 International (CC-BY 4.0):</p>
+        <blockquote lang="en">{SRD_ATTRIBUTION}</blockquote>
+        <p className="hint">
+          Este app não é afiliado à Wizards of the Coast nem endossado por ela. Licença:{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noreferrer">
+            CC-BY 4.0
+          </a>
+          .
+        </p>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
