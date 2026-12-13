@@ -537,7 +537,9 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await dock.getByRole('button', { name: 'Rolar todas as iniciativas' }).click();
   await expect(dock.locator('.initiative')).toHaveCount(3);
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  const appearance = dock.locator('.dock-settings');
+  const appearance = dock.locator('details.dock-settings').filter({
+    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
+  });
   await appearance.getByText('Aparência do carrossel', { exact: true }).click();
   await expect(appearance).toHaveAttribute('open', '');
   const size = appearance.getByRole('combobox', { name: 'Tamanho', exact: true });
