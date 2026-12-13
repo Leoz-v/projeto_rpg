@@ -205,7 +205,7 @@ const TokenRow = z.object({
 });
 const ChatRow = z.object({ entry: z.string() });
 const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string(), heroic_inspiration: z.number(), form: z.string(), portrait: z.string().nullable(), crafting: z.string(), biography: z.string(), journal: z.string(), movement_encumbrance: z.number(), wizard_preparation: z.string() });
-const ChatLengthRow = z.object({ n: z.number() });
+const ChatTailRow = z.object({ seq: z.number(), id: z.string() }).optional();
 
 /** Dados do estado final: várias operações da mesma linha resultam numa gravação. */
 function* affectedRows<T>(rows: Record<string, T>, ids: ReadonlySet<string> | undefined): Generator<[string, T]> {
@@ -443,7 +443,11 @@ export class CampaignDb {
       }
 
       if (!changes || changes.chat) {
-        const saved = ChatLengthRow.parse(db.prepare('SELECT COALESCE(MAX(seq) + 1, 0) AS n FROM chat').get()).n;
+        // O histórico pode ter sido limpo e recebido novas mensagens entre gravações.
+        const tail = ChatTailRow.parse(db.prepare('SELECT seq, id FROM chat ORDER BY seq DESC LIMIT 1').get());
+        let saved = 0;
+        if (tail && state.chat[tail.seq]?.id === tail.id) saved = tail.seq + 1;
+        else if (tail) db.exec('DELETE FROM chat');
         const insertEntry = db.prepare('INSERT INTO chat (seq, id, entry) VALUES (?, ?, ?)');
         state.chat.slice(saved).forEach((entry: ChatEntry, i) => insertEntry.run(saved + i, entry.id, JSON.stringify(entry)));
       }

@@ -293,6 +293,18 @@ describe('TableController: chat window (note 0047)', () => {
     expect(view.chatFrom).toBe(30);
     expect(view.state.chat).toHaveLength(200);
     expect((await ana.controller.chatHistory(view.chatFrom, 200)).entries).toHaveLength(30);
+
+    expect(await ana.controller.send({ kind: 'chat.clear', data: {} })).toMatchObject({ status: 'rejected' });
+    expect(gm.controller.view()?.state.chat).toHaveLength(200);
+    expect(await gm.controller.send({ kind: 'chat.clear', data: {} })).toMatchObject({ status: 'applied' });
+    await waitFor(ana.events, (e) => e.kind === 'state' && e.state.chat.length === 0 && e.chatFrom === 0);
+    expect((await ana.controller.chatHistory(230, 200)).entries).toEqual([]);
+    await ana.controller.send({ kind: 'chat.message', data: { text: 'Nova sessão' } });
+    await ana.controller.leave();
+    await gm.controller.leave();
+    const reopened = await gm.controller.host({ campaign: { kind: 'existing', id: view.state.campaign.id }, displayName: 'Mestre', port: 0 });
+    expect(reopened.state.chat).toMatchObject([{ text: 'Nova sessão' }]);
+    expect(reopened.chatFrom).toBe(0);
   });
 });
 

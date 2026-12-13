@@ -467,8 +467,11 @@
 .feed .chat { flex: 1; border: 0; }
 .chat h2 { font-size: 1.5rem; }
 .chat h2 .line-icon { font-size: 1.3rem; color: var(--accent); }
-.chat .log { gap: 16px; padding: 18px; scrollbar-width: thin; scrollbar-color: var(--field-border) transparent; }
-.chat .log > li { flex-shrink: 0; }
+.chat .log { gap: 0; padding: 0 18px; overflow-anchor: none; scrollbar-width: thin; scrollbar-color: var(--field-border) transparent; }
+.chat-rows { position: relative; flex-shrink: 0; }
+.chat-rows > ol { position: absolute; inset: 0 0 auto; margin: 0; padding: 0; list-style: none; }
+.chat-rows .chat-older { position: absolute; inset: 14px 0 auto; }
+.chat .clear-chat { margin-left: auto; padding: 6px; }
 .chat .entry.message { padding: 0; border: none; }
 .chat .entry.roll {
   border-radius: 10px;

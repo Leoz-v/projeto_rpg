@@ -88,3 +88,38 @@ test('reading a long description keeps the scroll position until the reader catc
   await expect(jump).toHaveCount(0);
   await expect(chat(player).getByText('A passagem se abriu.')).toBeInViewport();
 });
+
+test('older pages preserve the reading position and only the GM can clear the shared log', async ({ table: { gm, player } }) => {
+  for (const person of [gm, player]) await person.page.setViewportSize({ width: 1600, height: 900 });
+  await gm.page.evaluate(async () => {
+    const api = (window as unknown as { vtt: VttApi }).vtt;
+    for (let i = 0; i < 414; i++) {
+      const result = await api.sendIntent({ kind: 'chat.message', data: { text: `Turno ${i}. ` + 'A ponte está cedendo. '.repeat(i % 6 + 1) } });
+      if (!result.ok || result.value.status !== 'applied') throw new Error('Mensagem recusada');
+    }
+  });
+  const feed = chat(player);
+  const log = feed.locator('.log');
+  await expect(log.getByText(/^Turno 413\./)).toBeInViewport();
+  await expect(feed.getByRole('button', { name: 'Limpar histórico' })).toHaveCount(0);
+  const older = feed.getByRole('button', { name: 'Carregar mensagens anteriores' });
+  for (const first of [214, 14]) {
+    await log.evaluate((el) => { el.scrollTop = 0; });
+    const anchor = log.getByText(new RegExp(`^Turno ${first}[.]`));
+    await expect(anchor).toBeInViewport();
+    const top = () => anchor.evaluate((el) => el.getBoundingClientRect().top);
+    const before = await top();
+    await older.click();
+    await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(500);
+    await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2);
+    expect(await log.locator('.entry').count()).toBeLessThan(50);
+  }
+  await expect(older).toHaveCount(0);
+  await log.evaluate((el) => { el.scrollTop = 0; });
+  await expect(log.getByText(/^Turno 0\./)).toBeInViewport();
+  await chat(gm).getByRole('button', { name: 'Limpar histórico' }).click();
+  for (const person of [gm, player]) await expect(chat(person).getByText('Início da conversa')).toBeVisible();
+  await say(player, 'Nova sessão');
+  await expect(log.locator('.entry')).toHaveCount(1);
+  await expect(log.getByText('Nova sessão')).toBeInViewport();
+});
