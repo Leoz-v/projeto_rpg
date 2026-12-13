@@ -532,18 +532,26 @@ test('combat carousel reorders turns, synchronizes events and rolls initiatives'
   await dock.getByRole('button', { name: 'Rolar todas as iniciativas' }).click();
   await expect(dock.locator('.initiative')).toHaveCount(3);
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  await dock.getByText('Aparência do carrossel').click();
-  const size = dock.getByLabel('Tamanho', { exact: true });
+  const appearance = dock.locator('details.dock-settings').filter({
+    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
+  });
+  await appearance.getByText('Aparência do carrossel', { exact: true }).click();
+  await expect(appearance).toHaveAttribute('open', '');
+  const size = appearance.getByRole('combobox', { name: 'Tamanho', exact: true });
+  await expect(size).toBeVisible();
   await expect(size).toHaveValue('70');
   await dock.getByLabel('Ajustar ao espaço').uncheck();
   const portrait = dock.locator('.turn-order li:not(.current)').first();
   await expect(portrait).toHaveCSS('width', '70px');
-  await size.selectOption('105');
+  await size.selectOption({ label: 'Médio (150%)' });
+  await expect(size).toHaveValue('105');
   await expect(portrait).toHaveCSS('width', '105px');
-  await size.selectOption('140');
+  await size.selectOption({ label: 'Grande (200%)' });
+  await expect(size).toHaveValue('140');
   await expect(portrait).toHaveCSS('width', '140px');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('vtt.combat-dock.v1'))).toContain('"size":140');
-  await size.selectOption('70');
+  await size.selectOption({ label: 'Pequeno (100%)' });
+  await expect(size).toHaveValue('70');
   await dock.getByLabel('Ajustar ao espaço').check();
   await dock.getByLabel('Posição').selectOption('left');
   await expect(dock).toHaveClass(/dock-left/);

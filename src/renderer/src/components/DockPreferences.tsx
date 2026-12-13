@@ -56,7 +56,7 @@ export function DockPreferences({ prefs, update }: ReturnType<typeof useDockPref
     <label>Ordem<select value={prefs.order} onChange={e => { update({ order: e.target.value }); }}>
       <option value="center">Centralizar a vez</option><option value="first">Vez no início</option><option value="fixed">Iniciativa fixa</option>
     </select></label>
-    <label>Tamanho<select value={prefs.size} onChange={e => { update({ size: Number(e.target.value) }); }}>
+    <label>Tamanho<select aria-label="Tamanho" value={prefs.size} onChange={e => { update({ size: Number(e.target.value) }); }}>
       <option value={sizes[0]}>Pequeno (100%)</option>
       <option value={sizes[1]}>Médio (150%)</option>
       <option value={sizes[2]}>Grande (200%)</option>
