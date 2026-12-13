@@ -482,7 +482,7 @@ test('2D walking uses arrows and WASD, and only the GM can drag through a wall',
   await expect.poll(async () => (await tokenOf(player, 'Lobo'))?.position.x).toBeGreaterThan(500);
 });
 
-test('combat carousel stays clear of map tools at desktop sizes and synchronizes events', async ({ table: { gm, player } }) => {
+test('combat carousel stays clear of map tools at desktop sizes', async ({ table: { gm, player } }) => {
   const { page } = gm;
   await createMap(gm, 'Passagem');
   await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });
@@ -502,13 +502,29 @@ test('combat carousel stays clear of map tools at desktop sizes and synchronizes
     }).toBe(true);
     await page.screenshot({ path: test.info().outputPath('dock-' + String(width) + '.png') });
   }
+});
+
+test('combat carousel reorders turns, synchronizes events and rolls initiatives', async ({ table: { gm, player } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Passagem');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: player.name });
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await placeMonster(gm, 'Wolf', { name: 'Lobo 2' });
+  await openTool(gm, 'Encontros');
+  await page.getByRole('button', { name: 'Iniciar combate' }).click();
+  const dock = page.locator('.battle-dock');
+  await expect(dock.locator('.portrait')).toHaveCount(3);
   const order = dock.locator('.turn-order li');
   const first = await order.first().getAttribute('data-id');
   await order.first().dragTo(order.last());
   await expect(order.last()).toHaveAttribute('data-id', first ?? '');
   await dock.getByRole('button', { name: 'Adicionar evento' }).click();
-  await dock.getByLabel('Evento', { exact: true }).fill('Tempestade');
-  await dock.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  const eventForm = dock.locator('.dock-event');
+  await eventForm.getByLabel('Evento', { exact: true }).fill('Tempestade');
+  await eventForm.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(dock.locator('.turn-order .event-portrait')).toContainText('Tempestade');
+  await expect.poll(async () => (await stateOf(player)).combat?.combatants.some(c => c.event?.name === 'Tempestade')).toBe(true);
   await expect(player.page.locator('.turn-order .event-portrait')).toContainText('Tempestade');
   await page.keyboard.press('Escape');
   await dock.getByRole('button', { name: 'Remover evento Tempestade' }).click();
