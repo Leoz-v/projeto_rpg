@@ -13,6 +13,7 @@ import {
   extractPropLightsFrom3dMapDocument,
   hasAnyFogBit,
   hasLineOfSight2D,
+  resolveActiveLightSources,
   type Intent,
   type SessionState,
   SessionStateSchema,
@@ -136,6 +137,40 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     );
     const guardId = Object.values(session.state.tokens).find((t) => t.name === 'Sentinela')?.id ?? '';
 
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: {
+        mapId,
+        light: {
+          name: 'Tocha da Sentinela',
+          kind: 'light',
+          brightFeet: 20,
+          dimFeet: 20,
+          attach: { kind: 'token', tokenId: guardId },
+          spell: { tokenId: guardId, spellId: 'light' },
+        },
+      },
+    }, views);
+    const lightId = session.state.maps[mapId]?.lights[0]?.id ?? '';
+    const checkAnonymousLight = (x: number) => {
+      const playerView = session.viewFor(ANA.playerId);
+      const map = playerView.maps[mapId]!;
+      const light = map.lights[0];
+      expect(playerView.tokens[guardId]).toBeUndefined();
+      expect(light).toMatchObject({
+        id: lightId, name: 'Luz', ownerId: null, attach: { kind: 'point', x, y: 4.5 },
+      });
+      expect(light?.spell).toBeUndefined();
+      expect(light?.itemInstanceId).toBeUndefined();
+      expect(JSON.stringify(map.lights)).not.toContain(guardId);
+      expect(SessionStateSchema.safeParse(playerView).success).toBe(true);
+      expect(resolveActiveLightSources(map, Object.values(playerView.tokens))).toEqual(
+        resolveActiveLightSources(session.state.maps[mapId]!, Object.values(session.state.tokens)),
+      );
+    };
+    checkAnonymousLight(7.5);
+    expect(session.viewFor(GM.playerId).maps[mapId]?.lights[0]?.attach).toEqual({ kind: 'token', tokenId: guardId });
+
     // Door closed -> Guard at 25 ft behind door is hidden and eastern half is unexplored
     expect(views[ANA.playerId]?.tokens[guardId]).toBeUndefined();
     const denied = session.handle(ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } });
@@ -151,12 +186,26 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     // Open the door -> Guard immediately arrives via patch and explored memory expands past x=5
     applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
     expect(views[ANA.playerId]?.tokens[guardId]).toBeDefined();
+    expect(views[ANA.playerId]?.maps[mapId]?.lights[0]).toEqual(session.state.maps[mapId]?.lights[0]);
     const exploredAfter = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredAfter[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).not.toBe(0);
     applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } }, views);
     expect(session.state.targets[ANA.playerId]).toEqual([guardId]);
     applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
     expect(session.state.targets[ANA.playerId]).toBeUndefined();
+    checkAnonymousLight(7.5);
+    // A concealed carrier's movement updates its anonymous light without a token patch.
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'token.move', data: { tokenId: guardId, to: { x: 8 * WORLD_UNITS_PER_CELL, y: 4 * WORLD_UNITS_PER_CELL } },
+    }, views);
+    checkAnonymousLight(8.5);
+    applyAndCheckViews(session, GM.playerId, { kind: 'light.toggle', data: { mapId, lightId } }, views);
+    expect(views[ANA.playerId]?.maps[mapId]?.lights).toEqual([]);
+    applyAndCheckViews(session, GM.playerId, { kind: 'light.toggle', data: { mapId, lightId } }, views);
+    checkAnonymousLight(8.5);
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: guardId, hidden: true } }, views);
+    expect(views[ANA.playerId]?.maps[mapId]?.lights).toEqual([]);
+    expect(session.viewFor(GM.playerId).maps[mapId]?.lights[0]?.id).toBe(lightId);
   });
 
   it('applies Human vs Elf Darkvision, carried Torches, Magical Darkness vs Devil Sight, and Daylight', () => {
