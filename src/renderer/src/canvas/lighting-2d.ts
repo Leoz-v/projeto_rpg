@@ -3,6 +3,8 @@ import {
   ambientAtPoint,
   computeVisibilityPolygon,
   decodeFogBits,
+  DEFAULT_LIGHT_TINT_PERCENT,
+  MAX_LIGHT_TINT_PERCENT,
   emptyFogBits,
   getFogCell,
   LIGHT_CODE_BRIGHT,
@@ -57,7 +59,7 @@ const MAX_CANVAS_PX = 440;
  * colorido tem limite de 6% inclusive quando várias fontes se sobrepõem.
  * Os stops preservam aproximadamente as proporções originais da queda de intensidade.
  */
-export const LIGHT_TINT_LAYER_ALPHA = 0.06;
+export const LIGHT_TINT_LAYER_ALPHA = MAX_LIGHT_TINT_PERCENT / 100;
 
 function pxScaleForMap(width: number, height: number): number {
   const maxDim = Math.max(1, width, height);
@@ -103,6 +105,7 @@ function paintLightGradient(
 
   // Mistura suave (não aditiva): evita estouro para branco e acúmulo agressivo ao sobrepor luzes.
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = (src.tintStrength2d ?? DEFAULT_LIGHT_TINT_PERCENT) / MAX_LIGHT_TINT_PERCENT;
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radiusPx);
   grad.addColorStop(0, `${src.color}ff`);
   grad.addColorStop(brightStop, `${src.color}92`);
