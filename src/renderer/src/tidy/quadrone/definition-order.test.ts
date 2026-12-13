@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {reorderDefinition,activityOrderGroup,advancementOrderGroup,ACTIVITY_ORDER_MIME,ADVANCEMENT_ORDER_MIME} from './sheets/item/definition-order';
+import {reorderDefinition,activityOrderGroup,advancementOrderGroup} from './sheets/item/definition-order';
 describe('definition ordering',()=>{
  it('keeps facility order slots fixed and preserves all references',()=>{
    const a={id:'a',type:'forward',forwardTargetId:'b'},fixed={id:'order',type:'order'},b={id:'b',type:'attack'};
@@ -14,6 +14,5 @@ describe('definition ordering',()=>{
    expect(reorderDefinition([a,b,c],'a','b','after',advancementOrderGroup)).toBeUndefined();
    expect(reorderDefinition([a,a,c],'c','a','before',advancementOrderGroup)).toBeUndefined();
    expect(reorderDefinition([{id:'',level:1},a,c],'c','a','before',advancementOrderGroup)).toBeUndefined();
-   expect(ACTIVITY_ORDER_MIME).not.toBe(ADVANCEMENT_ORDER_MIME);
  });
 });

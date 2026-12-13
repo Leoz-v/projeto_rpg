@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { favoriteDropPosition, moveFavorite, FAVORITE_SORT_MIME, PIN_SORT_MIME, sameFavoriteOrder, favoriteOrderNeighbor, canReorderFavorites } from './favorite-order';
-import { TIDY_DRAG_MIME } from './drag-and-drop';
+import { moveFavorite, sameFavoriteOrder, favoriteOrderNeighbor, canReorderFavorites } from './favorite-order';
+
+import { rowDropPosition } from './list-reorder';
 
 describe('scoped favorite ordering', () => {
   it('moves relative to an exact target without deleting stale identities', () => {
@@ -17,10 +18,9 @@ describe('scoped favorite ordering', () => {
     expect(moveFavorite(original, 'a', 'b', 'before')).toBe(original);
     expect(moveFavorite(original, 'b', 'a', 'after')).toBe(original);
   });
-  it('uses the hovered half and a distinct drag type', () => {
-    expect(favoriteDropPosition(10, 0, 40)).toBe('before');
-    expect(favoriteDropPosition(20, 0, 40)).toBe('after');
-    expect(FAVORITE_SORT_MIME).not.toBe(TIDY_DRAG_MIME);
+  it('uses the hovered half', () => {
+    expect(rowDropPosition(10, 0, 40)).toBe('before');
+    expect(rowDropPosition(20, 0, 40)).toBe('after');
   });
 });
 
@@ -38,7 +38,5 @@ describe('favorite and pin reorder snapshots',()=>{
     expect(sameFavoriteOrder(['a','b'],['a','b'])).toBe(true);
     expect(favoriteOrderNeighbor(['a','c'],'a',1)).toBe('c');
     expect(favoriteOrderNeighbor(['a','c'],'hidden',1)).toBeUndefined();
-    expect(PIN_SORT_MIME).not.toBe(FAVORITE_SORT_MIME);
-    expect(PIN_SORT_MIME).not.toBe(TIDY_DRAG_MIME);
   });
 });

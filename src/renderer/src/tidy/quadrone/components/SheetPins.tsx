@@ -1,6 +1,6 @@
+import { ReorderList, ReorderRow } from '../features/list-reorder';
 import { TooltipButton } from '../tooltips/TooltipButton';
 import { effectiveTabPins, reorderTabPins, tabPinScope, pinCounter, type TabPinPreference, type PinResource } from '../features/tab-pin-preferences';
-import { PIN_SORT_MIME } from '../features/favorite-order';
 import { useFavoriteReorder } from '../features/use-favorite-reorder';
 import { rowMenuKeyboard } from '../context-menu/secondary-row-menu';
 import { featureItemReference, pinnedSpellReference } from '../features/character-item-reference';
@@ -111,7 +111,7 @@ export function SheetPins({ ctx, tab, search, onCast, renderControls }: {
     if(!panelActive)return;
     updatePins(current=>reorderTabPins(current,id,target,position));
   }};
-  const reorder=useFavoriteReorder(pinContext,pins.map(pin=>pin.id),panelActive,PIN_SORT_MIME,tab);
+  const reorder=useFavoriteReorder(pinContext,pins.map(pin=>pin.id),panelActive,tab);
   const canConfigure = panelActive && ctx.canEdit && ctx.unlocked;
   if(configOpen&&!canConfigure)setConfigOpen(false);
   const live = (id: string) => panelActive && pins.some(pin => pin.id === 'item:' + id);
@@ -175,7 +175,7 @@ export function SheetPins({ ctx, tab, search, onCast, renderControls }: {
       })}
       <button type="button" className="button button-secondary" disabled={saved===undefined} onClick={resetPins}>Voltar a herdar favoritos</button>
     </fieldset>}
-    {pins.length > 0 && <div className="sheet-pins" data-tidy-sheet-part="sheet-pins">
+    {pins.length > 0 && <ReorderList {...reorder.list}><div className="sheet-pins" data-tidy-sheet-part="sheet-pins">
       {pins.map(pin => {
         const { use, inspect } = command(pin);
         const resolve=()=>{
@@ -190,7 +190,7 @@ export function SheetPins({ ctx, tab, search, onCast, renderControls }: {
           const run=(kind:'use'|'inspect')=>{const live=resolve();if(live?.now.menusEnabled)live.now.command(live.current)[kind]?.();};
           openMenu(event,[...buildFavoriteContextMenu({onUse:use?()=>run('use'):undefined,onInspect:inspect?()=>run('inspect'):undefined,onRemoveFavorite:()=>{if(latest.current.menusEnabled)unpin();},pin:true}),...reorder.menu(pin.id)],ctx.theme);
         };
-        return <div key={pin.id} className={`sheet-pin${pin.kind === 'attack' ? ' attribute-pin' : ''}`} data-pin-id={pin.id} {...reorder.handlers(pin.id,pin.name)} onContextMenu={menu} onKeyDown={event=>{
+        return <ReorderRow key={pin.id} className={`sheet-pin${pin.kind === 'attack' ? ' attribute-pin' : ''}`} data-pin-id={pin.id} {...reorder.handlers(pin.id,pin.name)} onContextMenu={menu} onKeyDown={event=>{
           if(menusEnabled&&(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))){rowMenuKeyboard(event,menu);return;}
           reorder.keyboard(event,pin.id);
         }}>
@@ -208,9 +208,9 @@ export function SheetPins({ ctx, tab, search, onCast, renderControls }: {
               pin.subtitle && <div className="pin-context"><span className="subtitle font-default-medium color-text-lighter truncate">{pin.subtitle}</span></div>}
           </div>
           {panelActive && (menusEnabled ? <TidyMenuButton tooltip className="button button-icon-only button-borderless" aria-label={'Opções de ' + pin.name} onClick={menu}><i className="fas fa-ellipsis-vertical" /></TidyMenuButton> : <TooltipButton type="button" className="button button-icon-only button-borderless" aria-label={'Desafixar ' + pin.name} onClick={unpin}><i className="fa-regular fa-thumbtack"/></TooltipButton>)}
-        </div>;
+        </ReorderRow>;
       })}
-    </div>}
+    </div></ReorderList>}
     {canEdit && panelActive && useLine && <div className="tidy5e-embedded-panel">
       <TooltipButton type="button" className="button button-borderless button-icon-only" aria-label="Fechar uso de item" onClick={() => setUseId(null)}><i className="fas fa-times" /></TooltipButton>
       {(useLine.charges != null || useLine.spells != null) && slots.itemChargesControl?.({ ctx, line: useLine })}

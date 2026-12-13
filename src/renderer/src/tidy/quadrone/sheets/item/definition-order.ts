@@ -1,7 +1,5 @@
 import { validDragIdentity } from '../../features/drag-and-drop';
 export type DefinitionPosition='before'|'after';
-export const ACTIVITY_ORDER_MIME='application/x-tidy5e-activity-order';
-export const ADVANCEMENT_ORDER_MIME='application/x-tidy5e-advancement-order';
 type Row={id:string};
 /** Reorder within a single eligible partition, leaving other slots untouched. */
 export function reorderDefinition<T extends Row>(rows:readonly T[],source:string,target:string,position:DefinitionPosition,group:(row:T)=>string|undefined):T[]|undefined {

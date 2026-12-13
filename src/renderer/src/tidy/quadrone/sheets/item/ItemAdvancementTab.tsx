@@ -1,6 +1,7 @@
+import { ReorderList, ReorderRow } from '../../features/list-reorder';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useDefinitionReorder } from './use-definition-reorder';
-import { ADVANCEMENT_ORDER_MIME,advancementOrderGroup } from './definition-order';
+import { advancementOrderGroup } from './definition-order';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AdvancementEditor } from './DefinitionEditors';
 import { advancementConfigurationLabels, hitDieLabels, advancementValueLabel } from './advancement-configuration';
@@ -59,7 +60,7 @@ export function ItemAdvancementTab(props: Props) {
   }, [closeMenu]);
   useEffect(() => { if (!editable) setEditing(null); }, [editable]);
   useEffect(() => { setEditing(previous => previous?.itemId === itemId && previous.subtype === subtype ? previous : null); setExpanded(new Set()); setError(''); }, [itemId, subtype]);
-  const reorder=useDefinitionReorder({scope:JSON.stringify([itemId,subtype]),rows:entries,enabled:editable&&!editing,mime:ADVANCEMENT_ORDER_MIME,group:advancementOrderGroup,onChange:advancements=>{
+  const reorder=useDefinitionReorder({scope:JSON.stringify([itemId,subtype]),rows:entries,enabled:editable&&!editing,group:advancementOrderGroup,onChange:advancements=>{
     const current=latest.current;
     if(mounted.current&&activeRef.current&&current.itemId===itemId&&current.subtype===subtype&&current.unlocked)current.onChange?.({advancements});
   }});
@@ -93,7 +94,7 @@ export function ItemAdvancementTab(props: Props) {
       if (!advancements) return false;
       current.onChange({ advancements }); setEditing(null); return true;
     }} onCancel={() => setEditing(null)} />;
-  return <div ref={ref} className="tidy-table-container" data-tidy-sheet-part="advancement-tables">
+  return <ReorderList {...reorder.list}><div ref={ref} className="tidy-table-container" data-tidy-sheet-part="advancement-tables">
     {error && <p role="alert">{error}</p>}
     {canCreate && !sections.length && <button type="button" className="button button-primary" onClick={() => edit()}><i className="fas fa-plus" aria-hidden="true" /> Criar progressão</button>}
     {!canCreate && !sections.length && <div className="empty-state-container">Nenhuma etapa de progressão listada.</div>}
@@ -121,7 +122,7 @@ export function ItemAdvancementTab(props: Props) {
         ] : [];
         const menu = (event: Parameters<typeof openMenu>[0]) => { if (editable && activeRef.current) openMenu(event, items, theme); };
         return <div className="tidy-table-row-container activity" data-id={entry.id} key={entry.id}>
-          <div className={'tidy-table-row tidy-table-row-v2 advancement-item' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="advancement-table-row" {...reorder.handlers(entry.id,entry.title)} onContextMenu={useContextMenu?menu:undefined} onKeyDown={event=>{
+          <ReorderRow className={'tidy-table-row tidy-table-row-v2 advancement-item' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="advancement-table-row" {...reorder.handlers(entry.id,entry.title)} onContextMenu={useContextMenu?menu:undefined} onKeyDown={event=>{
             if(useContextMenu&&(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))){rowMenuKeyboard(event,menu);return;}
             reorder.keyboard(event,entry.id);
           }}>
@@ -147,7 +148,7 @@ export function ItemAdvancementTab(props: Props) {
               {useContextMenu ? <TidyMenuButton className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.title} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TidyMenuButton> :
                 <button type="button" className="tidy-table-button button button-borderless button-icon-only" aria-label={'Duplicar ' + entry.title} onClick={() => mutate(entry, 'duplicate')}><i className="fas fa-copy" aria-hidden="true" /></button>}
             </div>}
-          </div>
+          </ReorderRow>
           {open && hasDetails && <div className="editor-rendered-content" data-tidy-sheet-part="advancement-configuration">
             {value !== undefined && <p>Valor informado pelo Host: {value}</p>}
             {summary.map((label, i) => <p key={i}>{label}</p>)}
@@ -156,5 +157,5 @@ export function ItemAdvancementTab(props: Props) {
         </div>;
       })}</div>
     </section>)}
-  </div>;
+  </div></ReorderList>;
 }
