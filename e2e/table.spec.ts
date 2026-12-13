@@ -37,7 +37,7 @@ test('two simultaneous host requests create only one campaign', async ({ open })
   await expect(player.page.getByRole('heading', { level: 1, name })).toBeVisible();
 });
 
-test('the Host rolls the dice, and everyone sees the same result', async ({ table: { gm, player } }) => {
+test('public rolls share the same result and secret rolls hide the GM result', async ({ table: { gm, player } }) => {
   await say(player, '/r 2d6+3 Dano');
   const totals: string[] = [];
   for (const person of [gm, player]) {
@@ -50,13 +50,12 @@ test('the Host rolls the dice, and everyone sees the same result', async ({ tabl
   const total = Number(totals[0]?.replace('=', ''));
   expect(total).toBeGreaterThanOrEqual(5);
   expect(total).toBeLessThanOrEqual(15);
-});
 
-test('a secret roll of the GM hides the result from the player', async ({ table: { gm, player } }) => {
   await say(gm, '/gr 1d20 Emboscada');
   await expect(chat(gm).locator('.entry.roll.secret')).toContainText('Emboscada');
   await expect(chat(player).getByText('Fez uma rolagem secreta para o mestre.')).toBeVisible();
   await expect(chat(player)).not.toContainText('Emboscada');
+  await expect(chat(player).locator('.entry.roll')).toHaveCount(1);
 });
 
 test('the player leaves and comes back with the chat', async ({ table: { gm, player, port } }) => {

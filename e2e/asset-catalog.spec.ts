@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Asset3dCatalogStatus, VttApi } from '../src/shared/ipc';
 import { expect, openTool, test } from './support/app';
 
-test('refreshes local models through the worker and reuses unchanged headers', async ({ table: { gm } }) => {
+test('refreshes local models through the worker and reuses unchanged headers', async ({ hostedTable: { gm } }) => {
   const { page } = gm;
   const profile = await gm.app.evaluate(({ app }) => app.getPath('userData'));
   const folder = join(profile, '3d-assets', 'Teste do catálogo');

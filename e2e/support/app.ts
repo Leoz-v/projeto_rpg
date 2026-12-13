@@ -17,10 +17,13 @@ export interface Person {
   errors: string[];
 }
 
-export interface Table {
+export interface HostedTable {
   gm: Person;
-  player: Person;
   port: number;
+}
+
+export interface Table extends HostedTable {
+  player: Person;
 }
 
 async function freePort(): Promise<number> {
@@ -58,6 +61,8 @@ async function launch(name: string, profile: string): Promise<Person> {
 interface Fixtures {
   /** Abre o app para alguém; o mesmo nome reabre o mesmo perfil. */
   open: (name: string) => Promise<Person>;
+  /** Campanha nova hospedada sem abrir um jogador desnecessário. */
+  hostedTable: HostedTable;
   /** Mestre hospedando uma campanha nova e um jogador dentro da mesa. */
   table: Table;
 }
@@ -84,10 +89,13 @@ export const test = base.extend<Fixtures>({
     for (const profile of profiles.values()) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     expect(people.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`)), 'erros na tela').toEqual([]);
   },
-  table: async ({ open }, use) => {
+  hostedTable: async ({ open }, use) => {
     const port = await freePort();
     const gm = await open('Mestre');
     await hostCampaign(gm, 'Mina Perdida', port);
+    await use({ gm, port });
+  },
+  table: async ({ open, hostedTable: { gm, port } }, use) => {
     const player = await open('Ana');
     await joinTable(player, port);
     await use({ gm, player, port });
