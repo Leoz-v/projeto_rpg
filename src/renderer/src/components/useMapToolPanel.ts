@@ -1,6 +1,7 @@
 import { autoUpdate, offset, shift, size, useFloating, type ReferenceType } from '@floating-ui/react';
-import { useCallback, useId, useState } from 'react';
+import { type KeyboardEvent, useCallback, useId, useState } from 'react';
 import type { FogTool } from '../canvas/fog-render';
+import { allowsMapShortcut } from '../canvas/map-keyboard';
 
 type MapTool = 'targets' | 'ruler' | 'lighting' | 'walls' | 'fog';
 
@@ -59,11 +60,22 @@ export function useMapToolPanel(
     ref: active === tool ? setTrigger : undefined,
     className: active === tool ? 'active' : '',
     'aria-pressed': active === tool,
-    'aria-controls': active === tool ? id : undefined,
+    'aria-expanded': active === tool && panel !== null,
+    'aria-controls': active === tool && panel ? id : undefined,
     onClick: () => { toggle(tool); },
   });
-  return {
-    active, button, toggle, setPanel, id,
+  const panelProps = {
+    id,
+    ref: setPanel,
     style: { ...floatingStyles, opacity: isPositioned ? 1 : 0 },
+    onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+      if (!active || event.key !== 'Escape' || !allowsMapShortcut(event.nativeEvent)) return;
+      if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggle(active);
+      trigger?.focus();
+    },
   };
+  return { active, button, toggle, panelProps };
 }

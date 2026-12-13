@@ -103,7 +103,20 @@ test('sheet casting inherits map targets, supports upcasting and favorites, and 
   expect((await stateOf(gm)).characters[actor.id]?.spellSlotsSpent.byLevel['2']).toBe(1);
 
   await spellbook.locator('[data-item-id="fire_bolt"]').getByRole('button', { name: 'Fixar nos favoritos', exact: true }).click();
+  await spellbook.locator('[data-item-id="magic_missile"]').getByRole('button', { name: 'Fixar nos favoritos', exact: true }).click();
   await sheet.locator('button[data-tab="favorites"]').click();
+  const favorites = sheet.locator('[data-favorite-id]');
+  await expect(favorites.first()).toHaveAttribute('data-favorite-id', 'spell:fire_bolt');
+  const missileFavorite = sheet.locator('[data-favorite-id="spell:magic_missile"]');
+  await missileFavorite.hover();
+  const first = await favorites.first().boundingBox();
+  if (!first) throw new Error('Missing favorite');
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 4, { steps: 12 });
+  await expect(favorites.first()).toHaveAttribute('data-favorite-drop-position', 'before');
+  await page.mouse.up();
+  await expect(favorites.first()).toHaveAttribute('data-favorite-id', 'spell:magic_missile');
+  await expect(missiles).toHaveCount(0);
   const favorite = sheet.locator('[data-favorite-id="spell:fire_bolt"]').getByRole('button', { name: 'Usar Fire Bolt', exact: true });
   await favorite.click();
   await expect(cast.getByLabel('Alvo 1', { exact: true })).toHaveValue(target.id);
@@ -114,4 +127,51 @@ test('sheet casting inherits map targets, supports upcasting and favorites, and 
     const state = await stateOf(gm);
     return state.chat.findLast(entry => entry.kind === 'attack_roll');
   }).toMatchObject({ kind: 'attack_roll', mode: 'disadvantage', targetTokenId: target.id });
+});
+
+test('configuration rows reorder by pointer and keyboard and cancel on Escape', async ({ open }) => {
+  const gm = await open('Mestre');
+  const { page } = gm;
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await hostCampaign(gm, 'Ordem das colunas', await freePort());
+  await page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'character.create', data: { name: 'Lira' },
+  }));
+  const actor = Object.values((await stateOf(gm)).characters).find(entry => entry.name === 'Lira');
+  if (!actor) throw new Error('Missing character');
+  const fixture = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/dwarf-fighter-5.json', 'utf8')) as { character: unknown };
+  const { baseScores, steps } = CharacterSchema.parse(fixture.character);
+  await page.evaluate(data => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'character.update', data,
+  }), { characterId: actor.id, baseScores, steps });
+  await page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Lira', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Lira', exact: true });
+  await sheet.getByRole('button', { name: 'Alternar para Modo Edição' }).click();
+  await sheet.locator('button[data-tab="inventory"]').click();
+  await sheet.locator('.tidy-tab[data-tab="inventory"]').getByRole('button', { name: 'Configurar aba', exact: true }).click();
+  const list = page.locator('.sheet-tab-configuration .sortable-listbox-items-list').filter({
+    has: page.locator('li.listbox-item:nth-child(2)'),
+  }).first();
+  const labels = list.locator('.sortable-listbox-item-label');
+  await expect(labels.nth(1)).toBeVisible();
+  const original = await labels.allTextContents();
+  const startDrag = async () => {
+    const grip = list.locator('.drag-grip').first();
+    await grip.scrollIntoViewIfNeeded();
+    await grip.hover();
+    const target = await labels.nth(1).boundingBox();
+    if (!target) throw new Error('Missing drop target');
+    await page.mouse.down();
+    await page.mouse.move(target.x + 10, target.y + target.height * 0.85, { steps: 12 });
+    await expect(list.locator('.drop-line')).toBeVisible();
+  };
+  await startDrag();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(labels).toHaveText(original);
+  await startDrag();
+  await page.mouse.up();
+  await expect(labels).toHaveText([...original.slice(0, 2).reverse(), ...original.slice(2)]);
+  await labels.nth(1).press('Alt+ArrowUp');
+  await expect(labels).toHaveText(original);
 });

@@ -1,3 +1,4 @@
+import { ReorderList, ReorderRow } from '../features/list-reorder';
 import { TidyTooltip } from '../tooltips/TooltipPortal';
 import { skillReference, toolReference } from '../tooltips/character-reference';
 import { TooltipButton } from '../tooltips/TooltipButton';
@@ -25,7 +26,6 @@ import { FavoriteReference } from '../tooltips/FavoriteReference';
 import { inventoryReferenceDescription } from '../tooltips/item-reference';
 import { FavoriteAction } from './TidyItemTable';
 import { spellDescription } from '../spellbook';
-import { FAVORITE_SORT_MIME } from '../features/favorite-order';
 import { useFavoriteReorder } from '../features/use-favorite-reorder';
 
 interface FavoriteRow {
@@ -220,7 +220,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
         onChange={change => { void changeSlot(pool, change); }} /> });
   }
   const favorites = [...ctx.favorites].flatMap(id => { const row = rows.get(id); return row ? [row] : []; });
-  const reorder=useFavoriteReorder(ctx,favorites.map(row=>row.id),visible,FAVORITE_SORT_MIME,'sidebar');
+  const reorder=useFavoriteReorder(ctx,favorites.map(row=>row.id),visible,'sidebar');
   const canSort=reorder.enabled;
   const latestMenu=useRef({ctx,visible,menusEnabled,rows,favorites});
   latestMenu.current={ctx,visible,menusEnabled,rows,favorites};
@@ -235,7 +235,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
   const inspectLine = visible && inspecting !== null && ctx.favorites.has('item:' + inspecting)
     ? sheet.inventory.find(line => line.instanceId === inspecting) : undefined;
   return <>
-    <div className="favorites list">
+    <ReorderList {...reorder.list}><div className="favorites list">
       {favorites.length === 0 && <div className="empty-state-container empty-state-description">Fixe itens, ataques, magias, perícias, ferramentas, condições, efeitos ou espaços de magia nos favoritos.</div>}
       {favorites.map(row => {
         const orderMenu=reorder.menu(row.id);
@@ -244,7 +244,7 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
           openMenu(event,[...commands(row,ctx).map(action=>({...action,onSelect:()=>invoke(row.id,action)})),...orderMenu],ctx.theme);
         };
         return <Fragment key={row.id}>
-          <div className={`list-entry favorite${row.disabledEffect ? ' effect-disabled' : ''}`}
+          <ReorderRow className={`list-entry favorite${row.disabledEffect ? ' effect-disabled' : ''}`}
             data-favorite-id={row.id} data-favorite-type={row.type} data-tidy-sheet-part="favorite-entry"
             {...reorder.handlers(row.id,row.name)}
             onKeyDown={event=>{
@@ -259,11 +259,11 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
             </div>}
             {menusEnabled ? <TidyMenuButton tooltip className="button button-borderless button-icon-only" title="Opções" aria-label={'Opções de ' + row.name}
               onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TidyMenuButton> : <FavoriteAction active toggle={() => ctx.toggleFavorite(row.id)} /> }
-          </div>
+          </ReorderRow>
           {row.after}
         </Fragment>;
       })}
-    </div>
+    </div></ReorderList>
     {favorites.length > 0 && canSort && <div className="empty-state-container empty-state-description">Arraste os favoritos para reordenar ou use Alt + ↑/↓.</div>}
     {inspectLine && slots.inventoryItemSheet?.({ ctx, line: inspectLine, onClose: () => setInspecting(null) })}
   </>;

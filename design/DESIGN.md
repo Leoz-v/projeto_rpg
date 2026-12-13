@@ -20,6 +20,15 @@ A primeira ação depende do papel. Quem mestra escolhe a campanha e prepara uma
 
 O cabeçalho reúne as ferramentas de cada papel. O jogador vê Fichas, Compêndio e Sessão. O mestre também tem Mapas, Tokens, Encontros e Jornada, além de editar Homebrew no Compêndio. Repetir a seleção recolhe o painel. O botão de recolher e a tecla Esc dentro do painel, fora dos campos e diálogos, devolvem o foco à ferramenta. As janelas das fichas conservam seu conteúdo e seus temas.
 
+## Navegação pelo teclado
+
+- Nas barras de ferramentas da mesa, dos mapas 2D e 3D e da prévia do grid, use ← e → para mover o foco. Tab sai da barra. Quando uma ferramenta do mapa está aberta, Tab entra no painel e Esc, fora dos campos, volta ao botão da ferramenta.
+- Nas seções da barra lateral, Enter e Espaço alternam entre abrir e recolher. Cada seção salva a escolha no perfil local.
+- Nas abas de atributos e de seleção do grid, use ← e → para explorar as opções e Enter ou Espaço para confirmar a troca. Assim, mover o foco preserva o rascunho. Na lista de tamanhos recomendados, ↑ e ↓ atualizam a prévia.
+- Nos diálogos modais, Tab e Shift+Tab circulam pelos controles. Esc fecha o diálogo e o foco volta ao controle que o abriu, se ele continuar disponível.
+
+No renderer, use `ModalDialog` com `ModalTitle` para diálogos bloqueantes e `ModeTabs` para modos que exigem confirmação. Esses componentes compartilham o comportamento do React Aria. O CSS da mesa define a aparência e os componentes de cada tela mantêm os dados dos formulários.
+
 ## Composição e estados
 
 - Cabeçalho de 60 px. Durante o combate, a ordem dos turnos ocupa uma faixa de cerca de 70 px sob a cena. A conversa mantém a mesma altura. Ferramentas começam com 264 px e a conversa com 342 px, dentro dos limites da janela. O mapa ocupa o restante. Acima de 1200 px, arrastar os divisores ou usar as setas muda as larguras no perfil local. Clique duplo volta ao padrão. Até 1080 px, chat e painel se alternam.

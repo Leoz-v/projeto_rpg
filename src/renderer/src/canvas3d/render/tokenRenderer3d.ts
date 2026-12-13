@@ -3,6 +3,7 @@ import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import type { MapHudEvents } from '../../canvas/map-hud';
+import { allowsMapShortcut } from '../../canvas/map-keyboard';
 import { stepRotation, toggleSelection } from '../../canvas/geometry';
 import { type Health, healthColor } from '../../canvas/health';
 import { type Scene } from '../../canvas/MapStage';
@@ -11,6 +12,7 @@ import {
   TOKEN_MARKER_PLANE_SCALE, TOKEN_SELECTION_MARKER, type TokenMarkerPart, tokenTargetMarker,
 } from '../../canvas/token-indicators';
 import { calculateTokenScatterOffsets } from '../../canvas/token-scatter';
+import { mapMoveDirection } from '../../canvas/token-movement';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import {
@@ -1186,32 +1188,24 @@ export class TokenRenderer3d {
     window.addEventListener(
       'keydown',
       (e) => {
-        const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-          return;
-        }
+        if (!allowsMapShortcut(e)) return;
         if (e.code === 'Escape' && this.sceneState.selectedIds.length > 0) {
           this.events.onSelect([]);
           return;
         }
+        const direction = mapMoveDirection(e.code);
+        if (!direction || e.ctrlKey || e.metaKey || e.altKey) return;
         const tokens = this.selectedMovableTokens();
         const map = this.sceneState.map;
         if (tokens.length === 0 || !map) return;
 
-        let forward: -1 | 0 | 1 = 0;
-        let strafe: -1 | 0 | 1 = 0;
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') forward = 1;
-        else if (e.code === 'KeyS' || e.code === 'ArrowDown') forward = -1;
-        else if (e.code === 'KeyD' || e.code === 'ArrowRight') strafe = 1;
-        else if (e.code === 'KeyA' || e.code === 'ArrowLeft') strafe = -1;
-        else return;
-
         e.preventDefault();
+        this.lastLeftClick = null;
         const walkableSurfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
         const blockingObstacles = this.groundSurface?.getBlockingObstacles?.() ?? [];
         // Walking with WASD/arrows always respects walls, 3D obstacles, and height limits (even for GM).
         for (const token of tokens) {
-          const to = stepTokenByCameraDirection(token, map, this.sceneMgr.orbit.azimuthAngle, forward, strafe);
+          const to = stepTokenByCameraDirection(token, map, this.sceneMgr.orbit.azimuthAngle, direction.forward, direction.strafe);
           if (to.x === token.position.x && to.y === token.position.y) continue;
           const fromFp = tokenTo3dFootprint(token, this.grid, this.groundSurface);
           const toFp = tokenTo3dFootprint({ position: to, size: token.size, elevation: token.elevation }, this.grid, this.groundSurface);

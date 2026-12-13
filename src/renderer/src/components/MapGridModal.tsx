@@ -1,6 +1,9 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ListBox, ListBoxItem, Toolbar } from 'react-aria-components';
+import { ModeTabs } from './ModeTabs';
 import { type Camera, screenToWorld } from '../canvas/geometry';
 import { cellPxBounds, clampCellPx, gridDimensionsForImage, recommendedCellSizes } from '../canvas/map-grid';
+import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /**
  * Modal de calibração do grid em pixels sobre a imagem escolhida: preview com
@@ -184,16 +187,6 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
     };
   }, [draw]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onCancel]);
-
   const applyCellPx = (value: number): void => {
     const clamped = clampCellPx(value, bounds);
     setCellPx(clamped);
@@ -255,133 +248,114 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
-    >
-      <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="map-grid-modal-title">
-        <header className="modal-header">
-          <div>
-            <h2 id="map-grid-modal-title">Ajustar grid do mapa</h2>
-            <p className="hint">
-              Imagem: {imageSize.width} × {imageSize.height} px · Arraste para mover e use a roda do mouse para dar zoom.
-            </p>
-          </div>
-          <button type="button" className="secondary" onClick={onCancel}>
-            Fechar
-          </button>
-        </header>
+    <ModalDialog onClose={onCancel}>
+      <header className="modal-header">
+        <div>
+          <ModalTitle>Ajustar grid do mapa</ModalTitle>
+          <p className="hint">
+            Imagem: {imageSize.width} × {imageSize.height} px · Arraste para mover e use a roda do mouse para dar zoom.
+          </p>
+        </div>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Fechar
+        </button>
+      </header>
 
-        <div className="grid-modal-body">
-          <div className="grid-preview-pane">
-            <div ref={viewportRef} className="grid-preview-viewport">
-              <canvas
-                ref={canvasRef}
-                className="grid-preview-canvas"
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-              />
-            </div>
-            <div className="grid-preview-toolbar">
-              <div className="toolbar-group" aria-label="Zoom">
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-label="Diminuir zoom"
-                  onClick={() => {
-                    zoomCenter(1 / 1.25);
-                  }}
-                >
-                  −
-                </button>
-                <span className="zoom-readout">{zoomPercent}%</span>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-label="Aumentar zoom"
-                  onClick={() => {
-                    zoomCenter(1.25);
-                  }}
-                >
-                  +
-                </button>
-                <button type="button" className="secondary" onClick={fitView}>
-                  Ajustar à tela
-                </button>
-              </div>
-              <div className="toolbar-group" role="group" aria-label="Contraste do grid">
-                <span className="hint">Linhas:</span>
-                {(Object.keys(TONE_STYLES) as GridTone[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={tone === key ? 'pill active' : 'pill'}
-                    onClick={() => {
-                      setTone(key);
-                    }}
-                  >
-                    {TONE_STYLES[key].label}
-                  </button>
-                ))}
-              </div>
-            </div>
+      <div className="grid-modal-body">
+        <div className="grid-preview-pane">
+          <div ref={viewportRef} className="grid-preview-viewport">
+            <canvas
+              ref={canvasRef}
+              className="grid-preview-canvas"
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            />
           </div>
-
-          <aside className="grid-controls-pane">
-            <div className="segmented" role="tablist" aria-label="Modo de seleção do grid">
+          <Toolbar className="grid-preview-toolbar" aria-label="Prévia do grid">
+            <div className="toolbar-group" role="group" aria-label="Zoom">
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'recommended'}
-                className={mode === 'recommended' ? 'active' : ''}
+                className="secondary"
+                aria-label="Diminuir zoom"
                 onClick={() => {
-                  switchMode('recommended');
+                  zoomCenter(1 / 1.25);
                 }}
               >
-                Recomendados ({recommended.length})
+                −
               </button>
+              <span className="zoom-readout">{zoomPercent}%</span>
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'free'}
-                className={mode === 'free' ? 'active' : ''}
+                className="secondary"
+                aria-label="Aumentar zoom"
                 onClick={() => {
-                  switchMode('free');
+                  zoomCenter(1.25);
                 }}
               >
-                Seleção livre
+                +
+              </button>
+              <button type="button" className="secondary" onClick={fitView}>
+                Ajustar à tela
               </button>
             </div>
+            <div className="toolbar-group" role="group" aria-label="Contraste do grid">
+              <span className="hint">Linhas:</span>
+              {(Object.keys(TONE_STYLES) as GridTone[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={tone === key}
+                  className={tone === key ? 'pill active' : 'pill'}
+                  onClick={() => {
+                    setTone(key);
+                  }}
+                >
+                  {TONE_STYLES[key].label}
+                </button>
+              ))}
+            </div>
+          </Toolbar>
+        </div>
 
+        <aside className="grid-controls-pane">
+          <ModeTabs
+            label="Modo de seleção do grid"
+            className="segmented"
+            value={mode}
+            onChange={switchMode}
+            options={[
+              { value: 'recommended', label: `Recomendados (${recommended.length})` },
+              { value: 'free', label: 'Seleção livre' },
+            ]}
+          >
             {mode === 'recommended' ? (
               recommended.length > 0 ? (
-                <div className="recommended-list" role="listbox" aria-label="Tamanhos recomendados em pixels">
-                  {recommended.map((option) => {
-                    const selected = option.cellPx === cellPx;
-                    return (
-                      <button
-                        key={option.cellPx}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={selected ? 'recommended-item active' : 'recommended-item'}
-                        onClick={() => {
-                          applyCellPx(option.cellPx);
-                        }}
-                      >
-                        <strong>{option.cellPx} px</strong>
-                        <span className="hint">
-                          {option.width} × {option.height} células
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <ListBox
+                  className="recommended-list"
+                  aria-label="Tamanhos recomendados em pixels"
+                  selectionMode="single"
+                  selectionBehavior="replace"
+                  disallowEmptySelection
+                  selectedKeys={[cellPx]}
+                  onSelectionChange={keys => {
+                    const [next] = keys;
+                    if (typeof next === 'number') applyCellPx(next);
+                  }}
+                >
+                  {recommended.map(option => (
+                    <ListBoxItem
+                      key={option.cellPx}
+                      id={option.cellPx}
+                      textValue={`${option.cellPx} px`}
+                      className="recommended-item"
+                    >
+                      <strong>{option.cellPx} px</strong>
+                      <span className="hint">{option.width} × {option.height} células</span>
+                    </ListBoxItem>
+                  ))}
+                </ListBox>
               ) : (
                 <p className="hint">
                   Esta imagem ({imageSize.width} × {imageSize.height} px) não tem divisores exatos em comum dentro do limite de células. Use a{' '}
@@ -399,8 +373,8 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
               )
             ) : (
               <div className="stack free-controls">
-                <label>
-                  Tamanho da célula (px)
+                <div>
+                  <label htmlFor="grid-cell-px">Tamanho da célula (px)</label>
                   <div className="stepper-row">
                     <button
                       type="button"
@@ -414,6 +388,7 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
                       −
                     </button>
                     <input
+                      id="grid-cell-px"
                       type="number"
                       min={bounds.min}
                       max={bounds.max}
@@ -442,7 +417,7 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
                       +
                     </button>
                   </div>
-                </label>
+                </div>
                 <input
                   type="range"
                   aria-label="Ajustar tamanho da célula em pixels"
@@ -460,44 +435,44 @@ export function MapGridModal({ image, initialCellPx, onApply, onCancel }: MapGri
                 </div>
               </div>
             )}
+          </ModeTabs>
 
-            <dl className="grid-summary">
-              <div>
-                <dt>Célula</dt>
-                <dd>{cellPx} × {cellPx} px</dd>
-              </div>
-              <div>
-                <dt>Mapa resultante</dt>
-                <dd>
-                  {dims.width} × {dims.height} células
-                </dd>
-              </div>
-              <div>
-                <dt>Alinhamento</dt>
-                <dd className={dims.exact ? 'status-exact' : 'notice'}>
-                  {dims.exact
-                    ? 'Divisão exata'
-                    : `Sobra parcial (${dims.remainderX} px × ${dims.remainderY} px) — sem distorção`}
-                </dd>
-              </div>
-            </dl>
-          </aside>
-        </div>
-
-        <footer className="modal-footer">
-          <button type="button" className="secondary" onClick={onCancel}>
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onApply(cellPx);
-            }}
-          >
-            Aplicar grid
-          </button>
-        </footer>
+          <dl className="grid-summary">
+            <div>
+              <dt>Célula</dt>
+              <dd>{cellPx} × {cellPx} px</dd>
+            </div>
+            <div>
+              <dt>Mapa resultante</dt>
+              <dd>
+                {dims.width} × {dims.height} células
+              </dd>
+            </div>
+            <div>
+              <dt>Alinhamento</dt>
+              <dd className={dims.exact ? 'status-exact' : 'notice'}>
+                {dims.exact
+                  ? 'Divisão exata'
+                  : `Sobra parcial (${dims.remainderX} px × ${dims.remainderY} px) — sem distorção`}
+              </dd>
+            </div>
+          </dl>
+        </aside>
       </div>
-    </div>
+
+      <footer className="modal-footer">
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onApply(cellPx);
+          }}
+        >
+          Aplicar grid
+        </button>
+      </footer>
+    </ModalDialog>
   );
 }

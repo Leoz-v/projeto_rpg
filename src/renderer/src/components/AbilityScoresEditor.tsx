@@ -13,6 +13,7 @@ import {
 import type { SessionCharacter } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import { type Assignment, availableValues, isComplete } from './score-pool';
+import { ModeTabs } from './ModeTabs';
 import { ABILITY_LABEL } from './sheet-labels';
 
 /**
@@ -137,7 +138,10 @@ function Manual({ scores, onChange }: { scores: Assignment; onChange: (a: Assign
 }
 
 export function AbilityScoresEditor({ character, isGm, onDone }: { character: SessionCharacter; isGm: boolean; onDone: () => void }) {
-  const [method, setMethod] = useState<Method>(character.baseScores?.method ?? (character.rolledScores ? 'rolled' : 'standard_array'));
+  const methods = METHODS.filter(m => !m.gmOnly || isGm);
+  const [method, setMethod] = useState<Method>(() =>
+    methods.find(m => m.value === character.baseScores?.method)?.value ?? (character.rolledScores ? 'rolled' : 'standard_array'),
+  );
   const [assigned, setAssigned] = useState<Assignment>(() => initial(method, character));
   const [rolledSeen, setRolledSeen] = useState(character.rolledScores);
   const [error, setError] = useState<string | null>(null);
@@ -176,48 +180,33 @@ export function AbilityScoresEditor({ character, isGm, onDone }: { character: Se
 
   return (
     <section className="score-editor" aria-label="Atributos base">
-      <div className="method-tabs" role="tablist">
-        {METHODS.filter((m) => !m.gmOnly || isGm).map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="tab"
-            aria-selected={method === m.value}
-            className={`pill${method === m.value ? ' active' : ''}`}
-            onClick={() => {
-              choose(m.value);
-            }}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      {method === 'standard_array' && (
-        <>
-          <p className="hint">Distribua 15, 14, 13, 12, 10 e 8 entre os atributos.</p>
-          <PoolPicker pool={STANDARD_ARRAY} assigned={assigned} onChange={setAssigned} />
-        </>
-      )}
-      {method === 'point_buy' && <PointBuy scores={isComplete(assigned) ? assigned : uniform(POINT_BUY_MIN)} onChange={setAssigned} />}
-      {method === 'rolled' &&
-        (character.rolledScores === null ? (
-          <p className="hint">
-            O Host rola 4d6 seis vezes, descartando o menor dado de cada vez. O resultado aparece no chat para todos e só pode ser rolado uma vez (o mestre
-            pode mandar rolar de novo).
-          </p>
-        ) : (
+      <ModeTabs label="Método de atributos" className="method-tabs" options={methods} value={method} onChange={choose}>
+        {method === 'standard_array' && (
           <>
-            <p className="hint">Valores rolados: {character.rolledScores.join(', ')}. Distribua entre os atributos.</p>
-            <PoolPicker pool={character.rolledScores} assigned={assigned} onChange={setAssigned} />
+            <p className="hint">Distribua 15, 14, 13, 12, 10 e 8 entre os atributos.</p>
+            <PoolPicker pool={STANDARD_ARRAY} assigned={assigned} onChange={setAssigned} />
           </>
-        ))}
-      {method === 'manual' && (
-        <>
-          <p className="hint">Valores livres de 1 a 30, para casos especiais da mesa.</p>
-          <Manual scores={assigned} onChange={setAssigned} />
-        </>
-      )}
+        )}
+        {method === 'point_buy' && <PointBuy scores={isComplete(assigned) ? assigned : uniform(POINT_BUY_MIN)} onChange={setAssigned} />}
+        {method === 'rolled' &&
+          (character.rolledScores === null ? (
+            <p className="hint">
+              O Host rola 4d6 seis vezes, descartando o menor dado de cada vez. O resultado aparece no chat para todos e só pode ser rolado uma vez (o mestre
+              pode mandar rolar de novo).
+            </p>
+          ) : (
+            <>
+              <p className="hint">Valores rolados: {character.rolledScores.join(', ')}. Distribua entre os atributos.</p>
+              <PoolPicker pool={character.rolledScores} assigned={assigned} onChange={setAssigned} />
+            </>
+          ))}
+        {method === 'manual' && (
+          <>
+            <p className="hint">Valores livres de 1 a 30, para casos especiais da mesa.</p>
+            <Manual scores={assigned} onChange={setAssigned} />
+          </>
+        )}
+      </ModeTabs>
 
       {error && (
         <p className="error" role="alert">

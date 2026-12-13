@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { Toolbar } from 'react-aria-components';
 import { Icon } from './Icon';
 
 const tools = {
@@ -23,20 +24,22 @@ interface ToolProps {
 export function TableTools({ gm, online, tool, onChange }: ToolProps & { gm: boolean; online: number }) {
   return (
     <nav className={gm ? 'table-tools gm-tools' : 'table-tools'} aria-label="Ferramentas da mesa">
-      {(gm ? gmTools : playerTools).map((key) => {
-        const [name, icon] = tools[key];
-        const active = tool === key;
-        return (
-          <button key={key} id={`tool-${key}`} type="button" aria-label={name}
-            title={active ? `Recolher ${name}` : name} aria-pressed={active} aria-controls="table-panel"
-            aria-describedby={key === 'session' ? 'player-count' : undefined}
-            onClick={() => { onChange(active ? null : key); }}>
-            <Icon name={icon} />
-            <span className="tool-name">{name}</span>
-            {key === 'session' && <span id="player-count" className="online-count">{online} online</span>}
-          </button>
-        );
-      })}
+      <Toolbar aria-label="Painéis da mesa" className="tool-buttons">
+        {(gm ? gmTools : playerTools).map((key) => {
+          const [name, icon] = tools[key];
+          const active = tool === key;
+          return (
+            <button key={key} id={`tool-${key}`} type="button" aria-label={name}
+              title={active ? `Recolher ${name}` : name} aria-pressed={active} aria-controls="table-panel"
+              aria-describedby={key === 'session' ? 'player-count' : undefined}
+              onClick={() => { onChange(active ? null : key); }}>
+              <Icon name={icon} />
+              <span className="tool-name">{name}</span>
+              {key === 'session' && <span id="player-count" className="online-count">{online} online</span>}
+            </button>
+          );
+        })}
+      </Toolbar>
     </nav>
   );
 }

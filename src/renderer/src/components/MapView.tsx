@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { MapToolbar } from './MapToolbar';
 import { useMapToolPanel } from './useMapToolPanel';
 import { type DragEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MAX_ZOOM, MIN_ZOOM } from '../canvas/geometry';
@@ -255,12 +256,13 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
 
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const placing = useAreaPlacement();
-  const { active, button, toggle, setPanel, id, style } = useMapToolPanel(
+  const tools = useMapToolPanel(
     isGm ? fogTool : 'none', onFogTool, useCallback((next) => {
       if (next === 'lighting') cancelAreaPlacement();
       setWallTool('none');
     }, []),
   );
+  const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
   const lightingHudOpen = active === 'lighting';
   const stageWallTool = isGm && active === 'walls' ? wallTool : 'none';
@@ -411,27 +413,10 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     stage?.setRulerOptions(rulerOptions);
   }, [stage, rulerOptions]);
 
-  useEffect(() => {
-    if (!map) return;
-    const onKeyDown = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        return;
-      }
-      if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggle('ruler');
-      } else if (e.code === 'Escape') {
-        cancelAreaPlacement();
-        if (rulerActive) toggle('ruler');
-        setWallTool('none');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [map, rulerActive, toggle]);
+  const cancelTools = useCallback(() => {
+    cancelAreaPlacement();
+    setWallTool('none');
+  }, []);
 
   const handleDragOver = (e: DragEvent<HTMLElement>): void => {
     if (!isGm || !map || !hasMapDrag(e.dataTransfer)) return;
@@ -498,83 +483,17 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       )}
       {map && (
         <>
-          <div className="map3d-hud" role="toolbar" aria-label="Ferramentas do mapa">
-            <div className="map3d-hud-group" role="group" aria-label="Visualizador">
-              <button type="button" className="active" aria-pressed="true">
-                2D
-              </button>
-              <button
-                type="button"
-                aria-pressed="false"
-                onClick={() => {
-                  onViewerModeChange('3d');
-                }}
-              >
-                3D
-              </button>
-            </div>
-            <button
-              type="button"
-              {...button('targets')}
-              title="Opções de mira de tokens (Alt+Clique para mirar, Alt+C para limpar)"
-            >
-              <Icon name="crosshairs" /> {targetedIds.length > 0 ? `Alvos (${targetedIds.length})` : 'Alvos'}
-            </button>
-            {targetedIds.length > 0 && (
-              <button
-                type="button"
-                title="Limpar todos os alvos (Alt+C)"
-                onClick={onClearTargets}
-              >
-                Limpar alvos
-              </button>
-            )}
-            <button
-              type="button"
-              {...button('ruler')}
-              title="Medir distância ou área de impacto (R)"
-            >
-              <Icon name="ruler" /> Régua
-            </button>
-            <button
-              type="button"
-              {...button('lighting')}
-              title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão"
-            >
-              <Icon name="lightbulb" /> Luz
-            </button>
-            {isGm && (
-              <>
-                <button
-                  type="button"
-                  {...button('walls')}
-                  title="Desenhar paredes, portas, janelas e bloqueios no mapa"
-                >
-                  <Icon name="door-open" /> Paredes
-                </button>
-                <button
-                  type="button"
-                  {...button('fog')}
-                  title="Controles de névoa de guerra manual e automática"
-                >
-                  <Icon name="cloud" /> Névoa
-                </button>
-              </>
-            )}
-            {isGm && onEdit3dMap && map.scene3d !== null && (
-              <button
-                type="button"
-                className="map3d-edit-btn"
-                onClick={() => {
-                  onEdit3dMap(map);
-                }}
-              >
-                Editar mapa 3D
-              </button>
-            )}
-          </div>
+          <MapToolbar
+            tools={tools}
+            isGm={isGm}
+            targetCount={targetedIds.length}
+            onClearTargets={onClearTargets}
+            onViewerModeChange={onViewerModeChange}
+            onEdit={onEdit3dMap && map.scene3d !== null ? () => { onEdit3dMap(map); } : undefined}
+            onEscape={cancelTools}
+          />
           {active && !(lightingHudOpen && placing) && (
-            <div key={active} id={id} ref={setPanel} className="map-tool-panel" style={style}>
+            <div key={active} className="map-tool-panel" {...panelProps}>
               {active === 'targets' && (
                 <TargetHudControls
                   settings={targetingSettings}

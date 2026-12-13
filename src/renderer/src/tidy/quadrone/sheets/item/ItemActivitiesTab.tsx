@@ -1,5 +1,6 @@
+import { ReorderList, ReorderRow } from '../../features/list-reorder';
 import { useDefinitionReorder } from './use-definition-reorder';
-import { ACTIVITY_ORDER_MIME,activityOrderGroup } from './definition-order';
+import { activityOrderGroup } from './definition-order';
 import { rowMenuKeyboard } from '../../context-menu/secondary-row-menu';
 import { useTabPanelAttributes, useTabPanelActive } from '../../components/TidyPersistentTab';
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
@@ -77,7 +78,7 @@ export function ItemActivitiesTab(props: Props) {
   useEffect(() => { if (!editable) setEditing(null); }, [editable]);
   useEffect(() => { if (!panelActive) setActiveSelection(undefined); }, [panelActive]);
   useEffect(() => { setEditing(null); setActiveSelection(undefined); setExpanded(new Set()); setError(''); }, [itemId]);
-  const reorder=useDefinitionReorder({scope:itemId,rows:entries,enabled:editable&&!editing&&!active,mime:ACTIVITY_ORDER_MIME,group:activityOrderGroup,onChange:activities=>{
+  const reorder=useDefinitionReorder({scope:itemId,rows:entries,enabled:editable&&!editing&&!active,group:activityOrderGroup,onChange:activities=>{
     const current=latest.current;
     if(mounted.current&&activeRef.current&&current.itemId===itemId&&current.unlocked)current.onChange?.({activities});
   }});
@@ -121,7 +122,7 @@ export function ItemActivitiesTab(props: Props) {
       current.onChange({ activities }); setEditing(null); return true;
     }} onCancel={() => setEditing(null)} />;
   const add = <button type="button" className="button button-primary" onClick={() => edit()}><i className="fas fa-plus" aria-hidden="true" /> Criar atividade</button>;
-  return <div {...panel}>
+  return <ReorderList {...reorder.list}><div {...panel}>
     <div ref={ref} className="tab-content">
       {error && <p role="alert">{error}</p>}
       {!entries.length ? <>
@@ -178,7 +179,7 @@ export function ItemActivitiesTab(props: Props) {
             const data: Record<string, string | undefined> = { time: entry.activation, formulas: entry.damage, uses: usage?.text };
             const rowEditing = unique && editing?.entry?.id === entry.id;
             return <div key={unique ? entry.id : entry.id + ':' + index} className="tidy-table-row-container activity" data-item-id={itemId} data-activity-id={entry.id} data-configurable={configurable} tabIndex={-1}>
-              <div className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="activity-table-row" data-context-menu="activities" {...reorder.handlers(entry.id,entry.name)} onContextMenu={menu} onKeyDown={event=>{
+              <ReorderRow className={'tidy-table-row tidy-table-row-v2' + (open ? ' expanded' : '')} data-tidy-table-row="" data-tidy-sheet-part="activity-table-row" data-context-menu="activities" {...reorder.handlers(entry.id,entry.name)} onContextMenu={menu} onKeyDown={event=>{
                 if(useContextMenu&&menuItems.length&&currentEntry(entry)&&(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))){rowMenuKeyboard(event,menu);return;}
                 reorder.keyboard(event,entry.id);
               }}>
@@ -207,7 +208,7 @@ export function ItemActivitiesTab(props: Props) {
                   </>}
                   {useContextMenu && <TidyMenuButton className="tidy-table-button button button-borderless button-icon-only" aria-label={'Opções de ' + entry.name} disabled={!menuItems.length} onClick={menu}><i className="fas fa-ellipsis-vertical" aria-hidden="true" /></TidyMenuButton>}
                 </div>}
-              </div>
+              </ReorderRow>
               {/* Preserve supplied information even when the matching column is hidden. */}
               {open && <div className="editor-rendered-content" data-tidy-sheet-part="activity-details">
                 <div className="inline-wrapped-elements">
@@ -241,5 +242,5 @@ export function ItemActivitiesTab(props: Props) {
         </div>
       </section>}
     </div>
-  </div>;
+  </div></ReorderList>;
 }

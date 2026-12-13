@@ -24,6 +24,7 @@ import { ResourcesControl } from './Resources';
 import { CastSpellForm } from './Casting';
 import { Inventory } from './Inventory';
 import { ABILITY_LABEL, CONDITION_LABEL, DAMAGE_LABEL, humanizeId, nameOf, SENSE_LABEL, SIZE_LABEL, signed, SKILL_LABEL } from './sheet-labels';
+import { ModalDialog, ModalTitle } from './ModalDialog';
 
 /**
  * Ficha de um personagem da mesa. Tudo o que aparece vem do motor de regras
@@ -575,16 +576,6 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
     if (!record) onClose();
   }, [record, onClose]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-
   if (!record) return null;
   const owner = view.state.players[record.ownerId]?.displayName ?? 'Desconhecido';
 
@@ -598,175 +589,166 @@ export function CharacterSheet({ view, characterId, onClose }: { view: TableView
   const showEditor = canEdit && (record.baseScores === null || editingScores);
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-dialog sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-        <header className="modal-header">
-          <div>
-            {renaming ? (
-              <Rename
-                characterId={characterId}
-                name={record.name}
-                onDone={() => {
-                  setRenaming(false);
-                }}
-              />
-            ) : (
-              <h2 id="sheet-title">{record.name}</h2>
-            )}
-            <p className="hint">Jogador: {owner}</p>
-          </div>
-          <div className="row">
-            {canEdit && !renaming && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setRenaming(true);
-                }}
-              >
-                Renomear
-              </button>
-            )}
-            {canEdit && (
-              <button type="button" className="secondary danger" onClick={remove}>
-                Excluir
-              </button>
-            )}
-            <button type="button" className="secondary" onClick={onClose} aria-label="Fechar ficha">
-              Fechar
+    <ModalDialog className="sheet-dialog" onClose={onClose}>
+      <header className="modal-header">
+        <div>
+          <ModalTitle className={renaming ? 'sr-only' : undefined}>{record.name}</ModalTitle>
+          {renaming && (
+            <Rename
+              characterId={characterId}
+              name={record.name}
+              onDone={() => {
+                setRenaming(false);
+              }}
+            />
+          )}
+          <p className="hint">Jogador: {owner}</p>
+        </div>
+        <div className="row">
+          {canEdit && !renaming && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setRenaming(true);
+              }}
+            >
+              Renomear
             </button>
-          </div>
-        </header>
-        <div className="sheet-body">
-          <div className="sheet-main">
-            {showEditor && (
-              <AbilityScoresEditor
-                key={record.baseScores?.method ?? 'none'}
-                character={record}
-                isGm={isGm}
-                onDone={() => {
-                  setEditingScores(false);
-                }}
-              />
-            )}
-            {load.status === 'loading' && <p className="hint">Calculando a ficha…</p>}
-            {load.status === 'error' && <p className="error">{load.message}</p>}
-            {load.status === 'ready' && load.view.sheet === null && !canEdit && <p className="hint">Os atributos ainda não foram definidos.</p>}
-            {load.status === 'ready' && load.view.sheet !== null && (
-              <>
-                <div className="row sheet-heading">
-                  <Summary sheet={load.view.sheet} names={load.view.names} />
-                  {canEdit && !showEditor && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => {
-                        setEditingScores(true);
-                      }}
-                    >
-                      Editar atributos
-                    </button>
-                  )}
-                </div>
-                <Status sheet={load.view.sheet} showPending={!canEdit} />
-                {canEdit && (
-                  <BuildPanel
-                    record={record}
-                    view={load.view}
-                    sheet={load.view.sheet}
-                    onDetail={(title, text) => {
-                      setDetail({ title, text });
+          )}
+          {canEdit && (
+            <button type="button" className="secondary danger" onClick={remove}>
+              Excluir
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={onClose} aria-label="Fechar ficha">
+            Fechar
+          </button>
+        </div>
+      </header>
+      <div className="sheet-body">
+        <div className="sheet-main">
+          {showEditor && (
+            <AbilityScoresEditor
+              key={record.baseScores?.method ?? 'none'}
+              character={record}
+              isGm={isGm}
+              onDone={() => {
+                setEditingScores(false);
+              }}
+            />
+          )}
+          {load.status === 'loading' && <p className="hint">Calculando a ficha…</p>}
+          {load.status === 'error' && <p className="error">{load.message}</p>}
+          {load.status === 'ready' && load.view.sheet === null && !canEdit && <p className="hint">Os atributos ainda não foram definidos.</p>}
+          {load.status === 'ready' && load.view.sheet !== null && (
+            <>
+              <div className="row sheet-heading">
+                <Summary sheet={load.view.sheet} names={load.view.names} />
+                {canEdit && !showEditor && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setEditingScores(true);
                     }}
-                  />
+                  >
+                    Editar atributos
+                  </button>
                 )}
-                {canEdit && (
-                  <RollToolbar
-                    state={rolls}
-                    hasVersatile={load.view.sheet.attacks.some((a) => a.versatileDice !== undefined)}
-                    targets={Object.values(view.state.tokens)
-                      .filter((t) => t.mapId === view.state.activeMapId && t.characterId !== characterId)
-                      .map((t) => ({ id: t.id, name: t.name }))}
-                    riders={choiceRiders(load.view.sheet)}
-                    damageTypes={[...new Set(load.view.sheet.attacks.flatMap((a) => a.damageTypes ?? []))]}
-                    masterySwap={load.view.sheet.masterySwap}
-                  />
-                )}
-                <Vitals
+              </div>
+              <Status sheet={load.view.sheet} showPending={!canEdit} />
+              {canEdit && (
+                <BuildPanel
+                  record={record}
+                  view={load.view}
                   sheet={load.view.sheet}
-                  hp={record.hp}
-                  roller={roller}
-                  onSelect={setDetail}
-                  hitDice={<HitDiceControl character={record} hitDice={load.view.sheet.hitDice} state={view.state} canEdit={canEdit} />}
-                />
-                {canEdit && (
-                  <HitPointsControl
-                    target={{ characterId: record.id }}
-                    health={{ current: currentHitPoints(load.view.sheet.hpMax.total, record.hp), max: load.view.sheet.hpMax.total, temp: record.hp.temp }}
-                  />
-                )}
-                <DeathSavesPanel
-                  characterId={record.id}
-                  state={record.deathSaves}
-                  currentHp={currentHitPoints(load.view.sheet.hpMax.total, record.hp)}
-                  canRoll={roller !== undefined}
-                  inCombat={view.state.combat?.combatants.some((c) => view.state.tokens[c.tokenId]?.characterId === record.id) ?? false}
-                  isGm={isGm}
-                  onRoll={() => {
-                    roller?.roll({ kind: 'death_save' });
+                  onDetail={(title, text) => {
+                    setDetail({ title, text });
                   }}
                 />
-                <ConditionsControl target={{ characterId: record.id }} state={record.conditions} canEdit={canEdit} combatants={combatantOptions(view.state)} />
-                {canEdit && <FeatureUses character={record} sheet={load.view.sheet} state={view.state} />}
-                <ResourcesControl character={record} resources={load.view.sheet.resources} canEdit={canEdit} />
-                <HeldInspiration character={record} canEdit={canEdit} />
-                <HeroicInspiration character={record} isGm={isGm} />
-                <ConcentrationControl
-                  characterId={record.id}
-                  current={record.concentration}
-                  spells={load.view.sheet.spellcasting.concentration.map((id) => ({ id, name: load.view.names[id] ?? id }))}
-                  canEdit={canEdit}
+              )}
+              {canEdit && (
+                <RollToolbar
+                  state={rolls}
+                  hasVersatile={load.view.sheet.attacks.some((a) => a.versatileDice !== undefined)}
+                  targets={Object.values(view.state.tokens)
+                    .filter((t) => t.mapId === view.state.activeMapId && t.characterId !== characterId)
+                    .map((t) => ({ id: t.id, name: t.name }))}
+                  riders={choiceRiders(load.view.sheet)}
+                  damageTypes={[...new Set(load.view.sheet.attacks.flatMap((a) => a.damageTypes ?? []))]}
+                  masterySwap={load.view.sheet.masterySwap}
                 />
-                <Abilities sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
-                <Attacks sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
-                <div className="sheet-columns">
-                  <Skills sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
-                  <div>
-                    <Spellcasting
-                      sheet={load.view.sheet}
-                      names={load.view.names}
-                      onSelect={setDetail}
-                      slots={<SpellSlotsControl character={record} spellcasting={load.view.sheet.spellcasting} canEdit={canEdit} conversion={load.view.sheet.slotConversion} resources={load.view.sheet.resources} />}
-                      cast={canEdit ? <CastSpellForm character={record} sheet={load.view.sheet} names={load.view.names} spellDetails={load.view.spellDetails} /> : null}
-                    />
-                    <Traits characterId={record.id} sheet={load.view.sheet} adjustments={record.adjustments} isGm={isGm} names={load.view.names} onSelect={setDetail} />
-                  </div>
-                </div>
-                {canEdit && view.state.activeMapId !== null && (
-                  <SaveEffectForm
-                    title="Magia ou efeito com salvaguarda"
-                    defaultDc={load.view.sheet.spellcasting.classes[0]?.saveDc.total}
-                    targets={Object.values(view.state.tokens)
-                      .filter((t) => t.mapId === view.state.activeMapId)
-                      .map((t) => ({ id: t.id, name: t.name }))}
+              )}
+              <Vitals
+                sheet={load.view.sheet}
+                hp={record.hp}
+                roller={roller}
+                onSelect={setDetail}
+                hitDice={<HitDiceControl character={record} hitDice={load.view.sheet.hitDice} state={view.state} canEdit={canEdit} />}
+              />
+              {canEdit && (
+                <HitPointsControl
+                  target={{ characterId: record.id }}
+                  health={{ current: currentHitPoints(load.view.sheet.hpMax.total, record.hp), max: load.view.sheet.hpMax.total, temp: record.hp.temp }}
+                />
+              )}
+              <DeathSavesPanel
+                characterId={record.id}
+                state={record.deathSaves}
+                currentHp={currentHitPoints(load.view.sheet.hpMax.total, record.hp)}
+                canRoll={roller !== undefined}
+                inCombat={view.state.combat?.combatants.some((c) => view.state.tokens[c.tokenId]?.characterId === record.id) ?? false}
+                isGm={isGm}
+                onRoll={() => {
+                  roller?.roll({ kind: 'death_save' });
+                }}
+              />
+              <ConditionsControl target={{ characterId: record.id }} state={record.conditions} canEdit={canEdit} combatants={combatantOptions(view.state)} />
+              {canEdit && <FeatureUses character={record} sheet={load.view.sheet} state={view.state} />}
+              <ResourcesControl character={record} resources={load.view.sheet.resources} canEdit={canEdit} />
+              <HeldInspiration character={record} canEdit={canEdit} />
+              <HeroicInspiration character={record} isGm={isGm} />
+              <ConcentrationControl
+                characterId={record.id}
+                current={record.concentration}
+                spells={load.view.sheet.spellcasting.concentration.map((id) => ({ id, name: load.view.names[id] ?? id }))}
+                canEdit={canEdit}
+              />
+              <Abilities sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
+              <Attacks sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
+              <div className="sheet-columns">
+                <Skills sheet={load.view.sheet} roller={roller} onSelect={setDetail} />
+                <div>
+                  <Spellcasting
+                    sheet={load.view.sheet}
+                    names={load.view.names}
+                    onSelect={setDetail}
+                    slots={<SpellSlotsControl character={record} spellcasting={load.view.sheet.spellcasting} canEdit={canEdit} conversion={load.view.sheet.slotConversion} resources={load.view.sheet.resources} />}
+                    cast={canEdit ? <CastSpellForm character={record} sheet={load.view.sheet} names={load.view.names} spellDetails={load.view.spellDetails} /> : null}
                   />
-                )}
-                <Inventory character={record} sheet={load.view.sheet} state={view.state} canEdit={canEdit} isGm={isGm}
-                  scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
-                <Adjustments character={record} isGm={isGm} canEdit={canEdit} />
-              </>
-            )}
-          </div>
-          <aside className="sheet-detail" aria-label="Detalhes">
-            <DetailPane detail={detail} />
-          </aside>
+                  <Traits characterId={record.id} sheet={load.view.sheet} adjustments={record.adjustments} isGm={isGm} names={load.view.names} onSelect={setDetail} />
+                </div>
+              </div>
+              {canEdit && view.state.activeMapId !== null && (
+                <SaveEffectForm
+                  title="Magia ou efeito com salvaguarda"
+                  defaultDc={load.view.sheet.spellcasting.classes[0]?.saveDc.total}
+                  targets={Object.values(view.state.tokens)
+                    .filter((t) => t.mapId === view.state.activeMapId)
+                    .map((t) => ({ id: t.id, name: t.name }))}
+                />
+              )}
+              <Inventory character={record} sheet={load.view.sheet} state={view.state} canEdit={canEdit} isGm={isGm}
+                scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }} />
+              <Adjustments character={record} isGm={isGm} canEdit={canEdit} />
+            </>
+          )}
         </div>
+        <aside className="sheet-detail" aria-label="Detalhes">
+          <DetailPane detail={detail} />
+        </aside>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
