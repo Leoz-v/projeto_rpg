@@ -38,7 +38,7 @@ export const LightRadiusFeetSchema = z.int().min(0).max(300);
 
 /** Opacidade de cor 2D no centro da fonte, em pontos percentuais. */
 export const DEFAULT_LIGHT_TINT_PERCENT = 3.1;
-export const MAX_LIGHT_TINT_PERCENT = 6;
+export const MAX_LIGHT_TINT_PERCENT = 100;
 export const LightTintPercentSchema = z.number().min(0).max(MAX_LIGHT_TINT_PERCENT);
 
 export const MapLightSourceSchema = z.strictObject({
