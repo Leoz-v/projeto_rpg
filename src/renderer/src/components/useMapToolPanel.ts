@@ -1,11 +1,11 @@
-import { autoUpdate, offset, shift, size, useFloating, type ReferenceType } from '@floating-ui/react';
+import { autoUpdate, flip, offset, shift, size, useFloating, type ReferenceType } from '@floating-ui/react';
 import { type KeyboardEvent, useCallback, useId, useState } from 'react';
 import type { FogTool } from '../canvas/fog-render';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 
 type MapTool = 'targets' | 'ruler' | 'lighting' | 'walls' | 'fog';
 
-/** The toolbar scrolls independently. Keep its panel below the scrollbar and inside the map. */
+/** The toolbar scrolls independently. Keep its panel beside the rail and inside the map. */
 function observeMap(button: ReferenceType, panel: HTMLElement, update: () => void) {
   const stop = autoUpdate(button, panel, update);
   const observer = new ResizeObserver(update);
@@ -38,22 +38,33 @@ export function useMapToolPanel(
   const { floatingStyles, isPositioned } = useFloating<HTMLButtonElement>({
     elements: { reference: trigger, floating: panel },
     open: panel !== null,
-    placement: 'bottom-end',
+    placement: 'left-start',
     transform: false,
     whileElementsMounted: observeMap,
     middleware: [
-      offset(({ elements }) => {
+      offset(({ elements, placement }) => {
         const button = elements.reference;
-        const toolbar = button instanceof Element ? button.parentElement : null;
-        return 8 + (toolbar ? toolbar.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom : 0);
+        const toolbar = button instanceof Element ? button.closest('.map3d-hud') : null;
+        if (!toolbar) return 8;
+        const rail = toolbar.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        return 8 + (placement.startsWith('left') ? rect.left - rail.left : rail.right - rect.right);
       }),
-      shift({ padding: 12 }),
-      size({
+      flip(({ elements }) => ({
+        boundary: elements.floating.closest('.map') ?? undefined,
         padding: 12,
-        apply({ elements, availableHeight }) {
-          elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+        crossAxis: false,
+        fallbackPlacements: ['right-start'],
+      })),
+      shift(({ elements }) => ({ boundary: elements.floating.closest('.map') ?? undefined, padding: 12 })),
+      size(({ elements }) => ({
+        boundary: elements.floating.closest('.map') ?? undefined,
+        padding: 12,
+        apply({ elements: { floating }, availableHeight, availableWidth }) {
+          floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+          floating.style.maxWidth = `${Math.max(0, availableWidth)}px`;
         },
-      }),
+      })),
     ],
   });
   const button = (tool: MapTool) => ({
