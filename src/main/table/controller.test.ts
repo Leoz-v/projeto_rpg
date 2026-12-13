@@ -359,6 +359,29 @@ describe('TableController: persistence failures', () => {
     await gm.controller.leave();
     expect(gm.controller.view()).toBeNull();
   });
+
+  it('retains a recovery-only table if the save after network shutdown fails', async () => {
+    const { gm, port } = await hosted();
+    const ana = app();
+    await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+    await waitFor(gm.events, e => e.kind === 'state' && e.state.players[ana.playerId]?.connected === true);
+    const originalSave = CampaignDb.prototype.save;
+    const save = vi.spyOn(CampaignDb.prototype, 'save')
+      .mockImplementationOnce(function (this: CampaignDb, state, ops) { originalSave.call(this, state, ops); })
+      .mockImplementationOnce(() => { throw new Error('disk unavailable after shutdown'); });
+    try {
+      await expect(gm.controller.leave()).rejects.toThrow('A rede foi encerrada');
+      expect(gm.controller.view()?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
+      await expect(gm.controller.send({ kind: 'chat.message', data: { text: 'Não aceitar' } })).rejects.toThrow('A rede foi encerrada');
+      expect(JSON.parse(gm.controller.recoverySnapshot()).state.players[ana.playerId].connected).toBe(false);
+      gm.controller.retryPersistence();
+      expect(gm.controller.view()?.persistence).toEqual({ status: 'saved', recoveryOnly: true });
+    } finally {
+      save.mockRestore();
+    }
+    await gm.controller.leave();
+    expect(gm.controller.view()).toBeNull();
+  });
 });
 
 describe('TableController: saved campaigns', () => {
