@@ -60,10 +60,15 @@ jobs:
         run: pnpm test
 
   # Testes de ponta a ponta (nota 0073): só no Linux, com tela virtual.
-  e2e:
-    name: e2e
+  e2e-shard:
+    name: e2e (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Um worker por runner: os testes abrem várias instâncias do Electron.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
 
@@ -92,13 +97,30 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: End-to-end tests
-        run: xvfb-run --auto-servernum pnpm test:e2e
+        run: xvfb-run --auto-servernum pnpm test:e2e --shard=${{ matrix.shard }}/4
 
       # Capturas de tela dos testes que falharam.
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
+
+  # Mantém o check e2e estável para a proteção de branches e exige sucesso de todos os shards.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    needs: e2e-shard
+    if: ${{ always() }}
+    timeout-minutes: 2
+    steps:
+      - name: Verify all E2E shards
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          if [ "$SHARD_RESULT" != success ]; then
+            echo "E2E shards did not all succeed: $SHARD_RESULT"
+            exit 1
+          fi
