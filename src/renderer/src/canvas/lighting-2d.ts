@@ -54,10 +54,10 @@ const MAX_CANVAS_PX = 440;
 /**
  * Teto de opacidade da camada de cor das luzes 2D.
  * Revelar o mapa fica a cargo da máscara de visão (`VisionLightingFilter`); o tingimento
- * colorido deve ser perceptível mesmo de dia, sem lavar nem esconder o mapa quando
- * várias fontes se sobrepõem.
+ * colorido tem limite de 6% inclusive quando várias fontes se sobrepõem.
+ * Os stops preservam aproximadamente as proporções originais da queda de intensidade.
  */
-export const LIGHT_TINT_LAYER_ALPHA = 0.40;
+export const LIGHT_TINT_LAYER_ALPHA = 0.06;
 
 function pxScaleForMap(width: number, height: number): number {
   const maxDim = Math.max(1, width, height);
@@ -104,9 +104,9 @@ function paintLightGradient(
   // Mistura suave (não aditiva): evita estouro para branco e acúmulo agressivo ao sobrepor luzes.
   ctx.globalCompositeOperation = 'source-over';
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radiusPx);
-  grad.addColorStop(0, `${src.color}d9`);
-  grad.addColorStop(brightStop, `${src.color}99`);
-  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}38`);
+  grad.addColorStop(0, `${src.color}ff`);
+  grad.addColorStop(brightStop, `${src.color}92`);
+  grad.addColorStop(Math.min(1, brightStop + (1 - brightStop) * 0.6), `${src.color}40`);
   grad.addColorStop(1, `${src.color}00`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, pxW, pxH);
