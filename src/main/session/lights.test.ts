@@ -11,6 +11,7 @@ import {
   extractPropLightsFrom3dMapDocument,
   resolveActiveLightSources,
   type Intent,
+  IntentSchema,
   type SessionState,
   SessionStateSchema,
   WORLD_UNITS_PER_CELL,
@@ -106,6 +107,9 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     expect(session.handle(BRUNO.playerId, { kind: 'light.remove', data: { mapId, lightId: lanternId } }).result.status).toBe('rejected');
 
     // Strength is visual only and uses the same ownership rules as other light edits.
+    for (const invalid of [-0.1, 6.1]) {
+      expect(IntentSchema.safeParse({ kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: invalid } }).success).toBe(false);
+    }
     expect(session.handle(BRUNO.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 6 } }).result.status).toBe('rejected');
     apply(ANA.playerId, { kind: 'light.update', data: { mapId, lightId: lanternId, tintStrength2d: 0 } });
     expect(session.state.maps[mapId]?.lights[0]).toMatchObject({ tintStrength2d: 0, brightFeet: 60, dimFeet: 60 });
