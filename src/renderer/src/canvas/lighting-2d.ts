@@ -14,6 +14,7 @@ import {
   lightLevelFromCode,
   perceptionCodeFromKind,
   PERCEPTION_CODE_UNSEEN,
+  type MapLayer,
   type Point2D,
   resolveActiveLightSources,
   type ResolvedLightSource,
@@ -115,6 +116,43 @@ function paintLightGradient(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, pxW, pxH);
   ctx.restore();
+}
+
+/** Color-only raster for unlit 3D materials; same falloff and wall/cone clipping as 2D. */
+export function paintOccludedLightTint(
+  canvas: HTMLCanvasElement,
+  map: GameMap,
+  sources: readonly ResolvedLightSource[],
+  layer: MapLayer,
+): void {
+  const scale = pxScaleForMap(map.width, map.height);
+  const width = map.width * scale;
+  const height = map.height * scale;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, width, height);
+  const bounds = { width: map.width, height: map.height };
+  for (const src of [...sources].filter((s) => s.layer === layer).sort((a, b) => lightSortKey(a) - lightSortKey(b))) {
+    const radius = (src.kind === 'darkness' ? src.darknessFeet : src.brightFeet + src.dimFeet) / 5;
+    if (radius <= 0) continue;
+    const poly = computeVisibilityPolygon({ x: src.x, y: src.y }, radius, map.walls, {
+      layer, mode: 'light', bounds, angleDeg: src.angleDeg, directionDeg: src.directionDeg, circleSegments: 64,
+    });
+    if (poly.length < 3) continue;
+    if (src.kind === 'darkness') {
+      ctx.save();
+      tracePoly(ctx, poly, scale);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    } else {
+      paintLightGradient(ctx, src, scale, width, height, poly);
+    }
+  }
 }
 
 function fillLightLevelBuffer(

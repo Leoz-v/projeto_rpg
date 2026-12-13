@@ -3,10 +3,11 @@ import { Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { VOID_OVERLAY_ID } from '../../terrain/materials';
 import { TerrainGrid } from '../../terrain/terrainGrid';
+import { lightStrength3dScale } from '../lightingSystem';
 import { LiquidRenderer } from '../liquidRenderer';
 import { TerrainRenderer } from '../terrainRenderer';
 import { createTokenArtworkMaterial } from '../tokenRenderer3d';
-import { applyVisionMaskToMaterial, visionLighting3dBit } from '../visionShader3d';
+import { applyVisionMaskToMaterial, registerVisionLightTint, visionLighting3dBit } from '../visionShader3d';
 
 describe('TerrainGrid overlay dirty tracking', () => {
   it('does not mark heightsDirty or cutoutsDirty for non-void paint and shade edits', () => {
@@ -188,5 +189,29 @@ describe('World-space vision on liquids and token artwork', () => {
     expect(material.textures).toHaveProperty('visionMask', Texture.EMPTY);
     expect(material.data).toHaveProperty('uVisionBounds', new Float32Array([12, 9, 1, 0]));
     material.destroy();
+  });
+});
+
+describe('3D light strength', () => {
+  it('preserves default brightness, allows zero and increases intensity above default', () => {
+    expect(lightStrength3dScale()).toBe(1);
+    expect(lightStrength3dScale(3.1)).toBe(1);
+    expect(lightStrength3dScale(0)).toBe(0);
+    expect(lightStrength3dScale(25)).toBeGreaterThan(1);
+    expect(lightStrength3dScale(100)).toBeGreaterThan(lightStrength3dScale(25));
+  });
+
+  it('binds layer tint to flat materials but not physically lit materials', () => {
+    const flat = new FlatMaterial({ extraBits: [visionLighting3dBit] });
+    const pbr = new Material3D({ extraBits: [visionLighting3dBit] });
+    const vision = new Texture({ source: Texture.WHITE.source });
+    registerVisionLightTint(vision, Texture.WHITE);
+    applyVisionMaskToMaterial(flat, vision, 12, 9, true, false);
+    applyVisionMaskToMaterial(pbr, vision, 12, 9, true, false);
+    expect(flat.textures).toHaveProperty('lightTint', Texture.WHITE);
+    expect(pbr.textures).toHaveProperty('lightTint', Texture.EMPTY);
+    flat.destroy();
+    pbr.destroy();
+    vision.destroy();
   });
 });

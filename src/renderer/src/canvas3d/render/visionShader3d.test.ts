@@ -49,10 +49,12 @@ function makeToken(override?: Partial<Token>): Token {
 describe('visionShader3d', () => {
   it('declares ShaderBit texture slot, uVisionBounds uniform, and both GLSL/WGSL fragment ends', () => {
     expect(visionLighting3dBit.name).toBe('vttVisionLighting3d');
-    expect(visionLighting3dBit.textures).toEqual(['visionMask']);
-    expect(visionLighting3dBit.bindings?.material).toEqual({ uVisionBounds: 'vec4<f32>' });
+    expect(visionLighting3dBit.textures).toEqual(['visionMask', 'lightTint']);
+    expect(visionLighting3dBit.bindings?.material).toEqual({ uVisionBounds: 'vec4<f32>', uVisionTintEnabled: 'vec4<f32>' });
     expect(visionLighting3dBit.gl?.fragment?.end).toContain('sampleVisionMask');
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleVisionMask');
+    expect(visionLighting3dBit.gl?.fragment?.end).toContain('sampleLightTint');
+    expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleLightTint');
   });
 
   it('maps environment, timeOfDay, and ambientOverride to 3D lighting presets', () => {
