@@ -739,3 +739,8 @@
 .compendium-pack-label small { color: var(--muted); line-height: 1.15; }
 .compendium-location > button { align-self: flex-start; }
 .compendium-location p { margin: 0; }
+
+/* The grip is separate from the details summary so opening descriptions never starts a drag. */
+.compendium-result-row { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.compendium-result-row > .compendium-entry { flex: 1; min-width: 0; }
+.compendium-drag-handle { flex: 0 0 auto; padding-inline: 4px; }
