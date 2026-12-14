@@ -11,7 +11,7 @@
  */
 
 import type { Container3D } from '@pixi/3d';
-import { FlatMaterial, Mesh3D, PointLight, SphereGeometry } from '@pixi/3d';
+import { FlatMaterial, Mesh3D, PointLight, SphereGeometry, SpotLight } from '@pixi/3d';
 import { DEFAULT_LIGHT_TINT_PERCENT, MAX_LIGHT_TINT_PERCENT, standaloneLightId, type MapLayer, type MapPropLightSettings, type PropLightOverrides, type ResolvedLightSource } from '../../../../shared/protocol';
 import type { SerializedPointLight } from '../map/mapDocument';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
@@ -19,6 +19,11 @@ import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { PlacedAsset, WorldLabAssetEntry } from './assetManager';
 import { stablePhase } from './objectAnimator';
 import type { SceneManager } from './sceneManager';
+import {
+  LOCAL_RADIAL_SHADOW_CONE_ANGLE, LOCAL_RADIAL_SHADOW_DIRECTIONS,
+  LOCAL_RADIAL_SHADOW_INTENSITY, LOCAL_SHADOW_UPDATE_INTERVAL,
+  localConeDirection, nativeSpotHalfAngle, selectLocalShadowSources,
+} from './localLightShadows';
 import { isWallDecorEntry } from './wallDecoration';
 
 export type LightingPresetId = 'daylight' | 'golden_hour' | 'twilight' | 'night' | 'dungeon' | 'custom';
@@ -75,7 +80,9 @@ export interface CustomPointLight {
 }
 
 interface ManagedPointLight {
-  readonly light: PointLight;
+  readonly light: PointLight | SpotLight;
+  readonly nativeSpot?: boolean;
+  shadowLights?: SpotLight[];
   readonly baseIntensity: number;
   readonly baseRange: number;
   readonly flickerAmount: number;
@@ -379,6 +386,9 @@ export class LightingManager {
   private readonly scene: LightingSceneHost;
   private readonly lightsRoot: Container3D;
   private readonly managedLights: ManagedPointLight[] = [];
+  // Reuse nodes and their GPU shadow allocations across token movement and light edits.
+  private readonly localLightPool = new Map<string, PointLight | SpotLight>();
+  private readonly usedLocalLightKeys = new Set<string>();
   private readonly darknessMeshes: Mesh3D[] = [];
   private readonly gizmoMeshes: Mesh3D[] = [];
   private customLights: CustomPointLight[] = [];
@@ -601,6 +611,9 @@ export class LightingManager {
     this.scene.sun.lookAt({ x: cx, y: 0, z: cz });
     this.scene.sun.color = hexStringToNumber(s.sunColor, 0xfff5e4);
     this.scene.sun.intensity = s.sunIntensity;
+    // Celestial and local lights are independent. In a cave the sun must
+    // not participate in light collection or the shadow pass at all.
+    this.scene.sun.visible = s.sunIntensity > 0;
     this.scene.sun.castShadow = s.shadowsEnabled && s.sunIntensity > 0.05;
 
     // Update Hemisphere environment & sky backdrop
@@ -642,11 +655,8 @@ export class LightingManager {
       readonly showDarknessSpheres?: boolean;
     },
   ): void {
-    for (const m of this.managedLights) {
-      this.lightsRoot.removeChild(m.light);
-      m.light.destroy();
-    }
     this.managedLights.length = 0;
+    this.usedLocalLightKeys.clear();
     for (const mesh of this.darknessMeshes) {
       this.lightsRoot.removeChild(mesh);
       mesh.geometry.destroy(true);
@@ -702,18 +712,23 @@ export class LightingManager {
       if (this.managedLights.length >= MAX_ACTIVE_POINT_LIGHTS) continue;
       const rangeMeters = Math.max(1.5, (src.brightFeet + src.dimFeet) * METERS_PER_FOOT);
       const baseIntensity = 15 * lightStrength3dScale(src.tintStrength2d);
-      const light = new PointLight({
+      const halfAngle = nativeSpotHalfAngle(src.angleDeg);
+      const label = `runtime_light_${src.id}`;
+      const light = this.acquireLocalLight(label, {
         color: hexStringToNumber(src.color, 0xff9442),
         intensity: baseIntensity,
         range: rangeMeters,
         radius: 0.3,
-        label: `runtime_light_${src.id}`,
-      });
+      }, halfAngle);
       light.position.set(wx, wy, wz);
-      this.lightsRoot.addChild(light);
+      if (light instanceof SpotLight) {
+        const dir = localConeDirection(src.directionDeg);
+        light.lookAt({ x: wx + dir.x, y: wy, z: wz + dir.z });
+      }
 
       this.managedLights.push({
         light,
+        nativeSpot: halfAngle !== null,
         baseIntensity,
         baseRange: rangeMeters,
         flickerAmount: src.flicker ? 0.14 : 0,
@@ -741,15 +756,13 @@ export class LightingManager {
       if (this.managedLights.length < MAX_ACTIVE_POINT_LIGHTS) {
         const rangeMeters = Math.max(1.5, ((settings?.brightFeet ?? cl.brightFeet) + (settings?.dimFeet ?? cl.dimFeet)) * METERS_PER_FOOT);
         const baseIntensity = cl.intensity * lightStrength3dScale(settings?.tintStrength2d);
-        const light = new PointLight({
+        const light = this.acquireLocalLight(`custom_light_${cl.id}`, {
           color: colorHex,
           intensity: baseIntensity,
           range: rangeMeters,
           radius: 0.3,
-          label: `custom_light_${cl.id}`,
         });
         light.position.set(wx, wy, wz);
-        this.lightsRoot.addChild(light);
 
         this.managedLights.push({
           light,
@@ -829,15 +842,13 @@ export class LightingManager {
         ? Math.max(1.5, (settings.brightFeet + settings.dimFeet) * METERS_PER_FOOT)
         : profile.rangeMeters * Math.max(0.7, avgScale);
       const baseIntensity = profile.baseIntensity * avgScale * lightStrength3dScale(settings?.tintStrength2d);
-      const light = new PointLight({
+      const light = this.acquireLocalLight(`light_${p.id}`, {
         color: color ? hexStringToNumber(color, profile.color) : profile.color,
         intensity: baseIntensity,
         range,
         radius: profile.radiusMeters,
-        label: `light_${p.id}`,
       });
       light.position.set(wx, wy, wz);
-      this.lightsRoot.addChild(light);
 
       this.managedLights.push({
         light,
@@ -860,20 +871,17 @@ export class LightingManager {
         const baseIntensity = 13.0 * sizeBoost;
         const baseRange = 8.5 * Math.min(1.45, 0.9 + Math.sqrt(c.tileCount) * 0.16);
 
-        const light = new PointLight({
+        const light = this.acquireLocalLight(`lava_light_${i}`, {
           color: 0xff4b14,
           intensity: baseIntensity,
           range: baseRange,
           radius: 0.65,
-          label: `lava_light_${i}`,
         });
         light.position.set(
           c.tileX * TILE_SIZE_METERS,
           c.heightUnits * METERS_PER_HEIGHT_UNIT + layerOffsetY + 1.35,
           c.tileZ * TILE_SIZE_METERS
         );
-        this.lightsRoot.addChild(light);
-
         this.managedLights.push({
           light,
           baseIntensity,
@@ -886,16 +894,115 @@ export class LightingManager {
       }
     }
 
+    this.createLocalShadowLights();
+    this.pruneLocalLightPool();
     this.applyPointLightScalars();
+    for (const m of this.managedLights) {
+      if (m.light instanceof SpotLight && m.light.castShadow) m.light.refreshShadows();
+      for (const shadow of m.shadowLights ?? []) shadow.refreshShadows();
+    }
+  }
+
+  /**
+   * The native point light has no shadow map. Replace its direct contribution
+   * with four co-located shadowed cones covering the floor and lateral walls.
+   * No unshadowed point contribution remains for a selected emitter.
+   * Upward/ceiling coverage remains limited; this is not a cube shadow map.
+   */
+  private createLocalShadowLights(): void {
+    const selected = new Set(selectLocalShadowSources(this.managedLights));
+    for (const [index, m] of this.managedLights.entries()) {
+      if (m.light instanceof SpotLight) {
+        m.light.castShadow = selected.has(index);
+        continue;
+      }
+      if (!selected.has(index)) continue;
+      const point = m.light;
+      const shadows: SpotLight[] = [];
+      for (const [face, direction] of LOCAL_RADIAL_SHADOW_DIRECTIONS.entries()) {
+        const shadow = this.acquireLocalLight(`local_shadow_${point.label ?? index}_${face}`, {
+          color: point.color.toNumber(),
+          intensity: 0,
+          range: m.baseRange,
+          radius: point.radius,
+        }, LOCAL_RADIAL_SHADOW_CONE_ANGLE);
+        if (!(shadow instanceof SpotLight)) continue;
+        shadow.castShadow = true;
+        shadow.penumbra = 0.1;
+        shadow.position.set(point.position.x, point.position.y, point.position.z);
+        shadow.lookAt({
+          x: point.position.x + direction.x,
+          y: point.position.y + direction.y,
+          z: point.position.z + direction.z,
+        });
+        shadows.push(shadow);
+      }
+      if (shadows.length > 0) m.shadowLights = shadows;
+    }
+  }
+
+  private acquireLocalLight(
+    label: string,
+    options: { color: number; intensity: number; range: number; radius: number },
+    halfAngle: number | null = null,
+  ): PointLight | SpotLight {
+    let light = this.localLightPool.get(label);
+    if (light && (light instanceof SpotLight) !== (halfAngle !== null)) {
+      this.lightsRoot.removeChild(light);
+      light.destroy();
+      light = undefined;
+    }
+    if (!light) {
+      light = halfAngle === null
+        ? new PointLight({ ...options, label })
+        : new SpotLight({ ...options, label, coneAngle: halfAngle, penumbra: 0.08, castShadow: false });
+      this.localLightPool.set(label, light);
+      this.lightsRoot.addChild(light);
+    }
+    this.usedLocalLightKeys.add(label);
+    light.color = options.color;
+    light.intensity = options.intensity;
+    light.range = options.range;
+    light.radius = options.radius;
+    if (light instanceof SpotLight && halfAngle !== null) {
+      light.coneAngle = halfAngle;
+      light.shadow.update = LOCAL_SHADOW_UPDATE_INTERVAL;
+    }
+    return light;
+  }
+
+  private pruneLocalLightPool(): void {
+    for (const [key, light] of this.localLightPool) {
+      if (this.usedLocalLightKeys.has(key)) continue;
+      this.lightsRoot.removeChild(light);
+      light.destroy();
+      this.localLightPool.delete(key);
+    }
+  }
+
+  private clearManagedLights(): void {
+    this.managedLights.length = 0;
+    this.usedLocalLightKeys.clear();
+    this.pruneLocalLightPool();
+  }
+
+  private setLocalLightIntensity(m: ManagedPointLight, intensity: number): void {
+    m.light.intensity = m.shadowLights?.length ? 0 : intensity;
+    for (const shadow of m.shadowLights ?? []) shadow.intensity = intensity * LOCAL_RADIAL_SHADOW_INTENSITY;
   }
 
   private applyPointLightScalars(): void {
     const s = this.settings;
     for (const m of this.managedLights) {
       const enabled = m.sourceKind === 'lava' ? s.lavaGlowEnabled && s.pointLightsEnabled : s.pointLightsEnabled;
-      m.light.visible = enabled;
-      m.light.intensity = enabled ? m.baseIntensity * s.pointLightIntensity : 0;
-      m.light.range = m.baseRange * s.pointLightRangeScale;
+      m.light.visible = enabled && !m.shadowLights?.length;
+      const range = m.baseRange * s.pointLightRangeScale;
+      m.light.range = range;
+      for (const shadow of m.shadowLights ?? []) {
+        shadow.visible = enabled;
+        shadow.range = range;
+      }
+      this.setLocalLightIntensity(m, enabled ? m.baseIntensity * s.pointLightIntensity : 0);
     }
   }
 
@@ -907,19 +1014,15 @@ export class LightingManager {
     if (!s.pointLightsEnabled) return;
 
     for (const m of this.managedLights) {
-      if (!m.light.visible) continue;
+      if (!(m.light.visible || m.shadowLights?.some((shadow) => shadow.visible)) || m.flickerAmount === 0) continue;
       const t = this.elapsedSeconds * 5.0 + m.phase * Math.PI * 2;
       const wave = Math.sin(t) * 0.65 + Math.sin(t * 2.3 + 0.9) * 0.35;
-      m.light.intensity = m.baseIntensity * s.pointLightIntensity * (1 + wave * m.flickerAmount);
+      this.setLocalLightIntensity(m, m.baseIntensity * s.pointLightIntensity * (1 + wave * m.flickerAmount));
     }
   }
 
   destroy(): void {
-    for (const m of this.managedLights) {
-      this.lightsRoot.removeChild(m.light);
-      m.light.destroy();
-    }
-    this.managedLights.length = 0;
+    this.clearManagedLights();
     for (const mesh of this.darknessMeshes) {
       this.lightsRoot.removeChild(mesh);
       mesh.geometry.destroy(true);
