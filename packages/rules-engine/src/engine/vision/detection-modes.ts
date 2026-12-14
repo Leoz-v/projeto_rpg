@@ -340,6 +340,7 @@ export const DETECTION_MODES: Readonly<Record<DetectionModeId, DetectionModeDefi
         observer.statuses.has('defeated') ||
         observer.statuses.has('deafened') ||
         observer.statuses.has('petrified') ||
+        observer.statuses.has('sleeping') ||
         observer.statuses.has('unconscious')
       ) {
         return false;

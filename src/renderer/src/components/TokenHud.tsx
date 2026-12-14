@@ -37,8 +37,8 @@ interface Props {
   onClose: () => void;
 }
 
-const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus; readonly label: string }[] = [
-  { status: 'inaudible', label: 'Inaudível' },
+const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus; readonly label: string; readonly hint?: string }[] = [
+  { status: 'inaudible', label: 'Inaudível', hint: 'Impede a detecção por audição (silêncio ou furtividade adjudicada). Não bloqueia visão ou outros sentidos.' },
   { status: 'ethereal', label: 'Etéreo' },
   { status: 'burrowing', label: 'Escavando' },
   { status: 'burning', label: 'Em chamas' },
@@ -47,7 +47,8 @@ const QUICK_VISION_STATUSES: readonly { readonly status: ToggleableVisionStatus;
 export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargeted, onToggleTarget, onOpenSheet, onClose }: Props) {
   const { state, info } = view;
   const isGm = info.role === 'gm';
-  const canControl = isGm || token.ownerIds.includes(info.playerId);
+  const canControl = isGm || token.ownerIds.includes(info.playerId) ||
+    (token.characterId !== null && state.characters[token.characterId]?.ownerId === info.playerId);
   // Quem invocou também dispensa a criatura (nota 0119).
   const by = token.summon?.by;
   const summonerOwner = by !== undefined && 'characterId' in by && state.characters[by.characterId]?.ownerId === info.playerId;
@@ -87,6 +88,9 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
 
   const selectableVisionModes = visionProfile?.selectableVisionModes ?? [];
   const activeVisionMode = visionProfile?.activeVisionMode ?? token.visionMode ?? 'darkvision';
+  const hearingRange = visionProfile?.detectionModes?.hearing ?? 0;
+  const hearingBlocked = visionProfile?.statuses?.some((s) =>
+    s === 'deafened' || s === 'defeated' || s === 'petrified' || s === 'sleeping' || s === 'unconscious') ?? false;
 
   const adjustElevation = (delta: number): void => {
     const next = Math.max(-1000, Math.min(1000, token.elevation + delta));
@@ -193,10 +197,16 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
               </div>
             </div>
           )}
+          {visionProfile && (
+            <div className="token-hud-stepper">
+              <span title="Alcance calculado pela Percepção Passiva, sujeito a obstáculos sonoros.">Audição</span>
+              <strong>{hearingBlocked ? 'Indisponível' : hearingRange > 0 ? `${hearingRange} ft` : 'Sem audição'}</strong>
+            </div>
+          )}
           <div className="token-hud-stepper">
             <span>Sentidos</span>
             <div className="token-hud-stepper-controls">
-              {QUICK_VISION_STATUSES.map(({ status, label }) => {
+              {QUICK_VISION_STATUSES.map(({ status, label, hint }) => {
                 const isActive = token.visionStatuses.includes(status);
                 return (
                   <button
@@ -205,6 +215,7 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
                     className={`secondary small ${isActive ? 'active' : ''}`}
                     aria-pressed={isActive}
                     disabled={busy}
+                    title={hint}
                     onClick={() => { toggleVisionStatus(status); }}
                   >
                     {label}
