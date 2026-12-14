@@ -108,6 +108,15 @@ const SpellEffectConditionsSchema = z.array(ConditionSchema).max(15);
 export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     label: LabelSchema.optional(),
+    count: z.never().optional(),
+    kind: z.literal('teleport'),
+    subject: z.literal('self'),
+    distanceFeet: z.int().positive().max(10000),
+    requiresSight: z.boolean(),
+    requiresUnoccupiedSpace: z.literal(true),
+  }),
+  z.strictObject({
+    label: LabelSchema.optional(),
     kind: z.literal('attack'),
     damage: SpellEffectDamageSchema,
     count: SpellEffectCountSchema,

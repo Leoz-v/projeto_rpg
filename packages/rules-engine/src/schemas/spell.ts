@@ -256,7 +256,19 @@ export const SpellWeaponAttackPartSchema = z.strictObject({
   extra: z.array(z.strictObject({ level: z.int().min(1).max(20), dice: DiceSchema })).default([]),
 });
 
+/** Deslocamento instantâneo, distinto do alcance da conjuração (Self). */
+export const SpellTeleportPartSchema = z.strictObject({
+  ...partLabel,
+  count: z.never().optional(),
+  kind: z.literal('teleport'),
+  subject: z.literal('self'),
+  distanceFeet: z.int().positive().max(10000),
+  requiresSight: z.boolean(),
+  requiresUnoccupiedSpace: z.literal(true),
+});
+
 export const SpellPartSchema = z.discriminatedUnion('kind', [
+  SpellTeleportPartSchema,
   SpellAttackPartSchema,
   SpellSavePartSchema,
   SpellDamagePartSchema,

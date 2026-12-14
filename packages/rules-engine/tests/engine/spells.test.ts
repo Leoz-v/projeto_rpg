@@ -51,6 +51,15 @@ describe('cantrip tiers (SRD: levels 5, 11 and 17)', () => {
 });
 
 describe('resolveSpellParts', () => {
+  it('Misty Step: self range is separate from teleport distance, with no upcast scaling', () => {
+    const misty = spell('misty_step');
+    expect(misty.range).toBe('Self');
+    expect(initialSpellPartIndices(misty)).toEqual([0]);
+    expect(resolveSpellParts(misty, { slotLevel: 5, characterLevel: 9, modifier: 4 })).toEqual([
+      { kind: 'teleport', subject: 'self', distanceFeet: 30, requiresSight: true, requiresUnoccupiedSpace: true },
+    ]);
+  });
+
   it('Fireball: 8d6 Fire, Dexterity save for half, +1d6 per slot above 3', () => {
     const at3 = resolveSpellParts(spell('fireball'), { characterLevel: 5, modifier: 4 });
     // Salvaguarda sem `count`: quantos alvos a mesa marcar.
@@ -245,8 +254,8 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (180 of 339)', () => {
-    expect(structured).toHaveLength(180);
+  it('covers the damage, healing, condition, buff, revive, cure and weapon attack and teleport spells (181 of 339)', () => {
+    expect(structured).toHaveLength(181);
   });
 
   it('grants movement speeds with concentration and an extra target per upcast slot', () => {

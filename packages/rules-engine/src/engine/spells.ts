@@ -105,6 +105,7 @@ export interface ResolvedSpellOption {
  * ele não há limite. A cura vem como expressão de dados ou `full`.
  */
 export type ResolvedSpellPart =
+  | PartOf<'teleport'>
   /** `bonusOnce`: somado à primeira rolagem de dano só (Empowered Evocation num ataque de vários raios; nota 0103). */
   | (Omit<PartOf<'attack'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
   | (Omit<PartOf<'damage'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
@@ -191,6 +192,7 @@ export function resolveSpellParts(spell: Spell, options: SpellCastOptions): Reso
   const slot = Math.max(spell.level, options.slotLevel ?? spell.level);
   return spell.resolution.map((part): ResolvedSpellPart => {
     switch (part.kind) {
+      case 'teleport': return part;
       case 'attack':
       case 'damage': {
         const { damage, count, ...rest } = part;

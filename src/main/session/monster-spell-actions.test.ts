@@ -41,6 +41,25 @@ function table() {
 }
 
 describe('HostSession: monster actions that cast spells (note 0096)', () => {
+  it('Misty Step moves the caster once, rejects distant or occupied destinations without moving', () => {
+    const t = table();
+    const mage = t.place('Mago', 'mage');
+    const other = t.place('Outro', 'mage');
+    expect(applied(t.cast(mage, 'misty_step', 'misty_step'))).toBe(true);
+    const entryId = t.last()?.id ?? '';
+    const use = (id: string, x: number, y: number) => t.session.handle(GM.playerId, {
+      kind: 'spell.effect', data: { entryId, part: 0, targetTokenIds: [id], destination: { x, y } },
+    });
+    expect(applied(use(other, 600, 500))).toBe(false);
+    expect(applied(use(mage, 1200, 500))).toBe(false);
+    expect(applied(use(mage, 500, 500))).toBe(false);
+    expect(t.session.state.tokens[mage]?.position).toEqual({ x: 500, y: 500 });
+    expect(applied(use(mage, 1000, 500))).toBe(true);
+    expect(t.session.state.tokens[mage]?.position).toEqual({ x: 1000, y: 500 });
+    expect(applied(use(mage, 1100, 500))).toBe(false);
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
   it('Frightful Presence casts Fear with the DC of the action and spends the legendary action', () => {
     const t = table();
     const dragon = t.place('Dragão', 'adult_white_dragon');

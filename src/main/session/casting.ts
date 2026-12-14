@@ -57,6 +57,7 @@ import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, 
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 import { requireCombatTargets } from './combat-targets';
+import { teleportSelf } from './teleportation';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -700,6 +701,26 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
   if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon) && part.kind !== 'weapon_attack') throw violation('Esta parte não age numa arma');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
+  if (part.kind === 'teleport') {
+    if (targets.length !== 1 || !data.destination) throw violation('Escolha um destino para quem conjurou');
+    const target = targets[0];
+    const caster = target && user.tokenOn(target.mapId);
+    if (!caster || target?.id !== caster.id) throw violation('Esta magia teleporta apenas quem conjurou');
+    if (data.damageType !== undefined || data.amounts !== undefined || data.templateId !== undefined ||
+        data.careful !== undefined || data.heightened !== undefined || data.sculpt !== undefined) {
+      throw violation('Opções incompatíveis com teleporte');
+    }
+    const moved = teleportSelf(ctx, playerId, role, caster, data.destination, part);
+    return [
+      ...moved,
+      ctx.appendChat({
+        kind: 'spell_applied', ...ctx.entryBase(playerId),
+        spellOf: { entryId: entry.id, part: data.part }, casterName: user.name, label: partLabel(entry, part),
+        results: [{ targetTokenId: caster.id, targetName: caster.name, notes: ['Teleporte realizado'] }],
+      }),
+    ];
+  }
+  if (data.destination !== undefined) throw violation('Esta parte da magia não teleporta');
   if (part.kind === 'weapon_attack') return weaponAttack(ctx, playerId, role, { entry, part, data, targets, ability: effect.ability, label: partLabel(entry, part), link: user.link });
   const metamagic = metamagicTargets(ctx, entry, part, data, targets);
   const spellOf: SpellOf = { entryId: entry.id, part: data.part };
