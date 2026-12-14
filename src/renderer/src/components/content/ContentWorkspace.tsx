@@ -30,7 +30,7 @@ async function submit(intent: Intent): Promise<string | null> {
 
 /** As entradas que um campo pode citar: as do SRD e as da campanha, inclusive rascunhos (notas 0238 e 0239). */
 function useContentRefs(content: TableView['state']['content'], active: boolean): ContentRefs {
-  const [srd, setSrd] = useState<Record<RefKind, ContentRef[]>>({ class: [], spell: [], feat: [], creature: [], item: [] });
+  const [srd, setSrd] = useState<Record<RefKind, ContentRef[]>>({ class: [], spell: [], feat: [], creature: [], item: [], species: [] });
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -42,11 +42,11 @@ function useContentRefs(content: TableView['state']['content'], active: boolean)
   return useMemo(() => {
     const campaign = (kind: RefKind): ContentRef[] => [...srd[kind], ...Object.values(content ?? {}).filter(record => record.kind === kind)
       .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' }))];
-    return { classes: campaign('class'), spells: campaign('spell'), feats: campaign('feat'), creatures: campaign('creature'), items: campaign('item') };
+    return { classes: campaign('class'), spells: campaign('spell'), feats: campaign('feat'), creatures: campaign('creature'), items: campaign('item'), species: campaign('species') };
   }, [srd, content]);
 }
 
-const REF_KINDS = ['class', 'spell', 'feat', 'creature', 'item'] as const;
+const REF_KINDS = ['class', 'spell', 'feat', 'creature', 'item', 'species'] as const;
 type RefKind = typeof REF_KINDS[number];
 
 export function ContentWorkspace({ view }: { view: TableView }) {

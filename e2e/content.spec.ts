@@ -172,3 +172,26 @@ test('GM copies an SRD creature, sees the stat block preview and publishes it (n
   const found = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchMonsters('Goblin chefe'));
   expect(found).toMatchObject({ ok: true, value: [expect.objectContaining({ name: 'Goblin chefe' })] });
 });
+
+test('GM copies an SRD trap, edits its trigger and the trap panel lists it once published (note 0243)', async ({ table: { gm } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Armadilhas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Fosso de lanças');
+  await section.getByLabel('Começar de').selectOption({ label: 'Spiked Pit' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Fosso de lanças' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Fosso de lanças', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar armadilha' });
+  await editor.getByLabel('Gatilho', { exact: true }).fill('Alguém pisa na tampa falsa.');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { trigger: 'Alguém pisa na tampa falsa.' } });
+  const traps = async () => {
+    const result = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.traps());
+    return result.ok ? result.value.map(trap => trap.name) : [];
+  };
+  expect(await traps()).not.toContain('Fosso de lanças');
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(traps).toContain('Fosso de lanças');
+});

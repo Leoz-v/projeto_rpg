@@ -14,14 +14,17 @@ export interface ContentRefs {
   feats: readonly ContentRef[];
   creatures: readonly ContentRef[];
   items: readonly ContentRef[];
+  species: readonly ContentRef[];
 }
 
-export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [], items: [] };
+export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [], items: [], species: [] };
 
 /** O campo de um identificador e a lista que ele cita. */
 const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items' };
 /** As listas de identificadores: as listas de magias, as classes de uma magia. */
-const MULTIPLE: Readonly<Record<string, keyof ContentRefs>> = { lists: 'classes', classes: 'classes', spellIds: 'spells' };
+const MULTIPLE: Readonly<Record<string, keyof ContentRefs>> = {
+  lists: 'classes', classes: 'classes', spellIds: 'spells', endedBy: 'spells', monsters: 'creatures', immuneSpecies: 'species',
+};
 
 /** Uma lista de opções fixas com os nomes; rascunhos marcados. */
 export function referenceChoice(options: readonly ContentRef[]): JsonSchema {

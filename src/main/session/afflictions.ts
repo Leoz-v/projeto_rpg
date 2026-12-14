@@ -8,7 +8,6 @@ import {
   d20StepNotes,
   fightAffliction,
   laughterOver,
-  loadSrdCompendium,
   rollD20,
   rollDice,
   healingBlocked,
@@ -19,6 +18,7 @@ import { footprintInArea, placeArea } from 'rules-engine/areas';
 import { type ChatEntry, type ConditionState, type CreatureTarget, type IntentData, type PatchOp, type Role, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { conditionHolder, withAfflictions, withCauses, withGuard } from './conditions';
+import { sessionCompendium } from './content';
 import { type SessionContext, violation } from './context';
 import { gainExhaustion } from './hazards';
 import { applyItemFailure } from './items';
@@ -36,13 +36,14 @@ import { footprintOf } from './templates';
 
 const ABILITY_SHORT = { str: 'FOR', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR' } as const;
 
-export function afflictionOf(id: string): Affliction {
-  const affliction = loadSrdCompendium().afflictions.find((a) => a.id === id);
+export function afflictionOf(ctx: SessionContext, id: string): Affliction {
+  const affliction = findAffliction(ctx, id);
   if (!affliction) throw violation('Maldição ou contágio não encontrado no compêndio');
   return affliction;
 }
 
-const findAffliction = (id: string): Affliction | undefined => loadSrdCompendium().afflictions.find((a) => a.id === id);
+/** Do SRD ou publicada na campanha (nota 0243). */
+const findAffliction = (ctx: SessionContext, id: string): Affliction | undefined => sessionCompendium(ctx).afflictions.find((a) => a.id === id);
 
 type Entry = Extract<ChatEntry, { kind: 'affliction' }>;
 
@@ -95,7 +96,7 @@ function releaseLockedExhaustion(ctx: SessionContext, playerId: string, ledger: 
   const locked = holder?.state.exhaustionFrom?.contagion ?? 0;
   if (!holder || affliction.symptoms.exhaustion !== 'locked' || locked === 0) return { ops: [], notes: [] };
   // Outro contágio com a Exaustão presa ainda ativo fica com o seu nível.
-  const others = (holder.state.afflictions ?? []).filter((a) => a.id !== affliction.id && symptomatic(a) && findAffliction(a.id)?.symptoms.exhaustion === 'locked').length;
+  const others = (holder.state.afflictions ?? []).filter((a) => a.id !== affliction.id && symptomatic(a) && findAffliction(ctx, a.id)?.symptoms.exhaustion === 'locked').length;
   const lost = Math.max(0, locked - others);
   if (lost === 0) return { ops: [], notes: [] };
   const from = holder.state.exhaustion;
@@ -176,7 +177,7 @@ const snake = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g
 /** A maldição da ação ou do traço do monstro (`key`: o id ou o nome), se houver. */
 export function monsterCurseOf(ctx: SessionContext, monster: Token, key: string): Affliction | undefined {
   const id = ctx.blockOf(monster)?.id ?? monster.monsterId;
-  return id === null ? undefined : loadSrdCompendium().afflictions.find((a) => a.source?.monsters.includes(id) === true && (a.source.actionId === key || a.source.actionId === snake(key)));
+  return id === null ? undefined : sessionCompendium(ctx).afflictions.find((a) => a.source?.monsters.includes(id) === true && (a.source.actionId === key || a.source.actionId === snake(key)));
 }
 
 /**
@@ -195,7 +196,7 @@ export function curseFromMonster(ctx: SessionContext, playerId: string, monster:
 /** A maldição que impede a cura do personagem (nota 0137): o nome dela, ou `undefined`. */
 export function curseBlocksHealing(ctx: SessionContext, character: SessionCharacter): string | undefined {
   const list = (character.conditions.afflictions ?? []).flatMap((state) => {
-    const affliction = findAffliction(state.id);
+    const affliction = findAffliction(ctx, state.id);
     return affliction ? [{ affliction, state }] : [];
   });
   const underwater = Object.values(ctx.current.tokens).some((t) => t.characterId === character.id && t.underwater);
@@ -204,7 +205,7 @@ export function curseBlocksHealing(ctx: SessionContext, character: SessionCharac
 
 /** O que a falha faz, também quando esperou a inspiração (nota 0080): pega o contágio ou começa a rir. */
 export function afflictionFromSave(ctx: SessionContext, playerId: string, failure: { id: string; event: 'infect' | 'laugh' }, token: Token): PatchOp[] {
-  const affliction = findAffliction(failure.id);
+  const affliction = findAffliction(ctx, failure.id);
   if (!affliction) return [];
   const ledger = new ConditionLedger(ctx);
   if (failure.event === 'infect') return infect(ctx, playerId, ledger, token, affliction);
@@ -260,7 +261,7 @@ function exposeWithSave(ctx: SessionContext, playerId: string, ledger: Condition
 /** O mestre expõe os personagens dos tokens marcados (nota 0133). */
 export function applyAffliction(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'affliction.apply'>): PatchOp[] {
   ctx.requireGm(role);
-  const affliction = afflictionOf(data.afflictionId);
+  const affliction = afflictionOf(ctx, data.afflictionId);
   if (new Set(data.targetTokenIds).size !== data.targetTokenIds.length) throw violation('Alvo repetido');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
   const ledger = new ConditionLedger(ctx);
@@ -323,14 +324,14 @@ function targetCharacter(ctx: SessionContext, playerId: string, role: Role, targ
 /** Acaba pela magia (o mestre e o dono) ou pelo mestre (nota 0133). */
 export function endAffliction(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'affliction.end'>): PatchOp[] {
   const { character, token } = targetCharacter(ctx, playerId, role, data.target);
-  const affliction = afflictionOf(data.afflictionId);
+  const affliction = afflictionOf(ctx, data.afflictionId);
   if (!stateIn(character.conditions, affliction.id)) throw violation(`${character.name} não tem ${affliction.name}`);
   if (data.spellId === undefined) {
     ctx.requireGm(role);
     return endOn(ctx, playerId, new ConditionLedger(ctx), token, affliction, 'O mestre acabou');
   }
   if (!affliction.endedBy.includes(data.spellId)) throw violation(`Esta magia não acaba com ${affliction.name}`);
-  const spell = loadSrdCompendium().spells.find((s) => s.id === data.spellId);
+  const spell = sessionCompendium(ctx).spells.find((s) => s.id === data.spellId);
   return endOn(ctx, playerId, new ConditionLedger(ctx), token, affliction, `Acabou com ${spell?.name ?? data.spellId}`);
 }
 
@@ -339,7 +340,7 @@ export function endAfflictionsBySpell(ctx: SessionContext, playerId: string, led
   const holder = ledger.holder(token);
   if (!holder?.character) return [];
   return (holder.state.afflictions ?? []).flatMap((a) => {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     return affliction?.endedBy.includes(spellId) ? endOn(ctx, playerId, ledger, token, affliction, `Acabou com ${spellName}`) : [];
   });
 }
@@ -347,7 +348,7 @@ export function endAfflictionsBySpell(ctx: SessionContext, playerId: string, led
 /** A pomada (Sight Rot) ou os dias de recuperação (nota 0133). */
 export function careForAffliction(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'affliction.care'>): PatchOp[] {
   const { character, token } = targetCharacter(ctx, playerId, role, data.target);
-  const affliction = afflictionOf(data.afflictionId);
+  const affliction = afflictionOf(ctx, data.afflictionId);
   const ledger = new ConditionLedger(ctx);
   const holder = ledger.holder(token);
   const current = holder ? stateIn(holder.state, affliction.id) : undefined;
@@ -369,7 +370,7 @@ export function careForAffliction(ctx: SessionContext, playerId: string, role: R
   if (!ointment) throw violation(`${affliction.name} não se trata com pomada`);
   if (current.suppressed) throw violation('Já suprimido até o próximo amanhecer');
   const doses = (current.doses ?? 0) + 1;
-  const tool = loadSrdCompendium().items.find((i) => i.id === ointment.tool)?.name ?? ointment.tool;
+  const tool = sessionCompendium(ctx).items.find((i) => i.id === ointment.tool)?.name ?? ointment.tool;
   if (doses >= ointment.doses) return endOn(ctx, playerId, ledger, token, affliction, `Pomada (${tool}): ${doses} dose(s), o contágio acaba`);
   const ops: PatchOp[] = [];
   const notes = [`Pomada (${tool}): dose ${doses} de ${ointment.doses}, suprimido até o próximo amanhecer`];
@@ -430,9 +431,9 @@ function fight(ctx: SessionContext, playerId: string, ledger: ConditionLedger, t
 }
 
 /** O que os contágios do personagem mudam no descanso (Sewer Plague). */
-export function restRules(character: SessionCharacter): ReturnType<typeof afflictionRestRules> {
+export function restRules(ctx: SessionContext, character: SessionCharacter): ReturnType<typeof afflictionRestRules> {
   const list = (character.conditions.afflictions ?? []).flatMap((state) => {
-    const affliction = findAffliction(state.id);
+    const affliction = findAffliction(ctx, state.id);
     return affliction ? [{ affliction, state }] : [];
   });
   return afflictionRestRules(list, character.conditions.exhaustion);
@@ -444,7 +445,7 @@ export function afflictionsAfterLongRest(ctx: SessionContext, playerId: string, 
   if (!token) return [];
   const ledger = new ConditionLedger(ctx);
   return (character.conditions.afflictions ?? []).flatMap((a) => {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     return affliction?.fight?.at === 'long_rest' ? fight(ctx, playerId, ledger, token, affliction, 'Fim do descanso longo') : [];
   });
 }
@@ -453,10 +454,10 @@ export function afflictionsAfterLongRest(ctx: SessionContext, playerId: string, 
 export const MAX_HP_CURSE_ADJUSTMENT = 'Maldição: PV máximos';
 
 /** No fim do descanso longo, sem maldição que tire PV máximos, eles voltam (a da múmia: só depois de ela acabar). */
-export function maxHpBackAfterLongRest(character: SessionCharacter): { ops: PatchOp[]; note?: string } {
+export function maxHpBackAfterLongRest(ctx: SessionContext, character: SessionCharacter): { ops: PatchOp[]; note?: string } {
   const index = character.adjustments.findIndex((a) => !a.gmManual && a.name === MAX_HP_CURSE_ADJUSTMENT);
   if (index < 0) return { ops: [] };
-  if ((character.conditions.afflictions ?? []).some((a) => findAffliction(a.id)?.maxHpLoss !== undefined)) return { ops: [] };
+  if ((character.conditions.afflictions ?? []).some((a) => findAffliction(ctx, a.id)?.maxHpLoss !== undefined)) return { ops: [] };
   return { ops: [{ op: 'remove', path: toPointer('characters', character.id, 'adjustments', String(index)) }], note: 'os PV máximos tirados pela maldição' };
 }
 
@@ -478,7 +479,7 @@ export function cursesOfGoneSources(ctx: SessionContext, playerId: string): Patc
       if (a.from === undefined) continue;
       const source = ctx.current.tokens[a.from];
       if (source && !source.dead) continue;
-      const affliction = findAffliction(a.id);
+      const affliction = findAffliction(ctx, a.id);
       const token = characterToken(ctx, character.id);
       if (!affliction || !token) continue;
       ops.push(...endOn(ctx, playerId, new ConditionLedger(ctx), token, affliction, 'O monstro que amaldiçoou morreu'));
@@ -510,7 +511,7 @@ export function afflictionsAtDawn(ctx: SessionContext, playerId: string): PatchO
       continue;
     }
     for (const a of afflictions) {
-      const affliction = findAffliction(a.id);
+      const affliction = findAffliction(ctx, a.id);
       const holder = ledger.holder(token);
       const current = holder ? stateIn(holder.state, a.id) : undefined;
       if (!affliction || !holder || !current) continue;
@@ -578,7 +579,7 @@ export function laughterOnDamage(ctx: SessionContext, playerId: string, token: T
   if (!character || character.deathSaves.dead || character.conditions.exhaustion === 0) return [];
   const ops: PatchOp[] = [];
   for (const a of character.conditions.afflictions ?? []) {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     const laughter = affliction?.laughter;
     if (!affliction || !laughter || !symptomatic(a)) continue;
     // Sem a divisão por tipo (o mestre aplicou à mão), conta como dano comum.
@@ -619,7 +620,7 @@ export function afflictionsAtTurnEnd(ctx: SessionContext, playerId: string, toke
   const ops: PatchOp[] = [];
   const round = ctx.current.combat?.round ?? 1;
   for (const a of character.conditions.afflictions ?? []) {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     if (!affliction) continue;
     if (a.laughing && affliction.laughter) {
       const over = laughterOver(a.laughing.round, round, affliction.laughter.rounds);
@@ -671,7 +672,7 @@ export function afflictionsAtTurnStart(ctx: SessionContext, playerId: string, to
     if (source.id === token.id || source.characterId === null || source.mapId !== token.mapId || source.dead) continue;
     const carrier = ctx.current.characters[source.characterId];
     for (const a of carrier?.conditions.afflictions ?? []) {
-      const affliction = findAffliction(a.id);
+      const affliction = findAffliction(ctx, a.id);
       const spread = affliction?.spread;
       if (!affliction || spread?.kind !== 'emanation') continue;
       const area = placeArea({ shape: 'emanation', radius: spread.radius }, { at: { x: 0, y: 0 }, from: footprintOf(source) });
@@ -719,8 +720,8 @@ function naturals(value: ChatEntry): { characterId?: string; tokenId?: string; n
  */
 export function possessionSeizes(ctx: SessionContext, playerId: string, before: SessionState, raw: readonly PatchOp[]): PatchOp[] {
   // Só quem já estava possuído antes desta mudança: o 1 da salvaguarda que trouxe o demônio não conta.
-  const wasPossessed = (id: string): boolean => before.characters[id]?.conditions.afflictions?.some((a) => findAffliction(a.id)?.possession !== undefined) === true;
-  const possessed = Object.values(ctx.current.characters).filter((c) => wasPossessed(c.id) && c.conditions.afflictions?.some((a) => findAffliction(a.id)?.possession && !a.controlled));
+  const wasPossessed = (id: string): boolean => before.characters[id]?.conditions.afflictions?.some((a) => findAffliction(ctx, a.id)?.possession !== undefined) === true;
+  const possessed = Object.values(ctx.current.characters).filter((c) => wasPossessed(c.id) && c.conditions.afflictions?.some((a) => findAffliction(ctx, a.id)?.possession && !a.controlled));
   if (possessed.length === 0) return [];
   const ones = new Set<string>();
   for (const op of raw) {
@@ -738,7 +739,7 @@ export function possessionSeizes(ctx: SessionContext, playerId: string, before: 
     const current = ctx.current.characters[character.id]?.conditions ?? character.conditions;
     let state = current;
     for (const a of current.afflictions ?? []) {
-      const affliction = findAffliction(a.id);
+      const affliction = findAffliction(ctx, a.id);
       if (!affliction?.possession || a.controlled) continue;
       state = replaced(state, a.id, { ...a, controlled: true });
       ops.push(entry(ctx, playerId, character, affliction, 'seized', ['1 natural num teste d20: o demônio assume e decide o que a criatura faz', `No fim de cada turno, ${ABILITY_SHORT[affliction.possession.ability]} CD ${affliction.possession.dc} para retomar o controle`]));
@@ -753,7 +754,7 @@ export function endAllAfflictions(ctx: SessionContext, playerId: string, ledger:
   const holder = ledger.holder(token);
   if (!holder?.character) return [];
   return (holder.state.afflictions ?? []).flatMap((a) => {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     return affliction ? endOn(ctx, playerId, ledger, token, affliction, why) : [];
   });
 }
@@ -766,7 +767,7 @@ export function endCurses(ctx: SessionContext, playerId: string, ledger: Conditi
   const holder = ledger.holder(token);
   if (!holder?.character) return { ops: [], ended: 0, left: 0 };
   const curses = (holder.state.afflictions ?? []).flatMap((a) => {
-    const affliction = findAffliction(a.id);
+    const affliction = findAffliction(ctx, a.id);
     return affliction?.kind === 'curse' ? [affliction] : [];
   });
   const chosen = which === 'all' ? curses : curses.slice(0, 1);
