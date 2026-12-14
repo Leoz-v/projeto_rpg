@@ -373,6 +373,11 @@ export class TableController {
     table.store.close();
   }
 
+  /** Revalida a sessão após operações assíncronas, sem depender do narrowing anterior. */
+  private isActiveHost(table: HostedTable): boolean {
+    return this.table === table && !table.stopped;
+  }
+
   async send(intent: Intent): Promise<IntentResultPayload> {
     const table = this.table;
     if (!table) throw new TableError('Você não está em uma mesa');
@@ -385,9 +390,8 @@ export class TableController {
         } catch {
           throw new TableError('Não foi possível preparar o catálogo para salvar o mapa 3D.');
         }
-        // Re-read the active table after awaiting: it may now be recovery-only.
-        const current = this.table;
-        if (current?.mode !== 'host' || current.stopped || current !== table) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
+        // A mesa pode ter sido encerrada ou estar em recuperação durante o await.
+        if (!this.isActiveHost(table)) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
       }
       return table.server.dispatch(this.deps.playerId, intent).result;
     }
