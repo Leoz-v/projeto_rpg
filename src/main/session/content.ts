@@ -63,6 +63,14 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     }
     case 'feat':
       return grantReferenceProblem(compendium, payload.definition.grants);
+    case 'spell': {
+      // As classes da lista e as criaturas invocadas (nota 0239).
+      const spell = payload.definition;
+      const cls = spell.classes.find(id => !compendium.classes.some(known => known.id === id));
+      if (cls) return `Classe inexistente: ${cls}`;
+      const creature = spell.summon?.options.find(option => resolveCreature(compendium.creatures, [spell, ...compendium.spells], option.monsterId) === undefined);
+      return creature ? `Criatura inexistente: ${creature.monsterId}` : undefined;
+    }
     default:
       return undefined;
   }

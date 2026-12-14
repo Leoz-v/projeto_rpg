@@ -1,5 +1,5 @@
 import { availableUses, CONDITION_NAME, d20StepNotes, damagePartsOf, effectiveConditions, inspirationRollOf, reduceDamage, rollD20, rollDice, saveDamage, type SheetRollReaction } from 'rules-engine';
-import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, sameSpellLink, type SpellLink, toPointer } from '../../shared/protocol';
+import { type ChatEntry, type IntentData, type PatchOp, type Role, type Token, sameSpellLink, type SpellLink, type SpellZoneCast, toPointer } from '../../shared/protocol';
 import { saveOf, targetOf } from './attacks';
 import { type SessionContext, violation } from './context';
 import { undoFormFromSave } from './forms';
@@ -377,7 +377,7 @@ function applyFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, t
 }
 
 /** Quem conjurou a magia da entrada `spell_cast` e qual. */
-function spellLinkOf(ctx: SessionContext, castEntryId: string, zone?: import('../../shared/protocol').SpellZoneCast): SpellLink | undefined {
+function spellLinkOf(ctx: SessionContext, castEntryId: string, zone?: SpellZoneCast): SpellLink | undefined {
   const source = zone ? undefined : ctx.current.chat.find((e) => e.id === castEntryId);
   const cast = zone ?? (source?.kind === 'spell_cast' ? source : undefined);
   if (!cast?.effect || cast.id !== castEntryId) return undefined;

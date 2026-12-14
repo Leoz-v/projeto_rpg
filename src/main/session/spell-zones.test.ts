@@ -111,6 +111,16 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     const patch = opsFor([{ op: 'add', path: '/templates/' + template.id, value: template }], viewer, t.session.state);
     expect(patch[0]).toMatchObject({ op: 'add' });
     expect(patch[0]).not.toHaveProperty('value.spellZone');
+    expect(viewOf(t.session.state, { playerId: GM.playerId, role: 'gm' }).templates[template.id]?.spellZone?.id).toBe(castId);
+    // Limpar de novo também não encerra o gabarito; removê-lo, sim.
+    t.session.handle(GM.playerId, { kind: 'chat.clear', data: {} });
+    t.next(1);
+    expect(t.last('save_roll')?.results[0]?.success).toBe(false);
+    t.session.handle(GM.playerId, { kind: 'template.remove', data: { templateId: template.id } });
+    const before = t.saves();
+    t.next(1);
+    expect(t.saves()).toBe(before);
+    expect(t.valid()).toBe(true);
   });
 
   it('continues entry saves after chat clear and stops when concentration ends', () => {

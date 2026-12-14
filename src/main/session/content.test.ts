@@ -202,7 +202,7 @@ describe('class editor (note 0237)', () => {
   });
 
   it('accepts the references of every SRD entry, so a published copy of the SRD is valid', () => {
-    const lists = { species: 'species', background: 'backgrounds', feat: 'feats', class: 'classes', subclass: 'subclasses' } as const;
+    const lists = { species: 'species', background: 'backgrounds', feat: 'feats', class: 'classes', subclass: 'subclasses', spell: 'spells' } as const;
     for (const [kind, list] of Object.entries(lists)) {
       for (const entry of compendium[list]) {
         expect(contentReferenceProblem(compendium, { kind, definition: entry } as never), `${kind}:${entry.id}`).toBeUndefined();
@@ -240,6 +240,33 @@ describe('subclass editor (note 0238)', () => {
     // Improved Critical, copiado do Champion, chega aos ataques (o desarmado existe sempre).
     expect(built.sheet?.attacks.length).toBeGreaterThan(0);
     expect(built.sheet?.attacks.every((attack) => attack.critRange === 19)).toBe(true);
+  });
+});
+
+describe('spell editor (note 0239)', () => {
+  const fireball = compendium.spells.find((s) => s.id === 'fireball');
+  const familiar = compendium.spells.find((s) => s.summon?.options.length);
+  if (!fireball || !familiar) throw new Error('spells missing');
+
+  it('checks the classes and summoned creatures of a spell', () => {
+    const srd = campaignCompendium(compendium, {});
+    expect(contentReferenceProblem(srd, { kind: 'spell', definition: { ...fireball, id: 'homebrew_burst', classes: ['wizard', 'homebrew_nowhere'] } }))
+      .toBe('Classe inexistente: homebrew_nowhere');
+    const summon = familiar.summon;
+    if (!summon) throw new Error('summon missing');
+    expect(contentReferenceProblem(srd, { kind: 'spell', definition: { ...familiar, id: 'homebrew_pet', summon: { ...summon, options: [{ monsterId: 'homebrew_ghost', count: 1 }] } } }))
+      .toBe('Criatura inexistente: homebrew_ghost');
+  });
+
+  it('puts a published spell on the class spell list of the campaign', () => {
+    const { session, records } = table();
+    const burst = { ...fireball, id: 'homebrew_burst', name: 'Explosão', classes: ['wizard'] };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'spell', definition: burst } } });
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
+    const campaign = campaignCompendium(compendium, session.state.content);
+    expect(campaign.spells.filter((s) => s.level === 3 && s.classes.includes('wizard')).map((s) => s.id)).toContain('homebrew_burst');
   });
 });
 
