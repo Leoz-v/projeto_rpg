@@ -321,7 +321,7 @@ export function TableScreen({ view }: { view: TableView }) {
             )}
           </div>
         )}
-        {persistenceMessage && <span className="campaign-persistence-message" role="status">{persistenceMessage} <button type="button" onClick={() => setPersistenceMessage(null)} aria-label="Dispensar mensagem">×</button></span>}
+        {persistenceMessage && <span className="campaign-persistence-message" role="status">{persistenceMessage} <button type="button" onClick={() => { setPersistenceMessage(null); }} aria-label="Dispensar mensagem">×</button></span>}
         <button type="button" className="leave" onClick={() => void leave()} disabled={leaving || recovering}
           aria-label={isHost ? 'Encerrar mesa' : 'Sair da mesa'} title={isHost ? 'Encerrar mesa' : 'Sair da mesa'}>
           <Icon name="arrow-right-from-bracket" />

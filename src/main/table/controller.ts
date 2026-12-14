@@ -385,7 +385,9 @@ export class TableController {
         } catch {
           throw new TableError('Não foi possível preparar o catálogo para salvar o mapa 3D.');
         }
-        if (this.table !== table || table.stopped) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
+        // Re-read the active table after awaiting: it may now be recovery-only.
+        const current = this.table;
+        if (current?.mode !== 'host' || current.stopped || current !== table) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
       }
       return table.server.dispatch(this.deps.playerId, intent).result;
     }

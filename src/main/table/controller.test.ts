@@ -313,7 +313,8 @@ describe('TableController: persistence failures', () => {
     const { gm } = await hosted();
     const capture = gm.controller.prepareRecoveryExport();
     await gm.controller.send({ kind: 'chat.message', data: { text: 'Durante o diálogo' } });
-    expect(JSON.parse(capture()).state.chat).toHaveLength(1);
+    const snapshot: unknown = JSON.parse(capture());
+    expect(snapshot).toMatchObject({ state: { chat: [{ text: 'Durante o diálogo' }] } });
     await gm.controller.leave();
     expect(gm.controller.hasTableLifecycle()).toBe(false);
     expect(await gm.controller.viewWhenStable()).toBeNull();
@@ -350,10 +351,11 @@ describe('TableController: persistence failures', () => {
       await expect(gm.controller.leave()).rejects.toThrow('A mesa foi mantida aberta');
       expect(gm.controller.view()?.persistence?.status).toBe('failed');
       expect(gm.controller.isHosting(gm.controller.view()?.state.campaign.id ?? '')).toBe(true);
-      expect(JSON.parse(gm.controller.recoverySnapshot()).state.chat).toHaveLength(2);
+      const snapshot: unknown = JSON.parse(gm.controller.recoverySnapshot());
+      expect(snapshot).toMatchObject({ state: { chat: [{ text: 'Primeira' }, { text: 'Segunda' }] } });
       await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
       expect(ana.controller.view()?.persistence).toBeUndefined();
-      expect(() => ana.controller.retryPersistence()).toThrow('Somente o mestre');
+      expect(() => { ana.controller.retryPersistence(); }).toThrow('Somente o mestre');
       expect(() => ana.controller.recoverySnapshot()).toThrow('Somente o mestre');
     } finally {
       save.mockRestore();
@@ -377,6 +379,8 @@ describe('TableController: persistence failures', () => {
     const ana = app();
     await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
     await waitFor(gm.events, e => e.kind === 'state' && e.state.players[ana.playerId]?.connected === true);
+    // Preserve the real implementation; it is explicitly called with the database instance below.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const originalSave = CampaignDb.prototype.save;
     const save = vi.spyOn(CampaignDb.prototype, 'save')
       .mockImplementationOnce(function (this: CampaignDb, state, ops) { originalSave.call(this, state, ops); })
@@ -389,7 +393,8 @@ describe('TableController: persistence failures', () => {
       expect((await reloading)?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
       expect(gm.controller.view()?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
       await expect(gm.controller.send({ kind: 'chat.message', data: { text: 'Não aceitar' } })).rejects.toThrow('A rede foi encerrada');
-      expect(JSON.parse(gm.controller.recoverySnapshot()).state.players[ana.playerId].connected).toBe(false);
+      const snapshot: unknown = JSON.parse(gm.controller.recoverySnapshot());
+      expect(snapshot).toMatchObject({ state: { players: { [ana.playerId]: { connected: false } } } });
       gm.controller.retryPersistence();
       expect(gm.controller.view()?.persistence).toEqual({ status: 'saved', recoveryOnly: true });
     } finally {
