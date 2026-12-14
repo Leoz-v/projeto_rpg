@@ -199,7 +199,7 @@ Feitas por outros contribuidores ao lado das fases.
 - **Revisão geral (novembro de 2026):** antes de abrir o repositório, uma revisão de tudo o que foi feito; plano completo e situação de cada item em `docs/revisao-2026-11.md`:
    - ✅ Preparar para público: licença MIT, `NOTICE`, tela "Sobre" com a atribuição do SRD, `README` (nota 0046).
    - ✅ Janela do chat (`PROTOCOL_VERSION = 17`): o snapshot e a tela recebem só as últimas 200 entradas (`chatFrom`), e as anteriores vêm sob demanda (`ChatHistoryRequest`, botão "Carregar mensagens anteriores"). Antes, o snapshot passaria de 1 MB em algumas sessões e ninguém conseguiria entrar. Ver `docs/decisions/0047-janela-do-chat.md`.
-   - ✅ Release pelo GitHub Actions (rascunho a cada tag `vX.Y.Z`) e atualização automática ao fechar o app; no Mac, baixar à mão. Ver `docs/decisions/0048-releases-e-atualizacao-automatica.md`.
+   - ✅ Release pelo GitHub Actions (rascunho a cada tag `vX.Y.Z`) e atualização automática ao fechar o app; o Mac deixou de ser suportado em 14/12/2026 (nota 0233). Ver `docs/decisions/0048-releases-e-atualizacao-automatica.md`.
    - ✅ Executor da sessão dividido por área (`context.ts` + mapa, personagens, PV e morte, condições, combate, ataques), sem mudar comportamento. Ver `docs/decisions/0049-executor-por-area.md`.
 - **Revisão focada (28/11/2026):** iluminação e visão (#94–#100), documentos e desempenho do Host; achados e situação em `docs/revisao-2026-11.md`.
 

@@ -25,7 +25,7 @@ export interface Updater {
 export interface UpdateServiceOptions {
   /** Atualizador do `electron-updater`; ausente onde a atualização automática não funciona. */
   updater: Updater | undefined;
-  /** Por que não há atualização automática (app de desenvolvimento, Mac sem assinatura). */
+  /** Por que não há atualização automática (app de desenvolvimento). */
   unavailableReason?: string;
   /** Avisa a tela a cada mudança. */
   emit(status: UpdateStatus): void;

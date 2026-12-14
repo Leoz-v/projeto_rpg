@@ -114,15 +114,11 @@ const emit = (event: TableEvent): void => {
 };
 
 /**
- * Atualização automática pelo GitHub Releases (nota 0048). Só no app empacotado;
- * no Mac, sem assinatura, o `electron-updater` não instala: o jogador baixa à mão.
+ * Atualização automática pelo GitHub Releases (nota 0048). Só no app empacotado,
+ * de Windows e Linux (nota 0233).
  */
 function createUpdateService(controller: TableController): UpdateService {
-  const unavailableReason = !app.isPackaged
-    ? 'Versão de desenvolvimento: sem atualização automática'
-    : process.platform === 'darwin'
-      ? 'No Mac, baixe as versões novas na página de releases do GitHub'
-      : undefined;
+  const unavailableReason = !app.isPackaged ? 'Versão de desenvolvimento: sem atualização automática' : undefined;
   return new UpdateService({
     updater: unavailableReason === undefined ? autoUpdater : undefined,
     ...(unavailableReason !== undefined ? { unavailableReason } : {}),
