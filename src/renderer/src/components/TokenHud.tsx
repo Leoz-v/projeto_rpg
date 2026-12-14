@@ -58,12 +58,12 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
 
   const [page, setPage] = useState<'general' | 'conditions' | 'vision' | 'gm'>('general');
   const pageId = useId();
-  const pages = [
+  const pages: { id: typeof page; label: string }[] = [
     { id: 'general', label: 'Geral' },
     { id: 'conditions', label: 'Condições' },
-    ...(canControl ? [{ id: 'vision', label: 'Visão' }] : []),
-    ...(isGm ? [{ id: 'gm', label: 'Mestre' }] : []),
-  ] as const;
+    ...(canControl ? [{ id: 'vision' as const, label: 'Visão' }] : []),
+    ...(isGm ? [{ id: 'gm' as const, label: 'Mestre' }] : []),
+  ];
   const activePage = pages.some((item) => item.id === page) ? page : 'general';
 
   const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
@@ -155,16 +155,16 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
         {pages.map((item) => (
           <button key={item.id} type="button" className="secondary small"
             aria-pressed={activePage === item.id} aria-controls={pageId}
-            onClick={() => { setPage(item.id as typeof page); }}>
+            onClick={() => { setPage(item.id); }}>
             {item.label}
           </button>
         ))}
       </nav>
       <div id={pageId} className="token-hud-content">
         <div hidden={activePage !== 'general'}>
-      {(health !== null || (isGm && token.characterId === null)) && (
+      {canControl && (health !== null || (isGm && token.characterId === null)) && (
         <div className="token-hud-section">
-          {canControl && <HitPointsControl target={target} health={health} allowMax={isGm && token.characterId === null} />}
+          <HitPointsControl target={target} health={health} allowMax={isGm && token.characterId === null} />
         </div>
       )}
 
