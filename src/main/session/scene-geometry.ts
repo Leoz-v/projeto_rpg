@@ -6,11 +6,13 @@ import {
   type TerrainHeightfield,
 } from '../../shared/protocol';
 import type { SessionDeps } from './context';
+import { supportsTerrainTeleport } from '../../shared/teleportation';
 
 /** Geometria estática da cena; paredes e portas editáveis continuam no estado do mapa. */
 export interface Scene3dGeometry {
   readonly heightfield: TerrainHeightfield | null;
   readonly bakedPropLights: readonly ExtractedPropLight[];
+  readonly terrainTeleportSupported?: true;
 }
 
 const EMPTY_SCENE: Scene3dGeometry = { heightfield: null, bakedPropLights: [] };
@@ -30,6 +32,7 @@ export function createSceneGeometryCache(deps: Pick<SessionDeps, 'readAsset'>): 
       cache.set(sha, {
         heightfield: extractHeightfieldFromMapDoc(doc),
         bakedPropLights: extractPropLightsFrom3dMapDocument(doc),
+        ...(supportsTerrainTeleport(doc) ? { terrainTeleportSupported: true as const } : {}),
       });
     } catch {
       cache.set(sha, EMPTY_SCENE);

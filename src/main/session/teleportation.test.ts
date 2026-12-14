@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
-import { teleportDestinationProblem, teleportDestinationVisible } from '../../shared/teleportation';
+import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem } from '../../shared/teleportation';
 
 const token = { id: 'caster', mapId: 'map', position: { x: 100, y: 100 }, size: 'medium' as const };
 const map = { id: 'map', width: 20, height: 20, walls: [] as WallSegment[] };
@@ -45,5 +45,38 @@ describe('teleport destination sight', () => {
     expect(teleportDestinationVisible({ ...map, walls: [wall] }, token, { x: 400, y: 100 }, vision(PERCEPTION_CODE_BRIGHT_COLOR))).toBe(true);
     expect(teleportDestinationVisible({ ...map, walls: [{ ...wall, kind: 'wall' }] }, token, { x: 400, y: 100 }, vision(PERCEPTION_CODE_BRIGHT_COLOR))).toBe(false);
     expect(teleportDestinationVisible(map, token, { x: 2000, y: 100 }, vision(PERCEPTION_CODE_BRIGHT_COLOR))).toBe(false);
+  });
+});
+
+describe('3D terrain teleport', () => {
+  const hf = { width: 20, length: 20, heights: new Array<number>(441).fill(0), holes: new Array<number>(400).fill(0), interiorDepthFeet: 12 };
+  const caster = { ...token, elevation: 0 };
+  const destination = { x: 600, y: 100 };
+  it('counts vertical distance and permits landing from elevation without walking speed', () => {
+    expect(terrainTeleportDestinationProblem(map, hf, { ...caster, elevation: 15 }, destination, [], 30)).toBeUndefined();
+    expect(terrainTeleportDestinationProblem(map, hf, { ...caster, elevation: 20 }, destination, [], 30)).toBe('range');
+  });
+  it('checks terrain height, not just the horizontal distance', () => {
+    const plateau = { ...hf, heights: hf.heights.map((h, i) => i % 21 >= 6 ? 512 : h) };
+    expect(terrainTeleportDestinationProblem(map, plateau, caster, destination, [], 30)).toBe('range');
+    expect(terrainTeleportDestinationProblem(map, plateau, caster, destination, [], 35)).toBeUndefined();
+  });
+  it('rejects holes and partial support at a ledge', () => {
+    const hole = { ...hf, holes: hf.holes.map((h, i) => i === 26 ? 1 : h) };
+    expect(terrainTeleportDestinationProblem(map, hole, caster, destination, [], 30)).toBe('blocked');
+    const cliff = { ...hf, heights: hf.heights.map((h, i) => i % 21 >= 7 ? 512 : h) };
+    expect(terrainTeleportDestinationProblem(map, cliff, caster, destination, [], 30)).toBe('blocked');
+  });
+  it('rejects overlapping creatures at landing height but not creatures above it', () => {
+    const other = { ...caster, id: 'other', position: destination };
+    expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [other], 30)).toBe('blocked');
+    expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [{ ...other, elevation: 10 }], 30)).toBeUndefined();
+  });
+  it('does not treat unknown mesh collision or liquids as empty terrain', () => {
+    expect(supportsTerrainTeleport({ props: [] })).toBe(true);
+    expect(supportsTerrainTeleport({ props: [{ layer: 'interior' }, { decoration: true }] })).toBe(true);
+    expect(supportsTerrainTeleport({ props: [{ key: 'platform' }] })).toBe(false);
+    expect(supportsTerrainTeleport({ props: [], liquids: [{}] })).toBe(false);
+    expect(supportsTerrainTeleport({})).toBe(false);
   });
 });

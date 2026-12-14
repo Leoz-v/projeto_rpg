@@ -400,7 +400,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
     ? state.tokens[entry.tokenId]
     : Object.values(state.tokens).find(t => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId));
   const map = caster && state?.maps[caster.mapId];
-  const supported = map?.scene3d === null && map.id === state?.activeMapId && caster !== undefined && caster.elevation === 0 && !caster.mounted;
+  const native3d = map?.scene3d != null;
+  const supported = map !== undefined && map.id === state?.activeMapId && caster !== undefined && caster.elevation >= 0 && (native3d || caster.elevation === 0) && !caster.mounted;
   const [col, setCol] = useState('');
   const [row, setRow] = useState('');
   const [busy, setBusy] = useState(false);
@@ -408,7 +409,7 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   const [showMap, setShowMap] = useState(false);
   const destination = /^\d+$/.test(col) && /^\d+$/.test(row)
     ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
-  const problem = supported && caster && map && destination && state
+  const problem = supported && !native3d && caster && map && destination && state
     ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
   const request: SpellEffectDraft | null = supported && caster && map && destination && problem === undefined
     ? { part: index, targetTokenIds: [caster.id], destination }
@@ -416,7 +417,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   useImperativeHandle(draftRef, () => ({ request: () => request }));
   return <div className="spell-part-form">
     <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
-    {!supported ? <p className="hint">Teleporte automático requer o token no mapa 2D, ao nível do solo e sem montaria. Use a resolução manual quando necessário.</p> : <>
+    {!supported ? <p className="hint">Teleporte automático requer o token no mapa ativo, na superfície e sem montaria. Use a resolução manual quando necessário.</p> : <>
+      {native3d && <p className="hint">Destino no chão do terreno 3D; o Host confere a distância vertical, visão e espaço. Objetos sólidos e líquidos ainda exigem resolução manual.</p>}
       {!draftRef && caster && map && <button type="button" className="secondary small" disabled={busy} onClick={() => {
         startAreaPlacement({
           area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },
@@ -425,7 +427,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
           teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight },
         });
       }}>Escolher destino no mapa</button>}
-      {draftRef && caster && map && <>
+      {draftRef && native3d && <p className="hint">Para selecionar visualmente no mapa 3D, adie a resolução e use o chat; ou informe as coordenadas abaixo.</p>}
+      {draftRef && !native3d && caster && map && <>
         <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
           {showMap ? 'Ocultar mapa' : 'Escolher destino no mapa'}
         </button>

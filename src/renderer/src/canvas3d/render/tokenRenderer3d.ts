@@ -327,6 +327,11 @@ export class TokenRenderer3d {
   private lastLeftClick: { time: number; tokenId: string } | null = null;
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
+  private teleportPicker: ((destination: Point) => void) | undefined;
+
+  setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
+    this.teleportPicker = picker;
+  }
   private lastViewMode: CameraViewMode;
   private destroyed = false;
 
@@ -931,6 +936,17 @@ export class TokenRenderer3d {
       'pointerdown',
       (e) => {
         if (e.target !== canvas) return;
+
+        if (this.teleportPicker && e.button === 0) {
+          // No fallback to the horizontal plane: require an actual ground hit.
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.events.onCloseHud();
+          const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
+          const hit = pickGroundSurface(this.grid, ray, this.groundSurface?.getWalkableSurfaces() ?? []);
+          if (hit) this.teleportPicker(cameraTargetToWorld2d(hit.worldX, hit.worldZ));
+          return;
+        }
 
         if (e.button === 1) {
           this.events.onCloseHud();

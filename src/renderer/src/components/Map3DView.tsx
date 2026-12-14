@@ -45,6 +45,8 @@ import {
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
 import { sendIntent } from '../store/table';
+import { cancelAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { spaceSquares } from 'rules-engine/space';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
@@ -671,6 +673,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents]);
 
   const { state, info } = view;
+  const placing = useAreaPlacement();
+  const teleport = placing?.teleport;
   const tools = useMapToolPanel(fogTool, onFogTool);
   const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
@@ -679,7 +683,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
   const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
   const lightPlacement = useLightPlacement(
-    hostRef, map, isGm && lightingHudOpen,
+    hostRef, map, isGm && lightingHudOpen && !teleport,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
   );
 
@@ -714,9 +718,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
-    const activeFog = isGm && fogTool !== 'none';
-    const activeRuler = rulerActive && !activeFog;
-    viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog);
+    const activeFog = isGm && fogTool !== 'none' && !teleport;
+    const activeRuler = rulerActive && !activeFog && !teleport;
+    viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !teleport);
     viewer.ruler3d?.setActive(activeRuler);
     if (activeFog) {
       viewer.fog3d.setTool(fogTool);
@@ -725,7 +729,26 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       // Restaura cursor/ação da régua se ela estiver ativa.
       if (activeRuler) viewer.ruler3d?.setActive(true);
     }
-  }, [viewer, rulerActive, isGm, fogTool]);
+  }, [viewer, rulerActive, isGm, fogTool, teleport]);
+
+  useEffect(() => {
+    if (teleport && teleport.mapId !== map.id) {
+      cancelAreaPlacement();
+      return;
+    }
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !teleport) return;
+    const token = state.tokens[teleport.tokenId];
+    if (!token || token.mapId !== map.id) { cancelAreaPlacement(); return; }
+    viewer.tokens3d.setTeleportPicker(point => {
+      const unit = WORLD_UNITS_PER_CELL;
+      const side = spaceSquares(token.size);
+      const destination = { x: Math.floor(point.x / unit) * unit, y: Math.floor(point.y / unit) * unit };
+      if (destination.x < 0 || destination.y < 0 || destination.x / unit + side > map.width || destination.y / unit + side > map.height) return;
+      cancelAreaPlacement();
+      void sendIntent({ kind: 'spell.effect', data: { entryId: teleport.entryId, part: teleport.part, targetTokenIds: [token.id], destination } }).then(setError);
+    });
+    return () => { viewer.tokens3d.setTeleportPicker(undefined); };
+  }, [viewer, teleport, map.id, map.width, map.height, state.tokens]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -797,7 +820,13 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa
         </p>
       )}
+      {teleport && <div className="map-areas" role="status">
+        <p>Teleporte: clique no chão até {teleport.distanceFeet} ft de distância. O Host valida a altura e o destino.{' '}
+          <button type="button" className="link" onClick={cancelAreaPlacement}>Cancelar</button>
+        </p>
+      </div>}
       <MapToolbar
+        onEscape={cancelAreaPlacement}
         tools={tools}
         isGm={isGm}
         targetCount={targetedIds.length}

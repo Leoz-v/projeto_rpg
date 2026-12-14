@@ -3,7 +3,7 @@ import {
   type PatchOp, type Point, type Role, type Token,
   toPointer,
 } from '../../shared/protocol';
-import { teleportDestinationProblem, teleportDestinationVisible } from '../../shared/teleportation';
+import { teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible } from '../../shared/teleportation';
 import { type SessionContext, notAllowed, violation } from './context';
 import { recordExploredOps } from './fog';
 import { riderOf } from './mounts';
@@ -17,24 +17,32 @@ export function teleportSelf(ctx: SessionContext, playerId: string, role: Role, 
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   const map = ctx.map(token.mapId);
   if (token.dead) throw violation('Token derrotado não pode se teleportar');
-  // Elevation, layers and mounted links require their own destination resolver.
-  if (map.scene3d !== null || token.elevation !== 0 || token.mounted || riderOf(ctx.current, token.id)) {
-    throw violation('Teleporte automático disponível apenas em mapa 2D, ao nível do solo e sem montaria');
+  if (token.mounted || riderOf(ctx.current, token.id)) throw violation('Teleporte automático sem montaria');
+  const scene = map.scene3d !== null ? ctx.sceneGeometry.sceneFor(map) : undefined;
+  const hf = scene?.heightfield;
+  if (map.scene3d !== null && (!hf || !scene?.terrainTeleportSupported)) {
+    throw violation('Teleporte 3D automático requer terreno de superfície sem objetos sólidos ou líquidos; o mestre resolve os demais casos');
   }
+  if ((!hf && token.elevation !== 0) || token.elevation < 0) throw violation('Camada ou elevação de origem não suportada');
   const tokens = Object.values(ctx.current.tokens);
-  const problem = teleportDestinationProblem(map, token, destination, tokens, policy.distanceFeet);
+  const problem = hf
+    ? terrainTeleportDestinationProblem(map, hf, token, destination, tokens, policy.distanceFeet)
+    : teleportDestinationProblem(map, token, destination, tokens, policy.distanceFeet);
   if (problem === 'range') throw violation('Destino fora do alcance do teleporte');
   if (problem !== undefined) throw violation('Destino indisponível para teleporte');
   if (policy.requiresSight) {
     const profile = ctx.vision.profileFor(ctx.current, token, map);
-    const light = computeMapLightGrid(map, tokens);
-    const vision = computeTokenVisionGrid(map, token, profile, light);
-    if (!teleportDestinationVisible(map, token, destination, vision)) {
+    const light = computeMapLightGrid(map, tokens, hf ? { heightfield: hf, bakedPropLights: scene?.bakedPropLights ?? [] } : undefined);
+    const visible = hf
+      ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light)
+      : teleportDestinationVisible(map, token, destination, computeTokenVisionGrid(map, token, profile, light));
+    if (!visible) {
       throw violation('Destino indisponível para teleporte');
     }
   }
-  const moved = { ...token, position: destination };
+  const moved = { ...token, position: destination, elevation: 0 };
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('tokens', token.id, 'position'), value: destination }];
+  if (token.elevation !== 0) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'elevation'), value: 0 });
   const charOwner = token.characterId !== null ? ctx.current.characters[token.characterId]?.ownerId : undefined;
   const owners = charOwner !== undefined && !token.ownerIds.includes(charOwner) ? [...token.ownerIds, charOwner] : token.ownerIds;
   ops.push(...recordExploredOps(ctx, map, tokens.map(t => t.id === token.id ? moved : t), owners.length ? owners : [token.id]));

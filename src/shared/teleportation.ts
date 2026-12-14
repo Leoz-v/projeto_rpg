@@ -1,5 +1,6 @@
 import { spaceSquares } from 'rules-engine';
-import { hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
+import { classifyPerception, type VisionProfile } from 'rules-engine/vision';
+import { decodeFogBits, getFogCell, hasTerrainLineOfSight3D, isSurfaceHole, lightLevelFromCode, sampleHeightFeet, segmentIntersectsSegment, wallBlocksFromPoint, wallBlocksVision, type MapLightGrid, type TerrainHeightfield, hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
 
 const FEET_PER_CELL = 5;
 type FootprintToken = Pick<Token, 'id' | 'mapId' | 'position' | 'size'>;
@@ -68,4 +69,122 @@ export function teleportDestinationVisible(
       vision.width !== map.width || vision.height !== map.height) return false;
   return (vision.perception[row * map.width + col] ?? 0) >= PERCEPTION_CODE_DARKVISION_BW &&
     hasLineOfSight2D(from, to, map.walls);
+}
+
+type TerrainToken = FootprintToken & Pick<Token, 'elevation'>;
+type TerrainMap = Pick<GameMap, 'id' | 'width' | 'height' | 'walls'>;
+const TERRAIN_TOLERANCE_FEET = 0.5;
+
+/** Only scenes whose support/collision geometry is represented on the Host.
+ * Mesh props are renderer-local today; do not silently ignore them.
+ */
+export function supportsTerrainTeleport(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const doc = raw as Record<string, unknown>;
+  return Array.isArray(doc.props) && doc.props.every((prop: unknown) => {
+    if (!prop || typeof prop !== 'object') return false;
+    const p = prop as Record<string, unknown>;
+    return p.layer === 'interior' || p.decoration === true;
+  }) && (doc.liquids === undefined || (Array.isArray(doc.liquids) && doc.liquids.length === 0));
+}
+
+function center(token: Pick<Token, 'position' | 'size'>, position = token.position) {
+  const half = spaceSquares(token.size) / 2;
+  return { x: position.x / WORLD_UNITS_PER_CELL + half, y: position.y / WORLD_UNITS_PER_CELL + half };
+}
+
+function baseFeet(hf: TerrainHeightfield, token: TerrainToken, position = token.position): number {
+  const at = center(token, position);
+  return sampleHeightFeet(hf, at.x, at.y) + token.elevation;
+}
+
+function footprintSupported(hf: TerrainHeightfield, token: TerrainToken, at: Point): boolean {
+  const x = at.x / WORLD_UNITS_PER_CELL;
+  const y = at.y / WORLD_UNITS_PER_CELL;
+  const side = spaceSquares(token.size);
+  const ground = baseFeet(hf, { ...token, elevation: 0 }, at);
+  // Split at cell edges: bilinear terrain extrema on each rectangle occur at its corners.
+  const epsilon = 1e-5;
+  for (let row = Math.floor(y); row < Math.ceil(y + side); row++) {
+    for (let col = Math.floor(x); col < Math.ceil(x + side); col++) {
+      if (isSurfaceHole(hf, col + 0.5, row + 0.5)) return false;
+      const x0 = Math.max(x, col) + epsilon;
+      const x1 = Math.min(x + side, col + 1) - epsilon;
+      const y0 = Math.max(y, row) + epsilon;
+      const y1 = Math.min(y + side, row + 1) - epsilon;
+      for (const px of [x0, x1]) for (const py of [y0, y1]) {
+        if (Math.abs(sampleHeightFeet(hf, px, py) - ground) > TERRAIN_TOLERANCE_FEET) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Surface-to-surface teleport. The destination is grounded, not a free flight
+ * position; distance uses actual terrain altitude plus the caster's elevation.
+ */
+export function terrainTeleportDestinationProblem(
+  map: TerrainMap, hf: TerrainHeightfield, token: TerrainToken,
+  destination: Point, tokens: readonly TerrainToken[], distanceFeet: number,
+): 'bounds' | 'range' | 'blocked' | undefined {
+  if (hf.width !== map.width || hf.length !== map.height || token.elevation < 0) return 'blocked';
+  const horizontal = teleportDestinationProblem(map, token, destination, [], distanceFeet);
+  if (horizontal !== undefined) return horizontal;
+  const from = center(token);
+  const to = center(token, destination);
+  if (isSurfaceHole(hf, from.x, from.y) || !footprintSupported(hf, token, destination)) return 'blocked';
+  const fromFeet = baseFeet(hf, token);
+  const toFeet = sampleHeightFeet(hf, to.x, to.y);
+  if (Math.hypot((to.x - from.x) * FEET_PER_CELL, (to.y - from.y) * FEET_PER_CELL, toFeet - fromFeet) > distanceFeet + 1e-8) return 'range';
+  const side = spaceSquares(token.size);
+  const x = destination.x / WORLD_UNITS_PER_CELL;
+  const y = destination.y / WORLD_UNITS_PER_CELL;
+  const top = toFeet + side * FEET_PER_CELL;
+  for (const other of tokens) {
+    if (other.id === token.id || other.mapId !== map.id) continue;
+    const ox = other.position.x / WORLD_UNITS_PER_CELL;
+    const oy = other.position.y / WORLD_UNITS_PER_CELL;
+    const os = spaceSquares(other.size);
+    if (!(x < ox + os && x + side > ox && y < oy + os && y + side > oy)) continue;
+    // Size-based vertical envelope: conservative approximation of creature height.
+    // Below-surface tokens cannot be assigned a reliable layer yet; block overlapping footprints.
+    if (other.elevation < 0) return 'blocked';
+    const bottom = baseFeet(hf, other);
+    if (toFeet < bottom + os * FEET_PER_CELL && top > bottom) return 'blocked';
+  }
+  return undefined;
+}
+
+/** Actual caster-to-landing ray, with terrain and finite-height wall occlusion. */
+export function terrainTeleportDestinationVisible(
+  map: TerrainMap & Pick<GameMap, 'fog'>, hf: TerrainHeightfield, token: TerrainToken,
+  destination: Point, profile: VisionProfile, light: MapLightGrid,
+): boolean {
+  const from = center(token);
+  const to = center(token, destination);
+  const col = Math.floor(to.x), row = Math.floor(to.y);
+  if (col < 0 || row < 0 || col >= map.width || row >= map.height ||
+      light.width !== map.width || light.height !== map.height || light.layer !== 'surface') return false;
+  if (getFogCell(decodeFogBits(map.fog.manual, map.width, map.height), map.width, col, row)) return false;
+  const fromElevation = token.elevation + Math.min(5, spaceSquares(token.size) * 5);
+  const toElevation = 2.5;
+  const fromAlt = sampleHeightFeet(hf, from.x, from.y) + fromElevation;
+  const toAlt = sampleHeightFeet(hf, to.x, to.y) + toElevation;
+  if (!hasTerrainLineOfSight3D(hf, { ...from, elevationFeet: fromElevation, layer: 'surface' },
+    { ...to, elevationFeet: toElevation, layer: 'surface' })) return false;
+  for (const wall of map.walls) {
+    if (wall.layer !== 'surface' || !wallBlocksVision(wall) || !wallBlocksFromPoint(wall, from)) continue;
+    const hit = segmentIntersectsSegment(from, to, { x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 });
+    if (!hit || hit.t <= 1e-4 || hit.t >= 1 - 1e-4) continue;
+    const x = from.x + (to.x - from.x) * hit.t;
+    const y = from.y + (to.y - from.y) * hit.t;
+    const ray = fromAlt + (toAlt - fromAlt) * hit.t;
+    if (wall.heightFeet === undefined || ray <= sampleHeightFeet(hf, x, y) + wall.heightFeet) return false;
+  }
+  const kind = classifyPerception(profile, {
+    distanceFeet: Math.hypot((to.x - from.x) * FEET_PER_CELL, (to.y - from.y) * FEET_PER_CELL, toAlt - fromAlt),
+    light: lightLevelFromCode(light.levels[row * map.width + col] ?? 0),
+    hasLineOfSight: true, targetGrounded: false,
+  });
+  return kind === 'darkvision_bw' || kind === 'dim_color' || kind === 'bright_color';
 }
