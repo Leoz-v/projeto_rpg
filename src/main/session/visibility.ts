@@ -280,13 +280,30 @@ function anonymousLight(light: GameMap['lights'][number]): GameMap['lights'][num
 /** Preserva a iluminação sem revelar o portador ou conjurador que o jogador não detecta precisamente. */
 function visibleLights(
   map: GameMap,
-  tokens: SessionState['tokens'],
+  state: SessionState,
+  viewer: Viewer,
   isPrecise: (tokenId: string) => boolean,
 ): GameMap['lights'] {
+  const { tokens, characters } = state;
   let sources: Map<string, ReturnType<typeof resolveActiveLightSources>[number]> | undefined;
+  let preciseCharacters: Set<string> | undefined;
+  const canIdentifyCharacter = (characterId: string): boolean => {
+    // O jogador conhece as próprias magias, inclusive quando seu personagem não tem token.
+    const character = characters[characterId];
+    if (!character) return false;
+    if (character.ownerId === viewer.playerId) return true;
+    // Um token visível em outro mapa não identifica o conjurador neste mapa.
+    preciseCharacters ??= new Set(Object.values(tokens).flatMap((token) =>
+      token.mapId === map.id && token.characterId && isPrecise(token.id) ? [token.characterId] : [],
+    ));
+    return preciseCharacters.has(characterId);
+  };
   return map.lights.flatMap((light): GameMap['lights'] => {
     // O conjurador pode ser diferente do portador (ou a fonte pode estar fixa no mapa).
-    const concealedCaster = light.spell !== undefined && 'tokenId' in light.spell && !isPrecise(light.spell.tokenId);
+    const spell = light.spell;
+    const concealedCaster = spell !== undefined && ('tokenId' in spell
+      ? !isPrecise(spell.tokenId)
+      : !canIdentifyCharacter(spell.characterId));
     const projected = concealedCaster ? anonymousLight(light) : light;
     if (light.attach.kind !== 'token') return [projected];
     const holder = tokens[light.attach.tokenId];
@@ -314,7 +331,7 @@ function redactWalls(walls: readonly WallSegment[]): WallSegment[] {
 function redactMap(
   map: GameMap,
   viewer: Viewer,
-  tokens: SessionState['tokens'],
+  state: SessionState,
   isPrecise: (tokenId: string) => boolean,
 ): GameMap {
   if (viewer.role === 'gm') return map;
@@ -322,7 +339,7 @@ function redactMap(
     ...map,
     fog: redactFog(map.fog, viewer.playerId),
     walls: redactWalls(map.walls),
-    lights: visibleLights(map, tokens, isPrecise),
+    lights: visibleLights(map, state, viewer, isPrecise),
     // As armadilhas escondidas são só do mestre (nota 0128).
     traps: [],
   };
@@ -545,7 +562,7 @@ export function viewOf(
   return {
     ...publicState,
     chat: chat.map((e) => redactEntry(e, viewer, state.tokens)),
-    maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state.tokens, (tokenId) => detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE)])),
+    maps: Object.fromEntries(Object.entries(state.maps).map(([id, m]) => [id, redactMap(m, viewer, state, (tokenId) => detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE)])),
     tokens: visibleTokens,
     characters: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])),
     ...(state.factions === undefined ? {} : { factions: visibleFactions(state, viewer) }),
@@ -789,11 +806,11 @@ export function opsFor(
     }
     const isPreciseForLights = (id: string): boolean => getDetAfter(id).level === DETECTION_LEVELS.PRECISE;
     if (op.path === '/maps' && op.op !== 'remove') {
-      return [{ ...op, value: Object.fromEntries(Object.entries(state.maps).map(([id, map]) => [id, redactMap(map, viewer, state.tokens, isPreciseForLights)])) }];
+      return [{ ...op, value: Object.fromEntries(Object.entries(state.maps).map(([id, map]) => [id, redactMap(map, viewer, state, isPreciseForLights)])) }];
     }
     if (MAP_PATH.test(op.path) && op.op !== 'remove') {
       const parsed = MapSchema.safeParse(op.value);
-      return parsed.success ? [{ ...op, value: redactMap(parsed.data, viewer, state.tokens, isPreciseForLights) }] : [];
+      return parsed.success ? [{ ...op, value: redactMap(parsed.data, viewer, state, isPreciseForLights) }] : [];
     }
     // As armadilhas escondidas são só do mestre (nota 0128).
     if (MAP_TRAPS_PATH.test(op.path)) return [];
@@ -807,7 +824,7 @@ export function opsFor(
     if (lights?.[1] !== undefined) {
       if (prevState) return [];
       const map = state.maps[lights[1]];
-      return map ? [{ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: visibleLights(map, state.tokens, isPreciseForLights) }] : [];
+      return map ? [{ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: visibleLights(map, state, viewer, isPreciseForLights) }] : [];
     }
 
     const tokenAny = TOKEN_ANY_PATH.exec(op.path);
@@ -874,8 +891,8 @@ export function opsFor(
   for (const map of Object.values(state.maps)) {
     const before = prevState.maps[map.id];
     if (!before) continue;
-    const after = visibleLights(map, state.tokens, (id) => getDetAfter(id).level === DETECTION_LEVELS.PRECISE);
-    if (JSON.stringify(visibleLights(before, prevState.tokens, (id) => getDetBefore(id).level === DETECTION_LEVELS.PRECISE)) !== JSON.stringify(after)) filtered.push({ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: after });
+    const after = visibleLights(map, state, viewer, (id) => getDetAfter(id).level === DETECTION_LEVELS.PRECISE);
+    if (JSON.stringify(visibleLights(before, prevState, viewer, (id) => getDetBefore(id).level === DETECTION_LEVELS.PRECISE)) !== JSON.stringify(after)) filtered.push({ op: 'replace', path: toPointer('maps', map.id, 'lights'), value: after });
   }
 
   // Emite `add`/`remove`/`replace` para tokens que entraram, saíram ou mudaram de nível/filtros de detecção.
