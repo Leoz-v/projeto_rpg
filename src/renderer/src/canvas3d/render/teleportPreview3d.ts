@@ -19,6 +19,11 @@ export class TeleportPreview3d {
   private pointer:{x:number;y:number}|undefined;
   private dirty=false;
   private last:LandingPreview|undefined;
+  private selected:LandingPreview|undefined;
+
+  setSelected(destination:Point|undefined):void{
+    this.selected=destination?this.evaluator.evaluate(destination):undefined;
+  }
   private lastCell:string|undefined;
   private destroyed=false;
 
@@ -75,6 +80,15 @@ export class TeleportPreview3d {
         prior=p;
       }
       g.stroke({color:0x9bbcff,width:1.5,alpha:0.55});
+    }
+    if(this.selected){
+      const points=this.selected.corners.map(p=>this.project(p));
+      if(points.every((p):p is Point=>p!==null)){
+        const first=points[0]!;
+        g.moveTo(first.x,first.y);
+        for(const p of points.slice(1))g.lineTo(p.x,p.y);
+        g.lineTo(first.x,first.y).stroke({color:0xffd257,width:3,alpha:1});
+      }
     }
     const preview=this.last;
     if(!preview)return;

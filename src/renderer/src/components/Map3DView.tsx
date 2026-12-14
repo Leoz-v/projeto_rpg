@@ -1,4 +1,5 @@
-import { WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
+import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
+import { spaceSquares } from 'rules-engine/space';
 import { MapToolbar } from './MapToolbar';
 import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
@@ -69,7 +70,17 @@ import { TargetHudControls } from './TargetHudControls';
  * vertical nos modos `perspective` e `orthographic`.
  */
 
+interface DraftTeleportPicker {
+  tokenId:string;
+  distanceFeet:number;
+  requiresSight:boolean;
+  selected:Point|undefined;
+  onSelect:(destination:Point)=>void;
+}
+
 interface Props {
+  /** Local draft mode: never dispatch movement, fog, targeting or spell intents. */
+  draftTeleport?: DraftTeleportPicker;
   view: TableView;
   map: GameMap;
   maxima: Record<string, number>;
@@ -147,8 +158,12 @@ function load2dBackgroundImage(sha256: string): Promise<HTMLImageElement> {
   });
 }
 
-export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap }: Props) {
+export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights = [], highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onClearTargets, onOpenSheet, onStage, isGm, onViewerModeChange, onEditMap, draftTeleport }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const draftOnly=draftTeleport!==undefined;
+  const draftRef=useRef(draftTeleport);
+  const previewRef=useRef<TeleportPreview3d|null>(null);
+  useLayoutEffect(()=>{draftRef.current=draftTeleport;previewRef.current?.setSelected(draftTeleport?.selected);},[draftTeleport]);
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
   const [loading, setLoading] = useState(true);
@@ -280,9 +295,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         surfaceGrid,
         {
           onFogPaint: (mapId, mode, cells) => {
+            if(draftOnly)return;
             void sendIntent({ kind: 'fog.manual.paint', data: { mapId, mode, cells } }).then(setError);
           },
           onFogRect: (mapId, mode, from, to) => {
+            if(draftOnly)return;
             void sendIntent({ kind: 'fog.manual.rect', data: { mapId, mode, from, to } }).then(setError);
           },
         },
@@ -295,12 +312,14 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           latest.current.onSelect(ids);
         },
         onMove: (tokenId, to, mode) => {
+          if(draftOnly)return;
           void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
             setError(refused);
             if (refused) tokens3d.revert(tokenId);
           });
         },
         onRotate: (tokenId, rotation) => {
+          if(draftOnly)return;
           void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
             setError(refused);
             if (refused) tokens3d.revert(tokenId);
@@ -481,9 +500,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         surfaceGrid,
         {
           onFogPaint: (mapId, mode, cells) => {
+            if(draftOnly)return;
             void sendIntent({ kind: 'fog.manual.paint', data: { mapId, mode, cells } }).then(setError);
           },
           onFogRect: (mapId, mode, from, to) => {
+            if(draftOnly)return;
             void sendIntent({ kind: 'fog.manual.rect', data: { mapId, mode, from, to } }).then(setError);
           },
         },
@@ -498,13 +519,15 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
             latest.current.onSelect(ids);
           },
           onMove: (tokenId, to, mode) => {
-            void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
+            if(draftOnly)return;
+          void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
               setError(refused);
               if (refused) tokens3d.revert(tokenId);
             });
           },
           onRotate: (tokenId, rotation) => {
-            void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
+            if(draftOnly)return;
+          void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
               setError(refused);
               if (refused) tokens3d.revert(tokenId);
             });
@@ -677,20 +700,25 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       latest.current.onStage(null);
       active?.destroy();
     };
-  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents]);
+  }, [map.id, sceneHash, bgHash, cellPx, mapWidth, mapHeight, mapName, hudEvents,draftOnly]);
 
   const { state, info } = view;
-  const placing = useAreaPlacement();
-  const teleport = placing?.teleport;
+  const globalPlacement=useAreaPlacement();
+  const placing=draftOnly?null:globalPlacement;
+  const teleport=placing?.teleport;
+  const pickTokenId=draftTeleport?.tokenId??teleport?.tokenId;
+  const pickRange=draftTeleport?.distanceFeet??teleport?.distanceFeet;
+  const pickSight=draftTeleport?.requiresSight??teleport?.requiresSight;
+  const picking=draftOnly||teleport!==undefined;
   const tools = useMapToolPanel(fogTool, onFogTool);
   const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? (draftTeleport?.tokenId??primarySelectedId) : null);
   const lightPlacement = useLightPlacement(
-    hostRef, map, isGm && lightingHudOpen && !teleport,
+    hostRef, map, isGm && lightingHudOpen && !picking,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
   );
 
@@ -703,7 +731,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     viewer.tokens3d.setScene({
       map: renderedMap,
       tokens,
-      canDrag: (token) => info.role === 'gm' || token.ownerIds.includes(info.playerId),
+      canDrag: (token) => !draftOnly && (info.role === 'gm' || token.ownerIds.includes(info.playerId)),
       selectedIds,
       targetedIds,
       targeting: targetingSettings,
@@ -717,17 +745,17 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: viewerInfo,
       fogViewer,
-      fogTool: isGm ? fogTool : 'none',
+      fogTool: isGm && !picking ? fogTool : 'none',
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights]);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
-    const activeFog = isGm && fogTool !== 'none' && !teleport;
-    const activeRuler = rulerActive && !activeFog && !teleport;
-    viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !teleport);
+    const activeFog = isGm && fogTool !== 'none' && !picking;
+    const activeRuler = rulerActive && !activeFog && !picking;
+    viewer.tokens3d.setInteractionEnabled(!activeRuler && !activeFog && !picking);
     viewer.ruler3d?.setActive(activeRuler);
     if (activeFog) {
       viewer.fog3d.setTool(fogTool);
@@ -736,7 +764,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       // Restaura cursor/ação da régua se ela estiver ativa.
       if (activeRuler) viewer.ruler3d?.setActive(true);
     }
-  }, [viewer, rulerActive, isGm, fogTool, teleport]);
+  }, [viewer, rulerActive, isGm, fogTool, picking]);
 
   useEffect(() => {
     if (teleport && teleport.mapId !== map.id) {
@@ -744,21 +772,24 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       return;
     }
     setLandingPreview(undefined);
-    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !teleport || !placing || loading) return;
-    const token = state.tokens[teleport.tokenId];
-    if (!token || token.mapId !== map.id) { cancelAreaPlacement(); return; }
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !pickTokenId || pickRange===undefined || pickSight===undefined || loading) return;
+    const token = state.tokens[pickTokenId];
+    if (!token || token.mapId !== map.id) { if(!draftOnly)cancelAreaPlacement(); return; }
     const evaluator=createTeleportPreviewEvaluator({
-      map,token,tokens:Object.values(state.tokens),distanceFeet:teleport.distanceFeet,
-      requiresSight:teleport.requiresSight,profile:visionProfiles?.[token.id],
+      map,token,tokens:Object.values(state.tokens),distanceFeet:pickRange,
+      requiresSight:pickSight,profile:visionProfiles?.[token.id],
       geometry:viewer.teleportGeometry,groundFeet:(x,z)=>viewer.tokens3d.teleportGroundFeet(x,z),
     });
-    const preview=new TeleportPreview3d(viewer.scene,evaluator,teleport.distanceFeet,
+    const preview=new TeleportPreview3d(viewer.scene,evaluator,pickRange,
       (x,y)=>viewer.tokens3d.pickTeleportGround(x,y),setLandingPreview);
+    previewRef.current=preview;
+    preview.setSelected(draftRef.current?.selected);
     viewer.tokens3d.setTeleportPicker(point => {
-      if(pendingTeleport.current||getAreaPlacement()!==placing)return;
       const candidate=evaluator.evaluate(point);
       setLandingPreview(candidate);
       if(candidate.validity==='blocked')return;
+      if(draftOnly){draftRef.current?.onSelect(candidate.destination);return;}
+      if(!placing||!teleport||pendingTeleport.current||getAreaPlacement()!==placing)return;
       pendingTeleport.current=placing;
       setTeleportPending(true);
       setError(null);
@@ -771,8 +802,29 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         .catch(()=>{if(getAreaPlacement()===placing)setError('Não foi possível resolver o teleporte');})
         .finally(()=>{if(pendingTeleport.current===placing){pendingTeleport.current=null;setTeleportPending(false);}});
     });
-    return () => { preview.destroy();viewer.tokens3d.setTeleportPicker(undefined); };
-  }, [viewer, teleport, placing, map, state.tokens, visionProfiles, loading]);
+    return () => { previewRef.current=null;preview.destroy();viewer.tokens3d.setTeleportPicker(undefined); };
+  }, [viewer, teleport, placing, map, state.tokens, visionProfiles, loading,draftOnly,pickTokenId,pickRange,pickSight]);
+
+  // Center once per loaded draft scene, not on each destination selection.
+  useEffect(()=>{
+    if(!draftOnly||!viewer||viewer.scene.isDestroyed||loading||!pickTokenId||pickRange===undefined)return;
+    const token=state.tokens[pickTokenId];
+    if(!token)return;
+    const side=spaceSquares(token.size);
+    const x=token.position.x/WORLD_UNITS_PER_CELL+side/2,z=token.position.y/WORLD_UNITS_PER_CELL+side/2;
+    const y=(viewer.tokens3d.teleportGroundFeet(x,z)+token.elevation)*METERS_PER_FOOT;
+    const centerX=x*TILE_SIZE_METERS,centerZ=z*TILE_SIZE_METERS;
+    const span=Math.max(8,pickRange*METERS_PER_FOOT*2.2);
+    const scene=viewer.scene;
+    scene.setCameraViewMode('perspective');
+    scene.orbit.target.set(centerX,y,centerZ);
+    scene.view.camera.position.set(centerX+span*0.65,y+span*0.8,centerZ+span*0.65);
+    scene.view.camera.lookAt({x:centerX,y,z:centerZ});
+    scene.orbit.update();
+    scene.app.canvas.tabIndex=0;
+    scene.app.canvas.setAttribute('aria-label','Mapa 3D de destino do teleporte');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keep the user's camera during token/state updates
+  },[draftOnly,viewer,loading,pickTokenId,pickRange]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -829,6 +881,20 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       (v ? cameraTargetToWorld2d(v.scene.orbit.target.x, v.scene.orbit.target.z) : { x: 0, y: 0 });
     void dropTokenOnMap(payload, worldCenter, map, state, !e.shiftKey).then(setError);
   };
+
+  if(draftOnly)return <div>
+    <p className="hint">Clique para escolher o destino; o contorno dourado marca a escolha. Nenhuma magia é conjurada até confirmar o formulário.</p>
+    <div ref={hostRef} aria-label="Mapa 3D do teleporte" style={{width:'100%',height:320,position:'relative',overflow:'hidden',background:'#101115'}} />
+    <div className="row">
+      <button type="button" disabled={loading} onClick={()=>setCamera('perspective')}>Perspectiva</button>
+      <button type="button" disabled={loading} onClick={()=>setCamera('top_down')}>Topo</button>
+      <button type="button" disabled={loading} onClick={()=>setCamera('orthographic')}>Ortográfica</button>
+    </div>
+    <p className="hint" role="status">{loading?'Carregando mapa 3D…':landingPreview
+      ? `${landingPreview.reason} · ${landingPreview.distanceFeet.toFixed(1)} ft · Δ altura ${landingPreview.deltaFeet.toFixed(1)} ft`
+      : 'Verde: prévia válida; vermelho: bloqueado; amarelo: não confirmado. O Host decide.'}</p>
+    {error&&<p role="alert">{error} — use as coordenadas abaixo.</p>}
+  </div>;
 
   return (
     <section

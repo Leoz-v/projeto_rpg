@@ -16,6 +16,7 @@ import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
 import { startAreaPlacement } from '../store/area-placement';
 import { TeleportDestinationPicker } from './TeleportDestinationPicker';
+import { TeleportDestinationPicker3D } from './TeleportDestinationPicker3D';
 import { teleportDestinationProblem } from '../../../shared/teleportation';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
@@ -429,14 +430,17 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
           teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight },
         });
       }}>Escolher destino no mapa</button>}
-      {draftRef && native3d && <p className="hint">Para selecionar visualmente no mapa 3D, adie a resolução e use o chat; ou informe as coordenadas abaixo.</p>}
-      {draftRef && !native3d && caster && map && <>
+      {draftRef && caster && map && <>
         <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
           {showMap ? 'Ocultar mapa' : 'Escolher destino no mapa'}
         </button>
-        {showMap && <TeleportDestinationPicker key={`${map.id}:${caster.id}`} map={map} token={caster}
-          distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
-          onSelect={at => { setCol(String(at.x / WORLD_UNITS_PER_CELL)); setRow(String(at.y / WORLD_UNITS_PER_CELL)); }} />}
+        {showMap && (native3d
+          ? <TeleportDestinationPicker3D key={`${map.id}:${caster.id}`} map={map} token={caster}
+              distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
+              onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />
+          : <TeleportDestinationPicker key={`${map.id}:${caster.id}`} map={map} token={caster}
+              distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
+              onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />)}
       </>}
       {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
       <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - 1} step={1} value={col} onChange={e => setCol(e.target.value)} /></label>
