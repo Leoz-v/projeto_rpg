@@ -1,3 +1,4 @@
+import { concentrationMatchesCast, concentrationMatchesLink } from '../../shared/protocol';
 import { applyHitPointChange, availableCharges, chargedItem, checkSummonPicks, isConsumed, itemMagicProblems, itemSummon, parseSpellBlockId, spellBlockId, summonView, usedItemName } from 'rules-engine';
 import { type ChatEntry, type Combat, type IntentData, type PatchOp, type Role, type SessionCharacter, type SummonOffer, type Token, type TokenSummon, toPointer } from '../../shared/protocol';
 import { inventoryEntry } from './characters';
@@ -34,7 +35,7 @@ interface Source {
   name: string;
   key: string;
   /** A Concentração que mantém as criaturas: a da magia conjurada, ou a que o item começa. */
-  concentration?: { spellId: string; start?: string } | undefined;
+  concentration?: { spellId: string; castingId?: string | undefined; start?: string } | undefined;
   entryOf?: string | undefined;
   /** O gasto do item (cargas, unidade), feito depois das conferências. */
   spend: () => PatchOp[];
@@ -60,7 +61,7 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
     by: summoner.by,
     source: source.name.slice(0, 100),
     key: source.key,
-    ...(source.concentration ? { concentration: { spellId: source.concentration.spellId } } : {}),
+    ...(source.concentration ? { concentration: { spellId: source.concentration.spellId, ...(source.concentration.castingId !== undefined ? { castingId: source.concentration.castingId } : {}) } } : {}),
     ...(offer.vanish ? { vanish: true as const } : {}),
     ...(offer.duration !== undefined ? { duration: offer.duration } : {}),
     ...(offer.withSummoner ? { withSummoner: true as const } : {}),
@@ -78,7 +79,7 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
   // Uma de cada vez (Find Familiar): a anterior da mesma fonte sai.
   const replaced = offer.unique ? active : [];
   const first: PatchOp[] = [...replaced.flatMap((t) => ended(ctx, playerId, t, 'replaced')), ...source.spend(), ...sharedOps];
-  if (source.concentration?.start !== undefined && summoner.character) first.push(...concentrateOnItem(ctx, playerId, summoner.character, source.concentration.spellId, source.concentration.start));
+  if (source.concentration?.start !== undefined && summoner.character) first.push(...concentrateOnItem(ctx, playerId, summoner.character, source.concentration.spellId, source.concentration.start, source.concentration.castingId));
   const ops = ctx.inSequence(first, [
     ...steps,
     () => joinSummoner(ctx, playerId, offer.initiative, own, created),
@@ -244,13 +245,13 @@ function fromCast(ctx: SessionContext, playerId: string, role: Role, entryId: st
   const character = ctx.ownCharacter(playerId, role, entry.characterId);
   if (ctx.current.chat.some((e) => e.kind === 'summoned' && e.entryOf === entry.id)) throw violation('As criaturas desta magia já foram invocadas');
   const { summon } = entry;
-  if (entry.concentration && character.concentration?.spellId !== summon.spellId) throw violation(`${character.name} não está mais concentrado em ${entry.spellName}`);
+  if (entry.concentration && !concentrationMatchesCast(character.concentration, summon.spellId, entry.id)) throw violation(`${character.name} não está mais concentrado em ${entry.spellName}`);
   return {
     offer: summon,
     summoner: characterSummoner(ctx, character),
     name: entry.spellName,
     key: summon.spellId,
-    ...(entry.concentration ? { concentration: { spellId: summon.spellId } } : {}),
+    ...(entry.concentration ? { concentration: { spellId: summon.spellId, ...(character.concentration?.castingId !== undefined ? { castingId: entry.id } : {}) } } : {}),
     entryOf: entry.id,
     spend: () => [],
   };
@@ -274,7 +275,7 @@ function fromItem(ctx: SessionContext, playerId: string, role: Role, characterId
     summoner: characterSummoner(ctx, character),
     name,
     key: item.id,
-    ...(summon.concentration ? { concentration: { spellId: item.id, start: name } } : {}),
+    ...(summon.concentration ? { concentration: { spellId: item.id, start: name, castingId: ctx.deps.newId() } } : {}),
     spend: () => {
       const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
       const unit: PatchOp[] = consumed ? [entry.quantity > 1 ? { op: 'replace', path: `${path}/quantity`, value: entry.quantity - 1 } : { op: 'remove', path }] : [];
@@ -284,10 +285,10 @@ function fromItem(ctx: SessionContext, playerId: string, role: Role, characterId
 }
 
 /** O item mantido com Concentração (Ring of Djinni Summoning): a anterior termina. */
-function concentrateOnItem(ctx: SessionContext, playerId: string, character: SessionCharacter, key: string, name: string): PatchOp[] {
+function concentrateOnItem(ctx: SessionContext, playerId: string, character: SessionCharacter, key: string, name: string, castingId?: string): PatchOp[] {
   return [
     ...(character.concentration ? endConcentration(ctx, playerId, character, 'replaced') : []),
-    { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId: key, name: name.slice(0, 100) } },
+    { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId: key, name: name.slice(0, 100), ...(castingId !== undefined ? { castingId } : {}) } },
     ctx.appendChat({ kind: 'concentration', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, spellName: name.slice(0, 100), event: 'started', notes: [] }),
   ];
 }
@@ -332,7 +333,7 @@ export function endedSummons(ctx: SessionContext, playerId: string): PatchOp[] {
     const summon = token.summon;
     if (!summon) continue;
     if (summon.vanish && token.hp && token.hp.damage >= token.hp.max) over.push({ token, reason: 'zero_hp' });
-    else if (summon.concentration && concentrationOf(ctx, summon) !== summon.concentration.spellId) over.push({ token, reason: 'concentration' });
+    else if (summon.concentration && !concentrationMatchesLink(concentrationOf(ctx, summon), summon.concentration)) over.push({ token, reason: 'concentration' });
     else if (summon.withSummoner && summonerGone(ctx, summon.by)) over.push({ token, reason: 'summoner_gone' });
   }
   if (over.length === 0) return [];
@@ -353,8 +354,8 @@ function summonerGone(ctx: SessionContext, by: TokenSummon['by']): boolean {
 }
 
 /** A magia em que quem invocou se concentra agora, se ainda está na mesa. */
-function concentrationOf(ctx: SessionContext, summon: TokenSummon): string | undefined {
+function concentrationOf(ctx: SessionContext, summon: TokenSummon) {
   const by = summon.by;
-  if ('characterId' in by) return ctx.current.characters[by.characterId]?.concentration?.spellId;
-  return ctx.current.tokens[by.tokenId]?.concentration?.spellId;
+  if ('characterId' in by) return ctx.current.characters[by.characterId]?.concentration;
+  return ctx.current.tokens[by.tokenId]?.concentration;
 }

@@ -1,5 +1,5 @@
 import { type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
-import { type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { concentrationMatchesCast, type SpellLink, type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 
 /**
@@ -21,6 +21,7 @@ interface Origin {
   area: Area;
   label: string;
   lasting: boolean;
+  spell?: SpellLink;
   /** De quem parte, se a origem diz (quem conjurou, o monstro). */
   caster?: Token | undefined;
 }
@@ -43,6 +44,7 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
     at: data.at,
     ...(from ? { fromTokenId: from.id } : {}),
     ...(data.source ? { source: data.source } : {}),
+    ...(origin.spell ? { spell: origin.spell } : {}),
     targets: targets.map((t) => t.id).slice(0, 500),
     lasting: origin.lasting,
   };
@@ -65,7 +67,15 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
       cast.tokenId !== undefined
         ? ctx.current.tokens[cast.tokenId]
         : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
-    return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
+    const holder = cast.tokenId !== undefined ? ctx.current.tokens[cast.tokenId] : cast.characterId !== undefined ? ctx.current.characters[cast.characterId] : undefined;
+    const spellId = cast.effect.spellId;
+    if (cast.concentration && !concentrationMatchesCast(holder?.concentration, spellId, cast.id)) throw violation('A Concentração desta conjuração terminou');
+    const casting = holder?.concentration?.castingId;
+    const link = cast.concentration
+      ? cast.tokenId !== undefined ? { tokenId: cast.tokenId, spellId, ...(casting !== undefined ? { castingId: casting } : {}) }
+        : cast.characterId !== undefined ? { characterId: cast.characterId, spellId, ...(casting !== undefined ? { castingId: casting } : {}) } : undefined
+      : undefined;
+    return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster, ...(link ? { spell: link } : {}) };
   }
   if (source && 'featureId' in source) {
     // A área de uma característica usada (Nature's Sanctuary; nota 0114): dura até alguém tirar.

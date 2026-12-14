@@ -504,8 +504,9 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
   const matches = (c: ConditionState['active'][number]): boolean => sameSpellLink(c.spell, link);
   const lift = (path: string, state: ConditionState, name: string, logTarget: { characterId: string } | { tokenId: string }): void => {
     const removed = state.active.filter(matches);
-    if (removed.length === 0) return;
-    ops.push({ op: 'replace', path, value: { ...state, active: withoutDependents(state.active.filter((c) => !matches(c))) } });
+    const repeats = state.repeats?.filter((r) => !sameSpellLink(r.spell, link));
+    if (removed.length === 0 && repeats?.length === state.repeats?.length) return;
+    ops.push({ op: 'replace', path, value: { ...state, active: withoutDependents(state.active.filter((c) => !matches(c))), ...(repeats !== undefined ? { repeats } : {}) } });
     for (const { condition } of removed) {
       ops.push(
         ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition }, notes: [`Fim de ${spellName}`.slice(0, 200)] }),
@@ -540,6 +541,13 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
         ctx.appendChat({ kind: 'spell_effect_ended', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, effectName: (linked[0]?.name ?? spellName).slice(0, 100), reason: 'concentration' }),
       );
     }
+  }
+  for (const template of Object.values(ctx.current.templates)) {
+    const source = template.source;
+    const entry = !template.spell && source && 'entryId' in source ? ctx.current.chat.find((e) => e.id === source.entryId) : undefined;
+    const legacyMatch = link.castingId === undefined && entry?.kind === 'spell_cast' && entry.concentration &&
+      entry.spellId === link.spellId && ('characterId' in link ? entry.characterId === link.characterId : entry.tokenId === link.tokenId);
+    if (sameSpellLink(template.spell, link) || legacyMatch) ops.push({ op: 'remove', path: toPointer('templates', template.id) });
   }
   ops.push(...removeSpellLights(ctx, link));
   return ops;
