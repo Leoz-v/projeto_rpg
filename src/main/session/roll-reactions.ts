@@ -293,7 +293,7 @@ function undoFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, to
   } else if (!entry.failure && entry.conditions.length > 0) {
     notes.push('As condições postas à mão ficam com o mestre');
   }
-  const link = entry.failure?.spell ? spellLinkOf(ctx, entry.failure.spell.entryId) : undefined;
+  const link = entry.failure?.spell ? spellLinkOf(ctx, entry.failure.spell.entryId, entry.failure.spell.zone) : undefined;
   if (link) ops.push(...liftSpellEffects(ctx, playerId, token, link));
   // A forma que a falha pôs (Polymorph; nota 0124).
   if (entry.failure?.form) ops.push(...undoFormFromSave(ctx, playerId, token, entry.id));
@@ -377,9 +377,10 @@ function applyFailure(ctx: SessionContext, playerId: string, entry: SaveEntry, t
 }
 
 /** Quem conjurou a magia da entrada `spell_cast` e qual. */
-function spellLinkOf(ctx: SessionContext, castEntryId: string): SpellLink | undefined {
-  const cast = ctx.current.chat.find((e) => e.id === castEntryId);
-  if (cast?.kind !== 'spell_cast' || !cast.effect) return undefined;
+function spellLinkOf(ctx: SessionContext, castEntryId: string, zone?: import('../../shared/protocol').SpellZoneCast): SpellLink | undefined {
+  const source = zone ? undefined : ctx.current.chat.find((e) => e.id === castEntryId);
+  const cast = zone ?? (source?.kind === 'spell_cast' ? source : undefined);
+  if (!cast?.effect || cast.id !== castEntryId) return undefined;
   const { spellId } = cast.effect;
   if (cast.tokenId !== undefined) return { tokenId: cast.tokenId, spellId };
   return cast.characterId !== undefined ? { characterId: cast.characterId, spellId } : undefined;

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { type ChatEntry, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession } from './executor';
+import { viewOf, opsFor, redactEntry } from './visibility';
 
 /**
  * As áreas de magia por turno (nota 0146): o "Sacerdote" do mestre é o Priest
@@ -84,6 +85,50 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     t.next(20);
     expect(t.last('save_roll')?.results[0]?.success).toBe(true);
     expect(t.conditionsOf('Goblin')).toEqual([]);
+  });
+
+  it('continues turn-start saves and failed-save effects after clearing the cast from chat', () => {
+    const t = table();
+    t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
+    const castId = t.last('spell_cast')?.id;
+    const template = Object.values(t.session.state.templates)[0];
+    expect(template?.spellZone?.id).toBe(castId);
+    t.session.handle(GM.playerId, { kind: 'chat.clear', data: {} });
+    expect(t.session.state.chat).toEqual([]);
+    expect(Object.values(t.session.state.templates)[0]?.id).toBe(template?.id);
+    t.fight('Goblin');
+    t.next(1);
+    expect(t.last('save_roll')).toMatchObject({ ability: 'con', results: [{ success: false }] });
+    expect(t.conditionsOf('Goblin')).toMatchObject([{ condition: 'poisoned' }]);
+    expect(t.valid()).toBe(true);
+    const viewer = { playerId: randomUUID(), role: 'player' as const };
+    const shown = viewOf(t.session.state, viewer);
+    expect(Object.values(shown.templates)[0]?.spellZone).toBeUndefined();
+    const save = t.last('save_roll');
+    if (!save || !template) throw new Error('missing save or template');
+    expect(save.failure?.spell?.zone?.id).toBe(castId);
+    expect(redactEntry(save, viewer, t.session.state.tokens)).not.toHaveProperty('failure.spell.zone');
+    const patch = opsFor([{ op: 'add', path: '/templates/' + template.id, value: template }], viewer, t.session.state);
+    expect(patch[0]).toMatchObject({ op: 'add' });
+    expect(patch[0]).not.toHaveProperty('value.spellZone');
+  });
+
+  it('continues entry saves after chat clear and stops when concentration ends', () => {
+    const t = table();
+    t.zone('sleet_storm', { x: 20, y: 20 });
+    t.session.handle(GM.playerId, { kind: 'chat.clear', data: {} });
+    t.fight('Goblin', 'Sacerdote');
+    t.move('Goblin', 20, 20, 1);
+    expect(t.last('save_roll')).toMatchObject({ ability: 'dex', results: [{ success: false }] });
+    expect(t.conditionsOf('Goblin').map(c => c.condition)).toContain('prone');
+    const before = t.saves();
+    t.move('Goblin', 10, 10);
+    t.move('Goblin', 20, 20);
+    expect(t.saves()).toBe(before);
+    t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
+    t.next(1);
+    expect(t.saves()).toBe(before);
+    expect(t.valid()).toBe(true);
   });
 
   it('nothing when the Concentration ends or out of the area', () => {
