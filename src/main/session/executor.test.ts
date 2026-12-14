@@ -3808,3 +3808,33 @@ describe('HostSession: NPC published homebrew passive effects', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('Reusable encounter blueprints', () => {
+  it('deploys independent fresh rosters and loot, rejects occupied positions and player edits', () => {
+    const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], rng: { roll: sides => sides } });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0]!;
+    const blueprint = { variants: [{ name: 'Normal', enemies: [{ monsterId: 'goblin_warrior', min: 1, positions: [{ x: 0, y: 0 }, { x: 100, y: 0 }], equipment: [{ itemId: 'rope', quantity: 1 }] }], loot: [{ itemId: 'rope', quantity: 1, chance: 100 }] }] };
+    const save: Intent = { kind: 'encounter.blueprint.save', data: { encounterId: source.id, expectedRevision: source.revision, blueprint } };
+    expect(rejection(session.handle(ANA.playerId, save))).toBe('not_allowed');
+    expect(applied(run(save))).toBe(true);
+    const deploy = (x: number): Intent => ({ kind: 'encounter.instantiate', data: { encounterId: source.id, expectedRevision: 2, mapId, variant: 'Normal', origin: { x, y: 200 } } });
+    expect(applied(run(deploy(0)))).toBe(true);
+    const before = session.state;
+    expect(rejection(run(deploy(0)))).toBe('rule_violation');
+    expect(session.state).toEqual(before);
+    expect(applied(run(deploy(400)))).toBe(true);
+    const records = Object.values(session.state.encounters ?? {});
+    const instances = records.filter(e => e.id !== source.id);
+    expect(instances).toHaveLength(2);
+    expect(instances.map(e => e.tokenIds.length)).toEqual([2, 2]);
+    expect(new Set(instances.flatMap(e => e.tokenIds)).size).toBe(4);
+    expect(new Set(instances.map(e => e.inventory.items[0]?.instanceId)).size).toBe(2);
+    expect(instances.every(e => e.tokenIds.every(id => session.state.tokens[id]?.npcInventory?.inventory.items.length === 1))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.tokenIds).toEqual([]);
+    expect(session.state.encounters?.[source.id]?.blueprint).toEqual(blueprint);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});

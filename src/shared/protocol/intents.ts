@@ -8,7 +8,7 @@ import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusF
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { ContentPayloadSchema } from './content';
-import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -576,6 +576,8 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.create'), data: EncounterDetailsSchema }),
   z.strictObject({ kind: z.literal('encounter.update'), data: EncounterDetailsSchema.safeExtend({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('encounter.blueprint.save'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), blueprint: EncounterBlueprintSchema }) }),
+  z.strictObject({ kind: z.literal('encounter.instantiate'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), mapId: UuidSchema, variant: NameSchema, origin: PointSchema }) }),
   z.strictObject({ kind: z.literal('encounter.start'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('encounter.loot.add'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(), quantity: QuantitySchema }) }),
   z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
