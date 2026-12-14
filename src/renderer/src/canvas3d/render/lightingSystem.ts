@@ -162,13 +162,14 @@ export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, Light
     sunElevationDeg: 62,
     sunIntensity: 0,
     sunColor: '#ffffff',
-    // Neutral presentation fill for GM overview and darkvision; rules-level darkness is set by the solver.
-    ambientIntensity: 0.18,
-    skyColor: '#ffffff',
-    groundColor: '#ffffff',
-    backdropColor: '#101010',
-    fogEnabled: false,
-    fogColor: '#101010',
+    // Diffuse presentation fill, not a celestial light or a rules-level light source.
+    // Different upper/lower bounce colors give rocks and props volume without a horizontal light direction.
+    ambientIntensity: 0.36,
+    skyColor: '#b6b5b0',
+    groundColor: '#494039',
+    backdropColor: '#100e0d',
+    fogEnabled: true,
+    fogColor: '#100e0d',
     shadowsEnabled: false,
     pointLightsEnabled: true,
     pointLightIntensity: 1.9,
@@ -614,8 +615,9 @@ export class LightingManager {
       backdropColor: backdropHex,
       fogEnabled: s.fogEnabled,
       fogColor: hexStringToNumber(s.fogColor, backdropHex),
-      fogNear: Math.max(48, maxSpan * 1.05),
-      fogFar: Math.max(150, maxSpan * 3.1),
+      // Subtle depth haze for caves, rather than the outdoor sky-colored atmosphere.
+      fogNear: s.preset === 'dungeon' ? Math.max(24, maxSpan * 0.8) : Math.max(48, maxSpan * 1.05),
+      fogFar: s.preset === 'dungeon' ? Math.max(80, maxSpan * 2.2) : Math.max(150, maxSpan * 3.1),
     });
 
     this.scene.skybox.applyLightingSettings(s);

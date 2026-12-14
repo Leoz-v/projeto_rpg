@@ -77,8 +77,8 @@ describe('visionShader3d', () => {
         expect(settings.preset).toBe('dungeon');
         expect(settings.sunIntensity).toBe(0);
         expect(settings.shadowsEnabled).toBe(false);
-        expect(settings.fogEnabled).toBe(false);
-        expect(settings.skyColor).toBe(settings.groundColor);
+        expect(settings.skyColor).not.toBe(settings.groundColor);
+        expect(settings.fogEnabled).toBe(ambientOverride !== 'bright');
         expect(settings.pointLightsEnabled).toBe(true);
         expect(settings).toEqual(mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'day', ambientOverride }));
       }

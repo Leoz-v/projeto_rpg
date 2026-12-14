@@ -160,10 +160,13 @@ export function mapLightingConfigToPreset(config: MapLightingConfig): Exclude<Li
 export function mapLightingConfigToSettings(config: MapLightingConfig): LightingSettings {
   const settings = createDefaultLightingSettings(mapLightingConfigToPreset(config));
   if (config.environment !== 'interior') return settings;
-  const ambientIntensity = config.ambientOverride === 'bright' ? 0.9
-    : config.ambientOverride === 'dim' ? 0.4
-      : settings.ambientIntensity;
-  return { ...settings, ambientIntensity };
+  if (config.ambientOverride === 'bright') {
+    return { ...settings, ambientIntensity: 0.95, skyColor: '#eee8df', groundColor: '#a09788', fogEnabled: false };
+  }
+  if (config.ambientOverride === 'dim') {
+    return { ...settings, ambientIntensity: 0.55, skyColor: '#cbc3b9', groundColor: '#66584b' };
+  }
+  return settings;
 }
 
 function occludedLightByte(lightCode: number): number {

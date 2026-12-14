@@ -58,6 +58,8 @@ export interface BuiltChunkMesh {
   readonly colorsRs2: Float32Array;
   /** Unlit pigment colors for PBR + dynamic sun shadow mode (linear RGBA). */
   readonly colorsAlbedo: Float32Array;
+  /** Diffuse cave pigment with azimuth-independent relief and stronger contact occlusion. */
+  readonly colorsInterior: Float32Array;
   /** Per-vertex surface metadata passed to `aColor1`: [waterMask, grainStrength, grainScale, quantize]. */
   readonly surfaceMeta: Float32Array;
   readonly indices: Uint16Array;
@@ -329,6 +331,7 @@ export function buildChunkMesh(
   const colorsFlat: number[] = [];
   const colorsRs2: number[] = [];
   const colorsAlbedo: number[] = [];
+  const colorsInterior: number[] = [];
   const surfaceMeta: number[] = [];
   const indices: number[] = [];
 
@@ -551,6 +554,18 @@ export function buildChunkMesh(
             1.0
           );
 
+          // Interior relief: no sun dot product or directional rock facet multiplier.
+          // Preserve hand-painted recesses and emphasize contact occlusion and slope magnitude.
+          const cornerOcc = blendCornerValues(weights, occSW, occSE, occNW, occNE);
+          const diffuseRelief = 0.58 + 0.42 * Math.max(0, Math.min(1, flatNy));
+          const interiorMod = diffuseRelief * cornerOcc * cornerOcc * faceWetShade * cornerPaintAo;
+          colorsInterior.push(
+            srgbChannelToLinear(Math.min(1, facePigment[0] * interiorMod)),
+            srgbChannelToLinear(Math.min(1, facePigment[1] * interiorMod)),
+            srgbChannelToLinear(Math.min(1, facePigment[2] * interiorMod)),
+            1.0
+          );
+
           // 4. Surface metadata for worldlabTerrainBit: [surfacePatternId, grainStrength, grainScale, quantizeHsl16]
           surfaceMeta.push(faceMat.surfacePattern, grainStrength, grainScale, 1.0);
         }
@@ -569,6 +584,7 @@ export function buildChunkMesh(
     colorsFlat: new Float32Array(colorsFlat),
     colorsRs2: new Float32Array(colorsRs2),
     colorsAlbedo: new Float32Array(colorsAlbedo),
+    colorsInterior: new Float32Array(colorsInterior),
     surfaceMeta: new Float32Array(surfaceMeta),
     indices: new Uint16Array(indices),
     triangleCount: indices.length / 3,

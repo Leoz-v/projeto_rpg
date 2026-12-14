@@ -154,7 +154,7 @@ export class TerrainRenderer {
   setDirectionalTerrainShading(enabled: boolean): void {
     if (this.directionalTerrainShading === enabled) return;
     this.directionalTerrainShading = enabled;
-    if (this.shadingMode !== 'pbr_shadows') this.refreshCachedChunkMeshes();
+    this.refreshCachedChunkMeshes();
   }
 
   private refreshCachedChunkMeshes(): void {
@@ -303,7 +303,7 @@ export class TerrainRenderer {
 
     const colors =
       !this.directionalTerrainShading
-        ? built.colorsAlbedo
+        ? built.colorsInterior
         : this.shadingMode === 'worldlab_flat'
           ? built.colorsFlat
           : this.shadingMode === 'rs2_gouraud'
