@@ -211,6 +211,38 @@ describe('class editor (note 0237)', () => {
   });
 });
 
+describe('subclass editor (note 0238)', () => {
+  const champion = compendium.subclasses.find((s) => s.id === 'champion');
+  const fighter = compendium.classes.find((c) => c.id === 'fighter');
+  if (!champion || !fighter) throw new Error('champion missing');
+
+  it('publishes a subclass of a published homebrew class and builds characters with it', () => {
+    const { session, records } = table();
+    const warrior = { ...fighter, id: 'homebrew_warrior', name: 'Guerreiro' };
+    const brute = { ...champion, id: 'homebrew_brute', name: 'Bruto', classId: 'homebrew_warrior' };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'subclass', definition: brute } } });
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'class', definition: warrior } } });
+    const id = (definitionId: string) => records().find((r) => r.definition.id === definitionId)?.id ?? '';
+    // A classe ainda é rascunho: a subclasse espera por ela.
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish', data: { id: id('homebrew_brute'), expectedRevision: 1 } }))).toBe('Classe inexistente: homebrew_warrior');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: id('homebrew_warrior'), expectedRevision: 1 } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: id('homebrew_brute'), expectedRevision: 1 } }))).toBe(true);
+
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Bruna' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = dwarfFighter as unknown as { character: { baseScores: SessionCharacter['baseScores']; steps: unknown[] } };
+    const steps = JSON.parse(JSON.stringify(fixture.character.steps.slice(0, 5)).replaceAll('"fighter"', '"homebrew_warrior"').replace('"champion"', '"homebrew_brute"')) as unknown;
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(steps) } }))).toBe(true);
+    const character = session.state.characters[characterId];
+    if (!character) throw new Error('missing character');
+    const built = characterSheet(character, campaignCompendium(compendium, session.state.content));
+    expect(built.sheet?.classes).toMatchObject([{ classId: 'homebrew_warrior', level: 3, subclassId: 'homebrew_brute' }]);
+    // Improved Critical, copiado do Champion, chega aos ataques (o desarmado existe sempre).
+    expect(built.sheet?.attacks.length).toBeGreaterThan(0);
+    expect(built.sheet?.attacks.every((attack) => attack.critRange === 19)).toBe(true);
+  });
+});
+
 describe('content catalog limits', () => {
   it('bounds dice in any field and the catalog as a whole', () => {
     expect(diceProblem(`${MAX_CONTENT_DICE}d6`)).toBeUndefined();

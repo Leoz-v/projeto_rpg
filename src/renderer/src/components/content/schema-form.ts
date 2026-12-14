@@ -6,6 +6,8 @@
 
 export interface JsonSchema {
   $ref?: string;
+  /** O nome de uma opção fixa (ex.: o nome de uma classe numa referência). */
+  title?: string;
   $defs?: Record<string, JsonSchema>;
   type?: string | string[];
   properties?: Record<string, JsonSchema>;
