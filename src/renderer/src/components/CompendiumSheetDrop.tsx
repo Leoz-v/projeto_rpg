@@ -6,7 +6,6 @@ import type { ItemSummary, SpellCatalogEntry, TableView } from '../../../shared/
 import { MAX_ADJUSTMENTS, MAX_ITEM_QUANTITY, type Intent } from '../../../shared/protocol';
 import { canOpenFullCharacter, canOpenFullNpc } from './tidy-actor-access';
 import { ABILITY_LABEL } from './sheet-labels';
-import { Icon } from './Icon';
 
 export type CompendiumRecipient = { kind: 'character' | 'npc'; id: string };
 type Drop = { entry: CompendiumEntry; recipient: CompendiumRecipient; node: HTMLElement };
@@ -45,23 +44,22 @@ function frameAt(point: { x: number; y: number }): HTMLElement | null {
   return document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-compendium-frame]') ?? null;
 }
 
-export function CompendiumResultRow({ entry, children }: { entry: CompendiumEntry; children: ReactNode }) {
+export function CompendiumResultRow({ entry, summary, children }: { entry: CompendiumEntry; summary: ReactNode; children: ReactNode }) {
   const draggable = entry.category === 'items' || entry.category === 'spells';
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
     id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry }, disabled: !draggable,
   });
   return <li className="compendium-result-row" ref={setNodeRef} data-compendium-draggable={draggable || undefined}
-    onPointerDown={event => {
-      // A normal click still opens details; moving past the sensor threshold
-      // starts a drag from the name as well as from the dedicated grip.
-      if (draggable && event.target instanceof Element && event.target.closest('summary')) listeners?.onPointerDown?.(event);
-    }}>
-    {draggable && <button type="button" className="secondary compendium-drag-handle" ref={setActivatorNodeRef}
-      {...attributes} {...listeners} aria-label={'Arrastar ' + entry.name}
-      title="Arraste para uma ficha aberta" style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
-      <Icon name="grip-vertical" />
-    </button>}
-    {children}
+    data-compendium-dragging={isDragging || undefined}>
+    <details className="compendium-entry">
+      <summary ref={setActivatorNodeRef} {...listeners}
+        aria-describedby={draggable ? attributes['aria-describedby'] : undefined}
+        aria-keyshortcuts={draggable ? 'D' : undefined}
+        title={draggable ? 'Arraste para uma ficha aberta; clique para ver detalhes.' : undefined}>
+        {summary}
+      </summary>
+      {children}
+    </details>
   </li>;
 }
 
@@ -187,7 +185,7 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
     document.addEventListener('pointerup', pointerUp, true);
     return () => { document.removeEventListener('pointerup', pointerUp, true); };
   }, []);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { keyboardCodes: { start: ['KeyD'], cancel: ['Escape'], end: ['Space', 'Enter', 'KeyD'] } }));
   const collision: CollisionDetection = ({ active: drag, pointerCoordinates, collisionRect, droppableContainers }) => {
     const entry = drag.data.current?.entry as CompendiumEntry | undefined;
     if (!entry || drop) return [];
@@ -222,6 +220,7 @@ export function CompendiumDropProvider({ view, children }: { view: TableView; ch
     }
   }
   return <DndContext sensors={sensors} collisionDetection={collision}
+    accessibility={{ screenReaderInstructions: { draggable: 'Pressione D para arrastar, use as setas para mover, Enter ou Espaço para soltar e Escape para cancelar. Enter ou Espaço sem arrastar abre os detalhes.' } }}
     onDragStart={event => { released.current = null; setNotice(undefined); setActive(event.active.data.current?.entry as CompendiumEntry | undefined); }}
     onDragCancel={() => { released.current = null; setActive(undefined); }} onDragEnd={finish}>
     {children}

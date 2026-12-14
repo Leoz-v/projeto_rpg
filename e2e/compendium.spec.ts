@@ -82,7 +82,7 @@ test('GM drops an item and spell onto an open character sheet in game mode', asy
   const modal = gm.page.getByRole('dialog', { name: 'Adicionar do compêndio' });
   await search.fill('longsword');
   await library.getByLabel('Categoria').selectOption('items');
-  await pointerDrag(library.getByRole('button', { name: 'Arrastar Longsword', exact: true }), sheet);
+  await pointerDrag(library.locator('summary').filter({ has: gm.page.getByText('Longsword', { exact: true }) }), sheet);
   await expect(modal.getByRole('button', { name: 'Adicionar item' })).toBeEnabled();
   await modal.getByRole('button', { name: 'Adicionar item' }).click();
   await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(item => item.itemId === 'longsword')).toBe(true);

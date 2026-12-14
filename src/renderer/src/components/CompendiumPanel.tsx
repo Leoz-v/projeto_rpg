@@ -164,15 +164,13 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
         <p className="error" role="alert">{error}</p>
         <button type="button" className="secondary" onClick={() => { setRetry(value => value + 1); }}>Tentar novamente</button>
       </div>}
-      {!directory && data && data.entries.some(entry => entry.category === 'items' || entry.category === 'spells') && <p className="hint">Arraste pelo nome ou ícone para uma ficha aberta e confirme a inclusão. Magias concedidas: somente mestre, em fichas de personagem.</p>}
+      {!directory && data && data.entries.some(entry => entry.category === 'items' || entry.category === 'spells') && <p className="hint">Arraste o cartão para uma ficha aberta e confirme a inclusão. Magias concedidas: somente mestre, em fichas de personagem.</p>}
       {!directory && data && data.entries.length > 0 && <ul className="compendium-results unlist" aria-label="Entradas do compêndio">
         {data.entries.map(entry => (
-          <CompendiumResultRow entry={entry} key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`}>
-            <details className="compendium-entry">
-              <summary>
-                <span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
-                <span className="tag">{entry.source === 'srd' ? 'SRD' : 'Campanha'}</span>
-              </summary>
+          <CompendiumResultRow entry={entry} key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`} summary={<>
+            <span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
+            <span className="tag">{entry.source === 'srd' ? 'SRD' : 'Campanha'}</span>
+          </>}>
               <div className="compendium-entry-body">
                 {entry.facts.length > 0 && <ul className="compendium-facts unlist" aria-label="Resumo">
                   {entry.facts.map((fact, i) => <li className="tag" key={`${i}:${fact}`}>{fact}</li>)}
@@ -181,7 +179,6 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
                 {entry.notes?.map((note, i) => <div className="compendium-note" key={`${i}:${note.title}`}><strong>{note.title}</strong><p>{note.text}</p></div>)}
                 {!entry.description && !entry.notes?.length && <p className="hint">Sem descrição adicional no catálogo.</p>}
               </div>
-            </details>
           </CompendiumResultRow>
         ))}
       </ul>}
