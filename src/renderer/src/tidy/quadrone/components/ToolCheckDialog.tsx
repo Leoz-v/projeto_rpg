@@ -20,7 +20,7 @@ export function ToolCheckDialog({ tool, roller, onClose }: {
     return () => node?.close();
   }, []);
 
-  return <dialog ref={dialog} className="tidy5e-dialog" aria-label={'Teste de ' + tool.name} onCancel={onClose}>
+  return <dialog ref={dialog} className="tidy-skill-config" aria-label={'Teste de ' + tool.name} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
     <form className="stack" onSubmit={event => {
       event.preventDefault();
       const target = { kind: 'tool' as const, toolId: tool.toolId, ability, ...(skill ? { skill } : {}) };
