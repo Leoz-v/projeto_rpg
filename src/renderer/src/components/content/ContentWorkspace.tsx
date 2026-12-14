@@ -77,7 +77,7 @@ function KindSection({ editor, records, onOpen }: { editor: ContentEditorKind; r
 
   return <SidebarSection id={`homebrew-${editor.kind}`} title={editor.plural} className="panel content-kind">
     <form className="stack" aria-labelledby={`${formId}-title`} onSubmit={e => { e.preventDefault(); void create(); }}>
-      <h3 id={`${formId}-title`} className="content-heading">Nova {editor.label.toLowerCase()}</h3>
+      <h3 id={`${formId}-title`} className="content-heading">{editor.words.new}</h3>
       {error && <p role="alert" className="error">{error}</p>}
       <label htmlFor={`${formId}-name`}>Nome</label>
       <input id={`${formId}-name`} value={name} maxLength={200} required onChange={e => { setName(e.target.value); }} />
@@ -91,7 +91,7 @@ function KindSection({ editor, records, onOpen }: { editor: ContentEditorKind; r
       <button type="submit" disabled={busy || !name.trim()}>{busy ? 'Criando…' : 'Criar rascunho'}</button>
     </form>
     <RecordList title={`Rascunhos (${drafts.length})`} records={drafts} action="Editar" onOpen={onOpen} />
-    <RecordList title={`Publicadas (${published.length})`} records={published} action="Abrir" onOpen={onOpen} />
+    <RecordList title={`${editor.words.published} (${published.length})`} records={published} action="Abrir" onOpen={onOpen} />
   </SidebarSection>;
 }
 
@@ -149,7 +149,7 @@ function ContentSheet({ view, record, editor, onClose }: { view: TableView; reco
     if (!result.ok || conflict) return;
     if (published) {
       const names = affectedCharacters(view.state, record.definition.id);
-      const who = names.length > 0 ? `\n\nPersonagens que usam esta ${editor.label.toLowerCase()}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
+      const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
       if (!window.confirm(`Salvar a mudança no conteúdo publicado? Todos na mesa recebem a versão nova.${who}`)) return;
     }
     void run({ kind: 'content.update', data: { id: record.id, expectedRevision: edit?.base ?? record.revision, content: result.payload } }, () => { setEdit(null); });
@@ -157,7 +157,7 @@ function ContentSheet({ view, record, editor, onClose }: { view: TableView; reco
 
   const panel = <section className="content-editor stack" aria-label={`Editar ${editor.label.toLowerCase()}`}>
     <div className="content-editor-bar row">
-      <strong>{published ? 'Publicada' : 'Rascunho'} · revisão {record.revision}{dirty ? ' · alterações não salvas' : ''}</strong>
+      <strong>{published ? 'No compêndio da campanha' : 'Rascunho'} · revisão {record.revision}{dirty ? ' · alterações não salvas' : ''}</strong>
       <button type="button" disabled={busy || !dirty || !result.ok || conflict} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button>
       <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
       {!published && <button type="button" className="secondary" disabled={busy || dirty || !result.ok}

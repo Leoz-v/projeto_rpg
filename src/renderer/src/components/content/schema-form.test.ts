@@ -1,11 +1,11 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { SPECIES_EDITOR } from './content-kinds';
+import { BACKGROUND_EDITOR, FEAT_EDITOR, SPECIES_EDITOR } from './content-kinds';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
 import {
-  defaultFor, discriminatorOf, issuesByPath, isObject, type JsonValue, resolve, switchVariant,
+  defaultFor, discriminatorOf, issuesByPath, isObject, itemsOf, type JsonValue, resolve, switchVariant,
   variantIndex, variantKey, variantsOf,
 } from './schema-form';
 
@@ -13,7 +13,7 @@ import {
 
 const root = SPECIES_EDITOR.jsonSchema();
 const levels = resolve(root.properties?.levels ?? {}, root);
-const grant = resolve(resolve(levels.items ?? {}, root).properties?.grants?.items ?? {}, root);
+const grant = resolve(itemsOf(resolve(itemsOf(levels) ?? {}, root).properties?.grants ?? {}) ?? {}, root);
 const grants = variantsOf(grant, root);
 
 describe('schema form logic', () => {
@@ -111,5 +111,44 @@ describe('grant variants', () => {
       const value = defaultFor(variant, root);
       expect(isObject(value) && value.kind).toBe(variant.properties?.kind?.const);
     }
+  });
+});
+
+describe('background and feat editors (note 0235)', () => {
+  const compendium = loadSrdCompendium();
+
+  it('starts tuples with every position and records empty', () => {
+    const background = BACKGROUND_EDITOR.jsonSchema();
+    expect(defaultFor(background.properties?.abilityOptions ?? {}, background)).toEqual(['str', 'str', 'str']);
+    const feat = FEAT_EDITOR.jsonSchema();
+    const prerequisite = resolve(feat.properties?.prerequisite ?? {}, feat);
+    expect(defaultFor(prerequisite.properties?.anyAbilityAtLeast ?? {}, feat)).toEqual({});
+  });
+
+  it('accepts blank entries and copies of every SRD background and feat', () => {
+    expect(BACKGROUND_EDITOR.validate(BACKGROUND_EDITOR.blank('homebrew_bg', 'Teste')).ok).toBe(true);
+    expect(FEAT_EDITOR.validate(FEAT_EDITOR.blank('homebrew_feat', 'Teste')).ok).toBe(true);
+    for (const background of compendium.backgrounds) {
+      expect(BACKGROUND_EDITOR.validate({ ...background, id: 'homebrew_copy' } as unknown as JsonValue).ok, background.id).toBe(true);
+    }
+    for (const feat of compendium.feats) {
+      expect(FEAT_EDITOR.validate({ ...feat, id: 'homebrew_copy' } as unknown as JsonValue).ok, feat.id).toBe(true);
+    }
+  });
+
+  it('rejects repeated abilities in a background', () => {
+    const result = BACKGROUND_EDITOR.validate({ ...BACKGROUND_EDITOR.blank('homebrew_bg', 'Teste') as object, abilityOptions: ['str', 'str', 'dex'] });
+    expect(result.ok).toBe(false);
+  });
+
+  it('projects backgrounds and feats onto the read-only Tidy sheet', () => {
+    const acolyte = compendium.backgrounds.find(b => b.id === 'acolyte');
+    expect(BACKGROUND_EDITOR.project({ ...acolyte, id: 'homebrew_acolyte' } as unknown as JsonValue)).toMatchObject({
+      subtype: 'background', details: { abilityScores: 'Inteligência, Sabedoria, Carisma', originFeat: 'magic initiate cleric', skills: 'insight, religion' },
+    });
+    const asi = compendium.feats.find(f => f.id === 'ability_score_improvement');
+    expect(FEAT_EDITOR.project({ ...asi, id: 'homebrew_asi' } as unknown as JsonValue)).toMatchObject({
+      subtype: 'feat', details: { featType: 'general', prerequisites: 'Nível 4+', repeatable: true },
+    });
   });
 });

@@ -11,7 +11,12 @@ export interface JsonSchema {
   properties?: Record<string, JsonSchema>;
   required?: string[];
   additionalProperties?: boolean | JsonSchema;
-  items?: JsonSchema;
+  /** As chaves aceitas de um registro (ex.: os atributos de "FOR ou DES 13"). */
+  propertyNames?: JsonSchema;
+  /** `false` numa tupla: só as posições de `prefixItems`. */
+  items?: JsonSchema | boolean;
+  /** As posições fixas de uma tupla. */
+  prefixItems?: JsonSchema[];
   oneOf?: JsonSchema[];
   anyOf?: JsonSchema[];
   enum?: unknown[];
@@ -54,6 +59,13 @@ export function variantsOf(node: JsonSchema, root: JsonSchema): JsonSchema[] {
   const list = node.oneOf ?? node.anyOf;
   return list ? list.map(v => resolve(v, root)).filter(v => v.type !== 'null') : [];
 }
+
+/** Um registro: objeto sem propriedades fixas, com o schema dos valores em `additionalProperties`. */
+export const isRecord = (node: JsonSchema): boolean =>
+  node.properties === undefined && typeof node.additionalProperties === 'object';
+
+/** O schema dos itens de uma lista (não de uma tupla). */
+export const itemsOf = (node: JsonSchema): JsonSchema | undefined => (typeof node.items === 'object' ? node.items : undefined);
 
 export const isNullable = (node: JsonSchema): boolean => (node.oneOf ?? node.anyOf ?? []).some(v => v.type === 'null');
 
@@ -115,6 +127,7 @@ export function defaultFor(node: JsonSchema, root: JsonSchema, depth = 0): JsonV
   const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
   switch (type) {
     case 'object': {
+      if (isRecord(schema)) return {};
       const result: JsonObject = {};
       for (const key of schema.required ?? []) {
         const property = schema.properties?.[key];
@@ -123,8 +136,10 @@ export function defaultFor(node: JsonSchema, root: JsonSchema, depth = 0): JsonV
       return result;
     }
     case 'array': {
+      if (schema.prefixItems) return depth < 16 ? schema.prefixItems.map(item => defaultFor(item, root, depth + 1)) : [];
+      const items = itemsOf(schema);
       const count = schema.minItems ?? 0;
-      return schema.items && depth < 16 ? Array.from({ length: count }, () => defaultFor(schema.items ?? {}, root, depth + 1)) : [];
+      return items && depth < 16 ? Array.from({ length: count }, () => defaultFor(items, root, depth + 1)) : [];
     }
     case 'string': return '';
     case 'integer':
