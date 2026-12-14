@@ -73,7 +73,7 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
     const x=destination.x/unit,z=destination.y/unit,cx=x+side/2,cz=z+side/2;
     const inBounds=x>=0&&z>=0&&x+side<=map.width&&z+side<=map.height;
     const landingGround=inBounds?ground(cx,cz):undefined;
-    const landingFeet=landingGround??groundFeet(cx,cz);
+    const landingFeet=landingGround??(inBounds?groundFeet(cx,cz):0);
     const deltaFeet=landingFeet-originFeet;
     const distance=Math.hypot((cx-ox)*5,(cz-oz)*5,deltaFeet);
     let validity:PreviewValidity='unknown';
@@ -101,5 +101,12 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
       world(px!,pz!, (plane?planeFeet(plane,px!,pz!):landingFeet)+0.08));
     return {destination,validity,distanceFeet:distance,deltaFeet,corners,center:world(cx,cz,landingFeet+0.08),reason};
   };
-  return {origin, evaluate};
+  /** Manual coordinates and clicks share the same footprint/range validator.
+   * Never sample or draw an off-map or noninteger manual input. */
+  const selectedPreview=(point:Point|undefined):LandingPreview|undefined=>{
+    if(!point||!Number.isSafeInteger(point.x)||!Number.isSafeInteger(point.y)||
+      point.x<0||point.y<0||point.x/unit+side>map.width||point.y/unit+side>map.height)return undefined;
+    return evaluate(point);
+  };
+  return {origin, evaluate,selectedPreview};
 }

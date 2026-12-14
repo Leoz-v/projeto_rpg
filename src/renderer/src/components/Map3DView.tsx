@@ -163,7 +163,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const draftOnly=draftTeleport!==undefined;
   const draftRef=useRef(draftTeleport);
   const previewRef=useRef<TeleportPreview3d|null>(null);
-  useLayoutEffect(()=>{draftRef.current=draftTeleport;previewRef.current?.setSelected(draftTeleport?.selected);},[draftTeleport]);
+  const selectedX=draftTeleport?.selected?.x,selectedY=draftTeleport?.selected?.y;
+  useLayoutEffect(()=>{draftRef.current=draftTeleport;},[draftTeleport]);
+  useLayoutEffect(()=>{previewRef.current?.setSelected(selectedX===undefined||selectedY===undefined?undefined:{x:selectedX,y:selectedY});},[selectedX,selectedY]);
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
   const [loading, setLoading] = useState(true);
@@ -520,14 +522,14 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
           },
           onMove: (tokenId, to, mode) => {
             if(draftOnly)return;
-          void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
+            void sendIntent({ kind: 'token.move', data: { tokenId, to, mode } }).then((refused) => {
               setError(refused);
               if (refused) tokens3d.revert(tokenId);
             });
           },
           onRotate: (tokenId, rotation) => {
             if(draftOnly)return;
-          void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
+            void sendIntent({ kind: 'token.update', data: { tokenId, rotation } }).then((refused) => {
               setError(refused);
               if (refused) tokens3d.revert(tokenId);
             });
@@ -823,6 +825,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     scene.orbit.update();
     scene.app.canvas.tabIndex=0;
     scene.app.canvas.setAttribute('aria-label','Mapa 3D de destino do teleporte');
+    // Clicking the canvas moves focus away from the coordinate inputs, while
+    // the enclosing dialog prevents global shortcuts in the main map.
+    const focus=()=>scene.app.canvas.focus({preventScroll:true});
+    scene.app.canvas.addEventListener('pointerdown',focus);
+    return ()=>{scene.app.canvas.removeEventListener('pointerdown',focus);};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keep the user's camera during token/state updates
   },[draftOnly,viewer,loading,pickTokenId,pickRange]);
 

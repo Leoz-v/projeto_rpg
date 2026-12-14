@@ -22,7 +22,7 @@ export class TeleportPreview3d {
   private selected:LandingPreview|undefined;
 
   setSelected(destination:Point|undefined):void{
-    this.selected=destination?this.evaluator.evaluate(destination):undefined;
+    this.selected=this.evaluator.selectedPreview(destination);
   }
   private lastCell:string|undefined;
   private destroyed=false;

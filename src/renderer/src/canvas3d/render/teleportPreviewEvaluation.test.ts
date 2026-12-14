@@ -30,6 +30,16 @@ describe('3D teleport preview',()=>{
     expect(createTeleportPreviewEvaluator({...base,profile:undefined}).evaluate({x:400,y:100}).validity).toBe('unknown');
     expect(createTeleportPreviewEvaluator(base).evaluate({x:400,y:100}).validity).toBe('valid');
   });
+  it('keeps a selected draft coordinate local and excludes invalid manual inputs',()=>{
+    const evaluator=createTeleportPreviewEvaluator(base);
+    const at={x:400,y:100};
+    expect(evaluator.selectedPreview(at)?.destination).toEqual(at);
+    expect(evaluator.selectedPreview(undefined)).toBeUndefined();
+    expect(evaluator.selectedPreview({x:-100,y:100})).toBeUndefined();
+    expect(evaluator.selectedPreview({x:Infinity,y:100})).toBeUndefined();
+    expect(evaluator.selectedPreview({x:2000,y:100})).toBeUndefined();
+    expect(token.position).toEqual({x:100,y:100});
+  });
   it('checks visible occupancy and full footprint on flat and native maps',()=>{
     const other={...token,id:'other',position:{x:400,y:100}};
     expect(createTeleportPreviewEvaluator({...base,tokens:[token,other]}).evaluate({x:450,y:150}).validity).toBe('blocked');
