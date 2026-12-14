@@ -8,14 +8,19 @@ import { FiligreeCard } from './components/FiligreeCard';
 import { useTidyContextMenu } from './context-menu/FloatingContextMenu';
 import { TidyMenuButton } from './context-menu/TidyMenuButton';
 import { characterSkillMenu } from './context-menu/character-skill-menu';
+import { characterToolMenu } from './context-menu/character-tool-menu';
+import { characterToolRows } from './features/character-tools';
+import { ToolCheckDialog } from './components/ToolCheckDialog';
 import {
+  ABILITY_LABEL,
+  signed,
   conditionLabel,
   damageLabel,
   formatVisionSummary,
   nameOf,
   sizeLabel,
 } from './labels';
-import type { MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import type { TidyCharacterContext, TidySkillEntry } from './types';
 import { CharacterSidebarConfiguration, useCharacterSidebarTabs } from './components/CharacterSidebarTabs';
 import { TidyTabs } from './components/TidyTabs';
@@ -50,7 +55,12 @@ export function CharacterSkillsCards({ ctx, showFiligree = false, visible = true
   const { openMenu } = useTidyContextMenu();
   const { sheet, sheetView, canEdit, actions, setDetail, theme } = ctx;
   const { names } = sheetView;
-  const { proficiencies } = sheet;
+  const tools = characterToolRows(sheet);
+  const [configuredToolId, setConfiguredToolId] = useState<string | null>(null);
+  const configuredTool = tools.find(tool => tool.id === configuredToolId)?.check;
+  useEffect(() => {
+    if (!visible || !canEdit || !configuredTool) setConfiguredToolId(null);
+  }, [visible, canEdit, configuredTool]);
   const configurable = ctx.canEdit && ctx.unlocked && !!ctx.selectTab && (!!ctx.slots.buildPanel || (ctx.isGm && !!ctx.slots.adjustments));
   const visibleSkills = onlyProficient ? ctx.skills.filter(s => s.proficiency !== 'none') : ctx.skills;
   const inspectSkill = (skill: TidySkillEntry) => setDetail({ title: skill.label, stat: skill.stat, signedTotal: true });
@@ -129,20 +139,36 @@ export function CharacterSkillsCards({ ctx, showFiligree = false, visible = true
   </>;
   const toolsContent = <>
     <SkillConfiguration ctx={ctx} visible={visible} toolHeader={{ showFiligree }} />
-                {proficiencies.tools.length > 0 ? <ul className="tool-list unlist use-ability-list">
-                  {proficiencies.tools.map((tool) => {
-                    const reference = toolReference(tool, sheetView.inventoryDetails);
-                    return <TidyTooltip key={tool.id} disabled={!visible || !toolReferences} content={<section><h3>{nameOf(tool.id, names)}</h3><p style={{ whiteSpace: 'pre-line' }}>{reference}</p></section>}
-                      renderTrigger={trigger => <li {...trigger} className="aux-config" data-key={tool.id} data-tooltip-direction="RIGHT" tabIndex={visible && toolReferences ? 0 : undefined} aria-label={visible && toolReferences ? `${nameOf(tool.id, names)}: ${reference}` : undefined}>
-                      <ProficiencyIndicator value={proficiencyValue(tool.level)} name={nameOf(tool.id, names)} />
-                      <span className="skill-ability font-label-medium color-text-gold-emphasis" title="Atributo de ferramenta não disponibilizado pelo Host" aria-label="Atributo desconhecido">—</span>
-                      <button type="button" disabled className="button button-borderless use-ability-roll-button" data-tidy-sheet-part="tool-roller"
-                        title={visible && toolReferences ? undefined : "O Host não disponibiliza rolagem de ferramenta"}>{nameOf(tool.id, names)}</button>
-                      <span className="modifier color-text-lighter" title="Modificador de ferramenta não disponibilizado pelo host" aria-label="Modificador desconhecido">—</span>
+                {tools.length > 0 ? <ul className="tool-list unlist use-ability-list">
+                  {tools.map((tool) => {
+                    const check = tool.check;
+                    const label = check?.name ?? nameOf(tool.id, names);
+                    const reference = toolReference(tool, sheetView.inventoryDetails, check);
+                    const canRoll = visible && canEdit && !!check && !!ctx.roller;
+                    const inspect = check ? () => setDetail({ title: label, stat: check, signedTotal: true }) : undefined;
+                    const menu = (event: MouseEvent) => {
+                      if (!menusEnabled) { event.preventDefault(); inspect?.(); return; }
+                      openMenu(event, characterToolMenu({
+                        toolId: tool.id, label, canRoll, roller: ctx.roller, inspect,
+                        configure: check ? () => setConfiguredToolId(tool.id) : undefined,
+                        isFavorite: ctx.favorites.has('tool:' + tool.id),
+                        toggleFavorite: () => ctx.toggleFavorite('tool:' + tool.id),
+                      }), theme);
+                    };
+                    return <TidyTooltip key={tool.id} disabled={!visible || !toolReferences} content={<section><h3>{label}</h3><p style={{ whiteSpace: 'pre-line' }}>{reference}</p></section>}
+                      renderTrigger={trigger => <li {...trigger} className="aux-config" data-key={tool.id} data-tooltip-direction="RIGHT" tabIndex={visible && toolReferences ? 0 : undefined} aria-label={visible && toolReferences ? `${label}: ${reference}` : undefined}>
+                      <ProficiencyIndicator value={proficiencyValue(tool.level)} name={label} />
+                      <span className="skill-ability font-label-medium color-text-gold-emphasis" title={check ? ABILITY_LABEL[check.ability].long : 'Atributo de ferramenta não disponibilizado pelo Host'} onContextMenu={menu}>{check ? ABILITY_LABEL[check.ability].short : '—'}</span>
+                      <button type="button" disabled={!canRoll} className="button button-borderless use-ability-roll-button" data-tidy-sheet-part="tool-roller"
+                        title={canRoll ? `Rolar ${label} (clique direito para opções)` : 'Rolagem indisponível'}
+                        onClick={() => { if (canRoll) ctx.roller?.roll({ kind: 'tool', toolId: tool.id }); }}
+                        onContextMenu={menu}>{label}</button>
+                      <span className="modifier color-text-lighter" title={check ? statReference(check) : 'Modificador desconhecido'} onContextMenu={menu}>{check ? signed(check.total) : '—'}</span>
                       <FavoriteAction active={ctx.favorites.has('tool:' + tool.id)} toggle={() => ctx.toggleFavorite('tool:' + tool.id)} />
                     </li>} />;
                   })}
-                </ul> : <div className="tools-empty">Nenhuma ferramenta proficiente.</div>}
+                </ul> : <div className="tools-empty">Nenhuma ferramenta conhecida.</div>}
+    {visible && canEdit && configuredTool && ctx.roller && <ToolCheckDialog key={configuredTool.toolId} tool={configuredTool} roller={ctx.roller} onClose={() => setConfiguredToolId(null)} />}
   </>;
   return <>
     {showFiligree ? <FiligreeCard className="skills card">{skillsContent}</FiligreeCard> : <div className="skills card">{skillsContent}</div>}

@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { deriveSheet } from '../../src/engine/sheet';
+import { sheetD20 } from '../../src/engine/sheet-roll';
+import { rollD20 } from '../../src/engine/d20';
+import { CharacterSchema, GmAdjustmentSchema } from '../../src/schemas/character';
+import { InventorySchema } from '../../src/schemas/inventory';
+import type { Effect } from '../../src/schemas/effect';
+import type { ToolCheckTarget } from '../../src/engine/types';
+import { loadSrdCompendium } from '../../src/srd';
+import halflingBard from '../fixtures/halfling-bard-6.json';
+
+const compendium = loadSrdCompendium();
+const thieves = { kind: 'tool', toolId: 'thieves_tools' } as const;
+const flute = { kind: 'tool', toolId: 'musical_instrument_flute' } as const;
+const trained = { type: 'grant_proficiency', category: 'tool', id: thieves.toolId } as const;
+const skilled = { type: 'grant_proficiency', category: 'skill', id: 'sleight_of_hand' } as const;
+const derive = (target?: ToolCheckTarget, effects: Effect[] = [], options: { owned?: boolean; poisoned?: boolean; exhaustion?: number } = {}) =>
+  deriveSheet({
+    character: CharacterSchema.parse(halflingBard.character),
+    inventory: InventorySchema.parse({ items: [
+      ...halflingBard.inventory.items,
+      ...(options.owned === false ? [] : [{ instanceId: 'tools', itemId: thieves.toolId }]),
+    ] }),
+    adjustments: effects.length ? [GmAdjustmentSchema.parse({ id: 'test_adjustment', name: 'Teste', effects })] : [],
+    compendium,
+    conditions: { active: options.poisoned ? [{ condition: 'poisoned' }] : [], exhaustion: options.exhaustion ?? 0 },
+  }, target);
+
+describe('SRD 5.2.1 tool checks', () => {
+  it('derives an untrained owned tool and a proficient tool not in the inventory', () => {
+    const sheet = derive();
+    expect(sheet.toolChecks.find(t => t.toolId === thieves.toolId)).toMatchObject({ name: "Thieves' Tools", ability: 'dex', toolProficiency: 'none', total: 2 });
+    expect(sheetD20(sheet, thieves)?.input).toMatchObject({ modifier: 2, mode: 'normal' });
+    expect(sheetD20(sheet, flute)?.input).toMatchObject({ modifier: 7, mode: 'normal' });
+    expect(sheetD20(derive(undefined, [], { owned: false }), thieves)).toBeUndefined();
+    expect(sheetD20(sheet, { kind: 'tool', toolId: 'dagger' })).toBeUndefined();
+    expect(sheetD20(sheet, { kind: 'tool', toolId: 'unknown' })).toBeUndefined();
+  });
+
+  it('uses the highest applicable proficiency once and gains advantage only with both', () => {
+    const target = { ...thieves, skill: 'sleight_of_hand' } as const;
+    expect(sheetD20(derive(target), target)?.input).toMatchObject({ modifier: 3, mode: 'normal' }); // Jack of All Trades, because a skill is relevant.
+    expect(sheetD20(derive(target, [trained]), target)?.input).toMatchObject({ modifier: 5, mode: 'normal' });
+    expect(sheetD20(derive(target, [skilled]), target)?.input).toMatchObject({ modifier: 5, mode: 'normal' });
+    expect(sheetD20(derive(target, [trained, skilled]), target)?.input).toMatchObject({ modifier: 5, mode: 'advantage' });
+    const expert = sheetD20(derive(target, [trained, { ...skilled, level: 'expertise' }]), target);
+    expect(expert?.input).toMatchObject({ modifier: 8, mode: 'advantage' });
+    expect(expert?.parts.filter(p => p.label === 'Especialização')).toEqual([{ label: 'Especialização', value: 6 }]);
+    expect(sheetD20(derive(target, [{ ...trained, level: 'expertise' }, { ...skilled, level: 'expertise' }]), target)?.input.modifier).toBe(8);
+  });
+
+  it('uses a selected ability, skill effects, general d20 effects, and exhaustion', () => {
+    const target = { ...thieves, ability: 'int', skill: 'sleight_of_hand' } as const;
+    const sheet = derive(target, [
+      trained, skilled,
+      { type: 'flat_bonus', target: 'check.int', value: 2 },
+      { type: 'flat_bonus', target: 'skill.sleight_of_hand', value: 1 },
+      { type: 'd20_rule', rule: 'minimum_die', value: 10, target: 'check.proficient' },
+      { type: 'd20_bonus', dice: '1d4', target: 'check.all' },
+    ], { poisoned: true, exhaustion: 1 });
+    const roll = sheetD20(sheet, target);
+    expect(roll?.input).toMatchObject({ modifier: 4, mode: 'normal' });
+    expect(roll?.advantage).toContain('Proficiência em ferramenta e perícia');
+    expect(roll?.disadvantage).toContain('Envenenado');
+    expect(roll?.input.rules).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'minimum_die', value: 10 })]));
+    expect(roll?.input.bonusDice).toEqual(expect.arrayContaining([expect.objectContaining({ dice: '1d4' })]));
+    expect(roll?.parts.reduce((sum, part) => sum + part.value, 0)).toBe(roll?.input.modifier);
+    if (!roll) throw new Error('sem teste de ferramenta');
+    const result = rollD20({ ...roll.input, dc: 15 }, { roll: sides => sides === 20 ? 7 : 2 });
+    expect(result.total).toBe(16);
+    expect(result.success).toBe(true);
+    expect(sheetD20(sheet, { ...thieves, ability: 'wis' })).toBeUndefined();
+    expect(sheetD20(sheet, thieves)?.input.modifier).toBe(3); // DES + proficiência − exaustão.
+  });
+
+  it('uses Reliable Talent for tool-only proficiency, without adding Jack of All Trades', () => {
+    const effect = { type: 'd20_rule', rule: 'minimum_die', value: 10, target: 'check.proficient' } as const;
+    const sheet = derive(undefined, [trained, effect]);
+    const roll = sheetD20(sheet, thieves, { disadvantage: true });
+    expect(roll?.input).toMatchObject({ modifier: 5, mode: 'disadvantage' });
+    expect(roll?.input.rules).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'minimum_die', value: 10 })]));
+    expect(sheetD20(derive(undefined, [effect]), thieves)?.input.rules).not.toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'minimum_die' })]));
+  });
+
+  it('accepts an alternative ability and a proficient skill with an existing instrument', () => {
+    const target = { ...flute, ability: 'dex', skill: 'performance' } as const;
+    expect(sheetD20(derive(target), target)?.input).toMatchObject({ modifier: 8, mode: 'advantage' });
+  });
+});

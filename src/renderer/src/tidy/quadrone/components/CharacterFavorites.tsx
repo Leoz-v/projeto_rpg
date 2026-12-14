@@ -17,6 +17,8 @@ import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
 import { TidyMenuButton } from '../context-menu/TidyMenuButton';
 import { buildFavoriteContextMenu, buildItemContextMenu } from '../context-menu/builders';
 import { characterSkillMenu } from '../context-menu/character-skill-menu';
+import { characterToolMenu } from '../context-menu/character-tool-menu';
+import { characterToolRows } from '../features/character-tools';
 import type { ContextMenuItem } from '../context-menu/FloatingContextMenu';
 import { inventoryActivityRoute } from '../features/inventory-activity';
 import { canEquip, favoriteCharges, favoriteWeaponAttack } from '../features/favorite-item-context';
@@ -187,11 +189,20 @@ export function CharacterFavorites({ ctx, visible }: { ctx: TidyCharacterContext
         toggleFavorite: () => ctx.toggleFavorite(id) }),
       primary: <Modifier total={skill.stat.total} />, secondary: <span className="passive">({skill.passive})</span> });
   }
-  for (const tool of sheet.proficiencies.tools) {
+  for (const tool of characterToolRows(sheet)) {
     const id = 'tool:' + tool.id;
-    rows.set(id, { id, type: 'tool', name: nameOf(tool.id, sheetView.names), icon: 'tool',
-      subtitle: tool.level === 'expertise' ? 'Especialização' : 'Proficiente',
-      referenceText: toolReference(tool, sheetView.inventoryDetails) });
+    const check = tool.check;
+    const name = check?.name ?? nameOf(tool.id, sheetView.names);
+    const inspect = check ? () => ctx.setDetail({ title: name, stat: check, signedTotal: true }) : undefined;
+    const canRoll = canEdit && visible && !!check && !!ctx.roller;
+    rows.set(id, { id, type: 'tool', name, icon: 'tool',
+      subtitle: tool.level === 'expertise' ? 'Especialização' : tool.level === 'proficient' ? 'Proficiente' : 'Sem proficiência',
+      referenceText: toolReference(tool, sheetView.inventoryDetails, check),
+      use: canRoll ? () => ctx.roller?.roll({ kind: 'tool', toolId: tool.id }) : undefined,
+      inspect,
+      menu: characterToolMenu({ toolId: tool.id, label: name, canRoll, roller: ctx.roller, inspect,
+        isFavorite: true, toggleFavorite: () => ctx.toggleFavorite(id) }),
+      primary: check ? <Modifier total={check.total} /> : undefined });
   }
   for (const condition of TABLE_CONDITIONS) {
     const id = 'condition:' + condition;

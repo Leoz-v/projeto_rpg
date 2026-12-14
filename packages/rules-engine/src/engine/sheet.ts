@@ -12,7 +12,7 @@ import {
 import type { Character, GmAdjustment } from '../schemas/character';
 import type { BonusValue, Effect } from '../schemas/effect';
 import { type Inventory, type InventoryEntry, MAX_ATTUNED_ITEMS } from '../schemas/inventory';
-import type { Item, Weapon } from '../schemas/item';
+import type { Item, Tool, Weapon } from '../schemas/item';
 import type { Compendium } from '../srd';
 import { resolveBuild, type SourcedEffect } from './build';
 import { type ConditionRoll, conditionDefenses, conditionSource, effectiveConditions, ownRollConditions, SPEED_ZERO_CONDITIONS } from './conditions';
@@ -61,6 +61,8 @@ import type {
   RollState,
   SaveStat,
   SkillStat,
+  ToolCheckStat,
+  ToolCheckTarget,
   SourcedD20Rule,
   SourceLabel,
   Stat,
@@ -151,7 +153,7 @@ function averageDice(expression: string): number {
   }, 0);
 }
 
-export function deriveSheet(input: SheetInput): DerivedSheet {
+export function deriveSheet(input: SheetInput, requestedToolCheck?: ToolCheckTarget): DerivedSheet {
   const { character, inventory, adjustments, compendium, form } = input;
   /** Na forma, os itens se fundem a ela e não contam, a menos que fiquem vestidos (nota 0121). */
   const melded = form !== undefined && !form.keepItems;
@@ -663,6 +665,42 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     tools: uniqueIds('tool').map((id) => ({ id, level: proficiencyLevel('tool', id) })),
     languages: uniqueIds('language'),
   };
+  // Testes de ferramenta (SRD 5.2.1, Proficiency / Tools). A perícia é
+  // escolhida pela mesa, não inferida a partir do nome ou da ação de Utilize.
+  const toolStat = (tool: Tool, ability: Ability = tool.ability, skill?: Skill): ToolCheckStat => {
+    const toolProficiency = proficiencyLevel('tool', tool.id);
+    const skillProficiency = skill === undefined ? 'none' : proficiencyLevel('skill', skill);
+    const proficiency: ProficiencyLevel = toolProficiency === 'expertise' || skillProficiency === 'expertise'
+      ? 'expertise' : toolProficiency !== 'none' || skillProficiency !== 'none' ? 'proficient' : 'none';
+    const multiplier = proficiency === 'expertise' ? 2 : proficiency === 'proficient' ? 1 : 0;
+    const half = skill !== undefined && multiplier === 0 ? halfProficiency[0] : undefined;
+    const targets = [`check.${ability}`, ...(skill === undefined ? [] : [`skill.${skill}`])];
+    const parts: Contribution[] = [
+      { label: `Modificador de ${ABILITY_NAME[ability]}`, value: mod(ability) },
+      ...(multiplier ? [{ label: multiplier === 2 ? 'Especialização' : 'Proficiência', value: pb * multiplier }] : []),
+      ...(half ? [{ label: labelOf(half), value: Math.floor(pb / 2), source: half.source }] : []),
+      ...bonuses(targets),
+      ...exhaustionPart(),
+    ];
+    const extra = toolProficiency !== 'none' && skillProficiency !== 'none'
+      ? [{ kind: 'advantage' as const, source: RULE('tool_and_skill', 'Proficiência em ferramenta e perícia') }] : [];
+    const roll = rollState(targets, undefined, extra, ['check.all', ...(multiplier ? ['check.proficient'] : [])], { kind: 'check', ability, ...(skill === undefined ? {} : { skill }) });
+    return { toolId: tool.id, name: tool.name, ability, ...(skill === undefined ? {} : { skill }), proficiency, toolProficiency, utilize: tool.utilize, ...stat(parts), roll };
+  };
+  const toolIds = new Set([
+    ...proficiencies.tools.map((tool) => tool.id),
+    ...(melded ? [] : entries.filter(({ item }) => item.kind === 'tool').map(({ item }) => item.id)),
+  ]);
+  const toolChecks: ToolCheckStat[] = [];
+  for (const id of toolIds) {
+    const tool = find(compendium.items, id);
+    if (tool?.kind !== 'tool') continue;
+    toolChecks.push(toolStat(tool));
+    if (requestedToolCheck?.toolId === id &&
+      (requestedToolCheck.skill !== undefined || (requestedToolCheck.ability !== undefined && requestedToolCheck.ability !== tool.ability))) {
+      toolChecks.push(toolStat(tool, requestedToolCheck.ability, requestedToolCheck.skill));
+    }
+  }
   const weaponMasteries = [...new Set(effectsOf('weapon_mastery').map(({ effect }) => effect.weaponId))];
 
   // --- Ataques ------------------------------------------------------------------
@@ -1315,6 +1353,7 @@ export function deriveSheet(input: SheetInput): DerivedSheet {
     saves,
     skills,
     checks,
+    toolChecks,
     senses: [...senseMap.values()],
     vision,
     defenses,

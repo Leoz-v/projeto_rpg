@@ -441,7 +441,7 @@ void app.whenReady().then(() => {
     rng: cryptoRng,
     monsterExists,
     pruneSteps: (steps, state) => pruneSelections(steps, getCompendium(state)),
-    characterSheet: (character, state) => characterSheet(character, getCompendium(state)).sheet ?? undefined,
+    characterSheet: (character, state, requestedToolCheck) => characterSheet(character, getCompendium(state), requestedToolCheck).sheet ?? undefined,
     monsterHpMax: (id) => creatureOf(id)?.hp.average,
     creature: creatureOf,
     item: (id, state) => getCompendium(state).items.find((i) => i.id === id),

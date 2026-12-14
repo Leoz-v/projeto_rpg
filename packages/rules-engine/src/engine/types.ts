@@ -87,6 +87,25 @@ export interface SkillStat extends RollStat {
   passive: Stat;
 }
 
+/** Teste de ferramenta; o mestre determina o atributo e a perícia relevantes (SRD 5.2.1). */
+export interface ToolCheckTarget {
+  kind: 'tool';
+  toolId: string;
+  ability?: Ability | undefined;
+  skill?: Skill | undefined;
+}
+
+/** Teste calculado da ferramenta, com a conta e as regras do d20. */
+export interface ToolCheckStat extends RollStat {
+  toolId: string;
+  name: string;
+  ability: Ability;
+  skill?: Skill | undefined;
+  proficiency: ProficiencyLevel;
+  toolProficiency: ProficiencyLevel;
+  utilize: string;
+}
+
 export interface SaveStat extends RollStat {
   proficient: boolean;
 }
@@ -371,6 +390,8 @@ export interface DerivedSheet {
   skills: Record<Skill, SkillStat>;
   /** Testes de atributo sem perícia. */
   checks: Record<Ability, RollStat>;
+  /** Testes das ferramentas conhecidas (inventário ou proficiência), e a variante pedida, se houver. */
+  toolChecks: ToolCheckStat[];
   senses: { sense: Sense; range: number; source: SourceLabel }[];
   vision: VisionProfile;
   defenses: Defenses;
