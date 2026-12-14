@@ -15,7 +15,7 @@ import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, startAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, useAreaPlacement, type AreaPlacementRequest } from '../store/area-placement';
 import type { Area } from 'rules-engine/schemas';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
@@ -153,6 +153,7 @@ interface Map2DProps {
 function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
+  const pendingTeleport=useRef<AreaPlacementRequest|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [wallTool, setWallTool] = useState<WallTool>('none');
@@ -357,7 +358,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     return byToken;
   }, [state.targets, state.players, state.tokens, state.characters, info.playerId, targetingSettings.useTokenImage]);
   useEffect(() => {
-    if (teleportPlacement && (map?.id !== teleportPlacement.mapId || map?.scene3d !== null)) {
+    if (teleportPlacement && map?.id !== teleportPlacement.mapId) {
       cancelAreaPlacement();
       stage?.setAreaPlacement(null);
       return;
@@ -371,19 +372,32 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     stage.setAreaPlacement({
       area: placing.area,
       ...(from ? { from } : {}),
-      ...(teleportPlacement ? { teleport: teleportPlacement } : {}),
+      ...(teleportPlacement ? { teleport: teleportPlacement, onBlocked:setError } : {}),
       onPlace: (at) => {
         if (teleportPlacement) {
-          cancelAreaPlacement();
+          if(getAreaPlacement()!==placing||pendingTeleport.current)return;
+          const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
+          if(teleportPlacement.selectDestination){
+            teleportPlacement.selectDestination(destination);
+            cancelAreaPlacement();
+            return;
+          }
+          pendingTeleport.current=placing;
+          setError(null);
           void sendIntent({
             kind: 'spell.effect',
             data: {
               entryId: teleportPlacement.entryId,
               part: teleportPlacement.part,
               targetTokenIds: [teleportPlacement.tokenId],
-              destination: { x: at.x * WORLD_UNITS_PER_CELL, y: at.y * WORLD_UNITS_PER_CELL },
+              destination,
             },
-          }).then(setError);
+          }).then(refused=>{
+            if(getAreaPlacement()!==placing)return;
+            if(refused)setError(refused);
+            else cancelAreaPlacement();
+          }).catch(()=>{if(getAreaPlacement()===placing)setError('Não foi possível resolver o teleporte');})
+            .finally(()=>{if(pendingTeleport.current===placing)pendingTeleport.current=null;});
           return;
         }
         if (placing.place) {
@@ -433,8 +447,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
 
   useEffect(() => {
-    stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
-  }, [stage, rulerActive, fogTool, wallTool, map]);
+    stage?.setRulerMode(!teleportPlacement && rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
+  }, [stage, rulerActive, fogTool, wallTool, map,teleportPlacement]);
 
   useEffect(() => {
     stage?.setRulerOptions(rulerOptions);
@@ -490,7 +504,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
           {isGm && !placing && !lightPlacement.pending && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}
           {placing && (
             <p>
-              Posicionando <strong>{placing.label}</strong>: {teleportPlacement ? 'escolha o destino (prévia geométrica; Host confirma visão e espaço)' : 'clique no mapa'} (Esc cancela){' '}
+              Posicionando <strong>{placing.label}</strong>: {teleportPlacement ? 'clique no destino; verde: válido, vermelho: bloqueado, amarelo: Host confirma. Arraste com botão direito para navegar' : 'clique no mapa'} (Esc cancela){' '}
               <button type="button" className="link" onClick={cancelAreaPlacement}>
                 Cancelar
               </button>

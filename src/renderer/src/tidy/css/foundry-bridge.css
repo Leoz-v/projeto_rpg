@@ -1889,6 +1889,10 @@
   min-height: 0;
   max-height: min(88vh, 54rem);
 }
+.tidy5e-sheet.application.quadrone.spell-casting-dialog:has([aria-label="Mapa 3D do teleporte"], [aria-label="Mapa de destino do teleporte"]) {
+  width: min(74rem, 96vw);
+  max-height: 94vh;
+}
 .tidy5e-sheet.application.quadrone.spell-casting-dialog .dialog-content-container {
   padding-block: var(--t5e-size-3x);
   overflow: hidden;

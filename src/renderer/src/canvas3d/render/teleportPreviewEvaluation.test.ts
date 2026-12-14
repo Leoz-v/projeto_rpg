@@ -14,6 +14,8 @@ describe('3D teleport preview',()=>{
   it('snaps clicks and hover identically without clamping outside hits',()=>{
     expect(snapTeleportDestination({x:499,y:199})).toEqual({x:400,y:100});
     expect(snapTeleportDestination({x:-1,y:100})).toEqual({x:-100,y:100});
+    expect(snapTeleportDestination({x:410,y:310},2)).toEqual({x:300,y:200});
+    expect(snapTeleportDestination({x:175,y:225},0.5)).toEqual({x:150,y:200});
     expect(createTeleportPreviewEvaluator(base).evaluate({x:-1,y:100}).validity).toBe('blocked');
   });
   it('shows full vertical distance and rejects a landing above the range',()=>{

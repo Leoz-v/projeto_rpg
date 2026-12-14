@@ -1,6 +1,9 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useSyncExternalStore } from 'react';
 import type { Area } from 'rules-engine/schemas';
-import type { AreaTemplate } from '../../../shared/protocol';
+import type { AreaTemplate, Point } from '../../../shared/protocol';
+
+/** Identifies the cast dialog whose draft is being picked on the live map. */
+export const TeleportDraftOwnerContext = createContext<string | undefined>(undefined);
 
 /**
  * A área que quem olha está posicionando no mapa (nota 0099): o formulário da
@@ -21,6 +24,9 @@ export interface AreaPlacementRequest {
     mapId: string;
     distanceFeet: number;
     requiresSight: boolean;
+    /** Draft selections return coordinates; they never dispatch a spell intent. */
+    draftOwner?: string | undefined;
+    selectDestination?: ((destination: Point) => void) | undefined;
   };
   /**
    * O clique vai para quem pediu, no lugar do `template.place` (a criatura

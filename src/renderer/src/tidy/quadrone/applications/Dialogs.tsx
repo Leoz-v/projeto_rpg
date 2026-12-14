@@ -14,6 +14,7 @@ export interface DocumentSheetDialogProps {
   confirmLabel?: string;
   /** Applications with native in-content controls do not need a second footer. */
   hideFooter?: boolean;
+  suspended?: boolean;
   /** Native application-specific footer, when the shared confirm/cancel bar is unsuitable. */
   footerContent?: ReactNode;
   initialTheme?: TidyTheme;
@@ -35,6 +36,7 @@ export function DocumentSheetDialog({
   iconClass = 'fas fa-window-maximize',
   confirmLabel,
   hideFooter = false,
+  suspended = false,
   footerContent,
   initialTheme,
   contentClass = '',
@@ -49,6 +51,7 @@ export function DocumentSheetDialog({
   return (
     <SheetWindow
       sheetClass={`dialog ${dialogClass}`}
+      suspended={suspended}
       title={title}
       subtitle={subtitle}
       iconClass={iconClass}

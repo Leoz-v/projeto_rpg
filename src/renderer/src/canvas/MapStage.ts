@@ -4,7 +4,7 @@ import { Application, BufferImageSource, CanvasSource, Container, type Federated
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
 import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
-import { teleportDestinationProblem, teleportDestinationVisible } from '../../../shared/teleportation';
+import { snapTeleportCorner, teleportDestinationProblem, teleportDestinationVisible } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
@@ -134,6 +134,7 @@ export interface AreaPlacement {
   from?: Footprint | undefined;
   teleport?: { tokenId: string; distanceFeet: number; requiresSight: boolean; selected?: Point | undefined };
   onPlace: (at: GridPoint) => void;
+  onBlocked?: (message: string) => void;
 }
 
 export interface MapStageHandle {
@@ -617,10 +618,30 @@ export class MapStage {
     const world = screenToWorld(this.camera, e.global);
     const x = world.x / WORLD_UNITS_PER_CELL;
     const y = world.y / WORLD_UNITS_PER_CELL;
+    const rule=this.areaPlacement?.teleport;
+    const token=rule&&this.scene.tokens.find(t=>t.id===rule.tokenId);
+    if(token){
+      const p=snapTeleportCorner(world,spaceSquares(token.size));
+      return {x:p.x/WORLD_UNITS_PER_CELL,y:p.y/WORLD_UNITS_PER_CELL};
+    }
     const shape = this.areaPlacement?.area.shape;
     if (shape === 'sphere' || shape === 'cylinder') return { x: Math.round(x), y: Math.round(y) };
     if (shape === 'cube') return { x: Math.floor(x), y: Math.floor(y) };
     return { x, y };
+  }
+
+  private teleportCandidate(at:GridPoint):{blocked:string|undefined;unknown:boolean}{
+    const rule=this.areaPlacement?.teleport,map=this.scene.map;
+    const token=rule&&this.scene.tokens.find(t=>t.id===rule.tokenId&&t.mapId===map?.id);
+    if(!map||!token||!rule)return {blocked:'Conjurador indisponível',unknown:false};
+    const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
+    const problem=teleportDestinationProblem(map,token,destination,map.scene3d===null?this.scene.tokens:[],rule.distanceFeet);
+    if(problem)return {blocked:problem==='range'?'Destino fora do alcance':problem==='bounds'?'Fora do mapa':'Destino indisponível',unknown:false};
+    // In a top-down rendering of native 3D, elevation and collision are
+    // verified by the Host. Do not reject from projected token overlap.
+    if(map.scene3d!==null)return {blocked:undefined,unknown:true};
+    const visible=!rule.requiresSight?true:this.teleportSight?teleportDestinationVisible(map,token,destination,this.teleportSight):undefined;
+    return {blocked:visible===false?'Destino sem visão confirmada':undefined,unknown:visible===undefined};
   }
 
   /** Os gabaritos da cena e a prévia: as células cobertas e o contorno da forma. */
@@ -633,7 +654,7 @@ export class MapStage {
     for (const trap of this.scene.traps ?? []) this.drawArea(g, trap.shape, trap.armed ? COLORS.trap : COLORS.trapDisarmed, map.width, map.height);
     const placing = this.areaPlacement;
     if (placing?.teleport) {
-      const { tokenId, distanceFeet, requiresSight } = placing.teleport;
+      const { tokenId, distanceFeet } = placing.teleport;
       const token = this.scene.tokens.find(t => t.id === tokenId && t.mapId === map.id);
       if (!token) return;
       const u = WORLD_UNITS_PER_CELL;
@@ -647,13 +668,10 @@ export class MapStage {
       }
       if (this.areaPreview) {
         const at = this.areaPreview;
-        const destination = { x: at.x * u, y: at.y * u };
-        const problem = teleportDestinationProblem(map, token, destination, this.scene.tokens, distanceFeet);
-        const visible = !requiresSight ? true : this.teleportSight
-          ? teleportDestinationVisible(map, token, destination, this.teleportSight) : undefined;
-        // Green is provisional; missing vision information is amber, not a false approval.
-        const color = problem !== undefined || visible === false ? 0xef6464 : visible === undefined ? 0xffd166 : 0x42c98c;
-        this.drawArea(g, placeArea(placing.area, { at }), color, map.width, map.height);
+        const candidate=this.teleportCandidate(at);
+        const color=candidate.blocked?0xef6464:candidate.unknown?0xffd166:0x42c98c;
+        const side=spaceSquares(token.size)*u;
+        g.rect(at.x*u,at.y*u,side,side).fill({color,alpha:0.25}).stroke({color,width:4,alpha:1});
       }
       return;
     }
@@ -1501,6 +1519,14 @@ export class MapStage {
     if (e.button !== 0) return;
 
     const map = this.scene.map;
+    if(this.areaPlacement?.teleport){
+      const at=this.areaPointAt(e);
+      const candidate=this.teleportCandidate(at);
+      this.areaPreview=at;this.drawTemplates();
+      if(candidate.blocked)this.areaPlacement.onBlocked?.(candidate.blocked);
+      else this.areaPlacement.onPlace(at);
+      return;
+    }
     const wallTool = this.activeWallTool();
     if (map && wallTool !== 'none') {
       this.events.onCloseHud();

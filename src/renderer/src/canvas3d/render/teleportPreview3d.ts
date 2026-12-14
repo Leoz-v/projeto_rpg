@@ -2,7 +2,7 @@ import { Graphics } from 'pixi.js';
 import type { Point } from '../../../../shared/protocol';
 import { METERS_PER_FOOT } from '../terrain/constants';
 import type { SceneManager } from './sceneManager';
-import { snapTeleportDestination, type LandingPreview, type WorldPoint, type createTeleportPreviewEvaluator } from './teleportPreviewEvaluation';
+import { type LandingPreview, type WorldPoint, type createTeleportPreviewEvaluator } from './teleportPreviewEvaluation';
 
 export { createTeleportPreviewEvaluator } from './teleportPreviewEvaluation';
 export type { LandingPreview, TeleportPreviewScene } from './teleportPreviewEvaluation';
@@ -55,7 +55,7 @@ export class TeleportPreview3d {
       const p=this.pointer?this.pick(this.pointer.x,this.pointer.y):null;
       if(!p){this.last=undefined;this.lastCell=undefined;this.onPreview(undefined);}
       else{
-        const at=snapTeleportDestination(p);
+        const at=this.evaluator.snap(p);
         const key=at.x+':'+at.y;
         if(key!==this.lastCell){this.lastCell=key;this.last=this.evaluator.evaluate(p);this.onPreview(this.last);}
       }
@@ -71,16 +71,16 @@ export class TeleportPreview3d {
     const g=this.graphics.clear();
     const o=this.evaluator.origin;
     const radius=this.rangeFeet*METERS_PER_FOOT;
-    for(const axis of [0,1,2]){
-      let prior:Point|null=null;
-      for(let i=0;i<=64;i++){
-        const a=i*Math.PI*2/64,c=Math.cos(a)*radius,s=Math.sin(a)*radius;
-        const p=this.project({x:o.x+(axis===2?0:c),y:o.y+(axis===0?0:axis===1?s:c),z:o.z+(axis===1?0:s)});
-        if(p&&prior)g.moveTo(prior.x,prior.y).lineTo(p.x,p.y);
-        prior=p;
-      }
-      g.stroke({color:0x9bbcff,width:1.5,alpha:0.55});
+    // One quiet horizontal range guide instead of three crossing HUD circles.
+    // Actual vertical distance is still evaluated by the shared validator.
+    let prior:Point|null=null;
+    for(let i=0;i<=64;i++){
+      const a=i*Math.PI*2/64;
+      const p=this.project({x:o.x+Math.cos(a)*radius,y:o.y+0.04,z:o.z+Math.sin(a)*radius});
+      if(p&&prior)g.moveTo(prior.x,prior.y).lineTo(p.x,p.y);
+      prior=p;
     }
+    g.stroke({color:0x9bbcff,width:1.5,alpha:0.65});
     if(this.selected){
       const points=this.selected.corners.map(p=>this.project(p));
       if(points.every((p):p is Point=>p!==null)){
@@ -100,8 +100,7 @@ export class TeleportPreview3d {
       for(const p of points.slice(1))g.lineTo(p.x,p.y);
       g.lineTo(first.x,first.y).fill({color,alpha:0.22}).stroke({color,width:2.5,alpha:1});
     }
-    const from=this.project(o),to=this.project(preview.center);
-    if(from&&to)g.moveTo(from.x,from.y).lineTo(to.x,to.y).stroke({color,width:2,alpha:0.85});
+    const to=this.project(preview.center);
     if(to)g.circle(to.x,to.y,4).fill({color,alpha:1});
   }
   destroy():void{

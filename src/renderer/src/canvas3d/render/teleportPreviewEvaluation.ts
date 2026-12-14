@@ -7,7 +7,7 @@ import {
 import { modelGroundFeet, modelSupportPlane, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
 import { planeFeet } from '../../../../shared/teleport-surface-mesh';
 import {
-  teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible,
+  snapTeleportCorner, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible,
 } from '../../../../shared/teleportation';
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 
@@ -44,8 +44,8 @@ const world = (x:number,z:number,feet:number):WorldPoint => ({
 });
 
 /** Same snapped destination for hover and click. Never clamp an outside hit. */
-export function snapTeleportDestination(point:Point):Point{
-  return {x:Math.floor(point.x/unit)*unit,y:Math.floor(point.y/unit)*unit};
+export function snapTeleportDestination(point:Point,side=1):Point{
+  return snapTeleportCorner(point,side);
 }
 
 /** Uses only this viewer's snapshot. Hidden tokens and final legality remain
@@ -68,8 +68,8 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
     ? computeMapLightGrid(map,tokens,hf?{heightfield:hf,bakedPropLights}:undefined):undefined;
   const vision=light&&profile&&!native?computeTokenVisionGrid(map,token,profile,light):undefined;
 
-  const evaluate=(point:Point):LandingPreview=>{
-    const destination=snapTeleportDestination(point);
+  const snap=(point:Point)=>snapTeleportDestination(point,side);
+  const evaluateDestination=(destination:Point):LandingPreview=>{
     const x=destination.x/unit,z=destination.y/unit,cx=x+side/2,cz=z+side/2;
     const inBounds=x>=0&&z>=0&&x+side<=map.width&&z+side<=map.height;
     const landingGround=inBounds?ground(cx,cz):undefined;
@@ -106,7 +106,7 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
   const selectedPreview=(point:Point|undefined):LandingPreview|undefined=>{
     if(!point||!Number.isSafeInteger(point.x)||!Number.isSafeInteger(point.y)||
       point.x<0||point.y<0||point.x/unit+side>map.width||point.y/unit+side>map.height)return undefined;
-    return evaluate(point);
+    return evaluateDestination(point);
   };
-  return {origin, evaluate,selectedPreview};
+  return {origin, snap, evaluate:(point:Point)=>evaluateDestination(snap(point)),selectedPreview};
 }

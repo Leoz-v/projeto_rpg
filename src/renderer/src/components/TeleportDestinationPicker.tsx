@@ -21,6 +21,7 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
   const [error, setError] = useState(false);
+  const [blocked,setBlocked]=useState<string|null>(null);
   const [profiles, setProfiles] = useState<Record<string, VisionProfile>>({});
   const onPick = useRef(onSelect);
   useEffect(() => { onPick.current = onSelect; }, [onSelect]);
@@ -64,7 +65,9 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
     stage.setAreaPlacement({
       area: { shape: 'cube', size: spaceSquares(token.size) * 5, origin: 'point' },
       teleport: { tokenId: token.id, distanceFeet, requiresSight, selected },
+      onBlocked:setBlocked,
       onPlace: at => {
+        setBlocked(null);
         const side = spaceSquares(token.size);
         if (at.x < 0 || at.y < 0 || at.x + side > map.width || at.y + side > map.height) return;
         onPick.current({ x: at.x * WORLD_UNITS_PER_CELL, y: at.y * WORLD_UNITS_PER_CELL });
@@ -85,7 +88,8 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
   return <div>
     <p className="hint">Clique no mapa para escolher. Verde: prévia válida; vermelho: bloqueado; amarelo: visão ainda não confirmada. A borda dourada marca a escolha.</p>
     {error && <p role="alert">Não foi possível abrir o mapa. Use as coordenadas abaixo.</p>}
-    <div ref={host} aria-label="Mapa de destino do teleporte" style={{ width: '100%', height: 280, overflow: 'hidden', position: 'relative', background: '#101115' }} />
+    <div ref={host} aria-label="Mapa de destino do teleporte" style={{ width: '100%', height: 'min(58vh, 560px)', minHeight: 320, overflow: 'hidden', position: 'relative', background: '#101115' }} />
+    {blocked&&<p role="status">{blocked}</p>}
     <div className="row">
       <button type="button" disabled={!stage} onClick={() => stage?.zoomFromCenter(1.25)} aria-label="Ampliar mapa">+</button>
       <button type="button" disabled={!stage} onClick={() => stage?.zoomFromCenter(0.8)} aria-label="Reduzir mapa">−</button>

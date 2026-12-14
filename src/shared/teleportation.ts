@@ -30,6 +30,15 @@ function overlapsWall(wall: WallSegment, x: number, y: number, side: number): bo
   return lo < hi;
 }
 
+/** Pointer denotes the center of a footprint, not its upper-left corner.
+ * Tiny creatures can use half-cells. Never clamp an out-of-map pointer. */
+export function snapTeleportCorner(point:Point,side:number):Point {
+  const unit=WORLD_UNITS_PER_CELL;
+  const step=Math.min(1,side);
+  const snap=(value:number)=>Math.floor((value/unit-(side-step)/2)/step)*step*unit;
+  return {x:snap(point.x),y:snap(point.y)};
+}
+
 /** Pure destination checks. No route traversal, walking speed or movement collision. */
 export function teleportDestinationProblem(
   map: Pick<GameMap, 'id' | 'width' | 'height' | 'walls'>,

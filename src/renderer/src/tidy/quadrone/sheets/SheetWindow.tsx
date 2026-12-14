@@ -22,6 +22,8 @@ export interface SheetWindowProps {
   themeTarget?: ThemeDocumentTarget;
   /** When true, omits the full-screen modal backdrop so the sheet fits inside a floating window manager. */
   floating?: boolean;
+  /** Temporarily yield the tabletop to a local destination picker without unmounting the draft. */
+  suspended?: boolean;
   title: string;
   subtitle?: string;
   iconClass?: string;
@@ -51,6 +53,7 @@ export function SheetWindow({
   itemLayout = false,
   sheetId,themeTarget,
   floating = false,
+  suspended = false,
   title,
   subtitle,
   iconClass = 'fas fa-scroll',
@@ -75,7 +78,7 @@ export function SheetWindow({
   const type=classNames.includes('container')?'container':classNames.includes('faction')?'faction':classNames[1];
   const target: SheetConfigurationTarget | undefined=sheetId&&type&&type!=='limited'&&(classNames.includes('actor')||classNames.includes('item'))?{id:sheetId,documentName:classNames.includes('item')?'Item':'Actor',type}:undefined;
   useSheetEscape(root, floating, onClose);
-  useModalFocus(root, !floating);
+  useModalFocus(root, !floating && !suspended);
 
   const modeLabel = unlocked ? 'Alternar para Modo Jogo' : 'Alternar para Modo Edição';
   const modeToggle = canEdit && onToggleUnlocked && (
@@ -96,7 +99,8 @@ export function SheetWindow({
       data-tidy-window=""
       role="dialog"
       tabIndex={floating ? undefined : -1}
-      aria-modal={!floating}
+      aria-modal={!floating && !suspended}
+      aria-hidden={suspended || undefined}
       aria-label={title}
     >
         <div className="window-header">
@@ -187,6 +191,8 @@ export function SheetWindow({
       ) : (
         <div
           className="tidy5e-modal-backdrop"
+          style={suspended ? { display: 'none' } : undefined}
+          aria-hidden={suspended || undefined}
           role="presentation"
           onClick={(event) => {
             if (event.target === event.currentTarget) onClose();

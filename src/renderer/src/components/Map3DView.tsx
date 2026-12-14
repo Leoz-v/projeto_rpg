@@ -795,6 +795,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       if(candidate.validity==='blocked')return;
       if(draftOnly){draftRef.current?.onSelect(candidate.destination);return;}
       if(!placing||!teleport||pendingTeleport.current||getAreaPlacement()!==placing)return;
+      if(teleport.selectDestination){teleport.selectDestination(candidate.destination);cancelAreaPlacement();return;}
       pendingTeleport.current=placing;
       setTeleportPending(true);
       setError(null);
@@ -821,9 +822,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     const centerX=x*TILE_SIZE_METERS,centerZ=z*TILE_SIZE_METERS;
     const span=Math.max(8,pickRange*METERS_PER_FOOT*2.2);
     const scene=viewer.scene;
-    scene.setCameraViewMode('perspective');
+    scene.setCameraViewMode('top_down');
+    setCamMode('top_down');
     scene.orbit.target.set(centerX,y,centerZ);
-    scene.view.camera.position.set(centerX+span*0.65,y+span*0.8,centerZ+span*0.65);
+    scene.view.camera.position.set(centerX,y+Math.max(12,span),centerZ+0.05);
+    scene.view.camera.orthographicSize=Math.max(6,span*0.58);
     scene.view.camera.lookAt({x:centerX,y,z:centerZ});
     scene.orbit.update();
     scene.app.canvas.tabIndex=0;
@@ -894,7 +897,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
 
   if(draftOnly)return <div>
     <p className="hint">Clique para escolher o destino; o contorno dourado marca a escolha. Nenhuma magia é conjurada até confirmar o formulário.</p>
-    <div ref={hostRef} aria-label="Mapa 3D do teleporte" style={{width:'100%',height:320,position:'relative',overflow:'hidden',background:'#101115'}} />
+    <div ref={hostRef} aria-label="Mapa 3D do teleporte" style={{width:'100%',height:'min(58vh, 560px)',minHeight:320,position:'relative',overflow:'hidden',background:'#101115'}} />
     <div className="row">
       <button type="button" disabled={loading} onClick={()=>setCamera('perspective')}>Perspectiva</button>
       <button type="button" disabled={loading} onClick={()=>setCamera('top_down')}>Topo</button>
@@ -921,7 +924,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         </p>
       )}
       {teleport && <div className="map-areas" role="status">
-        <p>Teleporte: {teleport.distanceFeet} ft · esfera de alcance · verde: prévia válida; vermelho: bloqueado; amarelo: não confirmado.{' '}
+        <p>Teleporte: {teleport.distanceFeet} ft · alcance · verde: prévia válida; vermelho: bloqueado; amarelo: não confirmado.{' '}
           <button type="button" className="link" onClick={cancelAreaPlacement} disabled={teleportPending}>Cancelar</button>
         </p>
         <p>{loading?'Carregando geometria…':teleportPending?'Validando no Host…':landingPreview

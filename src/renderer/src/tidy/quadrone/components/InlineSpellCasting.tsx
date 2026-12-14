@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { TeleportDraftOwnerContext, useAreaPlacement } from '../../../store/area-placement';
 import { DocumentSheetDialog } from '../applications/Dialogs';
 import type { TidyTheme } from '../types';
 
@@ -17,12 +18,17 @@ export function InlineSpellCasting({ spellName, theme, onClose, children }: {
   children: (controls: CastingDialogControls) => ReactNode;
 }) {
   const pending = useRef(false);
+  const owner=useId();
+  const placing=useAreaPlacement();
+  const suspended=placing?.teleport?.draftOwner===owner;
   const close = () => { if (!pending.current) onClose(); };
   const window = (
     <DocumentSheetDialog title={spellName ?? 'Conjurar magia'} subtitle={spellName ? 'Conjuração' : undefined}
-      initialTheme={theme} iconClass="fas fa-wand-sparkles" dialogClass="spell-casting-dialog" hideFooter onClose={close}>
+      initialTheme={theme} iconClass="fas fa-wand-sparkles" dialogClass="spell-casting-dialog" hideFooter suspended={suspended} onClose={close}>
       <div data-tidy-sheet-part="spell-casting-row">
-        {children({ onCancel: close, onDone: onClose, onPendingChange: value => { pending.current = value; } })}
+        <TeleportDraftOwnerContext.Provider value={owner}>
+          {children({ onCancel: close, onDone: onClose, onPendingChange: value => { pending.current = value; } })}
+        </TeleportDraftOwnerContext.Provider>
       </div>
     </DocumentSheetDialog>
   );

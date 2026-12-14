@@ -2,7 +2,7 @@ import { ChatText } from './ChatText';
 import { waysToCast } from './sheet-availability';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
-import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
+import { useContext, useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
 import { spaceSquares } from 'rules-engine/space';
 import { applySpellBoosts, initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
@@ -14,7 +14,7 @@ import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
-import { startAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, TeleportDraftOwnerContext, type AreaPlacementRequest } from '../store/area-placement';
 import { TeleportDestinationPicker } from './TeleportDestinationPicker';
 import { TeleportDestinationPicker3D } from './TeleportDestinationPicker3D';
 import { teleportDestinationProblem } from '../../../shared/teleportation';
@@ -408,7 +408,10 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
-  const destination = /^\d+$/.test(col) && /^\d+$/.test(row)
+  const draftOwner=useContext(TeleportDraftOwnerContext);
+  const activePick=useRef<AreaPlacementRequest|null>(null);
+  useEffect(()=>()=>{if(activePick.current&&getAreaPlacement()===activePick.current)cancelAreaPlacement();},[]);
+  const destination = /^\d+(?:\.5)?$/.test(col) && /^\d+(?:\.5)?$/.test(row)
     ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
   const problem = supported && !native3d && caster && map && destination && state
     ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
@@ -422,17 +425,24 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
     <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
     {!supported ? <p className="hint">Teleporte automático requer o token no mapa ativo, na superfície e sem montaria. Use a resolução manual quando necessário.</p> : <>
       {native3d && <p className="hint">Destino no terreno ou superfície de modelo validada pelo Host. Mapas antigos com modelos precisam ser salvos novamente no editor; líquidos e geometria sem apoio verificável exigem resolução manual.</p>}
-      {!draftRef && caster && map && <button type="button" className="secondary small" disabled={busy} onClick={() => {
-        startAreaPlacement({
+      {caster && map && (!draftRef || draftOwner) && <button type="button" className="button button-primary" disabled={busy} onClick={() => {
+        setShowMap(false);
+        const request:AreaPlacementRequest={
           area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },
           label: entry.spellName,
           fromTokenId: caster.id,
-          teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight },
-        });
-      }}>Escolher destino no mapa</button>}
+          teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight,
+            ...(draftRef?{draftOwner,selectDestination:(at:import('../../../shared/protocol').Point)=>{
+              setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));
+            }}:{}) },
+        };
+        activePick.current=request;
+        startAreaPlacement(request);
+      }}>Escolher destino na mesa</button>}
+      {draftRef && destination && request && <p role="status" className="hint">Destino selecionado: coluna {col}, linha {row}. Confirme a conjuração para teleportar.</p>}
       {draftRef && caster && map && <>
         <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
-          {showMap ? 'Ocultar mapa' : 'Escolher destino no mapa'}
+          {showMap ? 'Ocultar prévia' : 'Abrir prévia em janela'}
         </button>
         {showMap && (native3d
           ? <TeleportDestinationPicker3D key={`${map.id}:${caster.id}`} map={map} token={caster}
@@ -443,8 +453,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
               onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />)}
       </>}
       {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
-      <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - 1} step={1} value={col} onChange={e => setCol(e.target.value)} /></label>
-      <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - 1} step={1} value={row} onChange={e => setRow(e.target.value)} /></label>
+      <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - 1} step={caster && spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={col} onChange={e => setCol(e.target.value)} /></label>
+      <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - 1} step={caster && spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={row} onChange={e => setRow(e.target.value)} /></label>
       {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {
         if (!request || busy) return;
         setBusy(true);
