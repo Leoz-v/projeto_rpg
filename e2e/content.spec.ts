@@ -66,3 +66,34 @@ test('GM copies an SRD background, changes an ability option and the player can 
   const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
   expect(options).toMatchObject({ ok: true, value: { backgrounds: expect.arrayContaining([expect.objectContaining({ name: 'Escriba', abilityOptions: ['int', 'wis', 'dex'] })]) } });
 });
+
+test('GM copies an SRD class, edits the hit die and prepared spells and the player can pick it (note 0237)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Classes' });
+  await section.getByLabel('Nome', { exact: true }).fill('Arcanista');
+  await section.getByLabel('Começar de').selectOption({ label: 'Wizard' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Arcanista' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Arcanista', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar classe' });
+  await editor.getByLabel('Dado de Vida (faces)').selectOption({ label: '8' });
+  const first = editor.getByRole('group', { name: 'Magias preparadas por nível de classe' }).getByLabel('1º', { exact: true });
+  await expect(first).toHaveValue('4');
+  await first.fill('5');
+
+  // Os campos de um nível só aparecem com ele aberto: o Bruxo tem centenas de concessões.
+  const levels = editor.getByRole('group', { name: /Concessões por nível/ });
+  await expect(levels.getByLabel('Nível', { exact: true })).toHaveCount(0);
+  await levels.getByText('Nível 1', { exact: true }).click();
+  await expect(levels.getByLabel('Nível', { exact: true })).toHaveValue('1');
+
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { hitDie: 8, spellcasting: { preparedSpells: [5, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25] } } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Arcanista']);
+
+  const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
+  expect(options).toMatchObject({ ok: true, value: { classes: expect.arrayContaining([expect.objectContaining({ name: 'Arcanista', hitDie: 8 })]) } });
+});

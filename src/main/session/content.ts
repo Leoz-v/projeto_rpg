@@ -56,8 +56,11 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
         : `Classe inexistente: ${payload.definition.classId}`;
     case 'species':
     case 'background':
-    case 'class':
       return grantReferenceProblem(compendium, payload.definition.levels.flatMap(level => level.grants));
+    case 'class': {
+      const cls = payload.definition;
+      return grantReferenceProblem(compendium, [...cls.startingGrants, ...cls.multiclassGrants, ...cls.levels.flatMap(level => level.grants)], cls.id);
+    }
     case 'feat':
       return grantReferenceProblem(compendium, payload.definition.grants);
     default:
@@ -72,10 +75,20 @@ function allGrants(grants: readonly Grant[]): Grant[] {
     : [grant]);
 }
 
-/** Os talentos concedidos e as magias de `grant_spell` precisam existir (nota 0235). */
-function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[]): string | undefined {
+/**
+ * Os talentos concedidos e as magias de `grant_spell` precisam existir (nota
+ * 0235), e as listas de magias das escolhas são de classes que existem: a
+ * própria classe em edição conta, para uma lista só dela (nota 0237).
+ */
+function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[], ownClassId?: string): string | undefined {
+  const isClass = (id: string) => id === ownClassId || compendium.classes.some(cls => cls.id === id);
   for (const grant of allGrants(grants)) {
     if (grant.kind === 'feat' && !compendium.feats.some(feat => feat.id === grant.featId)) return `Talento inexistente: ${grant.featId}`;
+    if (grant.kind === 'choice') {
+      const options = grant.options;
+      const list = options.pick === 'spell' ? options.lists.find(id => !isClass(id)) : options.pick === 'known_spell' && !isClass(options.classId) ? options.classId : undefined;
+      if (list !== undefined) return `Lista de magias inexistente: ${list}`;
+    }
     const effects = grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : [];
     for (const effect of effects) {
       if (effect.type === 'grant_spell' && !compendium.spells.some(spell => spell.id === effect.spellId)) return `Magia inexistente: ${effect.spellId}`;

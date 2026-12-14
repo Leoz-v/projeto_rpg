@@ -183,6 +183,18 @@
   gap: 0.5rem 1rem;
 }
 
+/* Números por nível (as magias preparadas): colunas estreitas. */
+.schema-grid-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.25rem 0.5rem;
+}
+
+.schema-grid-cells input {
+  width: 100%;
+  min-width: 0;
+}
+
 /* O fieldset tem largura mínima do conteúdo por padrão: sem isto, a ficha ganha rolagem horizontal. */
 .content-editor,
 .content-editor .schema-object,

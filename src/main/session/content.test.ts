@@ -9,6 +9,7 @@ import {
 } from '../../shared/protocol';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
+import { contentReferenceProblem } from './content';
 import { HostSession, type IntentOutcome } from './executor';
 
 /** Catálogo de conteúdo de todos os tipos (nota 0232). */
@@ -156,6 +157,57 @@ describe('content references of grants (note 0235)', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: ownRecord.id, expectedRevision: 1 } }))).toBe(true);
     expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'background', definition: { ...orphan, levels: [{ level: 1, grants: [{ kind: 'feat', featId: 'homebrew_own_feat' }] }] } } } }))).toBe(true);
     expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 2 } }))).toBe(true);
+  });
+});
+
+describe('class editor (note 0237)', () => {
+  const fighter = compendium.classes.find((c) => c.id === 'fighter');
+  if (!fighter) throw new Error('fighter missing');
+  const warrior = { ...fighter, id: 'homebrew_warrior', name: 'Guerreiro', hitDie: 10 as const };
+
+  it('builds characters with a published class and recalculates them when the class changes', () => {
+    const { session, records } = table();
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'class', definition: warrior } } });
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
+
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Bruna' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = dwarfFighter as unknown as { character: { baseScores: SessionCharacter['baseScores']; steps: unknown[] } };
+    const steps = JSON.parse(JSON.stringify(fixture.character.steps.slice(0, 3)).replaceAll('"fighter"', '"homebrew_warrior"')) as unknown;
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(steps) } }))).toBe(true);
+    const hp = () => {
+      const character = session.state.characters[characterId];
+      return character ? session.deps.characterSheet(character)?.hpMax.total : undefined;
+    };
+    const before = hp();
+    expect(before).toBeDefined();
+    expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'class', definition: { ...warrior, hitDie: 12 } } } }))).toBe(true);
+    expect(hp()).toBe((before ?? 0) + 2);
+  });
+
+  it('checks the spell lists and the starting grants of a class', () => {
+    const compendiumNow = campaignCompendium(compendium, {});
+    const spellChoice = (lists: string[]) => ({ kind: 'choice' as const, id: 'cantrips', count: 2, options: { pick: 'spell' as const, lists, minLevel: 0, maxLevel: 0 } });
+    const withLists = (lists: string[]) => ({ ...warrior, levels: [{ level: 1, grants: [spellChoice(lists)] }] });
+    expect(contentReferenceProblem(compendiumNow, { kind: 'class', definition: withLists(['wizard']) })).toBeUndefined();
+    // Uma lista só da classe nova: as magias homebrew dela entram depois.
+    expect(contentReferenceProblem(compendiumNow, { kind: 'class', definition: withLists(['homebrew_warrior']) })).toBeUndefined();
+    expect(contentReferenceProblem(compendiumNow, { kind: 'class', definition: withLists(['homebrew_nowhere']) })).toBe('Lista de magias inexistente: homebrew_nowhere');
+    expect(contentReferenceProblem(compendiumNow, { kind: 'feat', definition: { id: 'homebrew_x', name: 'X', category: 'origin', repeatable: false, grants: [spellChoice(['homebrew_warrior'])] } }))
+      .toBe('Lista de magias inexistente: homebrew_warrior');
+    expect(contentReferenceProblem(compendiumNow, { kind: 'class', definition: { ...warrior, startingGrants: [{ kind: 'feat', featId: 'homebrew_missing' }] } }))
+      .toBe('Talento inexistente: homebrew_missing');
+  });
+
+  it('accepts the references of every SRD entry, so a published copy of the SRD is valid', () => {
+    const lists = { species: 'species', background: 'backgrounds', feat: 'feats', class: 'classes', subclass: 'subclasses' } as const;
+    for (const [kind, list] of Object.entries(lists)) {
+      for (const entry of compendium[list]) {
+        expect(contentReferenceProblem(compendium, { kind, definition: entry } as never), `${kind}:${entry.id}`).toBeUndefined();
+      }
+    }
   });
 });
 

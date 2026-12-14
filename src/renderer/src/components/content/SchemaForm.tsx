@@ -228,6 +228,20 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
   const messages = issues.get(pathKey(path));
   const full = node.maxItems !== undefined && list.length >= node.maxItems;
 
+  // Lista de números de tamanho fixo (as magias preparadas por nível): uma grade.
+  const itemType = Array.isArray(items.type) ? items.type[0] : items.type;
+  if ((itemType === 'integer' || itemType === 'number') && node.minItems !== undefined && node.minItems === node.maxItems) {
+    return <fieldset className="schema-object schema-grid" aria-describedby={messages ? `${id}-error` : undefined}>
+      <legend>{label}</legend>
+      <div className="schema-grid-cells">
+        {Array.from({ length: node.minItems }, (_, index) => <SchemaField key={index} node={items} root={root} value={list[index]}
+          path={[...path, index]} label={`${index + 1}º`} issues={issues} idPrefix={idPrefix}
+          onChange={next => { const copy = [...list]; copy[index] = next; onChange(copy); }} />)}
+      </div>
+      <Errors id={`${id}-error`} messages={messages} />
+    </fieldset>;
+  }
+
   // Lista de opções fixas (os tamanhos): caixas de seleção.
   if (items.enum) {
     const options = items.enum;
@@ -256,27 +270,56 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
     {list.length === 0 && <p className="hint">Nenhum item.</p>}
     <ol className="schema-items">
       {list.map((entry, index) => {
-        const summary = itemSummary(entry, index);
         const childPath = [...path, index];
         const invalid = [...issues.keys()].some(key => key === pathKey(childPath) || key.startsWith(`${pathKey(childPath)}.`));
-        return <li key={index} className={invalid ? 'schema-item invalid' : 'schema-item'}>
-          <details open={invalid || undefined}>
-            <summary>{summary}{invalid && <span className="schema-item-flag"> · com erro</span>}</summary>
-            <div className="schema-item-actions row">
-              <button type="button" className="secondary small" aria-label={`Subir ${summary}`} disabled={index === 0} onClick={() => { move(index, index - 1); }}>↑</button>
-              <button type="button" className="secondary small" aria-label={`Descer ${summary}`} disabled={index === list.length - 1} onClick={() => { move(index, index + 1); }}>↓</button>
-              <button type="button" className="secondary small danger" aria-label={`Remover ${summary}`} onClick={() => { onChange(list.filter((_, i) => i !== index)); }}>Remover</button>
-            </div>
-            <SchemaField node={items} root={root} value={entry} path={childPath} label={summary} issues={issues} idPrefix={idPrefix} bare
-              onChange={next => { onChange(list.map((current, i) => (i === index ? next : current))); }} />
-          </details>
-        </li>;
+        return <ListItem key={index} entry={entry} index={index} last={index === list.length - 1} invalid={invalid} items={items} root={root}
+          path={childPath} issues={issues} idPrefix={idPrefix} move={move}
+          remove={() => { onChange(list.filter((_, i) => i !== index)); }}
+          change={next => { onChange(list.map((current, i) => (i === index ? next : current))); }} />;
       })}
     </ol>
     <button type="button" className="secondary schema-add" disabled={full} aria-label={`Adicionar em ${label}`}
       onClick={() => { onChange([...list, defaultFor(items, root)]); }}>+ Adicionar</button>
     <Errors id={`${id}-error`} messages={messages} />
   </fieldset>;
+}
+
+interface ListItemProps {
+  entry: JsonValue;
+  index: number;
+  last: boolean;
+  invalid: boolean;
+  items: JsonSchema;
+  root: JsonSchema;
+  path: Path;
+  issues: ReadonlyMap<string, string[]>;
+  idPrefix: string;
+  move: (from: number, to: number) => void;
+  remove: () => void;
+  change: (next: JsonValue) => void;
+}
+
+/**
+ * Um item de lista recolhível. Os campos só existem com o item aberto: uma
+ * classe como o Bruxo tem centenas de concessões (nota 0237).
+ */
+function ListItem({ entry, index, last, invalid, items, root, path, issues, idPrefix, move, remove, change }: ListItemProps) {
+  const [open, setOpen] = useState(false);
+  const shown = open || invalid;
+  const summary = itemSummary(entry, index);
+  return <li className={invalid ? 'schema-item invalid' : 'schema-item'}>
+    <details open={shown} onToggle={e => { setOpen(e.currentTarget.open); }}>
+      <summary>{summary}{invalid && <span className="schema-item-flag"> · com erro</span>}</summary>
+      {shown && <>
+        <div className="schema-item-actions row">
+          <button type="button" className="secondary small" aria-label={`Subir ${summary}`} disabled={index === 0} onClick={() => { move(index, index - 1); }}>↑</button>
+          <button type="button" className="secondary small" aria-label={`Descer ${summary}`} disabled={last} onClick={() => { move(index, index + 1); }}>↓</button>
+          <button type="button" className="secondary small danger" aria-label={`Remover ${summary}`} onClick={remove}>Remover</button>
+        </div>
+        <SchemaField node={items} root={root} value={entry} path={path} label={summary} issues={issues} idPrefix={idPrefix} bare onChange={change} />
+      </>}
+    </details>
+  </li>;
 }
 
 /** Uma tupla: posições fixas, sem adicionar nem remover (ex.: os três atributos de um antecedente). */
