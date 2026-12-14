@@ -220,31 +220,65 @@ describe('CampaignDb', () => {
     db.close();
   });
 
-  it('round-trips immutable published homebrew definitions', () => {
+  it('round-trips published homebrew content, one row per entry', () => {
     const id = randomUUID();
-    const s = state({ publishedItemDefinitions: { [id]: { id, revision: 2, definition: {
+    const s = state({ content: { [id]: { id, kind: 'item', status: 'published', revision: 2, definition: {
       id: 'homebrew_rope', name: 'Corda de teste', kind: 'gear', activation: 'carried',
       effects: [], consumable: false, contents: [],
     } } } });
     const db = CampaignDb.create(':memory:', s.campaign, 0);
     db.save(s);
-    expect(db.load().publishedItemDefinitions).toEqual(s.publishedItemDefinitions);
+    expect(db.load().content).toEqual(s.content);
     db.save(state());
-    expect(db.load().publishedItemDefinitions).toBeUndefined();
+    expect(db.load().content).toBeUndefined();
     db.close();
   });
 
-  it('round-trips private item definition drafts and revisions', () => {
+  it('migrates the homebrew item columns into one content row per entry (note 0232)', () => {
+    const path = join(tempDir(), 'items.db');
+    const legacy = openDatabase(path);
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, -1));
+    const draftId = randomUUID();
+    const publishedId = randomUUID();
+    const rope = (id: string, name: string) => ({ id, name, kind: 'gear', activation: 'carried', effects: [], consumable: false, contents: [] });
+    legacy.prepare('INSERT INTO campaign (id, name, created_at, item_definition_drafts_json, published_item_definitions_json) VALUES (?, ?, ?, ?, ?)').run(
+      randomUUID(), 'Itens', 0,
+      JSON.stringify({ [draftId]: { id: draftId, revision: 3, definition: rope('homebrew_draft_rope', 'Rascunho') } }),
+      JSON.stringify({ [publishedId]: { id: publishedId, revision: 2, definition: rope('homebrew_public_rope', 'Publicada') } }),
+    );
+    legacy.close();
+
+    const migrated = CampaignDb.open(path);
+    expect(migrated.migration.to).toBe(CAMPAIGN_DB_SCHEMA_VERSION);
+    expect(migrated.load().content).toEqual({
+      [draftId]: { id: draftId, kind: 'item', status: 'draft', revision: 3, definition: rope('homebrew_draft_rope', 'Rascunho') },
+      [publishedId]: { id: publishedId, kind: 'item', status: 'published', revision: 2, definition: rope('homebrew_public_rope', 'Publicada') },
+    });
+    migrated.close();
+  });
+
+  it('migrates a campaign without homebrew items to an empty catalog', () => {
+    const path = join(tempDir(), 'empty.db');
+    const legacy = openDatabase(path);
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, -1));
+    legacy.prepare('INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)').run(randomUUID(), 'Vazia', 0);
+    legacy.close();
+    const migrated = CampaignDb.open(path);
+    expect(migrated.load().content).toBeUndefined();
+    migrated.close();
+  });
+
+  it('round-trips private content drafts and revisions', () => {
     const id = randomUUID();
-    const s = state({ itemDefinitionDrafts: { [id]: { id, revision: 3, definition: {
+    const s = state({ content: { [id]: { id, kind: 'item', status: 'draft', revision: 3, definition: {
       id: 'homebrew_rope', name: 'Corda de teste', kind: 'gear', activation: 'carried',
       effects: [], consumable: false, contents: [],
     } } } });
     const db = CampaignDb.create(':memory:', s.campaign, 0);
     db.save(s);
-    expect(db.load().itemDefinitionDrafts).toEqual(s.itemDefinitionDrafts);
+    expect(db.load().content).toEqual(s.content);
     db.save(state());
-    expect(db.load().itemDefinitionDrafts).toBeUndefined();
+    expect(db.load().content).toBeUndefined();
     db.close();
   });
 

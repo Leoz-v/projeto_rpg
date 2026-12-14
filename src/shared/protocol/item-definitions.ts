@@ -1,15 +1,16 @@
-import { AbilitySchema, DamageTypeSchema, ItemSchema, SkillSchema, homebrewMagicEquipment, HomebrewPassiveEffectsSchema, homebrewPassiveEffects, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, DamageTypeSchema, ItemSchema, SkillSchema, HomebrewPassiveEffectsSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
+import { contentDefinitionProblem, MAX_CONTENT_ENTRIES, type ContentCatalog } from './content';
 
-export const MAX_ITEM_DEFINITION_DRAFTS = 40;
-export const MAX_ITEM_DEFINITION_SIZE = 16000;
+/** Os itens dividem os limites gerais do catálogo de conteúdo (nota 0232). */
+export const MAX_ITEM_DEFINITION_DRAFTS = MAX_CONTENT_ENTRIES;
 
-/** Rascunhos não são entradas do compêndio; a publicação será uma operação separada. */
-export const DraftItemDefinitionSchema = ItemSchema.refine(
-  (item) => item.id.startsWith('homebrew_') && JSON.stringify(item).length <= MAX_ITEM_DEFINITION_SIZE,
-  { message: 'Definição homebrew inválida ou acima do limite' },
-);
+/** Rascunho de item: o schema do motor e as travas gerais do homebrew (id, tamanho e dados). */
+export const DraftItemDefinitionSchema = ItemSchema.superRefine((item, ctx) => {
+  const problem = contentDefinitionProblem(item);
+  if (problem) ctx.addIssue({ code: 'custom', message: problem });
+});
 export const ItemDefinitionDraftSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
@@ -169,8 +170,7 @@ export const ItemDefinitionPatchSchema = z.strictObject({
   (patch.details !== undefined && Object.keys(patch.details).length > 0), { message: 'Nada para alterar' });
 export type ItemDefinitionPatch = z.infer<typeof ItemDefinitionPatchSchema>;
 
-export const MAX_PUBLISHED_ITEM_DEFINITIONS = 20;
-const simpleDamage = /^(?:[1-9]|1[0-9]|20)d(?:3|4|6|8|10|12|20|100)$/;
+export const MAX_PUBLISHED_ITEM_DEFINITIONS = MAX_CONTENT_ENTRIES;
 
 /** Perfis executáveis deliberadamente limitados. Nenhum script ou referência cruzada. */
 export function homebrewHealing(item: Item): { dice: string; temporary: boolean } | undefined {
@@ -388,28 +388,8 @@ export function homebrewSummon(item: Item): z.infer<typeof HomebrewSummonSchema>
 
 /** Publicação conservadora: somente perfis implementados e referências SRD permitidas.
  * Limites também valem ao carregar o banco e receber snapshots. */
-export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema.refine(item => {
-  if (JSON.stringify(item).length > 4000 || item.name.length > 200 || item.id.length > 100 ||
-      (item.weight ?? 0) > 10000 || (item.cost?.amount ?? 0) > 1000000 ||
-      (item.perPurchase ?? 0) > 10000) return false;
-  if (item.kind === 'tool') return homebrewTool(item) !== undefined;
-  if (item.kind === 'armor') return homebrewArmor(item) !== undefined;
-  if (item.kind === 'weapon') return item.effects.length === 0 && item.activation !== 'attuned' && simpleDamage.test(item.damage.dice) &&
-    (item.versatileDice === undefined || simpleDamage.test(item.versatileDice)) &&
-    (item.ammunition === undefined || (HomebrewAmmunitionSchema.safeParse(item.ammunition).success &&
-      item.attackKind === 'ranged' && item.properties.includes('range') && item.range !== undefined &&
-      item.activation === 'equipped' && item.perPurchase === undefined)) && (item.range?.long ?? 0) <= 10000;
-  if (item.kind === 'gear') return item.effects.length === 0 && item.activation !== 'attuned' &&
-    item.contents.length === 0 && item.focus === undefined && item.mount === undefined &&
-    item.vehicle === undefined && item.service === undefined && item.trinket === undefined &&
-    ((!item.consumable && item.use === undefined) || homebrewHealing(item) !== undefined || homebrewCombat(item) !== undefined);
-  if (homebrewMagicEquipment(item) || homebrewChargedCasting(item) !== undefined || homebrewScroll(item) !== undefined || homebrewSummon(item) !== undefined) return true;
-  if (item.base !== undefined || item.variants.length !== 0 || item.charges !== undefined ||
-      item.casting !== undefined || item.summon !== undefined || item.rarity === undefined ||
-      item.perPurchase !== undefined) return false;
-  if (item.attunement && (item.attunement.by !== undefined || item.attunement.classes.length > 0 || item.attunement.spellcaster)) return false;
-  return (item.category === 'potion' && (homebrewHealing(item) !== undefined || homebrewTimedBuff(item) !== undefined || homebrewRestoration(item) !== undefined || homebrewSlotRecovery(item) !== undefined || homebrewWeaponOil(item) !== undefined)) || homebrewPassiveEffects(item) !== undefined || homebrewAdvancement(item) !== undefined;
-}, { message: 'Publicação aceita armas, equipamento simples, cura consumível, efeitos passivos e temporários, conjuração com cargas, pergaminhos, restauração, recuperação de espaços, óleos de arma, invocações fixas, usos ofensivos e avanços fixos validados' });
+/** Publicação: as mesmas travas do rascunho. As referências são conferidas pelo Host, que conhece o compêndio. */
+export const PublishedItemDefinitionSchema = DraftItemDefinitionSchema;
 export const PublishedItemRecordSchema = z.strictObject({
   id: UuidSchema,
   revision: z.int().positive().max(1000000),
@@ -422,3 +402,26 @@ export const PublishedItemDefinitionsSchema = z.record(UuidSchema, PublishedItem
   { message: 'Catálogo publicado inválido' },
 );
 export type PublishedItemDefinitions = z.infer<typeof PublishedItemDefinitionsSchema>;
+
+type ItemRecord = { id: string; revision: number; definition: Item };
+const itemViews = new WeakMap<ContentCatalog, { drafts: Record<string, ItemRecord>; published: Record<string, ItemRecord> }>();
+
+function itemView(catalog: ContentCatalog | undefined) {
+  if (!catalog) return { drafts: {}, published: {} };
+  let view = itemViews.get(catalog);
+  if (!view) {
+    view = { drafts: {}, published: {} };
+    for (const record of Object.values(catalog)) {
+      if (record.kind !== 'item') continue;
+      const entry = { id: record.id, revision: record.revision, definition: record.definition };
+      (record.status === 'draft' ? view.drafts : view.published)[record.id] = entry;
+    }
+    itemViews.set(catalog, view);
+  }
+  return view;
+}
+
+/** Os rascunhos de itens do catálogo, no formato da ficha do Tidy (nota 0187). */
+export const itemDrafts = (state: { content?: ContentCatalog | undefined }): Record<string, ItemDefinitionDraft> => itemView(state.content).drafts;
+/** Os itens publicados do catálogo, no formato da ficha do Tidy (nota 0188). */
+export const publishedItems = (state: { content?: ContentCatalog | undefined }): PublishedItemDefinitions => itemView(state.content).published;

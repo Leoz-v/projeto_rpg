@@ -8,6 +8,7 @@ import {
   HandshakeRejectReasonSchema,
   HostMessageSchema,
   IntentSchema,
+  MAX_CONTENT_ENTRY_SIZE,
   type SessionState,
   SessionStateSchema,
   SessionAdjustmentSchema,
@@ -387,7 +388,7 @@ describe('homebrew item definition draft intents', () => {
     expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition } }).success).toBe(true);
     expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, id: 'rope' } } }).success).toBe(false);
     expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, script: 'anything' } } }).success).toBe(false);
-    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, description: 'a'.repeat(16001) } } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ kind: 'item_definition.create', data: { definition: { ...definition, description: 'a'.repeat(MAX_CONTENT_ENTRY_SIZE) } } }).success).toBe(false);
   });
   it('requires revisions and rejects unmapped presentation fields', () => {
     const data = { draftId: '123e4567-e89b-42d3-a456-426614174000', expectedRevision: 1 };

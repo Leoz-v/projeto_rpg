@@ -4,8 +4,11 @@ export const COMPENDIUM_CATEGORIES = ['items', 'spells', 'creatures', 'character
 export const COMPENDIUM_SOURCES = ['srd', 'campaign'] as const;
 export const COMPENDIUM_PACK_IDS = [
   'equipment', 'magic-items', 'spells', 'bestiary', 'origins', 'progression', 'hazards', 'published-items',
+  'campaign-spells', 'campaign-bestiary', 'campaign-origins', 'campaign-progression', 'campaign-hazards',
 ] as const;
 export type CompendiumPackId = typeof COMPENDIUM_PACK_IDS[number];
+/** Os pacotes com o conteúdo publicado da campanha (notas 0221 e 0232). */
+export const isCampaignPack = (pack: CompendiumPackId): boolean => pack === 'published-items' || pack.startsWith('campaign-');
 export const COMPENDIUM_PAGE_SIZE = 24;
 export const COMPENDIUM_QUERY_LIMIT = 100;
 

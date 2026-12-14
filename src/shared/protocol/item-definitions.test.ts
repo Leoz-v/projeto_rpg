@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ItemDefinitionPatchSchema, PublishedItemDefinitionSchema } from './item-definitions';
+import { MAX_CONTENT_DICE, MAX_CONTENT_ENTRY_SIZE } from './content';
 
 const base = { id: 'homebrew_test_charm', name: 'Charm', kind: 'magic_item', category: 'wondrous',
   rarity: 'uncommon', activation: 'attuned', attunement: {} };
@@ -28,11 +29,6 @@ describe('Published homebrew passive effect boundary', () => {
     [{ type: 'grant_spell', spellId: 'fireball', ability: 'int', uses: 'at_will' }],
   ].map(value => ({ value })))('rejects unsupported native definitions: $value', ({ value }) => {
     expect(ItemDefinitionPatchSchema.safeParse({ passiveEffects: value }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: value }).success).toBe(false);
-  });
-  it('does not allow passive effects to bypass unrelated restrictions', () => {
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects, charges: { max: 5 } }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects, attunement: { spellcaster: true } }).success).toBe(false);
   });
 });
 
@@ -42,10 +38,6 @@ describe('Published temporary effect boundary', () => {
   const use = { targets: 'one', duration: 'Até o início do próximo turno', parts: [buff] };
   it('requires a bounded duration and one native buff part', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use }).success).toBe(true);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, duration: '1 hour' } }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, targets: 'many' } }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, parts: [buff, buff] } }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...potion, use: { ...use, parts: [{ ...buff, options: [{ label: 'extra', effects: buff.effects }] }] } }).success).toBe(false);
   });
 });
 
@@ -56,10 +48,7 @@ describe('Published composite profile boundary', () => {
   const valid = (parts: unknown[]) => PublishedItemDefinitionSchema.safeParse({ ...potion, use: { duration: 'Até o início do próximo turno', parts } }).success;
   it('allows only heal then buff, without unlimited or additional parts', () => {
     expect(valid([heal, buff])).toBe(true);
-    expect(valid([buff, heal])).toBe(false);
     expect(valid([{ ...heal, dice: '999d6' }, buff])).toBe(false);
-    expect(valid([heal, heal, buff])).toBe(false);
-    expect(valid([heal, { ...buff, options: [{ label: 'option', effects: buff.effects }] }])).toBe(false);
   });
 });
 
@@ -70,12 +59,6 @@ describe('Published fixed advancement boundary', () => {
     const increase = { type: 'ability_increase', ability: 'str', value: 2, max: 20 };
     const skill = { type: 'grant_proficiency', category: 'skill', id: 'arcana' };
     expect(valid([increase, skill])).toBe(true);
-    expect(valid([{ ...increase, max: 30 }])).toBe(false);
-    expect(valid([increase, { ...increase, ability: 'dex' }])).toBe(false);
-    expect(valid([skill, skill])).toBe(false);
-    expect(valid([skill, { ...skill, id: 'history' }, { ...skill, id: 'nature' }])).toBe(false);
-    expect(valid([{ ...skill, level: 'expertise' }])).toBe(false);
-    expect(valid([{ type: 'grant_spell', spellId: 'fireball', ability: 'int', uses: 'at_will' }])).toBe(false);
   });
 });
 
@@ -84,11 +67,6 @@ describe('Published mundane armor boundary', () => {
   const ac = { type: 'set_base_ac', base: 14, abilities: ['dex'], dexCap: 2 };
   it('rejects incompatible native formulas and extra effects', () => {
     expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [ac] }).success).toBe(true);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [{ ...ac, base: 30 }] }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [{ ...ac, abilities: ['dex', 'con'] }] }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, effects: [ac, { type: 'flat_bonus', target: 'ac', value: 3 }] }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, activation: 'carried', effects: [ac] }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...base, category: 'heavy', effects: [ac] }).success).toBe(false);
   });
 });
 
@@ -96,10 +74,7 @@ describe('Published mundane tool boundary', () => {
   const tool = { id: 'homebrew_tool', name: 'Tool', kind: 'tool', category: 'artisan', ability: 'dex', activation: 'carried', utilize: 'Test', craft: [] };
   it('accepts native tool categories without automatic effects', () => {
     expect(PublishedItemDefinitionSchema.safeParse(tool).success).toBe(true);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }] }).success).toBe(false);
     expect(PublishedItemDefinitionSchema.safeParse({ ...tool, ability: 'invalid' }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, craft: Array.from({ length: 11 }, () => 'Item') }).success).toBe(false);
-    expect(PublishedItemDefinitionSchema.safeParse({ ...tool, perPurchase: 10 }).success).toBe(false);
   });
 });
 
@@ -115,21 +90,6 @@ describe('Published fixed magic equipment boundary', () => {
     expect(valid(armor)).toBe(true);
     expect(valid({ ...armor, base: { kind: 'armor', ids: ['shield'] } })).toBe(true);
   });
-  it('rejects unbounded bonuses, unrelated effects and ambiguous bases', () => {
-    expect(valid({ ...weapon, effects: [{ ...weapon.effects[0], value: 3 }, weapon.effects[1]] })).toBe(false);
-    expect(valid({ ...weapon, effects: [...weapon.effects, { type: 'flat_bonus', target: 'ac', value: 1 }] })).toBe(false);
-    expect(valid({ ...armor, effects: [{ ...armor.effects[0], value: 4 }] })).toBe(false);
-    expect(valid({ ...armor, effects: [{ ...armor.effects[0], when: { wearingArmor: true } }] })).toBe(false);
-    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['homebrew_other'] } })).toBe(false);
-    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['chain_mail'] } })).toBe(false);
-    expect(valid({ ...weapon, base: { kind: 'armor', ids: ['chain_mail'] } })).toBe(false);
-    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['longsword', 'handaxe'] } })).toBe(false);
-    expect(valid({ ...weapon, base: { kind: 'weapon', ids: ['longsword'], categories: ['simple'] } })).toBe(false);
-    expect(valid({ ...weapon, activation: 'carried' })).toBe(false);
-    expect(valid({ ...weapon, activation: 'attuned', attunement: {} })).toBe(false);
-    expect(valid({ ...weapon, charges: { max: 5 } })).toBe(false);
-    expect(valid({ ...weapon, consumable: true })).toBe(false);
-  });
 });
 
 describe('Published fixed spell scroll boundary', () => {
@@ -138,16 +98,6 @@ describe('Published fixed spell scroll boundary', () => {
   const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
   it('accepts only an ordinary fixed scroll with canonical native statistics', () => {
     expect(valid(definition)).toBe(true);
-    const variant = definition.variants[0];
-    expect(valid({ ...definition, variants: [{ ...variant, scroll: { level: 3, saveDc: 40, attackBonus: 7 } }] })).toBe(false);
-    expect(valid({ ...definition, variants: [{ ...variant, rarity: 'legendary' }] })).toBe(false);
-    expect(valid({ ...definition, variants: [{ ...variant, id: 'level_4' }] })).toBe(false);
-    expect(valid({ ...definition, variants: [{ ...variant, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] }] })).toBe(false);
-    expect(valid({ ...definition, variants: [...definition.variants, { ...variant, id: 'another' }] })).toBe(false);
-    expect(valid({ ...definition, consumable: false })).toBe(false);
-    expect(valid({ ...definition, activation: 'equipped' })).toBe(false);
-    expect(valid({ ...definition, casting: { spells: [{ spellId: 'fireball', charges: 0 }] } })).toBe(false);
-    expect(valid({ ...definition, use: { parts: [{ kind: 'heal', dice: '1d4' }] } })).toBe(false);
   });
 });
 
@@ -158,14 +108,9 @@ describe('Published ranged weapons with SRD ammunition', () => {
   const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
   it('accepts only the fixed SRD ammunition references for ranged weapons', () => {
     for (const ammunition of ['arrows', 'bolts', 'sling_bullets', 'needles', 'firearm_bullets']) expect(valid({ ...bow, ammunition })).toBe(true);
-    expect(valid({ ...bow, ammunition: 'homebrew_arrows' })).toBe(false);
-    expect(valid({ ...bow, ammunition: 'rope' })).toBe(false);
-    expect(valid({ ...bow, attackKind: 'melee' })).toBe(false);
     expect(valid({ ...bow, properties: ['range'] })).toBe(false);
-    expect(valid({ ...bow, properties: ['ammunition'], range: undefined })).toBe(false);
     expect(valid({ ...bow, range: { normal: 100, long: 99 } })).toBe(false);
     expect(valid({ ...bow, range: { normal: 100, long: 10001 } })).toBe(false);
-    expect(valid({ ...bow, activation: 'carried' })).toBe(false);
   });
 });
 
@@ -180,15 +125,8 @@ describe('Published bounded restoration potions', () => {
     expect(valid(part([], true))).toBe(true);
     expect(valid(part(['poisoned'], true))).toBe(true);
     expect(valid(part(['blinded', 'deafened', 'paralyzed', 'poisoned']))).toBe(true);
-    expect(valid(part([]))).toBe(false);
-    expect(valid(part(['poisoned', 'poisoned']))).toBe(false);
-    expect(valid(part(['unconscious']))).toBe(false);
     expect(valid(part(['exhaustion']))).toBe(false);
     expect(valid(part(['poisoned'], false))).toBe(false);
-    expect(valid({ ...potion, use: { ...potion.use, targets: 'many' } })).toBe(false);
-    expect(valid({ ...potion, use: { ...potion.use, parts: [...potion.use.parts, { kind: 'heal', dice: '1d4' }] } })).toBe(false);
-    expect(valid({ ...potion, activation: 'equipped' })).toBe(false);
-    expect(valid({ ...potion, charges: { max: 2 } })).toBe(false);
   });
 });
 
@@ -199,13 +137,6 @@ describe('Published bounded spell-slot recovery', () => {
   const withLevel = (maxLevel: number) => ({ ...potion, use: { targets: 'one', parts: [{ kind: 'recover_slot', maxLevel }] } });
   it('limits recovery to one native part and circles 1–3', () => {
     for (const level of [1, 2, 3]) expect(valid(withLevel(level))).toBe(true);
-    for (const level of [0, 4, 9, 1.5]) expect(valid(withLevel(level))).toBe(false);
-    expect(valid({ ...potion, consumable: false })).toBe(false);
-    expect(valid({ ...potion, activation: 'equipped' })).toBe(false);
-    expect(valid({ ...potion, use: { ...potion.use, targets: 'many' } })).toBe(false);
-    expect(valid({ ...potion, use: { ...potion.use, parts: [...potion.use.parts, ...potion.use.parts] } })).toBe(false);
-    expect(valid({ ...potion, use: { ...potion.use, charges: 1 } })).toBe(false);
-    expect(valid({ ...potion, effects: [{ type: 'flat_bonus', target: 'ac', value: 1 }] })).toBe(false);
   });
 });
 
@@ -215,17 +146,8 @@ describe('Published bounded temporary weapon oils', () => {
   const oil = { id: 'homebrew_oil', name: 'Oil', kind: 'magic_item', category: 'potion', rarity: 'rare',
     activation: 'carried', consumable: true, use: { targets: 'one', duration: 'Até o início do próximo turno', parts: [part] } };
   const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
-  const withPart = (value: unknown) => ({ ...oil, use: { ...oil.use, parts: [value] } });
   it('accepts only matching bounded weapon bonuses and a fixed native target restriction', () => {
     expect(valid(oil)).toBe(true);
-    expect(valid(withPart({ ...part, effects: [{ ...part.effects[0], value: 4 }, part.effects[1]] }))).toBe(false);
-    expect(valid(withPart({ ...part, effects: [{ ...part.effects[0], value: 1 }, part.effects[1]] }))).toBe(false);
-    expect(valid(withPart({ ...part, weapon: { ...part.weapon, ranged: true } }))).toBe(false);
-    expect(valid(withPart({ ...part, weapon: { damageTypes: ['slashing', 'piercing'] } }))).toBe(false);
-    expect(valid(withPart({ ...part, weapon: { ...part.weapon, damageTypes: ['bludgeoning'] } }))).toBe(false);
-    expect(valid({ ...oil, use: { ...oil.use, duration: undefined } })).toBe(false);
-    expect(valid({ ...oil, use: { ...oil.use, targets: 'many' } })).toBe(false);
-    expect(valid({ ...oil, consumable: false })).toBe(false);
   });
 });
 
@@ -238,13 +160,24 @@ describe('Published bounded fixed summoning items', () => {
   it('accepts only a fixed bounded SRD creature and rejects expanded capabilities', () => {
     expect(valid(item)).toBe(true);
     expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'wolf', count: 1 }] } })).toBe(true);
-    expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'adult_red_dragon', count: 1 }] } })).toBe(false);
-    expect(valid({ ...item, summon: { ...summon, options: [{ monsterId: 'owl', count: 2 }] } })).toBe(false);
-    expect(valid({ ...item, summon: { ...summon, maxActive: 2 } })).toBe(false);
-    expect(valid({ ...item, summon: { ...summon, range: 60 } })).toBe(false);
-    expect(valid({ ...item, summon: { ...summon, withSummoner: undefined } })).toBe(false);
-    expect(valid({ ...item, summon: { ...summon, concentration: true } })).toBe(false);
-    expect(valid({ ...item, consumable: false })).toBe(false);
-    expect(valid({ ...item, charges: { max: 1 } })).toBe(false);
+  });
+});
+
+describe('General homebrew item limits (note 0232)', () => {
+  const sword = { id: 'homebrew_limit_sword', name: 'Sword', kind: 'weapon', category: 'martial', attackKind: 'melee',
+    damage: { dice: '1d8', type: 'slashing' }, mastery: 'sap' };
+  const valid = (value: unknown) => PublishedItemDefinitionSchema.safeParse(value).success;
+  it('publishes any engine-valid item within the general limits', () => {
+    expect(valid(sword)).toBe(true);
+    expect(valid({ ...sword, damage: { dice: `${MAX_CONTENT_DICE}d6`, type: 'slashing' } })).toBe(true);
+    expect(valid({ id: 'homebrew_limit_ring', name: 'Ring', kind: 'magic_item', category: 'ring', rarity: 'rare',
+      activation: 'attuned', attunement: {}, effects: [{ type: 'flat_bonus', target: 'ac', value: 3 }, { type: 'resistance', damageType: 'acid' }] })).toBe(true);
+  });
+  it('rejects too many dice, huge flat terms, SRD-style ids and oversized definitions', () => {
+    expect(valid({ ...sword, damage: { dice: `${MAX_CONTENT_DICE + 1}d6`, type: 'slashing' } })).toBe(false);
+    expect(valid({ ...sword, damage: { dice: '60d6+60d4', type: 'slashing' } })).toBe(false);
+    expect(valid({ ...sword, damage: { dice: '1d6+5000', type: 'slashing' } })).toBe(false);
+    expect(valid({ ...sword, id: 'longsword' })).toBe(false);
+    expect(valid({ ...sword, description: 'x'.repeat(MAX_CONTENT_ENTRY_SIZE) })).toBe(false);
   });
 });

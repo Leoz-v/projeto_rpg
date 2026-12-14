@@ -4,7 +4,7 @@ import { npcRollPreviews } from './npc-rolls';
 import { tokenEquipmentRollEffects } from './token-block';
 import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { applyPatch, DraftItemDefinitionSchema, type Intent, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, publishedItems, applyPatch, DraftItemDefinitionSchema, type Intent, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
@@ -3472,8 +3472,8 @@ describe('HostSession: private homebrew item definition drafts', () => {
     expect(rejection(session.handle(ANA.playerId, create))).toBe('not_allowed');
     const result = session.handle(GM.playerId, create);
     expect(applied(result)).toBe(true);
-    expect(Object.values(session.state.itemDefinitionDrafts ?? {})).toHaveLength(1);
-    expect(session.viewFor(ANA.playerId).itemDefinitionDrafts).toBeUndefined();
+    expect(Object.values(itemDrafts(session.state))).toHaveLength(1);
+    expect(itemDrafts(session.viewFor(ANA.playerId))).toEqual({});
     if (!result.change) throw new Error('missing change');
     expect(session.patchFor(result.change, ANA.playerId).ops).toEqual([]);
     expect(rejection(session.handle(GM.playerId, create))).toBe('rule_violation');
@@ -3481,25 +3481,25 @@ describe('HostSession: private homebrew item definition drafts', () => {
   it('validates translated native fields, preserves unedited data and rejects stale writes', () => {
     const session = setup();
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing draft');
     const request = { draftId: draft.id, expectedRevision: 1 };
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { details: { damage: 'invalid' } } } }))).toBe('rule_violation');
-    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
+    expect(itemDrafts(session.state)[draft.id]).toEqual(draft);
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { ...request, patch: { name: 'Edited', details: { damage: '2d6', mastery: 'graze' } } } }))).toBe(true);
-    expect(session.state.itemDefinitionDrafts?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Edited', damage: { dice: '2d6', type: 'slashing' }, versatileDice: '1d10', mastery: 'graze' } });
+    expect(itemDrafts(session.state)[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Edited', damage: { dice: '2d6', type: 'slashing' }, versatileDice: '1d10', mastery: 'graze' } });
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.remove', data: request }))).toBe('rule_violation');
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.remove', data: { ...request, expectedRevision: 2 } }))).toBe(true);
-    expect(session.state.itemDefinitionDrafts).toEqual({});
+    expect(itemDrafts(session.state)).toEqual({});
   });
 });
 
 describe('HostSession: publication of homebrew items', () => {
   it('publishes an immutable native weapon atomically and exposes it to players', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
-      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     });
     const definition = {
       id: 'homebrew_wooden_sword', name: 'Wooden sword', kind: 'weapon' as const,
@@ -3508,7 +3508,7 @@ describe('HostSession: publication of homebrew items', () => {
       properties: [], activation: 'equipped' as const, effects: [],
     };
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing draft');
     const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
     expect(session.deps.item(definition.id)).toBeUndefined();
@@ -3519,12 +3519,12 @@ describe('HostSession: publication of homebrew items', () => {
     expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
     const result = session.handle(GM.playerId, publish);
     expect(applied(result)).toBe(true);
-    expect(session.state.itemDefinitionDrafts).toEqual({});
+    expect(itemDrafts(session.state)).toEqual({});
     expect(session.deps.item(definition.id)).toEqual(definition);
     expect(session.deps.itemProblems({ itemId: definition.id })).toEqual([]);
-    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]?.definition).toEqual(definition);
+    expect(publishedItems(session.viewFor(ANA.playerId))[draft.id]?.definition).toEqual(definition);
     if (!result.change) throw new Error('missing change');
-    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: `/content/${draft.id}`, value: session.state.content?.[draft.id] });
     expect(applied(session.handle(ANA.playerId, add))).toBe(true);
     expect(session.state.characters[characterId]?.inventory.items).toMatchObject([{ itemId: definition.id, quantity: 1 }]);
     expect(rejection(session.handle(GM.playerId, publish))).toBe('rule_violation');
@@ -3533,9 +3533,9 @@ describe('HostSession: publication of homebrew items', () => {
   });
   it('publishes fixed magic equipment with native base resolution and rejects a mismatched base', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
-      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     });
     const definition = DraftItemDefinitionSchema.parse({
       id: 'homebrew_enchanted_sword', name: 'Enchanted sword', kind: 'magic_item', category: 'weapon',
@@ -3543,7 +3543,7 @@ describe('HostSession: publication of homebrew items', () => {
       effects: [{ type: 'flat_bonus', target: 'attack.weapon', value: 2 }, { type: 'flat_bonus', target: 'damage.weapon', value: 2 }],
     });
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing draft');
     const publish: Intent = { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } };
     expect(rejection(session.handle(ANA.playerId, publish))).toBe('not_allowed');
@@ -3567,27 +3567,27 @@ describe('HostSession: publication of homebrew items', () => {
       properties: [], activation: 'equipped' as const, effects: [],
     };
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing draft');
     expect(rejection(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe('rule_violation');
-    expect(session.state.itemDefinitionDrafts?.[draft.id]).toEqual(draft);
-    expect(session.state.publishedItemDefinitions).toBeUndefined();
+    expect(itemDrafts(session.state)[draft.id]).toEqual(draft);
+    expect(publishedItems(session.state)).toEqual({});
   });
 });
 
 describe('HostSession: revision and copying of published homebrew items', () => {
   it('updates public text and preserves identity, mechanics and existing inventory; forks private rules', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(item => item.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
-      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(item => item.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
+      characterSheet: (character, state) => characterSheet(character, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     });
     const definition = {
       id: 'homebrew_revision_sword', name: 'Sword', kind: 'weapon' as const, category: 'simple' as const, attackKind: 'melee' as const,
       damage: { dice: '1d6', type: 'slashing' as const }, mastery: 'sap' as const, properties: [], activation: 'equipped' as const, effects: [],
     };
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing draft');
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe(true);
     expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Owner' } }))).toBe(true);
@@ -3600,9 +3600,9 @@ describe('HostSession: revision and copying of published homebrew items', () => 
     expect(applied(result)).toBe(true);
     expect(session.state.characters[characterId]?.inventory).toEqual(before);
     expect(session.deps.item(definition.id)).toEqual({ ...definition, name: 'Revised sword' });
-    expect(session.viewFor(ANA.playerId).publishedItemDefinitions?.[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Revised sword' } });
+    expect(publishedItems(session.viewFor(ANA.playerId))[draft.id]).toMatchObject({ revision: 2, definition: { name: 'Revised sword' } });
     if (!result.change) throw new Error('missing revision change');
-    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/publishedItemDefinitions', value: session.state.publishedItemDefinitions });
+    expect(session.patchFor(result.change, ANA.playerId).ops).toContainEqual({ op: 'add', path: `/content/${draft.id}`, value: session.state.content?.[draft.id] });
     expect(rejection(session.handle(GM.playerId, revise))).toBe('rule_violation');
     const fork: Intent = { kind: 'item_definition.fork', data: { publishedId: draft.id, expectedRevision: 2 } };
     expect(rejection(session.handle(ANA.playerId, fork))).toBe('not_allowed');
@@ -3611,7 +3611,7 @@ describe('HostSession: revision and copying of published homebrew items', () => 
     expect(applied(copied)).toBe(true);
     if (!copied.change) throw new Error('missing fork change');
     expect(session.patchFor(copied.change, ANA.playerId).ops).toEqual([]);
-    const copy = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const copy = Object.values(itemDrafts(session.state))[0];
     if (!copy) throw new Error('missing copied draft');
     expect(copy.definition.id).not.toBe(definition.id);
     expect(copy.revision).toBe(1);
@@ -3628,8 +3628,8 @@ describe('HostSession: revision and copying of published homebrew items', () => 
 describe('HostSession: NPC published fixed magical equipment', () => {
   it('uses campaign definitions for a native ranged attack and explicit armor selection', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
       monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
     });
     const { mapId } = withMap(session);
@@ -3648,7 +3648,7 @@ describe('HostSession: NPC published fixed magical equipment', () => {
       session.handle(who, { kind: 'npc.inventory', data: { tokenId, expectedRevision: token().npcInventory?.revision ?? 0, action } });
     const publish = (definition: ReturnType<typeof DraftItemDefinitionSchema.parse>) => {
       expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-      const draft = Object.values(session.state.itemDefinitionDrafts ?? {}).find(d => d.definition.id === definition.id);
+      const draft = Object.values(itemDrafts(session.state)).find(d => d.definition.id === definition.id);
       if (!draft) throw new Error('Missing draft');
       expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
       expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);
@@ -3683,8 +3683,8 @@ describe('HostSession: NPC published fixed magical equipment', () => {
 describe('HostSession: NPC published homebrew restoration', () => {
   it('uses a bounded restoration on self, preserving unrelated conditions and rejecting stale or unauthorized use', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
       monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
     });
     const { mapId } = withMap(session);
@@ -3702,7 +3702,7 @@ describe('HostSession: NPC published homebrew restoration', () => {
       category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
       use: { targets: 'one', parts: [{ kind: 'restore', conditions: ['poisoned'], exhaustion: true }] } });
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('Missing draft');
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
     expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 2 }))).toBe(true);
@@ -3731,8 +3731,8 @@ describe('HostSession: NPC published homebrew restoration', () => {
 describe('HostSession: NPC published homebrew passive effects', () => {
   it('requires separate GM approval and activation for initiative and condition immunity', () => {
     const session = setup({
-      item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find(i => i.id === id),
-      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)),
+      item: (id, state) => campaignCompendium(compendium, state?.content).items.find(i => i.id === id),
+      itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
       monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7,
     });
     const { mapId } = withMap(session);
@@ -3750,7 +3750,7 @@ describe('HostSession: NPC published homebrew passive effects', () => {
       category: 'wondrous', rarity: 'uncommon', activation: 'equipped', effects: [
         { type: 'flat_bonus', target: 'initiative', value: 2 }, { type: 'immunity', condition: 'poisoned' }, { type: 'flat_bonus', target: 'ac', value: 1 }] });
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('Missing draft');
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
     expect(applied(run({ kind: 'add', itemId: definition.id, quantity: 1 }))).toBe(true);

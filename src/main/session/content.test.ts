@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
+import { CharacterSchema } from 'rules-engine/schemas';
+import { describe, expect, it } from 'vitest';
+import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
+import {
+  ContentRecordSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
+  type SessionCharacter, SessionStateSchema,
+} from '../../shared/protocol';
+import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
+import { characterSheet } from '../character-sheet';
+import { HostSession, type IntentOutcome } from './executor';
+
+/** Catálogo de conteúdo de todos os tipos (nota 0232). */
+
+const compendium = loadSrdCompendium();
+const GM = { playerId: randomUUID(), displayName: 'Mestre' };
+const ANA = { playerId: randomUUID(), displayName: 'Ana' };
+
+const applied = (o: IntentOutcome): boolean => o.result.status === 'applied';
+const reason = (o: IntentOutcome): string | undefined => (o.result.status === 'rejected' ? o.result.message : undefined);
+
+function table() {
+  const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
+    rng: { roll: () => 1 },
+    now: () => 1763769600000,
+    newId: randomUUID,
+    monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
+    assetExists: () => false,
+    pruneSteps: (s) => s,
+    itemProblems: (entry, state) => inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)),
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
+    monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
+    creature: (id) => compendium.creatures.find((c) => c.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
+    spell: (id) => compendium.spells.find((s) => s.id === id),
+  });
+  session.connect(ANA);
+  const records = () => Object.values(session.state.content ?? {});
+  return { session, records };
+}
+
+const dwarf = compendium.species.find((s) => s.id === 'dwarf');
+if (!dwarf) throw new Error('dwarf missing');
+const mountainDwarf = { ...dwarf, id: 'homebrew_mountain_dwarf', name: 'Anão da montanha', speed: 40 };
+const createSpecies: Intent = { kind: 'content.create', data: { content: { kind: 'species', definition: mountainDwarf } } };
+
+describe('content catalog: drafts, publication and players', () => {
+  it('lets only the GM create drafts and never sends them to players', () => {
+    const { session, records } = table();
+    expect(reason(session.handle(ANA.playerId, createSpecies))).toBeDefined();
+    const created = session.handle(GM.playerId, createSpecies);
+    expect(applied(created)).toBe(true);
+    expect(records()).toMatchObject([{ kind: 'species', status: 'draft', revision: 1, definition: { id: 'homebrew_mountain_dwarf' } }]);
+    expect(session.viewFor(ANA.playerId).content).toEqual({});
+    if (!created.change) throw new Error('missing change');
+    expect(session.patchFor(created.change, ANA.playerId).ops).toEqual([]);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('publishes into the campaign compendium, reaches players and recalculates sheets when edited', () => {
+    const { session, records } = table();
+    session.handle(GM.playerId, createSpecies);
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    const publish = session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } });
+    expect(applied(publish)).toBe(true);
+    if (!publish.change) throw new Error('missing change');
+    expect(session.patchFor(publish.change, ANA.playerId).ops).toEqual([{ op: 'add', path: `/content/${draft.id}`, value: session.state.content?.[draft.id] }]);
+    expect(publishedContent(session.viewFor(ANA.playerId).content)).toHaveLength(1);
+
+    // Uma ficha feita com a espécie publicada, pelo motor, como qualquer espécie do SRD.
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const fixture = dwarfFighter as unknown as { character: { baseScores: SessionCharacter['baseScores']; steps: unknown } };
+    const steps = JSON.parse(JSON.stringify(fixture.character.steps).replace('"dwarf"', '"homebrew_mountain_dwarf"')) as unknown;
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(steps) } }))).toBe(true);
+    const walk = () => {
+      const character = session.state.characters[characterId];
+      return character ? session.deps.characterSheet(character)?.speed.walk.total : undefined;
+    };
+    expect(walk()).toBe(40);
+
+    // Escolha do usuário (14/12/2026): a mecânica de um publicado muda e as fichas se recalculam.
+    const update = session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'species', definition: { ...mountainDwarf, speed: 45 } } } });
+    expect(applied(update)).toBe(true);
+    expect(session.state.content?.[draft.id]).toMatchObject({ status: 'published', revision: 2 });
+    expect(walk()).toBe(45);
+    if (!update.change) throw new Error('missing change');
+    expect(session.patchFor(update.change, ANA.playerId).ops).toEqual([{ op: 'add', path: `/content/${draft.id}`, value: session.state.content?.[draft.id] }]);
+  });
+
+  it('rejects stale revisions, kind or id changes, SRD ids and removing published content', () => {
+    const { session, records } = table();
+    session.handle(GM.playerId, createSpecies);
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    const update = (expectedRevision: number, definition: unknown, kind = 'species') => session.handle(GM.playerId, {
+      kind: 'content.update', data: { id: draft.id, expectedRevision, content: { kind, definition } },
+    } as Intent);
+    expect(reason(update(5, mountainDwarf))).toBe('Conteúdo alterado ou removido');
+    expect(reason(update(1, { ...mountainDwarf, id: 'homebrew_other' }))).toBe('Identificador e tipo do conteúdo são imutáveis');
+    expect(applied(update(1, { ...mountainDwarf, name: 'Anão das colinas' }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'species', definition: mountainDwarf } } }))).toBe('Identificador já existe na campanha');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'species', definition: { ...dwarf } } } }))).toBe('Identificador já existe no SRD');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 2 } }))).toBe(true);
+    expect(reason(session.handle(GM.playerId, { kind: 'content.remove', data: { id: draft.id, expectedRevision: 2 } }))).toBe('Conteúdo publicado não pode ser excluído');
+  });
+
+  it('removes drafts, and checks references only on publication', () => {
+    const { session, records } = table();
+    const champion = compendium.subclasses[0];
+    if (!champion) throw new Error('subclass missing');
+    const orphan = { ...champion, id: 'homebrew_orphan_path', classId: 'homebrew_missing_class' };
+    expect(applied(session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'subclass', definition: orphan } } }))).toBe(true);
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe('Classe inexistente: homebrew_missing_class');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.remove', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
+    expect(records()).toEqual([]);
+  });
+
+  it('checks the base items, spells and creatures of published homebrew items', () => {
+    const { session, records } = table();
+    const sword = { id: 'homebrew_odd_sword', name: 'Espada', kind: 'magic_item', category: 'weapon', rarity: 'rare', activation: 'equipped',
+      base: { kind: 'weapon', ids: ['chain_mail'] }, effects: [] };
+    expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition: sword } } as Intent))).toBe(true);
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(reason(session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: 1 } }))).toBe('Item base inexistente: chain_mail');
+  });
+});
+
+describe('content catalog limits', () => {
+  it('bounds dice in any field and the catalog as a whole', () => {
+    expect(diceProblem(`${MAX_CONTENT_DICE}d6`)).toBeUndefined();
+    expect(diceProblem(`${MAX_CONTENT_DICE + 1}d6`)).toBeDefined();
+    expect(diceProblem('1d4+2000')).toBeDefined();
+    expect(diceProblem('Um texto com 999d6 no meio')).toBeUndefined();
+    const id = randomUUID();
+    const record = ContentRecordSchema.parse({ id, kind: 'species', status: 'draft', revision: 1, definition: mountainDwarf });
+    expect(contentCatalogProblem({ [id]: record })).toBeUndefined();
+    expect(contentCatalogProblem({ [randomUUID()]: record })).toBe('Catálogo de conteúdo inconsistente');
+    const twin = { ...record, id: randomUUID() };
+    expect(contentCatalogProblem({ [id]: record, [twin.id]: twin })).toBe('Identificador repetido: homebrew_mountain_dwarf');
+    expect(ContentRecordSchema.safeParse({ ...record, extra: true }).success).toBe(false);
+    expect(ContentRecordSchema.safeParse({ ...record, kind: 'spell' }).success).toBe(false);
+  });
+
+  it('accepts every SRD entry under the homebrew limits, so a copy of the SRD is always valid', () => {
+    for (const list of Object.values(COMPENDIUM_LIST)) {
+      for (const entry of compendium[list]) {
+        expect(contentDefinitionProblem({ ...entry, id: `homebrew_${entry.id}` }), `${list}:${entry.id}`).toBeUndefined();
+      }
+    }
+  });
+});

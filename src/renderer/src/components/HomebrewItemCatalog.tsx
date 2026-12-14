@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, type TidyItemDefinitionSaveResult } from '../tidy';
 import type { TableView } from '../../../shared/ipc';
-import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, HomebrewRestoreConditionSchema, HomebrewSummonCreatureSchema, type HomebrewRestoration, type Intent } from '../../../shared/protocol';
+import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, HomebrewRestoreConditionSchema, HomebrewSummonCreatureSchema, itemDrafts, publishedItems, type HomebrewRestoration, type Intent } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
 import { publishedDefinitionSaveIntent, definitionSaveIntent, ammunitionOptions, magicBaseOptions, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
 
@@ -33,8 +33,8 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [error, setError] = useState('');
   const pending = useRef(false);
   if (view.info.role !== 'gm') return null;
-  const drafts = view.state.itemDefinitionDrafts ?? {};
-  const published = view.state.publishedItemDefinitions ?? {};
+  const drafts = itemDrafts(view.state);
+  const published = publishedItems(view.state);
   const draft = selectedId ? drafts[selectedId] : undefined;
   const record = draft ?? (selectedId ? published[selectedId] : undefined);
   const blocked = busy || record !== undefined;

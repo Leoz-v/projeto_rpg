@@ -570,6 +570,29 @@ export function visibleFactions(state: SessionState, viewer: Viewer): NonNullabl
   }]));
 }
 
+/** Só as entradas publicadas do catálogo de conteúdo; rascunhos são do mestre (nota 0232). */
+function publishedCatalog(catalog: SessionState['content']): SessionState['content'] {
+  if (!catalog) return undefined;
+  // Um catálogo vazio, e não ausente: os patches seguintes chegam a /content/<id>.
+  return Object.fromEntries(Object.entries(catalog).filter(([, record]) => record.status === 'published'));
+}
+
+/** Um patch do catálogo, para um jogador: rascunhos somem e uma publicação chega como entrada nova. */
+function contentOps(op: PatchOp, state: SessionState, prevState: SessionState | undefined): PatchOp[] {
+  const [, root, id, ...rest] = op.path.split('/');
+  if (root !== 'content') return [];
+  if (id === undefined) {
+    if (op.op === 'remove') return [op];
+    return [{ op: 'add', path: '/content', value: publishedCatalog(state.content) ?? {} }];
+  }
+  const now = state.content?.[id];
+  const before = prevState?.content?.[id];
+  const visibleNow = now?.status === 'published';
+  if (rest.length > 0) return visibleNow && before?.status === 'published' ? [op] : visibleNow ? [{ op: 'add', path: `/content/${id}`, value: now }] : [];
+  if (visibleNow) return [{ op: 'add', path: `/content/${id}`, value: now }];
+  return before?.status === 'published' ? [{ op: 'remove', path: `/content/${id}` }] : [];
+}
+
 function ownSheetPreferences(state: SessionState, playerId: string): NonNullable<SessionState['sheetPreferences']> {
   const record = state.sheetPreferences?.[playerId];
   return record ? { [playerId]: record } : {};
@@ -601,7 +624,8 @@ export function viewOf(
     return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
   };
   const publicState = { ...state };
-  delete publicState.itemDefinitionDrafts;
+  const content = publishedCatalog(state.content);
+  if (content) publicState.content = content; else delete publicState.content;
   return {
     ...publicState,
     chat: chat.map((e) => redactEntry(e, viewer, state.tokens)),
@@ -788,7 +812,7 @@ export function opsFor(
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];
     if (op.path === '/encounters' || op.path.startsWith('/encounters/')) return [];
-    if (op.path === '/itemDefinitionDrafts' || op.path.startsWith('/itemDefinitionDrafts/')) return [];
+    if (op.path === '/content' || op.path.startsWith('/content/')) return contentOps(op, state, prevState);
     // Não transmitir a biografia privada nem em um patch de personagem inteiro.
     if (op.path === '/characters' && op.op !== 'remove') {
       return [{ ...op, value: Object.fromEntries(Object.entries(state.characters).map(([id, character]) => [id, redactCharacterNotes(character, viewer)])) }];

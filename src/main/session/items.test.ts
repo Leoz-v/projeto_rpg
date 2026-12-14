@@ -5,7 +5,7 @@ import { campaignCompendium } from '../campaign-compendium';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import dwarfFighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
-import { type ItemDefinitionPatch, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, type ItemDefinitionPatch, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession, type IntentOutcome } from './executor';
 
@@ -27,11 +27,11 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: (entry, state) => options.homebrew ? inventoryEntryProblems(entry, campaignCompendium(compendium, state?.publishedItemDefinitions)) : [],
-    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    itemProblems: (entry, state) => options.homebrew ? inventoryEntryProblems(entry, campaignCompendium(compendium, state?.content)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -48,7 +48,7 @@ function table(rolls: number[], item: { itemId: string; variantId?: string; quan
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Alvo', position: { x: 500, y: 0 }, size: 'small', monsterId: options.monster ?? 'goblin_warrior' } });
   if (options.homebrew) {
     expect(applied(session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition: options.homebrew } }))).toBe(true);
-    const draft = Object.values(session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(session.state))[0];
     if (!draft) throw new Error('missing homebrew draft');
     if (options.homebrewPatch) {
       expect(applied(session.handle(GM.playerId, { kind: 'item_definition.patch', data: { draftId: draft.id, expectedRevision: draft.revision, patch: options.homebrewPatch } }))).toBe(true);

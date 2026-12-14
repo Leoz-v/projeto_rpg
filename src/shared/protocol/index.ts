@@ -11,3 +11,4 @@ export * from '../collision';
 export * from '../lighting';
 export * from '../lighting-vision';
 export * from './item-definitions';
+export * from './content';

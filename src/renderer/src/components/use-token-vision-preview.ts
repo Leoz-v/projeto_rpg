@@ -4,7 +4,7 @@ import type { GameMap, SessionState } from '../../../shared/protocol';
 
 /** Nunca reutiliza a projeção de outro token/mapa ou snapshot. */
 export function useTokenVisionPreview(state: SessionState, map: GameMap | null, tokenId: string | null) {
-  const { tokens, characters, players, publishedItemDefinitions: definitions } = state;
+  const { tokens, characters, players, content: definitions } = state;
   const activeId = tokenId && map && tokens[tokenId]?.mapId === map.id ? tokenId : null;
   const [result, setResult] = useState<{
     tokenId: string;

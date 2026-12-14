@@ -1,0 +1,125 @@
+import { type Compendium, loadSrdCompendium, resolveCreature } from 'rules-engine';
+import {
+  contentCatalogProblem, MAX_CONTENT_REVISION,
+  type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role,
+} from '../../shared/protocol';
+import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
+import { type SessionContext, violation } from './context';
+
+type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.update' | 'content.publish' | 'content.remove' }>;
+
+const srdIds = new Map<ContentKind, Set<string>>();
+
+/** O id já existe no SRD, na mesma lista do compêndio. */
+function inSrd(kind: ContentKind, id: string): boolean {
+  let ids = srdIds.get(kind);
+  if (!ids) {
+    ids = new Set(loadSrdCompendium()[COMPENDIUM_LIST[kind]].map(entry => entry.id));
+    srdIds.set(kind, ids);
+  }
+  return ids.has(id);
+}
+
+/** O identificador do conteúdo colide com o SRD ou com outra entrada da campanha do mesmo tipo. */
+export function contentIdProblem(ctx: SessionContext, kind: ContentKind, definitionId: string, exceptId?: string): string | undefined {
+  if (inSrd(kind, definitionId)) return 'Identificador já existe no SRD';
+  const taken = Object.values(ctx.current.content ?? {})
+    .some(record => record.id !== exceptId && record.kind === kind && record.definition.id === definitionId);
+  return taken ? 'Identificador já existe na campanha' : undefined;
+}
+
+/**
+ * As referências de uma entrada publicada precisam existir no SRD ou entre as
+ * entradas publicadas da campanha. Os rascunhos podem apontar para o que ainda
+ * não existe; a conferência é na publicação e na edição de um publicado.
+ * Cada tipo ganha as suas referências junto com o seu editor (nota 0232).
+ */
+export function contentReferenceProblem(compendium: Compendium, payload: ContentPayload): string | undefined {
+  switch (payload.kind) {
+    case 'item': {
+      const item = payload.definition;
+      if (item.kind === 'magic_item') {
+        const spell = item.casting?.spells.find(entry => !compendium.spells.some(known => known.id === entry.spellId));
+        if (spell) return `Magia inexistente: ${spell.spellId}`;
+        const base = item.base;
+        const missing = base?.ids.find(id => !compendium.items.some(known => known.id === id && known.kind === base.kind));
+        if (base && missing) return `Item base inexistente: ${missing}`;
+        const options = [item.summon, ...item.variants.map(variant => variant.summon)].flatMap(summon => summon?.options ?? []);
+        const creature = options.find(option => resolveCreature(compendium.creatures, compendium.spells, option.monsterId) === undefined);
+        if (creature) return `Criatura inexistente: ${creature.monsterId}`;
+      }
+      return undefined;
+    }
+    case 'subclass':
+      return compendium.classes.some(entry => entry.id === payload.definition.classId)
+        ? undefined : `Classe inexistente: ${payload.definition.classId}`;
+    default:
+      return undefined;
+  }
+}
+
+/** O compêndio da campanha, com o SRD e o que já foi publicado. */
+export function sessionCompendium(ctx: SessionContext): Compendium {
+  return campaignCompendium(loadSrdCompendium(), ctx.current.content);
+}
+
+/** Grava uma entrada: confere os limites do catálogo inteiro e cria o catálogo quando falta. */
+export function writeContent(ctx: SessionContext, record: ContentRecord): PatchOp[] {
+  const catalog = ctx.current.content;
+  const next = { ...(catalog ?? {}), [record.id]: record };
+  const problem = contentCatalogProblem(next);
+  if (problem) throw violation(problem);
+  return catalog ? [{ op: 'add', path: `/content/${record.id}`, value: record }] : [{ op: 'add', path: '/content', value: next }];
+}
+
+export function removeContent(id: string): PatchOp[] {
+  return [{ op: 'remove', path: `/content/${id}` }];
+}
+
+/** A entrada na revisão esperada, ou a recusa por conflito. */
+export function expectedContent(ctx: SessionContext, id: string, expectedRevision: number): ContentRecord {
+  const current = ctx.current.content?.[id];
+  if (!current || current.revision !== expectedRevision) throw violation('Conteúdo alterado ou removido');
+  if (current.revision >= MAX_CONTENT_REVISION) throw violation('Limite de revisões atingido');
+  return current;
+}
+
+/** Criar, editar, publicar e excluir conteúdo da campanha: só o mestre (nota 0232). */
+export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIntent): PatchOp[] {
+  ctx.requireGm(role);
+  switch (intent.kind) {
+    case 'content.create': {
+      const payload = intent.data.content;
+      const problem = contentIdProblem(ctx, payload.kind, payload.definition.id);
+      if (problem) throw violation(problem);
+      return writeContent(ctx, { ...payload, id: ctx.deps.newId(), status: 'draft', revision: 1 });
+    }
+    case 'content.update': {
+      const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);
+      const payload = intent.data.content;
+      if (payload.kind !== current.kind || payload.definition.id !== current.definition.id) {
+        throw violation('Identificador e tipo do conteúdo são imutáveis');
+      }
+      if (current.status === 'published') {
+        // Itens publicados seguem a revisão de texto e a cópia (nota 0197) até a etapa dos itens.
+        if (current.kind === 'item') throw violation('Itens publicados: revise o texto ou crie uma cópia');
+        const problem = contentReferenceProblem(sessionCompendium(ctx), payload);
+        if (problem) throw violation(problem);
+      }
+      return writeContent(ctx, { ...payload, id: current.id, status: current.status, revision: current.revision + 1 });
+    }
+    case 'content.publish': {
+      const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);
+      if (current.status !== 'draft') throw violation('O conteúdo já foi publicado');
+      const problem = contentIdProblem(ctx, current.kind, current.definition.id, current.id)
+        ?? contentReferenceProblem(sessionCompendium(ctx), current);
+      if (problem) throw violation(problem);
+      return writeContent(ctx, { ...current, status: 'published' });
+    }
+    case 'content.remove': {
+      const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);
+      if (current.status !== 'draft') throw violation('Conteúdo publicado não pode ser excluído');
+      return removeContent(current.id);
+    }
+  }
+}

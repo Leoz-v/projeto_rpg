@@ -1,7 +1,7 @@
 import { type Compendium, DAMAGE_NAME } from 'rules-engine';
 import type { Item } from 'rules-engine/schemas';
 import { COMPENDIUM_PAGE_SIZE, type CompendiumEntry, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../shared/compendium-browser';
-import type { PublishedItemDefinitions } from '../shared/protocol';
+import type { ContentCatalog } from '../shared/protocol';
 import { campaignCompendium } from './campaign-compendium';
 
 const coins = { cp: 'PC', sp: 'PP', ep: 'PE', gp: 'PO', pp: 'PL' } as const;
@@ -26,34 +26,39 @@ function presentItem(item: Item, source: CompendiumEntry['source']): CompendiumE
   };
 }
 
-function presentSrd(srd: Compendium): CompendiumEntry[] {
-  const srdSource = { source: 'srd' } as const;
-  const character = { ...srdSource, category: 'character' } as const;
-  const rules = { ...srdSource, category: 'rules', pack: 'hazards' } as const;
+type Lists = Pick<Compendium, 'items' | 'species' | 'backgrounds' | 'feats' | 'classes' | 'subclasses' | 'spells' | 'creatures' | 'traps' | 'hazards' | 'afflictions'>;
+
+/** Apresenta as listas do compêndio; o conteúdo da campanha vai para os pacotes da campanha (nota 0232). */
+function presentLists(lists: Lists, source: CompendiumEntry['source'], classNames: ReadonlyMap<string, string>): CompendiumEntry[] {
+  const campaign = source === 'campaign';
+  const base = { source } as const;
+  const character = { ...base, category: 'character' } as const;
+  const rules = { ...base, category: 'rules', pack: campaign ? 'campaign-hazards' : 'hazards' } as const;
+  const origins: CompendiumPackId = campaign ? 'campaign-origins' : 'origins';
+  const progression: CompendiumPackId = campaign ? 'campaign-progression' : 'progression';
   const present = (entry: { id: string; name: string; description?: string }, kind: string, facts: string[] = []): Pick<CompendiumEntry, 'id' | 'name' | 'description' | 'kind' | 'facts'> => ({
     id: entry.id, name: entry.name, kind, facts,
     ...(entry.description ? { description: entry.description } : {}),
   });
-  const classNames = new Map(srd.classes.map(entry => [entry.id, entry.name]));
   return [
-    ...srd.items.map(item => presentItem(item, 'srd')),
-    ...srd.spells.map(spell => ({
-      ...srdSource, category: 'spells' as const, pack: 'spells' as const,
+    ...lists.items.map(item => presentItem(item, source)),
+    ...lists.spells.map(spell => ({
+      ...base, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
       ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
     })),
-    ...srd.creatures.map(creature => ({
-      ...srdSource, category: 'creatures' as const, pack: 'bestiary' as const,
+    ...lists.creatures.map(creature => ({
+      ...base, category: 'creatures' as const, pack: campaign ? 'campaign-bestiary' as const : 'bestiary' as const,
       ...present(creature, 'Criatura', [`ND ${creature.cr}`, `CA ${creature.ac}`, `PV ${creature.hp.average}`, `${creature.xp.toLocaleString('pt-BR')} XP`]),
       notes: [...creature.traits, ...creature.actions].flatMap(part => part.description ? [{ title: part.name, text: part.description }] : []),
     })),
-    ...srd.species.map(entry => ({ ...character, pack: 'origins' as const, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) })),
-    ...srd.backgrounds.map(entry => ({ ...character, pack: 'origins' as const, ...present(entry, 'Antecedente') })),
-    ...srd.classes.map(entry => ({ ...character, pack: 'progression' as const, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) })),
-    ...srd.subclasses.map(entry => ({ ...character, pack: 'progression' as const, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) })),
-    ...srd.feats.map(entry => ({ ...character, pack: 'progression' as const, ...present(entry, 'Talento') })),
-    ...srd.traps.map(entry => ({ ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) })),
-    ...srd.hazards.map(entry => ({ ...rules, ...present(entry, 'Perigo') })),
-    ...srd.afflictions.map(entry => ({ ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') })),
+    ...lists.species.map(entry => ({ ...character, pack: origins, ...present(entry, 'Espécie', [`Deslocamento: ${entry.speed} ft`]) })),
+    ...lists.backgrounds.map(entry => ({ ...character, pack: origins, ...present(entry, 'Antecedente') })),
+    ...lists.classes.map(entry => ({ ...character, pack: progression, ...present(entry, 'Classe', [`Dado de Vida: d${entry.hitDie}`]) })),
+    ...lists.subclasses.map(entry => ({ ...character, pack: progression, ...present(entry, 'Subclasse', [classNames.get(entry.classId) ?? entry.classId]) })),
+    ...lists.feats.map(entry => ({ ...character, pack: progression, ...present(entry, 'Talento') })),
+    ...lists.traps.map(entry => ({ ...rules, ...present(entry, 'Armadilha', [`Níveis ${entry.levels}`]) })),
+    ...lists.hazards.map(entry => ({ ...rules, ...present(entry, 'Perigo') })),
+    ...lists.afflictions.map(entry => ({ ...rules, ...present(entry, entry.kind === 'curse' ? 'Maldição' : 'Contágio') })),
   ];
 }
 
@@ -67,14 +72,31 @@ const index = (entry: CompendiumEntry): IndexedEntry => ({
 const srdIndex = new WeakMap<Compendium, IndexedEntry[]>();
 const campaignIndex = new WeakMap<Compendium, IndexedEntry[]>();
 
-/** Apenas itens publicados entram no índice da campanha. Rascunhos nunca chegam a esta consulta. */
-export function browseCompendium(srd: Compendium, published: PublishedItemDefinitions | undefined, options: CompendiumQuery): CompendiumPage {
+/** Apenas conteúdo publicado entra no índice da campanha. Rascunhos nunca chegam a esta consulta. */
+export function browseCompendium(srd: Compendium, catalog: ContentCatalog | undefined, options: CompendiumQuery): CompendiumPage {
   let official = srdIndex.get(srd);
-  if (!official) { official = presentSrd(srd).map(index); srdIndex.set(srd, official); }
-  const campaign = campaignCompendium(srd, published);
+  if (!official) {
+    official = presentLists(srd, 'srd', new Map(srd.classes.map(entry => [entry.id, entry.name]))).map(index);
+    srdIndex.set(srd, official);
+  }
+  const campaign = campaignCompendium(srd, catalog);
   let custom = campaignIndex.get(campaign);
   if (!custom) {
-    custom = campaign.items.slice(srd.items.length).map(item => index(presentItem(item, 'campaign')));
+    // O compêndio da campanha acrescenta o conteúdo publicado depois das entradas do SRD.
+    const lists: Lists = {
+      items: campaign.items.slice(srd.items.length),
+      species: campaign.species.slice(srd.species.length),
+      backgrounds: campaign.backgrounds.slice(srd.backgrounds.length),
+      feats: campaign.feats.slice(srd.feats.length),
+      classes: campaign.classes.slice(srd.classes.length),
+      subclasses: campaign.subclasses.slice(srd.subclasses.length),
+      spells: campaign.spells.slice(srd.spells.length),
+      creatures: campaign.creatures.slice(srd.creatures.length),
+      traps: campaign.traps.slice(srd.traps.length),
+      hazards: campaign.hazards.slice(srd.hazards.length),
+      afflictions: campaign.afflictions.slice(srd.afflictions.length),
+    };
+    custom = presentLists(lists, 'campaign', new Map(campaign.classes.map(entry => [entry.id, entry.name]))).map(index);
     campaignIndex.set(campaign, custom);
   }
   const entries = [...official, ...custom];
