@@ -2,9 +2,11 @@ import {
   AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
 } from 'rules-engine/schemas';
+import { ItemSchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
+import { toTidyDefinition } from '../tidy-definition';
 import { valueLabel } from './labels';
 import type { ContentRefs } from './references';
 import type { JsonSchema, JsonValue } from './schema-form';
@@ -395,6 +397,38 @@ export const AFFLICTION_EDITOR: ContentEditorKind = {
     });
   },
 };
+
+/** Um registro qualquer para a projeção: a ficha só usa a definição. */
+const PREVIEW_RECORD_ID = '00000000-0000-4000-8000-000000000000';
+
+/**
+ * Itens (nota 0248): o formulário gerado edita a mecânica de um item já
+ * publicado. Criar e publicar itens continua na seção "Itens homebrew"
+ * (notas 0187 a 0209), por isso o tipo fica fora de `CONTENT_EDITORS`.
+ */
+export const ITEM_EDITOR: ContentEditorKind = {
+  kind: 'item',
+  label: 'Item',
+  plural: 'Itens',
+  words: { new: 'Novo item', published: 'Publicados', this: 'este item' },
+  jsonSchema: () => jsonSchemaOf('item', ItemSchema),
+  validate: (value) => {
+    const parsed = ItemSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'item', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, kind: 'gear', weight: 0, description: name }),
+  project: (value) => {
+    const parsed = ItemSchema.safeParse(value);
+    if (parsed.success) return toTidyDefinition({ id: PREVIEW_RECORD_ID, revision: 1, definition: parsed.data });
+    const source = sourceOf(value);
+    const description = text(source.description);
+    return { id: text(source.id) ?? 'homebrew_item', name: text(source.name) ?? 'Item sem nome', subtype: 'loot', ...(description ? { description } : {}) };
+  },
+};
+
+/** O editor de um tipo, inclusive o de itens. */
+export const contentEditorOf = (kind: ContentKind): ContentEditorKind | undefined =>
+  kind === 'item' ? ITEM_EDITOR : CONTENT_EDITORS.find(editor => editor.kind === kind);
 
 export const CONTENT_EDITORS: readonly ContentEditorKind[] = [
   SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR, TRAP_EDITOR, HAZARD_EDITOR, AFFLICTION_EDITOR,

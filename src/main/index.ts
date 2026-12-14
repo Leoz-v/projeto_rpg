@@ -6,12 +6,12 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, pruneSelections, resolveCreature, RULES_ENGINE_VERSION } from 'rules-engine';
 import { z } from 'zod';
-import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
+import { type AppInfo, type Asset3dFolder, IpcChannel, type ItemEditPreview, type IpcResult, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
-import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
@@ -24,6 +24,7 @@ import { monsterActions, monsterBlock, npcDefenseView, presentMonsterBlock, sear
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
 import { SessionContext } from './session/context';
+import { publishedItemImpact } from './session/content';
 import { previewMapForToken } from './session/visibility';
 import { createSessionVisionResolver } from './session/vision';
 import { npcRollPreviews } from './session/npc-rolls';
@@ -346,6 +347,17 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
   handle(IpcChannel.importHomebrew, () => importHomebrew(table));
+  handle(IpcChannel.previewItemEdit, (payload): ItemEditPreview => {
+    const { contentId, definition } = parse(z.strictObject({ contentId: UuidSchema, definition: z.unknown() }), payload);
+    const view = table.view();
+    const record = view?.info.role === 'gm' ? view.state.content?.[contentId] : undefined;
+    if (!view || record?.kind !== 'item' || record.status !== 'published') throw new TableError('Item publicado não encontrado');
+    const item = DraftItemDefinitionSchema.safeParse(definition);
+    if (!item.success) return { owners: [], problem: item.error.issues[0]?.message ?? 'Definição inválida' };
+    if (item.data.id !== record.definition.id) return { owners: [], problem: 'Identificador e tipo do conteúdo são imutáveis' };
+    const impact = publishedItemImpact(view.state, record.definition, { ...record, definition: item.data });
+    return { owners: impact.owners, problem: impact.problem };
+  });
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);

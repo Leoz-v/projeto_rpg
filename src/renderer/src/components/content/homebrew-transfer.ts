@@ -28,9 +28,8 @@ export function importRows(entries: readonly ContentPayload[], catalog: ContentC
     const existing = byKey.get(key);
     if (!existing) return { key, payload, same: false, choices: ['create', 'skip'] };
     const same = JSON.stringify(existing.definition) === JSON.stringify(payload.definition);
-    // Itens publicados seguem a revisão de texto e a cópia (nota 0197): não se substituem.
-    const replaceable = !same && !(existing.kind === 'item' && existing.status === 'published');
-    return { key, payload, existing, same, choices: replaceable ? ['skip', 'replace'] : ['skip'] };
+    // Substituir um item publicado ajusta as cópias nos inventários (nota 0248).
+    return { key, payload, existing, same, choices: same ? ['skip'] : ['skip', 'replace'] };
   });
 }
 

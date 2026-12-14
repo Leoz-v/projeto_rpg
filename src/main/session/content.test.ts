@@ -378,3 +378,39 @@ describe('homebrew file between campaigns (note 0247)', () => {
     expect(reason(target.session.handle(GM.playerId, { kind: 'content.create', data: { content: again } }))).toBe('Identificador já existe na campanha');
   });
 });
+
+describe('published item mechanics (note 0248)', () => {
+  it('edits a published item and adjusts the copies in inventories', () => {
+    const ring = compendium.items.find((i) => i.id === 'ring_of_protection');
+    if (!ring || ring.kind !== 'magic_item') throw new Error('ring missing');
+    const { session, records } = table();
+    const definition = { ...ring, id: 'homebrew_ring', name: 'Anel da casa' };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'item', definition } } });
+    const draft = records()[0];
+    if (!draft) throw new Error('draft missing');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
+
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: 'homebrew_ring' } }))).toBe(true);
+    const copy = () => session.state.characters[characterId]?.inventory.items.find((e) => e.itemId === 'homebrew_ring');
+    const instanceId = copy()?.instanceId ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId, instanceId, equipped: true, attuned: true } }))).toBe(true);
+    expect(copy()).toMatchObject({ attuned: true });
+
+    // Outro tipo de item: recusado, e a cópia fica como estava.
+    const sword = compendium.items.find((i) => i.id === 'longsword');
+    const asWeapon = session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'item', definition: { ...sword, id: 'homebrew_ring', name: 'Anel da casa' } as typeof definition } } });
+    expect(reason(asWeapon)).toContain('tipo');
+
+    // Sem sintonização: a cópia deixa de estar sintonizada, mas segue equipada.
+    const plain = { ...definition, attunement: undefined, activation: 'equipped' as const };
+    const update = session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'item', definition: plain } } });
+    expect(applied(update)).toBe(true);
+    expect(session.state.content?.[draft.id]).toMatchObject({ status: 'published', revision: 2 });
+    expect(copy()).toMatchObject({ instanceId, equipped: true, attuned: false });
+    if (!update.change) throw new Error('missing change');
+    expect(session.patchFor(update.change, ANA.playerId).ops.map((op) => op.path)).toEqual([`/content/${draft.id}`, `/characters/${characterId}/inventory`]);
+    expect(SessionStateSchema.safeParse(session.state).error?.issues.slice(0, 2)).toBeUndefined();
+  });
+});

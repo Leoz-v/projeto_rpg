@@ -244,3 +244,45 @@ test('GM exports homebrew to a file and imports it back, replacing and adding en
   // Tudo entra como rascunho: nada chega aos jogadores antes de publicar.
   expect(publishedContent((await stateOf(player)).content)).toEqual([]);
 });
+
+test('GM edits the rules of a published item and the player copy adjusts (note 0248)', async ({ table: { gm, player } }) => {
+  const created = await gm.page.evaluate(async () => {
+    const vtt = (window as unknown as { vtt: VttApi }).vtt;
+    const template = await vtt.contentTemplate({ kind: 'item', id: 'ring_of_protection' });
+    if (!template.ok || template.value?.kind !== 'item') return 'template missing';
+    const create = await vtt.sendIntent({ kind: 'content.create', data: { content: { kind: 'item', definition: { ...template.value.definition, id: 'homebrew_ring', name: 'Anel da casa' } } } });
+    return create.ok ? create.value.status : create.error.message;
+  });
+  expect(created).toBe('applied');
+  const [draft] = Object.values((await stateOf(gm)).content ?? {});
+  if (!draft) throw new Error('draft missing');
+  const published = await gm.page.evaluate(async (id) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'content.publish', data: { id, expectedRevision: 1 } }), draft.id);
+  expect(published).toMatchObject({ ok: true, value: { status: 'applied' } });
+
+  // O jogador guarda o anel equipado e sintonizado.
+  const send = (intent: Parameters<VttApi['sendIntent']>[0]) => player.page.evaluate(async (i) => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
+  await send({ kind: 'character.create', data: { name: 'Thorin' } });
+  await expect.poll(async () => Object.keys((await stateOf(player)).characters).length).toBe(1);
+  const characterId = Object.keys((await stateOf(player)).characters)[0] ?? '';
+  await send({ kind: 'inventory.add', data: { characterId, itemId: 'homebrew_ring' } });
+  const copy = async () => (await stateOf(player)).characters[characterId]?.inventory.items.find(e => e.itemId === 'homebrew_ring');
+  await expect.poll(copy).toBeDefined();
+  const instanceId = (await copy())?.instanceId ?? '';
+  expect(await send({ kind: 'inventory.update', data: { characterId, instanceId, equipped: true, attuned: true } })).toMatchObject({ ok: true, value: { status: 'applied' } });
+
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('region', { name: 'Itens homebrew' }).getByRole('button', { name: 'Editar regras: Anel da casa' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Anel da casa', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByRole('button', { name: 'Remover Sintonização' }).click();
+  await editor.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
+
+  // Antes de salvar, o mestre vê o que muda em cada cópia.
+  let message = '';
+  gm.page.once('dialog', dialog => { message = dialog.message(); });
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => (await copy())?.attuned).toBe(false);
+  expect(message).toContain('Thorin: a sintonização foi desfeita');
+  expect(await copy()).toMatchObject({ instanceId, equipped: true });
+  expect(publishedContent((await stateOf(player)).content)).toMatchObject([{ revision: 2, definition: { activation: 'equipped' } }]);
+});

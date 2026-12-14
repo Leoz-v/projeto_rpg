@@ -31,7 +31,7 @@ describe('homebrew import plan', () => {
     expect(importIntent(same, 'replace')).toBeNull();
   });
 
-  it('replaces a changed entry with its revision, but never a published item', () => {
+  it('replaces a changed entry with its revision, published items included (note 0248)', () => {
     const existingSpell = record(spell, 'published', 4);
     const existingItem = record(item, 'published');
     const catalog: ContentCatalog = { [existingSpell.id]: existingSpell, [existingItem.id]: existingItem };
@@ -39,8 +39,8 @@ describe('homebrew import plan', () => {
     if (!spellRow || !itemRow) throw new Error('rows missing');
     expect(spellRow.choices).toEqual(['skip', 'replace']);
     expect(importIntent(spellRow, 'replace')).toEqual({ kind: 'content.update', data: { id: existingSpell.id, expectedRevision: 4, content: changedSpell } });
-    expect(itemRow.choices).toEqual(['skip']);
-    expect(importIntent(itemRow, 'replace')).toBeNull();
+    expect(itemRow.choices).toEqual(['skip', 'replace']);
+    expect(importIntent(itemRow, 'replace')).toEqual({ kind: 'content.update', data: { id: existingItem.id, expectedRevision: 2, content: changedItem } });
   });
 
   it('matches by kind and identifier', () => {
