@@ -130,7 +130,11 @@ function withoutConcealed(entry: ChatEntry): ChatEntry {
 }
 
 export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: SessionState['tokens']): ChatEntry {
-  const entry = viewer.role === 'gm' ? original : withoutConcealed(original);
+  let entry = viewer.role === 'gm' ? original : withoutConcealed(original);
+  if (viewer.role !== 'gm' && entry.kind === 'damage_applied' && entry.damageSource) {
+    entry = { ...entry };
+    delete entry.damageSource;
+  }
   if (entry.kind === 'initiative_roll') {
     if (viewer.role === 'gm') return entry;
     return { ...entry, results: entry.results.filter((r) => seesInitiative(tokens[r.tokenId], viewer)) };
@@ -513,6 +517,24 @@ export function previewMapForToken(state: SessionState, tokenId: string, vision:
     };
   }
   return { playerId, map: projectedMap, tokens };
+}
+
+/** For a sight-dependent reaction, use only the reacting creature's observer.
+ * Manual fog is a GM-adjudicated visibility mode; automatic fog requires
+ * precise sight, not hearing, tremorsense or magical detection alone. */
+export function reactionSourceVisible(state: SessionState, observer: Token, source: Token, vision: SessionVisionResolver): boolean {
+  if (observer.mapId !== source.mapId || source.hidden) return false;
+  const map = state.maps[observer.mapId];
+  if (!map) return false;
+  const detection = tokenDetectionInState(state, Object.values(state.tokens), source,
+    { role: 'player', playerId: observer.id }, visionCacheFor(state, vision), vision, observer.id);
+  if (detection.level !== DETECTION_LEVELS.PRECISE) return false;
+  if (!map.fog.autoEnabled) {
+    const profile = vision.profileFor(state, observer, map);
+    return !profile.blinded; // GM handles exceptional senses/obstructions in manual mode.
+  }
+  const sightModes = new Set(['lightPerception', 'basicSight', 'devilsSight', 'seeAll', 'blindsight', 'seeInvisibility', 'witchSight', 'thermalVision', 'etherealSight']);
+  return detection.matchedModes.some(mode => sightModes.has(mode));
 }
 
 /** A mesma detecção usada nos snapshots e patches, para validar a mira no Host. */

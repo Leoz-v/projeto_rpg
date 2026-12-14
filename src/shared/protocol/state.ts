@@ -937,6 +937,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     targetTokenId: UuidSchema,
     targetName: NameSchema,
     amount: z.int().nonnegative(),
+    /** Atribuição interna, capturada pelo Host ao aplicar a proposta; nunca enviada aos jogadores. */
+    damageSource: z.strictObject({ entryId: UuidSchema, tokenId: UuidSchema, turn: z.strictObject({ round: z.int().positive(), tokenId: UuidSchema }).optional() }).optional(),
     /** O valor proposto, quando o mestre aplicou outro. */
     proposed: z.int().nonnegative().optional(),
     /** Caiu a 0 PV, dano massivo. */

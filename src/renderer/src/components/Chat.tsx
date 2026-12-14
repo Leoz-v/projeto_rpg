@@ -27,6 +27,7 @@ import { ResourceBody } from './Resources';
 import { SpellAppliedBody, SpellCastBody, SpellDamageBody, SpellEffectEndedBody } from './Casting';
 import { SpellCounteredBody } from './Counterspell';
 import { ShieldActions, SpellReactionBody } from './ShieldReaction';
+import { DamageRetaliationActions } from './DamageRetaliationActions';
 import { SplitAction, SummonedBody, SummonEndedBody } from './Summons';
 import { FormChangedBody } from './Forms';
 import { ServicePaidBody } from './Services';
@@ -232,6 +233,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
       return (
         <>
           <DamageAppliedBody entry={entry} header={header} />
+          {context.recent.has(entry.id) && <DamageRetaliationActions entry={entry} state={context.state} viewer={context.viewer} />}
           <SplitAction entry={entry} state={context.state} viewer={context.viewer} />
         </>
       );

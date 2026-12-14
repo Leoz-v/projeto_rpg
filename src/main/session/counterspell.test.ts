@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { redactEntry } from './visibility';
+import { damageReactionOpen } from './damage-events';
 import { HostSession, type IntentOutcome } from './executor';
 
 /**
@@ -25,7 +27,7 @@ type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(importedCounter = false) {
+function table(importedCounter = false, grantRebuke = false) {
   const original = compendium.spells.find(s => s.id === 'counterspell');
   const content = importedCounter && original
     ? { ...compendium, spells: [...compendium.spells, SpellSchema.parse({ ...original, id: 'world_counterspell', reaction: { kind: 'counterspell' }, castingTime: '1 reaction (when casting is observed)' })] }
@@ -53,6 +55,7 @@ function table(importedCounter = false) {
   const id = Object.keys(session.state.characters)[0] ?? '';
   const fixture = (importedCounter ? JSON.parse(JSON.stringify(wizard).replaceAll('"counterspell"', '"world_counterspell"')) : wizard) as Fixture;
   session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
+  if (grantRebuke) session.handle(GM.playerId, { kind: 'adjustment.add', data: { characterId: id, name: 'Rebuke', effects: [{ type: 'grant_spell', spellId: 'hellish_rebuke', ability: 'int', uses: 'slot' }] } });
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Elara', position: cell(5, 5), size: 'medium', characterId: id, ownerIds: [ANA.playerId] } });
   const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
   const place = (name: string, monsterId: string, x: number, y: number) => {
@@ -231,5 +234,36 @@ describe('HostSession: Reflective Carapace on Magic Missile (note 0138)', () => 
     expect(back?.results[1]).toMatchObject({ defenses: ['Refletido por Tarrasque'], total: 2 });
     expect(Object.values(t.session.state.proposals)).toHaveLength(1);
     expect(t.valid()).toBe(true);
+  });
+});
+
+describe('P7.7b: confirmed damage retaliation', () => {
+  it('binds Hellish Rebuke to the responsible creature and spends its slot once', () => {
+    const t = table(false, true);
+    const mage = t.place('Mago', 'mage', 10, 5);
+    const fireball = t.monsterCast(mage, 'fireball').entryId;
+    expect(applied(t.effect(fireball, [t.token('Elara')]))).toBe(true);
+    const proposal = Object.values(t.session.state.proposals)[0];
+    expect(proposal).toBeDefined();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal!.id, amount: 1 } }))).toBe(true);
+    const event = t.last('damage_applied')!;
+    expect(event.damageSource).toMatchObject({ tokenId: mage });
+    expect(redactEntry(event, { role: 'player', playerId: ANA.playerId }, t.session.state.tokens)).not.toHaveProperty('damageSource');
+    expect(damageReactionOpen(t.session.state, event)).toBe(true);
+    expect(applied(t.cast('hellish_rebuke', { using: { slot: { level: 1 } }, trigger: { entryId: event.id } }))).toBe(true);
+    expect(t.last('save_roll')).toMatchObject({ ability: 'dex', results: [expect.objectContaining({ targetTokenId: mage })] });
+    expect(t.character().spellSlotsSpent.byLevel['1']).toBe(1);
+    expect(damageReactionOpen(t.session.state, event)).toBe(false);
+    expect(applied(t.cast('hellish_rebuke', { using: { slot: { level: 1 } }, trigger: { entryId: event.id } }))).toBe(false);
+    expect(t.character().spellSlotsSpent.byLevel['1']).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+  it('rejects unconfirmed or missing damage without spending a slot', () => {
+    const t = table(false, true);
+    const mage = t.place('Mago', 'mage', 10, 5);
+    const fireball = t.monsterCast(mage, 'fireball').entryId;
+    expect(applied(t.cast('hellish_rebuke', { using: { slot: { level: 1 } }, trigger: { entryId: fireball } }))).toBe(false);
+    expect(applied(t.cast('hellish_rebuke', { using: { slot: { level: 1 } } }))).toBe(false);
+    expect(t.character().spellSlotsSpent.byLevel['1'] ?? 0).toBe(0);
   });
 });

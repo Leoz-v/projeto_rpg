@@ -3,6 +3,7 @@ import { type NpcWeaponAttack, type Ability, DAMAGE_NAME, type D20RollResult, ty
 import { mirrorImage, sanctuaryBroken, sanctuaryCheck } from './spell-defenses';
 import { damagePenaltyOf, hitRetaliation, monsterExtraDamage, retaliationNotes, withDamagePenalty } from './spell-modifiers';
 import { drainOnDamage } from './restoration';
+import { damageSourceFor } from './damage-events';
 import { type ChatEntry, type Combat, type DamageProposal, type TimedEffect, type IntentData, type PatchOp, type PendingSave, type Role, type SessionCharacter, type SessionState, type Token, sameCaster, toPointer, type Visibility } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
 import { timedEffectEntry } from './combat';
@@ -970,6 +971,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
     ...(result.damagedAtZero && token.characterId === null ? ['Dano com 0 PV'] : []),
     ...traitNotes,
   ];
+  const damageSource = amount > 0 ? damageSourceFor(ctx.current, proposal.entryId, token) : undefined;
   // O registro do dano vem antes das consequências (Inconsciente, falhas, morte).
   const applied: PatchOp[] = [
     { op: 'remove', path: toPointer('proposals', proposalId) },
@@ -979,6 +981,7 @@ export function applyProposal(ctx: SessionContext, playerId: string, proposalId:
       targetTokenId: token.id,
       targetName: token.name,
       amount,
+      ...(damageSource ? { damageSource } : {}),
       ...(override !== undefined && override !== proposal.amount ? { proposed: proposal.amount } : {}),
       notes,
       ...(split ? { split } : {}),

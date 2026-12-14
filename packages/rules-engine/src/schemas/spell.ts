@@ -326,7 +326,7 @@ export const SpellSchema = z
      */
     cantripUpgrade: z.enum(['damage', 'count']).optional(),
     /** Interrupção declarativa de conjuração (regras 2024). Não executa scripts. */
-    reaction: z.strictObject({ kind: z.literal('counterspell') }).optional(),
+    reaction: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('counterspell') }), z.strictObject({ kind: z.literal('damage_retaliation'), rangeFeet: z.int().min(1).max(120) })]).optional(),
     /** Partes da resolução, na ordem do texto; vazia nas magias só de texto. */
     resolution: z.array(SpellPartSchema).default([]),
     /** A área de efeito (nota 0098), para o gabarito no mapa. */
@@ -337,8 +337,17 @@ export const SpellSchema = z
     shape: ShapeSchema.optional(),
   })
   .superRefine((spell, ctx) => {
-    if (spell.reaction && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
+    if (spell.reaction?.kind === 'counterspell' && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
       ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
+    }
+    if (spell.reaction?.kind === 'damage_retaliation') {
+      const [part] = spell.resolution;
+      if (!isReactionCastingTime(spell.castingTime) || spell.level === 0 || spell.duration !== 'Instantaneous' ||
+          spell.concentration || spell.ritual || spell.area || spell.summon || spell.shape || spell.resolution.length !== 1 ||
+          part?.kind !== 'save' || part.damage.length === 0 || (part.count && (part.count.base !== 1 || part.count.perSlot !== undefined)) ||
+          part.options.length || part.conditionChoice || part.repeat || part.zone) {
+        ctx.addIssue({ code: 'custom', message: 'Retaliação requer uma salvaguarda instantânea de dano, contra uma criatura' });
+      }
     }
     if (spell.cantripUpgrade && spell.level !== 0) ctx.addIssue({ code: 'custom', message: 'melhoria de truque numa magia de círculo' });
     if (spell.level === 0 && spell.resolution.some((p) => ('damage' in p && p.damage.some((d) => d.perSlot)) || p.count?.perSlot)) {
@@ -365,13 +374,15 @@ export function isReactionCastingTime(value: string): boolean {
   return /^(?:1\s+)?reaction\b/i.test(value.trim());
 }
 
-export type SpellReactionProfile = { kind: 'counterspell' } | { kind: 'shield'; negates: readonly string[] };
+export type SpellReactionProfile = { kind: 'counterspell' } | { kind: 'shield'; negates: readonly string[] } | { kind: 'damage_retaliation'; rangeFeet: number };
 
 /** Catalog capabilities, never inferred from a spell's display name. Canonical
  * Counterspell remains compatible with older SRD packs. */
 export function spellReactionProfile(spell: Pick<Spell, 'id' | 'castingTime' | 'reaction' | 'resolution'>): SpellReactionProfile | undefined {
   if (!isReactionCastingTime(spell.castingTime)) return undefined;
   if (spell.id === 'counterspell' || spell.reaction?.kind === 'counterspell') return { kind: 'counterspell' };
+  if (spell.reaction?.kind === 'damage_retaliation') return spell.reaction;
+  if (spell.id === 'hellish_rebuke' && spell.resolution.length === 1 && spell.resolution[0]?.kind === 'save') return { kind: 'damage_retaliation', rangeFeet: 60 };
   const defense = spell.resolution.find(p => p.kind === 'buff' && p.reaction?.recheckAttack === true);
   return defense?.kind === 'buff' && defense.reaction ? { kind: 'shield', negates: defense.reaction.negates } : undefined;
 }
