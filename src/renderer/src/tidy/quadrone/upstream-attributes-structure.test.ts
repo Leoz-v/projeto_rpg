@@ -44,11 +44,13 @@ describe('Upstream tool card structure', () => {
   });
   it('retains the original proficiency / ability / roll / modifier ordering without inventing host data', () => {
     const sidebar = source('./TidySidebar.tsx');
-    const row = sidebar.slice(sidebar.indexOf('proficiencies.tools.map'));
-    expect(row).toMatch(/<ProficiencyIndicator[\s\S]*?className="skill-ability font-label-medium color-text-gold-emphasis"[\s\S]*?disabled className="button button-borderless use-ability-roll-button" data-tidy-sheet-part="tool-roller"[\s\S]*?className="modifier color-text-lighter"/);
-    expect(row).toContain('aria-label="Atributo desconhecido">—');
-    expect(row).toContain('aria-label="Modificador desconhecido">—');
-    expect(row).toContain('Nenhuma ferramenta proficiente.');
+    const row = sidebar.slice(sidebar.indexOf('tools.map'));
+    expect(row).toMatch(/<ProficiencyIndicator[\s\S]*?className="skill-ability font-label-medium color-text-gold-emphasis"[\s\S]*?disabled=\{!canRoll\} className="button button-borderless use-ability-roll-button" data-tidy-sheet-part="tool-roller"[\s\S]*?className="modifier color-text-lighter"/);
+    expect(row).toContain('check ? ABILITY_LABEL[check.ability].short');
+    expect(row).toContain('check ? signed(check.total)');
+    expect(row).toContain('Nenhuma ferramenta conhecida.');
+    expect(row).toContain("ctx.roller?.roll({ kind: 'tool', toolId: tool.id })");
+    expect(row).toContain('<ToolCheckDialog');
   });
 });
 
