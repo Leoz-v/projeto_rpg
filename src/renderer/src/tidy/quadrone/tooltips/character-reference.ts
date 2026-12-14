@@ -1,4 +1,4 @@
-import type { CharacterSheetView, Stat } from '../host-api';
+import type { CharacterSheetView, Stat, TidyToolCheckStat } from '../host-api';
 import type { TidySkillEntry } from '../types';
 import { ABILITY_LABEL, signed } from '../labels';
 
@@ -30,8 +30,9 @@ function text(value: unknown): string | undefined {
  * Proficiency alone does not imply the item definition is available or owned.
  */
 export function toolReference(
-  tool: { id: string; level: 'proficient' | 'expertise' },
+  tool: { id: string; level: 'none' | 'proficient' | 'expertise' },
   inventory: CharacterSheetView['inventoryDetails'],
+  check?: TidyToolCheckStat,
 ): string {
   const lines: string[] = [proficiencyLabels[tool.level]];
   for (const entry of Object.values(inventory ?? {})) {
@@ -50,7 +51,13 @@ export function toolReference(
     if (craft) lines.push('Criação: ' + craft);
     break;
   }
-  if (lines.length === 1) lines.push('Referência da ferramenta não disponibilizada pelo Host.');
-  lines.push('Rolagem de ferramenta não disponibilizada pelo Host.');
+  if (check) {
+    lines.push('Atributo do teste: ' + ABILITY_LABEL[check.ability].long);
+    lines.push('Modificador: ' + statReference(check));
+    if (lines.length === 3 && check.utilize) lines.push('Utilização: ' + check.utilize);
+  } else {
+    if (lines.length === 1) lines.push('Referência da ferramenta não disponibilizada pelo Host.');
+    lines.push('Rolagem de ferramenta não disponibilizada pelo Host.');
+  }
   return lines.join('\n');
 }
