@@ -21,12 +21,12 @@ export function teleportSelf(ctx: SessionContext, playerId: string, role: Role, 
   const scene = map.scene3d !== null ? ctx.sceneGeometry.sceneFor(map) : undefined;
   const hf = scene?.heightfield;
   if (map.scene3d !== null && (!hf || !scene?.terrainTeleportSupported)) {
-    throw violation('Teleporte 3D automático requer terreno de superfície sem objetos sólidos ou líquidos; o mestre resolve os demais casos');
+    throw violation('Teleporte 3D requer geometria de colisão atualizada e sem líquidos; salve o mapa no editor ou resolva manualmente');
   }
   if ((!hf && token.elevation !== 0) || token.elevation < 0) throw violation('Camada ou elevação de origem não suportada');
   const tokens = Object.values(ctx.current.tokens);
   const problem = hf
-    ? terrainTeleportDestinationProblem(map, hf, token, destination, tokens, policy.distanceFeet)
+    ? terrainTeleportDestinationProblem(map, hf, token, destination, tokens, policy.distanceFeet, scene?.teleportModels ?? [])
     : teleportDestinationProblem(map, token, destination, tokens, policy.distanceFeet);
   if (problem === 'range') throw violation('Destino fora do alcance do teleporte');
   if (problem !== undefined) throw violation('Destino indisponível para teleporte');
@@ -34,7 +34,7 @@ export function teleportSelf(ctx: SessionContext, playerId: string, role: Role, 
     const profile = ctx.vision.profileFor(ctx.current, token, map);
     const light = computeMapLightGrid(map, tokens, hf ? { heightfield: hf, bakedPropLights: scene?.bakedPropLights ?? [] } : undefined);
     const visible = hf
-      ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light)
+      ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light, scene?.teleportModels ?? [])
       : teleportDestinationVisible(map, token, destination, computeTokenVisionGrid(map, token, profile, light));
     if (!visible) {
       throw violation('Destino indisponível para teleporte');

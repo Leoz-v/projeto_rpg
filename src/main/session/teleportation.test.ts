@@ -82,6 +82,15 @@ describe('3D terrain teleport', () => {
     expect(terrainTeleportDestinationVisible({ ...litMap, walls: [{ ...lowWall, heightFeet: 30 }] }, hf, elevated, destination, DEFAULT_VISION_PROFILE, light)).toBe(false);
     expect(terrainTeleportDestinationVisible(litMap, hf, elevated, destination, DEFAULT_VISION_PROFILE, { ...light, levels: new Uint8Array(400).fill(LIGHT_CODE_DARKNESS) })).toBe(false);
   });
+  it('uses the actual top of a baked platform and refuses partial support', () => {
+    const platform = { minX:5,maxX:7,minZ:1,maxZ:3,minFeet:0,maxFeet:20,walkable:true,
+      support:[{minX:5,maxX:7,minZ:1,maxZ:3,feet:20}] };
+    expect(terrainTeleportDestinationProblem(map,hf,caster,destination,[],30,[platform])).toBe('range');
+    expect(terrainTeleportDestinationProblem(map,hf,caster,destination,[],35,[platform])).toBeUndefined();
+    expect(terrainTeleportDestinationProblem(map,hf,caster,{x:650,y:100},[],40,[platform])).toBe('blocked');
+    const obstacle = {...platform,minFeet:20,maxFeet:30,walkable:false,support:[]};
+    expect(terrainTeleportDestinationProblem(map,hf,caster,destination,[],35,[platform,obstacle])).toBe('blocked');
+  });
   it('does not treat unknown mesh collision or liquids as empty terrain', () => {
     expect(supportsTerrainTeleport({ props: [] })).toBe(true);
     expect(supportsTerrainTeleport({ props: [{ layer: 'interior' }, { decoration: true }] })).toBe(true);

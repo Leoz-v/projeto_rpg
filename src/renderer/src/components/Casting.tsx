@@ -420,7 +420,7 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   return <div className="spell-part-form">
     <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
     {!supported ? <p className="hint">Teleporte automático requer o token no mapa ativo, na superfície e sem montaria. Use a resolução manual quando necessário.</p> : <>
-      {native3d && <p className="hint">Destino no chão do terreno 3D; o Host confere a distância vertical, visão e espaço. Objetos sólidos e líquidos ainda exigem resolução manual.</p>}
+      {native3d && <p className="hint">Destino no terreno ou superfície de modelo validada pelo Host. Mapas antigos com modelos precisam ser salvos novamente no editor; líquidos e geometria sem apoio verificável exigem resolução manual.</p>}
       {!draftRef && caster && map && <button type="button" className="secondary small" disabled={busy} onClick={() => {
         startAreaPlacement({
           area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },

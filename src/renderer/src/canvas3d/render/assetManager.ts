@@ -24,6 +24,7 @@ import {
 import { Assets, type Texture, type Ticker } from 'pixi.js';
 import { propLightId, type PropLightOverrides } from '../../../../shared/protocol';
 import type { MapLayerId, SerializedProp } from '../map/mapDocument';
+import { flatTopRectangles, parseTeleportModelProxy, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
 import { classifyPropLightSource } from './lightingSystem';
 import { cloneNormalizedGlbMaterial } from './materialAlpha';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
@@ -1639,6 +1640,34 @@ export class AssetManager {
     this.setGrids(nextGrid, nextGrid);
   }
 
+  private bakeTeleportCollision(p: PlacedAsset): TeleportModelProxy | undefined {
+    if (p.layer === 'interior' || p.decoration) return undefined;
+    const b = computePlacedWorldBounds(this.gridForLayer(p.layer), p, this.offsetYForLayer(p.layer));
+    const walkable = this.getWalkableSurfaceColliders(p.layer).some(c => c.id === p.id);
+    const triangles = this.getOrExtractModelLocalTriangles(p);
+    const m = p.model.getGlobalTransform(new Matrix4()).elements;
+    let minX=b.minX/TILE_SIZE_METERS,maxX=b.maxX/TILE_SIZE_METERS;
+    let minZ=b.minZ/TILE_SIZE_METERS,maxZ=b.maxZ/TILE_SIZE_METERS;
+    let minFeet=b.minY/METERS_PER_FOOT,maxFeet=b.maxY/METERS_PER_FOOT;
+    let meshTop=-Infinity;
+    const transformed = walkable && triangles.length <= 180000 ? new Float64Array(triangles.length) : undefined;
+    for (let i=0;i+2<triangles.length;i+=3) {
+      const x=triangles[i]!,y=triangles[i+1]!,z=triangles[i+2]!;
+      const px=(m[0]!*x+m[4]!*y+m[8]!*z+m[12]!)/TILE_SIZE_METERS;
+      const py=(m[1]!*x+m[5]!*y+m[9]!*z+m[13]!)/METERS_PER_FOOT;
+      const pz=(m[2]!*x+m[6]!*y+m[10]!*z+m[14]!)/TILE_SIZE_METERS;
+      if (![px,py,pz].every(Number.isFinite)) return undefined;
+      minX=Math.min(minX,px);maxX=Math.max(maxX,px);minZ=Math.min(minZ,pz);maxZ=Math.max(maxZ,pz);
+      minFeet=Math.min(minFeet,py);maxFeet=Math.max(maxFeet,py);meshTop=Math.max(meshTop,py);
+      if (transformed) { transformed[i]=px;transformed[i+1]=py;transformed[i+2]=pz; }
+    }
+    // Use the real top only if the conservative model bound agrees. Thin
+    // padded or non-rectangular models remain blockers, never invented floors.
+    const support = transformed && Math.abs(meshTop-maxFeet) <= 1e-4
+      ? flatTopRectangles(transformed,maxFeet) : [];
+    return parseTeleportModelProxy({ minX,maxX,minZ,maxZ,minFeet,maxFeet,walkable,support });
+  }
+
   serializePlacedProps(): SerializedProp[] {
     const round3 = (n: number): number => Math.round(n * 1000) / 1000;
     return this.placed.map((p) => {
@@ -1646,6 +1675,7 @@ export class AssetManager {
       const by = round3((p.localSizeY * Math.abs(p.baseScaleY) * p.scaleY) / TILE_SIZE_METERS);
       const bz = round3((p.localSizeZ * Math.abs(p.baseScaleZ) * p.scaleZ) / TILE_SIZE_METERS);
       const hasBounds = bx > 0 && by > 0 && bz > 0;
+      const teleportCollision = this.bakeTeleportCollision(p);
       return {
         key: p.entry.key,
         ...(p.layer === 'interior' ? { layer: 'interior' as const } : {}),
@@ -1667,6 +1697,7 @@ export class AssetManager {
         ...(p.decoration ? { decoration: true } : {}),
         ...(p.lightColor ? { lightColor: p.lightColor } : {}),
         ...(hasBounds ? { boundsTiles: [bx, by, bz] as [number, number, number] } : {}),
+        ...(teleportCollision ? { teleportCollision } : {}),
       };
     });
   }

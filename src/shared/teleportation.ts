@@ -2,6 +2,8 @@ import { spaceSquares } from 'rules-engine';
 import { classifyPerception, type VisionProfile } from 'rules-engine/vision';
 import { decodeFogBits, getFogCell, hasTerrainLineOfSight3D, isSurfaceHole, lightLevelFromCode, sampleHeightFeet, segmentIntersectsSegment, wallBlocksFromPoint, wallBlocksVision, type MapLightGrid, type TerrainHeightfield, hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
 
+import { extractTeleportModels, modelFootprintSupported, modelGroundFeet, modelSightBlocked, modelVolumeBlocked, type TeleportModelProxy } from './teleport-model-geometry';
+
 const FEET_PER_CELL = 5;
 type FootprintToken = Pick<Token, 'id' | 'mapId' | 'position' | 'size'>;
 
@@ -79,13 +81,7 @@ const TERRAIN_TOLERANCE_FEET = 0.5;
  * Mesh props are renderer-local today; do not silently ignore them.
  */
 export function supportsTerrainTeleport(raw: unknown): boolean {
-  if (!raw || typeof raw !== 'object') return false;
-  const doc = raw as Record<string, unknown>;
-  return Array.isArray(doc.props) && doc.props.every((prop: unknown) => {
-    if (!prop || typeof prop !== 'object') return false;
-    const p = prop as Record<string, unknown>;
-    return p.layer === 'interior' || p.decoration === true;
-  }) && (doc.liquids === undefined || (Array.isArray(doc.liquids) && doc.liquids.length === 0));
+  return extractTeleportModels(raw) !== undefined;
 }
 
 function center(token: Pick<Token, 'position' | 'size'>, position = token.position) {
@@ -126,20 +122,26 @@ function footprintSupported(hf: TerrainHeightfield, token: TerrainToken, at: Poi
 export function terrainTeleportDestinationProblem(
   map: TerrainMap, hf: TerrainHeightfield, token: TerrainToken,
   destination: Point, tokens: readonly TerrainToken[], distanceFeet: number,
+  models: readonly TeleportModelProxy[] = [],
 ): 'bounds' | 'range' | 'blocked' | undefined {
   if (hf.width !== map.width || hf.length !== map.height || token.elevation < 0) return 'blocked';
   const horizontal = teleportDestinationProblem(map, token, destination, [], distanceFeet);
   if (horizontal !== undefined) return horizontal;
   const from = center(token);
   const to = center(token, destination);
-  if (isSurfaceHole(hf, from.x, from.y) || !footprintSupported(hf, token, destination)) return 'blocked';
-  const fromFeet = baseFeet(hf, token);
-  const toFeet = sampleHeightFeet(hf, to.x, to.y);
+  const fromGround = modelGroundFeet(hf, models, from.x, from.y);
+  const toFeet = modelGroundFeet(hf, models, to.x, to.y);
+  if (fromGround === undefined || toFeet === undefined) return 'blocked';
+  const fromFeet = fromGround + token.elevation;
   if (Math.hypot((to.x - from.x) * FEET_PER_CELL, (to.y - from.y) * FEET_PER_CELL, toFeet - fromFeet) > distanceFeet + 1e-8) return 'range';
   const side = spaceSquares(token.size);
   const x = destination.x / WORLD_UNITS_PER_CELL;
   const y = destination.y / WORLD_UNITS_PER_CELL;
   const top = toFeet + side * FEET_PER_CELL;
+  const terrainTop = sampleHeightFeet(hf,to.x,to.y);
+  const onModel = toFeet > terrainTop + 1e-4 || isSurfaceHole(hf,to.x,to.y);
+  if (onModel ? !modelFootprintSupported(models,x,y,side,toFeet) : !footprintSupported(hf,token,destination)) return 'blocked';
+  if (modelVolumeBlocked(models,x,y,side,toFeet,top)) return 'blocked';
   for (const other of tokens) {
     if (other.id === token.id || other.mapId !== map.id) continue;
     const ox = other.position.x / WORLD_UNITS_PER_CELL;
@@ -149,7 +151,10 @@ export function terrainTeleportDestinationProblem(
     // Size-based vertical envelope: conservative approximation of creature height.
     // Below-surface tokens cannot be assigned a reliable layer yet; block overlapping footprints.
     if (other.elevation < 0) return 'blocked';
-    const bottom = baseFeet(hf, other);
+    const at = center(other);
+    const ground = modelGroundFeet(hf,models,at.x,at.y);
+    if (ground === undefined) return 'blocked';
+    const bottom = ground + other.elevation;
     if (toFeet < bottom + os * FEET_PER_CELL && top > bottom) return 'blocked';
   }
   return undefined;
@@ -159,6 +164,7 @@ export function terrainTeleportDestinationProblem(
 export function terrainTeleportDestinationVisible(
   map: TerrainMap & Pick<GameMap, 'fog'>, hf: TerrainHeightfield, token: TerrainToken,
   destination: Point, profile: VisionProfile, light: MapLightGrid,
+  models: readonly TeleportModelProxy[] = [],
 ): boolean {
   const from = center(token);
   const to = center(token, destination);
@@ -166,10 +172,14 @@ export function terrainTeleportDestinationVisible(
   if (col < 0 || row < 0 || col >= map.width || row >= map.height ||
       light.width !== map.width || light.height !== map.height || light.layer !== 'surface') return false;
   if (getFogCell(decodeFogBits(map.fog.manual, map.width, map.height), map.width, col, row)) return false;
-  const fromElevation = token.elevation + Math.min(5, spaceSquares(token.size) * 5);
-  const toElevation = 2.5;
-  const fromAlt = sampleHeightFeet(hf, from.x, from.y) + fromElevation;
-  const toAlt = sampleHeightFeet(hf, to.x, to.y) + toElevation;
+  const fromGround = modelGroundFeet(hf,models,from.x,from.y);
+  const toGround = modelGroundFeet(hf,models,to.x,to.y);
+  if (fromGround === undefined || toGround === undefined) return false;
+  const fromAlt = fromGround + token.elevation + Math.min(5, spaceSquares(token.size) * 5);
+  const toAlt = toGround + 2.5;
+  const fromElevation = fromAlt - sampleHeightFeet(hf,from.x,from.y);
+  const toElevation = toAlt - sampleHeightFeet(hf,to.x,to.y);
+  if (modelSightBlocked(models,{x:from.x,z:from.y,feet:fromAlt},{x:to.x,z:to.y,feet:toAlt})) return false;
   if (!hasTerrainLineOfSight3D(hf, { ...from, elevationFeet: fromElevation, layer: 'surface' },
     { ...to, elevationFeet: toElevation, layer: 'surface' })) return false;
   for (const wall of map.walls) {
