@@ -76,8 +76,17 @@ export const visionLighting3dBit: ShaderBit = {
     }
     float luma = dot(litColor, vec3(0.2126, 0.7152, 0.0722));
     float dvLuma = pow(clamp(luma * 2.1, 0.0, 1.0), 0.85);
-    vec3 bwColor = desat > 0.85 ? vec3(0.92, 0.96, 1.04) * dvLuma : vec3(luma);
-    vec3 graded = mix(litColor, bwColor, desat) * vis;
+    // The vision texture is already linearly filtered across cell boundaries.
+    // Recover the unlit-side desaturation before applying the darkvision grade,
+    // so the boost fades with illumination instead of switching at desat > 0.85.
+    float playerLight = lightFactor * (1.0 - material.uVisionBounds.w);
+    float darkSideDesat = desat / max(1.0 - playerLight, 0.001);
+    float dvGrade = smoothstep(0.60, 0.85, darkSideDesat);
+    float lightEdge = smoothstep(0.0, 0.15, playerLight);
+    float colorBlend = mix(desat, smoothstep(0.0, 1.0, desat), dvGrade * lightEdge);
+    float dvBoost = dvGrade * (1.0 - smoothstep(0.0, 1.0, playerLight));
+    vec3 bwColor = mix(vec3(luma), vec3(0.92, 0.96, 1.04) * dvLuma, dvBoost);
+    vec3 graded = mix(litColor, bwColor, colorBlend) * vis;
     finalColor = vis < 0.02 ? vec3(0.008, 0.007, 0.014) : graded;
   }
 }`,
@@ -106,8 +115,15 @@ export const visionLighting3dBit: ShaderBit = {
     }
     let luma = dot(litColor, vec3<f32>(0.2126, 0.7152, 0.0722));
     let dvLuma = pow(clamp(luma * 2.1, 0.0, 1.0), 0.85);
-    let bwColor = select(vec3<f32>(luma), vec3<f32>(0.92, 0.96, 1.04) * dvLuma, desat > 0.85);
-    let graded = mix(litColor, bwColor, desat) * vis;
+    // Match the GLSL path: feather the grade within the existing mask footprint.
+    let playerLight = lightFactor * (1.0 - material.uVisionBounds.w);
+    let darkSideDesat = desat / max(1.0 - playerLight, 0.001);
+    let dvGrade = smoothstep(0.60, 0.85, darkSideDesat);
+    let lightEdge = smoothstep(0.0, 0.15, playerLight);
+    let colorBlend = mix(desat, smoothstep(0.0, 1.0, desat), dvGrade * lightEdge);
+    let dvBoost = dvGrade * (1.0 - smoothstep(0.0, 1.0, playerLight));
+    let bwColor = mix(vec3<f32>(luma), vec3<f32>(0.92, 0.96, 1.04) * dvLuma, dvBoost);
+    let graded = mix(litColor, bwColor, colorBlend) * vis;
     finalColor = select(graded, vec3<f32>(0.008, 0.007, 0.014), vis < 0.02);
   }
 }`,
@@ -356,7 +372,7 @@ export function fillVision3dMaskImageData(
 }
 
 // Memory-only terrain is a subdued silhouette, not current vision. Keep R
-// below the darkvision boost threshold and B at zero even if a hidden room
+// at the lower endpoint of the darkvision grade and B at zero even if a hidden room
 // contains an active light. G is a linear-light visibility multiplier.
 const MEMORY_ONLY_PIXEL = [153, 140, 0, 255] as const;
 
