@@ -325,6 +325,7 @@ export class TerrainRenderer {
       existing.geometry = geometry;
       existing.material = material;
       existing.receiveShadow = this.shadingMode === 'pbr_shadows';
+      existing.invalidate();
       existing.visible = true;
       oldGeo.destroy(true);
     } else {

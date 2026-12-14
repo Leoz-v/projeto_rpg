@@ -118,7 +118,7 @@ function runtimeLightsSignature(map: GameMap, tokens: readonly Token[]): string 
               const t = tokenMap.get(l.attach.tokenId);
               return t ? `t:${t.id}:${t.position.x},${t.position.y}` : `t:${l.attach.tokenId}`;
             })();
-      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.color}:${l.tintStrength2d ?? ''}:${l.flicker}:${l.layer}:${l.elevationFeet}:${att}`;
+      return `${l.id}:${l.kind}:${l.enabled ? '1' : '0'}:${l.brightFeet}/${l.dimFeet}/${l.darknessFeet}:${l.color}:${l.tintStrength2d ?? ''}:${l.flicker}:${l.layer}:${l.elevationFeet}:${l.angleDeg}:${l.directionDeg}:${att}`;
     })
     .join(';');
   const ovPart = Object.entries(map.propLightOverrides)
