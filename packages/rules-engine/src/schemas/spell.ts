@@ -325,6 +325,8 @@ export const SpellSchema = z
      * ataques (Eldritch Blast).
      */
     cantripUpgrade: z.enum(['damage', 'count']).optional(),
+    /** Interrupção declarativa de conjuração (regras 2024). Não executa scripts. */
+    reaction: z.strictObject({ kind: z.literal('counterspell') }).optional(),
     /** Partes da resolução, na ordem do texto; vazia nas magias só de texto. */
     resolution: z.array(SpellPartSchema).default([]),
     /** A área de efeito (nota 0098), para o gabarito no mapa. */
@@ -335,6 +337,9 @@ export const SpellSchema = z
     shape: ShapeSchema.optional(),
   })
   .superRefine((spell, ctx) => {
+    if (spell.reaction && (!isReactionCastingTime(spell.castingTime) || spell.level !== 3 || spell.duration !== 'Instantaneous' || spell.concentration || spell.ritual || spell.resolution.length || spell.area || spell.summon || spell.shape)) {
+      ctx.addIssue({ code: 'custom', message: 'Counterspell requer conjuração de reação instantânea de 3º círculo, sem partes adicionais' });
+    }
     if (spell.cantripUpgrade && spell.level !== 0) ctx.addIssue({ code: 'custom', message: 'melhoria de truque numa magia de círculo' });
     if (spell.level === 0 && spell.resolution.some((p) => ('damage' in p && p.damage.some((d) => d.perSlot)) || p.count?.perSlot)) {
       ctx.addIssue({ code: 'custom', message: 'truque não escala por círculo' });
@@ -354,3 +359,19 @@ export const SpellSchema = z
     }
   });
 export type Spell = z.infer<typeof SpellSchema>;
+
+/** Native imports use "1 reaction (...)" while the SRD uses "Reaction, ...". */
+export function isReactionCastingTime(value: string): boolean {
+  return /^(?:1\s+)?reaction\b/i.test(value.trim());
+}
+
+export type SpellReactionProfile = { kind: 'counterspell' } | { kind: 'shield'; negates: readonly string[] };
+
+/** Catalog capabilities, never inferred from a spell's display name. Canonical
+ * Counterspell remains compatible with older SRD packs. */
+export function spellReactionProfile(spell: Pick<Spell, 'id' | 'castingTime' | 'reaction' | 'resolution'>): SpellReactionProfile | undefined {
+  if (!isReactionCastingTime(spell.castingTime)) return undefined;
+  if (spell.id === 'counterspell' || spell.reaction?.kind === 'counterspell') return { kind: 'counterspell' };
+  const defense = spell.resolution.find(p => p.kind === 'buff' && p.reaction?.recheckAttack === true);
+  return defense?.kind === 'buff' && defense.reaction ? { kind: 'shield', negates: defense.reaction.negates } : undefined;
+}

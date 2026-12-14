@@ -1,6 +1,6 @@
 import type { Effect, SpellBoostFilter } from '../schemas/effect';
 import type { DamageType, RepeatStage } from '../schemas/common';
-import type { Spell, SpellPart } from '../schemas/spell';
+import { isReactionCastingTime, type Spell, type SpellPart } from '../schemas/spell';
 import type { SheetSpellBoost } from './types';
 
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;
@@ -164,7 +164,7 @@ const INITIAL_LASTING_ROLLS = new Set([
 ]);
 
 export function initialSpellPartIndices(spell: Pick<Spell, 'id' | 'duration' | 'castingTime' | 'resolution'>): number[] {
-  if (spell.castingTime.startsWith('Reaction')) return [];
+  if (isReactionCastingTime(spell.castingTime)) return [];
   const { resolution } = spell;
   if (resolution.length > 1) {
     const legacy=new Set(INITIAL_MULTI_PARTS[spell.id]??[]);

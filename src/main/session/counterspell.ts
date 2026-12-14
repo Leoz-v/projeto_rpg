@@ -1,4 +1,5 @@
 import { COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot } from 'rules-engine';
+import { spellReactionProfile } from 'rules-engine/schemas';
 import type { ChatEntry, PatchOp, PendingSave, Token } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { type SessionContext, violation } from './context';
@@ -60,6 +61,7 @@ export function counterTarget(ctx: SessionContext, entryId: string, by: { token:
   if (!entry) throw violation('Magia não encontrada no chat');
   if (entry.spellId === COUNTERSPELL_ID) throw violation('O Counterspell já foi resolvido');
   const spell = entry.spellId !== undefined ? ctx.deps.spell(entry.spellId) : undefined;
+  if (spell && spellReactionProfile(spell)?.kind === 'counterspell') throw violation('O Counterspell já foi resolvido');
   if (spell && !counterable(spell)) throw violation(`${entry.spellName} não tem componentes: não dá para anular`);
   requireNotCountered(ctx, entry.id);
   if (castUsed(ctx, entry)) throw violation(`${entry.spellName} já teve efeito: tarde para o Counterspell`);

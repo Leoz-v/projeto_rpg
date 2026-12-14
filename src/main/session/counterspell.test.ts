@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { loadSrdCompendium } from 'rules-engine';
-import { CharacterSchema } from 'rules-engine/schemas';
+import { CharacterSchema, SpellSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
@@ -25,7 +25,11 @@ type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table() {
+function table(importedCounter = false) {
+  const original = compendium.spells.find(s => s.id === 'counterspell');
+  const content = importedCounter && original
+    ? { ...compendium, spells: [...compendium.spells, SpellSchema.parse({ ...original, id: 'world_counterspell', reaction: { kind: 'counterspell' }, castingTime: '1 reaction (when casting is observed)' })] }
+    : compendium;
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     // Sem nada na fila, o dado rola 1 (a salvaguarda falha).
@@ -36,18 +40,18 @@ function table() {
     assetExists: () => false,
     pruneSteps: (s) => s,
     itemProblems: () => [],
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    characterSheet: (c) => characterSheet(c, content).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
     item: (id) => compendium.items.find((x) => x.id === id),
-    spell: (id) => compendium.spells.find((s) => s.id === id),
+    spell: (id) => content.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
   session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
   const mapId = Object.keys(session.state.maps)[0] ?? '';
   session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } });
   const id = Object.keys(session.state.characters)[0] ?? '';
-  const fixture = wizard as Fixture;
+  const fixture = (importedCounter ? JSON.parse(JSON.stringify(wizard).replaceAll('"counterspell"', '"world_counterspell"')) : wizard) as Fixture;
   session.handle(ANA.playerId, { kind: 'character.update', data: { characterId: id, baseScores: fixture.character.baseScores ?? undefined, steps: CharacterSchema.shape.steps.parse(fixture.character.steps) } });
   session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name: 'Elara', position: cell(5, 5), size: 'medium', characterId: id, ownerIds: [ANA.playerId] } });
   const token = (name: string) => Object.values(session.state.tokens).find((t) => t.name === name)?.id ?? '';
@@ -70,6 +74,18 @@ function table() {
 }
 
 describe('HostSession: Counterspell by a character (note 0138)', () => {
+  it('dispatches an imported 2024 Counterspell by capability and requires a trigger', () => {
+    const t = table(true);
+    const mage = t.place('Mago', 'mage', 15, 5);
+    expect(reason(t.cast('world_counterspell'))).toBe('Escolha a magia a interromper');
+    expect(t.spent3()).toBe(0);
+    const fireball = t.monsterCast(mage, 'fireball').entryId;
+    expect(applied(t.cast('world_counterspell', { counter: { entryId: fireball } }))).toBe(true);
+    expect(t.last('spell_countered')).toMatchObject({ entryOf: fireball });
+    expect(t.spent3()).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+
   it("the wizard counters the mage's Fireball: the CON save fails and the spell has no effect", () => {
     const t = table();
     const mage = t.place('Mago', 'mage', 15, 5);

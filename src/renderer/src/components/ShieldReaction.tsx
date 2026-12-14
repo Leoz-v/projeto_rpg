@@ -10,31 +10,31 @@ import { useSlotCasters, type Viewer } from './Counterspell';
  * quem tem a magia e um espaço. O Host confere a Reação e a rolagem.
  */
 
-const SHIELD = 'shield';
-const NEGATED = 'magic_missile';
-
 type Entry = Extract<ChatEntry, { kind: 'attack_roll' | 'spell_damage' }>;
 
 /** Os tokens de personagem atingidos pela entrada, com dano a evitar. */
-function struck(state: SessionState, entry: Entry): Set<string> {
+function struck(state: SessionState, entry: Entry, negates: readonly string[]): Set<string> {
   if (state.chat.some((e) => (e.kind === 'spell_reaction' || e.kind === 'monster_reaction' || (e.kind === 'roll_reaction' && e.part === 'roll')) && e.entryOf === entry.id)) return new Set();
-  if (entry.kind === 'attack_roll') return entry.hit ? new Set([entry.targetTokenId]) : new Set();
+  if (entry.kind === 'attack_roll') return entry.hit && (entry.damage?.proposalId === undefined || entry.damage.proposalId in state.proposals) ? new Set([entry.targetTokenId]) : new Set();
   const cast = state.chat.find((e) => e.id === entry.spellOf.entryId);
-  if (cast?.kind !== 'spell_cast' || cast.effect?.spellId !== NEGATED) return new Set();
+  if (cast?.kind !== 'spell_cast' || !cast.effect || !negates.includes(cast.effect.spellId)) return new Set();
   return new Set(entry.results.flatMap((r) => (r.proposalId !== undefined && r.proposalId in state.proposals ? [r.targetTokenId] : [])));
 }
 
 export function ShieldActions({ entry, state, viewer }: { entry: Entry; state: SessionState; viewer: Viewer }) {
-  const casters = useSlotCasters(state, viewer, SHIELD);
+  const casters = useSlotCasters(state, viewer, 'shield');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const targets = struck(state, entry);
   const used = new Set(state.combat?.usedReactions?.flatMap((r) => (r.characterId !== undefined ? [r.characterId] : [])) ?? []);
-  const options = casters.filter((c) => !used.has(c.characterId) && Object.values(state.tokens).some((t) => t.characterId === c.characterId && targets.has(t.id)));
+  const options = casters.filter((c) => {
+    if (used.has(c.characterId) || c.profile.kind !== 'shield') return false;
+    const targets = struck(state, entry, c.profile.negates);
+    return Object.values(state.tokens).some((t) => t.characterId === c.characterId && targets.has(t.id));
+  });
   if (options.length === 0) return null;
-  const send = (characterId: string, slot: SpellSlotRef): void => {
+  const send = (characterId: string, spellId: string, slot: SpellSlotRef): void => {
     setBusy(true);
-    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId: SHIELD, using: { slot }, trigger: { entryId: entry.id } } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId, using: { slot }, trigger: { entryId: entry.id } } }).then((refused) => {
       setBusy(false);
       setError(refused);
     });
@@ -44,16 +44,16 @@ export function ShieldActions({ entry, state, viewer }: { entry: Entry; state: S
       {options.flatMap((c) =>
         c.slots.map((s) => (
           <button
-            key={`${c.characterId}-${s.label}`}
+            key={`${c.characterId}-${c.spellId}-${s.label}`}
             type="button"
             className="secondary small"
             disabled={busy}
             title={`Reação: ${c.name} conjura Shield com um espaço ${s.label} (+5 na CA até o início do próximo turno)`}
             onClick={() => {
-              send(c.characterId, s.slot);
+              send(c.characterId, c.spellId, s.slot);
             }}
           >
-            Shield ({c.name}, {s.label})
+            {c.spellName} ({c.name}, {s.label})
           </button>
         )),
       )}
