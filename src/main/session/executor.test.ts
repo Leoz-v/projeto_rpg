@@ -3815,7 +3815,8 @@ describe('Reusable encounter blueprints', () => {
     const { mapId } = withMap(session);
     const run = (intent: Intent) => session.handle(GM.playerId, intent);
     expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
-    const source = Object.values(session.state.encounters ?? {})[0]!;
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Expected saved encounter');
     const blueprint = { variants: [{ name: 'Normal', enemies: [{ monsterId: 'goblin_warrior', min: 1, positions: [{ x: 0, y: 0 }, { x: 100, y: 0 }], equipment: [{ itemId: 'rope', quantity: 1 }] }], loot: [{ itemId: 'rope', quantity: 1, chance: 100 }] }] };
     const save: Intent = { kind: 'encounter.blueprint.save', data: { encounterId: source.id, expectedRevision: source.revision, blueprint } };
     expect(rejection(session.handle(ANA.playerId, save))).toBe('not_allowed');

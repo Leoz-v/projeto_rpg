@@ -58,7 +58,7 @@ function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; ma
   return <details className="stack">
     <summary>Modelos reutilizáveis de encontro</summary>
     <p className="hint">Crie um encontro salvo, selecione-o e configure seu modelo. Instanciar cria outro encontro com novos tokens e saque próprio; não inicia combate.</p>
-    {selected && <BlueprintEditor key={selected.id + ':' + selected.revision} selected={selected} action={action} />}
+    {selected && <BlueprintEditor key={selected.id + ':' + String(selected.revision)} selected={selected} action={action} />}
     <label>Modelo<select value={sourceId} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
     {source && chosen && <>
       <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
