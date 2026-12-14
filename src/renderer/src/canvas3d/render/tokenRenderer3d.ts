@@ -419,7 +419,7 @@ export class TokenRenderer3d {
     for (const token of visible) {
       const conditions = scene.conditions(token);
       const dead = scene.isDead(token);
-      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead].join('|');
+      const signature = [token.name, token.size, token.image ?? '', token.ownerIds.length > 0, token.hidden, dead, token.detectionLevel ?? 'precise'].join('|');
       let entry = this.entries.get(token.id);
       if (entry?.signature !== signature) {
         if (entry) this.disposeEntry(entry);
@@ -434,16 +434,18 @@ export class TokenRenderer3d {
       entry.targetMarker.visible = targetedSet.has(token.id);
       entry.facingGroup.rotation.y = (-token.rotation * Math.PI) / 180;
 
-      const condText = conditions.join(' · ');
+      const imprecise = token.detectionLevel === 'imprecise';
+      entry.nameLabel.visible = !imprecise;
+      const condText = imprecise ? '' : conditions.join(' · ');
       entry.condLabel.text = condText;
       entry.condLabel.visible = condText.length > 0;
-      if (token.elevation !== 0) {
+      if (!imprecise && token.elevation !== 0) {
         entry.elevLabel.text = token.elevation > 0 ? `↑ ${token.elevation} ft` : `↓ ${Math.abs(token.elevation)} ft`;
         entry.elevLabel.visible = true;
       } else {
         entry.elevLabel.visible = false;
       }
-      drawScreenHealthBar(entry.hpBar, scene.health(token));
+      drawScreenHealthBar(entry.hpBar, imprecise ? null : scene.health(token));
 
       const isDragged = this.drag?.started === true && this.drag.items.some((item) => item.id === token.id);
       if (!isDragged) {
@@ -461,7 +463,7 @@ export class TokenRenderer3d {
     this.lightMarkers.removeChildren().forEach((child) => { child.destroy({ children: true }); });
     this.lightEntries = [];
     const { map, viewer, bakedPropLights } = this.sceneState;
-    if (!map || viewer.role !== 'gm') return;
+    if (!map || viewer.role !== 'gm' || viewer.previewTokenId) return;
     const add = (target: LightHudTarget, x: number, z: number, elevation: number, active: boolean, glyph: string, color: string, tokenId: string | null = null): void => {
       const badge = new Container();
       badge.eventMode = 'none';
@@ -670,10 +672,11 @@ export class TokenRenderer3d {
   }
 
   private createEntry(token: Token, signature: string, dead: boolean): Token3dEntry {
-    const fillCss = token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
-    const flags = { hidden: token.hidden, dead };
-    const medallionTex = createMedallionTexture(token.name, fillCss, null, flags);
-    const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, `${fillCss}${token.hidden ? '1c' : '38'}`, 18, true);
+    const imprecise = token.detectionLevel === 'imprecise';
+    const fillCss = imprecise ? '#334155' : token.ownerIds.length > 0 ? COLORS.playerToken : COLORS.otherToken;
+    const flags = { hidden: token.hidden, dead: !imprecise && dead };
+    const medallionTex = createMedallionTexture(imprecise ? '?' : token.name, fillCss, null, flags);
+    const baseTex = createRingTexture(token.hidden ? '#a799ff' : fillCss, `${fillCss}${token.hidden ? '1c' : '38'}`, 18, !imprecise);
 
     const root = new Container3D({ label: `token_${token.id}` });
     this.tokensRoot.addChild(root);
@@ -819,7 +822,7 @@ export class TokenRenderer3d {
 
     this.applyEntryVisionMask(entry);
 
-    if (token.image !== null) {
+    if (!imprecise && token.image !== null) {
       const sha = token.image;
       void this.getImage(sha).then((img) => {
         if (!img || this.destroyed || this.entries.get(token.id) !== entry) return;

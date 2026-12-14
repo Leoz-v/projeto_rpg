@@ -97,6 +97,8 @@ export interface Scene {
   isDead: (token: Token) => boolean;
   /** Quem está vendo o mapa (mestre ou jogador), para a névoa de guerra. */
   viewer: FogViewer;
+  /** Perspectiva visual da prévia, sem alterar permissões do mestre. */
+  fogViewer?: FogViewer;
   /** Ferramenta de edição de névoa ativa (só para o mestre). */
   fogTool: FogTool;
   /** Ferramenta de edição de paredes/portas no 2D (só para o mestre). */
@@ -1772,7 +1774,8 @@ export class MapStage {
       ...(this.scene.characters ? { characters: this.scene.characters } : {}),
       ...(this.scene.bakedPropLights ? { bakedPropLights: this.scene.bakedPropLights } : {}),
     };
-    const key = fogSignature(map, this.scene.tokens, this.scene.viewer, fogOptions);
+    const fogViewer = this.scene.fogViewer ?? this.scene.viewer;
+    const key = fogSignature(map, this.scene.tokens, fogViewer, fogOptions);
     if (key === this.shownFogKey) return;
     this.shownFogKey = key;
     if (!map) {
@@ -1814,7 +1817,7 @@ export class MapStage {
       this.lightTintCanvas,
       map,
       this.scene.tokens,
-      this.scene.viewer,
+      fogViewer,
       fogOptions,
     );
 
@@ -1949,7 +1952,7 @@ export class MapStage {
 
   private syncWallAndDoorOverlays(map: GameMap): void {
     this.wallOverlayLayer.removeChildren().forEach((c) => { c.destroy({ children: true }); });
-    const isGm = this.scene.viewer.role === 'gm';
+    const isGm = (this.scene.fogViewer ?? this.scene.viewer).role === 'gm' && !this.scene.viewer.previewTokenId;
     const surfaceWalls = map.walls.filter((w) => w.layer === 'surface');
     if (surfaceWalls.length === 0) return;
 
@@ -2021,12 +2024,13 @@ export class MapStage {
 
   private syncLightOverlays(map: GameMap, selfUnseenTokenIds: ReadonlySet<string>): void {
     this.lightOverlayLayer.removeChildren().forEach((c) => { c.destroy({ children: true }); });
-    const isGm = this.scene.viewer.role === 'gm';
+    const fogViewer = this.scene.fogViewer ?? this.scene.viewer;
+    const isGm = fogViewer.role === 'gm' && !this.scene.viewer.previewTokenId;
     const tokenById = new Map(this.scene.tokens.map((t) => [t.id, t]));
 
     for (const light of map.lights) {
       if (light.layer !== 'surface') continue;
-      if (!isGm && light.ownerId !== this.scene.viewer.playerId) continue;
+      if (!isGm && light.ownerId !== fogViewer.playerId) continue;
       let cx: number;
       let cy: number;
       if (light.attach.kind === 'point') {
@@ -2063,7 +2067,7 @@ export class MapStage {
       if (override === 'removed' && !isGm) continue;
       if (!isGm) {
         const nearControlled = this.scene.tokens.some((t) => {
-          if (t.mapId !== map.id || !isViewerObserverToken(t, this.scene.viewer.playerId, this.scene.characters)) return false;
+          if (t.mapId !== map.id || !isViewerObserverToken(t, fogViewer.playerId, this.scene.characters)) return false;
           const side = tokenSide(t.size);
           const tx = (t.position.x + side * 0.5) / WORLD_UNITS_PER_CELL;
           const ty = (t.position.y + side * 0.5) / WORLD_UNITS_PER_CELL;

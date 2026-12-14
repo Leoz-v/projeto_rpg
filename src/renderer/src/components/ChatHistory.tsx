@@ -19,6 +19,7 @@ function VirtualLog({ log, messages, pending, older, renderEntry, children, onSc
 }) {
   // O botão fica no espaço inicial, fora dos itens. Assim, mesmo em scrollTop=0,
   // a âncora é a primeira mensagem, inclusive ao carregar a última página.
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual owns mutable row measurements; React Compiler must leave this component unoptimized.
   const rows = useVirtualizer<HTMLDivElement, HTMLOListElement>({
     count: messages.length + pending.length,
     getScrollElement: () => log.current,

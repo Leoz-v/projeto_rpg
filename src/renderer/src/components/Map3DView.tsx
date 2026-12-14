@@ -49,6 +49,7 @@ import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import { useLightPlacement } from './use-light-placement';
+import { useTokenVisionPreview } from './use-token-vision-preview';
 import { MapHud, useMapHud } from './MapHud';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import type { MapViewerMode } from './MapView';
@@ -676,17 +677,20 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
   const lightPlacement = useLightPlacement(
     hostRef, map, isGm && lightingHudOpen,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
   );
 
   useEffect(() => {
-    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
-    const tokens = Object.values(state.tokens);
-    const viewerInfo = { role: info.role, playerId: info.playerId, previewTokenId: isGm && previewTokenVision ? primarySelectedId : null };
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !renderedMap) return;
+    const previewToken = previewId === null ? undefined : state.tokens[previewId];
+    const tokens = previewId === null ? Object.values(state.tokens) : preview?.tokens ?? (previewToken ? [previewToken] : []);
+    const viewerInfo = { role: info.role, playerId: info.playerId, previewTokenId: previewId };
+    const fogViewer: FogViewer = previewPlayerId ? { role: 'player', playerId: previewPlayerId } : viewerInfo;
     viewer.tokens3d.setScene({
-      map,
+      map: renderedMap,
       tokens,
       canDrag: (token) => info.role === 'gm' || token.ownerIds.includes(info.playerId),
       selectedIds,
@@ -701,11 +705,12 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       health: (token) => tokenHealth(token, state.characters, maxima),
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: viewerInfo,
+      fogViewer,
       fogTool: isGm ? fogTool : 'none',
       bakedPropLights,
     });
-    viewer.syncLightingAndVision(map, tokens, viewerInfo, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, fogTool, bakedPropLights]);
+    viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;

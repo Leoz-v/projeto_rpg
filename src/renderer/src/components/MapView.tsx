@@ -21,6 +21,7 @@ import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import { useLightPlacement } from './use-light-placement';
+import { useTokenVisionPreview } from './use-token-vision-preview';
 import { MapHud, useMapHud } from './MapHud';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
@@ -272,6 +273,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
   const bakedPropLights = useBaked3dPropLights(scene3dHash);
@@ -378,14 +380,15 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   }, [stage, placing, map]);
 
   useEffect(() => {
+    const previewToken = previewId === null ? undefined : state.tokens[previewId];
     stage?.setScene({
-      map,
+      map: renderedMap,
       templates: templateShapes,
       // As armadilhas escondidas (nota 0128): o estado do jogador chega sempre sem elas.
-      traps: isGm ? (map?.traps ?? []).map((t) => ({ shape: { shape: 'square' as const, corner: { x: t.x, y: t.y }, size: t.size }, armed: t.armed })) : [],
+      traps: isGm && previewId === null ? (map?.traps ?? []).map((t) => ({ shape: { shape: 'square' as const, corner: { x: t.x, y: t.y }, size: t.size }, armed: t.armed })) : [],
       templateTargets,
       renderedBackground: activeRenderedBg,
-      tokens: Object.values(state.tokens),
+      tokens: previewId === null ? Object.values(state.tokens) : preview?.tokens ?? (previewToken ? [previewToken] : []),
       canDrag: (token) => isGm || token.ownerIds.includes(info.playerId),
       selectedIds,
       targetedIds,
@@ -395,7 +398,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       conditions: (token) => [...conditionLabels(tokenConditions(token, state.characters)), ...spellEffectLabels(token, state.characters), ...timedEffectLabels(token, { combat: state.combat, tokens: state.tokens })],
       health: (token) => tokenHealth(token, state.characters, maxima),
       isDead: (token) => isTokenDead(token, state.characters),
-      viewer: { role: info.role, playerId: info.playerId, previewTokenId: isGm && previewTokenVision ? primarySelectedId : null },
+      viewer: { role: info.role, playerId: info.playerId, previewTokenId: previewId },
+      ...(previewPlayerId ? { fogViewer: { role: 'player' as const, playerId: previewPlayerId } } : {}),
       fogTool: isGm ? fogTool : 'none',
       wallTool: stageWallTool,
       visionProfiles,
@@ -403,7 +407,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       bakedPropLights,
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, fogTool, stageWallTool, lightPlacement.pending]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending]);
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);

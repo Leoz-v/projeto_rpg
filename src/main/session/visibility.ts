@@ -411,15 +411,18 @@ function tokenDetectionInState(
   viewer: Viewer,
   visionCache: Map<string, MapVisionContext>,
   vision: SessionVisionResolver,
+  previewObserverId?: string,
 ): TargetDetectionResult {
   if (!token) return HIDDEN_RESULT;
   if (viewer.role === 'gm') return GM_PRECISE_RESULT;
-  if (token.hidden) return HIDDEN_RESULT;
+  if (token.hidden && token.id !== previewObserverId) return HIDDEN_RESULT;
   const map = state.maps[token.mapId];
   const ctx = map ? visionCache.get(map.id) : undefined;
 
   let observerIds: ReadonlySet<string> | undefined;
-  if (map) {
+  if (previewObserverId !== undefined) {
+    observerIds = new Set([previewObserverId]);
+  } else if (map) {
     if (ctx) {
       observerIds = ctx.observerIdsByPlayer.get(viewer.playerId);
       if (!observerIds) {
@@ -470,6 +473,46 @@ function tokenDetectionInState(
         }
       : undefined,
   );
+}
+
+/** Projeta o mapa ativo com a mesma detecção/redação enviada aos jogadores.
+ * Prioriza o dono da ficha e depois o primeiro jogador associado.
+ * NPCs sem dono mantêm a prévia individual.
+ */
+export function previewMapForToken(state: SessionState, tokenId: string, vision: SessionVisionResolver) {
+  const observer = state.tokens[tokenId];
+  const map = observer && state.maps[observer.mapId];
+  if (!observer || !map || map.id !== state.activeMapId) return null;
+  const characterOwner = observer.characterId === null ? undefined : state.characters[observer.characterId]?.ownerId;
+  const playerId = [characterOwner, ...observer.ownerIds].find((id) => id !== undefined && state.players[id]?.role === 'player') ?? null;
+  const viewer: Viewer = { role: 'player', playerId: playerId ?? observer.id };
+  const allTokens = Object.values(state.tokens);
+  const cache = visionCacheFor(state, vision);
+  const detections = new Map<string, TargetDetectionResult>();
+  const tokens: Token[] = [];
+  for (const token of allTokens) {
+    if (token.mapId !== map.id) continue;
+    const detection = tokenDetectionInState(state, allTokens, token, viewer, cache, vision, playerId === null ? observer.id : undefined);
+    detections.set(token.id, detection);
+    if (detection.visible) tokens.push(redactToken(token, viewer, detection));
+  }
+  const projectedMap = redactMap(map, viewer, state, (id) => detections.get(id)?.level === DETECTION_LEVELS.PRECISE);
+  // A prévia individual usa as mesmas chaves de memória registradas em fog.ts.
+  // Um NPC atribuído ao GM não possui playerId de jogador, mas sua memória
+  // ainda fica sob ownerIds (não sob o ID do token).
+  if (playerId === null) {
+    const keys = new Set(observer.ownerIds);
+    if (characterOwner) keys.add(characterOwner);
+    if (keys.size === 0) keys.add(observer.id);
+    projectedMap.fog = {
+      ...projectedMap.fog,
+      explored: Object.fromEntries([...keys].flatMap((key) => {
+        const bits = map.fog.explored[key];
+        return bits === undefined ? [] : [[key, bits]];
+      })),
+    };
+  }
+  return { playerId, map: projectedMap, tokens };
 }
 
 /** A mesma detecção usada nos snapshots e patches, para validar a mira no Host. */
