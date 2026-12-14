@@ -330,6 +330,7 @@ export class TokenRenderer3d {
   private teleportPicker: ((destination: Point) => void) | undefined;
 
   setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
+    if(this.destroyed||this.sceneMgr.isDestroyed)return;
     this.teleportPicker = picker;
     this.sceneMgr.app.canvas.style.cursor = picker ? 'crosshair' : '';
     this.downClient = null;

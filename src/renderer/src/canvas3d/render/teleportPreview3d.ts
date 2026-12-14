@@ -1,110 +1,12 @@
 import { Graphics } from 'pixi.js';
-import { spaceSquares } from 'rules-engine/space';
-import type { VisionProfile } from 'rules-engine/vision';
-import {
-  computeMapLightGrid, computeTokenVisionGrid, type ExtractedPropLight,
-  type GameMap, type Point, type TerrainHeightfield, type Token, WORLD_UNITS_PER_CELL,
-} from '../../../../shared/protocol';
-import { modelGroundFeet, modelSupportPlane, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
-import { planeFeet } from '../../../../shared/teleport-surface-mesh';
-import {
-  teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible,
-} from '../../../../shared/teleportation';
-import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
+import type { Point } from '../../../../shared/protocol';
+import { METERS_PER_FOOT } from '../terrain/constants';
 import type { SceneManager } from './sceneManager';
+import { snapTeleportDestination, type LandingPreview, type WorldPoint, type createTeleportPreviewEvaluator } from './teleportPreviewEvaluation';
 
-export interface TeleportPreviewScene {
-  heightfield: TerrainHeightfield | null;
-  /** Undefined means the saved scene lacks complete host-compatible proxies. */
-  models: readonly TeleportModelProxy[] | undefined;
-  bakedPropLights: readonly ExtractedPropLight[];
-}
-type WorldPoint = { x: number; y: number; z: number };
-export type PreviewValidity = 'valid' | 'blocked' | 'unknown';
-export interface LandingPreview {
-  destination: Point;
-  validity: PreviewValidity;
-  distanceFeet: number;
-  deltaFeet: number;
-  corners: WorldPoint[];
-  center: WorldPoint;
-  reason: string;
-}
-interface EvaluationOptions {
-  map: GameMap;
-  token: Token;
-  tokens: readonly Token[];
-  distanceFeet: number;
-  requiresSight: boolean;
-  profile: VisionProfile | undefined;
-  geometry: TeleportPreviewScene;
-  groundFeet: (x: number, z: number) => number;
-}
-const unit = WORLD_UNITS_PER_CELL;
-const world = (x:number,z:number,feet:number):WorldPoint => ({
-  x:x*TILE_SIZE_METERS,y:feet*METERS_PER_FOOT,z:z*TILE_SIZE_METERS,
-});
+export { createTeleportPreviewEvaluator } from './teleportPreviewEvaluation';
+export type { LandingPreview, TeleportPreviewScene } from './teleportPreviewEvaluation';
 
-/** Same snapped destination for hover and click. Never clamp an outside hit. */
-export function snapTeleportDestination(point:Point):Point{
-  return {x:Math.floor(point.x/unit)*unit,y:Math.floor(point.y/unit)*unit};
-}
-
-/** Uses only this viewer's snapshot. Hidden tokens and final legality remain
- * Host-only. Cache expensive lighting per placement/state update, not per hover.
- */
-export function createTeleportPreviewEvaluator(options:EvaluationOptions){
-  const {map,token,tokens,distanceFeet,requiresSight,profile,geometry,groundFeet}=options;
-  const {heightfield:hf,models,bakedPropLights}=geometry;
-  const native=map.scene3d!==null;
-  const supported=!native||(hf!==null&&models!==undefined);
-  const side=spaceSquares(token.size);
-  const ox=token.position.x/unit+side/2,oz=token.position.y/unit+side/2;
-  const ground=(x:number,z:number):number|undefined=>native
-    ? hf&&models!==undefined?modelGroundFeet(hf,models,x,z):undefined
-    : 0;
-  const originGround=ground(ox,oz);
-  const originFeet=(originGround??groundFeet(ox,oz))+token.elevation;
-  const origin=world(ox,oz,originFeet);
-  const light=requiresSight&&profile&&supported
-    ? computeMapLightGrid(map,tokens,hf?{heightfield:hf,bakedPropLights}:undefined):undefined;
-  const vision=light&&profile&&!native?computeTokenVisionGrid(map,token,profile,light):undefined;
-
-  const evaluate=(point:Point):LandingPreview=>{
-    const destination=snapTeleportDestination(point);
-    const x=destination.x/unit,z=destination.y/unit,cx=x+side/2,cz=z+side/2;
-    const inBounds=x>=0&&z>=0&&x+side<=map.width&&z+side<=map.height;
-    const landingGround=inBounds?ground(cx,cz):undefined;
-    const landingFeet=landingGround??groundFeet(cx,cz);
-    const deltaFeet=landingFeet-originFeet;
-    const distance=Math.hypot((cx-ox)*5,(cz-oz)*5,deltaFeet);
-    let validity:PreviewValidity='unknown';
-    let reason='Geometria ou visão não confirmada';
-    if(!inBounds){validity='blocked';reason='Fora do mapa';}
-    else if(Math.hypot((cx-ox)*5,(cz-oz)*5)>distanceFeet+1e-8){
-      validity='blocked';reason='Fora do alcance';
-    }else if(supported){
-      const problem=native&&hf&&models!==undefined
-        ? terrainTeleportDestinationProblem(map,hf,token,destination,tokens,distanceFeet,models)
-        : teleportDestinationProblem(map,token,destination,tokens,distanceFeet);
-      if(problem){validity='blocked';reason=problem==='range'?'Fora do alcance':'Destino indisponível';}
-      else if(!requiresSight){validity='valid';reason='Prévia válida';}
-      else if(profile&&light){
-        const visible=native&&hf&&models!==undefined
-          ? terrainTeleportDestinationVisible(map,hf,token,destination,profile,light,models)
-          : vision!==undefined&&teleportDestinationVisible(map,token,destination,vision);
-        validity=visible?'valid':'blocked';
-        reason=visible?'Prévia válida':'Destino sem visão confirmada';
-      }
-    }else reason='Mapa sem geometria de teleporte atualizada';
-    const plane=hf&&models!==undefined&&landingGround!==undefined
-      ? modelSupportPlane(models,x,z,side,landingGround):undefined;
-    const corners=[[x,z],[x+side,z],[x+side,z+side],[x,z+side]].map(([px,pz])=>
-      world(px!,pz!, (plane?planeFeet(plane,px!,pz!):landingFeet)+0.08));
-    return {destination,validity,distanceFeet:distance,deltaFeet,corners,center:world(cx,cz,landingFeet+0.08),reason};
-  };
-  return {origin, evaluate};
-}
 type Evaluator=ReturnType<typeof createTeleportPreviewEvaluator>;
 const COLORS={valid:0x42c98c,blocked:0xef6464,unknown:0xffd166};
 
@@ -190,7 +92,10 @@ export class TeleportPreview3d {
   }
   destroy():void{
     if(this.destroyed)return;
-    this.destroyed=true;this.abort.abort();this.scene.app.ticker.remove(this.tick);
-    this.graphics.destroy();
+    this.destroyed=true;this.abort.abort();
+    if(!this.scene.isDestroyed){
+      this.scene.app.ticker.remove(this.tick);
+      this.graphics.destroy();
+    }
   }
 }
