@@ -81,10 +81,10 @@ export const visionLighting3dBit: ShaderBit = {
     // so the boost fades with illumination instead of switching at desat > 0.85.
     float playerLight = lightFactor * (1.0 - material.uVisionBounds.w);
     float darkSideDesat = desat / max(1.0 - playerLight, 0.001);
-    float dvGrade = smoothstep(0.60, 0.85, darkSideDesat);
+    float dvGrade = smoothstep(0.65, 0.85, darkSideDesat);
     float lightEdge = smoothstep(0.0, 0.15, playerLight);
-    float colorBlend = mix(desat, smoothstep(0.0, 1.0, desat), dvGrade * lightEdge);
-    float dvBoost = dvGrade * (1.0 - smoothstep(0.0, 1.0, playerLight));
+    float colorBlend = mix(desat, smoothstep(0.25, 0.75, desat), dvGrade * lightEdge);
+    float dvBoost = dvGrade * (1.0 - smoothstep(0.25, 0.75, playerLight));
     vec3 bwColor = mix(vec3(luma), vec3(0.92, 0.96, 1.04) * dvLuma, dvBoost);
     vec3 graded = mix(litColor, bwColor, colorBlend) * vis;
     finalColor = vis < 0.02 ? vec3(0.008, 0.007, 0.014) : graded;
@@ -118,10 +118,10 @@ export const visionLighting3dBit: ShaderBit = {
     // Match the GLSL path: feather the grade within the existing mask footprint.
     let playerLight = lightFactor * (1.0 - material.uVisionBounds.w);
     let darkSideDesat = desat / max(1.0 - playerLight, 0.001);
-    let dvGrade = smoothstep(0.60, 0.85, darkSideDesat);
+    let dvGrade = smoothstep(0.65, 0.85, darkSideDesat);
     let lightEdge = smoothstep(0.0, 0.15, playerLight);
-    let colorBlend = mix(desat, smoothstep(0.0, 1.0, desat), dvGrade * lightEdge);
-    let dvBoost = dvGrade * (1.0 - smoothstep(0.0, 1.0, playerLight));
+    let colorBlend = mix(desat, smoothstep(0.25, 0.75, desat), dvGrade * lightEdge);
+    let dvBoost = dvGrade * (1.0 - smoothstep(0.25, 0.75, playerLight));
     let bwColor = mix(vec3<f32>(luma), vec3<f32>(0.92, 0.96, 1.04) * dvLuma, dvBoost);
     let graded = mix(litColor, bwColor, colorBlend) * vis;
     finalColor = select(graded, vec3<f32>(0.008, 0.007, 0.014), vis < 0.02);
