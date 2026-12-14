@@ -45,6 +45,7 @@ export const visionLighting3dBit: ShaderBit = {
     material: {
       /** `(mapWidthMeters, mapLengthMeters, enabled [0|1], isGmOverview [0|1])`. */
       uVisionBounds: 'vec4<f32>',
+      /** x = color tint enabled, y = interior shadow grade. */
       uVisionTintEnabled: 'vec4<f32>',
     },
   },
@@ -60,7 +61,11 @@ export const visionLighting3dBit: ShaderBit = {
     float vis = visionSample.g;
     float lightFactor = visionSample.b;
 
-    float lightScale = mix(0.28, 1.0, lightFactor);
+    // Interior unlit surfaces need a deeper shadow floor than moonlit exteriors.
+    // Preserve the established floor for darkvision/special-sense presentation.
+    float caveGrade = material.uVisionTintEnabled.y * (1.0 - smoothstep(0.75, 0.95, desat));
+    float shadowFloor = mix(0.28, 0.20, caveGrade);
+    float lightScale = mix(shadowFloor, 1.0, lightFactor);
     vec3 litColor = finalColor * lightScale;
     if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
       vec4 tint = sampleLightTint(visionUv);
@@ -87,7 +92,9 @@ export const visionLighting3dBit: ShaderBit = {
     let vis = visionSample.g;
     let lightFactor = visionSample.b;
 
-    let lightScale = mix(0.28, 1.0, lightFactor);
+    let caveGrade = material.uVisionTintEnabled.y * (1.0 - smoothstep(0.75, 0.95, desat));
+    let shadowFloor = mix(0.28, 0.20, caveGrade);
+    let lightScale = mix(shadowFloor, 1.0, lightFactor);
     var litColor = finalColor * lightScale;
     if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
       let tint = sampleLightTint(visionUv);
@@ -107,6 +114,13 @@ export const visionLighting3dBit: ShaderBit = {
 // Associate the color raster with its corresponding layer's vision texture so
 // all existing material binding paths (including newly loaded assets) share it.
 const lightTints = new WeakMap<Texture, Texture>();
+const interiorVisionTextures = new WeakSet<Texture>();
+
+/** Store the scene grade with its texture so all terrain, prop and token bindings agree. */
+export function setVisionTextureInterior(vision: Texture, interior: boolean): void {
+  if (interior) interiorVisionTextures.add(vision);
+  else interiorVisionTextures.delete(vision);
+}
 
 export function registerVisionLightTint(vision: Texture, tint: Texture): void {
   lightTints.set(vision, tint);
@@ -130,7 +144,7 @@ export function applyVisionMaskToMaterial(
   }
   const dataRecord = mat.data as unknown as Record<string, unknown>;
   if ('uVisionTintEnabled' in dataRecord) {
-    dataRecord['uVisionTintEnabled'] = [tint ? 1 : 0, 0, 0, 0];
+    dataRecord['uVisionTintEnabled'] = [tint ? 1 : 0, interiorVisionTextures.has(texture) ? 1 : 0, 0, 0];
   }
   if ('uVisionBounds' in dataRecord) {
     dataRecord['uVisionBounds'] = [worldWidthMeters, worldLengthMeters, enabled ? 1 : 0, isGmOverview ? 1 : 0];

@@ -9,7 +9,7 @@ import { pickTerrain } from '../terrain/raycast';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { AssetManager } from './assetManager';
 import type { SceneManager } from './sceneManager';
-import { fillVision3dMaskImageData, registerVisionLightTint } from './visionShader3d';
+import { fillVision3dMaskImageData, registerVisionLightTint, setVisionTextureInterior } from './visionShader3d';
 
 /**
  * Camada de névoa de guerra e ferramenta de pintura manual para mapas 3D (`Map3DView`).
@@ -185,6 +185,9 @@ export class FogLayer3d {
   setScene(map: GameMap | null, tokens: readonly Token[], viewer: FogViewer, options?: FogRenderOptions): void {
     if (this.destroyed) return;
     this.map = map;
+    const interior = map?.lighting.environment === 'interior';
+    setVisionTextureInterior(this.surfaceVisionTexture, interior);
+    setVisionTextureInterior(this.interiorVisionTexture, interior);
     this.tokens = tokens;
     this.viewer = viewer;
     this.renderOptions = options;

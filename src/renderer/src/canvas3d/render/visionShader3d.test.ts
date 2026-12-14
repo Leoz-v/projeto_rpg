@@ -55,6 +55,11 @@ describe('visionShader3d', () => {
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleVisionMask');
     expect(visionLighting3dBit.gl?.fragment?.end).toContain('sampleLightTint');
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleLightTint');
+    for (const shader of [visionLighting3dBit.gl, visionLighting3dBit.gpu]) {
+      expect(shader?.fragment?.end).toContain('mix(0.28, 0.20, caveGrade)');
+      expect(shader?.fragment?.end).toContain('mix(shadowFloor, 1.0, lightFactor)');
+      expect(shader?.fragment?.end).toContain('smoothstep(0.75, 0.95, desat)');
+    }
   });
 
   it('maps environment, timeOfDay, and ambientOverride to 3D lighting presets', () => {

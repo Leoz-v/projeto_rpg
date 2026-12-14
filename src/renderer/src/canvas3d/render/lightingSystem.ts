@@ -164,9 +164,9 @@ export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, Light
     sunColor: '#ffffff',
     // Diffuse presentation fill, not a celestial light or a rules-level light source.
     // Different upper/lower bounce colors give rocks and props volume without a horizontal light direction.
-    ambientIntensity: 0.36,
-    skyColor: '#b6b5b0',
-    groundColor: '#494039',
+    ambientIntensity: 0.24,
+    skyColor: '#a1a7a8',
+    groundColor: '#302923',
     backdropColor: '#100e0d',
     fogEnabled: true,
     fogColor: '#100e0d',
