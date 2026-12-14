@@ -43,6 +43,7 @@ export const IpcChannel = {
   spellCatalog: 'compendium:spell-catalog',
   contentTemplates: 'compendium:content-templates',
   contentTemplate: 'compendium:content-template',
+  previewMonsterBlock: 'compendium:preview-monster-block',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
@@ -462,6 +463,8 @@ export interface VttApi {
   contentTemplates(kind: ContentKind): Promise<IpcResult<{ id: string; name: string }[]>>;
   /** A definição completa de uma entrada do SRD, ou `null` se ela não existe. */
   contentTemplate(request: { kind: ContentKind; id: string }): Promise<IpcResult<ContentPayload | null>>;
+  /** O bloco de estatísticas de uma criatura em edição, para a prévia do editor (nota 0240); `null` se a definição for inválida. */
+  previewMonsterBlock(definition: unknown): Promise<IpcResult<MonsterBlockView | null>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

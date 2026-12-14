@@ -133,7 +133,8 @@ export function monsterBlock({ creatures, spells }: Pick<Compendium, 'creatures'
   return creature ? presentMonsterBlock(creature, spells) : null;
 }
 
-function presentMonsterBlock(creature: Creature, spells: Compendium['spells']): MonsterBlockView {
+/** O bloco de uma criatura qualquer, inclusive o rascunho do editor de criaturas (nota 0240). */
+export function presentMonsterBlock(creature: Creature, spells: Compendium['spells']): MonsterBlockView {
   const stat = (a: keyof Creature['abilities']) => ({ modifier: abilityModifier(creature.abilities[a]), save: creatureSaveBonus(creature, a) });
   const spellList = monsterSpells(creature).flatMap((s) => {
     const spell = spells.find((x) => x.id === s.spellId);

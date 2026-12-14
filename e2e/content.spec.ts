@@ -149,3 +149,26 @@ test('GM copies an SRD spell, picks its classes by name and publishes it (note 0
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
 });
+
+test('GM copies an SRD creature, sees the stat block preview and publishes it (note 0240)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Criaturas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Goblin chefe');
+  await section.getByLabel('Começar de').selectOption({ label: 'Goblin Warrior' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Goblin chefe' }).click();
+
+  // A ficha de NPC do Tidy abre na aba "Editar"; o bloco é a prévia montada pelo Host.
+  const sheet = gm.page.getByRole('dialog', { name: 'Goblin chefe' });
+  const editor = sheet.getByRole('region', { name: 'Editar criatura' });
+  await editor.getByLabel('CA', { exact: true }).fill('18');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { ac: 18 } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
+
+  // O jogador encontra a criatura no compêndio da campanha.
+  const found = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchMonsters('Goblin chefe'));
+  expect(found).toMatchObject({ ok: true, value: [expect.objectContaining({ name: 'Goblin chefe' })] });
+});

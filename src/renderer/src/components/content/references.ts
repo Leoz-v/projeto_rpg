@@ -13,12 +13,13 @@ export interface ContentRefs {
   spells: readonly ContentRef[];
   feats: readonly ContentRef[];
   creatures: readonly ContentRef[];
+  items: readonly ContentRef[];
 }
 
-export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [] };
+export const EMPTY_REFS: ContentRefs = { classes: [], spells: [], feats: [], creatures: [], items: [] };
 
 /** O campo de um identificador e a lista que ele cita. */
-const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures' };
+const SINGLE: Readonly<Record<string, keyof ContentRefs>> = { classId: 'classes', spellId: 'spells', featId: 'feats', monsterId: 'creatures', itemId: 'items' };
 /** As listas de identificadores: as listas de magias, as classes de uma magia. */
 const MULTIPLE: Readonly<Record<string, keyof ContentRefs>> = { lists: 'classes', classes: 'classes', spellIds: 'spells' };
 

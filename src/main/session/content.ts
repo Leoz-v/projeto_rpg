@@ -1,4 +1,4 @@
-import { type Compendium, type Grant, loadSrdCompendium, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, MAX_CONTENT_REVISION,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role,
@@ -63,6 +63,16 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     }
     case 'feat':
       return grantReferenceProblem(compendium, payload.definition.grants);
+    case 'creature': {
+      // As magias do bloco, o equipamento e as outras formas (nota 0240).
+      const creature = payload.definition;
+      const spell = monsterSpells(creature).find(entry => !compendium.spells.some(known => known.id === entry.spellId));
+      if (spell) return `Magia inexistente: ${spell.spellId}`;
+      const gear = creature.gear.find(entry => entry.itemId !== undefined && !compendium.items.some(item => item.id === entry.itemId));
+      if (gear) return `Item inexistente: ${gear.itemId ?? ''}`;
+      const form = creature.traits.find(trait => trait.becomes && trait.becomes.monsterId !== creature.id && resolveCreature(compendium.creatures, compendium.spells, trait.becomes.monsterId) === undefined);
+      return form?.becomes ? `Criatura inexistente: ${form.becomes.monsterId}` : undefined;
+    }
     case 'spell': {
       // As classes da lista e as criaturas invocadas (nota 0239).
       const spell = payload.definition;
