@@ -4,7 +4,7 @@ import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import fighter from '../../../packages/rules-engine/tests/fixtures/dwarf-fighter-5.json';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
 import { HostSession, type IntentOutcome } from './executor';
@@ -34,11 +34,11 @@ function table(fixture: Fixture = fighter as Fixture) {
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: (entry, state) => state?.publishedItemDefinitions ? inventoryEntryProblems(entry, campaignCompendium(compendium, state.publishedItemDefinitions)) : [],
-    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    itemProblems: (entry, state) => state?.content ? inventoryEntryProblems(entry, campaignCompendium(compendium, state.content)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -193,7 +193,7 @@ describe('Published homebrew spell-slot recovery', () => {
       category: 'potion', rarity: 'rare', activation: 'carried', consumable: true,
       use: { targets: 'one', parts: [{ kind: 'recover_slot', maxLevel: 3 }] } });
     expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(t.session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(t.session.state))[0];
     if (!draft) throw new Error('missing recovery draft');
     expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: definition.id, quantity: 2 } }))).toBe(true);
@@ -232,7 +232,7 @@ describe('Published homebrew temporary weapon oil', () => {
           }],
         } });
       expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-      const draft = Object.values(t.session.state.itemDefinitionDrafts ?? {})[0];
+      const draft = Object.values(itemDrafts(t.session.state))[0];
       if (!draft) throw new Error('missing oil draft');
       expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
       expect(applied(t.session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: id, quantity: 2 } }))).toBe(true);

@@ -7,6 +7,7 @@ import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema }
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
+import { ContentPayloadSchema } from './content';
 import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
@@ -108,6 +109,11 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.replace'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive(), definition: DraftItemDefinitionSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.publish'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('item_definition.remove'), data: z.strictObject({ draftId: UuidSchema, expectedRevision: z.int().positive() }) }),
+  // Catálogo de conteúdo de todos os tipos (nota 0232).
+  z.strictObject({ kind: z.literal('content.create'), data: z.strictObject({ content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.update'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive(), content: ContentPayloadSchema }) }),
+  z.strictObject({ kind: z.literal('content.publish'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
+  z.strictObject({ kind: z.literal('content.remove'), data: z.strictObject({ id: UuidSchema, expectedRevision: z.int().positive() }) }),
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.clear'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),

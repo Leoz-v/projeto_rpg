@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { COMPENDIUM_QUERY_LIMIT, COMPENDIUM_PAGE_SIZE, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../../../shared/compendium-browser';
+import { COMPENDIUM_QUERY_LIMIT, COMPENDIUM_PAGE_SIZE, isCampaignPack, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../../../shared/compendium-browser';
 import type { TableView } from '../../../shared/ipc';
+import { publishedContent } from '../../../shared/protocol';
 import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Icon } from './Icon';
 
@@ -28,10 +29,15 @@ const PACKS = {
   progression: { title: 'Classes e talentos', description: 'Progressão de personagem.', icon: 'address-book' },
   hazards: { title: 'Perigos e aflições', description: 'Armadilhas, maldições e contágios.', icon: 'compass' },
   'published-items': { title: 'Itens publicados', description: 'Homebrew da campanha.', icon: 'feather-pointed' },
+  'campaign-spells': { title: 'Magias publicadas', description: 'Homebrew da campanha.', icon: 'hat-wizard' },
+  'campaign-bestiary': { title: 'Criaturas publicadas', description: 'Homebrew da campanha.', icon: 'chess-pawn' },
+  'campaign-origins': { title: 'Origens publicadas', description: 'Espécies e antecedentes da campanha.', icon: 'users' },
+  'campaign-progression': { title: 'Classes e talentos publicados', description: 'Progressão homebrew da campanha.', icon: 'address-book' },
+  'campaign-hazards': { title: 'Perigos publicados', description: 'Armadilhas, maldições e contágios da campanha.', icon: 'compass' },
 } as const satisfies Record<CompendiumPackId, { title: string; description: string; icon: ComponentProps<typeof Icon>['name'] }>;
 
 const PACK_GROUPS = [
-  { id: 'campaign', label: 'Campanha', packs: ['published-items'] },
+  { id: 'campaign', label: 'Campanha', packs: ['published-items', 'campaign-spells', 'campaign-bestiary', 'campaign-origins', 'campaign-progression', 'campaign-hazards'] },
   { id: 'srd', label: 'SRD 5.2.1', packs: ['bestiary', 'spells', 'equipment', 'magic-items', 'origins', 'progression', 'hazards'] },
 ] as const satisfies readonly { id: string; label: string; packs: readonly CompendiumPackId[] }[];
 
@@ -40,7 +46,7 @@ function PackDirectory({ counts, onOpen }: { counts: CompendiumPage['packCounts'
     {PACK_GROUPS.map(group => <section key={group.id} aria-label={group.label}>
       <h3>{group.label}</h3>
       <ul className="compendium-packs">
-        {group.packs.map(id => {
+        {group.packs.filter(id => id === 'published-items' || !isCampaignPack(id) || (counts[id] ?? 0) > 0).map(id => {
           const pack = PACKS[id];
           const count = counts[id] ?? 0;
           return <li key={id}>
@@ -116,7 +122,7 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
         <div className="compendium-location stack">
           <button type="button" className="secondary" onClick={back}><Icon name="angles-left" /> Pacotes</button>
           <div><h3>{pack ? PACKS[pack].title : 'Toda a biblioteca'}</h3>
-            {pack && <p className="hint">{pack === 'published-items' ? 'Campanha' : 'SRD 5.2.1'} · {PACKS[pack].description}</p>}
+            {pack && <p className="hint">{isCampaignPack(pack) ? 'Campanha' : 'SRD 5.2.1'} · {PACKS[pack].description}</p>}
           </div>
         </div>}
       <div className="compendium-filters">
@@ -149,7 +155,7 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
       {directory && data && <PackDirectory counts={data.packCounts} onOpen={browse} />}
       <p className="hint" role="status">
         {!current ? 'Carregando compêndio…' : directory ? '' :
-          data?.total === 0 ? pack === 'published-items' && !query.trim() ? 'Nenhum item foi publicado nesta campanha.' : 'Nenhuma entrada encontrada.' :
+          data?.total === 0 ? pack !== undefined && isCampaignPack(pack) && !query.trim() ? pack === 'published-items' ? 'Nenhum item foi publicado nesta campanha.' : 'Nada foi publicado neste pacote da campanha.' : 'Nenhuma entrada encontrada.' :
             data ? `${data.total.toLocaleString('pt-BR')} ${data.total === 1 ? 'entrada' : 'entradas'}` : ''}
       </p>
       {error && <div className="row">
@@ -191,7 +197,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
   const [section, setSection] = useState<'library' | 'homebrew'>('library');
   const gm = view.info.role === 'gm';
   const showLibrary = !gm || section === 'library';
-  const revision = Object.values(view.state.publishedItemDefinitions ?? {}).map(entry => `${entry.id}:${entry.revision}`).sort().join(',');
+  const revision = publishedContent(view.state.content).map(entry => `${entry.id}:${entry.revision}`).sort().join(',');
   return <div className="compendium-panel stack">
     {gm && <div className="compendium-switch row" role="group" aria-label="Seções do compêndio">
       <button type="button" className="secondary" aria-pressed={showLibrary} onClick={() => { setSection('library'); }}>

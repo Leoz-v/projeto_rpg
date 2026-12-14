@@ -87,7 +87,7 @@ A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por 
 
 As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)).
 
-O Compêndio reúne consulta ao SRD e itens publicados da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)).
+O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)).
 
 ## Integração das fichas (Tidy 5e Sheets)
 

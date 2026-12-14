@@ -3,7 +3,7 @@ import { inventoryEntryProblems, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
-import { DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, DraftItemDefinitionSchema, type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
 import { HostSession, type IntentOutcome } from './executor';
@@ -37,11 +37,11 @@ function table() {
     monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
-    itemProblems: (entry, state) => state?.publishedItemDefinitions ? inventoryEntryProblems(entry, campaignCompendium(compendium, state.publishedItemDefinitions)) : [],
-    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.publishedItemDefinitions)).sheet ?? undefined,
+    itemProblems: (entry, state) => state?.content ? inventoryEntryProblems(entry, campaignCompendium(compendium, state.content)) : [],
+    characterSheet: (c, state) => characterSheet(c, campaignCompendium(compendium, state?.content)).sheet ?? undefined,
     monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
     creature: (id) => compendium.creatures.find((c) => c.id === id),
-    item: (id, state) => campaignCompendium(compendium, state?.publishedItemDefinitions).items.find((x) => x.id === id),
+    item: (id, state) => campaignCompendium(compendium, state?.content).items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
   });
   session.connect(ANA);
@@ -206,7 +206,7 @@ describe('Published fixed homebrew summon', () => {
       summon: { options: [{ monsterId: 'owl', count: 1 }], range: 30, initiative: 'after', vanish: true,
         withSummoner: true, maxActive: 1, duration: '1 hora (mestre acompanha)' } });
     expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.create', data: { definition } }))).toBe(true);
-    const draft = Object.values(t.session.state.itemDefinitionDrafts ?? {})[0];
+    const draft = Object.values(itemDrafts(t.session.state))[0];
     if (!draft) throw new Error('missing summon draft');
     expect(applied(t.session.handle(GM.playerId, { kind: 'item_definition.publish', data: { draftId: draft.id, expectedRevision: draft.revision } }))).toBe(true);
     expect(applied(t.session.handle(GM.playerId, { kind: 'inventory.add', data: { characterId: t.id, itemId: definition.id, quantity: 2 } }))).toBe(true);

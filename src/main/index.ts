@@ -99,8 +99,8 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
 
 /** O compêndio, carregado (e validado) só quando alguém precisa dele. */
 let compendium: Compendium | undefined;
-const getCompendium = (state: Pick<SessionState, 'publishedItemDefinitions'> | undefined = table?.view()?.state): Compendium =>
-  campaignCompendium(compendium ??= loadSrdCompendium(), state?.publishedItemDefinitions);
+const getCompendium = (state: Pick<SessionState, 'content'> | undefined = table?.view()?.state): Compendium =>
+  campaignCompendium(compendium ??= loadSrdCompendium(), state?.content);
 let monsterIds: Set<string> | undefined;
 /** A criatura de um id: a do compêndio ou o bloco montado de uma magia (nota 0126). */
 const creatureOf = (id: string) => resolveCreature(getCompendium().creatures, getCompendium().spells, id);
@@ -214,7 +214,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.getPreferences, () => appDb.preferences());
   handle(IpcChannel.listCampaigns, () => library.list().map(({ id, name, lastOpenedAt }) => ({ id, name, lastOpenedAt })));
   handle(IpcChannel.browseCompendium, (payload) => browseCompendium(
-    compendium ??= loadSrdCompendium(), table.view()?.state.publishedItemDefinitions, parse(CompendiumQuerySchema, payload),
+    compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload),
   ));
   handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
   handle(IpcChannel.deleteCampaign, async (payload) => {

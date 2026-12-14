@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { loadSrdCompendium } from 'rules-engine';
 import { COMPENDIUM_PAGE_SIZE, CompendiumQuerySchema, type CompendiumQuery } from '../shared/compendium-browser';
-import { PublishedItemDefinitionsSchema } from '../shared/protocol';
+import { ContentCatalogSchema } from '../shared/protocol';
 import { browseCompendium } from './compendium-browser';
 
 const srd = loadSrdCompendium();
 const all: CompendiumQuery = { query: '', category: 'all', source: 'all', page: 0 };
 const id = '123e4567-e89b-42d3-a456-426614174000';
-const publication = (name: string, revision: number) => PublishedItemDefinitionsSchema.parse({
-  [id]: { id, revision, definition: { id: 'homebrew_flask', name, kind: 'gear', description: 'Souvenir.' } },
+const publication = (name: string, revision: number) => ContentCatalogSchema.parse({
+  [id]: { id, kind: 'item', status: 'published', revision, definition: { id: 'homebrew_flask', name, kind: 'gear', description: 'Souvenir.' } },
 });
 
 describe('browseCompendium', () => {
@@ -66,5 +66,22 @@ describe('browseCompendium', () => {
     expect(CompendiumQuerySchema.safeParse({ ...all, page: -1 }).success).toBe(false);
     expect(CompendiumQuerySchema.safeParse({ ...all, source: 'drafts' }).success).toBe(false);
     expect(CompendiumQuerySchema.safeParse({ ...all, query: 'x'.repeat(101) }).success).toBe(false);
+  });
+
+  it('puts published spells, creatures and character options in the campaign packs (note 0232)', () => {
+    const fireball = srd.spells.find(spell => spell.id === 'fireball');
+    const dwarf = srd.species.find(entry => entry.id === 'dwarf');
+    if (!fireball || !dwarf) throw new Error('SRD entry missing');
+    const spellId = '223e4567-e89b-42d3-a456-426614174000';
+    const speciesId = '323e4567-e89b-42d3-a456-426614174000';
+    const catalog = ContentCatalogSchema.parse({
+      [spellId]: { id: spellId, kind: 'spell', status: 'published', revision: 1, definition: { ...fireball, id: 'homebrew_frostball', name: 'Bola de gelo' } },
+      [speciesId]: { id: speciesId, kind: 'species', status: 'draft', revision: 1, definition: { ...dwarf, id: 'homebrew_dwarf', name: 'Anão rascunho' } },
+    });
+    const page = browseCompendium(srd, catalog, { ...all, source: 'campaign' });
+    expect(page.entries).toMatchObject([{ id: 'homebrew_frostball', pack: 'campaign-spells', category: 'spells', source: 'campaign' }]);
+    expect(page.packCounts['campaign-spells']).toBe(1);
+    expect(page.packCounts['campaign-origins']).toBeUndefined();
+    expect(page.packCounts.spells).toBe(srd.spells.length);
   });
 });

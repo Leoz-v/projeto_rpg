@@ -57,9 +57,12 @@ export function newHomebrewDefinition(id: string, name: string, kind: HomebrewIt
   }
   if (kind === 'magic-weapon' || kind === 'magic-armor') {
     const category = kind === 'magic-weapon' ? 'weapon' : 'armor';
+    const base = baseItemId ?? (category === 'weapon' ? 'longsword' : 'chain_mail');
+    // O modelo aceita só a lista fixa do SRD; o Host confere de novo as referências ao publicar.
+    if (!magicBaseOptions(kind).includes(base)) throw new Error('Item base inválido para este modelo.');
     return PublishedItemDefinitionSchema.parse({
       id, name: name.trim(), kind: 'magic_item', category, rarity: 'uncommon', activation: 'equipped',
-      base: { kind: category, ids: [baseItemId ?? (category === 'weapon' ? 'longsword' : 'chain_mail')] },
+      base: { kind: category, ids: [base] },
       effects: magicEquipmentEffects(category, 1),
     });
   }

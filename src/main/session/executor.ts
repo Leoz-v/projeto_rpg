@@ -14,6 +14,7 @@ import { mutateFaction } from './factions';
 import { mutateEncounter } from './encounters';
 import { mutateBastion } from './bastions';
 import { mutateItemDefinition } from './item-definitions';
+import { mutateContent } from './content';
 import { changeOrder, advanceTurn, joinCombat, leaveCombat, setInitiative, startCombat } from './combat';
 import { changeConditions } from './conditions';
 import { cancelRest, finishRest, spendHitDie, startRest } from './rest';
@@ -101,8 +102,8 @@ export class HostSession extends SessionContext {
       factions: restored?.factions ?? {},
       bastions: restored?.bastions ?? {},
       bastionCatalog: restored?.bastionCatalog ?? {},
-      ...(restored?.itemDefinitionDrafts === undefined ? {} : { itemDefinitionDrafts: restored.itemDefinitionDrafts }),
-      ...(restored?.publishedItemDefinitions === undefined ? {} : { publishedItemDefinitions: restored.publishedItemDefinitions }),
+      // Sempre presente: os patches do catálogo vão direto a /content/<id> (nota 0232).
+      content: restored?.content ?? {},
       sheetPreferences: restored?.sheetPreferences ?? {},
       ...(restored?.bankedInspiration === undefined ? {} : { bankedInspiration: restored.bankedInspiration }),
       encounters: restored?.encounters ?? {},
@@ -422,6 +423,11 @@ export class HostSession extends SessionContext {
       case 'item_definition.remove':
       case 'item_definition.publish':
         return mutateItemDefinition(this, role, intent);
+      case 'content.create':
+      case 'content.update':
+      case 'content.publish':
+      case 'content.remove':
+        return mutateContent(this, role, intent);
       case 'bastion.template.create':
       case 'bastion.template.update':
       case 'bastion.template.remove':

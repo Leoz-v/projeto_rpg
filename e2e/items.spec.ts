@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import type { VttApi } from '../src/shared/ipc';
-import { type Intent, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
+import { type Intent, itemDrafts, publishedItems, type SessionState, WORLD_UNITS_PER_CELL } from '../src/shared/protocol';
 import { chat, expect, joinTable, openTool, type Person, test } from './support/app';
 import { createMap, placeMonster, stateOf } from './support/map';
+
+const itemDrafts0 = (state: SessionState) => Object.values(itemDrafts(state))[0];
+const publishedItem0 = (state: SessionState) => Object.values(publishedItems(state))[0];
 
 /** Prepara a mesa pela API do preload; o que o teste confere passa pela tela. */
 async function send(person: Person, intent: Intent): Promise<void> {
@@ -492,11 +495,11 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await sheet.getByLabel('Nome do item').fill('Corda revisada');
   const edited = gm.page.getByRole('dialog', { name: 'Corda revisada', exact: true });
   await edited.getByRole('button', { name: 'Salvar definição' }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).itemDefinitionDrafts ?? {})[0]).toMatchObject({ revision: 2, definition: { name: 'Corda revisada' } });
+  await expect.poll(async () => itemDrafts0(await stateOf(gm))).toMatchObject({ revision: 2, definition: { name: 'Corda revisada' } });
   await expect(edited.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
   await edited.getByRole('button', { name: 'Fechar ficha' }).click();
   await catalog.getByRole('button', { name: 'Publicar', exact: true }).click();
-  await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]?.definition.name).toBe('Corda revisada');
+  await expect.poll(async () => publishedItem0(await stateOf(player))?.definition.name).toBe('Corda revisada');
   await expect(library.getByText('Corda revisada', { exact: true })).toBeVisible();
   await library.getByRole('button', { name: 'Pacotes', exact: true }).click();
   await expect(publishedPack).toContainText('1 entrada');
@@ -512,7 +515,7 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   await published.getByLabel('Nome do item').fill('Corda final');
   const revised = gm.page.getByRole('dialog', { name: 'Corda final', exact: true });
   await revised.getByRole('button', { name: 'Salvar definição' }).click();
-  await expect.poll(async () => Object.values((await stateOf(player)).publishedItemDefinitions ?? {})[0]).toMatchObject({ revision: 3, definition: { name: 'Corda final' } });
+  await expect.poll(async () => publishedItem0(await stateOf(player))).toMatchObject({ revision: 3, definition: { name: 'Corda final' } });
   await expect(revised.getByRole('button', { name: 'Salvar definição' })).toHaveCount(0);
   await revised.getByRole('button', { name: 'Fechar ficha' }).click();
   await expect(library.getByText('Corda final', { exact: true })).toBeVisible();
@@ -520,6 +523,6 @@ test('GM creates, edits and publishes a homebrew item through the Tidy sheet', a
   const updated = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchItems('Corda final'));
   expect(updated).toMatchObject({ ok: true, value: [{ name: 'Corda final' }] });
   await catalog.getByRole('button', { name: 'Copiar para rascunho' }).click();
-  await expect.poll(async () => Object.values((await stateOf(gm)).itemDefinitionDrafts ?? {})[0]).toMatchObject({ revision: 1, definition: { name: 'Corda final' } });
-  expect((await stateOf(player)).itemDefinitionDrafts).toBeUndefined();
+  await expect.poll(async () => itemDrafts0(await stateOf(gm))).toMatchObject({ revision: 1, definition: { name: 'Corda final' } });
+  expect(itemDrafts0(await stateOf(player))).toBeUndefined();
 });

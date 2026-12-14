@@ -1,5 +1,6 @@
-import { homebrewTool, homebrewArmor, homebrewAdvancement, homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, PublishedItemMetadataPatchSchema, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
+import { homebrewTool, homebrewArmor, homebrewAdvancement, homebrewTimedBuff, homebrewPassiveEffects, homebrewCombat, homebrewChargedCasting, homebrewHealing, homebrewArmorBonus, DraftItemDefinitionSchema, MAX_CONTENT_REVISION, PublishedItemDefinitionSchema, PublishedItemMetadataPatchSchema, type ContentRecord, type Intent, type ItemDefinitionPatch, type PatchOp, type Role } from '../../shared/protocol';
 import type { Item } from 'rules-engine/schemas';
+import { contentIdProblem, contentReferenceProblem, removeContent, sessionCompendium, writeContent } from './content';
 import { type SessionContext, violation } from './context';
 
 type DraftIntent = Extract<Intent, { kind: 'item_definition.create' | 'item_definition.patch' | 'item_definition.replace' | 'item_definition.remove' | 'item_definition.publish' | 'item_definition.revise' | 'item_definition.fork' }>;
@@ -90,70 +91,54 @@ export function patchItemDefinition(item: Item, patch: ItemDefinitionPatch): Ite
 
 export function mutateItemDefinition(ctx: SessionContext, role: Role, intent: DraftIntent): PatchOp[] {
   ctx.requireGm(role);
-  const drafts = ctx.current.itemDefinitionDrafts ?? {};
+  const records = ctx.current.content ?? {};
+  const item = (record: ContentRecord | undefined): (ContentRecord & { kind: 'item' }) | undefined =>
+    record?.kind === 'item' ? record : undefined;
   if (intent.kind === 'item_definition.revise' || intent.kind === 'item_definition.fork') {
-    const published = ctx.current.publishedItemDefinitions ?? {};
     const { publishedId, expectedRevision } = intent.data;
-    const current = published[publishedId];
-    if (!current || current.revision !== expectedRevision) throw violation('Definição publicada alterada ou indisponível');
+    const current = item(records[publishedId]);
+    if (current?.status !== 'published' || current.revision !== expectedRevision) throw violation('Definição publicada alterada ou indisponível');
     if (intent.kind === 'item_definition.revise') {
-      if (current.revision >= 1000000) throw violation('Limite de revisões atingido');
+      if (current.revision >= MAX_CONTENT_REVISION) throw violation('Limite de revisões atingido');
       const metadata = PublishedItemMetadataPatchSchema.safeParse(intent.data.patch);
       if (!metadata.success) throw violation('Somente nome e descrição podem mudar em uma definição publicada');
       const validated = PublishedItemDefinitionSchema.safeParse(patchItemDefinition(current.definition, metadata.data));
       if (!validated.success) throw violation(validated.error.issues[0]?.message ?? 'Definição publicada inválida');
-      return [{ op: 'add', path: '/publishedItemDefinitions', value: {
-        ...published, [publishedId]: { ...current, revision: current.revision + 1, definition: validated.data },
-      } }];
+      return writeContent(ctx, { ...current, revision: current.revision + 1, definition: validated.data });
     }
-    if (Object.keys(drafts).length >= MAX_ITEM_DEFINITION_DRAFTS) throw violation('Limite de rascunhos atingido');
     const id = ctx.deps.newId();
     const itemId = 'homebrew_' + id.replaceAll('-', '');
-    if (drafts[id] || published[id] || ctx.deps.item(itemId) ||
-        Object.values(drafts).some(d => d.definition.id === itemId) ||
-        Object.values(published).some(d => d.definition.id === itemId)) throw violation('Identificador de item já existe');
+    if (records[id] || contentIdProblem(ctx, 'item', itemId)) throw violation('Identificador de item já existe');
     const definition = DraftItemDefinitionSchema.parse({ ...current.definition, id: itemId });
-    return [{ op: 'add', path: '/itemDefinitionDrafts', value: { ...drafts, [id]: { id, revision: 1, definition } } }];
+    return writeContent(ctx, { id, kind: 'item', status: 'draft', revision: 1, definition });
   }
   if (intent.kind === 'item_definition.create') {
-    if (Object.keys(drafts).length >= MAX_ITEM_DEFINITION_DRAFTS) throw violation('Limite de rascunhos atingido');
     const definition = intent.data.definition;
-    if (ctx.deps.item(definition.id) || Object.values(ctx.current.publishedItemDefinitions ?? {}).some(d => d.definition.id === definition.id) || Object.values(drafts).some(d => d.definition.id === definition.id)) {
-      throw violation('Identificador de item já existe');
-    }
-    const id = ctx.deps.newId();
-    return [{ op: 'add', path: '/itemDefinitionDrafts', value: { ...drafts, [id]: { id, revision: 1, definition } } }];
+    if (contentIdProblem(ctx, 'item', definition.id)) throw violation('Identificador de item já existe');
+    return writeContent(ctx, { id: ctx.deps.newId(), kind: 'item', status: 'draft', revision: 1, definition });
   }
   const { draftId, expectedRevision } = intent.data;
-  const current = drafts[draftId];
-  if (!current || current.revision !== expectedRevision) throw violation('Rascunho alterado ou removido');
-  const next = Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== draftId));
+  const current = item(records[draftId]);
+  if (current?.status !== 'draft' || current.revision !== expectedRevision) throw violation('Rascunho alterado ou removido');
+  if (intent.kind === 'item_definition.remove') return removeContent(draftId);
   if (intent.kind === 'item_definition.publish') {
-    const published = ctx.current.publishedItemDefinitions ?? {};
-    if (Object.keys(published).length >= MAX_PUBLISHED_ITEM_DEFINITIONS) throw violation('Limite de itens publicados atingido');
-    if (ctx.deps.item(current.definition.id) || Object.values(published).some(d => d.definition.id === current.definition.id)) {
-      throw violation('Identificador de item já existe');
-    }
+    if (contentIdProblem(ctx, 'item', current.definition.id, current.id)) throw violation('Identificador de item já existe');
     const validated = PublishedItemDefinitionSchema.safeParse(current.definition);
     if (!validated.success) throw violation(validated.error.issues[0]?.message ?? 'Definição indisponível para publicação');
     const casting = homebrewChargedCasting(validated.data);
     if (casting && !ctx.deps.spell(casting.spellId)) throw violation('Magia do SRD indisponível');
-    return [
-      { op: 'add', path: '/itemDefinitionDrafts', value: next },
-      { op: 'add', path: '/publishedItemDefinitions', value: { ...published, [draftId]: { ...current, definition: validated.data } } },
-    ];
+    const problem = contentReferenceProblem(sessionCompendium(ctx), { kind: 'item', definition: validated.data });
+    if (problem) throw violation(problem);
+    return writeContent(ctx, { ...current, status: 'published', definition: validated.data });
   }
-  if (intent.kind !== 'item_definition.remove') {
-    if (current.revision >= 1000000) throw violation('Limite de revisões atingido');
-    const definition = intent.kind === 'item_definition.patch'
-      ? patchItemDefinition(current.definition, intent.data.patch)
-      : intent.data.definition;
-    const casting = homebrewChargedCasting(definition);
-    if (casting && !ctx.deps.spell(casting.spellId)) throw violation('Magia do SRD indisponível');
-    if (definition.id !== current.definition.id || definition.kind !== current.definition.kind) {
-      throw violation('Identificador e tipo da definição são imutáveis');
-    }
-    next[draftId] = { ...current, definition, revision: current.revision + 1 };
+  if (current.revision >= MAX_CONTENT_REVISION) throw violation('Limite de revisões atingido');
+  const definition = intent.kind === 'item_definition.patch'
+    ? patchItemDefinition(current.definition, intent.data.patch)
+    : intent.data.definition;
+  const casting = homebrewChargedCasting(definition);
+  if (casting && !ctx.deps.spell(casting.spellId)) throw violation('Magia do SRD indisponível');
+  if (definition.id !== current.definition.id || definition.kind !== current.definition.kind) {
+    throw violation('Identificador e tipo da definição são imutáveis');
   }
-  return [{ op: 'add', path: '/itemDefinitionDrafts', value: next }];
+  return writeContent(ctx, { ...current, definition, revision: current.revision + 1 });
 }

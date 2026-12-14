@@ -14,12 +14,10 @@ export const campaignColumns = {
   sheetPreferences: ['sheet_preferences_json', (state: SessionState) => JSON.stringify(state.sheetPreferences ?? {})],
   encounters: ['encounters_json', (state: SessionState) => JSON.stringify(state.encounters ?? {})],
   bankedInspiration: ['banked_inspiration_json', (state: SessionState) => JSON.stringify(state.bankedInspiration ?? null)],
-  itemDefinitionDrafts: ['item_definition_drafts_json', (state: SessionState) => JSON.stringify(state.itemDefinitionDrafts ?? null)],
-  publishedItemDefinitions: ['published_item_definitions_json', (state: SessionState) => JSON.stringify(state.publishedItemDefinitions ?? null)],
 } as const;
 
 type CampaignField = keyof typeof campaignColumns;
-export type RowTable = 'players' | 'maps' | 'tokens' | 'characters';
+export type RowTable = 'players' | 'maps' | 'tokens' | 'characters' | 'content';
 
 const transientRoots = new Set(['proposals', 'pendingSaves', 'pendingAttacks', 'pendingInspirations', 'pendingZeroHp', 'templates', 'targets']);
 
@@ -38,13 +36,13 @@ function isCampaignField(root: string): root is CampaignField {
 export function campaignChanges(ops: readonly PatchOp[]): CampaignChanges | undefined {
   const changes: CampaignChanges = {
     fields: new Set(),
-    rows: { players: new Set(), maps: new Set(), tokens: new Set(), characters: new Set() },
+    rows: { players: new Set(), maps: new Set(), tokens: new Set(), characters: new Set(), content: new Set() },
     chat: false,
   };
   for (const op of ops) {
     const [root, id, field] = parsePointer(op.path);
     if (root === undefined) return undefined;
-    if (root === 'maps' || root === 'tokens' || root === 'characters' || root === 'players') {
+    if (root === 'maps' || root === 'tokens' || root === 'characters' || root === 'players' || root === 'content') {
       if (id === undefined) return undefined;
       if (root === 'players' && field === 'connected') continue;
       changes.rows[root].add(id);

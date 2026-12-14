@@ -158,6 +158,21 @@ export const CAMPAIGN_DB_MIGRATIONS = [
   `ALTER TABLE campaign ADD COLUMN published_item_definitions_json TEXT NOT NULL DEFAULT 'null';`,
   // Identidades remotas ficam fora do estado da sessão (nota 0228).
   `CREATE TABLE player_identity_keys (player_id TEXT PRIMARY KEY, public_key TEXT NOT NULL) STRICT;`,
+  // Catálogo de conteúdo de todos os tipos, uma linha por entrada (nota 0232). Os itens homebrew
+  // das colunas antigas viram entradas do tipo item, com o mesmo id, revisão e estado.
+  `CREATE TABLE content (id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
+   INSERT INTO content (id, record)
+     SELECT entry.key, json_object('id', entry.key, 'kind', 'item', 'status', 'draft',
+       'revision', json_extract(entry.value, '$.revision'), 'definition', json(json_extract(entry.value, '$.definition')))
+     FROM campaign, json_each(campaign.item_definition_drafts_json) AS entry
+     WHERE json_type(campaign.item_definition_drafts_json) = 'object';
+   INSERT INTO content (id, record)
+     SELECT entry.key, json_object('id', entry.key, 'kind', 'item', 'status', 'published',
+       'revision', json_extract(entry.value, '$.revision'), 'definition', json(json_extract(entry.value, '$.definition')))
+     FROM campaign, json_each(campaign.published_item_definitions_json) AS entry
+     WHERE json_type(campaign.published_item_definitions_json) = 'object';
+   ALTER TABLE campaign DROP COLUMN item_definition_drafts_json;
+   ALTER TABLE campaign DROP COLUMN published_item_definitions_json;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -169,7 +184,8 @@ export class CampaignDbError extends Error {
   }
 }
 
-const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), banked_inspiration_json: z.string(), item_definition_drafts_json: z.string(), published_item_definitions_json: z.string() });
+const ContentRow = z.object({ id: z.string(), record: z.string() });
+const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), banked_inspiration_json: z.string() });
 const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string() });
 const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string() });
 const TokenRow = z.object({
@@ -273,7 +289,7 @@ export class CampaignDb {
    * num estado carregado: as conexões são da sessão, não da campanha.
    */
   load(): SessionState {
-    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, groups_json, vehicles_json, factions_json, bastions_json, bastion_catalog_json, sheet_preferences_json, encounters_json, banked_inspiration_json, item_definition_drafts_json, published_item_definitions_json FROM campaign').get();
+    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, groups_json, vehicles_json, factions_json, bastions_json, bastion_catalog_json, sheet_preferences_json, encounters_json, banked_inspiration_json FROM campaign').get();
     if (!campaignRow) throw new CampaignDbError('Arquivo sem campanha');
     const campaign = CampaignRow.parse(campaignRow);
 
@@ -366,7 +382,10 @@ export class CampaignDb {
       .all()
       .map((row): unknown => JSON.parse(ChatRow.parse(row).entry));
 
-    const parsed = SessionStateSchema.safeParse({ campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, vehicles: JSON.parse(campaign.vehicles_json) as unknown, factions: JSON.parse(campaign.factions_json) as unknown, bastions: JSON.parse(campaign.bastions_json) as unknown, bastionCatalog: JSON.parse(campaign.bastion_catalog_json) as unknown, sheetPreferences: JSON.parse(campaign.sheet_preferences_json) as unknown, encounters: JSON.parse(campaign.encounters_json) as unknown, ...(campaign.published_item_definitions_json === 'null' ? {} : { publishedItemDefinitions: JSON.parse(campaign.published_item_definitions_json) as unknown }), ...(campaign.item_definition_drafts_json === 'null' ? {} : { itemDefinitionDrafts: JSON.parse(campaign.item_definition_drafts_json) as unknown }), ...(campaign.banked_inspiration_json === 'null' ? {} : {bankedInspiration: JSON.parse(campaign.banked_inspiration_json) as unknown}), proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
+    const contentRows = this.db.prepare('SELECT id, record FROM content').all().map((row) => ContentRow.parse(row));
+    const content = contentRows.length === 0 ? undefined
+      : Object.fromEntries(contentRows.map((row) => [row.id, JSON.parse(row.record) as unknown]));
+    const parsed = SessionStateSchema.safeParse({ campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, vehicles: JSON.parse(campaign.vehicles_json) as unknown, factions: JSON.parse(campaign.factions_json) as unknown, bastions: JSON.parse(campaign.bastions_json) as unknown, bastionCatalog: JSON.parse(campaign.bastion_catalog_json) as unknown, sheetPreferences: JSON.parse(campaign.sheet_preferences_json) as unknown, encounters: JSON.parse(campaign.encounters_json) as unknown, ...(content === undefined ? {} : { content }), ...(campaign.banked_inspiration_json === 'null' ? {} : {bankedInspiration: JSON.parse(campaign.banked_inspiration_json) as unknown}), proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
     if (!parsed.success) throw new CampaignDbError(`Arquivo da campanha inválido: ${parsed.error.issues[0]?.message ?? 'erro desconhecido'}`);
     return parsed.data;
   }
@@ -430,6 +449,12 @@ export class CampaignDb {
       // Remover mapas só após mover os tokens: a FK apaga os tokens restantes em cascata.
       this.removeDeleted('maps', state.maps, changes?.rows.maps);
 
+      if (!changes || changes.rows.content.size > 0) {
+        this.removeDeleted('content', state.content ?? {}, changes?.rows.content);
+        const upsertContent = db.prepare('INSERT INTO content (id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record');
+        for (const [id, record] of affectedRows(state.content ?? {}, changes?.rows.content)) upsertContent.run(id, JSON.stringify(record));
+      }
+
       if (!changes || changes.rows.characters.size > 0) {
         this.removeDeleted('characters', state.characters, changes?.rows.characters);
         const upsertCharacter = db.prepare(
@@ -454,7 +479,7 @@ export class CampaignDb {
     });
   }
 
-  private removeDeleted(table: 'maps' | 'tokens' | 'characters', rows: object, ids: ReadonlySet<string> | undefined): void {
+  private removeDeleted(table: 'maps' | 'tokens' | 'characters' | 'content', rows: object, ids: ReadonlySet<string> | undefined): void {
     if (ids === undefined) {
       this.removeMissing(table, Object.keys(rows));
     } else if (ids.size > 0) {
@@ -463,7 +488,7 @@ export class CampaignDb {
     }
   }
 
-  private removeMissing(table: 'maps' | 'tokens' | 'characters', keep: readonly string[]): void {
+  private removeMissing(table: 'maps' | 'tokens' | 'characters' | 'content', keep: readonly string[]): void {
     const existing = this.db
       .prepare(`SELECT id FROM ${table}`)
       .all()
