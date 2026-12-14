@@ -401,7 +401,7 @@ function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: str
   const conModifier = sheet.abilities.con.modifier;
   // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
   const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
-  const weak = restRules(character).halfHitDice;
+  const weak = restRules(ctx, character).halfHitDice;
   const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: weak ? halvedHitDieHealing(full) : full });
   const key = String(pool.die) as keyof SessionCharacter['hitDiceSpent'];
   return {

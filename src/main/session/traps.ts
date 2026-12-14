@@ -1,6 +1,7 @@
-import { applyDamage, damageNotes, loadSrdCompendium, rollActionDamage, rollDice, spaceSquares, timesDice, type Trap, trapEffect, trapLevels } from 'rules-engine';
+import { applyDamage, damageNotes, rollActionDamage, rollDice, spaceSquares, timesDice, type Trap, trapEffect, trapLevels } from 'rules-engine';
 import { type ChatEntry, type GameMap, type IntentData, type MapTrap, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
+import { sessionCompendium } from './content';
 import { type SessionContext, violation } from './context';
 import { applyItemFailure } from './items';
 import { worthProposing } from './monster-damage';
@@ -13,8 +14,8 @@ import { proposalOp } from './proposals';
  * falha) ou propõe o dano direto (os fossos). Funções do executor da sessão.
  */
 
-function trapOf(trapId: string): Trap {
-  const trap = loadSrdCompendium().traps.find((t) => t.id === trapId);
+function trapOf(ctx: SessionContext, trapId: string): Trap {
+  const trap = sessionCompendium(ctx).traps.find((t) => t.id === trapId);
   if (!trap) throw violation('Armadilha não encontrada no compêndio');
   return trap;
 }
@@ -27,7 +28,7 @@ function requireTier(trap: Trap, tier: number): string {
 
 export function triggerTrap(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'trap.trigger'>): PatchOp[] {
   ctx.requireGm(role);
-  const trap = trapOf(data.trapId);
+  const trap = trapOf(ctx, data.trapId);
   requireTier(trap, data.tier);
   if (new Set(data.targetTokenIds).size !== data.targetTokenIds.length) throw violation('Alvo repetido');
   return fire(ctx, playerId, trap, data.tier, data.targetTokenIds.map((id) => ctx.token(id)), { hidden: false });
@@ -95,7 +96,7 @@ function fire(ctx: SessionContext, playerId: string, trap: Trap, tier: number, t
 export function placeTrap(ctx: SessionContext, role: Role, data: IntentData<'trap.place'>): PatchOp[] {
   ctx.requireGm(role);
   const map = ctx.map(data.mapId);
-  const trap = trapOf(data.trapId);
+  const trap = trapOf(ctx, data.trapId);
   requireTier(trap, data.tier);
   const size = Math.max(1, Math.round(trap.size / 5));
   if (data.x + size > map.width || data.y + size > map.height) throw violation('A armadilha precisa caber no mapa');
@@ -137,10 +138,10 @@ export function trapsOnMove(ctx: SessionContext, playerId: string, map: GameMap,
   const after = footprint(token);
   const sprung = map.traps.filter((t) => t.armed && overlaps(t, after) && !overlaps(t, before));
   if (sprung.length === 0) return [];
-  const updated = map.traps.map((t) => (sprung.some((s) => s.id === t.id) ? { ...t, triggered: t.triggered + 1, armed: trapOf(t.trapId).resets === true } : t));
+  const updated = map.traps.map((t) => (sprung.some((s) => s.id === t.id) ? { ...t, triggered: t.triggered + 1, armed: trapOf(ctx, t.trapId).resets === true } : t));
   const ops: PatchOp[] = [{ op: 'replace', path: toPointer('maps', map.id, 'traps'), value: updated }];
   for (const placed of sprung) {
-    const trap = trapOf(placed.trapId);
+    const trap = trapOf(ctx, placed.trapId);
     const targets = trap.targets === 'area' ? Object.values(ctx.current.tokens).filter((t) => t.mapId === map.id && overlaps(placed, footprint(t))) : [token];
     ops.push(...fire(ctx, playerId, trap, placed.tier, targets, { hidden: true, by: token }));
   }

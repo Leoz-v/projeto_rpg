@@ -1,5 +1,5 @@
 import {
-  BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
 } from 'rules-engine/schemas';
 import { z } from 'zod';
@@ -308,7 +308,97 @@ export const CREATURE_EDITOR: ContentEditorKind = {
   }),
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR];
+/** A ficha de item do Tidy com um tipo fora dos itens: o rótulo, o ícone e os dados (nota 0243). */
+function customSheet(value: JsonValue, fallback: string, kind: { label: string; icon: string }, details: Record<string, string | number | boolean | undefined>): TidyItemSheetData {
+  const source = sourceOf(value);
+  const description = text(source.description);
+  return {
+    id: text(source.id) ?? 'homebrew_entry',
+    name: text(source.name) ?? fallback,
+    subtype: 'feat',
+    customKind: kind,
+    ...(description ? { description } : {}),
+    details,
+  };
+}
+
+const save = (value: { ability: string; dc: number } | undefined): string | undefined => (value ? `${valueLabel(value.ability)} CD ${value.dc}` : undefined);
+
+export const TRAP_EDITOR: ContentEditorKind = {
+  kind: 'trap',
+  label: 'Armadilha',
+  plural: 'Armadilhas',
+  words: { new: 'Nova armadilha', published: 'Publicadas', this: 'esta armadilha' },
+  jsonSchema: () => jsonSchemaOf('trap', TrapSchema),
+  validate: (value) => {
+    const parsed = TrapSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'trap', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, severity: 'Nuisance Trap (Levels 1-4)', levels: '1-4', trigger: 'Uma criatura pisa na placa de pressão.', duration: 'Instantaneous',
+    targets: 'creature', size: 5, tiers: [], description: name,
+  }),
+  project: (value) => {
+    const parsed = TrapSchema.safeParse(value);
+    const trap: Partial<Trap> = parsed.success ? parsed.data : {};
+    return customSheet(value, 'Armadilha sem nome', { label: 'Armadilha', icon: 'fas fa-dungeon' }, {
+      Gravidade: trap.severity, Níveis: trap.levels, Gatilho: trap.trigger, Duração: trap.duration,
+      Alvo: trap.targets ? (trap.targets === 'area' ? 'Todos na área' : 'Quem a dispara') : undefined,
+      'Tamanho (ft)': trap.size, Salvaguarda: save(trap.effect?.save), 'Volta a valer': trap.resets,
+    });
+  },
+};
+
+const EVERY: Record<NonNullable<Hazard['every']>, string> = { turn: 'A cada turno', minute: 'A cada minuto', hour: 'A cada hora', day: 'A cada dia' };
+
+export const HAZARD_EDITOR: ContentEditorKind = {
+  kind: 'hazard',
+  label: 'Perigo',
+  plural: 'Perigos',
+  words: { new: 'Novo perigo', published: 'Publicados', this: 'este perigo' },
+  jsonSchema: () => jsonSchemaOf('hazard', HazardSchema),
+  validate: (value) => {
+    const parsed = HazardSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'hazard', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, group: 'hazard', apply: { kind: 'note' }, description: name }),
+  project: (value) => {
+    const parsed = HazardSchema.safeParse(value);
+    const hazard: Partial<Hazard> = parsed.success ? parsed.data : {};
+    const apply = hazard.apply;
+    return customSheet(value, 'Perigo sem nome', { label: 'Perigo', icon: 'fas fa-triangle-exclamation' }, {
+      Grupo: hazard.group ? valueLabel(hazard.group) : undefined, Repete: hazard.every ? EVERY[hazard.every] : undefined,
+      Efeito: apply ? valueLabel(apply.kind) : undefined, Salvaguarda: apply?.kind === 'save' ? save(apply) : undefined,
+    });
+  },
+};
+
+export const AFFLICTION_EDITOR: ContentEditorKind = {
+  kind: 'affliction',
+  label: 'Maldição ou contágio',
+  plural: 'Maldições e contágios',
+  words: { new: 'Nova maldição ou contágio', published: 'Publicados', this: 'esta maldição ou contágio' },
+  jsonSchema: () => jsonSchemaOf('affliction', AfflictionSchema),
+  validate: (value) => {
+    const parsed = AfflictionSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'affliction', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, kind: 'curse', immuneSpecies: [], symptoms: { conditions: [] }, endedBy: ['remove_curse'], notes: [], description: name }),
+  project: (value) => {
+    const parsed = AfflictionSchema.safeParse(value);
+    const affliction: Partial<Affliction> = parsed.success ? parsed.data : {};
+    const label = affliction.kind === 'contagion' ? 'Contágio' : 'Maldição';
+    return customSheet(value, `${label} sem nome`, { label, icon: 'fas fa-skull' }, {
+      Exposição: save(affliction.infection), Incubação: affliction.incubation ? `${affliction.incubation} dias` : undefined,
+      Sintomas: affliction.symptoms?.conditions.map(condition => valueLabel(condition)).join(', ') || undefined,
+      Combater: save(affliction.fight), 'Acaba ao amanhecer': affliction.endsAtDawn,
+    });
+  },
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [
+  SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR, TRAP_EDITOR, HAZARD_EDITOR, AFFLICTION_EDITOR,
+];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

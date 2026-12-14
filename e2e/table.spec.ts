@@ -1,3 +1,4 @@
+import { createServer } from 'node:net';
 import type { VttApi } from '../src/shared/ipc';
 import { chat, expect, freePort, hostCampaign, joinTable, lobbyForm, openTool, requestJoin, say, test } from './support/app';
 
@@ -67,10 +68,36 @@ test('the player leaves and comes back with the chat', async ({ table: { gm, pla
   await expect(gm.page.getByText('(desconectado)')).toHaveCount(0);
 });
 
-test('the GM cannot join the table as a player', async ({ open }) => {
-  const port = await freePort();
+test('hosting retries an occupied port and returns the actual port', async ({ open }) => {
   const gm = await open('Mestre');
-  await hostCampaign(gm, 'Mina Perdida', port);
+  const server = createServer();
+  const occupiedPort = await new Promise<number>((done, fail) => {
+    server.once('error', fail);
+    server.listen(0, () => {
+      const address = server.address();
+      if (address !== null && typeof address === 'object') done(address.port);
+      else fail(new Error('Sem porta ocupada para o teste'));
+    });
+  });
+  try {
+    const port = await hostCampaign(gm, 'Porta alternativa', occupiedPort);
+    expect(port).not.toBe(occupiedPort);
+    const player = await open('Ana');
+    await joinTable(player, port);
+    await expect(player.page.getByRole('heading', { level: 1, name: 'Porta alternativa' })).toBeVisible();
+  } finally {
+    await new Promise<void>((done, fail) => {
+      server.close((error) => {
+        if (error) fail(error);
+        else done();
+      });
+    });
+  }
+});
+
+test('the GM cannot join the table as a player', async ({ open }) => {
+  const gm = await open('Mestre');
+  const port = await hostCampaign(gm, 'Mina Perdida');
   // O mesmo perfil (o mesmo id de jogador) numa segunda janela.
   const again = await open('Mestre');
   await requestJoin(again, port);

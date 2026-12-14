@@ -8,7 +8,7 @@ Encontros salvos guardavam IDs de tokens existentes no mapa e estoque de saque. 
 
 - Guardar um modelo opcional no encontro salvo, com variantes nomeadas de dificuldade, grupos de criaturas identificados pelo compêndio, posições relativas em unidades do mundo, quantidade mínima e máxima (lista de posições), equipamento e tabela de saque por chance.
 - O mestre escolhe variante e origem no mapa de destino. O Host sorteia quantidades e saque, valida referências e posições e cria novas instâncias de tokens, inventários e encontro numa alteração atômica. O modelo permanece intacto. Iniciar combate é uma ação separada.
-- Dados do modelo são exclusivos do mestre. O contrato recebe `encounter.blueprint.save` e `encounter.instantiate`; protocolo 168. O JSON existente aceita o campo opcional, sem mudança estrutural SQLite.
+- Dados do modelo são exclusivos do mestre. O contrato recebe `encounter.blueprint.save` e `encounter.instantiate`; protocolo 169. O JSON existente aceita o campo opcional, sem mudança estrutural SQLite.
 - A interface inicial oferece busca de criaturas do compêndio, edição JSON validada e controles de implantação. Variantes são definidas pelo mestre.
 
 ## Alternativas descartadas

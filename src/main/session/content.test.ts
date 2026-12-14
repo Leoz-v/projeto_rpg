@@ -203,7 +203,8 @@ describe('class editor (note 0237)', () => {
   });
 
   it('accepts the references of every SRD entry, so a published copy of the SRD is valid', () => {
-    const lists = { species: 'species', background: 'backgrounds', feat: 'feats', class: 'classes', subclass: 'subclasses', spell: 'spells', creature: 'creatures' } as const;
+    const lists = { species: 'species', background: 'backgrounds', feat: 'feats', class: 'classes', subclass: 'subclasses', spell: 'spells', creature: 'creatures',
+      trap: 'traps', hazard: 'hazards', affliction: 'afflictions' } as const;
     for (const [kind, list] of Object.entries(lists)) {
       for (const entry of compendium[list]) {
         expect(contentReferenceProblem(compendium, { kind, definition: entry } as never), `${kind}:${entry.id}`).toBeUndefined();
@@ -300,6 +301,21 @@ describe('creature editor (note 0240)', () => {
     expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
     const campaign = campaignCompendium(compendium, session.state.content);
     expect(resolveCreature(campaign.creatures, campaign.spells, 'homebrew_guard')?.name).toBe('Vigia');
+  });
+});
+
+describe('affliction references (note 0243)', () => {
+  it('checks the cursing creature and action, immune species, ending spells and ointment', () => {
+    const srd = campaignCompendium(compendium, {});
+    const curse = compendium.afflictions.find((a) => a.source);
+    const rot = compendium.afflictions.find((a) => a.ointment);
+    if (!curse?.source || !rot) throw new Error('afflictions missing');
+    const check = (definition: object) => contentReferenceProblem(srd, { kind: 'affliction', definition: { ...curse, id: 'homebrew_curse', ...definition } });
+    expect(check({ source: { ...curse.source, monsters: ['homebrew_ghost'] } })).toBe('Criatura inexistente: homebrew_ghost');
+    expect(check({ source: { ...curse.source, actionId: 'homebrew_touch' } })).toMatch(/^Ação inexistente em .+: homebrew_touch$/);
+    expect(check({ immuneSpecies: ['homebrew_elf'] })).toBe('Espécie inexistente: homebrew_elf');
+    expect(check({ endedBy: ['homebrew_cure'] })).toBe('Magia inexistente: homebrew_cure');
+    expect(contentReferenceProblem(srd, { kind: 'affliction', definition: { ...rot, id: 'homebrew_rot', ointment: { tool: 'homebrew_salve', doses: 3 } } })).toBe('Item inexistente: homebrew_salve');
   });
 });
 

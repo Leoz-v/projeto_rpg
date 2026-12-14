@@ -151,7 +151,7 @@ function ItemSheetInstance({
   const themeTarget={id:item.id,documentName:'Item',type:item.subtype,parent:themeParent,sheetElementId};
   useTidyTheme(themeTarget);
 
-  const meta = SUBTYPE_META[item.subtype];
+  const meta = item.customKind ? { ...SUBTYPE_META[item.subtype], ...item.customKind } : SUBTYPE_META[item.subtype];
   const headerType = item.reference && item.subtype === 'feat' ? 'Característica' : meta.label;
   const showAdvancement = !item.reference && Boolean(meta.hasAdvancement || (item.advancements && item.advancements.length > 0) || advancementPanel != null);
 
@@ -357,6 +357,7 @@ function ItemSheetInstance({
                     subtype={item.subtype}
                     physicalSummary={item}
                     details={item.details ?? {}}
+                    {...(item.customKind ? { customKind: item.customKind.label } : {})}
                     editable={unlocked && canEdit && onChange !== undefined}
                     onChangeDetail={
                       canEdit && onChange

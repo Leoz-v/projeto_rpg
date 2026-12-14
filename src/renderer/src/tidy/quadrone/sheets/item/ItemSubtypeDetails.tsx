@@ -336,9 +336,11 @@ export interface ItemSubtypeDetailsProps {
   details: Readonly<Record<string, string | number | boolean | undefined>>;
   editable: boolean;
   onChangeDetail?: (key: string, value: string | number | boolean) => void;
+  /** A kind outside the subtypes: only `details`, read-only, under this label. */
+  customKind?: string;
 }
 
-export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary }: ItemSubtypeDetailsProps) {
+export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail, physicalSummary, customKind }: ItemSubtypeDetailsProps) {
   const id = useId();
   const fields = ITEM_SUBTYPE_FIELDS[subtype];
   const groups = ITEM_DETAIL_GROUPS[subtype];
@@ -383,6 +385,16 @@ export function ItemSubtypeDetails({ subtype, details, editable, onChangeDetail,
     <label className="color-text-lighter">{key}</label>
     <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
   </div>);
+
+  if (customKind !== undefined) {
+    const rows = Object.entries(details).filter(([, value]) => value !== undefined && value !== '');
+    return <div className="flexcol" data-tidy-sheet-part="item-subtype-details">
+      <fieldset><legend>{customKind}</legend>{rows.map(([key, val]) => <div key={key} className="form-group">
+        <label className="color-text-lighter">{key}</label>
+        <div className="form-fields"><span className="font-data-medium color-text-default">{typeof val === 'boolean' ? (val ? 'Sim' : 'Não') : String(val)}</span></div>
+      </div>)}</fieldset>
+    </div>;
+  }
 
   return <div className="flexcol" data-tidy-sheet-part="item-subtype-details" data-item-subtype={subtype}>
     {physicalRows.length > 0 && <fieldset data-tidy-sheet-part="physical-item-summary" disabled>

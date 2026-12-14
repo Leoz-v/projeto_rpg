@@ -1,5 +1,5 @@
 import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
-import { currentHitPoints, isDying, previousTurn } from 'rules-engine';
+import { areaRestSeconds, currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
 import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
@@ -60,6 +60,7 @@ import { useMetamagicAfterRoll } from './metamagic';
 import { monsterReact } from './monster-reactions';
 import { monsterAct } from './monster-actions';
 import { placeTemplate, removeTemplate, settleTemplate } from './templates';
+import { advanceAreaTime, endedAreaLifetimes } from './template-lifetimes';
 
 export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateChange } from './context';
 
@@ -211,7 +212,7 @@ export class HostSession extends SessionContext {
     const next = applyPatch(this.current, raw);
     // Estados que a mudança encerrou (Rage ao ficar Incapacitado; nota 0078).
     // E as criaturas invocadas que somem a 0 PV ou com a Concentração de quem invocou (nota 0119).
-    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this), () => syncDefeat(this, before), () => automateCombat(this, this.gm.playerId)]), before.tokens);
+    const ops = concealEntries(this.inSequence([...raw, ...endedFeatures(this, this.gm.playerId, next)], [() => mistyEscapes(this, this.gm.playerId, before), () => endedSummons(this, this.gm.playerId), () => regrowLimbs(this, this.gm.playerId, before), () => endedForms(this, this.gm.playerId), () => possessionSeizes(this, this.gm.playerId, before, raw), () => mountAftermath(this, this.gm.playerId, before), () => cursesOfGoneSources(this, this.gm.playerId), () => resizedTokens(this), () => orphanRepeats(this), () => syncDefeat(this, before), () => automateCombat(this, this.gm.playerId), () => endedAreaLifetimes(this)]), before.tokens);
     // A mira precisa continuar válida depois de todas as consequências da intenção.
     const committed = applyPatch(before, ops);
     const targetOps = invalidTargetOps(committed, this.vision);
@@ -487,9 +488,11 @@ export class HostSession extends SessionContext {
       case 'rest.start':
         this.requireGm(role);
         return startRest(this, playerId, intent.data);
-      case 'rest.finish':
+      case 'rest.finish': {
         this.requireGm(role);
-        return finishRest(this, playerId);
+        const restSeconds = areaRestSeconds(this.current.rest?.kind ?? 'short');
+        return this.inSequence(finishRest(this, playerId), [() => advanceAreaTime(this, restSeconds)]);
+      }
       case 'rest.cancel':
         this.requireGm(role);
         if (!this.current.rest) throw violation('Não há descanso em andamento');
@@ -655,7 +658,7 @@ export class HostSession extends SessionContext {
       case 'travel.set':
         return setTravel(this, playerId, role, intent.data);
       case 'travel.advance':
-        return advanceTravel(this, playerId, role, intent.data);
+        return this.inSequence(advanceTravel(this, playerId, role, intent.data), [() => advanceAreaTime(this, intent.data.hours * 3600)]);
       case 'travel.roll':
         return rollTravel(this, playerId, role, intent.data);
       case 'affliction.apply':
