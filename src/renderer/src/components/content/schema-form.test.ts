@@ -1,7 +1,7 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, SPECIES_EDITOR } from './content-kinds';
+import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, referenceChoice, SPECIES_EDITOR, SUBCLASS_EDITOR } from './content-kinds';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
 import {
@@ -182,6 +182,37 @@ describe('class editor (note 0237)', () => {
     const fighter = compendium.classes.find(c => c.id === 'fighter');
     expect(CLASS_EDITOR.project({ ...fighter, id: 'homebrew_fighter' } as unknown as JsonValue)).toMatchObject({
       details: { spellcastingProgression: 'none' },
+    });
+  });
+});
+
+describe('subclass editor (note 0238)', () => {
+  const compendium = loadSrdCompendium();
+  const refs = { classes: [{ id: 'fighter', name: 'Fighter' }, { id: 'homebrew_warrior', name: 'Guerreiro', draft: true }] };
+
+  it('accepts a blank subclass and copies of every SRD subclass', () => {
+    expect(SUBCLASS_EDITOR.validate(SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste')).ok).toBe(true);
+    for (const sub of compendium.subclasses) {
+      expect(SUBCLASS_EDITOR.validate({ ...sub, id: 'homebrew_copy' } as unknown as JsonValue).ok, sub.id).toBe(true);
+    }
+  });
+
+  it('offers the class as a list with names, keeping a missing class visible', () => {
+    const choice = referenceChoice(refs.classes, 'homebrew_gone');
+    expect(choice.oneOf?.map(v => [v.const, v.title])).toEqual([
+      ['homebrew_gone', 'homebrew_gone (não encontrada)'], ['fighter', 'Fighter'], ['homebrew_warrior', 'Guerreiro (rascunho)'],
+    ]);
+    const variants = variantsOf(choice, choice);
+    expect(variantIndex(variants, discriminatorOf(variants), 'homebrew_warrior')).toBe(2);
+    const value = SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste');
+    const form = SUBCLASS_EDITOR.withRefs?.(SUBCLASS_EDITOR.jsonSchema(), refs, value);
+    expect(form?.properties?.classId?.oneOf).toHaveLength(2);
+  });
+
+  it('projects the subclass with the name of its class', () => {
+    const champion = compendium.subclasses.find(s => s.id === 'champion');
+    expect(SUBCLASS_EDITOR.project({ ...champion, id: 'homebrew_champion' } as unknown as JsonValue, refs)).toMatchObject({
+      subtype: 'subclass', details: { classIdentifier: 'Fighter' },
     });
   });
 });

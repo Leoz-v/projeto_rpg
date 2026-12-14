@@ -70,7 +70,7 @@ test('GM copies an SRD background, changes an ability option and the player can 
 test('GM copies an SRD class, edits the hit die and prepared spells and the player can pick it (note 0237)', async ({ table: { gm, player } }) => {
   await openTool(gm, 'Compêndio');
   await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
-  const section = gm.page.getByRole('region', { name: 'Classes' });
+  const section = gm.page.getByRole('region', { name: 'Classes', exact: true });
   await section.getByLabel('Nome', { exact: true }).fill('Arcanista');
   await section.getByLabel('Começar de').selectOption({ label: 'Wizard' });
   await section.getByRole('button', { name: 'Criar rascunho' }).click();
@@ -96,4 +96,34 @@ test('GM copies an SRD class, edits the hit die and prepared spells and the play
 
   const options = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.creationOptions());
   expect(options).toMatchObject({ ok: true, value: { classes: expect.arrayContaining([expect.objectContaining({ name: 'Arcanista', hitDie: 8 })]) } });
+});
+
+test('GM makes a subclass for a homebrew class, picking the class by name (note 0238)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const classes = gm.page.getByRole('region', { name: 'Classes', exact: true });
+  await classes.getByLabel('Nome', { exact: true }).fill('Guerreiro');
+  await classes.getByRole('button', { name: 'Criar rascunho' }).click();
+  await classes.getByRole('button', { name: 'Editar: Guerreiro' }).click();
+  const classSheet = gm.page.getByRole('dialog', { name: 'Guerreiro', exact: true });
+  await classSheet.getByRole('region', { name: 'Editar classe' }).getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Guerreiro']);
+  await classSheet.getByRole('button', { name: 'Fechar ficha' }).click();
+
+  const section = gm.page.getByRole('region', { name: 'Subclasses' });
+  await section.getByLabel('Nome', { exact: true }).fill('Bruto');
+  await section.getByLabel('Começar de').selectOption({ label: 'Champion' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Bruto' }).click();
+  const sheet = gm.page.getByRole('dialog', { name: 'Bruto', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar subclasse' });
+  const cls = editor.getByLabel('Classe', { exact: true });
+  await expect(cls.locator('option:checked')).toHaveText('Fighter');
+  await cls.selectOption({ label: 'Guerreiro' });
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  const records = async () => Object.values((await stateOf(gm)).content ?? {});
+  const warriorId = (await records()).find(r => r.kind === 'class')?.definition.id;
+  await expect.poll(async () => (await records()).find(r => r.kind === 'subclass')).toMatchObject({ revision: 2, definition: { classId: warriorId } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });

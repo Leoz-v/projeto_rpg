@@ -1,9 +1,16 @@
-import { BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, type Background, type Class, type Feat, type Grant, type Species } from 'rules-engine/schemas';
+import {
+  BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Subclass,
+} from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
 import { valueLabel } from './labels';
 import type { JsonSchema, JsonValue } from './schema-form';
+
+/** As entradas que um campo pode citar: as do SRD e as da campanha (nota 0238). */
+export interface ContentRefs {
+  classes: readonly { id: string; name: string; draft?: boolean }[];
+}
 
 /**
  * Os tipos que a ferramenta de criação já edita (notas 0231 e 0234): o
@@ -22,7 +29,9 @@ export interface ContentEditorKind {
   validate: (value: JsonValue) => { ok: true; payload: ContentPayload } | { ok: false; issues: z.core.$ZodIssue[] };
   blank: (id: string, name: string) => JsonValue;
   /** A ficha do Tidy, só para leitura: o que a definição mostra. */
-  project: (value: JsonValue) => TidyItemSheetData;
+  project: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
+  /** Troca os campos que citam outras entradas por uma lista com os nomes. */
+  withRefs?: (form: JsonSchema, refs: ContentRefs, value: JsonValue) => JsonSchema;
 }
 
 const schemas = new Map<ContentKind, JsonSchema>();
@@ -207,7 +216,50 @@ export const CLASS_EDITOR: ContentEditorKind = {
   },
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR];
+/**
+ * Uma referência como lista de opções com os nomes. O valor atual entra mesmo
+ * que não exista mais, para o seletor não mostrar outra opção no lugar dele.
+ */
+export function referenceChoice(options: ContentRefs['classes'], current: unknown): JsonSchema {
+  const listed = options.map(option => ({ const: option.id, title: option.draft ? `${option.name} (rascunho)` : option.name }));
+  const missing = typeof current === 'string' && !options.some(option => option.id === current) ? [{ const: current, title: `${current} (não encontrada)` }] : [];
+  return { type: 'string', oneOf: [...missing, ...listed] };
+}
+
+export const SUBCLASS_EDITOR: ContentEditorKind = {
+  kind: 'subclass',
+  label: 'Subclasse',
+  plural: 'Subclasses',
+  words: { new: 'Nova subclasse', published: 'Publicadas', this: 'esta subclasse' },
+  jsonSchema: () => jsonSchemaOf('subclass', SubclassSchema),
+  validate: (value) => {
+    const parsed = SubclassSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'subclass', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, description: '', classId: 'fighter', levels: [] }),
+  project: (value, refs) => {
+    const parsed = SubclassSchema.safeParse(value);
+    const subclass: Partial<Subclass> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const description = text(source.description);
+    const classId = subclass.classId ?? text(source.classId);
+    return {
+      id: text(source.id) ?? 'homebrew_subclass',
+      name: text(source.name) ?? 'Subclasse sem nome',
+      subtype: 'subclass',
+      ...(description ? { description } : {}),
+      details: {
+        classIdentifier: classId ? refs?.classes.find(cls => cls.id === classId)?.name ?? classId : undefined,
+      },
+    };
+  },
+  withRefs: (form, refs, value) => ({
+    ...form,
+    properties: { ...form.properties, classId: referenceChoice(refs.classes, sourceOf(value).classId) },
+  }),
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

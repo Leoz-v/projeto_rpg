@@ -88,7 +88,7 @@ function UnionField({ node, root, value, onChange, path, label: given, issues, i
     <select id={id} value={empty && nullable ? '' : String(index)} onChange={e => { choose(e.target.value); }}
       aria-invalid={messages ? true : undefined} aria-describedby={messages ? errorId : undefined}>
       {nullable && <option value="">— nenhum —</option>}
-      {variants.map((v, i) => <option key={variantKey(v, discriminator, i)} value={i}>{valueLabel(variantKey(v, discriminator, i))}</option>)}
+      {variants.map((v, i) => <option key={variantKey(v, discriminator, i)} value={i}>{v.title ?? valueLabel(variantKey(v, discriminator, i))}</option>)}
     </select>
     <Errors id={errorId} messages={messages} />
     {nested && <div className="schema-nested">{nested}</div>}
