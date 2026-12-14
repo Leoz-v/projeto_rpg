@@ -1,4 +1,4 @@
-import { type Compendium, loadSrdCompendium, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, loadSrdCompendium, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, MAX_CONTENT_REVISION,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role,
@@ -52,10 +52,36 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     }
     case 'subclass':
       return compendium.classes.some(entry => entry.id === payload.definition.classId)
-        ? undefined : `Classe inexistente: ${payload.definition.classId}`;
+        ? grantReferenceProblem(compendium, payload.definition.levels.flatMap(level => level.grants))
+        : `Classe inexistente: ${payload.definition.classId}`;
+    case 'species':
+    case 'background':
+    case 'class':
+      return grantReferenceProblem(compendium, payload.definition.levels.flatMap(level => level.grants));
+    case 'feat':
+      return grantReferenceProblem(compendium, payload.definition.grants);
     default:
       return undefined;
   }
+}
+
+/** As concessões, com as de dentro das opções de escolha. */
+function allGrants(grants: readonly Grant[]): Grant[] {
+  return grants.flatMap(grant => grant.kind === 'choice' && grant.options.pick === 'option'
+    ? [grant, ...allGrants(grant.options.options.flatMap(option => [...option.grants, ...option.levels.flatMap(level => level.grants)]))]
+    : [grant]);
+}
+
+/** Os talentos concedidos e as magias de `grant_spell` precisam existir (nota 0235). */
+function grantReferenceProblem(compendium: Compendium, grants: readonly Grant[]): string | undefined {
+  for (const grant of allGrants(grants)) {
+    if (grant.kind === 'feat' && !compendium.feats.some(feat => feat.id === grant.featId)) return `Talento inexistente: ${grant.featId}`;
+    const effects = grant.kind === 'effect' ? [grant.effect] : grant.kind === 'feature' ? grant.feature.effects : [];
+    for (const effect of effects) {
+      if (effect.type === 'grant_spell' && !compendium.spells.some(spell => spell.id === effect.spellId)) return `Magia inexistente: ${effect.spellId}`;
+    }
+  }
+  return undefined;
 }
 
 /** O compêndio da campanha, com o SRD e o que já foi publicado. */

@@ -15,6 +15,8 @@ const FIELDS: Record<string, string> = {
   base: 'Base', dexCap: 'Limite de DES', skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
   per: 'Recupera em', label: 'Rótulo', reminder: 'Lembrete', on: 'Momento', radius: 'Raio (ft)', resource: 'Recurso',
   cost: 'Custo', grantAs: 'Concede como', not: 'Não', all: 'Todas', any: 'Qualquer',
+  abilityOptions: 'Atributos do antecedente', prerequisite: 'Pré-requisito', minLevel: 'Nível mínimo',
+  anyAbilityAtLeast: 'Atributo mínimo (basta um)', repeatable: 'Pode ser escolhido mais de uma vez',
 };
 
 const VALUES: Record<string, string> = {
@@ -31,6 +33,8 @@ const VALUES: Record<string, string> = {
   reminder: 'Lembrete', d20_rule: 'Regra do d20', d20_bonus: 'Bônus no d20', extra_damage: 'Dano extra',
   damage_reduction: 'Redução de dano', crit_range: 'Margem de crítico', rest_recovery: 'Recuperação no descanso',
   zero_hp: 'Ao cair a 0 PV', turn_start_heal: 'Cura no início do turno', minimum_speed: 'Deslocamento mínimo',
+  // Talentos
+  origin: 'Origem', general: 'Geral', fighting_style: 'Estilo de luta', epic_boon: 'Dádiva épica', spellcasting: 'Conjuração',
   // Atributos
   str: 'Força', dex: 'Destreza', con: 'Constituição', int: 'Inteligência', wis: 'Sabedoria', cha: 'Carisma',
   // Tamanhos

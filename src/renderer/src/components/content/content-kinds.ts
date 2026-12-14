@@ -1,4 +1,4 @@
-import { SpeciesSchema, type Species } from 'rules-engine/schemas';
+import { BackgroundSchema, FeatSchema, SpeciesSchema, type Background, type Feat, type Grant, type Species } from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
@@ -14,6 +14,8 @@ export interface ContentEditorKind {
   kind: ContentKind;
   label: string;
   plural: string;
+  /** Os textos com gênero: "Nova espécie", "Novo talento", "Publicadas", "esta espécie". */
+  words: { new: string; published: string; this: string };
   /** O JSON Schema de entrada (com os padrões opcionais), para gerar os campos. */
   jsonSchema: () => JsonSchema;
   /** Valida a definição inteira; os problemas vêm com o caminho do campo. */
@@ -52,6 +54,7 @@ export const SPECIES_EDITOR: ContentEditorKind = {
   kind: 'species',
   label: 'Espécie',
   plural: 'Espécies',
+  words: { new: 'Nova espécie', published: 'Publicadas', this: 'esta espécie' },
   jsonSchema: () => jsonSchemaOf('species', SpeciesSchema),
   validate: (value) => {
     const parsed = SpeciesSchema.safeParse(value);
@@ -80,7 +83,98 @@ export const SPECIES_EDITOR: ContentEditorKind = {
   },
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR];
+/** As concessões de todos os níveis, com as de dentro das opções de escolha. */
+function allGrants(grants: readonly Grant[]): Grant[] {
+  return grants.flatMap(grant => grant.kind === 'choice' && grant.options.pick === 'option'
+    ? [grant, ...allGrants(grant.options.options.flatMap(option => [...option.grants, ...option.levels.flatMap(level => level.grants)]))]
+    : [grant]);
+}
+
+/** As proficiências concedidas de uma categoria, para o resumo da ficha. */
+function proficiencies(grants: readonly Grant[], category: string): string {
+  return allGrants(grants).flatMap(grant => grant.kind === 'effect' && grant.effect.type === 'grant_proficiency' && grant.effect.category === category
+    ? [valueLabel(grant.effect.id)] : []).join(', ');
+}
+
+const sourceOf = (value: JsonValue): Record<string, JsonValue> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
+
+export const BACKGROUND_EDITOR: ContentEditorKind = {
+  kind: 'background',
+  label: 'Antecedente',
+  plural: 'Antecedentes',
+  words: { new: 'Novo antecedente', published: 'Publicados', this: 'este antecedente' },
+  jsonSchema: () => jsonSchemaOf('background', BackgroundSchema),
+  validate: (value) => {
+    const parsed = BackgroundSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'background', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, description: '', abilityOptions: ['str', 'dex', 'con'], levels: [] }),
+  project: (value) => {
+    const parsed = BackgroundSchema.safeParse(value);
+    const background: Partial<Background> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const grants = (background.levels ?? []).flatMap(level => level.grants);
+    const feat = grants.find(grant => grant.kind === 'feat');
+    const description = text(source.description);
+    return {
+      id: text(source.id) ?? 'homebrew_background',
+      name: text(source.name) ?? 'Antecedente sem nome',
+      subtype: 'background',
+      ...(description ? { description } : {}),
+      details: {
+        abilityScores: (background.abilityOptions ?? []).map(ability => valueLabel(ability)).join(', ') || undefined,
+        originFeat: feat?.kind === 'feat' ? valueLabel(feat.featId) : undefined,
+        skills: proficiencies(grants, 'skill') || undefined,
+        tool: proficiencies(grants, 'tool') || undefined,
+      },
+    };
+  },
+};
+
+const FEAT_TYPE: Record<Feat['category'], string> = { origin: 'origin', general: 'general', fighting_style: 'fightingStyle', epic_boon: 'epicBoon' };
+
+/** O pré-requisito escrito, para o resumo da ficha. */
+function prerequisiteText(prerequisite: Feat['prerequisite']): string | undefined {
+  if (!prerequisite) return undefined;
+  const parts = [
+    prerequisite.minLevel ? `Nível ${prerequisite.minLevel}+` : undefined,
+    Object.entries(prerequisite.anyAbilityAtLeast ?? {}).map(([ability, score]) => `${valueLabel(ability)} ${score}`).join(' ou ') || undefined,
+    prerequisite.feature ? valueLabel(prerequisite.feature) : undefined,
+  ];
+  return parts.filter(Boolean).join(', ') || undefined;
+}
+
+export const FEAT_EDITOR: ContentEditorKind = {
+  kind: 'feat',
+  label: 'Talento',
+  plural: 'Talentos',
+  words: { new: 'Novo talento', published: 'Publicados', this: 'este talento' },
+  jsonSchema: () => jsonSchemaOf('feat', FeatSchema),
+  validate: (value) => {
+    const parsed = FeatSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'feat', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, description: '', category: 'general', repeatable: false, grants: [] }),
+  project: (value) => {
+    const parsed = FeatSchema.safeParse(value);
+    const feat: Partial<Feat> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const description = text(source.description);
+    return {
+      id: text(source.id) ?? 'homebrew_feat',
+      name: text(source.name) ?? 'Talento sem nome',
+      subtype: 'feat',
+      ...(description ? { description } : {}),
+      details: {
+        featType: feat.category ? FEAT_TYPE[feat.category] : undefined,
+        prerequisites: prerequisiteText(feat.prerequisite),
+        repeatable: feat.repeatable,
+      },
+    };
+  },
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

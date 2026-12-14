@@ -258,3 +258,19 @@
     transition: none;
   }
 }
+
+/* `.row > label` estica o rótulo; aqui o seletor de adicionar fica junto dele, à esquerda. */
+.content-editor .schema-optional {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.content-editor .schema-optional > label {
+  flex: 0 0 auto;
+}
+
+.content-editor .schema-optional select,
+.content-editor .schema-optional input {
+  flex: 0 1 16rem;
+  width: auto;
+}

@@ -131,6 +131,34 @@ describe('content catalog: drafts, publication and players', () => {
   });
 });
 
+describe('content references of grants (note 0235)', () => {
+  it('requires the granted feats and spells to exist when publishing', () => {
+    const { session, records } = table();
+    const acolyte = compendium.backgrounds.find((b) => b.id === 'acolyte');
+    if (!acolyte) throw new Error('acolyte missing');
+    const orphan = { ...acolyte, id: 'homebrew_orphan', levels: [{ level: 1, grants: [{ kind: 'feat' as const, featId: 'homebrew_missing_feat' }] }] };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'background', definition: orphan } } });
+    const draft = records()[0];
+    if (!draft) throw new Error('missing draft');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe('Talento inexistente: homebrew_missing_feat');
+
+    const spellFeat = { id: 'homebrew_spell_feat', name: 'Magia', category: 'origin' as const, repeatable: false, grants: [{ kind: 'effect' as const, effect: { type: 'grant_spell' as const, spellId: 'homebrew_missing_spell', ability: 'int' as const, uses: 'at_will' as const } }] };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'feat', definition: spellFeat } } });
+    const feat = records().find((r) => r.kind === 'feat');
+    if (!feat) throw new Error('missing feat');
+    expect(reason(session.handle(GM.playerId, { kind: 'content.publish', data: { id: feat.id, expectedRevision: 1 } }))).toBe('Magia inexistente: homebrew_missing_spell');
+
+    // Um antecedente que concede um talento publicado da campanha passa.
+    const own = { id: 'homebrew_own_feat', name: 'Próprio', category: 'origin' as const, repeatable: false, grants: [] };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'feat', definition: own } } });
+    const ownRecord = records().find((r) => r.definition.id === 'homebrew_own_feat');
+    if (!ownRecord) throw new Error('missing own feat');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: ownRecord.id, expectedRevision: 1 } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'background', definition: { ...orphan, levels: [{ level: 1, grants: [{ kind: 'feat', featId: 'homebrew_own_feat' }] }] } } } }))).toBe(true);
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 2 } }))).toBe(true);
+  });
+});
+
 describe('content catalog limits', () => {
   it('bounds dice in any field and the catalog as a whole', () => {
     expect(diceProblem(`${MAX_CONTENT_DICE}d6`)).toBeUndefined();

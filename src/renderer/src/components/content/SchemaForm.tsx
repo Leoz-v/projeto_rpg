@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { fieldLabel, valueLabel } from './labels';
 import {
-  defaultFor, discriminatorOf, isNullable, isObject, type JsonObject, type JsonSchema, type JsonValue, type Path,
+  defaultFor, discriminatorOf, isNullable, isObject, isRecord, itemsOf, type JsonObject, type JsonSchema, type JsonValue, type Path,
   pathKey, resolve, switchVariant, variantIndex, variantKey, variantsOf,
 } from './schema-form';
 
@@ -52,8 +52,8 @@ export function SchemaField(props: FieldProps): ReactNode {
   if (node.enum) return <EnumField {...props} node={node} />;
   const type = Array.isArray(node.type) ? node.type[0] : node.type;
   switch (type) {
-    case 'object': return <ObjectField {...props} node={node} hideLegend={props.bare} />;
-    case 'array': return <ArrayField {...props} node={node} />;
+    case 'object': return isRecord(node) ? <RecordField {...props} node={node} /> : <ObjectField {...props} node={node} hideLegend={props.bare} />;
+    case 'array': return node.prefixItems ? <TupleField {...props} node={node} /> : <ArrayField {...props} node={node} />;
     case 'string': return <TextField {...props} node={node} />;
     case 'integer':
     case 'number': return <NumberField {...props} node={node} />;
@@ -223,7 +223,7 @@ function ObjectField({ node, root, value, onChange, path, label, issues, idPrefi
 
 function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix }: FieldProps) {
   const list: JsonValue[] = Array.isArray(value) ? value : [];
-  const items = resolve(node.items ?? {}, root);
+  const items = resolve(itemsOf(node) ?? {}, root);
   const id = fieldId(idPrefix, path);
   const messages = issues.get(pathKey(path));
   const full = node.maxItems !== undefined && list.length >= node.maxItems;
@@ -275,6 +275,56 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
     </ol>
     <button type="button" className="secondary schema-add" disabled={full} aria-label={`Adicionar em ${label}`}
       onClick={() => { onChange([...list, defaultFor(items, root)]); }}>+ Adicionar</button>
+    <Errors id={`${id}-error`} messages={messages} />
+  </fieldset>;
+}
+
+/** Uma tupla: posições fixas, sem adicionar nem remover (ex.: os três atributos de um antecedente). */
+function TupleField({ node, root, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const list: JsonValue[] = Array.isArray(value) ? value : [];
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  return <fieldset className="schema-object schema-tuple" aria-describedby={messages ? `${id}-error` : undefined}>
+    <legend>{label}</legend>
+    <div className="row">
+      {(node.prefixItems ?? []).map((item, index) => <SchemaField key={index} node={item} root={root} value={list[index]}
+        path={[...path, index]} label={`${index + 1}º`} issues={issues} idPrefix={idPrefix}
+        onChange={next => { const copy = [...list]; copy[index] = next; onChange(copy); }} />)}
+    </div>
+    <Errors id={`${id}-error`} messages={messages} />
+  </fieldset>;
+}
+
+/** Um registro: chaves escolhidas de uma lista (ou digitadas), cada uma com o seu valor. */
+function RecordField({ node, root, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const object: JsonObject = isObject(value) ? value : {};
+  const values = typeof node.additionalProperties === 'object' ? node.additionalProperties : {};
+  const keys = resolve(node.propertyNames ?? {}, root).enum?.map(String);
+  const [typed, setTyped] = useState('');
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const remaining = keys?.filter(key => !Object.hasOwn(object, key)) ?? [];
+  const add = (key: string) => { if (key && !Object.hasOwn(object, key)) onChange({ ...object, [key]: defaultFor(values, root) }); };
+  return <fieldset className="schema-object schema-record" aria-describedby={messages ? `${id}-error` : undefined}>
+    <legend>{label}</legend>
+    {Object.keys(object).length === 0 && <p className="hint">Nenhum item.</p>}
+    {Object.entries(object).map(([key, entry]) => <div key={key} className="schema-property">
+      <SchemaField node={values} root={root} value={entry} path={[...path, key]} label={valueLabel(key)} issues={issues} idPrefix={idPrefix}
+        onChange={next => { onChange({ ...object, [key]: next }); }} />
+      <button type="button" className="link danger schema-remove-optional" aria-label={`Remover ${valueLabel(key)}`}
+        onClick={() => { onChange(Object.fromEntries(Object.entries(object).filter(([name]) => name !== key))); }}>Remover</button>
+    </div>)}
+    {keys ? remaining.length > 0 && <div className="schema-optional row">
+      <label htmlFor={`${id}-add`} className="hint">Adicionar</label>
+      <select id={`${id}-add`} value="" onChange={e => { add(e.target.value); }}>
+        <option value="">Escolha…</option>
+        {remaining.map(key => <option key={key} value={key}>{valueLabel(key)}</option>)}
+      </select>
+    </div> : <div className="schema-optional row">
+      <label htmlFor={`${id}-add`} className="hint">Nova chave</label>
+      <input id={`${id}-add`} value={typed} onChange={e => { setTyped(e.target.value); }} />
+      <button type="button" className="secondary small" disabled={!typed.trim()} onClick={() => { add(typed.trim()); setTyped(''); }}>Adicionar</button>
+    </div>}
     <Errors id={`${id}-error`} messages={messages} />
   </fieldset>;
 }
