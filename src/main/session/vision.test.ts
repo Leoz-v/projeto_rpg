@@ -155,7 +155,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     const lightId = session.state.maps[mapId]?.lights[0]?.id ?? '';
     const checkAnonymousLight = (x: number) => {
       const playerView = session.viewFor(ANA.playerId);
-      const map = playerView.maps[mapId]!;
+      const map = playerView.maps[mapId];
+      const original = session.state.maps[mapId];
+      if (!map || !original) throw new Error('Expected player and host maps');
       const light = map.lights[0];
       expect(playerView.tokens[guardId]).toBeUndefined();
       expect(light).toMatchObject({
@@ -166,7 +168,7 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       expect(JSON.stringify(map.lights)).not.toContain(guardId);
       expect(SessionStateSchema.safeParse(playerView).success).toBe(true);
       expect(resolveActiveLightSources(map, Object.values(playerView.tokens))).toEqual(
-        resolveActiveLightSources(session.state.maps[mapId]!, Object.values(session.state.tokens)),
+        resolveActiveLightSources(original, Object.values(session.state.tokens)),
       );
     };
     checkAnonymousLight(7.5);
@@ -210,7 +212,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
 
     // A spell's caster may be concealed even when its attachment is visible.
     applyAndCheckViews(session, GM.playerId, { kind: 'light.remove', data: { mapId, lightId } }, views);
-    const mirielTokenId = Object.values(session.state.tokens).find((t) => t.characterId === mirielId)!.id;
+    const mirielToken = Object.values(session.state.tokens).find((t) => t.characterId === mirielId);
+    if (!mirielToken) throw new Error('Expected Miriel token');
+    const mirielTokenId = mirielToken.id;
     const point = { kind: 'point', x: 1, y: 1 } as const;
     const carried = { kind: 'token', tokenId: mirielTokenId } as const;
     applyAndCheckViews(session, GM.playerId, {
@@ -244,14 +248,19 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     }, views);
     const checkConcealedCaster = () => {
       const playerView = session.viewFor(ANA.playerId);
-      const map = playerView.maps[mapId]!;
-      const original = session.state.maps[mapId]!;
+      const map = playerView.maps[mapId];
+      const original = session.state.maps[mapId];
+      if (!map || !original) throw new Error('Expected player and host maps');
+      const [tokenDarkness, tokenLight, characterDarkness, characterLight] = original.lights;
+      if (!tokenDarkness || !tokenLight || !characterDarkness || !characterLight) {
+        throw new Error('Expected four original spell-linked lights');
+      }
       expect(playerView.tokens[guardId]).toBeUndefined();
       expect(map.lights).toHaveLength(4);
-      expect(map.lights[0]).toMatchObject({ id: original.lights[0]!.id, name: 'Escuridão', ownerId: null, attach: point });
-      expect(map.lights[1]).toMatchObject({ id: original.lights[1]!.id, name: 'Luz', ownerId: null, attach: carried });
-      expect(map.lights[2]).toMatchObject({ id: original.lights[2]!.id, name: 'Escuridão', ownerId: null, attach: point });
-      expect(map.lights[3]).toMatchObject({ id: original.lights[3]!.id, name: 'Luz', ownerId: null, attach: carried });
+      expect(map.lights[0]).toMatchObject({ id: tokenDarkness.id, name: 'Escuridão', ownerId: null, attach: point });
+      expect(map.lights[1]).toMatchObject({ id: tokenLight.id, name: 'Luz', ownerId: null, attach: carried });
+      expect(map.lights[2]).toMatchObject({ id: characterDarkness.id, name: 'Escuridão', ownerId: null, attach: point });
+      expect(map.lights[3]).toMatchObject({ id: characterLight.id, name: 'Luz', ownerId: null, attach: carried });
       for (const light of map.lights) {
         expect(light.spell).toBeUndefined();
         expect(light.itemInstanceId).toBeUndefined();
