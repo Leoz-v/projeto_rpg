@@ -145,6 +145,16 @@ describe('convertSpell (note 0148)', () => {
     expect(heal.spell?.resolution).toEqual([{ kind: 'heal', healing: { dice: '1d6', perSlot: '1d6', addModifier: true }, count: { base: 3 }, endConditions: [] }]);
   });
 
+  it('suggests self teleportation independently of spell name, but not ambiguous variants',()=>{
+    const text=(description:string,duration='Instantaneous')=>['Shadow Skip','Level 1 Conjuration (Wizard)','Casting Time: Bonus Action Range: Self Components: V Duration: '+duration,description].join('\n');
+    const parsed=convertSpell(text('You teleport up to 45 feet to an unoccupied space that you can see.'));
+    expect(parsed.suggested).toEqual(['resolution']);
+    expect(parsed.spell?.resolution).toEqual([{kind:'teleport',subject:'self',distanceFeet:45,requiresSight:true,requiresUnoccupiedSpace:true}]);
+    expect(convertSpell(text('You teleport up to 15 feet to an unoccupied space.')).spell?.resolution[0]).toMatchObject({requiresSight:false});
+    expect(convertSpell(text('You and one willing creature teleport up to 45 feet to an unoccupied space that you can see.')).spell?.resolution).toEqual([]);
+    expect(convertSpell(text('You teleport up to 45 feet to an unoccupied space that you can see.','Concentration, up to 1 minute')).spell?.resolution).toEqual([]);
+  });
+
   it('leaves the text alone when it has no roll to suggest', () => {
     const result = convertSpell(['Quiet Room', 'Level 1 Abjuration (Wizard)', 'Casting Time: 1 minute or Ritual Range: Touch Components: S Duration: 1 hour', 'You touch a door. For the duration, sound does not pass through it.'].join('\n'));
     expect(result.problems).toEqual([]);

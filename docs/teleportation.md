@@ -37,3 +37,29 @@ O formulário usa o mesmo visualizador 3D da mesa em modo de rascunho isolado. A
 ## Névoa visual de teleporte
 
 A resolução bem-sucedida adiciona uma marca opcional ao registro de chat, sem coordenadas. Cada cliente deriva os dois pontos exclusivamente de snapshots consecutivos já filtrados pela visibilidade do Host. Sem detecção precisa em ambos os pontos, não há efeito; prévias do mestre, seletores embutidos, troca de mapa, reconexão, histórico e saltos de revisão não reproduzem animações. A névoa prateada dura aproximadamente 720 ms, em duas nuvens independentes sem trajeto entre elas; o token já está na posição autoritativa. Em 2D ela fica sob a máscara de visão, em 3D é projetada na HUD. Respeita a preferência do sistema por movimento reduzido. Não há sincronização de relógio, áudio nem atraso artificial do movimento.
+
+## Contrato reutilizável para magias importadas e homebrew
+
+Não há tratamento por nome ou ID da magia. Inclua uma parte em `resolution` no JSON validado por `SpellSchema`:
+
+```json
+{
+  "kind": "teleport",
+  "subject": "self",
+  "distanceFeet": 40,
+  "distancePerSlotFeet": 10,
+  "requiresSight": true,
+  "requiresUnoccupiedSpace": true,
+  "timing": "cast",
+  "animation": {
+    "departure": "flash",
+    "arrival": "rings",
+    "color": 3386094,
+    "durationMs": 900
+  }
+}
+```
+
+`distancePerSlotFeet` é opcional e calculado pelo motor no círculo usado; o Host recebe a distância resolvida. `timing: "cast"` permite incluir explicitamente a parte na conjuração inicial, inclusive em magias compostas; `"manual"` deixa para o chat. Sem timing, preserva-se a política anterior. Cada parte de teleporte é de uso único por conjuração, mesmo em magias de duração longa, até haver contrato explícito de duração/recorrência. As animações aceitam `mist`, `flash`, `rings` e `none` em cada extremidade, cor RGB inteira opcional e duração de 150–2000 ms. Sem configuração, usa-se a névoa prateada. Nenhum código, URL ou autorização é aceito no efeito visual.
+
+O conversor de texto sugere a resolução apenas para a frase simples de teleporte próprio instantâneo em espaço desocupado; revisão humana é necessária. Importadores de JSON devem preservar o campo `resolution` e validar com o schema compartilhado, não deduzir uma automação pelo ID. A integração externa ainda depende de o importador realmente fornecer esses dados. O serviço interno `teleportToken` pode ser reutilizado por outras fontes autorizadas. Transporte de terceiros, grupos, destinos entre mapas, recorrência e espaços ocupados ainda não fazem parte deste contrato.

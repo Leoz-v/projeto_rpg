@@ -755,7 +755,7 @@ function SpellEffect({ entry, state, viewer }: { entry: CastEntry; state: Sessio
   return (
     <ul className="spell-parts">
       {effect.parts.map((part, i) => {
-        const spent = once && used.has(i);
+        const spent = (once || part.kind==='teleport') && used.has(i);
         return (
           <li key={i}>
             <p>

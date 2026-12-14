@@ -14,6 +14,11 @@ describe('teleport mist from projected live snapshots',()=>{
     expect(events[0]).toMatchObject({from:{position:token.position},to:{position:moved.position},tokenId:'mage'});
     expect(deriveTeleportMist(after,after)).toEqual([]);
   });
+  it('uses declarative custom departure and arrival presets without consulting spell names',()=>{
+    const animation={departure:'flash' as const,arrival:'rings' as const,color:0x123456,durationMs:1000};
+    expect(deriveTeleportMist(before,{...after,state:{...after.state,chat:[{...entry,label:'Imported Spell',teleportAnimation:animation}]}})[0]?.animation).toEqual(animation);
+    expect(deriveTeleportMist(before,{...after,state:{...after.state,chat:[{...entry,teleportAnimation:{departure:'none',arrival:'none'}}]}})).toEqual([]);
+  });
   it('does not animate ordinary movement, replayed chat or skipped revisions',()=>{
     expect(deriveTeleportMist(before,{...after,state:{...after.state,chat:[]}})).toEqual([]);
     expect(deriveTeleportMist({...before,state:{...before.state,chat:[entry]}},after)).toEqual([]);

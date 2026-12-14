@@ -1,5 +1,6 @@
 import type { ChatEntry, Point, SessionState, Token } from '../../../shared/protocol';
 import type { TableView } from '../../../shared/ipc';
+import type { TeleportAnimation } from 'rules-engine/schemas';
 
 export type MistEndpoint=Pick<Token,'position'|'size'|'elevation'>;
 export interface TeleportMistEvent {
@@ -8,7 +9,10 @@ export interface TeleportMistEvent {
   tokenId:string;
   from:MistEndpoint;
   to:MistEndpoint;
+  animation:TeleportAnimation;
 }
+
+export const DEFAULT_TELEPORT_ANIMATION:Readonly<TeleportAnimation>={departure:'mist',arrival:'mist'};
 
 type MistToken=MistEndpoint&Pick<Token,'id'|'mapId'|'hidden'|'detectionLevel'>;
 type MistSnapshot={
@@ -44,13 +48,15 @@ export function deriveTeleportMist(before:MistSnapshot,after:MistSnapshot):Telep
   const animated=new Set<string>();
   for(const entry of b.chat.slice(Math.max(0,end-after.chatFrom))){
     if(entry.kind!=='spell_applied'||!entry.teleportAnimation||oldIds.has(entry.id))continue;
+    const animation=entry.teleportAnimation===true?DEFAULT_TELEPORT_ANIMATION:entry.teleportAnimation;
+    if(animation.departure==='none'&&animation.arrival==='none')continue;
     for(const result of entry.results){
       const id=result.targetTokenId,from=a.tokens[id],to=b.tokens[id];
       if(animated.has(id)||!precise(from,gm)||!precise(to,gm)||
         from.mapId!==b.activeMapId||to.mapId!==from.mapId||
         (samePosition(from.position,to.position)&&from.elevation===to.elevation))continue;
       animated.add(id);
-      events.push({id:entry.id,mapId:to.mapId,tokenId:id,from:endpoint(from),to:endpoint(to)});
+      events.push({id:entry.id,mapId:to.mapId,tokenId:id,from:endpoint(from),to:endpoint(to),animation:{...animation}});
     }
   }
   return events;

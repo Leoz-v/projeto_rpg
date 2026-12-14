@@ -10,10 +10,12 @@ import { riderOf } from './mounts';
 import { zoneSavesOnEnter } from './spell-zones';
 import { trapsOnMove } from './traps';
 
-type TeleportPolicy = { distanceFeet: number; requiresSight: boolean; requiresUnoccupiedSpace: true };
+export type TeleportPolicy = { distanceFeet: number; requiresSight: boolean; requiresUnoccupiedSpace: true };
 
-/** Host-only: call from a validated spell resolution, never from ordinary token.move. */
-export function teleportSelf(ctx: SessionContext, playerId: string, role: Role, token: Token, destination: Point, policy: TeleportPolicy): PatchOp[] {
+/** Host-only movement primitive. The calling spell/item/feature must first
+ * authorize the ability, its resource cost, subject and use timing. This
+ * primitive independently enforces token control and destination legality. */
+export function teleportToken(ctx: SessionContext, playerId: string, role: Role, token: Token, destination: Point, policy: TeleportPolicy): PatchOp[] {
   if (role !== 'gm' && !ctx.controls(playerId, token)) throw notAllowed('Você não controla este token');
   const map = ctx.map(token.mapId);
   if (token.dead) throw violation('Token derrotado não pode se teleportar');

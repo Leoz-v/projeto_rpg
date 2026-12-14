@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDice, addFlat, cantripTier, multiplyDice, initialSpellPartIndices, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
-import { SpellCureOptionSchema, SpellRevivePartSchema } from '../../src/schemas';
+import { SpellCureOptionSchema, SpellRevivePartSchema, SpellSchema, SpellTeleportPartSchema } from '../../src/schemas';
 import type { ResolvedSpellPart } from '../../src/engine/spells';
 
 const damageOf = (part: ResolvedSpellPart | undefined) => (part && 'damage' in part ? part.damage : []);
@@ -58,6 +58,20 @@ describe('resolveSpellParts', () => {
     expect(resolveSpellParts(misty, { slotLevel: 5, characterLevel: 9, modifier: 4 })).toEqual([
       { kind: 'teleport', subject: 'self', distanceFeet: 30, requiresSight: true, requiresUnoccupiedSpace: true },
     ]);
+  });
+
+  it('resolves arbitrary spell IDs, explicit initial timing, range scaling and declarative animation',()=>{
+    const source=spell('misty_step');
+    const teleport=SpellTeleportPartSchema.parse({kind:'teleport',subject:'self',distanceFeet:20,distancePerSlotFeet:10,requiresSight:false,requiresUnoccupiedSpace:true,timing:'cast',label:'Shift',animation:{departure:'flash',arrival:'rings',color:0x33aaee,durationMs:900}});
+    const custom=SpellSchema.parse({...source,id:'world_arcane_shift',name:'Arcane Shift',resolution:[teleport]});
+    expect(initialSpellPartIndices(custom)).toEqual([0]);
+    expect(resolveSpellParts(custom,{slotLevel:4,characterLevel:7,modifier:3})[0]).toEqual({...teleport,distancePerSlotFeet:undefined,distanceFeet:40});
+    const manual={...custom,resolution:[{...teleport,timing:'manual' as const}]};
+    expect(initialSpellPartIndices(manual)).toEqual([]);
+    const compound=SpellSchema.parse({...custom,resolution:[teleport,{kind:'heal',label:'Heal',healing:{dice:'1d4'}}]});
+    expect(initialSpellPartIndices(compound)).toEqual([0]);
+    expect(SpellTeleportPartSchema.safeParse({...teleport,animation:{departure:'flash',arrival:'rings',durationMs:99999}}).success).toBe(false);
+    expect(SpellTeleportPartSchema.safeParse({...teleport,animation:{departure:'custom_script',arrival:'rings'}}).success).toBe(false);
   });
 
   it('Fireball: 8d6 Fire, Dexterity save for half, +1d6 per slot above 3', () => {

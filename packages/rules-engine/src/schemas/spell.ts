@@ -256,15 +256,33 @@ export const SpellWeaponAttackPartSchema = z.strictObject({
   extra: z.array(z.strictObject({ level: z.int().min(1).max(20), dice: DiceSchema })).default([]),
 });
 
-/** Deslocamento instantâneo, distinto do alcance da conjuração (Self). */
-export const SpellTeleportPartSchema = z.strictObject({
-  ...partLabel,
+/** Declarative, bounded effects: no script, executable expression or URL.
+ * Defaults retain the existing silvery mist for older spell definitions. */
+export const TeleportAnimationPresetSchema = z.enum(['mist','flash','rings','none']);
+export const TeleportAnimationSchema = z.strictObject({
+  departure: TeleportAnimationPresetSchema,
+  arrival: TeleportAnimationPresetSchema,
+  color: z.int().min(0).max(0xffffff).optional(),
+  durationMs: z.int().min(150).max(2000).optional(),
+});
+export type TeleportAnimation = z.infer<typeof TeleportAnimationSchema>;
+
+/** Shared catalog and resolved-wire contract. All movement is Host validated.
+ * Timing is explicit for compound or lasting spells; no spell ID dispatch. */
+export const teleportPartFields = {
   count: z.never().optional(),
   kind: z.literal('teleport'),
   subject: z.literal('self'),
   distanceFeet: z.int().positive().max(10000),
   requiresSight: z.boolean(),
   requiresUnoccupiedSpace: z.literal(true),
+  timing: z.enum(['cast','manual']).optional(),
+  animation: TeleportAnimationSchema.optional(),
+};
+export const SpellTeleportPartSchema = z.strictObject({
+  ...partLabel,
+  ...teleportPartFields,
+  distancePerSlotFeet: z.int().positive().max(10000).optional(),
 });
 
 export const SpellPartSchema = z.discriminatedUnion('kind', [
@@ -323,6 +341,10 @@ export const SpellSchema = z
     }
     if (spell.resolution.filter((p) => !p.label).length > 1) ctx.addIssue({ code: 'custom', message: 'mais de uma parte sem nome' });
     for (const p of spell.resolution) {
+      if (p.kind === 'teleport' && p.distancePerSlotFeet !== undefined &&
+        (spell.level === 0 || p.distanceFeet + (9-spell.level)*p.distancePerSlotFeet > 10000)) {
+        ctx.addIssue({code:'custom',message:'alcance escalado de teleporte inválido'});
+      }
       if (p.kind === 'save' && p.conditionChoice && p.onFailConditions.length < 2) ctx.addIssue({ code: 'custom', message: 'escolha de condição com menos de duas' });
       if (p.kind === 'heal' && p.healing === 'full' && p.temporary) ctx.addIssue({ code: 'custom', message: 'PV temporários não podem ser "todos"' });
       if (p.kind === 'buff' && p.effects.length === 0 && p.options.length === 0) ctx.addIssue({ code: 'custom', message: 'bônus de magia sem efeito' });

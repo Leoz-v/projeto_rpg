@@ -11,9 +11,8 @@ export function prefersReducedMistMotion():boolean {
   return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Local visual only. No assets, sound, token interpolation or network writes.
- * Two independent silvery clouds deliberately never draw a path between them.
- */
+/** Reusable local teleport VFX. No assets, scripts, sound or network writes.
+ * Independent departure and arrival presets never draw a path between them. */
 export class TeleportMist {
   readonly graphics=new Graphics();
   private active:Active[]=[];
@@ -29,22 +28,37 @@ export class TeleportMist {
     const g=this.graphics.clear();
     if(prefersReducedMistMotion()){this.active=[];return;}
     const now=performance.now();
-    this.active=this.active.filter(({event,started})=>now-started<MIST_DURATION_MS&&visible(event));
+    this.active=this.active.filter(({event,started})=>now-started<(event.animation.durationMs??MIST_DURATION_MS)&&visible(event));
     for(const {event,started} of this.active){
-      const progress=Math.max(0,(now-started)/MIST_DURATION_MS);
+      const progress=Math.max(0,(now-started)/(event.animation.durationMs??MIST_DURATION_MS));
       project(event).forEach((center,index)=>{
         if(!center||!Number.isFinite(center.x)||!Number.isFinite(center.y)||center.radius<=0)return;
         const p=Math.max(0,Math.min(1,(progress-index*0.12)/0.88));
         const alpha=Math.sin(Math.PI*p);
         if(alpha<=0)return;
         const {x,y,radius:r}=center;
-        g.circle(x,y,r*(0.45+0.75*p)).stroke({color:0xe2e9ff,alpha:0.55*alpha,width:Math.max(1,r*0.055)});
+        const preset=index===0?event.animation.departure:event.animation.arrival;
+        if(preset==='none')return;
+        const color=event.animation.color??(preset==='mist'?0xc4d4ec:preset==='flash'?0xffefd4:0xa7baff);
+        if(preset==='flash'){
+          g.circle(x,y,r*(0.35+0.9*p)).fill({color,alpha:0.48*alpha});
+          g.circle(x,y,r*(0.2+0.3*p)).fill({color:0xffffff,alpha:0.7*alpha});
+          return;
+        }
+        if(preset==='rings'){
+          for(let i=0;i<3;i++){
+            const radius=r*(0.25+i*0.23+p*0.65);
+            g.circle(x,y,radius).stroke({color,alpha:alpha*(0.85-i*0.19),width:Math.max(1,r*0.045)});
+          }
+          return;
+        }
+        g.circle(x,y,r*(0.45+0.75*p)).stroke({color:event.animation.color??0xe2e9ff,alpha:0.55*alpha,width:Math.max(1,r*0.055)});
         for(let i=0;i<14;i++){
           const angle=i*2.399963+index*0.9+p*0.7;
           const distance=r*(0.15+(i%5)*0.13+p*0.38);
           const cx=x+Math.cos(angle)*distance,cy=y+Math.sin(angle)*distance*0.72;
           const puff=r*(0.11+(i%3)*0.055)*(0.8+p*0.65);
-          g.circle(cx,cy,puff).fill({color:i%3===0?0xffffff:0xc4d4ec,alpha:0.17*alpha});
+          g.circle(cx,cy,puff).fill({color:i%3===0?0xffffff:color,alpha:0.17*alpha});
           g.circle(cx,cy,puff*0.55).fill({color:0xf5f7ff,alpha:0.15*alpha});
         }
       });

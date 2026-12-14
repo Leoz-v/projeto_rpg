@@ -57,7 +57,7 @@ import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, 
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 import { requireCombatTargets } from './combat-targets';
-import { teleportSelf } from './teleportation';
+import { teleportToken } from './teleportation';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -687,7 +687,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (!part) throw violation('Parte da magia não encontrada');
   const user = spellUser(ctx, playerId, role, entry, effect);
   requireNotCountered(ctx, entry.id);
-  if (entry.duration === 'Instantaneous' && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
+  if ((entry.duration === 'Instantaneous' || part.kind === 'teleport') && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
     throw violation('Esta parte da magia já foi usada');
   }
   if (entry.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${entry.spellName}`);
@@ -710,13 +710,13 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
         data.careful !== undefined || data.heightened !== undefined || data.sculpt !== undefined) {
       throw violation('Opções incompatíveis com teleporte');
     }
-    const moved = teleportSelf(ctx, playerId, role, caster, data.destination, part);
+    const moved = teleportToken(ctx, playerId, role, caster, data.destination, part);
     return [
       ...moved,
       ctx.appendChat({
         kind: 'spell_applied', ...ctx.entryBase(playerId),
         spellOf: { entryId: entry.id, part: data.part }, casterName: user.name, label: partLabel(entry, part),
-        teleportAnimation: true,
+        ...(part.animation?.departure==='none'&&part.animation.arrival==='none' ? {} : {teleportAnimation:part.animation??true}),
         results: [{ targetTokenId: caster.id, targetName: caster.name, notes: ['Teleporte realizado'] }],
       }),
     ];
