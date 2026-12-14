@@ -132,6 +132,7 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │       └── store/       # Estado reativo da UI
 │   └── shared/              # Tipos da API de IPC (ipc.ts), schemas Zod (ipc-schemas.ts), protocolo de rede e versões
 ├── e2e/                     # Testes de ponta a ponta (Playwright) com o app de verdade
+├── scripts/                 # Scripts do workspace (typecheck em paralelo, nota 0249)
 └── docs/
     ├── decisions/           # Registro de decisões (NNNN-titulo.md)
     ├── roadmap.md           # Histórico completo do Roadmap (fases, PRs, versões)
@@ -217,8 +218,14 @@ pnpm test
 # Testes de ponta a ponta (gera o build e abre o app)
 pnpm test:e2e
 
-# Checagem de tipos e lint em todo o workspace
+# Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
+
+# Lint completo, sem cache (o da CI; nota 0249)
+pnpm lint:full
+
+# Um arquivo de ponta a ponta, depois de `pnpm exec electron-vite build`
+pnpm exec playwright test e2e/content.spec.ts
 
 # Build e empacotamento local (electron-builder)
 pnpm build

@@ -17,8 +17,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "electron-vite build && playwright test",
-    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.e2e.json --noEmit && pnpm --filter rules-engine typecheck",
-    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js ."
+    "typecheck": "node scripts/typecheck.mjs",
+    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
+    "lint:full": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js ."
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
