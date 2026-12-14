@@ -26,18 +26,43 @@ export function recipientName(view: TableView, recipient: CompendiumRecipient, c
   return token.name;
 }
 
-function liveTarget(node: HTMLElement, recipient: CompendiumRecipient): boolean {
-  return node.isConnected && !node.closest('[hidden], [inert], [aria-hidden="true"]') &&
-    (recipient.kind !== 'character' || !!node.querySelector('.character-mode-toggle[aria-pressed="true"]'));
+function frameRecipient(node: HTMLElement): CompendiumRecipient | undefined {
+  const kind = node.dataset.compendiumRecipientKind;
+  const id = node.dataset.compendiumRecipientId;
+  return (kind === 'character' || kind === 'npc') && id ? { kind, id } : undefined;
 }
 
-export function CompendiumDragHandle({ entry }: { entry: CompendiumEntry }) {
-  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry } });
-  return <button type="button" className="secondary compendium-drag-handle" ref={setNodeRef}
-    {...attributes} {...listeners} aria-label={'Arrastar ' + entry.name}
-    title="Arraste para uma ficha editável" style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
-    <Icon name="grip-vertical" />
-  </button>;
+function liveTarget(node: HTMLElement, recipient: CompendiumRecipient): boolean {
+  const current = frameRecipient(node);
+  // An explicit, confirmed external drop is independent of the sheet's local
+  // edit-mode toggle. Authorization still comes from the current host state.
+  return node.isConnected && node.dataset.compendiumMinimized !== 'true' &&
+    !node.closest('[hidden], [inert], [aria-hidden="true"]') &&
+    current?.id === recipient.id && current.kind === recipient.kind;
+}
+
+function frameAt(point: { x: number; y: number }): HTMLElement | null {
+  return document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-compendium-frame]') ?? null;
+}
+
+export function CompendiumResultRow({ entry, children }: { entry: CompendiumEntry; children: ReactNode }) {
+  const draggable = entry.category === 'items' || entry.category === 'spells';
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
+    id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry }, disabled: !draggable,
+  });
+  return <li className="compendium-result-row" ref={setNodeRef} data-compendium-draggable={draggable || undefined}
+    onPointerDown={event => {
+      // A normal click still opens details; moving past the sensor threshold
+      // starts a drag from the name as well as from the dedicated grip.
+      if (draggable && event.target instanceof Element && event.target.closest('summary')) listeners?.onPointerDown?.(event);
+    }}>
+    {draggable && <button type="button" className="secondary compendium-drag-handle" ref={setActivatorNodeRef}
+      {...attributes} {...listeners} aria-label={'Arrastar ' + entry.name}
+      title="Arraste para uma ficha aberta" style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
+      <Icon name="grip-vertical" />
+    </button>}
+    {children}
+  </li>;
 }
 
 export function useCompendiumDropTarget(id: string, recipient: CompendiumRecipient | undefined, minimized: boolean) {
@@ -153,36 +178,59 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
 export function CompendiumDropProvider({ view, children }: { view: TableView; children: ReactNode }) {
   const [active, setActive] = useState<CompendiumEntry>();
   const [drop, setDrop] = useState<Drop>();
+  const [notice, setNotice] = useState<string>();
+  const released = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    // Capture the real release point before dnd-kit's document listener
+    // finalizes the drag. Collision state may lag behind the last pointer move.
+    const pointerUp = (event: PointerEvent) => { released.current = { x: event.clientX, y: event.clientY }; };
+    document.addEventListener('pointerup', pointerUp, true);
+    return () => { document.removeEventListener('pointerup', pointerUp, true); };
+  }, []);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
   const collision: CollisionDetection = ({ active: drag, pointerCoordinates, collisionRect, droppableContainers }) => {
     const entry = drag.data.current?.entry as CompendiumEntry | undefined;
     if (!entry || drop) return [];
     const point = pointerCoordinates ?? { x: collisionRect.left + collisionRect.width / 2, y: collisionRect.top + collisionRect.height / 2 };
-    const hit = document.elementFromPoint(point.x, point.y);
-    if (!hit) return [];
+    const frame = frameAt(point);
+    if (!frame) return [];
     for (const target of droppableContainers) {
       const node = target.node.current;
       const recipient = target.data.current?.recipient as CompendiumRecipient | undefined;
-      if (node?.contains(hit) && recipient && liveTarget(node, recipient) && recipientName(view, recipient, entry.category)) return [{ id: target.id }];
+      if (node === frame && recipient && liveTarget(frame, recipient) && recipientName(view, recipient, entry.category)) return [{ id: target.id }];
     }
     return [];
   };
   function finish(event: DragEndEvent) {
     setActive(undefined);
     const entry = event.active.data.current?.entry as CompendiumEntry | undefined;
-    const recipient = event.over?.data.current?.recipient as CompendiumRecipient | undefined;
-    const node = event.over ? document.getElementById(String(event.over.id)) : null;
-    if (!drop && entry && recipient && node && liveTarget(node, recipient) && recipientName(view, recipient, entry.category)) {
+    const point = released.current;
+    released.current = null;
+    // Mouse/touch uses the actual visible window under the release point.
+    // Keyboard dragging continues to use the collision target.
+    const node = event.activatorEvent instanceof PointerEvent && point
+      ? frameAt(point)
+      : event.over ? document.getElementById(String(event.over.id)) : null;
+    if (drop || !entry || !node) return;
+    const recipient = frameRecipient(node);
+    if (recipient && liveTarget(node, recipient) && recipientName(view, recipient, entry.category)) {
       setDrop({ entry, recipient, node });
+    } else {
+      setNotice(entry.category === 'spells'
+        ? 'Magias só podem ser concedidas pelo mestre a uma ficha de personagem disponível.'
+        : 'Esta ficha não está disponível para receber itens.');
     }
   }
   return <DndContext sensors={sensors} collisionDetection={collision}
-    onDragStart={event => { setActive(event.active.data.current?.entry as CompendiumEntry | undefined); }}
-    onDragCancel={() => { setActive(undefined); }} onDragEnd={finish}>
+    onDragStart={event => { released.current = null; setNotice(undefined); setActive(event.active.data.current?.entry as CompendiumEntry | undefined); }}
+    onDragCancel={() => { released.current = null; setActive(undefined); }} onDragEnd={finish}>
     {children}
     <DragOverlay dropAnimation={null} zIndex={100000} style={{ pointerEvents: 'none' }}>
       {active && <span className="tag" style={{ pointerEvents: 'none' }}>{active.name}</span>}
     </DragOverlay>
+    {notice && <div className="compendium-drop-notice" role="status">{notice}
+      <button type="button" className="secondary" aria-label="Dispensar mensagem" onClick={() => { setNotice(undefined); }}>×</button>
+    </div>}
     {drop && <DropForm drop={drop} view={view} onClose={() => { setDrop(undefined); }} />}
   </DndContext>;
 }

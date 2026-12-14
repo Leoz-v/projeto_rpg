@@ -239,6 +239,10 @@ function FloatingFrame({
   return (
     <div
       id={'compendium-target:' + win.spec.id}
+      data-compendium-frame=""
+      data-compendium-recipient-kind={recipient?.kind}
+      data-compendium-recipient-id={recipient?.id}
+      data-compendium-minimized={win.minimized}
       ref={setNodeRef}
       data-compendium-over={isOver || undefined}
       style={{

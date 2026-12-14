@@ -740,7 +740,10 @@
 .compendium-location > button { align-self: flex-start; }
 .compendium-location p { margin: 0; }
 
-/* The grip is separate from the details summary so opening descriptions never starts a drag. */
+/* Both the summary and the grip support dragging; clicks still open details. */
 .compendium-result-row { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
 .compendium-result-row > .compendium-entry { flex: 1; min-width: 0; }
 .compendium-drag-handle { flex: 0 0 auto; padding-inline: 4px; }
+
+.compendium-result-row[data-compendium-draggable="true"] summary { cursor: grab; touch-action: none; }
+.compendium-drop-notice { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 100001; display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; background: var(--panel, #211b19); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 16px #0008; max-width: calc(100vw - 2rem); }
