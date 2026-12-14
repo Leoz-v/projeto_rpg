@@ -5,6 +5,7 @@ import { publishedContent } from '../../../shared/protocol';
 import { ContentWorkspace } from './content/ContentWorkspace';
 import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Icon } from './Icon';
+import { CompendiumDragHandle } from './CompendiumSheetDrop';
 
 const CATEGORY_OPTIONS = [
   ['all', 'Todas as categorias'],
@@ -163,9 +164,11 @@ function Library({ active, revision }: { active: boolean; revision: string }) {
         <p className="error" role="alert">{error}</p>
         <button type="button" className="secondary" onClick={() => { setRetry(value => value + 1); }}>Tentar novamente</button>
       </div>}
+      {!directory && data && data.entries.some(entry => entry.category === 'items' || entry.category === 'spells') && <p className="hint">Arraste pelo ícone para uma ficha aberta em modo de edição. Magias concedidas: somente mestre, em fichas de personagem.</p>}
       {!directory && data && data.entries.length > 0 && <ul className="compendium-results unlist" aria-label="Entradas do compêndio">
         {data.entries.map(entry => (
-          <li key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`}>
+          <li className="compendium-result-row" key={`${entry.source}:${entry.category}:${entry.kind}:${entry.id}`}>
+            {(entry.category === 'items' || entry.category === 'spells') && <CompendiumDragHandle entry={entry} />}
             <details className="compendium-entry">
               <summary>
                 <span className="compendium-entry-label"><strong>{entry.name}</strong><small>{entry.kind}</small></span>
