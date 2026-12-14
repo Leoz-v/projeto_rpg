@@ -181,7 +181,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
 
     const mountFlat2dMap = async (): Promise<void> => {
       const surfaceGrid = new TerrainGrid(mapWidth, mapHeight);
-      const scene = await SceneManager.create(element, mapWidth, mapHeight);
+      // A flat 2D map is an illustration, not a geometrically shaded terrain.
+      const scene = await SceneManager.create(element, mapWidth, mapHeight, { ambientOcclusion: false });
       if (isCancelled()) {
         scene.destroy();
         return;
@@ -565,6 +566,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         });
 
         const isGmOverview = viewerInfo.role === 'gm' && !viewerInfo.previewTokenId;
+        scene.setGmOverview(isGmOverview);
         surfaceRenderer.setVisionMask(fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);
         interiorRenderer.setVisionMask(fog3d.interiorVisionTexture, worldW, worldL, true, isGmOverview);
         assets.setVisionMask('surface', fog3d.surfaceVisionTexture, worldW, worldL, true, isGmOverview);

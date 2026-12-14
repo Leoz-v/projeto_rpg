@@ -12,7 +12,7 @@ import {
   Vector3,
   View3D,
 } from '@pixi/3d';
-import { OrbitCamera } from '@pixi/3d/extras';
+import { OrbitCamera, SsaoEffect } from '@pixi/3d/extras';
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { allowsMapShortcut } from '../../canvas/map-keyboard';
 import { DEFAULT_MAP_SIZE, TILE_SIZE_METERS } from '../terrain/constants';
@@ -39,6 +39,7 @@ export class SceneManager {
   readonly skybox: StylizedSkybox;
   readonly sun: DirectionalLight;
   readonly orbit: OrbitCamera;
+  private readonly ssao: SsaoEffect | null;
 
   private readonly heldKeys = new Set<string>();
   private readonly rayScratch = new Ray();
@@ -77,7 +78,8 @@ export class SceneManager {
     hudLayer: Container,
     skybox: StylizedSkybox,
     sun: DirectionalLight,
-    orbit: OrbitCamera
+    orbit: OrbitCamera,
+    ssao: SsaoEffect | null,
   ) {
     this.app = app;
     this.observer = new ResizeObserver(() => { app.queueResize(); });
@@ -98,6 +100,7 @@ export class SceneManager {
     this.skybox = skybox;
     this.sun = sun;
     this.orbit = orbit;
+    this.ssao = ssao;
 
     this.rulerLabel = new Text({
       text: '',
@@ -145,7 +148,12 @@ export class SceneManager {
     this.setupKeyboardPan();
   }
 
-  static async create(hostElement: HTMLElement, mapWidth = DEFAULT_MAP_SIZE, mapLength = DEFAULT_MAP_SIZE): Promise<SceneManager> {
+  static async create(
+    hostElement: HTMLElement,
+    mapWidth = DEFAULT_MAP_SIZE,
+    mapLength = DEFAULT_MAP_SIZE,
+    options: { ambientOcclusion?: boolean } = {},
+  ): Promise<SceneManager> {
     const app = new Application();
     await app.init({
       resizeTo: hostElement,
@@ -155,8 +163,18 @@ export class SceneManager {
     });
     hostElement.appendChild(app.canvas);
 
+    // Native depth-based contact shadows for terrain and props, independent of
+    // the sun and local shadow maps. Reconstruct normals from depth to retain
+    // WebGL MSAA; no additional scene-normal attachment is needed.
+    const ssao = options.ambientOcclusion === false ? null : new SsaoEffect({
+      radius: TILE_SIZE_METERS * 0.8,
+      intensity: 1.6,
+      fadeDistance: [80, 160],
+      sceneNormals: false,
+    });
     const view = new View3D({
       autoResize: true,
+      passes: ssao ? [ssao] : [],
       shadowQuality: 'medium',
       toneMapping: 'none',
       environment: {
@@ -257,7 +275,8 @@ export class SceneManager {
       hudLayer,
       skybox,
       sun,
-      orbit
+      orbit,
+      ssao,
     );
   }
 
@@ -491,6 +510,13 @@ export class SceneManager {
     this.rulerLabel.visible = true;
   }
 
+  /** Preserve contact shadows, but soften SSAO for the GM's unrestricted overview. */
+  setGmOverview(enabled: boolean): void {
+    if (this.destroyed || !this.ssao) return;
+    const intensity = enabled ? 0.9 : 1.6;
+    if (this.ssao.intensity !== intensity) this.ssao.intensity = intensity;
+  }
+
   setEnvironmentAndAtmosphere(opts: {
     skyColor: number;
     groundColor: number;
@@ -537,8 +563,14 @@ export class SceneManager {
     this.app.canvas.removeEventListener('webglcontextlost', this.onWebGlContextLost);
     this.app.canvas.removeEventListener('webglcontextrestored', this.onWebGlContextRestored);
     this.heldKeys.clear();
+    this.app.ticker.stop();
     this.orbit.destroy();
     this.skybox.destroy();
+    // Pass lists do not own effect instances. Detach before disposing GPU resources.
+    if (this.ssao) {
+      this.view.passes = this.view.passes.filter((pass) => pass !== this.ssao);
+      this.ssao.destroy();
+    }
     this.app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
   }
 }

@@ -3,6 +3,9 @@ import { DEFAULT_VISION_PROFILE, type VisionProfile } from 'rules-engine/vision'
 import {
   defaultMapFog,
   defaultMapLighting,
+  emptyFogBits,
+  encodeFogBits,
+  setFogCell,
   type ExtractedPropLight,
   type GameMap,
   type TerrainHeightfield,
@@ -57,7 +60,8 @@ describe('visionShader3d', () => {
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleLightTint');
     for (const shader of [visionLighting3dBit.gl, visionLighting3dBit.gpu]) {
       expect(shader?.fragment?.end).toContain('mix(0.28, 0.20, caveGrade)');
-      expect(shader?.fragment?.end).toContain('mix(shadowFloor, 1.0, lightFactor)');
+      expect(shader?.fragment?.end).toContain('shadowFloor + 0.25 * material.uVisionBounds.w');
+      expect(shader?.fragment?.end).toContain('mix(gmShadowFloor, 1.0, lightFactor)');
       expect(shader?.fragment?.end).toContain('smoothstep(0.75, 0.95, desat)');
     }
   });
@@ -71,6 +75,16 @@ describe('visionShader3d', () => {
     expect(mapLightingConfigToPreset({ environment: 'interior', timeOfDay: 'day', ambientOverride: null })).toBe('dungeon');
     expect(mapLightingConfigToPreset({ environment: 'interior', timeOfDay: 'night', ambientOverride: 'bright' })).toBe('dungeon');
     expect(mapLightingConfigToPreset({ environment: 'exterior', timeOfDay: 'day', ambientOverride: 'darkness' })).toBe('night');
+  });
+
+  it('preserves the exterior night preset and uses weaker diffuse fill in dark interiors', () => {
+    const night = mapLightingConfigToSettings({ environment: 'exterior', timeOfDay: 'night', ambientOverride: null });
+    const dark = mapLightingConfigToSettings({ environment: 'exterior', timeOfDay: 'day', ambientOverride: 'darkness' });
+    const cave = mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'night', ambientOverride: 'darkness' });
+    expect(dark).toEqual(night);
+    expect(cave.ambientIntensity).toBeLessThan(night.ambientIntensity);
+    expect(cave.sunIntensity).toBe(0);
+    expect(cave.pointLightsEnabled).toBe(true);
   });
 
   it('never creates celestial light or directional shadows indoors, regardless of time and override', () => {
@@ -172,6 +186,31 @@ describe('visionShader3d', () => {
       { visionProfiles: { [TOKEN_ID]: DEFAULT_VISION_PROFILE } },
     );
     expect(pixel(humanData, 8, 5, 0)).toEqual([0, 0, 0, 255]);
+
+    // Previously explored but no longer perceived cells remain recognizable
+    // without resembling live dim light or darkvision. Current vision wins.
+    const remembered = emptyFogBits(8, 1);
+    setFogCell(remembered, 8, 1, 0, true);
+    setFogCell(remembered, 8, 5, 0, true);
+    const rememberedMap = {
+      ...openDarkMap,
+      fog: {
+        ...openDarkMap.fog,
+        rememberExplored: true,
+        explored: { [PLAYER_ID]: encodeFogBits(remembered) },
+      },
+    };
+    const memoryData = new Uint8ClampedArray(8 * 4);
+    const humanProfiles = { [TOKEN_ID]: DEFAULT_VISION_PROFILE };
+    fillVision3dMaskImageData(memoryData, rememberedMap, [hero], { role: 'player', playerId: PLAYER_ID }, { visionProfiles: humanProfiles });
+    expect(pixel(memoryData, 8, 1, 0)).toEqual([0, 255, 255, 255]);
+    expect(pixel(memoryData, 8, 5, 0)).toEqual([153, 140, 0, 255]);
+    expect(pixel(memoryData, 8, 6, 0)).toEqual([0, 0, 0, 255]);
+    const previewData = new Uint8ClampedArray(8 * 4);
+    fillVision3dMaskImageData(previewData, rememberedMap, [hero], { role: 'gm', playerId: 'gm', previewTokenId: TOKEN_ID }, { visionProfiles: humanProfiles });
+    expect(pixel(previewData, 8, 5, 0)).toEqual([153, 140, 0, 255]);
+    fillVision3dMaskImageData(memoryData, rememberedMap, [hero], { role: 'player', playerId: PLAYER_ID }, { visionProfiles: elfProfiles });
+    expect(pixel(memoryData, 8, 5, 0)).toEqual([255, 215, 0, 255]);
 
     // GM overview keeps walled room visible (G > 0) while still quenching leaked PointLight (B = 0)
     const gmData = new Uint8ClampedArray(8 * 1 * 4);
