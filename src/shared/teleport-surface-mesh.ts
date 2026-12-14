@@ -1,12 +1,12 @@
 /** Bounded, deterministic surface geometry for saved GM map assets.
  * Coordinates: x/z in cells and feet in vertical D&D units.
  */
-export const MAX_MESH_COORDINATES = 27000;
+export const MAX_MESH_COORDINATES = 90000;
 const EPS = 1e-5;
 const PLANE_TOLERANCE = 0.02;
 const MAX_SLOPE_FEET_PER_CELL = 2.5; // 1:2 grade; steep faces are not landings.
 const MAX_FRAGMENTS = 256;
-const MAX_LOCAL_TRIANGLES = 512;
+const MAX_LOCAL_TRIANGLES = 2500;
 const MAX_COVERAGE_OPERATIONS = 100000;
 
 export interface SurfaceVertex { x: number; z: number; feet: number }
@@ -117,6 +117,8 @@ export function meshLandingPlane(meshes:readonly (readonly number[])[],x:number,
   }
   const cx=x+side/2,cz=z+side/2;
   const budget={remaining:MAX_COVERAGE_OPERATIONS};
+  // Small bevels at the edge of a tile are not holes under the creature.
+  const inset=Math.min(0.08,side*0.08);
   const tried=new Set<string>();
   for(const t of local){
     const p=trianglePlane(t);
@@ -125,7 +127,7 @@ export function meshLandingPlane(meshes:readonly (readonly number[])[],x:number,
     const key=[p.ax,p.az,p.offset].map(v=>Math.round(v*100000)).join(':');
     if(tried.has(key))continue;
     tried.add(key);
-    if(coversSquare(local.filter(q=>onPlane(q,p)),x,z,side,budget))return p;
+    if(coversSquare(local.filter(q=>onPlane(q,p)),x+inset,z+inset,side-2*inset,budget))return p;
     if(budget.remaining<0)return undefined;
   }
   return undefined;
@@ -134,7 +136,7 @@ export function meshLandingPlane(meshes:readonly (readonly number[])[],x:number,
 /** Reject every triangle protruding above the supported plane in the interior
  * of the token footprint. Conservative even for overhead/overhanging geometry.
  */
-export function meshObstructsLanding(mesh:readonly number[],x:number,z:number,side:number,plane:SurfacePlane):boolean{
+export function meshObstructsLanding(mesh:readonly number[],x:number,z:number,side:number,plane:SurfacePlane,top=Infinity):boolean{
   for(const t of surfaceTriangles(mesh)){
     if(!localTriangle(t,x,z,side))continue;
     let poly:SurfaceVertex[]=t;
@@ -142,6 +144,7 @@ export function meshObstructsLanding(mesh:readonly number[],x:number,z:number,si
       (v:SurfaceVertex)=>v.x-x-EPS,(v:SurfaceVertex)=>x+side-EPS-v.x,
       (v:SurfaceVertex)=>v.z-z-EPS,(v:SurfaceVertex)=>z+side-EPS-v.z
     ])poly=clip(poly,dist);
+    if(Number.isFinite(top))poly=clip(poly,v=>top-EPS-v.feet);
     if(poly.some(v=>v.feet>planeFeet(plane,v.x,v.z)+PLANE_TOLERANCE))return true;
   }
   return false;

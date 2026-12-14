@@ -1669,8 +1669,8 @@ export class AssetManager {
     }
     // Use the real top only if the conservative model bound agrees. Thin
     // padded or non-rectangular models remain blockers, never invented floors.
-    const support = transformed && Math.abs(meshTop-maxFeet) <= 1e-4
-      ? flatTopRectangles(transformed,maxFeet) : [];
+    const support = transformed && Number.isFinite(meshTop)
+      ? flatTopRectangles(transformed,meshTop) : [];
     const mesh = transformed && transformed.length >= 9 && transformed.length <= Math.min(MAX_MESH_COORDINATES,remainingCoordinates)
       ? Array.from(transformed, n => Math.round(n*100000)/100000) : undefined;
     return parseTeleportModelProxy({ minX,maxX,minZ,maxZ,minFeet,maxFeet,walkable,support,...(mesh?{mesh}:{}) });
@@ -1678,7 +1678,7 @@ export class AssetManager {
 
   serializePlacedProps(): SerializedProp[] {
     const round3 = (n: number): number => Math.round(n * 1000) / 1000;
-    let remainingCoordinates=270000;
+    let remainingCoordinates=900000;
     return this.placed.map((p) => {
       const bx = round3((p.localSizeX * Math.abs(p.baseScaleX) * p.scaleX) / TILE_SIZE_METERS);
       const by = round3((p.localSizeY * Math.abs(p.baseScaleY) * p.scaleY) / TILE_SIZE_METERS);

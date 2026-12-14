@@ -32,7 +32,7 @@ export function parseTeleportModelProxy(value: unknown): TeleportModelProxy | un
     const { minX: x0, maxX: x1, minZ: z0, maxZ: z1, feet } = q;
     if (!walkable || !finite(x0) || !finite(x1) || !finite(z0) || !finite(z1) || !finite(feet) ||
         x1 <= x0 || z1 <= z0 || x0 < minX - EPS || x1 > maxX + EPS ||
-        z0 < minZ - EPS || z1 > maxZ + EPS || Math.abs(feet - maxFeet) > EPS) return undefined;
+        z0 < minZ - EPS || z1 > maxZ + EPS || feet < minFeet-EPS || feet > maxFeet+EPS) return undefined;
     rects.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, feet });
   }
   const mesh = p.mesh;
@@ -93,7 +93,7 @@ export function extractTeleportModels(raw: unknown): TeleportModelProxy[] | unde
     const proxy = parseTeleportModelProxy(p.teleportCollision);
     if (!proxy) return undefined;
     coordinates+=proxy.mesh?.length??0;
-    if(coordinates>270000)return undefined;
+    if(coordinates>900000)return undefined;
     out.push(proxy);
   }
   return out;
@@ -114,8 +114,11 @@ export function modelGroundFeet(hf: TerrainHeightfield, models: readonly Telepor
       // Complete geometry can prove there is no surface at this point.
       // Empty corners of a mesh AABB must not invalidate the terrain below.
       if(h!==undefined)best=Math.max(best,h);
-    }else if (p.support.some(q => contains(q,x,z))) best = Math.max(best,p.maxFeet);
-    else unknown = Math.max(unknown,p.maxFeet);
+    }else {
+      const tops=p.support.filter(q=>contains(q,x,z)).map(q=>q.feet);
+      if(tops.length)best=Math.max(best,...tops);
+      else unknown=Math.max(unknown,p.maxFeet);
+    }
   }
   return Number.isFinite(best) && unknown <= best + EPS ? best : undefined;
 }
@@ -150,7 +153,9 @@ function legacyFootprintSupported(models: readonly TeleportModelProxy[], x:numbe
 export function modelVolumeBlocked(models:readonly TeleportModelProxy[], x:number,z:number,side:number,bottom:number,top:number,plane?:SurfacePlane): boolean {
   return models.some(p => {
     if(!(p.minX < x+side-EPS && p.maxX > x+EPS && p.minZ < z+side-EPS && p.maxZ > z+EPS))return false;
-    if(p.mesh&&plane)return meshObstructsLanding(p.mesh,x,z,side,plane);
+    if(p.mesh)return meshObstructsLanding(p.mesh,x,z,side,plane??{ax:0,az:0,offset:bottom},top);
+    // Padded thin floor bounds must not block their own verified top.
+    if(plane&&p.walkable&&p.maxFeet<=bottom+0.18&&legacyFootprintSupported([p],x,z,side,bottom))return false;
     return p.minFeet < top-EPS && p.maxFeet > bottom+EPS;
   });
 }

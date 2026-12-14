@@ -111,6 +111,16 @@ describe('3D terrain teleport', () => {
     const obstacle = {...platform,minFeet:20,maxFeet:30,walkable:false,support:[]};
     expect(terrainTeleportDestinationProblem(map,hf,caster,destination,[],35,[platform,obstacle])).toBe('blocked');
   });
+  it('lands on a thin model floor with padded bounds and a beveled mesh slab',()=>{
+    const floor={minX:5,maxX:7,minZ:1,maxZ:3,minFeet:-0.1,maxFeet:0.3,walkable:true,
+      support:[{minX:5,maxX:7,minZ:1,maxZ:3,feet:0.15}]};
+    expect(terrainTeleportLandingIssue(map,hf,caster,destination,[],30,[floor])).toBeUndefined();
+    const slab={...floor,minFeet:0,maxFeet:3,support:[],mesh:[
+      5.02,3,1.02,6.98,3,1.02,6.98,3,2.98,
+      5.02,3,1.02,6.98,3,2.98,5.02,3,2.98,
+    ]};
+    expect(terrainTeleportLandingIssue(map,hf,caster,destination,[],30,[slab])).toBeUndefined();
+  });
   it('does not treat unknown mesh collision or liquids as empty terrain', () => {
     expect(supportsTerrainTeleport({ props: [] })).toBe(true);
     expect(supportsTerrainTeleport({ props: [{ layer: 'interior' }, { decoration: true }] })).toBe(true);
