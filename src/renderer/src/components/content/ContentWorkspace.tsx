@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { TableView } from '../../../../shared/ipc';
+import type { MonsterBlockView, TableView } from '../../../../shared/ipc';
 import type { ContentRecord, Intent } from '../../../../shared/protocol';
-import { TidyItemSheet, TidySettingsScope } from '../../tidy';
+import { TidyItemSheet, TidyNpcSheet, TidySettingsScope } from '../../tidy';
 import { SidebarSection } from '../SidebarSection';
-import { CONTENT_EDITORS, type ContentEditorKind, type ContentRefs, newContentId } from './content-kinds';
+import { CONTENT_EDITORS, type ContentEditorKind, newContentId } from './content-kinds';
+import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { fieldLabel } from './labels';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
@@ -27,26 +28,30 @@ async function submit(intent: Intent): Promise<string | null> {
   }
 }
 
-/** As classes que uma subclasse pode citar: as do SRD e as da campanha, inclusive rascunhos (nota 0238). */
-function useContentRefs(content: TableView['state']['content']): ContentRefs {
-  const [srdClasses, setSrdClasses] = useState<{ id: string; name: string }[]>([]);
+/** As entradas que um campo pode citar: as do SRD e as da campanha, inclusive rascunhos (notas 0238 e 0239). */
+function useContentRefs(content: TableView['state']['content'], active: boolean): ContentRefs {
+  const [srd, setSrd] = useState<Record<RefKind, ContentRef[]>>({ class: [], spell: [], feat: [], creature: [], item: [] });
   useEffect(() => {
+    if (!active) return;
     let live = true;
-    void window.vtt.contentTemplates('class').then(result => { if (live && result.ok) setSrdClasses(result.value); });
+    for (const kind of REF_KINDS) {
+      void window.vtt.contentTemplates(kind).then(result => { if (live && result.ok) setSrd(current => ({ ...current, [kind]: result.value })); });
+    }
     return () => { live = false; };
-  }, []);
-  return useMemo(() => ({
-    classes: [
-      ...srdClasses,
-      ...Object.values(content ?? {}).filter(record => record.kind === 'class')
-        .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' })),
-    ],
-  }), [srdClasses, content]);
+  }, [active]);
+  return useMemo(() => {
+    const campaign = (kind: RefKind): ContentRef[] => [...srd[kind], ...Object.values(content ?? {}).filter(record => record.kind === kind)
+      .map(record => ({ id: record.definition.id, name: record.definition.name, draft: record.status === 'draft' }))];
+    return { classes: campaign('class'), spells: campaign('spell'), feats: campaign('feat'), creatures: campaign('creature'), items: campaign('item') };
+  }, [srd, content]);
 }
+
+const REF_KINDS = ['class', 'spell', 'feat', 'creature', 'item'] as const;
+type RefKind = typeof REF_KINDS[number];
 
 export function ContentWorkspace({ view }: { view: TableView }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const refs = useContentRefs(view.state.content);
+  const refs = useContentRefs(view.state.content, view.info.role === 'gm');
   if (view.info.role !== 'gm') return null;
   const records = Object.values(view.state.content ?? {});
   const open = openId ? view.state.content?.[openId] : undefined;
@@ -145,15 +150,12 @@ function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView
 
   const result = useMemo(() => editor.validate(draft), [editor, draft]);
   const issues = useMemo(() => issuesByPath(result.ok ? [] : result.issues), [result]);
-  const root = editor.jsonSchema();
-  const form: JsonSchema = useMemo(() => {
-    const own: JsonSchema = {
-      ...root,
-      properties: Object.fromEntries(Object.entries(root.properties ?? {}).filter(([key]) => key !== 'id')),
-      required: (root.required ?? []).filter(key => key !== 'id'),
-    };
-    return editor.withRefs ? editor.withRefs(own, refs, draft) : own;
-  }, [root, editor, refs, draft]);
+  const root = useMemo(() => withReferences(editor.jsonSchema(), refs), [editor, refs]);
+  const form: JsonSchema = useMemo(() => ({
+    ...root,
+    properties: Object.fromEntries(Object.entries(root.properties ?? {}).filter(([key]) => key !== 'id')),
+    required: (root.required ?? []).filter(key => key !== 'id'),
+  }), [root]);
   const idPrefix = `content-${record.id}`;
   const published = record.status === 'published';
 
@@ -199,6 +201,28 @@ function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView
     <SchemaField node={form} root={root} value={draft} onChange={change} path={[]} label={editor.label} issues={issues} idPrefix={idPrefix} />
   </section>;
 
-  return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel}
-    onClose={() => { if (!dirty || window.confirm('Descartar as alterações não salvas?')) onClose(); }} />;
+  const close = () => { if (!dirty || window.confirm('Descartar as alterações não salvas?')) onClose(); };
+  if (!editor.project) return <CreaturePreviewSheet definition={result.ok ? result.payload.definition : undefined} panel={panel} isGm onClose={close} />;
+  return <TidyItemSheet item={editor.project(draft, refs)} canEdit={false} initialTab="advancement" advancementPanel={panel} onClose={close} />;
+}
+
+/** Espera antes de pedir a prévia do bloco: digitar não gera um pedido por tecla. */
+const PREVIEW_DELAY_MS = 250;
+
+/**
+ * A criatura na ficha de NPC do Tidy (nota 0240): o bloco é montado pelo
+ * processo main a partir da definição válida mais recente; com erros, a
+ * prévia mantém a última versão válida.
+ */
+function CreaturePreviewSheet({ definition, panel, isGm, onClose }: { definition: unknown; panel: ReactNode; isGm: boolean; onClose: () => void }) {
+  const [block, setBlock] = useState<MonsterBlockView | null>(null);
+  useEffect(() => {
+    if (definition === undefined) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void window.vtt.previewMonsterBlock(definition).then(next => { if (live && next.ok && next.value) setBlock(next.value); });
+    }, PREVIEW_DELAY_MS);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [definition]);
+  return <TidyNpcSheet block={block} isGm={isGm} editorPanel={panel} onClose={onClose} />;
 }

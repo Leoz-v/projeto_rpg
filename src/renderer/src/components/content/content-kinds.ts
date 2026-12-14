@@ -1,16 +1,14 @@
 import {
-  BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Subclass,
+  BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  type Subclass,
 } from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
 import { valueLabel } from './labels';
+import type { ContentRefs } from './references';
 import type { JsonSchema, JsonValue } from './schema-form';
 
-/** As entradas que um campo pode citar: as do SRD e as da campanha (nota 0238). */
-export interface ContentRefs {
-  classes: readonly { id: string; name: string; draft?: boolean }[];
-}
 
 /**
  * Os tipos que a ferramenta de criação já edita (notas 0231 e 0234): o
@@ -28,10 +26,11 @@ export interface ContentEditorKind {
   /** Valida a definição inteira; os problemas vêm com o caminho do campo. */
   validate: (value: JsonValue) => { ok: true; payload: ContentPayload } | { ok: false; issues: z.core.$ZodIssue[] };
   blank: (id: string, name: string) => JsonValue;
-  /** A ficha do Tidy, só para leitura: o que a definição mostra. */
-  project: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
-  /** Troca os campos que citam outras entradas por uma lista com os nomes. */
-  withRefs?: (form: JsonSchema, refs: ContentRefs, value: JsonValue) => JsonSchema;
+  /**
+   * A ficha de item do Tidy, só para leitura: o que a definição mostra. Sem
+   * ela, a moldura é a ficha de NPC com a prévia do bloco (criaturas, nota 0240).
+   */
+  project?: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
 }
 
 const schemas = new Map<ContentKind, JsonSchema>();
@@ -216,16 +215,6 @@ export const CLASS_EDITOR: ContentEditorKind = {
   },
 };
 
-/**
- * Uma referência como lista de opções com os nomes. O valor atual entra mesmo
- * que não exista mais, para o seletor não mostrar outra opção no lugar dele.
- */
-export function referenceChoice(options: ContentRefs['classes'], current: unknown): JsonSchema {
-  const listed = options.map(option => ({ const: option.id, title: option.draft ? `${option.name} (rascunho)` : option.name }));
-  const missing = typeof current === 'string' && !options.some(option => option.id === current) ? [{ const: current, title: `${current} (não encontrada)` }] : [];
-  return { type: 'string', oneOf: [...missing, ...listed] };
-}
-
 export const SUBCLASS_EDITOR: ContentEditorKind = {
   kind: 'subclass',
   label: 'Subclasse',
@@ -253,13 +242,73 @@ export const SUBCLASS_EDITOR: ContentEditorKind = {
       },
     };
   },
-  withRefs: (form, refs, value) => ({
-    ...form,
-    properties: { ...form.properties, classId: referenceChoice(refs.classes, sourceOf(value).classId) },
+};
+
+/** As escolas como a ficha do Tidy as lista. */
+const SCHOOL_CODE: Record<Spell['school'], string> = {
+  abjuration: 'abj', conjuration: 'con', divination: 'div', enchantment: 'enc', evocation: 'evo', illusion: 'ill', necromancy: 'nec', transmutation: 'trs',
+};
+
+export const SPELL_EDITOR: ContentEditorKind = {
+  kind: 'spell',
+  label: 'Magia',
+  plural: 'Magias',
+  words: { new: 'Nova magia', published: 'Publicadas', this: 'esta magia' },
+  jsonSchema: () => jsonSchemaOf('spell', SpellSchema),
+  validate: (value) => {
+    const parsed = SpellSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'spell', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet', components: { verbal: true, somatic: true },
+    duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: name, resolution: [],
+  }),
+  project: (value) => {
+    const parsed = SpellSchema.safeParse(value);
+    const spell: Partial<Spell> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const description = text(source.description);
+    const components = spell.components
+      ? [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ')
+      : undefined;
+    return {
+      id: text(source.id) ?? 'homebrew_spell',
+      name: text(source.name) ?? 'Magia sem nome',
+      subtype: 'spell',
+      ...(description ? { description } : {}),
+      details: {
+        level: spell.level,
+        school: spell.school ? SCHOOL_CODE[spell.school] : undefined,
+        castingTime: spell.castingTime,
+        range: spell.range,
+        duration: spell.duration,
+        components: components || undefined,
+        materials: spell.components?.material,
+        concentration: spell.concentration,
+        ritual: spell.ritual,
+      },
+    };
+  },
+};
+
+/** Criaturas: a moldura é a ficha de NPC do Tidy com a prévia do bloco montada pelo processo main (nota 0240). */
+export const CREATURE_EDITOR: ContentEditorKind = {
+  kind: 'creature',
+  label: 'Criatura',
+  plural: 'Criaturas',
+  words: { new: 'Nova criatura', published: 'Publicadas', this: 'esta criatura' },
+  jsonSchema: () => jsonSchemaOf('creature', CreatureSchema),
+  validate: (value) => {
+    const parsed = CreatureSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'creature', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, size: ['medium'], type: 'humanoid', ac: 10, initiative: 0, hp: { average: 4, formula: '1d8' }, speed: { walk: 30 },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, passivePerception: 10, cr: 0, xp: 10, actions: [],
   }),
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR];
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

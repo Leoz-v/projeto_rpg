@@ -22,6 +22,20 @@ const FIELDS: Record<string, string> = {
   startingGrants: 'Concessões da primeira classe', multiclassGrants: 'Concessões ao entrar por multiclasse',
   lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
   group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
+  castingTime: 'Tempo de conjuração', components: 'Componentes', verbal: 'Verbal', somatic: 'Somático', material: 'Material',
+  duration: 'Duração', concentration: 'Concentração', classes: 'Classes', cantripUpgrade: 'Melhoria do truque',
+  reaction: 'Reação', resolution: 'Partes da resolução', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
+  spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',
+  size: 'Tamanho', origin: 'Origem',
+  swarmOf: 'Enxame de', tags: 'Rótulos', alignment: 'Tendência', ac: 'CA', initiative: 'Iniciativa', hp: 'Pontos de vida',
+  average: 'Média', formula: 'Fórmula', saves: 'Salvaguardas', skills: 'Perícias', passivePerception: 'Percepção passiva',
+  languages: 'Idiomas', telepathy: 'Telepatia (ft)', gear: 'Equipamento', cr: 'Nível de desafio', xp: 'XP', lairXp: 'XP no covil',
+  notes: 'Notas', traits: 'Traços', legendaryActionUses: 'Ações lendárias por rodada', lairCount: 'No covil', actions: 'Ações',
+  walk: 'Caminhada (ft)', swim: 'Natação (ft)', climb: 'Escalada (ft)', burrow: 'Escavação (ft)', hover: 'Flutuar',
+  itemId: 'Item', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
+  reach: 'Alcance corpo a corpo (ft)', longRange: 'Alcance longo (ft)', dc: 'CD', activation: 'Ativação', attackKind: 'Tipo de ataque',
+  onHitConditions: 'Condições ao acertar', onFailConditions: 'Condições na falha', onSuccess: 'No sucesso', spells: 'Magias',
+  multiattack: 'Ataques múltiplos', damageTypes: 'Tipos de dano', conditions: 'Condições',
 };
 
 const VALUES: Record<string, string> = {
@@ -54,6 +68,17 @@ const VALUES: Record<string, string> = {
   slashing: 'Cortante', thunder: 'Trovejante',
   // Classes
   all: 'Todos', any: 'Qualquer um', full: 'Completa', half: 'Meia', pact: 'Magia de pacto',
+  // Escolas de magia
+  abjuration: 'Abjuração', conjuration: 'Conjuração', divination: 'Adivinhação', enchantment: 'Encantamento',
+  evocation: 'Evocação', illusion: 'Ilusão', necromancy: 'Necromancia', transmutation: 'Transmutação',
+  // Partes da resolução de uma magia
+  attack: 'Ataque', buff: 'Benefício', counterspell: 'Contramágica', cure: 'Remover condição', damage: 'Dano',
+  damage_retaliation: 'Retaliação', heal: 'Cura', revive: 'Reviver', save: 'Salvaguarda', teleport: 'Teletransporte',
+  weapon_attack: 'Ataque com arma',
+  // Ações de criatura
+  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
+  // Áreas
+  sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone', line: 'Linha', cube: 'Cubo', emanation: 'Emanação', point: 'Ponto', self: 'Você',
   // Descansos e sentidos
   short_rest: 'Descanso curto', long_rest: 'Descanso longo', darkvision: 'Visão no escuro', blindsight: 'Percepção às cegas',
   tremorsense: 'Sentido sísmico', truesight: 'Visão verdadeira',
