@@ -1,5 +1,5 @@
-import type { BaseMaterial3D, ShaderBit } from '@pixi/3d';
-import type { Texture } from 'pixi.js';
+import { FlatMaterial, type BaseMaterial3D, type ShaderBit } from '@pixi/3d';
+import { Texture } from 'pixi.js';
 import type { GameMap, MapLayer, MapLightingConfig, Token } from '../../../../shared/protocol';
 import {
   computeMapLightGrid,
@@ -40,11 +40,12 @@ import type { LightingPresetId } from './lightingSystem';
 
 export const visionLighting3dBit: ShaderBit = {
   name: 'vttVisionLighting3d',
-  textures: ['visionMask'],
+  textures: ['visionMask', 'lightTint'],
   bindings: {
     material: {
       /** `(mapWidthMeters, mapLengthMeters, enabled [0|1], isGmOverview [0|1])`. */
       uVisionBounds: 'vec4<f32>',
+      uVisionTintEnabled: 'vec4<f32>',
     },
   },
   gl: {
@@ -61,6 +62,10 @@ export const visionLighting3dBit: ShaderBit = {
 
     float lightScale = mix(0.28, 1.0, lightFactor);
     vec3 litColor = finalColor * lightScale;
+    if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
+      vec4 tint = sampleLightTint(visionUv);
+      litColor = litColor * (1.0 - tint.a) + tint.rgb * lightScale;
+    }
     float luma = dot(litColor, vec3(0.2126, 0.7152, 0.0722));
     float dvLuma = pow(clamp(luma * 2.1, 0.0, 1.0), 0.85);
     vec3 bwColor = desat > 0.85 ? vec3(0.92, 0.96, 1.04) * dvLuma : vec3(luma);
@@ -83,7 +88,11 @@ export const visionLighting3dBit: ShaderBit = {
     let lightFactor = visionSample.b;
 
     let lightScale = mix(0.28, 1.0, lightFactor);
-    let litColor = finalColor * lightScale;
+    var litColor = finalColor * lightScale;
+    if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
+      let tint = sampleLightTint(visionUv);
+      litColor = litColor * (1.0 - tint.a) + tint.rgb * lightScale;
+    }
     let luma = dot(litColor, vec3<f32>(0.2126, 0.7152, 0.0722));
     let dvLuma = pow(clamp(luma * 2.1, 0.0, 1.0), 0.85);
     let bwColor = select(vec3<f32>(luma), vec3<f32>(0.92, 0.96, 1.04) * dvLuma, desat > 0.85);
@@ -94,6 +103,14 @@ export const visionLighting3dBit: ShaderBit = {
     },
   },
 };
+
+// Associate the color raster with its corresponding layer's vision texture so
+// all existing material binding paths (including newly loaded assets) share it.
+const lightTints = new WeakMap<Texture, Texture>();
+
+export function registerVisionLightTint(vision: Texture, tint: Texture): void {
+  lightTints.set(vision, tint);
+}
 
 export function applyVisionMaskToMaterial(
   mat: BaseMaterial3D,
@@ -107,7 +124,14 @@ export function applyVisionMaskToMaterial(
   if ('visionMask' in texRecord) {
     texRecord['visionMask'] = texture;
   }
+  const tint = mat instanceof FlatMaterial ? lightTints.get(texture) : undefined;
+  if ('lightTint' in texRecord) {
+    texRecord['lightTint'] = tint ?? Texture.EMPTY;
+  }
   const dataRecord = mat.data as unknown as Record<string, unknown>;
+  if ('uVisionTintEnabled' in dataRecord) {
+    dataRecord['uVisionTintEnabled'] = [tint ? 1 : 0, 0, 0, 0];
+  }
   if ('uVisionBounds' in dataRecord) {
     dataRecord['uVisionBounds'] = [worldWidthMeters, worldLengthMeters, enabled ? 1 : 0, isGmOverview ? 1 : 0];
     mat.update();

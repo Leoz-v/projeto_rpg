@@ -1,6 +1,7 @@
 import { FlatMaterial, Geometry3D, Mesh3D } from '@pixi/3d';
 import { CanvasSource, Texture } from 'pixi.js';
-import type { FogCell, FogMode, GameMap, Token } from '../../../../shared/protocol';
+import { resolveActiveLightSources, type FogCell, type FogMode, type GameMap, type Token } from '../../../../shared/protocol';
+import { paintOccludedLightTint } from '../../canvas/lighting-2d';
 import { fillFogImageData, type FogRenderOptions, fogSignature, type FogTool, type FogViewer } from '../../canvas/fog-render';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { LiquidSurface } from '../terrain/liquidSurface';
@@ -8,7 +9,7 @@ import { pickTerrain } from '../terrain/raycast';
 import type { TerrainGrid } from '../terrain/terrainGrid';
 import type { AssetManager } from './assetManager';
 import type { SceneManager } from './sceneManager';
-import { fillVision3dMaskImageData } from './visionShader3d';
+import { fillVision3dMaskImageData, registerVisionLightTint } from './visionShader3d';
 
 /**
  * Camada de névoa de guerra e ferramenta de pintura manual para mapas 3D (`Map3DView`).
@@ -113,6 +114,10 @@ export class FogLayer3d {
   readonly surfaceVisionTexture: Texture;
   private readonly interiorVisionCanvas: HTMLCanvasElement;
   readonly interiorVisionTexture: Texture;
+  private readonly surfaceTintCanvas: HTMLCanvasElement;
+  private readonly interiorTintCanvas: HTMLCanvasElement;
+  private readonly surfaceTintTexture: Texture;
+  private readonly interiorTintTexture: Texture;
   private readonly material: FlatMaterial;
   private readonly mesh: Mesh3D;
   private map: GameMap | null = null;
@@ -151,6 +156,16 @@ export class FogLayer3d {
     this.interiorVisionTexture = new Texture({
       source: new CanvasSource({ resource: this.interiorVisionCanvas, scaleMode: 'linear' }),
     });
+    this.surfaceTintCanvas = document.createElement('canvas');
+    this.interiorTintCanvas = document.createElement('canvas');
+    this.surfaceTintTexture = new Texture({
+      source: new CanvasSource({ resource: this.surfaceTintCanvas, scaleMode: 'linear', alphaMode: 'premultiply-alpha-on-upload' }),
+    });
+    this.interiorTintTexture = new Texture({
+      source: new CanvasSource({ resource: this.interiorTintCanvas, scaleMode: 'linear', alphaMode: 'premultiply-alpha-on-upload' }),
+    });
+    registerVisionLightTint(this.surfaceVisionTexture, this.surfaceTintTexture);
+    registerVisionLightTint(this.interiorVisionTexture, this.interiorTintTexture);
     this.material = new FlatMaterial({
       baseColorTexture: this.fogTexture,
       alphaMode: 'blend',
@@ -202,6 +217,8 @@ export class FogLayer3d {
     this.fogTexture.destroy(true);
     this.surfaceVisionTexture.destroy(true);
     this.interiorVisionTexture.destroy(true);
+    this.surfaceTintTexture.destroy(true);
+    this.interiorTintTexture.destroy(true);
   }
 
   private redrawTexture(): void {
@@ -212,6 +229,13 @@ export class FogLayer3d {
     const imageData = ctx2d.createImageData(width, height);
     if (this.map && this.map.width === width && this.map.height === height) {
       fillFogImageData(imageData.data, this.map, this.tokens, this.viewer, this.renderOptions);
+      const sources = resolveActiveLightSources(this.map, this.tokens, this.renderOptions?.bakedPropLights);
+      paintOccludedLightTint(this.surfaceTintCanvas, this.map, sources, 'surface');
+      paintOccludedLightTint(this.interiorTintCanvas, this.map, sources, 'interior');
+      this.surfaceTintTexture.source.resize(this.surfaceTintCanvas.width, this.surfaceTintCanvas.height);
+      this.interiorTintTexture.source.resize(this.interiorTintCanvas.width, this.interiorTintCanvas.height);
+      this.surfaceTintTexture.source.update();
+      this.interiorTintTexture.source.update();
 
       const sCtx = this.surfaceVisionCanvas.getContext('2d');
       if (sCtx) {

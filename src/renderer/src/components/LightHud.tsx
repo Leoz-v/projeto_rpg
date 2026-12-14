@@ -145,14 +145,14 @@ export function LightHud({ map, target, bakedPropLights, anchor, onClose }: Prop
               </label>
               <LightColorSwatches color={editable.color} onChange={changeColor} disabled={busy} />
               <label className="light-hud-range">
-                <span>Intensidade da cor (2D) <strong>{tintStrength.toFixed(1).replace('.', ',')}%</strong></span>
+                <span>Intensidade da luz <strong>{tintStrength.toFixed(1).replace('.', ',')}%</strong></span>
                 <input type="range" min={0} max={MAX_LIGHT_TINT_PERCENT} step={0.1}
-                  aria-label="Intensidade da cor (2D)" aria-valuetext={`${tintStrength}%`}
+                  aria-label="Intensidade da luz" aria-valuetext={`${tintStrength}%`}
                   value={tintStrength} onChange={(e) => { changeTintStrength(e.currentTarget.valueAsNumber); }} />
               </label>
               <button type="button" className="secondary small" disabled={tintStrength === DEFAULT_LIGHT_TINT_PERCENT}
                 onClick={() => { changeTintStrength(DEFAULT_LIGHT_TINT_PERCENT); }}>Restaurar intensidade padrão</button>
-              <small className="hint">Ajusta apenas a cor no mapa 2D, sem mudar o alcance ou a visão.</small>
+              <small className="hint">Ajusta a intensidade visual da luz nos mapas 2D e 3D, sem mudar o alcance ou a visão.</small>
               <div className="light-hud-effect">
                 <span>Oscilação da luz</span>
                 <button type="button" className="secondary small" aria-pressed={editable.flicker} disabled={busy}
