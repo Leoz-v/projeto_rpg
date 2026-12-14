@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Rng } from 'rules-engine';
-import type { ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
+import type { CampaignPersistence, ChatHistoryPage, HostTableRequest, IntentResultPayload, JoinTableRequest, TableEvent, TableInfo, TableView } from '../../shared/ipc';
 import { type AssetMime, chatBefore, chatWindow, DEFAULT_PORT, type Intent, type PatchOp } from '../../shared/protocol';
 import type { CampaignChoice } from '../../shared/ipc-schemas';
 import { AssetError, type AssetStore } from '../assets';
@@ -40,7 +40,7 @@ export interface TableControllerDeps {
   emit(event: TableEvent): void;
   /** Interface de rede do Host; padrão: todas (testes usam 127.0.0.1). */
   listenHost?: string;
-  /** Problemas que não chegam à tela (ex.: falha ao salvar). */
+  /** Diagnósticos técnicos (a tela recebe mensagens de recuperação sem detalhes internos). */
   log?: (message: string) => void;
 }
 
@@ -52,8 +52,12 @@ export class TableError extends Error {
   }
 }
 
+class PersistenceError extends TableError {}
+
+type HostedTable = { mode: 'host'; info: TableInfo; session: HostSession; server: HostServer; store: OpenCampaign; persistence: CampaignPersistence; stopped: boolean };
+
 type Table =
-  | { mode: 'host'; info: TableInfo; session: HostSession; server: HostServer; store: OpenCampaign }
+  | HostedTable
   | { mode: 'player'; info: TableInfo; client: HostClient; unsubscribe: () => void };
 
 interface OpeningTable {
@@ -89,8 +93,26 @@ export class TableController {
   view(): TableView | null {
     const table = this.table;
     if (!table) return null;
-    if (table.mode === 'host') return { info: table.info, rev: table.session.rev, ...chatWindow(table.session.state) };
+    if (table.mode === 'host') return { info: table.info, rev: table.session.rev, ...chatWindow(table.session.state), persistence: table.persistence };
     return { info: table.info, rev: table.client.rev, ...chatWindow(table.client.state, table.client.chatFrom) };
+  }
+
+  /** Inclui abertura/encerramento, inclusive enquanto a rede está sendo fechada. */
+  hasTableLifecycle(): boolean {
+    return this.lifecycle.phase !== 'idle';
+  }
+
+  /** Recarregar a janela durante uma transição não deve perder a tela de recuperação. */
+  async viewWhenStable(): Promise<TableView | null> {
+    while (this.lifecycle.phase === 'opening' || this.lifecycle.phase === 'closing') {
+      const transition = this.lifecycle;
+      try {
+        await transition.done;
+      } catch {
+        // Uma falha de persistência restaura a mesa ativa antes de rejeitar.
+      }
+    }
+    return this.view();
   }
 
   /** Entradas antigas do chat: do estado do Host (o mestre vê tudo) ou pedidas ao Host (`ChatHistoryRequest`). */
@@ -133,21 +155,21 @@ export class TableController {
         ...(request.password !== undefined ? { password: request.password } : {}),
         // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
         onChange: (change) => {
-          if (this.table?.mode !== 'host' || this.table.session !== session) return;
-          this.persist(campaign, session, change.ops);
-          // Só a janela do chat vai à tela: o custo do IPC não cresce com a campanha (nota 0047).
-          deps.emit({ kind: 'state', rev: change.rev, ...chatWindow(session.state) });
+          const table = this.table;
+          if (table?.mode !== 'host' || table.session !== session || table.stopped) return;
+          this.persist(table, change.ops);
+          this.publishHostState(table);
         },
       });
       const port = await server.start();
       opening.abort.signal.throwIfAborted();
       const info: TableInfo = { mode: 'host', role: 'gm', playerId: deps.playerId, campaignName: campaign.campaign.name, port, addresses: deps.addresses() };
-      const view = { info, rev: session.rev, ...chatWindow(session.state) };
+      const table: HostedTable = { mode: 'host', info, session, server, store: campaign, stopped: false, persistence: { status: 'unsaved', recoveryOnly: false } };
       // Grava o mestre desta sessão logo ao abrir.
-      this.persist(campaign, session);
+      this.persist(table, undefined, false);
       opening.abort.signal.throwIfAborted();
-      this.lifecycle = { phase: 'active', table: { mode: 'host', info, session, server, store: campaign } };
-      return view;
+      this.lifecycle = { phase: 'active', table };
+      return { info, rev: session.rev, ...chatWindow(session.state), persistence: table.persistence };
     } catch (err: unknown) {
       try {
         await server?.stop();
@@ -179,13 +201,49 @@ export class TableController {
     }
   }
 
-  /** Salvar nunca derruba a mesa: a falha é registrada e a sessão segue em memória. */
-  private persist(store: OpenCampaign, session: HostSession, ops?: readonly PatchOp[]): void {
+  /** A falha mantém a sessão em memória; a próxima tentativa sincroniza tudo. */
+  private persist(table: HostedTable, ops?: readonly PatchOp[], notify = true): boolean {
+    const wasFailed = table.persistence.status === 'failed';
+    // Não esconda uma falha anterior enquanto a próxima tentativa estiver em andamento.
+    table.persistence = { status: wasFailed ? 'failed' : 'unsaved', recoveryOnly: table.stopped };
+    if (notify && !wasFailed) this.deps.emit({ kind: 'persistence', campaignId: table.store.campaign.id, persistence: table.persistence });
     try {
-      store.save(session.state, ops);
+      table.store.save(table.session.state, wasFailed ? undefined : ops);
     } catch (err: unknown) {
+      table.persistence = { status: 'failed', recoveryOnly: table.stopped };
       this.deps.log?.(`falha ao salvar a campanha: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
     }
+    table.persistence = { status: 'saved', recoveryOnly: table.stopped };
+    return true;
+  }
+
+  private publishHostState(table: HostedTable): void {
+    // Só a janela do chat vai à tela (nota 0047). O status nunca vai pela rede.
+    this.deps.emit({ kind: 'state', rev: table.session.rev, ...chatWindow(table.session.state), persistence: table.persistence });
+  }
+
+  retryPersistence(): void {
+    const table = this.table;
+    if (table?.mode !== 'host') throw new TableError('Somente o mestre pode salvar a campanha');
+    const saved = this.persist(table);
+    this.publishHostState(table);
+    if (!saved) throw new PersistenceError('Não foi possível salvar a campanha. As alterações continuam em memória.');
+  }
+
+  /** Cópia de emergência completa do estado em memória, somente no processo main. */
+  recoverySnapshot(): string {
+    return this.prepareRecoveryExport()();
+  }
+
+  /** Captura o estado mais recente depois do diálogo, sem trocar de campanha/sessão. */
+  prepareRecoveryExport(): () => string {
+    const table = this.table;
+    if (table?.mode !== 'host') throw new TableError('Somente o mestre pode exportar a recuperação');
+    return () => {
+      if (this.table !== table) throw new TableError('A mesa mudou durante a exportação da recuperação.');
+      return JSON.stringify({ format: 'vtt-campaign-recovery', version: 1, exportedAt: new Date().toISOString(), rev: table.session.rev, state: table.session.state }, null, 2);
+    };
   }
 
   /** A campanha não pode ser excluída enquanto seu arquivo estiver em uso. */
@@ -277,8 +335,13 @@ export class TableController {
     if (current.phase === 'closing') return current.done;
 
     const { table } = current;
-    const done = Promise.resolve().then(() => this.closeTable(table)).finally(() => {
+    const done = Promise.resolve().then(() => this.closeTable(table)).then(() => {
       this.lifecycle = { phase: 'idle' };
+    }, (err: unknown) => {
+      // Não libere a campanha nem descarte o estado se a gravação falhar.
+      this.lifecycle = err instanceof PersistenceError ? { phase: 'active', table } : { phase: 'idle' };
+      if (err instanceof PersistenceError && table.mode === 'host') this.publishHostState(table);
+      throw err;
     });
     this.lifecycle = { phase: 'closing', table, done };
     return done;
@@ -290,18 +353,36 @@ export class TableController {
       await table.client.closeAndWait();
       return;
     }
-    try {
-      await table.server.stop();
-      this.persist(table.store, table.session);
-    } finally {
-      table.store.close();
+    // Verifique o disco antes de desconectar jogadores. Se falhar, a mesa continua ativa.
+    if (!this.persist(table)) throw new PersistenceError('Não foi possível salvar a campanha. A mesa foi mantida aberta para recuperação.');
+    const savedRev = table.session.rev;
+    if (!table.stopped) {
+      try {
+        await table.server.stop();
+      } catch (err: unknown) {
+        table.store.close();
+        throw err;
+      }
+      table.stopped = true;
+      // Desconexões podem gerar mudanças durante stop(). Se a segunda gravação
+      // falhar, retenha o banco e o estado, mas não aceite ações numa rede encerrada.
+      if (table.session.rev !== savedRev && !this.persist(table)) {
+        throw new PersistenceError('A rede foi encerrada, mas a campanha não foi salva. A mesa continua aberta para recuperação.');
+      }
     }
+    table.store.close();
+  }
+
+  /** Revalida a sessão após operações assíncronas, sem depender do narrowing anterior. */
+  private isActiveHost(table: HostedTable): boolean {
+    return this.table === table && !table.stopped;
   }
 
   async send(intent: Intent): Promise<IntentResultPayload> {
     const table = this.table;
     if (!table) throw new TableError('Você não está em uma mesa');
     if (table.mode === 'host') {
+      if (table.stopped) throw new TableError('A rede foi encerrada. Salve a campanha ou exporte a recuperação antes de sair.');
       // Só a importação/substituição da cena precisa do índice atualizado.
       if ((intent.kind === 'map.create' || intent.kind === 'map.update') && intent.data.scene3d && this.deps.prepare3dAssetMetrics) {
         try {
@@ -309,7 +390,8 @@ export class TableController {
         } catch {
           throw new TableError('Não foi possível preparar o catálogo para salvar o mapa 3D.');
         }
-        if (this.table !== table) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
+        // A mesa pode ter sido encerrada ou estar em recuperação durante o await.
+        if (!this.isActiveHost(table)) throw new TableError('A mesa mudou enquanto o catálogo 3D era preparado.');
       }
       return table.server.dispatch(this.deps.playerId, intent).result;
     }

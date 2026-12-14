@@ -308,6 +308,109 @@ describe('TableController: chat window (note 0047)', () => {
   });
 });
 
+describe('TableController: persistence failures', () => {
+  it('captures the latest recovery state and rejects an export from a replaced session', async () => {
+    const { gm } = await hosted();
+    const capture = gm.controller.prepareRecoveryExport();
+    await gm.controller.send({ kind: 'chat.message', data: { text: 'Durante o diálogo' } });
+    const snapshot: unknown = JSON.parse(capture());
+    expect(snapshot).toMatchObject({ state: { chat: [{ text: 'Durante o diálogo' }] } });
+    await gm.controller.leave();
+    expect(gm.controller.hasTableLifecycle()).toBe(false);
+    expect(await gm.controller.viewWhenStable()).toBeNull();
+    await gm.controller.host({ campaign: { kind: 'new', name: 'Outra mesa' }, displayName: 'Mestre', port: 0 });
+    expect(capture).toThrow('A mesa mudou');
+  });
+
+  it('reports initial save failure and recovers by explicitly retrying the full state', async () => {
+    const gm = app();
+    const save = vi.spyOn(CampaignDb.prototype, 'save').mockImplementationOnce(() => { throw new Error('disk unavailable'); });
+    try {
+      const view = await gm.controller.host({ campaign: { kind: 'new', name: 'Recuperação' }, displayName: 'Mestre', port: 0 });
+      expect(view.persistence).toEqual({ status: 'failed', recoveryOnly: false });
+      gm.controller.retryPersistence();
+      expect(gm.controller.view()?.persistence?.status).toBe('saved');
+      expect(save).toHaveBeenLastCalledWith(expect.anything(), undefined);
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it('keeps unsaved changes visible, blocks closing and recovers all missed writes', async () => {
+    const { gm, port } = await hosted();
+    const ana = app();
+    const save = vi.spyOn(CampaignDb.prototype, 'save');
+    // Preserve the original implementation via mockRestore before retrying.
+    save.mockImplementation(() => { throw new Error('disk unavailable'); });
+    try {
+      await gm.controller.send({ kind: 'chat.message', data: { text: 'Primeira' } });
+      await gm.controller.send({ kind: 'chat.message', data: { text: 'Segunda' } });
+      expect(gm.controller.view()?.persistence?.status).toBe('failed');
+      expect(gm.events).toContainEqual(expect.objectContaining({ kind: 'persistence', persistence: { status: 'unsaved', recoveryOnly: false } }));
+      expect(gm.events.at(-1)).toMatchObject({ kind: 'state', persistence: { status: 'failed', recoveryOnly: false } });
+      await expect(gm.controller.leave()).rejects.toThrow('A mesa foi mantida aberta');
+      expect(gm.controller.view()?.persistence?.status).toBe('failed');
+      expect(gm.controller.isHosting(gm.controller.view()?.state.campaign.id ?? '')).toBe(true);
+      const snapshot: unknown = JSON.parse(gm.controller.recoverySnapshot());
+      expect(snapshot).toMatchObject({ state: { chat: [{ text: 'Primeira' }, { text: 'Segunda' }] } });
+      await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+      expect(ana.controller.view()?.persistence).toBeUndefined();
+      expect(() => { ana.controller.retryPersistence(); }).toThrow('Somente o mestre');
+      expect(() => ana.controller.recoverySnapshot()).toThrow('Somente o mestre');
+    } finally {
+      save.mockRestore();
+    }
+    gm.controller.retryPersistence();
+    expect(gm.controller.view()?.persistence?.status).toBe('saved');
+    const [saved] = gm.library.list();
+    if (!saved) throw new Error('missing campaign');
+    const disk = CampaignDb.open(saved.file);
+    try {
+      expect(disk.load().chat.map(entry => entry.kind === 'message' ? entry.text : '')).toEqual(['Primeira', 'Segunda']);
+    } finally {
+      disk.close();
+    }
+    await gm.controller.leave();
+    expect(gm.controller.view()).toBeNull();
+  });
+
+  it('retains a recovery-only table if the save after network shutdown fails', async () => {
+    const { gm, port } = await hosted();
+    const ana = app();
+    await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+    await waitFor(gm.events, e => e.kind === 'state' && e.state.players[ana.playerId]?.connected === true);
+    expect(gm.controller.view()?.state.players[ana.playerId]?.connected).toBe(true);
+    // Fail based on the state being saved, not the order of calls to save().
+    let failAfterShutdown = true;
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const originalSave = CampaignDb.prototype.save;
+    const save = vi.spyOn(CampaignDb.prototype, 'save').mockImplementation(function (this: CampaignDb, state, ops) {
+      if (failAfterShutdown && state.players[ana.playerId]?.connected === false) {
+        throw new Error('disk unavailable after shutdown');
+      }
+      originalSave.call(this, state, ops);
+    });
+    try {
+      const leaving = gm.controller.leave();
+      expect(gm.controller.hasTableLifecycle()).toBe(true);
+      const reloading = gm.controller.viewWhenStable();
+      await expect(leaving).rejects.toThrow('A rede foi encerrada');
+      expect((await reloading)?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
+      expect(gm.controller.view()?.persistence).toEqual({ status: 'failed', recoveryOnly: true });
+      await expect(gm.controller.send({ kind: 'chat.message', data: { text: 'Não aceitar' } })).rejects.toThrow('A rede foi encerrada');
+      const snapshot: unknown = JSON.parse(gm.controller.recoverySnapshot());
+      expect(snapshot).toMatchObject({ state: { players: { [ana.playerId]: { connected: false } } } });
+      failAfterShutdown = false;
+      gm.controller.retryPersistence();
+      expect(gm.controller.view()?.persistence).toEqual({ status: 'saved', recoveryOnly: true });
+    } finally {
+      save.mockRestore();
+    }
+    await gm.controller.leave();
+    expect(gm.controller.view()).toBeNull();
+  });
+});
+
 describe('TableController: saved campaigns', () => {
   it('restores the log, maps and players when the GM hosts the same campaign again', async () => {
     const { gm, port } = await hosted();

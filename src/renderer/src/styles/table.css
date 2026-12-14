@@ -173,6 +173,28 @@
   color: var(--text);
 }
 
+.campaign-persistence { flex-shrink: 0; font-size: .78rem; color: var(--muted); }
+.campaign-persistence--failed { color: var(--error); font-weight: 600; }
+.campaign-persistence--unsaved { color: var(--accent); }
+.campaign-recovery, .campaign-persistence-message {
+  position: absolute;
+  top: 60px;
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100% - 24px));
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--error);
+  color: var(--text);
+  box-shadow: 0 4px 16px #0008;
+}
+.campaign-persistence-message { top: 145px; font-size: .85rem; z-index: 61; }
+.campaign-recovery span { flex-basis: 100%; }
+.campaign-recovery button { font-size: .82rem; }
 .table-header button.leave:hover { color: var(--error); }
 .tool-drawer, .feed {
   grid-row: 2 / -1;

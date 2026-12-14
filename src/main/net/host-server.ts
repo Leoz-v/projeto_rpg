@@ -115,6 +115,9 @@ export class HostServer {
     }
     const server = this.server;
     this.server = undefined;
+    // Garanta que o estado da sessão reflita todas as desconexões antes de
+    // resolver stop(), independentemente da ordem dos callbacks de socket.
+    for (const peer of this.peers) this.drop(peer);
     if (server) await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
   }
 
@@ -412,10 +415,11 @@ export class HostServer {
   }
 
   private drop(peer: Peer): void {
+    // stop() pode ter removido este peer antes do evento close do socket.
+    if (!this.peers.delete(peer)) return;
     clearTimeout(peer.handshakeTimer);
     peer.downloads?.stop();
     peer.uploads?.clear();
-    this.peers.delete(peer);
     if (peer.playerId === undefined) return;
     const change = this.options.session.disconnect(peer.playerId);
     if (change) this.broadcast(change);

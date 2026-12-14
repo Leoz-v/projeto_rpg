@@ -27,8 +27,15 @@ function start(): void {
       set({ status: 'lobby', notice: event.message });
       return;
     }
-    if (snapshot.status !== 'table' || event.rev < snapshot.view.rev) return;
-    set({ status: 'table', view: { ...snapshot.view, rev: event.rev, state: event.state, chatFrom: event.chatFrom } });
+    if (snapshot.status !== 'table') return;
+    if (event.kind === 'persistence') {
+      if (snapshot.view.info.mode === 'host' && snapshot.view.state.campaign.id === event.campaignId) {
+        set({ status: 'table', view: { ...snapshot.view, persistence: event.persistence } });
+      }
+      return;
+    }
+    if (event.rev < snapshot.view.rev) return;
+    set({ status: 'table', view: { ...snapshot.view, rev: event.rev, state: event.state, chatFrom: event.chatFrom, ...(event.persistence ? { persistence: event.persistence } : {}) } });
   });
   void window.vtt.getTable().then((result) => {
     if (snapshot.status !== 'loading') return;
@@ -62,9 +69,11 @@ async function enter(request: Promise<IpcResult<TableView>>): Promise<string | n
 export const hostTable = (request: HostTableRequest): Promise<string | null> => enter(window.vtt.hostTable(request));
 export const joinTable = (request: JoinTableRequest): Promise<string | null> => enter(window.vtt.joinTable(request));
 
-export async function leaveTable(): Promise<void> {
-  await window.vtt.leaveTable();
+export async function leaveTable(): Promise<string | null> {
+  const result = await window.vtt.leaveTable();
+  if (!result.ok) return result.error.message;
   set({ status: 'lobby' });
+  return null;
 }
 
 /** Envia um `Intent`; devolve a mensagem de recusa, ou `null` se foi aplicado. */
