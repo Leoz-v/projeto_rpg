@@ -1,0 +1,235 @@
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
+import { ABILITIES, type Ability } from 'rules-engine/schemas';
+import type { CompendiumEntry } from '../../../shared/compendium-browser';
+import type { ItemSummary, SpellCatalogEntry, TableView } from '../../../shared/ipc';
+import { MAX_ADJUSTMENTS, MAX_ITEM_QUANTITY, type Intent } from '../../../shared/protocol';
+import { canOpenFullCharacter, canOpenFullNpc } from './tidy-actor-access';
+import { ABILITY_LABEL } from './sheet-labels';
+
+export type CompendiumRecipient = { kind: 'character' | 'npc'; id: string };
+type Drop = { entry: CompendiumEntry; recipient: CompendiumRecipient; node: HTMLElement };
+type Selection = { item: ItemSummary } | { spell: SpellCatalogEntry };
+
+export function recipientName(view: TableView, recipient: CompendiumRecipient, category: CompendiumEntry['category']): string | undefined {
+  if (category !== 'items' && category !== 'spells') return undefined;
+  if (recipient.kind === 'character') {
+    const character = view.state.characters[recipient.id];
+    if (!character || !canOpenFullCharacter(view, character)) return undefined;
+    if (category === 'spells' && (view.info.role !== 'gm' || character.adjustments.length >= MAX_ADJUSTMENTS)) return undefined;
+    return character.name;
+  }
+  const token = view.state.tokens[recipient.id];
+  if (!token || category !== 'items' || !canOpenFullNpc(view, token) || token.characterId !== null ||
+    token.summon !== null || token.form || token.shift || view.state.combat) return undefined;
+  return token.name;
+}
+
+function frameRecipient(node: HTMLElement): CompendiumRecipient | undefined {
+  const kind = node.dataset.compendiumRecipientKind;
+  const id = node.dataset.compendiumRecipientId;
+  return (kind === 'character' || kind === 'npc') && id ? { kind, id } : undefined;
+}
+
+function liveTarget(node: HTMLElement, recipient: CompendiumRecipient): boolean {
+  const current = frameRecipient(node);
+  // An explicit, confirmed external drop is independent of the sheet's local
+  // edit-mode toggle. Authorization still comes from the current host state.
+  return node.isConnected && node.dataset.compendiumMinimized !== 'true' &&
+    !node.closest('[hidden], [inert], [aria-hidden="true"]') &&
+    current?.id === recipient.id && current.kind === recipient.kind;
+}
+
+function frameAt(point: { x: number; y: number }): HTMLElement | null {
+  return document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-compendium-frame]') ?? null;
+}
+
+export function CompendiumResultRow({ entry, summary, children }: { entry: CompendiumEntry; summary: ReactNode; children: ReactNode }) {
+  const draggable = entry.category === 'items' || entry.category === 'spells';
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
+    id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry }, disabled: !draggable,
+  });
+  return <li className="compendium-result-row" ref={setNodeRef} data-compendium-draggable={draggable || undefined}
+    data-compendium-dragging={isDragging || undefined}>
+    <details className="compendium-entry">
+      <summary ref={setActivatorNodeRef} {...listeners}
+        aria-describedby={draggable ? attributes['aria-describedby'] : undefined}
+        aria-keyshortcuts={draggable ? 'D' : undefined}
+        title={draggable ? 'Arraste para uma ficha aberta; clique para ver detalhes.' : undefined}>
+        {summary}
+      </summary>
+      {children}
+    </details>
+  </li>;
+}
+
+export function useCompendiumDropTarget(id: string, recipient: CompendiumRecipient | undefined, minimized: boolean) {
+  return useDroppable({ id: 'compendium-target:' + id, data: { recipient }, disabled: !recipient || minimized });
+}
+
+function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClose: () => void }) {
+  const { entry, recipient, node } = drop;
+  const name = recipientName(view, recipient, entry.category);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selection, setSelection] = useState<Selection>();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const pending = useRef(false);
+  const [quantity, setQuantity] = useState(1);
+  const [variant, setVariant] = useState('');
+  const [base, setBase] = useState('');
+  const [spellId, setSpellId] = useState('');
+  const [ability, setAbility] = useState<Ability | ''>('');
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => { element?.close(); };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      if (entry.category === 'items') {
+        const response = await window.vtt.searchItems('id:' + entry.id);
+        if (!response.ok) throw new Error(response.error.message);
+        const item = response.value.find(row => row.id === entry.id);
+        if (!item || item.service) throw new Error('Este item não pode ser adicionado ao inventário.');
+        if (!live) return;
+        setVariant(item.variants[0]?.id ?? '');
+        setBase(item.bases[0]?.id ?? '');
+        setSpellId(item.variants[0]?.spells?.[0]?.id ?? '');
+        setSelection({ item });
+      } else {
+        if (entry.spellLevel === undefined) throw new Error('Círculo da magia indisponível.');
+        const response = await window.vtt.spellCatalog(entry.spellLevel);
+        if (!response.ok) throw new Error(response.error.message);
+        const spell = response.value.find(row => row.id === entry.id);
+        if (!spell) throw new Error('Magia indisponível no compêndio.');
+        if (live) setSelection({ spell });
+      }
+    };
+    void load().catch((cause: unknown) => { if (live) setError(cause instanceof Error ? cause.message : String(cause)); });
+    return () => { live = false; };
+  }, [entry]);
+
+  const item = selection && 'item' in selection ? selection.item : undefined;
+  const spell = selection && 'spell' in selection ? selection.spell : undefined;
+  const scrollSpells = item?.variants.find(row => row.id === variant)?.spells ?? [];
+  const valid = !!name && liveTarget(node, recipient);
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || submitted || !name || !liveTarget(node, recipient) || !selection) return;
+    let intent: Intent;
+    if (item) {
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) return;
+      const fields = { itemId: item.id, quantity,
+        ...(variant ? { variantId: variant } : {}),
+        ...(base && (recipient.kind === 'npc' || item.bases.length > 1) ? { baseItemId: base } : {}),
+        ...(spellId ? { spellId } : {}) };
+      intent = recipient.kind === 'character'
+        ? { kind: 'inventory.add', data: { characterId: recipient.id, ...fields } }
+        : { kind: 'npc.inventory', data: { tokenId: recipient.id, expectedRevision: view.state.tokens[recipient.id]?.npcInventory?.revision ?? 0,
+          action: { kind: 'add', ...fields } } };
+    } else if (spell && ability && recipient.kind === 'character') {
+      intent = { kind: 'adjustment.add', data: { characterId: recipient.id, name: 'Compêndio: ' + spell.name.slice(0, 87),
+        effects: [{ type: 'grant_spell', spellId: spell.id, ability, uses: spell.level === 0 ? 'at_will' : 'slot' }] } };
+    } else return;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      const result = await window.vtt.sendIntent(intent);
+      if (!result.ok) setError(result.error.message);
+      else if (result.value.status === 'rejected') setError(result.value.message);
+      else if (result.value.status === 'pending_gm') { setSubmitted(true); setError('Ação pendente de aprovação do mestre.'); }
+      else onClose();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { pending.current = false; setBusy(false); }
+  }
+
+  return <dialog ref={dialog} aria-label="Adicionar do compêndio" onCancel={event => { event.preventDefault(); if (!pending.current) onClose(); }}>
+    <form className="stack" onSubmit={event => { void submit(event); }}>
+      <h3>{entry.name} → {name ?? 'Ficha indisponível'}</h3>
+      {!valid && <p role="alert">A ficha não está mais disponível para edição.</p>}
+      {!selection && !error && <p role="status">Consultando compêndio…</p>}
+      {item && <>
+        <label>Quantidade<input type="number" min={1} max={MAX_ITEM_QUANTITY} value={quantity}
+          onChange={event => { setQuantity(event.target.valueAsNumber); }} disabled={busy} required /></label>
+        {item.variants.length > 0 && <label>Variante<select value={variant} disabled={busy} onChange={event => {
+          const next = event.target.value; setVariant(next); setSpellId(item.variants.find(row => row.id === next)?.spells?.[0]?.id ?? '');
+        }}>{item.variants.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+        {item.bases.length > 0 && <label>Item base<select value={base} disabled={busy} onChange={event => { setBase(event.target.value); }}>
+          {item.bases.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+        {scrollSpells.length > 0 && <label>Magia do pergaminho<select value={spellId} disabled={busy} onChange={event => { setSpellId(event.target.value); }}>
+          {scrollSpells.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+      </>}
+      {spell && <label>Atributo de conjuração<select value={ability} disabled={busy} required
+        onChange={event => { setAbility(ABILITIES.find(value => value === event.target.value) ?? ''); }}>
+        <option value="">Escolher atributo…</option>
+        {ABILITIES.map(value => <option key={value} value={value}>{ABILITY_LABEL[value].long}</option>)}
+      </select></label>}
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row"><button type="button" className="secondary" disabled={busy} onClick={onClose}>{submitted ? 'Fechar' : 'Cancelar'}</button>
+        <button type="submit" disabled={!valid || !selection || busy || submitted || (!!spell && !ability)}>{spell ? 'Conceder magia' : 'Adicionar item'}</button></div>
+    </form>
+  </dialog>;
+}
+
+export function CompendiumDropProvider({ view, children }: { view: TableView; children: ReactNode }) {
+  const [active, setActive] = useState<CompendiumEntry>();
+  const [drop, setDrop] = useState<Drop>();
+  const [notice, setNotice] = useState<string>();
+  const released = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    // Capture the real release point before dnd-kit's document listener
+    // finalizes the drag. Collision state may lag behind the last pointer move.
+    const pointerUp = (event: PointerEvent) => { released.current = { x: event.clientX, y: event.clientY }; };
+    document.addEventListener('pointerup', pointerUp, true);
+    return () => { document.removeEventListener('pointerup', pointerUp, true); };
+  }, []);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { keyboardCodes: { start: ['KeyD'], cancel: ['Escape'], end: ['Space', 'Enter', 'KeyD'] } }));
+  const collision: CollisionDetection = ({ active: drag, pointerCoordinates, collisionRect, droppableContainers }) => {
+    const entry = drag.data.current?.entry as CompendiumEntry | undefined;
+    if (!entry || drop) return [];
+    const point = pointerCoordinates ?? { x: collisionRect.left + collisionRect.width / 2, y: collisionRect.top + collisionRect.height / 2 };
+    const frame = frameAt(point);
+    if (!frame) return [];
+    for (const target of droppableContainers) {
+      const node = target.node.current;
+      const recipient = target.data.current?.recipient as CompendiumRecipient | undefined;
+      if (node === frame && recipient && liveTarget(frame, recipient) && recipientName(view, recipient, entry.category)) return [{ id: target.id }];
+    }
+    return [];
+  };
+  function finish(event: DragEndEvent) {
+    setActive(undefined);
+    const entry = event.active.data.current?.entry as CompendiumEntry | undefined;
+    const point = released.current;
+    released.current = null;
+    // Mouse/touch uses the actual visible window under the release point.
+    // Keyboard dragging continues to use the collision target.
+    const node = event.activatorEvent instanceof PointerEvent && point
+      ? frameAt(point)
+      : event.over ? document.getElementById(String(event.over.id)) : null;
+    if (drop || !entry || !node) return;
+    const recipient = frameRecipient(node);
+    if (recipient && liveTarget(node, recipient) && recipientName(view, recipient, entry.category)) {
+      setDrop({ entry, recipient, node });
+    } else {
+      setNotice(entry.category === 'spells'
+        ? 'Magias só podem ser concedidas pelo mestre a uma ficha de personagem disponível.'
+        : 'Esta ficha não está disponível para receber itens.');
+    }
+  }
+  return <DndContext sensors={sensors} collisionDetection={collision}
+    accessibility={{ screenReaderInstructions: { draggable: 'Pressione D para arrastar, use as setas para mover, Enter ou Espaço para soltar e Escape para cancelar. Enter ou Espaço sem arrastar abre os detalhes.' } }}
+    onDragStart={event => { released.current = null; setNotice(undefined); setActive(event.active.data.current?.entry as CompendiumEntry | undefined); }}
+    onDragCancel={() => { released.current = null; setActive(undefined); }} onDragEnd={finish}>
+    {children}
+    <DragOverlay dropAnimation={null} zIndex={100000} style={{ pointerEvents: 'none' }}>
+      {active && <span className="tag" style={{ pointerEvents: 'none' }}>{active.name}</span>}
+    </DragOverlay>
+    {notice && <div className="compendium-drop-notice" role="status">{notice}
+      <button type="button" className="secondary" aria-label="Dispensar mensagem" onClick={() => { setNotice(undefined); }}>×</button>
+    </div>}
+    {drop && <DropForm drop={drop} view={view} onClose={() => { setDrop(undefined); }} />}
+  </DndContext>;
+}

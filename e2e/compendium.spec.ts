@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
+import type { Locator } from '@playwright/test';
+import type { VttApi } from '../src/shared/ipc';
+import type { Intent } from '../src/shared/protocol';
 import { expect, openTool, test } from './support/app';
+import { stateOf } from './support/map';
 
 test('the player browses the SRD by name, source and category without editing tools', async ({ table: { player } }) => {
   await openTool(player, 'Compêndio');
@@ -31,4 +36,63 @@ test('the player browses the SRD by name, source and category without editing to
   await goblin.getByText('Goblin Warrior', { exact: true }).click();
   await expect(goblin.getByText('CA 15', { exact: true })).toBeVisible();
   await expect(player.page.getByRole('button', { name: 'Homebrew', exact: true })).toHaveCount(0);
+});
+
+
+async function pointerDrag(source: Locator, target: Locator) {
+  await source.scrollIntoViewIfNeeded();
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error('Drag source or destination is not visible');
+  const mouse = source.page().mouse;
+  await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await mouse.down();
+  await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
+  await mouse.up();
+}
+
+test('GM drops an item and spell onto an open character sheet in game mode', async ({ hostedTable: { gm } }) => {
+  await gm.page.setViewportSize({ width: 1400, height: 900 });
+  async function send(intent: Intent) {
+    const result = await gm.page.evaluate(i => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
+    expect(result.ok && result.value.status === 'applied').toBe(true);
+  }
+  await send({ kind: 'character.create', data: { name: 'Compendium Test' } });
+  const id = Object.values((await stateOf(gm)).characters).find(c => c.name === 'Compendium Test')?.id;
+  if (!id) throw new Error('Character not created');
+  const { character } = JSON.parse(readFileSync('packages/rules-engine/tests/fixtures/elf-wizard-7.json', 'utf8')) as {
+    character: Pick<Extract<Intent, { kind: 'character.update' }>['data'], 'baseScores' | 'steps'>;
+  };
+  await send({ kind: 'character.update', data: { characterId: id, baseScores: character.baseScores, steps: character.steps } });
+  await openTool(gm, 'Fichas');
+  await gm.page.getByRole('region', { name: 'Personagens' }).getByRole('button', { name: 'Compendium Test', exact: true }).click();
+  const sheet = gm.page.locator('[data-compendium-recipient-kind="character"]');
+  await expect(sheet.getByRole('button', { name: 'Alternar para Modo Edição', exact: true })).toBeVisible();
+  // Keep both the library and actor window visible for a real pointer drag.
+  const handle = sheet.locator('.sheet-handle > span');
+  const rect = await handle.boundingBox();
+  if (!rect) throw new Error('Sheet header not visible');
+  await gm.page.mouse.move(rect.x + 10, rect.y + rect.height / 2);
+  await gm.page.mouse.down();
+  await gm.page.mouse.move(rect.x + 330, rect.y + rect.height / 2, { steps: 12 });
+  await gm.page.mouse.up();
+  await openTool(gm, 'Compêndio');
+  const library = gm.page.getByRole('region', { name: 'Biblioteca do compêndio' });
+  const search = library.getByLabel('Buscar no compêndio');
+  const modal = gm.page.getByRole('dialog', { name: 'Adicionar do compêndio' });
+  await search.fill('longsword');
+  await library.getByLabel('Categoria').selectOption('items');
+  await pointerDrag(library.locator('summary').filter({ has: gm.page.getByText('Longsword', { exact: true }) }), sheet);
+  await expect(modal.getByRole('button', { name: 'Adicionar item' })).toBeEnabled();
+  await modal.getByRole('button', { name: 'Adicionar item' }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.inventory.items.some(item => item.itemId === 'longsword')).toBe(true);
+  await expect(modal).not.toBeVisible();
+  await search.fill('fireball');
+  await library.getByLabel('Categoria').selectOption('spells');
+  await pointerDrag(library.locator('summary').filter({ has: gm.page.getByText('Fireball', { exact: true }) }), sheet);
+  await modal.getByLabel('Atributo de conjuração').selectOption('int');
+  await modal.getByRole('button', { name: 'Conceder magia' }).click();
+  await expect.poll(async () => (await stateOf(gm)).characters[id]?.adjustments.some(adjustment => adjustment.effects.some(effect => effect.type === 'grant_spell' && effect.spellId === 'fireball'))).toBe(true);
+  await expect(modal).not.toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Alternar para Modo Edição', exact: true })).toBeVisible();
 });

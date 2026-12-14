@@ -26,6 +26,7 @@ import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
 import { CompendiumPanel } from './CompendiumPanel';
+import { CompendiumDropProvider } from './CompendiumSheetDrop';
 import { Map3DEditorModal } from './Map3DEditorModal';
 import { type MapViewerMode, MapView } from './MapView';
 import { readSectionOpen, SidebarSection, writeSectionOpen } from './SidebarSection';
@@ -293,6 +294,7 @@ export function TableScreen({ view }: { view: TableView }) {
   const saveLabel = persistence?.status === 'saved' ? 'Campanha salva' : persistence?.status === 'failed' ? 'Falha ao salvar' : 'Alterações não salvas';
 
   return (
+    <CompendiumDropProvider key={campaignId} view={view}>
     <TableFrame drawer={tool !== null} feed={chatOpen}>
       <header className="table-header">
         <Icon name="dice-d20" className="emblem" />
@@ -414,5 +416,6 @@ export function TableScreen({ view }: { view: TableView }) {
       <TidyWindowLayer view={view} manager={sheetWindows} />
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
     </TableFrame>
+    </CompendiumDropProvider>
   );
 }

@@ -53,7 +53,7 @@ describe('browseCompendium', () => {
     expect(pack.packCounts.spells).toBe(srd.spells.length);
     expect(browseCompendium(srd, published, { ...all, pack: 'bestiary', query: 'fireball' }).total).toBe(0);
     const global = browseCompendium(srd, published, { ...all, query: 'fireball' });
-    expect(global.entries[0]).toMatchObject({ id: 'fireball', pack: 'spells' });
+    expect(global.entries[0]).toMatchObject({ id: 'fireball', pack: 'spells', spellLevel: 3 });
     expect(global.packCounts).toEqual(pack.packCounts);
     expect(CompendiumQuerySchema.safeParse({ ...all, pack: 'drafts' }).success).toBe(false);
   });
@@ -79,7 +79,7 @@ describe('browseCompendium', () => {
       [speciesId]: { id: speciesId, kind: 'species', status: 'draft', revision: 1, definition: { ...dwarf, id: 'homebrew_dwarf', name: 'Anão rascunho' } },
     });
     const page = browseCompendium(srd, catalog, { ...all, source: 'campaign' });
-    expect(page.entries).toMatchObject([{ id: 'homebrew_frostball', pack: 'campaign-spells', category: 'spells', source: 'campaign' }]);
+    expect(page.entries).toMatchObject([{ id: 'homebrew_frostball', pack: 'campaign-spells', category: 'spells', source: 'campaign', spellLevel: 3 }]);
     expect(page.packCounts['campaign-spells']).toBe(1);
     expect(page.packCounts['campaign-origins']).toBeUndefined();
     expect(page.packCounts.spells).toBe(srd.spells.length);

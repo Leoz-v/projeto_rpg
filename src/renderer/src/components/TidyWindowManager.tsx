@@ -12,6 +12,7 @@ import type { SyncedSheetPreferences } from '../../../shared/protocol';
 import { TidyCharacterSheetHost, TidyNpcSheetHost } from './TidySheetHost';
 import { EncumbranceRuleControl } from './EncumbranceRuleControl';
 import { BankedInspirationSettings } from './BankedInspirationSettings';
+import { useCompendiumDropTarget, type CompendiumRecipient } from './CompendiumSheetDrop';
 
 export type TidyWindowSpec =
   | { id: string; kind: 'character'; characterId: string }
@@ -198,6 +199,7 @@ function FloatingFrame({
   onToggleMinimize,
   onClose,
   children,
+  recipient,
 }: {
   win: ManagedWindow;
   label: string;
@@ -206,7 +208,9 @@ function FloatingFrame({
   onToggleMinimize: () => void;
   onClose: () => void;
   children: ReactNode;
+  recipient?: CompendiumRecipient;
 }) {
+  const { setNodeRef, isOver } = useCompendiumDropTarget(win.spec.id, recipient, win.minimized);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   const onPointerDownBar = (e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -234,6 +238,13 @@ function FloatingFrame({
 
   return (
     <div
+      id={'compendium-target:' + win.spec.id}
+      data-compendium-frame=""
+      data-compendium-recipient-kind={recipient?.kind}
+      data-compendium-recipient-id={recipient?.id}
+      data-compendium-minimized={win.minimized}
+      ref={setNodeRef}
+      data-compendium-over={isOver || undefined}
       style={{
         position: 'fixed',
         left: `${win.x}px`,
@@ -246,7 +257,7 @@ function FloatingFrame({
         resize: win.minimized ? 'none' : 'both',
         overflow: 'hidden',
         borderRadius: 'var(--radius)',
-        boxShadow: '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
+        boxShadow: isOver ? '0 0 0 3px #d5b76c, 0 18px 48px rgba(0, 0, 0, 0.72)' : '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
       }}
       onPointerDown={onFocus}
     >
@@ -367,6 +378,7 @@ export function TidyWindowLayer({
               key={key}
               win={win}
               label={character.name}
+              recipient={{ kind: 'character', id: character.id }}
               onFocus={() => {
                 manager.focusWindow(win.spec.id);
               }}
@@ -402,6 +414,7 @@ export function TidyWindowLayer({
             key={key}
             win={win}
             label={token.name}
+            recipient={{ kind: 'npc', id: token.id }}
             onFocus={() => {
               manager.focusWindow(win.spec.id);
             }}
