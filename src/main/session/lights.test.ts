@@ -166,6 +166,14 @@ describe('HostSession: dynamic lighting, carried lights, spells, and map torch o
     ).toBe('applied');
     expect(session.state.maps[mapId]?.lights.length).toBe(1);
 
+    // The owner retains the spell link even without a token; another player does not.
+    const original = session.state.maps[mapId]?.lights[0];
+    if (!original) throw new Error('Expected original spell-linked light');
+    expect(session.viewFor(ANA.playerId).maps[mapId]?.lights[0]).toEqual(original);
+    const foreignLight = session.viewFor(BRUNO.playerId).maps[mapId]?.lights[0];
+    expect(foreignLight).toMatchObject({ id: original.id, name: 'Escuridão', ownerId: null, attach: original.attach });
+    expect(foreignLight?.spell).toBeUndefined();
+
     // Ending concentration automatically removes the Darkness zone
     expect(session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: charId } }).result.status).toBe('applied');
     expect(session.state.maps[mapId]?.lights.length).toBe(0);

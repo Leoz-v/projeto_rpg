@@ -13,6 +13,7 @@ import {
   extractPropLightsFrom3dMapDocument,
   hasAnyFogBit,
   hasLineOfSight2D,
+  resolveActiveLightSources,
   type Intent,
   type SessionState,
   SessionStateSchema,
@@ -128,13 +129,50 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
       { kind: 'token.create', data: { mapId, name: 'Miriel', characterId: mirielId, position: { x: 2 * WORLD_UNITS_PER_CELL, y: 4 * WORLD_UNITS_PER_CELL }, size: 'medium', ownerIds: [ANA.playerId] } },
       views,
     );
+    const guardCharacterId = createCharacterFromFixture(session, BRUNO.playerId, elfWizard.character, views);
     applyAndCheckViews(
       session,
       GM.playerId,
-      { kind: 'token.create', data: { mapId, name: 'Sentinela', position: { x: 7 * WORLD_UNITS_PER_CELL, y: 4 * WORLD_UNITS_PER_CELL }, size: 'medium' } },
+      { kind: 'token.create', data: { mapId, name: 'Sentinela', characterId: guardCharacterId, position: { x: 7 * WORLD_UNITS_PER_CELL, y: 4 * WORLD_UNITS_PER_CELL }, size: 'medium' } },
       views,
     );
     const guardId = Object.values(session.state.tokens).find((t) => t.name === 'Sentinela')?.id ?? '';
+
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: {
+        mapId,
+        light: {
+          name: 'Tocha da Sentinela',
+          kind: 'light',
+          brightFeet: 20,
+          dimFeet: 20,
+          attach: { kind: 'token', tokenId: guardId },
+          spell: { tokenId: guardId, spellId: 'light' },
+        },
+      },
+    }, views);
+    const lightId = session.state.maps[mapId]?.lights[0]?.id ?? '';
+    const checkAnonymousLight = (x: number) => {
+      const playerView = session.viewFor(ANA.playerId);
+      const map = playerView.maps[mapId];
+      const original = session.state.maps[mapId];
+      if (!map || !original) throw new Error('Expected player and host maps');
+      const light = map.lights[0];
+      expect(playerView.tokens[guardId]).toBeUndefined();
+      expect(light).toMatchObject({
+        id: lightId, name: 'Luz', ownerId: null, attach: { kind: 'point', x, y: 4.5 },
+      });
+      expect(light?.spell).toBeUndefined();
+      expect(light?.itemInstanceId).toBeUndefined();
+      expect(JSON.stringify(map.lights)).not.toContain(guardId);
+      expect(SessionStateSchema.safeParse(playerView).success).toBe(true);
+      expect(resolveActiveLightSources(map, Object.values(playerView.tokens))).toEqual(
+        resolveActiveLightSources(original, Object.values(session.state.tokens)),
+      );
+    };
+    checkAnonymousLight(7.5);
+    expect(session.viewFor(GM.playerId).maps[mapId]?.lights[0]?.attach).toEqual({ kind: 'token', tokenId: guardId });
 
     // Door closed -> Guard at 25 ft behind door is hidden and eastern half is unexplored
     expect(views[ANA.playerId]?.tokens[guardId]).toBeUndefined();
@@ -151,12 +189,98 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     // Open the door -> Guard immediately arrives via patch and explored memory expands past x=5
     applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
     expect(views[ANA.playerId]?.tokens[guardId]).toBeDefined();
+    expect(views[ANA.playerId]?.maps[mapId]?.lights[0]).toEqual(session.state.maps[mapId]?.lights[0]);
     const exploredAfter = decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 12, 10);
     expect((exploredAfter[Math.floor((4 * 12 + 7) / 8)] ?? 0) & (1 << ((4 * 12 + 7) & 7))).not.toBe(0);
     applyAndCheckViews(session, ANA.playerId, { kind: 'token.target', data: { tokenIds: [guardId] } }, views);
     expect(session.state.targets[ANA.playerId]).toEqual([guardId]);
     applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
     expect(session.state.targets[ANA.playerId]).toBeUndefined();
+    checkAnonymousLight(7.5);
+    // A concealed carrier's movement updates its anonymous light without a token patch.
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'token.move', data: { tokenId: guardId, to: { x: 8 * WORLD_UNITS_PER_CELL, y: 4 * WORLD_UNITS_PER_CELL } },
+    }, views);
+    checkAnonymousLight(8.5);
+    applyAndCheckViews(session, GM.playerId, { kind: 'light.toggle', data: { mapId, lightId } }, views);
+    expect(views[ANA.playerId]?.maps[mapId]?.lights).toEqual([]);
+    applyAndCheckViews(session, GM.playerId, { kind: 'light.toggle', data: { mapId, lightId } }, views);
+    checkAnonymousLight(8.5);
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: guardId, hidden: true } }, views);
+    expect(views[ANA.playerId]?.maps[mapId]?.lights).toEqual([]);
+    expect(session.viewFor(GM.playerId).maps[mapId]?.lights[0]?.id).toBe(lightId);
+
+    // A spell's caster may be concealed even when its attachment is visible.
+    applyAndCheckViews(session, GM.playerId, { kind: 'light.remove', data: { mapId, lightId } }, views);
+    const mirielToken = Object.values(session.state.tokens).find((t) => t.characterId === mirielId);
+    if (!mirielToken) throw new Error('Expected Miriel token');
+    const mirielTokenId = mirielToken.id;
+    const point = { kind: 'point', x: 1, y: 1 } as const;
+    const carried = { kind: 'token', tokenId: mirielTokenId } as const;
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: {
+        name: 'Escuridão da Sentinela', kind: 'darkness', darknessFeet: 5, spellLevel: 2,
+        attach: point, spell: { tokenId: guardId, spellId: 'darkness' }, itemInstanceId: 'guard-focus',
+      } },
+    }, views);
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: {
+        name: 'Luz da Sentinela', kind: 'light', brightFeet: 20, dimFeet: 20,
+        attach: carried, spell: { tokenId: guardId, spellId: 'light' }, itemInstanceId: 'guard-lantern',
+      } },
+    }, views);
+    // Both spell link variants must redact the caster independently of the attachment.
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: {
+        name: 'Escuridão do personagem', kind: 'darkness', darknessFeet: 5, spellLevel: 2,
+        attach: point, spell: { characterId: guardCharacterId, spellId: 'darkness' }, itemInstanceId: 'character-focus',
+      } },
+    }, views);
+    applyAndCheckViews(session, GM.playerId, {
+      kind: 'light.add',
+      data: { mapId, light: {
+        name: 'Luz do personagem', kind: 'light', brightFeet: 20, dimFeet: 20,
+        attach: carried, spell: { characterId: guardCharacterId, spellId: 'light' }, itemInstanceId: 'character-lantern',
+      } },
+    }, views);
+    const checkConcealedCaster = () => {
+      const playerView = session.viewFor(ANA.playerId);
+      const map = playerView.maps[mapId];
+      const original = session.state.maps[mapId];
+      if (!map || !original) throw new Error('Expected player and host maps');
+      const [tokenDarkness, tokenLight, characterDarkness, characterLight] = original.lights;
+      if (!tokenDarkness || !tokenLight || !characterDarkness || !characterLight) {
+        throw new Error('Expected four original spell-linked lights');
+      }
+      expect(playerView.tokens[guardId]).toBeUndefined();
+      expect(map.lights).toHaveLength(4);
+      expect(map.lights[0]).toMatchObject({ id: tokenDarkness.id, name: 'Escuridão', ownerId: null, attach: point });
+      expect(map.lights[1]).toMatchObject({ id: tokenLight.id, name: 'Luz', ownerId: null, attach: carried });
+      expect(map.lights[2]).toMatchObject({ id: characterDarkness.id, name: 'Escuridão', ownerId: null, attach: point });
+      expect(map.lights[3]).toMatchObject({ id: characterLight.id, name: 'Luz', ownerId: null, attach: carried });
+      for (const light of map.lights) {
+        expect(light.spell).toBeUndefined();
+        expect(light.itemInstanceId).toBeUndefined();
+      }
+      expect(JSON.stringify(map.lights)).not.toContain(guardId);
+      expect(JSON.stringify(map.lights)).not.toContain(guardCharacterId);
+      expect(SessionStateSchema.safeParse(playerView).success).toBe(true);
+      expect(resolveActiveLightSources(map, Object.values(playerView.tokens))).toEqual(
+        resolveActiveLightSources(original, Object.values(session.state.tokens)),
+      );
+      expect(session.viewFor(GM.playerId).maps[mapId]?.lights).toEqual(original.lights);
+    };
+    checkConcealedCaster(); // Explicitly hidden caster.
+    applyAndCheckViews(session, GM.playerId, { kind: 'token.hidden', data: { tokenId: guardId, hidden: false } }, views);
+    checkConcealedCaster(); // Caster still behind the closed door.
+    applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
+    expect(views[ANA.playerId]?.tokens[guardId]).toBeDefined();
+    expect(views[ANA.playerId]?.maps[mapId]?.lights).toEqual(session.state.maps[mapId]?.lights);
+    applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
+    checkConcealedCaster();
   });
 
   it('applies Human vs Elf Darkvision, carried Torches, Magical Darkness vs Devil Sight, and Daylight', () => {
