@@ -1,6 +1,6 @@
 import { teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
@@ -1887,6 +1887,28 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
 export const MAX_SAVED_ENCOUNTERS = 40;
+const BlueprintItemSchema = z.strictObject({
+  itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(),
+  quantity: z.int().min(1).max(MAX_ITEM_QUANTITY),
+});
+const BlueprintEnemySchema = z.strictObject({
+  monsterId: IdSchema, min: z.int().min(0).max(MAX_COMBATANTS),
+  // Each possible creature has a relative position in world units.
+  positions: z.array(PointSchema).min(1).max(MAX_COMBATANTS),
+  equipment: z.array(BlueprintItemSchema.extend({ equipped: z.boolean().optional() })).max(20),
+}).refine(row => row.min <= row.positions.length, 'Quantidade mínima maior que a máxima');
+const BlueprintVariantSchema = z.strictObject({
+  name: NameSchema,
+  enemies: z.array(BlueprintEnemySchema).min(1).max(MAX_COMBATANTS),
+  loot: z.array(BlueprintItemSchema.extend({ chance: z.int().min(0).max(100) })).max(50),
+}).refine(v => v.enemies.reduce((n, row) => n + row.positions.length, 0) <= MAX_COMBATANTS &&
+  v.enemies.some(row => row.min > 0), 'Composição vazia ou acima do limite de combatentes');
+export const EncounterBlueprintSchema = z.strictObject({
+  variants: z.array(BlueprintVariantSchema).min(1).max(6)
+    .refine(rows => new Set(rows.map(row => row.name)).size === rows.length, 'Variante repetida'),
+});
+export type EncounterBlueprint = z.infer<typeof EncounterBlueprintSchema>;
+
 export const EncounterDetailsSchema = z.strictObject({
   name: z.string().trim().min(1).max(100), description: z.string().max(4000),
   mapId: UuidSchema, tokenIds: z.array(UuidSchema).max(MAX_COMBATANTS)
@@ -1894,6 +1916,7 @@ export const EncounterDetailsSchema = z.strictObject({
 });
 export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
   id: UuidSchema, revision: z.int().positive(),
+  blueprint: EncounterBlueprintSchema.optional(),
   inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
     inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),
 });

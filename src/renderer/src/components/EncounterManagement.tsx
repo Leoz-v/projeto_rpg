@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ItemSummary, TableView } from '../../../shared/ipc';
-import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, type Intent, type SavedEncounter } from '../../../shared/protocol';
+import type { ItemSummary, MonsterSummary, TableView } from '../../../shared/ipc';
+import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, EncounterBlueprintSchema, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
@@ -41,9 +41,74 @@ export function EncounterManagement({ view, mapId, selected, select, action }: {
       <label>Novo encontro<input value={newName} maxLength={100} required onChange={(e) => { setNewName(e.target.value); }} /></label>
       <button type="submit" disabled={busy || !newName.trim() || Object.keys(view.state.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS}>Criar</button>
     </form>
+    <BlueprintPanel view={view} mapId={mapId} selected={selected} action={action} />
     {selected && <RosterEditor key={selected.id} selected={selected} tokens={tokens} combat={view.state.combat !== null} action={action} />}
   </section>;
 }
+function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action }) {
+  const { run, busy } = action;
+  const [sourceId, setSource] = useState('');
+  const [variant, setVariant] = useState('');
+  const [x, setX] = useState('0');
+  const [y, setY] = useState('0');
+  const templates = Object.values(view.state.encounters ?? {}).filter(e => e.blueprint);
+  const source = templates.find(e => e.id === sourceId);
+  const variants = source?.blueprint?.variants ?? [];
+  const chosen = variants.find(v => v.name === variant) ?? variants[0];
+  return <details className="stack">
+    <summary>Modelos reutilizáveis de encontro</summary>
+    <p className="hint">Crie um encontro salvo, selecione-o e configure seu modelo. Instanciar cria outro encontro com novos tokens e saque próprio; não inicia combate.</p>
+    {selected && <BlueprintEditor key={selected.id + ':' + String(selected.revision)} selected={selected} action={action} />}
+    <label>Modelo<select value={sourceId} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+    {source && chosen && <>
+      <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
+      <label>Origem X (células)<input type="number" min={0} max={199} value={x} onChange={e => { setX(e.target.value); }} /></label>
+      <label>Origem Y (células)<input type="number" min={0} max={199} value={y} onChange={e => { setY(e.target.value); }} /></label>
+      <button type="button" disabled={busy || !!view.state.combat || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
+        void run({ kind: 'encounter.instantiate', data: { ...base(source), mapId, variant: chosen.name, origin: { x: Number(x) * WORLD_UNITS_PER_CELL, y: Number(y) * WORLD_UNITS_PER_CELL } } });
+      }}>Instanciar no mapa</button>
+    </>}
+  </details>;
+}
+
+function BlueprintEditor({ selected, action }: { selected: SavedEncounter; action: Action }) {
+  const [raw, setRaw] = useState(() => JSON.stringify(selected.blueprint ?? { variants: [{ name: 'Normal', enemies: [], loot: [] }] }, null, 2));
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<MonsterSummary[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    let alive = true;
+    void window.vtt.searchMonsters(query).then(r => { if (alive) setFound(r.ok ? r.value : []); }, () => { if (alive) setFound([]); });
+    return () => { alive = false; };
+  }, [query]);
+  const addMonster = (monster: MonsterSummary) => {
+    try {
+      const draft = JSON.parse(raw) as EncounterBlueprint;
+      const first = draft.variants[0];
+      if (!first) throw new Error('Crie uma variante primeiro.');
+      const x = Math.max(-400, ...first.enemies.flatMap(row => row.positions.map(p => p.x))) + 400;
+      first.enemies.push({ monsterId: monster.id, min: 1, positions: [{ x, y: 0 }], equipment: [] });
+      setRaw(JSON.stringify(draft, null, 2)); setError('');
+    } catch { setError('Revise o JSON do modelo.'); }
+  };
+  return <div className="stack">
+    <label>Buscar criatura para a primeira variante<input type="search" value={query} onChange={e => { setQuery(e.target.value); setFound([]); }} /></label>
+    {query.trim().length >= 2 && found.slice(0, 8).map(m => <button type="button" key={m.id} disabled={action.busy} onClick={() => { addMonster(m); }}>+ {m.name} ({m.id})</button>)}
+    <p className="hint">Cada variante tem enemies e loot. Em enemies, min é a quantidade mínima e positions contém uma posição por criatura possível (100 unidades = 1 célula). Equipment aceita itemId, quantity e equipped opcional. Loot aceita itemId, quantity e chance (0–100%). Itens podem incluir baseItemId, variantId e spellId.</p>
+    <label>Configuração do modelo (JSON)<textarea rows={14} value={raw} disabled={action.busy} onChange={e => { setRaw(e.target.value); }} /></label>
+    {error && <p role="alert">{error}</p>}
+    <button type="button" disabled={action.busy} onClick={() => {
+      try {
+        const parsed = EncounterBlueprintSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success) { setError(parsed.error.issues.map(i => i.path.join('.') + ': ' + i.message).join('; ')); return; }
+        setError('');
+        void action.run({ kind: 'encounter.blueprint.save', data: { ...base(selected), blueprint: parsed.data } });
+      } catch { setError('JSON inválido.'); }
+    }}>Salvar modelo</button>
+  </div>;
+}
+
 function RosterEditor({ selected, tokens, combat, action }: { selected: SavedEncounter; tokens: TableView['state']['tokens'][string][]; combat: boolean; action: Action }) {
   const { busy, run } = action;
   const [stored, setStored] = useState<ReturnType<typeof details> | null>(null);
