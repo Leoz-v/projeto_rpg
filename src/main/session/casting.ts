@@ -309,8 +309,8 @@ function spellTrigger(
   if (source?.kind === 'attack_roll') {
     if (source.targetTokenId !== token.id) throw violation(`${spell.name}: só quando ${character.name} é atingido`);
     if (!source.hit) throw violation('Só depois de um acerto');
-    if (source.damage?.proposalId !== undefined && !ctx.current.proposals[source.damage.proposalId]) throw violation('O dano deste ataque já foi resolvido');
     if (alreadyChanged(ctx, source.id, 'roll', undefined) || ctx.current.chat.some((e) => e.kind === 'spell_reaction' && e.entryOf === source.id)) throw violation('Esta rolagem já foi mudada');
+    if (source.damage?.proposalId !== undefined && !ctx.current.proposals[source.damage.proposalId]) throw violation('O dano deste ataque já foi resolvido');
     return {
       part: index,
       token,

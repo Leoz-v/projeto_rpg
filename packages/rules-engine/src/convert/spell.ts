@@ -257,7 +257,7 @@ function suggest(description: string, level: number): { resolution: Json[]; cant
  * The user must review suggestions before publication. */
 export function suggestSelfTeleport(description:string, range:string, duration:string):Json|undefined{
   if(range.trim().toLowerCase()!=='self'||duration.trim().toLowerCase()!=='instantaneous')return undefined;
-  const m=/^(?:Briefly surrounded by [^.,;]+, )?you teleport up to (\\d{1,5}) (?:feet|ft\\.?) to an unoccupied (?:space|location)(?: that you can see)?\\.?$/i.exec(flat(description).trim());
+  const m=/^(?:Briefly surrounded by [^.,;]+, )?you teleport up to (\d{1,5}) (?:feet|ft\.?) to an unoccupied (?:space|location)(?: that you can see)?\.?$/i.exec(flat(description).trim());
   if(!m)return undefined;
   const distanceFeet=Number(m[1]);
   if(distanceFeet<1||distanceFeet>10000)return undefined;
