@@ -36,6 +36,7 @@ const api: VttApi = {
   previewMonsterBlock: (definition) => ipcRenderer.invoke(IpcChannel.previewMonsterBlock, definition),
   exportHomebrew: (contentIds) => ipcRenderer.invoke(IpcChannel.exportHomebrew, contentIds),
   importHomebrew: () => ipcRenderer.invoke(IpcChannel.importHomebrew),
+  previewItemEdit: (request) => ipcRenderer.invoke(IpcChannel.previewItemEdit, request),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),
   inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),
   groupSheetSnapshot: (id) => ipcRenderer.invoke(IpcChannel.groupSheetSnapshot, id),

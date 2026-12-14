@@ -47,9 +47,18 @@ const FIELDS: Record<string, string> = {
   endsWithSource: 'Acaba quando a criatura morre', laughter: 'Riso', possession: 'Possessão', fight: 'Combater',
   recuperation: 'Recuperação', endedBy: 'Magias que acabam', ointment: 'Pomada', doses: 'Doses', spread: 'Contágio',
   successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
+  // Itens (nota 0248)
+  attunement: 'Sintonização', rarity: 'Raridade', charges: 'Cargas', variants: 'Variantes', casting: 'Conjuração pelo item',
+  consumable: 'Consumível', use: 'Ao usar', weight: 'Peso (lb)', perPurchase: 'Unidades por compra', properties: 'Propriedades',
+  mastery: 'Maestria', ammunition: 'Munição', versatileDice: 'Dano com duas mãos', regain: 'Recuperação',
+  regainDice: 'Dados recuperados ao amanhecer', lastCharge: 'Ao gastar a última carga', scroll: 'Pergaminho',
 };
 
 const VALUES: Record<string, string> = {
+  // Itens (nota 0248)
+  carried: 'Carregado', equipped: 'Equipado', attuned: 'Sintonizado', weapon: 'Arma', armor: 'Armadura', gear: 'Equipamento',
+  magic_item: 'Item mágico', common: 'Comum', uncommon: 'Incomum', rare: 'Raro', very_rare: 'Muito raro', artifact: 'Artefato',
+  wondrous: 'Item maravilhoso', potion: 'Poção', ring: 'Anel', rod: 'Bastão', staff: 'Cajado', wand: 'Varinha',
   // Concessões
   effect: 'Efeito', feature: 'Característica', feat: 'Talento', choice: 'Escolha', ability_increase: 'Aumento de atributo',
   // Escolhas

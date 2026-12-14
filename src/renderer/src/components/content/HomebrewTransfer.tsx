@@ -202,6 +202,5 @@ function rowState(row: ImportRow): string {
   if (!row.existing) return 'Nova';
   const where = row.existing.status === 'published' ? 'publicada' : 'rascunho';
   if (row.same) return `Igual à da campanha (${where})`;
-  if (!row.choices.includes('replace')) return 'Item publicado na campanha: revise o texto ou crie uma cópia';
   return `Já existe na campanha (${where})`;
 }
