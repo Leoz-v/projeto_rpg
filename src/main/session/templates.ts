@@ -21,6 +21,7 @@ interface Origin {
   area: Area;
   label: string;
   lasting: boolean;
+  spellZone?: AreaTemplate['spellZone'];
   /** De quem parte, se a origem diz (quem conjurou, o monstro). */
   caster?: Token | undefined;
 }
@@ -45,6 +46,7 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
     ...(data.source ? { source: data.source } : {}),
     targets: targets.map((t) => t.id).slice(0, 500),
     lasting: origin.lasting,
+    ...(origin.spellZone ? { spellZone: origin.spellZone } : {}),
   };
   // Posicionar de novo a mesma origem troca o gabarito.
   const replaced = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
@@ -65,7 +67,18 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
       cast.tokenId !== undefined
         ? ctx.current.tokens[cast.tokenId]
         : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
-    return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
+    const lasting = !/^instant/i.test(cast.duration);
+    const part = cast.effect.parts[source.part];
+    const spellZone: AreaTemplate['spellZone'] = lasting && part?.kind === 'save' && part.zone ? {
+      id: cast.id,
+      ...(cast.characterId !== undefined ? { characterId: cast.characterId } : {}),
+      ...(cast.tokenId !== undefined ? { tokenId: cast.tokenId } : {}),
+      characterName: cast.characterName,
+      spellName: cast.spellName,
+      concentration: cast.concentration,
+      effect: cast.effect,
+    } : undefined;
+    return { area, label: cast.spellName, lasting, caster, ...(spellZone ? { spellZone } : {}) };
   }
   if (source && 'featureId' in source) {
     // A área de uma característica usada (Nature's Sanctuary; nota 0114): dura até alguém tirar.

@@ -608,7 +608,7 @@ interface SpellUser {
   attackD20(attackBonus: number, declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined }, against?: { target: Token; range: 'melee' | 'ranged' }): SheetD20;
 }
 
-function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: CastEntry, effect: NonNullable<CastEntry['effect']>): SpellUser {
+function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: Pick<CastEntry, 'tokenId' | 'characterId'>, effect: NonNullable<CastEntry['effect']>): SpellUser {
   const { tokenId } = entry;
   if (tokenId !== undefined) {
     const token = ctx.token(tokenId);
@@ -649,7 +649,7 @@ const withBonusOnce = (damage: SpellDamage, bonus: number | undefined): SpellDam
   bonus === undefined ? damage : damage.map((d, i) => (i === 0 ? { ...d, dice: addFlat(d.dice, bonus) } : d));
 
 /** Nome de uma parte no log: a magia, e a parte quando ela tem nome ("Ice Knife: Explosão"). */
-const partLabel = (entry: CastEntry, part: SpellEffectPart): string => (part.label ? `${entry.spellName}: ${part.label}` : entry.spellName).slice(0, 100);
+const partLabel = (entry: Pick<CastEntry, 'spellName'>, part: SpellEffectPart): string => (part.label ? `${entry.spellName}: ${part.label}` : entry.spellName).slice(0, 100);
 
 /** Nome do efeito na ficha ou no token: "Hex: Força (Morg)". */
 const effectName = (label: string, option: string | undefined, caster: string): string => `${label}${option !== undefined ? `: ${option}` : ''} (${caster})`;
@@ -1068,8 +1068,9 @@ function enfeebledOps(ctx: SessionContext, playerId: string, user: SpellUser, ta
  * mais concentrado, a magia acabou e nada entra.
  */
 export function applySpellFailure(ctx: SessionContext, playerId: string, spell: NonNullable<PendingSave['spell']>, failed: Token[], fromSave: string): PatchOp[] {
-  const entry = ctx.current.chat.find((e) => e.id === spell.entryId);
-  if (entry?.kind !== 'spell_cast' || !entry.effect) return [];
+  const cast = spell.zone ? undefined : ctx.current.chat.find((e) => e.id === spell.entryId);
+  const entry = spell.zone ?? (cast?.kind === 'spell_cast' ? cast : undefined);
+  if (!entry?.effect || entry.id !== spell.entryId) return [];
   const part = entry.effect.parts[spell.part];
   const gone = entry.tokenId !== undefined ? !(entry.tokenId in ctx.current.tokens) : !(entry.characterId !== undefined && entry.characterId in ctx.current.characters);
   if (part?.kind !== 'save' || gone) return [];
