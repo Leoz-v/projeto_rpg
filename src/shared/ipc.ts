@@ -1,4 +1,5 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
+import type { HomebrewImport } from './homebrew-file';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -44,6 +45,8 @@ export const IpcChannel = {
   contentTemplates: 'compendium:content-templates',
   contentTemplate: 'compendium:content-template',
   previewMonsterBlock: 'compendium:preview-monster-block',
+  exportHomebrew: 'content:export-homebrew',
+  importHomebrew: 'content:import-homebrew',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
@@ -465,6 +468,10 @@ export interface VttApi {
   contentTemplate(request: { kind: ContentKind; id: string }): Promise<IpcResult<ContentPayload | null>>;
   /** O bloco de estatísticas de uma criatura em edição, para a prévia do editor (nota 0240); `null` se a definição for inválida. */
   previewMonsterBlock(definition: unknown): Promise<IpcResult<MonsterBlockView | null>>;
+  /** Grava num arquivo as entradas escolhidas do catálogo da campanha (nota 0247); a quantidade gravada, ou `null` se cancelou. Só o mestre. */
+  exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
+  /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
+  importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

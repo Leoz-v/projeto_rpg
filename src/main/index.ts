@@ -1,6 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { readFileSync, statSync } from 'node:fs';
-import { stat, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
@@ -8,9 +8,10 @@ import { type Compendium, craftPlan, inventoryEntryProblems, loadSrdCompendium, 
 import { z } from 'zod';
 import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type TableEvent } from '../shared/ipc';
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
+import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW_FILE_BYTES, readHomebrewFile } from '../shared/homebrew-file';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
-import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { ContentKindSchema, contentDefinitionProblem, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
@@ -90,7 +91,7 @@ function handle<T>(channel: string, run: (payload: unknown) => T | Promise<T>): 
       return { ok: true, value: await run(payload) };
     } catch (err: unknown) {
       if (err instanceof InvalidPayload) return { ok: false, error: { code: 'invalid_payload', message: err.message } };
-      if (err instanceof TableError || err instanceof AssetError || err instanceof CampaignNotFoundError || err instanceof UpdateError) return { ok: false, error: { code: 'table_error', message: err.message } };
+      if (err instanceof TableError || err instanceof AssetError || err instanceof HomebrewFileError || err instanceof CampaignNotFoundError || err instanceof UpdateError) return { ok: false, error: { code: 'table_error', message: err.message } };
       console.error(`[ipc ${channel}]`, err);
       return { ok: false, error: { code: 'internal_error', message: 'Erro interno' } };
     }
@@ -176,6 +177,60 @@ async function addAsset3dFolder(appDb: AppDb, catalog3d: Catalog3dController): P
   }
   catalog3d.invalidate();
   return listAsset3dFolders(appDb);
+}
+
+/** O catálogo da mesa que este app hospeda; o arquivo de homebrew é coisa do mestre (nota 0247). */
+function gmContent(table: TableController): NonNullable<SessionState['content']> {
+  const view = table.view();
+  if (!view || view.info.role !== 'gm') throw new TableError('Só o mestre da mesa exporta e importa homebrew');
+  return view.state.content ?? {};
+}
+
+async function exportHomebrew(table: TableController, contentIds: readonly string[]): Promise<number | null> {
+  const catalog = gmContent(table);
+  const wanted = new Set(contentIds);
+  // Na ordem do catálogo; um id que sumiu do Host no meio do caminho é recusado.
+  const records = Object.values(catalog).filter(record => wanted.has(record.id));
+  if (records.length !== wanted.size) throw new TableError('Alguma entrada escolhida não existe mais. Confira a lista e tente de novo.');
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.SaveDialogOptions = {
+    title: 'Exportar homebrew',
+    defaultPath: `homebrew-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [{ name: 'Homebrew (JSON)', extensions: ['json'] }],
+  };
+  const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (result.canceled || !result.filePath) return null;
+  try {
+    await writeFile(result.filePath, buildHomebrewFile(records, app.getVersion(), new Date()), 'utf8');
+  } catch (err: unknown) {
+    console.error('[exportar homebrew]', err);
+    throw new TableError('Não foi possível gravar o arquivo. Escolha outra pasta ou disco.');
+  }
+  return records.length;
+}
+
+async function importHomebrew(table: TableController): Promise<HomebrewImport | null> {
+  gmContent(table);
+  const win = BrowserWindow.getFocusedWindow();
+  const options: Electron.OpenDialogOptions = {
+    title: 'Importar homebrew',
+    properties: ['openFile'],
+    filters: [{ name: 'Homebrew (JSON)', extensions: ['json'] }],
+  };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const file = result.filePaths[0];
+  if (result.canceled || file === undefined) return null;
+  let text: string;
+  try {
+    // Confere o tamanho antes de ler tudo para a memória.
+    if ((await stat(file)).size > MAX_HOMEBREW_FILE_BYTES) throw new HomebrewFileError('O arquivo é grande demais para um homebrew.');
+    text = await readFile(file, 'utf8');
+  } catch (err: unknown) {
+    if (err instanceof HomebrewFileError) throw err;
+    console.error('[importar homebrew]', err);
+    throw new HomebrewFileError('Não foi possível ler o arquivo.');
+  }
+  return readHomebrewFile(text, basename(file));
 }
 
 function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibrary, assets: AssetStore, catalog3d: Catalog3dController): void {
@@ -289,6 +344,8 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     if (!creature.success || contentDefinitionProblem(creature.data) !== undefined) return null;
     return presentMonsterBlock(creature.data, getCompendium().spells);
   });
+  handle(IpcChannel.exportHomebrew, (payload) => exportHomebrew(table, parse(z.array(UuidSchema).min(1).max(MAX_CONTENT_ENTRIES), payload)));
+  handle(IpcChannel.importHomebrew, () => importHomebrew(table));
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);
