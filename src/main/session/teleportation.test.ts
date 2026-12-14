@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
-import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem } from '../../shared/teleportation';
+import { DEFAULT_VISION_PROFILE } from 'rules-engine/vision';
+import { defaultMapFog, LIGHT_CODE_BRIGHT, LIGHT_CODE_DARKNESS, PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
+import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible } from '../../shared/teleportation';
 
 const token = { id: 'caster', mapId: 'map', position: { x: 100, y: 100 }, size: 'medium' as const };
 const map = { id: 'map', width: 20, height: 20, walls: [] as WallSegment[] };
@@ -71,6 +72,15 @@ describe('3D terrain teleport', () => {
     const other = { ...caster, id: 'other', position: destination };
     expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [other], 30)).toBe('blocked');
     expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [{ ...other, elevation: 10 }], 30)).toBeUndefined();
+  });
+  it('checks finite wall height and lighting from the elevated caster', () => {
+    const litMap = { ...map, fog: defaultMapFog(20, 20) };
+    const light = { width: 20, height: 20, layer: 'surface' as const, levels: new Uint8Array(400).fill(LIGHT_CODE_BRIGHT), sources: [] };
+    const lowWall = { ...wall, kind: 'wall' as const, heightFeet: 3 };
+    const elevated = { ...caster, elevation: 10 };
+    expect(terrainTeleportDestinationVisible({ ...litMap, walls: [lowWall] }, hf, elevated, destination, DEFAULT_VISION_PROFILE, light)).toBe(true);
+    expect(terrainTeleportDestinationVisible({ ...litMap, walls: [{ ...lowWall, heightFeet: 30 }] }, hf, elevated, destination, DEFAULT_VISION_PROFILE, light)).toBe(false);
+    expect(terrainTeleportDestinationVisible(litMap, hf, elevated, destination, DEFAULT_VISION_PROFILE, { ...light, levels: new Uint8Array(400).fill(LIGHT_CODE_DARKNESS) })).toBe(false);
   });
   it('does not treat unknown mesh collision or liquids as empty terrain', () => {
     expect(supportsTerrainTeleport({ props: [] })).toBe(true);

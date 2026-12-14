@@ -4,7 +4,7 @@ Misty Step é a primeira magia com uma parte de resolução `teleport`. O alcanc
 
 Primeiro incremento: mapas 2D, chão, sem montaria; destino por coordenadas ou seletor visual na própria janela de conjuração e no chat (círculo fixo de alcance, visão individual e prévia verde/vermelha/amarela). O mapa embutido usa a renderização e a névoa da mesa sem oferecer ações de edição; a seleção só é aplicada quando a conjuração é confirmada. O seletor cancela ao trocar de mapa e não cria gabarito persistente. A visão usa o solver de células iluminadas e a linha de visão até o centro do destino. Detecção somente por sentidos não é visão neste incremento. O mestre ainda pode resolver manualmente os casos não suportados.
 
-Próximos incrementos: seletor visual no mapa 3D; altura, camada e volume livre no cenário 3D; efeitos visuais de saída/chegada; passageiros e outros alvos, teleporte repetível, recursos de classe e monstro; importação de conteúdo com revisão das regras. Não se deve oferecer um modo de movimento de teleporte livre pelo cliente.
+Próximos incrementos: prévia de alcance e seletor na janela de conjuração 3D; suporte de modelos, camada Interior e volume livre no cenário 3D; efeitos visuais de saída/chegada; passageiros e outros alvos, teleporte repetível, recursos de classe e monstro; importação de conteúdo com revisão das regras. Não se deve oferecer um modo de movimento de teleporte livre pelo cliente.
 
 ## Terreno 3D (incremento inicial)
 

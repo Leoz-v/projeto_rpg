@@ -331,6 +331,8 @@ export class TokenRenderer3d {
 
   setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
     this.teleportPicker = picker;
+    this.downClient = null;
+    this.syncKeyboardPanMode();
   }
   private lastViewMode: CameraViewMode;
   private destroyed = false;
@@ -542,6 +544,7 @@ export class TokenRenderer3d {
   }
 
   private selectedMovableTokens(): Token[] {
+    if (this.teleportPicker) return [];
     const out: Token[] = [];
     for (const id of this.sceneState.selectedIds) {
       const entry = this.entries.get(id);
@@ -1208,6 +1211,7 @@ export class TokenRenderer3d {
       'keydown',
       (e) => {
         if (!allowsMapShortcut(e)) return;
+        if (this.teleportPicker) return;
         if (e.code === 'Escape' && this.sceneState.selectedIds.length > 0) {
           this.events.onSelect([]);
           return;

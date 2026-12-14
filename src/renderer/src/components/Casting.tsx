@@ -411,7 +411,9 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
     ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
   const problem = supported && !native3d && caster && map && destination && state
     ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
-  const request: SpellEffectDraft | null = supported && caster && map && destination && problem === undefined
+  const request: SpellEffectDraft | null = supported && caster && map && destination && Number.isSafeInteger(destination.x) && Number.isSafeInteger(destination.y)
+    && destination.x / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.width
+    && destination.y / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.height && problem === undefined
     ? { part: index, targetTokenIds: [caster.id], destination }
     : null;
   useImperativeHandle(draftRef, () => ({ request: () => request }));
