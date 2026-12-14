@@ -1,5 +1,5 @@
 import type { Compendium } from 'rules-engine';
-import type { ContentCatalog, ContentKind } from '../shared/protocol';
+import type { ContentCatalog, ContentKind, ContentPayload } from '../shared/protocol';
 
 /** A lista do compêndio do motor que recebe cada tipo de conteúdo. */
 export const COMPENDIUM_LIST = {
@@ -40,4 +40,30 @@ export function campaignCompendium(base: Compendium, catalog: ContentCatalog | u
   for (const [key, target] of Object.entries(lists)) Object.assign(result, { [key]: target.list });
   catalogs.set(catalog, result);
   return result;
+}
+
+/** As entradas de um tipo, para começar um homebrew a partir delas (nota 0234). */
+export function contentTemplates(compendium: Compendium, kind: ContentKind): { id: string; name: string }[] {
+  return compendium[COMPENDIUM_LIST[kind]].map(entry => ({ id: entry.id, name: entry.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** A definição completa de uma entrada, com o seu tipo; `null` se ela não existe. */
+export function contentTemplate(compendium: Compendium, kind: ContentKind, id: string): ContentPayload | null {
+  const find = <T extends { id: string }>(list: readonly T[]): T | undefined => list.find(entry => entry.id === id);
+  const wrap = <K extends ContentKind>(k: K, definition: Extract<ContentPayload, { kind: K }>['definition'] | undefined) =>
+    definition ? ({ kind: k, definition } as Extract<ContentPayload, { kind: K }>) : null;
+  switch (kind) {
+    case 'item': return wrap(kind, find(compendium.items));
+    case 'species': return wrap(kind, find(compendium.species));
+    case 'background': return wrap(kind, find(compendium.backgrounds));
+    case 'feat': return wrap(kind, find(compendium.feats));
+    case 'class': return wrap(kind, find(compendium.classes));
+    case 'subclass': return wrap(kind, find(compendium.subclasses));
+    case 'spell': return wrap(kind, find(compendium.spells));
+    case 'creature': return wrap(kind, find(compendium.creatures));
+    case 'trap': return wrap(kind, find(compendium.traps));
+    case 'hazard': return wrap(kind, find(compendium.hazards));
+    case 'affliction': return wrap(kind, find(compendium.afflictions));
+  }
 }

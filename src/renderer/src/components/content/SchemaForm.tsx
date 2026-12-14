@@ -1,0 +1,280 @@
+import { useState, type ReactNode } from 'react';
+import { fieldLabel, valueLabel } from './labels';
+import {
+  defaultFor, discriminatorOf, isNullable, isObject, type JsonObject, type JsonSchema, type JsonValue, type Path,
+  pathKey, resolve, switchVariant, variantIndex, variantKey, variantsOf,
+} from './schema-form';
+
+/**
+ * Formulário gerado do JSON Schema de um schema do motor (nota 0234): objetos,
+ * listas, uniões com seletor de tipo, opções, números, textos e caixas. Cada
+ * erro aparece junto do campo, ligado por `aria-describedby`.
+ */
+
+interface FieldProps {
+  node: JsonSchema;
+  root: JsonSchema;
+  value: JsonValue | undefined;
+  onChange: (next: JsonValue) => void;
+  path: Path;
+  label: string;
+  issues: ReadonlyMap<string, string[]>;
+  idPrefix: string;
+  /** Dentro de um item de lista: o resumo do item já faz o papel do título. */
+  bare?: boolean;
+}
+
+const fieldId = (prefix: string, path: Path): string => `${prefix}-${path.join('-') || 'root'}`;
+const LONG_TEXT = new Set(['description', 'note', 'text', 'reminder']);
+
+function Errors({ id, messages }: { id: string; messages: readonly string[] | undefined }) {
+  if (!messages || messages.length === 0) return null;
+  return <p id={id} className="error schema-error">{messages.join(' · ')}</p>;
+}
+
+/** Um resumo curto de um item de lista: o nome, a característica ou o tipo. */
+export function itemSummary(value: JsonValue | undefined, index: number): string {
+  if (!isObject(value)) return value === undefined || value === null ? `Item ${index + 1}` : valueLabel(value);
+  const named = typeof value.name === 'string' && value.name ? value.name : undefined;
+  const feature = isObject(value.feature) && typeof value.feature.name === 'string' ? value.feature.name : undefined;
+  const effect = isObject(value.effect) && typeof value.effect.type === 'string' ? valueLabel(value.effect.type) : undefined;
+  const kind = typeof value.kind === 'string' ? valueLabel(value.kind) : typeof value.type === 'string' ? valueLabel(value.type) : undefined;
+  const pick = value.kind === 'choice' && isObject(value.options) && typeof value.options.pick === 'string' ? valueLabel(value.options.pick) : undefined;
+  const level = typeof value.level === 'number' ? `Nível ${value.level}` : undefined;
+  const detail = named ?? feature ?? effect ?? pick;
+  return [level ?? kind, detail].filter(Boolean).join(': ') || `Item ${index + 1}`;
+}
+
+export function SchemaField(props: FieldProps): ReactNode {
+  const node = resolve(props.node, props.root);
+  if (node.const !== undefined) return null;
+  if (variantsOf(node, props.root).length > 0) return <UnionField {...props} node={node} />;
+  if (node.enum) return <EnumField {...props} node={node} />;
+  const type = Array.isArray(node.type) ? node.type[0] : node.type;
+  switch (type) {
+    case 'object': return <ObjectField {...props} node={node} hideLegend={props.bare} />;
+    case 'array': return <ArrayField {...props} node={node} />;
+    case 'string': return <TextField {...props} node={node} />;
+    case 'integer':
+    case 'number': return <NumberField {...props} node={node} />;
+    case 'boolean': return <BooleanField {...props} node={node} />;
+    default: return <JsonField {...props} node={node} />;
+  }
+}
+
+function UnionField({ node, root, value, onChange, path, label: given, issues, idPrefix, bare }: FieldProps) {
+  const label = bare ? 'Tipo' : given;
+  const variants = variantsOf(node, root);
+  const discriminator = discriminatorOf(variants);
+  const nullable = isNullable(node);
+  const empty = value === null || value === undefined;
+  const index = variantIndex(variants, discriminator, value);
+  const variant = variants[index];
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const errorId = `${id}-error`;
+  const choose = (next: string) => {
+    if (next === '') { onChange(null); return; }
+    const chosen = variants[Number(next)];
+    if (chosen) onChange(switchVariant(value, chosen, root));
+  };
+  const nested = variant && !empty && (variant.type === 'object' || variant.properties)
+    ? <ObjectField node={variant} root={root} value={value} onChange={onChange} path={path} label={label} issues={issues} idPrefix={idPrefix} hideLegend skip={discriminator} />
+    : variant && !empty && variant.type !== undefined && variant.const === undefined
+      ? <SchemaField node={variant} root={root} value={value} onChange={onChange} path={path} label={label} issues={issues} idPrefix={idPrefix} />
+      : null;
+  return <div className="schema-field schema-union">
+    <label htmlFor={id}>{label}</label>
+    <select id={id} value={empty && nullable ? '' : String(index)} onChange={e => { choose(e.target.value); }}
+      aria-invalid={messages ? true : undefined} aria-describedby={messages ? errorId : undefined}>
+      {nullable && <option value="">— nenhum —</option>}
+      {variants.map((v, i) => <option key={variantKey(v, discriminator, i)} value={i}>{valueLabel(variantKey(v, discriminator, i))}</option>)}
+    </select>
+    <Errors id={errorId} messages={messages} />
+    {nested && <div className="schema-nested">{nested}</div>}
+  </div>;
+}
+
+function EnumField({ node, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const options = node.enum ?? [];
+  const current = options.findIndex(option => option === value);
+  return <div className="schema-field">
+    <label htmlFor={id}>{label}</label>
+    <select id={id} value={current >= 0 ? String(current) : ''} onChange={e => { onChange(options[Number(e.target.value)] as JsonValue); }}
+      aria-invalid={messages ? true : undefined} aria-describedby={messages ? `${id}-error` : undefined}>
+      {current < 0 && <option value="" disabled>Escolha…</option>}
+      {options.map((option, i) => <option key={String(option)} value={i}>{valueLabel(option)}</option>)}
+    </select>
+    <Errors id={`${id}-error`} messages={messages} />
+  </div>;
+}
+
+function TextField({ node, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const key = String(path[path.length - 1] ?? '');
+  const common = {
+    id, value: typeof value === 'string' ? value : '', maxLength: node.maxLength,
+    'aria-invalid': messages ? true : undefined, 'aria-describedby': messages ? `${id}-error` : undefined,
+  };
+  return <div className="schema-field">
+    <label htmlFor={id}>{label}</label>
+    {LONG_TEXT.has(key)
+      ? <textarea {...common} rows={3} onChange={e => { onChange(e.target.value); }} />
+      : <input {...common} type="text" onChange={e => { onChange(e.target.value); }} />}
+    <Errors id={`${id}-error`} messages={messages} />
+  </div>;
+}
+
+function NumberField({ node, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? (typeof value === 'number' ? String(value) : '');
+  const big = (n: number | undefined) => (n !== undefined && Math.abs(n) < 1e9 ? n : undefined);
+  return <div className="schema-field">
+    <label htmlFor={id}>{label}</label>
+    <input id={id} type="number" inputMode="numeric" value={shown}
+      min={big(node.minimum)} max={big(node.maximum)} step={node.multipleOf ?? (node.type === 'integer' ? 1 : 'any')}
+      aria-invalid={messages ? true : undefined} aria-describedby={messages ? `${id}-error` : undefined}
+      onChange={e => {
+        setText(e.target.value);
+        const parsed = Number(e.target.value);
+        if (e.target.value.trim() !== '' && Number.isFinite(parsed)) onChange(parsed);
+      }}
+      onBlur={() => { setText(null); }} />
+    <Errors id={`${id}-error`} messages={messages} />
+  </div>;
+}
+
+function BooleanField({ value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  return <div className="schema-field">
+    <label className="check" htmlFor={id}>
+      <input id={id} type="checkbox" checked={value === true} onChange={e => { onChange(e.target.checked); }}
+        aria-describedby={messages ? `${id}-error` : undefined} /> {label}
+    </label>
+    <Errors id={`${id}-error`} messages={messages} />
+  </div>;
+}
+
+/** O que o schema não descreve em campos (valores livres): edição como JSON. */
+function JsonField({ value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const id = fieldId(idPrefix, path);
+  const [text, setText] = useState(() => JSON.stringify(value ?? null, null, 1));
+  const [bad, setBad] = useState(false);
+  const messages = issues.get(pathKey(path));
+  return <div className="schema-field">
+    <label htmlFor={id}>{label} <span className="hint">(JSON)</span></label>
+    <textarea id={id} rows={3} value={text} spellCheck={false} aria-invalid={bad || messages ? true : undefined}
+      onChange={e => {
+        setText(e.target.value);
+        try { onChange(JSON.parse(e.target.value) as JsonValue); setBad(false); } catch { setBad(true); }
+      }} />
+    {bad && <p className="error schema-error">JSON inválido.</p>}
+    <Errors id={`${id}-error`} messages={messages} />
+  </div>;
+}
+
+function ObjectField({ node, root, value, onChange, path, label, issues, idPrefix, hideLegend, skip }: FieldProps & { hideLegend?: boolean; skip?: string | undefined }) {
+  const object: JsonObject = isObject(value) ? value : {};
+  const required = new Set(node.required ?? []);
+  const entries = Object.entries(node.properties ?? {}).filter(([key, child]) => key !== skip && resolve(child, root).const === undefined);
+  const messages = issues.get(pathKey(path));
+  const id = fieldId(idPrefix, path);
+  const fields = entries.map(([key, child]) => {
+    const present = Object.hasOwn(object, key);
+    if (!required.has(key) && !present) return null;
+    const childPath = [...path, key];
+    return <div key={key} className="schema-property">
+      <SchemaField node={child} root={root} value={object[key]} path={childPath} label={fieldLabel(key)} issues={issues} idPrefix={idPrefix}
+        onChange={next => { onChange({ ...object, [key]: next }); }} />
+      {!required.has(key) && <button type="button" className="link danger schema-remove-optional"
+        aria-label={`Remover ${fieldLabel(key)}`} onClick={() => {
+          onChange(Object.fromEntries(Object.entries(object).filter(([name]) => name !== key)));
+        }}>Remover</button>}
+    </div>;
+  });
+  const optional = entries.filter(([key]) => !required.has(key) && !Object.hasOwn(object, key));
+  const body = <>
+    {fields}
+    {optional.length > 0 && <div className="schema-optional row">
+      <label htmlFor={`${id}-optional`} className="hint">Campo opcional</label>
+      <select id={`${id}-optional`} value="" onChange={e => {
+        const key = e.target.value;
+        const child = node.properties?.[key];
+        if (child) onChange({ ...object, [key]: defaultFor(child, root) });
+      }}>
+        <option value="">Adicionar…</option>
+        {optional.map(([key]) => <option key={key} value={key}>{fieldLabel(key)}</option>)}
+      </select>
+    </div>}
+    <Errors id={`${id}-error`} messages={messages} />
+  </>;
+  if (hideLegend) return <div className="schema-object">{body}</div>;
+  return <fieldset className="schema-object" aria-describedby={messages ? `${id}-error` : undefined}>
+    <legend>{label}</legend>
+    {body}
+  </fieldset>;
+}
+
+function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix }: FieldProps) {
+  const list: JsonValue[] = Array.isArray(value) ? value : [];
+  const items = resolve(node.items ?? {}, root);
+  const id = fieldId(idPrefix, path);
+  const messages = issues.get(pathKey(path));
+  const full = node.maxItems !== undefined && list.length >= node.maxItems;
+
+  // Lista de opções fixas (os tamanhos): caixas de seleção.
+  if (items.enum) {
+    const options = items.enum;
+    return <fieldset className="schema-object schema-checks" aria-describedby={messages ? `${id}-error` : undefined}>
+      <legend>{label}</legend>
+      <div className="row">
+        {options.map(option => <label key={String(option)} className="check">
+          <input type="checkbox" checked={list.includes(option as JsonValue)} onChange={e => {
+            onChange(e.target.checked ? options.filter(o => list.includes(o as JsonValue) || o === option) as JsonValue[] : list.filter(v => v !== option));
+          }} /> {valueLabel(option)}
+        </label>)}
+      </div>
+      <Errors id={`${id}-error`} messages={messages} />
+    </fieldset>;
+  }
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= list.length) return;
+    const copy = [...list];
+    const [moved] = copy.splice(from, 1);
+    if (moved !== undefined) copy.splice(to, 0, moved);
+    onChange(copy);
+  };
+  return <fieldset className="schema-object schema-array" aria-describedby={messages ? `${id}-error` : undefined}>
+    <legend>{label} <span className="hint">({list.length})</span></legend>
+    {list.length === 0 && <p className="hint">Nenhum item.</p>}
+    <ol className="schema-items">
+      {list.map((entry, index) => {
+        const summary = itemSummary(entry, index);
+        const childPath = [...path, index];
+        const invalid = [...issues.keys()].some(key => key === pathKey(childPath) || key.startsWith(`${pathKey(childPath)}.`));
+        return <li key={index} className={invalid ? 'schema-item invalid' : 'schema-item'}>
+          <details open={invalid || undefined}>
+            <summary>{summary}{invalid && <span className="schema-item-flag"> · com erro</span>}</summary>
+            <div className="schema-item-actions row">
+              <button type="button" className="secondary small" aria-label={`Subir ${summary}`} disabled={index === 0} onClick={() => { move(index, index - 1); }}>↑</button>
+              <button type="button" className="secondary small" aria-label={`Descer ${summary}`} disabled={index === list.length - 1} onClick={() => { move(index, index + 1); }}>↓</button>
+              <button type="button" className="secondary small danger" aria-label={`Remover ${summary}`} onClick={() => { onChange(list.filter((_, i) => i !== index)); }}>Remover</button>
+            </div>
+            <SchemaField node={items} root={root} value={entry} path={childPath} label={summary} issues={issues} idPrefix={idPrefix} bare
+              onChange={next => { onChange(list.map((current, i) => (i === index ? next : current))); }} />
+          </details>
+        </li>;
+      })}
+    </ol>
+    <button type="button" className="secondary schema-add" disabled={full} aria-label={`Adicionar em ${label}`}
+      onClick={() => { onChange([...list, defaultFor(items, root)]); }}>+ Adicionar</button>
+    <Errors id={`${id}-error`} messages={messages} />
+  </fieldset>;
+}

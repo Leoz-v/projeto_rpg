@@ -9,6 +9,7 @@ import './styles/table.css';
 import './styles/battle.css';
 import './styles/chat.css';
 import './styles/visual-active-effects.css';
+import './styles/content.css';
 
 // Evita a sondagem `new Function("")` do JIT do Zod v4 sob a CSP restritiva do Electron.
 z.config({ jitless: true });

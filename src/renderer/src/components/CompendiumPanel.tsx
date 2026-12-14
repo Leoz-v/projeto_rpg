@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { COMPENDIUM_QUERY_LIMIT, COMPENDIUM_PAGE_SIZE, isCampaignPack, type CompendiumPackId, type CompendiumPage, type CompendiumQuery } from '../../../shared/compendium-browser';
 import type { TableView } from '../../../shared/ipc';
 import { publishedContent } from '../../../shared/protocol';
+import { ContentWorkspace } from './content/ContentWorkspace';
 import { HomebrewItemCatalog } from './HomebrewItemCatalog';
 import { Icon } from './Icon';
 
@@ -211,6 +212,7 @@ export function CompendiumPanel({ view, active }: { view: TableView; active: boo
       <Library active={active && showLibrary} revision={revision} />
     </div>
     {gm && <div hidden={showLibrary}>
+      <ContentWorkspace view={view} />
       <HomebrewItemCatalog view={view} />
     </div>}
   </div>;
