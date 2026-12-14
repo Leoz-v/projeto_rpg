@@ -1,6 +1,6 @@
 name: Release
 
-# Uma tag `vX.Y.Z` na `main` gera os instaladores (Windows, Linux, Mac) e os
+# Uma tag `vX.Y.Z` na `main` gera os instaladores (Windows e Linux; nota 0233) e os
 # publica num rascunho de release no GitHub, com o `latest.yml` que o
 # `electron-updater` usa (sha512 de cada arquivo). O dono do repositório confere
 # e publica o rascunho; só então os apps se atualizam. Ver nota 0048.
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -106,11 +106,10 @@ jobs:
             exit 1
           fi
           jq -r '.[0].assets[] | select(.state == "uploaded") | .name' releases.json | sort > found.txt
-          for file in "VTT-Setup-$version.exe" "VTT-$version.dmg" "VTT-$version-arm64.dmg"; do
+          for file in "VTT-Setup-$version.exe" "VTT-Setup-$version.exe.blockmap"; do
             echo "$file"
-            echo "$file.blockmap"
           done > expected.txt
-          for file in "VTT-$version.AppImage" latest.yml latest-linux.yml latest-mac.yml; do
+          for file in "VTT-$version.AppImage" latest.yml latest-linux.yml; do
             echo "$file"
           done >> expected.txt
           sort -o expected.txt expected.txt

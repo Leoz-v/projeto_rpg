@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { UpdateStatus } from '../../../shared/ipc';
 
-const RELEASES_URL = 'https://github.com/Leoz-v/projeto_rpg/releases';
-
 /**
  * Aviso da atualização automática no lobby (nota 0048). A versão nova baixa
  * sozinha e é instalada ao fechar o app; o botão reinicia agora.
@@ -51,17 +49,8 @@ export function UpdateNotice() {
       );
     case 'error':
       return <p className="update-notice hint">{status.message}. O app tenta de novo mais tarde.</p>;
+    // 'unavailable' só acontece no app de desenvolvimento: não há o que mostrar.
     case 'unavailable':
-      // No app de desenvolvimento não há o que mostrar; no Mac, o caminho é baixar à mão.
-      return status.reason.startsWith('No Mac') ? (
-        <p className="update-notice hint">
-          {status.reason}:{' '}
-          <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-            releases
-          </a>
-          .
-        </p>
-      ) : null;
     case 'idle':
     case 'checking':
     case 'none':

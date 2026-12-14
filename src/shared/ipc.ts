@@ -391,7 +391,7 @@ export type UpdateStatus =
   | { state: 'downloading'; version: string; percent: number }
   | { state: 'ready'; version: string }
   | { state: 'error'; message: string }
-  /** Sem atualização automática (app de desenvolvimento, Mac sem assinatura). */
+  /** Sem atualização automática (app de desenvolvimento). */
   | { state: 'unavailable'; reason: string };
 
 export type Asset3dCatalogStatus =

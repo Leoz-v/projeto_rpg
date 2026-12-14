@@ -81,9 +81,9 @@ describe('UpdateService', () => {
     expect(hosting.updater.installed).toBe(false);
   });
 
-  it('is unavailable without an updater (development, unsigned Mac)', () => {
-    const s = new UpdateService({ updater: undefined, unavailableReason: 'No Mac, baixe a versão nova na página de releases', emit: () => undefined, atTable: () => false });
-    expect(s.status).toEqual({ state: 'unavailable', reason: 'No Mac, baixe a versão nova na página de releases' });
+  it('is unavailable without an updater (development build)', () => {
+    const s = new UpdateService({ updater: undefined, unavailableReason: 'Versão de desenvolvimento: sem atualização automática', emit: () => undefined, atTable: () => false });
+    expect(s.status).toEqual({ state: 'unavailable', reason: 'Versão de desenvolvimento: sem atualização automática' });
     s.start();
     expect(() => {
       s.installNow();
