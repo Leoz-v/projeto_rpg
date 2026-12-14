@@ -7,6 +7,7 @@ import {
   ContentRecordSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
   type SessionCharacter, SessionStateSchema,
 } from '../../shared/protocol';
+import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
@@ -341,5 +342,39 @@ describe('content catalog limits', () => {
         expect(contentDefinitionProblem({ ...entry, id: `homebrew_${entry.id}` }), `${list}:${entry.id}`).toBeUndefined();
       }
     }
+  });
+});
+
+describe('homebrew file between campaigns (note 0247)', () => {
+  it('brings a class and its subclass to another table as drafts that publish in order', () => {
+    const fighter = compendium.classes.find((c) => c.id === 'fighter');
+    const champion = compendium.subclasses.find((s) => s.classId === 'fighter');
+    if (!fighter || !champion) throw new Error('SRD entries missing');
+    const source = table();
+    const cls: Intent = { kind: 'content.create', data: { content: { kind: 'class', definition: { ...fighter, id: 'homebrew_knight', name: 'Cavaleiro' } } } };
+    const sub: Intent = { kind: 'content.create', data: { content: { kind: 'subclass', definition: { ...champion, id: 'homebrew_banneret', name: 'Porta-estandarte', classId: 'homebrew_knight' } } } };
+    expect(applied(source.session.handle(GM.playerId, cls))).toBe(true);
+    expect(applied(source.session.handle(GM.playerId, sub))).toBe(true);
+
+    const read = readHomebrewFile(buildHomebrewFile(source.records(), '0.7.0', new Date()), 'homebrew.json');
+    expect(read.invalid).toEqual([]);
+    const target = table();
+    for (const content of read.entries) expect(applied(target.session.handle(GM.playerId, { kind: 'content.create', data: { content } }))).toBe(true);
+    expect(target.records().map((r) => [r.kind, r.status])).toEqual([['class', 'draft'], ['subclass', 'draft']]);
+
+    // A subclasse espera a classe ser publicada, como qualquer rascunho.
+    const publish = (kind: string) => {
+      const record = target.records().find((r) => r.kind === kind);
+      if (!record) throw new Error('record missing');
+      return target.session.handle(GM.playerId, { kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } });
+    };
+    expect(reason(publish('subclass'))).toBe('Classe inexistente: homebrew_knight');
+    expect(applied(publish('class'))).toBe(true);
+    expect(applied(publish('subclass'))).toBe(true);
+
+    // Importar de novo o mesmo arquivo esbarra nos identificadores que já existem.
+    const again = read.entries[0];
+    if (!again) throw new Error('entry missing');
+    expect(reason(target.session.handle(GM.playerId, { kind: 'content.create', data: { content: again } }))).toBe('Identificador já existe na campanha');
   });
 });

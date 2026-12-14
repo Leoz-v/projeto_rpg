@@ -286,3 +286,56 @@
   flex: 0 1 16rem;
   width: auto;
 }
+
+/* Exportar e importar o homebrew (nota 0247): listas longas rolam dentro da seção. */
+.content-transfer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 20rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.content-transfer-group {
+  margin: 0;
+  padding: 0.25rem 0.5rem 0.5rem;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.content-transfer-group > legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.content-transfer-check {
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.content-transfer-row {
+  gap: 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.content-transfer-row .row {
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.content-transfer-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.content-transfer-problems {
+  margin: 0;
+  padding-left: 1.25rem;
+}
