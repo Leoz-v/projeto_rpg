@@ -2359,10 +2359,12 @@ describe('HostSession: casting spells (note 0053)', () => {
   it('a Concentration spell becomes the Concentration; casting it again keeps it', () => {
     const w = wizard();
     w.cast('fly', { slot: { level: 3 } });
-    expect(w.character().concentration).toEqual({ spellId: 'fly', name: 'Fly' });
+    expect(w.character().concentration).toMatchObject({ spellId: 'fly', name: 'Fly', castingId: expect.any(String) as unknown });
+    const firstCastingId = w.character().concentration?.castingId;
     expect(w.last('concentration')).toMatchObject({ event: 'started', spellName: 'Fly' });
     w.cast('fly', { slot: { level: 3 } });
-    expect(w.session.state.chat.filter((e) => e.kind === 'concentration')).toHaveLength(1);
+    expect(w.session.state.chat.filter((e) => e.kind === 'concentration')).toHaveLength(3);
+    expect(w.character().concentration?.castingId).not.toBe(firstCastingId);
     w.cast('greater_invisibility', { slot: { level: 4 } });
     expect(w.character().concentration?.spellId).toBe('greater_invisibility');
     expect(w.session.state.chat.filter((e) => e.kind === 'concentration').at(-2)).toMatchObject({ event: 'ended', reason: 'replaced' });
@@ -2653,8 +2655,8 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     expect(rejection(t.use(entryId, [t.goblin1], { condition: 'paralyzed' }))).toBe('rule_violation');
     expect(applied(t.use(entryId, [t.goblin1, t.goblin2]))).toBe(true);
     const link = { characterId: t.id, spellId: 'hold_person' };
-    expect(t.conditionsOf(t.goblin1)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
-    expect(t.conditionsOf(t.goblin2)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
+    expect(t.conditionsOf(t.goblin1)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
+    expect(t.conditionsOf(t.goblin2)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
     expect(t.session.state.chat.filter((e) => e.kind === 'condition_changed')).toHaveLength(2);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } }))).toBe(true);
     expect(t.conditionsOf(t.goblin1)).toEqual([]);
@@ -2677,7 +2679,7 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     const { entryId } = t.cast('invisibility', { slot: 'pact' });
     expect(applied(t.use(entryId, [t.morg]))).toBe(true);
     expect(t.session.state.chat.at(-2)).toMatchObject({ kind: 'spell_applied', label: 'Invisibility', results: [{ targetName: 'Morg', notes: ['Invisível'] }] });
-    expect(t.character().conditions.active).toEqual([{ condition: 'invisible', spell: { characterId: t.id, spellId: 'invisibility' } }]);
+    expect(t.character().conditions.active).toMatchObject([{ condition: 'invisible', spell: { characterId: t.id, spellId: 'invisibility' } }]);
     t.cast('hold_person', { slot: 'pact' });
     expect(t.character().conditions.active).toEqual([]);
   });
