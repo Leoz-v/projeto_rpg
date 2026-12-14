@@ -685,7 +685,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !renderedMap) return;
-    const tokens = previewId === null ? Object.values(state.tokens) : preview?.tokens ?? [state.tokens[previewId]!];
+    const previewToken = previewId === null ? undefined : state.tokens[previewId];
+    const tokens = previewId === null ? Object.values(state.tokens) : preview?.tokens ?? (previewToken ? [previewToken] : []);
     const viewerInfo = { role: info.role, playerId: info.playerId, previewTokenId: previewId };
     const fogViewer: FogViewer = previewPlayerId ? { role: 'player', playerId: previewPlayerId } : viewerInfo;
     viewer.tokens3d.setScene({

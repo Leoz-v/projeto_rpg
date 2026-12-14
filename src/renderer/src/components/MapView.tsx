@@ -380,6 +380,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   }, [stage, placing, map]);
 
   useEffect(() => {
+    const previewToken = previewId === null ? undefined : state.tokens[previewId];
     stage?.setScene({
       map: renderedMap,
       templates: templateShapes,
@@ -387,7 +388,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       traps: isGm && previewId === null ? (map?.traps ?? []).map((t) => ({ shape: { shape: 'square' as const, corner: { x: t.x, y: t.y }, size: t.size }, armed: t.armed })) : [],
       templateTargets,
       renderedBackground: activeRenderedBg,
-      tokens: previewId === null ? Object.values(state.tokens) : preview?.tokens ?? [state.tokens[previewId]!],
+      tokens: previewId === null ? Object.values(state.tokens) : preview?.tokens ?? (previewToken ? [previewToken] : []),
       canDrag: (token) => isGm || token.ownerIds.includes(info.playerId),
       selectedIds,
       targetedIds,

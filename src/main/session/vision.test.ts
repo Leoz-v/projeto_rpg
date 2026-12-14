@@ -197,7 +197,9 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(session.state.targets[ANA.playerId]).toEqual([guardId]);
     applyAndCheckViews(session, GM.playerId, { kind: 'door.toggle', data: { mapId, wallId: doorId } }, views);
     expect(session.state.targets[ANA.playerId]).toBeUndefined();
-    const heroId = Object.values(session.state.tokens).find((t) => t.characterId === mirielId)!.id;
+    const hero = Object.values(session.state.tokens).find((t) => t.characterId === mirielId);
+    if (!hero) throw new Error('Expected Miriel token');
+    const heroId = hero.id;
     const rememberedPreview = previewMapForToken(session.state, heroId, createSessionVisionResolver(session.deps));
     expect(rememberedPreview?.map.fog.explored).toEqual(views[ANA.playerId]?.maps[mapId]?.fog.explored);
     const rememberedAfterClosing = decodeFogBits(rememberedPreview?.map.fog.explored[ANA.playerId] ?? '', 12, 10);
