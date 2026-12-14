@@ -1,6 +1,6 @@
 import type { HudAnchor } from '../canvas/map-hud';
 import { MapHudDialog } from './MapHudDialog';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   VISION_MODES,
   type SelectableVisionModeId,
@@ -55,6 +55,16 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [elevationMode, setElevationMode] = useState<'fly' | 'climb'>('fly');
+
+  const [page, setPage] = useState<'general' | 'conditions' | 'vision' | 'gm'>('general');
+  const pageId = useId();
+  const pages = [
+    { id: 'general', label: 'Geral' },
+    { id: 'conditions', label: 'Condições' },
+    ...(canControl ? [{ id: 'vision', label: 'Visão' }] : []),
+    ...(isGm ? [{ id: 'gm', label: 'Mestre' }] : []),
+  ] as const;
+  const activePage = pages.some((item) => item.id === page) ? page : 'general';
 
   const target: CreatureTarget = token.characterId !== null ? { characterId: token.characterId } : { tokenId: token.id };
   const health = tokenHealth(token, state.characters, maxima);
@@ -112,7 +122,7 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
   };
 
   return (
-    <MapHudDialog label={`Controles rápidos de ${token.name}`} name={token.name} anchor={anchor} onClose={onClose}>
+    <MapHudDialog label={`Controles rápidos de ${token.name}`} name={token.name} anchor={anchor} onClose={onClose} className="token-hud-editor">
       <div className="token-hud-actions">
         <button
           type="button"
@@ -137,6 +147,26 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
           </button>
         )}
       </div>
+
+      {health !== null && (
+        <div className="token-hud-hp-row"><span>PV</span><HitPointsSummary health={health} /></div>
+      )}
+      <nav className="token-hud-pages" aria-label="Seções do token">
+        {pages.map((item) => (
+          <button key={item.id} type="button" className="secondary small"
+            aria-pressed={activePage === item.id} aria-controls={pageId}
+            onClick={() => { setPage(item.id as typeof page); }}>
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      <div id={pageId} className="token-hud-content">
+        <div hidden={activePage !== 'general'}>
+      {(health !== null || (isGm && token.characterId === null)) && (
+        <div className="token-hud-section">
+          {canControl && <HitPointsControl target={target} health={health} allowMax={isGm && token.characterId === null} />}
+        </div>
+      )}
 
       {canControl && (
         <div className="token-hud-section">
@@ -178,6 +208,32 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
               </button>
             </div>
           </div>
+        </div>
+      )}
+      <MountControls token={token} state={state} canControl={canControl} isGm={isGm} onError={setError} />
+
+      {token.summon && (canControl || summonerOwner) && (
+        <div className="token-hud-section">
+          <p className="hint">
+            Invocada: {token.summon.source}
+            {token.summon.duration !== undefined ? ` · ${token.summon.duration}` : ''}
+          </p>
+          <DismissSummon token={token} onError={setError} />
+        </div>
+      )}
+
+        </div>
+        <div hidden={activePage !== 'conditions'}>
+      <div className="token-hud-section">
+        <ConditionsControl target={target} state={conditions} canEdit={canControl} combatants={combatants} />
+        <TokenConcentration tokenId={token.id} current={token.concentration} canEdit={canControl} />
+        <TokenEffects token={token} canEdit={canControl} />
+      </div>
+
+        </div>
+        {canControl && <div hidden={activePage !== 'vision'}>
+      {canControl && (
+        <div className="token-hud-section">
           {selectableVisionModes.length >= 2 && (
             <div className="token-hud-stepper">
               <span>Visão</span>
@@ -227,18 +283,8 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
         </div>
       )}
 
-      {(health !== null || (isGm && token.characterId === null)) && (
-        <div className="token-hud-section">
-          {health !== null && (
-            <div className="token-hud-hp-row">
-              <span>PV</span>
-              <HitPointsSummary health={health} />
-            </div>
-          )}
-          {canControl && <HitPointsControl target={target} health={health} allowMax={isGm && token.characterId === null} />}
-        </div>
-      )}
-
+        </div>}
+        {isGm && <div hidden={activePage !== 'gm'}>
       {isGm && (
         <div className="token-hud-section">
           <label className="check">
@@ -264,24 +310,6 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
         </div>
       )}
 
-      <div className="token-hud-section">
-        <ConditionsControl target={target} state={conditions} canEdit={canControl} combatants={combatants} />
-        <TokenConcentration tokenId={token.id} current={token.concentration} canEdit={canControl} />
-        <TokenEffects token={token} canEdit={canControl} />
-      </div>
-
-      <MountControls token={token} state={state} canControl={canControl} isGm={isGm} onError={setError} />
-
-      {token.summon && (canControl || summonerOwner) && (
-        <div className="token-hud-section">
-          <p className="hint">
-            Invocada: {token.summon.source}
-            {token.summon.duration !== undefined ? ` · ${token.summon.duration}` : ''}
-          </p>
-          <DismissSummon token={token} onError={setError} />
-        </div>
-      )}
-
       {isGm && (
         <div className="token-hud-footer">
           <button type="button" className="link danger" disabled={busy} onClick={removeToken}>
@@ -290,6 +318,8 @@ export function TokenHud({ view, token, visionProfile, maxima, anchor, isTargete
         </div>
       )}
 
+        </div>}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
