@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, TableView } from '../../../shared/ipc';
 import type { Intent } from '../../../shared/protocol';
+import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
 
 /**
  * Estado da mesa na tela: uma cópia do que o processo main informa. A tela
@@ -12,8 +13,16 @@ export type TableSnapshot = { status: 'loading' } | { status: 'lobby'; notice?: 
 let snapshot: TableSnapshot = { status: 'loading' };
 const listeners = new Set<() => void>();
 let started = false;
+let mistSequence=0;
+let mistEvents:{sequence:number;at:number;event:TeleportMistEvent}[]=[];
+export const teleportMistSequence=()=>mistSequence;
+export function readLiveTeleportMist(after:number):TeleportMistEvent[]{
+  const now=performance.now();
+  return mistEvents.filter(e=>e.sequence>after&&now-e.at<3000).map(e=>e.event);
+}
 
 function set(next: TableSnapshot): void {
+  if(next.status!=='table'||snapshot.status!=='table'||next.view.state.campaign.id!==snapshot.view.state.campaign.id)mistEvents=[];
   snapshot = next;
   for (const listener of listeners) listener();
 }
@@ -35,7 +44,14 @@ function start(): void {
       return;
     }
     if (event.rev < snapshot.view.rev) return;
-    set({ status: 'table', view: { ...snapshot.view, rev: event.rev, state: event.state, chatFrom: event.chatFrom, ...(event.persistence ? { persistence: event.persistence } : {}) } });
+    const next={...snapshot.view,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.persistence?{persistence:event.persistence}:{})};
+    // Capture every IPC transition before React batches rendering.
+    const events=deriveTeleportMist(snapshot.view,next);
+    if(events.length){
+      const at=performance.now();
+      mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
+    }
+    set({ status:'table',view:next });
   });
   void window.vtt.getTable().then((result) => {
     if (snapshot.status !== 'loading') return;

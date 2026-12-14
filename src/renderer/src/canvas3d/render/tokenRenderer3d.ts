@@ -340,11 +340,13 @@ export class TokenRenderer3d {
       const fp=tokenTo3dFootprint(t,this.grid,this.groundSurface);
       const y=fp.groundY+fp.sideMeters*0.4;
       const center=this.sceneMgr.worldToCanvasPoint({x:fp.centerX,y,z:fp.centerZ});
-      const az=this.sceneMgr.orbit.azimuthAngle;
-      const edge=this.sceneMgr.worldToCanvasPoint({x:fp.centerX+Math.cos(az)*fp.sideMeters*0.55,y,z:fp.centerZ-Math.sin(az)*fp.sideMeters*0.55});
-      if(!center||!edge)return null;
-      const radius=Math.min(220,Math.hypot(edge.x-center.x,edge.y-center.y));
-      return radius>=1?{...center,radius}:null;
+      if(!center)return null;
+      const edges=[
+        this.sceneMgr.worldToCanvasPoint({x:fp.centerX+fp.sideMeters*0.65,y,z:fp.centerZ}),
+        this.sceneMgr.worldToCanvasPoint({x:fp.centerX,y,z:fp.centerZ+fp.sideMeters*0.65}),
+      ];
+      const radius=Math.max(12,Math.min(220,Math.max(0,...edges.map(edge=>edge?Math.hypot(edge.x-center.x,edge.y-center.y):0))));
+      return {...center,radius};
     }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.tokens,this.sceneState.viewer.role==='gm'));
   }
   private teleportPicker: ((destination: Point | null) => void) | undefined;
@@ -606,6 +608,7 @@ export class TokenRenderer3d {
   tick(): void {
     if (this.destroyed) return;
     this.projectLightMarkers();
+    if(this.teleportMist.graphics.parent===this.hudContainer)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
     this.tickTeleportMist();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {

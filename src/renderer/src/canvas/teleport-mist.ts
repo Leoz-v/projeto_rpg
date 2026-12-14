@@ -2,9 +2,9 @@ import { Graphics } from 'pixi.js';
 import type { Point } from '../../../shared/protocol';
 import type { TeleportMistEvent } from './teleport-mist-events';
 
-export const MIST_DURATION_MS=720;
+export const MIST_DURATION_MS=1100;
 interface MistCenter extends Point { radius:number }
-type Active={event:TeleportMistEvent;started:number};
+type Active={event:TeleportMistEvent;started:number|null};
 type Project=(event:TeleportMistEvent)=>readonly (MistCenter|null)[];
 
 export function prefersReducedMistMotion():boolean {
@@ -20,21 +20,21 @@ export class TeleportMist {
     this.graphics.eventMode='none';
   }
   play(events:readonly TeleportMistEvent[]):void{
-    if(prefersReducedMistMotion())return;
-    const started=performance.now();
-    this.active=[...this.active,...events.map(event=>({event,started}))].slice(-12);
+    this.active=[...this.active,...events.map(event=>({event,started:null}))].slice(-12);
   }
   tick(project:Project,visible:(event:TeleportMistEvent)=>boolean):void{
     const g=this.graphics.clear();
-    if(prefersReducedMistMotion()){this.active=[];return;}
+    const reduced=prefersReducedMistMotion();
     const now=performance.now();
-    this.active=this.active.filter(({event,started})=>now-started<(event.animation.durationMs??MIST_DURATION_MS)&&visible(event));
-    for(const {event,started} of this.active){
+    this.active=this.active.filter(({event,started})=>(started===null||now-started<(event.animation.durationMs??MIST_DURATION_MS))&&visible(event));
+    for(const item of this.active){
+      item.started??=now;
+      const {event,started}=item;
       const progress=Math.max(0,(now-started)/(event.animation.durationMs??MIST_DURATION_MS));
       project(event).forEach((center,index)=>{
         if(!center||!Number.isFinite(center.x)||!Number.isFinite(center.y)||center.radius<=0)return;
-        const p=Math.max(0,Math.min(1,(progress-index*0.12)/0.88));
-        const alpha=Math.sin(Math.PI*p);
+        const p=reduced?0.4:Math.max(0.08,Math.min(1,(progress-index*0.08)/0.92));
+        const alpha=reduced?0.75:Math.sin(Math.PI*p);
         if(alpha<=0)return;
         const {x,y,radius:r}=center;
         const preset=index===0?event.animation.departure:event.animation.arrival;
@@ -58,8 +58,8 @@ export class TeleportMist {
           const distance=r*(0.15+(i%5)*0.13+p*0.38);
           const cx=x+Math.cos(angle)*distance,cy=y+Math.sin(angle)*distance*0.72;
           const puff=r*(0.11+(i%3)*0.055)*(0.8+p*0.65);
-          g.circle(cx,cy,puff).fill({color:i%3===0?0xffffff:color,alpha:0.17*alpha});
-          g.circle(cx,cy,puff*0.55).fill({color:0xf5f7ff,alpha:0.15*alpha});
+          g.circle(cx,cy,puff).fill({color:i%3===0?0xffffff:color,alpha:0.36*alpha});
+          g.circle(cx,cy,puff*0.55).fill({color:0xf5f7ff,alpha:0.33*alpha});
         }
       });
     }

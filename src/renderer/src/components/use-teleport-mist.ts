@@ -1,15 +1,15 @@
 import { useEffect,useRef } from 'react';
 import type { TableView } from '../../../shared/ipc';
-import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
+import type { TeleportMistEvent } from '../canvas/teleport-mist-events';
+import { readLiveTeleportMist,teleportMistSequence } from '../store/table';
 
-/** Only the live map subscribes; draft and observer-preview views opt out. */
+/** The store records live confirmed transitions before React can coalesce
+ * renders. A new map renderer never replays old chat or old effects. */
 export function useTeleportMist(view:TableView,enabled:boolean,play:(events:readonly TeleportMistEvent[])=>void):void{
-  const previous=useRef(view);
+  const cursor=useRef(teleportMistSequence());
   useEffect(()=>{
-    const before=previous.current;
-    previous.current=view;
-    if(!enabled||before===view)return;
-    const events=deriveTeleportMist(before,view);
-    if(events.length)play(events);
+    const events=readLiveTeleportMist(cursor.current);
+    cursor.current=teleportMistSequence();
+    if(enabled&&events.length)play(events);
   },[view,enabled,play]);
 }
