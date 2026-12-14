@@ -313,12 +313,13 @@ export function fillFogImageData(
     return;
   }
 
+  const observerIds = resolveRendererObserverIds(map, tokens, viewer.playerId, options);
   const vision = fog.autoEnabled
     ? computePlayerVisionGrid(
         map,
         tokens,
         (t) => resolveRendererTokenProfile(t as Token, map, options),
-        (t) => isViewerObserverToken(t, viewer.playerId, options?.characters),
+        (t) => observerIds.has(t.id),
         {
           lightGrid,
           manualFogBits: manual,
@@ -423,12 +424,13 @@ export function fillVisionMaskImageData(
     return;
   }
 
+  const observerIds = resolveRendererObserverIds(map, tokens, viewer.playerId, options);
   const vision = fog.autoEnabled
     ? computePlayerVisionGrid(
         map,
         tokens,
         (t) => resolveRendererTokenProfile(t as Token, map, options),
-        (t) => isViewerObserverToken(t, viewer.playerId, options?.characters),
+        (t) => observerIds.has(t.id),
         {
           lightGrid,
           manualFogBits: manual,
