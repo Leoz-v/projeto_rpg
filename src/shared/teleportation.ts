@@ -2,7 +2,9 @@ import { spaceSquares } from 'rules-engine';
 import { classifyPerception, type VisionProfile } from 'rules-engine/vision';
 import { decodeFogBits, getFogCell, hasTerrainLineOfSight3D, isSurfaceHole, lightLevelFromCode, sampleHeightFeet, segmentIntersectsSegment, wallBlocksFromPoint, wallBlocksVision, type MapLightGrid, type TerrainHeightfield, hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
 
-import { extractTeleportModels, modelFootprintSupported, modelGroundFeet, modelSightBlocked, modelVolumeBlocked, type TeleportModelProxy } from './teleport-model-geometry';
+import { extractTeleportModels, modelSupportPlane, modelGroundFeet, modelSightBlocked, modelVolumeBlocked, type TeleportModelProxy } from './teleport-model-geometry';
+
+import { planeFeet } from './teleport-surface-mesh';
 
 const FEET_PER_CELL = 5;
 type FootprintToken = Pick<Token, 'id' | 'mapId' | 'position' | 'size'>;
@@ -140,8 +142,19 @@ export function terrainTeleportDestinationProblem(
   const top = toFeet + side * FEET_PER_CELL;
   const terrainTop = sampleHeightFeet(hf,to.x,to.y);
   const onModel = toFeet > terrainTop + 1e-4 || isSurfaceHole(hf,to.x,to.y);
-  if (onModel ? !modelFootprintSupported(models,x,y,side,toFeet) : !footprintSupported(hf,token,destination)) return 'blocked';
-  if (modelVolumeBlocked(models,x,y,side,toFeet,top)) return 'blocked';
+  const plane=onModel?modelSupportPlane(models,x,y,side,toFeet):undefined;
+  if (onModel ? !plane : !footprintSupported(hf,token,destination)) return 'blocked';
+  if(plane){
+    // Terrain cannot protrude through the model landing plane. Check corners
+    // of each bilinear terrain patch, where the extrema against a plane occur.
+    for(let row=Math.floor(y);row<Math.ceil(y+side);row++)for(let col=Math.floor(x);col<Math.ceil(x+side);col++){
+      if(isSurfaceHole(hf,col+0.5,row+0.5))continue;
+      for(const px of [Math.max(x,col),Math.min(x+side,col+1)])for(const py of [Math.max(y,row),Math.min(y+side,row+1)]){
+        if(sampleHeightFeet(hf,px,py)>planeFeet(plane,px,py)+0.02)return 'blocked';
+      }
+    }
+  }
+  if (modelVolumeBlocked(models,x,y,side,toFeet,top,plane)) return 'blocked';
   for (const other of tokens) {
     if (other.id === token.id || other.mapId !== map.id) continue;
     const ox = other.position.x / WORLD_UNITS_PER_CELL;

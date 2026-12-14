@@ -1,4 +1,5 @@
 import { isSurfaceHole, sampleHeightFeet, type TerrainHeightfield } from './collision';
+import { MAX_MESH_COORDINATES, meshBlocksSight, meshLandingPlane, meshObstructsLanding, meshTopAt, type SurfacePlane } from './teleport-surface-mesh';
 
 /** Immutable, GM-authored scene geometry. X/Z in cells, Y in feet.
  * Bounds conservatively block solids; only mesh-confirmed horizontal rectangles
@@ -9,6 +10,8 @@ export interface TeleportModelProxy {
   minX: number; maxX: number; minZ: number; maxZ: number; minFeet: number; maxFeet: number;
   walkable: boolean;
   support: SupportRect[];
+  /** Complete static triangle soup in scene coordinates (x, feet, z). */
+  mesh?: number[];
 }
 const EPS = 1e-4;
 const MAX_RECTS = 128;
@@ -32,7 +35,16 @@ export function parseTeleportModelProxy(value: unknown): TeleportModelProxy | un
         z0 < minZ - EPS || z1 > maxZ + EPS || Math.abs(feet - maxFeet) > EPS) return undefined;
     rects.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, feet });
   }
-  return { minX, maxX, minZ, maxZ, minFeet, maxFeet, walkable, support: rects };
+  const mesh = p.mesh;
+  if (mesh !== undefined) {
+    if (!walkable || !Array.isArray(mesh) || mesh.length < 9 || mesh.length % 9 !== 0 || mesh.length > MAX_MESH_COORDINATES) return undefined;
+    for (let i=0;i<mesh.length;i+=3) {
+      const x=mesh[i],y=mesh[i+1],z=mesh[i+2];
+      if (!finite(x)||!finite(y)||!finite(z)||x<minX-EPS||x>maxX+EPS||
+          y<minFeet-EPS||y>maxFeet+EPS||z<minZ-EPS||z>maxZ+EPS) return undefined;
+    }
+  }
+  return { minX, maxX, minZ, maxZ, minFeet, maxFeet, walkable, support: rects, ...(mesh ? { mesh: mesh.slice() } : {}) };
 }
 
 /** Pair complementary right triangles of a horizontal, axis-aligned top face.
@@ -73,12 +85,15 @@ export function extractTeleportModels(raw: unknown): TeleportModelProxy[] | unde
   if (!Array.isArray(doc.props) || doc.props.length > MAX_PROPS ||
       (doc.liquids !== undefined && (!Array.isArray(doc.liquids) || doc.liquids.length !== 0))) return undefined;
   const out: TeleportModelProxy[] = [];
+  let coordinates=0;
   for (const prop of doc.props) {
     if (!prop || typeof prop !== 'object') return undefined;
     const p = prop as Record<string, unknown>;
     if (p.layer === 'interior' || p.decoration === true) continue;
     const proxy = parseTeleportModelProxy(p.teleportCollision);
     if (!proxy) return undefined;
+    coordinates+=proxy.mesh?.length??0;
+    if(coordinates>270000)return undefined;
     out.push(proxy);
   }
   return out;
@@ -94,7 +109,11 @@ export function modelGroundFeet(hf: TerrainHeightfield, models: readonly Telepor
   let unknown = -Infinity;
   for (const p of models) {
     if (!p.walkable || !contains(p,x,z)) continue;
-    if (p.support.some(q => contains(q,x,z))) best = Math.max(best,p.maxFeet);
+    if(p.mesh){
+      const h=meshTopAt(p.mesh,x,z);
+      if(h!==undefined)best=Math.max(best,h);
+      else unknown=Math.max(unknown,p.maxFeet);
+    }else if (p.support.some(q => contains(q,x,z))) best = Math.max(best,p.maxFeet);
     else unknown = Math.max(unknown,p.maxFeet);
   }
   return Number.isFinite(best) && unknown <= best + EPS ? best : undefined;
@@ -103,7 +122,18 @@ export function modelGroundFeet(hf: TerrainHeightfield, models: readonly Telepor
 /** Partition a footprint at rectangle boundaries; every subrectangle must be
  * covered at the same height. No center-only support or extrapolating an AABB.
  */
+export function modelSupportPlane(models: readonly TeleportModelProxy[],x:number,z:number,side:number,feet:number):SurfacePlane|undefined {
+  const meshes=models.filter(p=>p.minX<x+side&&p.maxX>x&&p.minZ<z+side&&p.maxZ>z).flatMap(p=>p.mesh?[p.mesh]:[]);
+  const plane=meshLandingPlane(meshes,x,z,side,feet);
+  if(plane)return plane;
+  return legacyFootprintSupported(models,x,z,side,feet)?{ax:0,az:0,offset:feet}:undefined;
+}
+
 export function modelFootprintSupported(models: readonly TeleportModelProxy[], x:number,z:number,side:number,feet:number): boolean {
+  return modelSupportPlane(models,x,z,side,feet)!==undefined;
+}
+
+function legacyFootprintSupported(models: readonly TeleportModelProxy[], x:number,z:number,side:number,feet:number): boolean {
   const rects = models.flatMap(p => p.support).filter(q => Math.abs(q.feet-feet) <= EPS &&
     q.minX < x+side && q.maxX > x && q.minZ < z+side && q.maxZ > z);
   if (!rects.length || rects.length > MAX_RECTS) return false;
@@ -116,9 +146,12 @@ export function modelFootprintSupported(models: readonly TeleportModelProxy[], x
   return true;
 }
 
-export function modelVolumeBlocked(models:readonly TeleportModelProxy[], x:number,z:number,side:number,bottom:number,top:number): boolean {
-  return models.some(p => p.minX < x+side-EPS && p.maxX > x+EPS &&
-    p.minZ < z+side-EPS && p.maxZ > z+EPS && p.minFeet < top-EPS && p.maxFeet > bottom+EPS);
+export function modelVolumeBlocked(models:readonly TeleportModelProxy[], x:number,z:number,side:number,bottom:number,top:number,plane?:SurfacePlane): boolean {
+  return models.some(p => {
+    if(!(p.minX < x+side-EPS && p.maxX > x+EPS && p.minZ < z+side-EPS && p.maxZ > z+EPS))return false;
+    if(p.mesh&&plane)return meshObstructsLanding(p.mesh,x,z,side,plane);
+    return p.minFeet < top-EPS && p.maxFeet > bottom+EPS;
+  });
 }
 
 /** Conservative ray vs solid bounds. Windows/openings inside models are not
@@ -134,6 +167,7 @@ export function modelSightBlocked(models:readonly TeleportModelProxy[], from:{x:
       lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
       if (lo>=hi) return false;
     }
-    return lo<hi;
+    if(lo>=hi)return false;
+    return p.mesh?meshBlocksSight(p.mesh,from,to):true;
   });
 }
