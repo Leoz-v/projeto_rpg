@@ -7,6 +7,7 @@ const PLANE_TOLERANCE = 0.02;
 const MAX_SLOPE_FEET_PER_CELL = 2.5; // 1:2 grade; steep faces are not landings.
 const MAX_FRAGMENTS = 256;
 const MAX_LOCAL_TRIANGLES = 512;
+const MAX_COVERAGE_OPERATIONS = 100000;
 
 export interface SurfaceVertex { x: number; z: number; feet: number }
 export interface SurfacePlane { ax: number; az: number; offset: number }
@@ -80,7 +81,7 @@ function onPlane(t:SurfaceTriangle,plane:SurfacePlane):boolean{
 /** Subtract the union of coplanar triangle projections from a square. Unlike
  * summed triangle areas, duplicate/overlapping faces cannot hide gaps.
  */
-function coversSquare(triangles:readonly SurfaceTriangle[],x:number,z:number,side:number):boolean{
+function coversSquare(triangles:readonly SurfaceTriangle[],x:number,z:number,side:number,budget:{remaining:number}):boolean{
   let uncovered:SurfaceVertex[][]=[footprint(x,z,side)];
   for(const t of triangles){
     const sign=Math.sign(cross(t[0],t[1],t[2]));
@@ -89,6 +90,7 @@ function coversSquare(triangles:readonly SurfaceTriangle[],x:number,z:number,sid
     for(const poly of uncovered){
       let inside=poly;
       for(let i=0;i<3&&inside.length;i++){
+        if (--budget.remaining < 0) return false;
         const a=t[i]!,b=t[(i+1)%3]!;
         const dist=(p:SurfaceVertex)=>sign*cross(a,b,p);
         const outside=clip(inside,p=>-dist(p));
@@ -114,11 +116,17 @@ export function meshLandingPlane(meshes:readonly (readonly number[])[],x:number,
     if(local.length>MAX_LOCAL_TRIANGLES)return undefined;
   }
   const cx=x+side/2,cz=z+side/2;
+  const budget={remaining:MAX_COVERAGE_OPERATIONS};
+  const tried=new Set<string>();
   for(const t of local){
     const p=trianglePlane(t);
     if(!p||Math.hypot(p.ax,p.az)>MAX_SLOPE_FEET_PER_CELL+EPS||!contains(t,cx,cz)||
       Math.abs(planeFeet(p,cx,cz)-feet)>PLANE_TOLERANCE)continue;
-    if(coversSquare(local.filter(q=>onPlane(q,p)),x,z,side))return p;
+    const key=[p.ax,p.az,p.offset].map(v=>Math.round(v*100000)).join(':');
+    if(tried.has(key))continue;
+    tried.add(key);
+    if(coversSquare(local.filter(q=>onPlane(q,p)),x,z,side,budget))return p;
+    if(budget.remaining<0)return undefined;
   }
   return undefined;
 }
