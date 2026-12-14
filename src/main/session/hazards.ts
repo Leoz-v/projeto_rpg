@@ -7,7 +7,6 @@ import {
   fallDice,
   type Hazard,
   hazardDc,
-  loadSrdCompendium,
   rollActionDamage,
   rollD20,
   rollDice,
@@ -18,6 +17,7 @@ import {
 import { type ChatEntry, type ConditionState, type IntentData, MAX_EXHAUSTION_LEVEL, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
 import { conditionAftermath, conditionHolder, withCauses, withOngoing } from './conditions';
+import { sessionCompendium } from './content';
 import { type SessionContext, violation } from './context';
 import { applyItemFailure } from './items';
 import { worthProposing } from './monster-damage';
@@ -39,8 +39,8 @@ const CAUSE_NAME: Record<ExhaustionCause, string> = { dehydration: 'desidrataç�
 const withoutCause = (from: ConditionState['exhaustionFrom'], cause: ExhaustionCause): ConditionState['exhaustionFrom'] =>
   from ? Object.fromEntries(Object.entries(from).filter(([k]) => k !== cause)) : undefined;
 
-export function hazardOf(hazardId: string): Hazard {
-  const hazard = loadSrdCompendium().hazards.find((h) => h.id === hazardId);
+export function hazardOf(ctx: SessionContext, hazardId: string): Hazard {
+  const hazard = sessionCompendium(ctx).hazards.find((h) => h.id === hazardId);
   if (!hazard) throw violation('Perigo não encontrado no compêndio');
   return hazard;
 }
@@ -112,7 +112,7 @@ function resists(ctx: SessionContext, token: Token, type: string): boolean {
 
 export function applyHazard(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'hazard.apply'>): PatchOp[] {
   ctx.requireGm(role);
-  const hazard = hazardOf(data.hazardId);
+  const hazard = hazardOf(ctx, data.hazardId);
   if (new Set(data.targetTokenIds).size !== data.targetTokenIds.length) throw violation('Alvo repetido');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
   const base = ctx.entryBase(playerId);

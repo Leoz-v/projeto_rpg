@@ -742,6 +742,12 @@ export interface TidyItemSheetData {
   id: string;
   name: string;
   subtype: TidyItemSubtype;
+  /**
+   * A kind outside the Quadrone item subtypes (traps, hazards, afflictions in
+   * the creation tool, note 0243): its label and icon replace the subtype's,
+   * and the details tab shows only `details`, under this label.
+   */
+  customKind?: { label: string; icon: string };
   image?: string | null;
   subtitle?: string;
   description?: string;

@@ -1,7 +1,10 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_EDITOR, CLASS_EDITOR, CREATURE_EDITOR, FEAT_EDITOR, SPECIES_EDITOR, SPELL_EDITOR, SUBCLASS_EDITOR } from './content-kinds';
+import {
+  AFFLICTION_EDITOR, BACKGROUND_EDITOR, CLASS_EDITOR, CONTENT_EDITORS, CREATURE_EDITOR, FEAT_EDITOR, HAZARD_EDITOR, SPECIES_EDITOR, SPELL_EDITOR,
+  SUBCLASS_EDITOR, TRAP_EDITOR,
+} from './content-kinds';
 import { EMPTY_REFS, referenceChoice, withReferences } from './references';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
@@ -219,6 +222,7 @@ describe('references with names (note 0239)', () => {
   const refs = {
     classes: [{ id: 'wizard', name: 'Wizard' }], spells: [{ id: 'fireball', name: 'Fireball' }],
     feats: [{ id: 'alert', name: 'Alert' }], creatures: [{ id: 'wolf', name: 'Wolf' }], items: [{ id: 'longsword', name: 'Longsword' }],
+    species: [{ id: 'gnome', name: 'Gnome' }],
   };
   /** Todos os nós de um schema, com o nome da propriedade que os contém. */
   const nodes = (node: JsonSchema, key = ''): [string, JsonSchema][] => [[key, node],
@@ -228,7 +232,7 @@ describe('references with names (note 0239)', () => {
     ...Object.values(node.$defs ?? {}).flatMap(child => nodes(child))];
 
   it('turns every reference field of every kind into a named list, at any depth', () => {
-    for (const editor of [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR]) {
+    for (const editor of CONTENT_EDITORS) {
       const form = withReferences(editor.jsonSchema(), refs);
       const plain = nodes(form).filter(([key, node]) => ['classId', 'spellId', 'featId', 'monsterId', 'itemId'].includes(key) && node.type === 'string' && !node.oneOf);
       expect(plain.map(([key]) => key), editor.kind).toEqual([]);
@@ -273,5 +277,31 @@ describe('creature editor (note 0240)', () => {
 
   it('uses the NPC sheet as its frame instead of an item projection', () => {
     expect(CREATURE_EDITOR.project).toBeUndefined();
+  });
+});
+
+describe('trap, hazard and affliction editors (note 0243)', () => {
+  const compendium = loadSrdCompendium();
+  const editors = [[TRAP_EDITOR, compendium.traps], [HAZARD_EDITOR, compendium.hazards], [AFFLICTION_EDITOR, compendium.afflictions]] as const;
+
+  it('accepts blank entries and copies of every SRD trap, hazard and affliction', () => {
+    for (const [editor, list] of editors) {
+      expect(editor.validate(editor.blank('homebrew_entry', 'Teste')).ok, editor.kind).toBe(true);
+      for (const entry of list) {
+        expect(editor.validate({ ...entry, id: 'homebrew_copy' }).ok, `${editor.kind}:${entry.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('frames them in the item sheet with their own kind and details', () => {
+    const pit = compendium.traps.find(t => t.id === 'spiked_pit');
+    expect(TRAP_EDITOR.project?.({ ...pit, id: 'homebrew_pit' })).toMatchObject({
+      customKind: { label: 'Armadilha' }, details: { Níveis: '1-4', Alvo: 'Quem a dispara' },
+    });
+    const plague = compendium.afflictions.find(a => a.id === 'sewer_plague');
+    expect(AFFLICTION_EDITOR.project?.({ ...plague, id: 'homebrew_plague' })).toMatchObject({
+      customKind: { label: 'Contágio' }, details: { Exposição: 'Constituição CD 11' },
+    });
+    expect(HAZARD_EDITOR.project?.(HAZARD_EDITOR.blank('homebrew_h', 'Gás'))).toMatchObject({ customKind: { label: 'Perigo' }, details: { Efeito: 'Aviso' } });
   });
 });
