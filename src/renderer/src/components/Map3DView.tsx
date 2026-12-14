@@ -927,7 +927,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         <p>{loading?'Carregando geometria…':teleportPending?'Validando no Host…':landingPreview
           ? `${landingPreview.reason} · ${landingPreview.distanceFeet.toFixed(1)} ft · Δ altura ${landingPreview.deltaFeet.toFixed(1)} ft`
           : 'Mova o cursor sobre o chão e clique para escolher.'} A decisão final é do Host.</p>
-      </div>
+      </div>}
       <MapToolbar
         onEscape={cancelAreaPlacement}
         tools={tools}
