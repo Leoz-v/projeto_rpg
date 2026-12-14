@@ -1,4 +1,4 @@
-import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants } from 'rules-engine';
+import { type Character, type Compendium, crLabel, deriveSheet, type DerivedSheet, type Grant, type LevelGrants, type ToolCheckTarget } from 'rules-engine';
 import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPresentation } from '../shared/ipc';
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
@@ -93,7 +93,7 @@ function referencedIds(sheet: DerivedSheet): string[] {
 /** Chave de `details` para os candidatos de uma escolha: talentos, magias e subclasses. */
 const DETAIL_KIND = { feat: 'feat', spell: 'spell', subclass: 'subclass', beast_form: 'creature' } as const;
 
-export function characterSheet(record: SessionCharacter, compendium: Compendium): CharacterSheetView {
+export function characterSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
   if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
@@ -101,7 +101,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium)
   // A forma ativa (Wild Shape, Shapechange; nota 0121): o bloco da criatura por cima da ficha.
   const creature = record.form ? compendium.creatures.find((c) => c.id === record.form?.monsterId) : undefined;
   const form = record.form && creature ? { creature, keepMental: record.form.keepMental, keepItems: record.form.keepItems } : undefined;
-  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) });
+  const sheet = deriveSheet({ character, inventory: record.inventory, adjustments, compendium, conditions: record.conditions, movementEncumbrance: record.movementEncumbrance, wizardPreparedSpells: record.wizardPreparation?.spellIds, druidPreparedSpells: record.druidPreparation?.spellIds, ...(form ? { form } : {}) }, requestedToolCheck);
   const index = indexOf(compendium);
   const names: Record<string, string> = {};
   // As seleções já feitas, para a lista de escolhas (com a opção de desfazer).
