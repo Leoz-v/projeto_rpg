@@ -65,7 +65,10 @@ export const visionLighting3dBit: ShaderBit = {
     // Preserve the established floor for darkvision/special-sense presentation.
     float caveGrade = material.uVisionTintEnabled.y * (1.0 - smoothstep(0.75, 0.95, desat));
     float shadowFloor = mix(0.28, 0.20, caveGrade);
-    float lightScale = mix(shadowFloor, 1.0, lightFactor);
+    // GM overview gets a stronger shadow lift to compensate for SSAO, without affecting token preview
+    // or actual illumination. Bright areas still use the same full scale.
+    float gmShadowFloor = shadowFloor + 0.25 * material.uVisionBounds.w;
+    float lightScale = mix(gmShadowFloor, 1.0, lightFactor);
     vec3 litColor = finalColor * lightScale;
     if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
       vec4 tint = sampleLightTint(visionUv);
@@ -94,7 +97,8 @@ export const visionLighting3dBit: ShaderBit = {
 
     let caveGrade = material.uVisionTintEnabled.y * (1.0 - smoothstep(0.75, 0.95, desat));
     let shadowFloor = mix(0.28, 0.20, caveGrade);
-    let lightScale = mix(shadowFloor, 1.0, lightFactor);
+    let gmShadowFloor = shadowFloor + 0.25 * material.uVisionBounds.w;
+    let lightScale = mix(gmShadowFloor, 1.0, lightFactor);
     var litColor = finalColor * lightScale;
     if (material.uVisionTintEnabled.x > 0.5 && lightFactor > 0.0) {
       let tint = sampleLightTint(visionUv);
@@ -351,6 +355,11 @@ export function fillVision3dMaskImageData(
   }
 }
 
+// Memory-only terrain is a subdued silhouette, not current vision. Keep R
+// below the darkvision boost threshold and B at zero even if a hidden room
+// contains an active light. G is a linear-light visibility multiplier.
+const MEMORY_ONLY_PIXEL = [153, 140, 0, 255] as const;
+
 function pixelForPerception(
   pCode: number,
   lightByte: number,
@@ -367,7 +376,7 @@ function pixelForPerception(
       return [220, 140, 0, 255];
     case PERCEPTION_CODE_UNSEEN:
     default:
-      return explored ? [175, 78, 0, 255] : [0, 0, 0, 255];
+      return explored ? MEMORY_ONLY_PIXEL : [0, 0, 0, 255];
   }
 }
 

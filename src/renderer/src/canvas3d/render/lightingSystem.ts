@@ -162,11 +162,11 @@ export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, Light
     sunElevationDeg: 62,
     sunIntensity: 0,
     sunColor: '#ffffff',
-    // Diffuse presentation fill, not a celestial light or a rules-level light source.
-    // Different upper/lower bounce colors give rocks and props volume without a horizontal light direction.
-    ambientIntensity: 0.24,
-    skyColor: '#a1a7a8',
-    groundColor: '#302923',
+    // Restrained presentation fill for dark caves: no celestial light.
+    // Preserve upper/lower contrast without washing out locally cast shadows.
+    ambientIntensity: 0.12,
+    skyColor: '#72777b',
+    groundColor: '#211d19',
     backdropColor: '#100e0d',
     fogEnabled: true,
     fogColor: '#100e0d',
