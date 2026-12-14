@@ -721,7 +721,9 @@ describe('HostSession: rolls from the sheet', () => {
     const entry = last(session);
     expect(entry).toMatchObject({ kind: 'd20_roll', target, label: "Thieves' Tools", visibility: 'gm', dice: [4, 17], natural: 17, critical: false });
     if (entry?.kind !== 'd20_roll' || !outcome.change) throw new Error('sem rolagem');
-    expect(entry.modifier).toBe(session.deps.characterSheet(session.state.characters[id]!)?.skills.athletics.total);
+    const character = session.state.characters[id];
+    if (!character) throw new Error('personagem não encontrado');
+    expect(entry.modifier).toBe(session.deps.characterSheet(character)?.skills.athletics.total);
     expect(entry.total).toBe(17 + entry.modifier);
     expect(entry.parts.reduce((sum, part) => sum + part.value, 0)).toBe(entry.modifier);
     expect(session.patchFor(outcome.change, BRUNO.playerId).ops[0]).toMatchObject({ value: { kind: 'hidden_roll' } });
