@@ -33,3 +33,7 @@ Ainda não há seletor 3D embutido na janela de conjuração inicial: use coorde
 ## Seletor 3D na conjuração inicial
 
 O formulário usa o mesmo visualizador 3D da mesa em modo de rascunho isolado. A seleção altera somente coluna e linha do formulário e marca o destino em dourado, inclusive quando as coordenadas são digitadas. Não há envio de movimento, atualização de token, névoa, alvo ou conjuração pelo seletor. O mapa começa centrado no conjurador; perspectiva, topo e ortográfica estão disponíveis. A confirmação usa a transação de conjuração já existente, com o Host validando o destino antes do gasto definitivo. O fluxo adiado e as coordenadas manuais continuam disponíveis.
+
+## Névoa visual de teleporte
+
+A resolução bem-sucedida adiciona uma marca opcional ao registro de chat, sem coordenadas. Cada cliente deriva os dois pontos exclusivamente de snapshots consecutivos já filtrados pela visibilidade do Host. Sem detecção precisa em ambos os pontos, não há efeito; prévias do mestre, seletores embutidos, troca de mapa, reconexão, histórico e saltos de revisão não reproduzem animações. A névoa prateada dura aproximadamente 720 ms, em duas nuvens independentes sem trajeto entre elas; o token já está na posição autoritativa. Em 2D ela fica sob a máscara de visão, em 3D é projetada na HUD. Respeita a preferência do sistema por movimento reduzido. Não há sincronização de relógio, áudio nem atraso artificial do movimento.

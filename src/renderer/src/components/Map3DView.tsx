@@ -50,6 +50,7 @@ import { cancelAreaPlacement, getAreaPlacement, useAreaPlacement } from '../stor
 import { extractTeleportModels } from '../../../shared/teleport-model-geometry';
 import { createTeleportPreviewEvaluator, TeleportPreview3d, type LandingPreview, type TeleportPreviewScene } from '../canvas3d/render/teleportPreview3d';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
+import { useTeleportMist } from './use-teleport-mist';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
 import { useLightPlacement } from './use-light-placement';
@@ -752,6 +753,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
   }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking]);
+
+  useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&previewId===null,events=>viewer?.tokens3d.playTeleportMist(events));
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;

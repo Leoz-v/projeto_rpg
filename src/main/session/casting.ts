@@ -716,6 +716,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
       ctx.appendChat({
         kind: 'spell_applied', ...ctx.entryBase(playerId),
         spellOf: { entryId: entry.id, part: data.part }, casterName: user.name, label: partLabel(entry, part),
+        teleportAnimation: true,
         results: [{ targetTokenId: caster.id, targetName: caster.name, notes: ['Teleporte realizado'] }],
       }),
     ];

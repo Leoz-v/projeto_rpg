@@ -1,6 +1,8 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
+import { TeleportMist } from '../../canvas/teleport-mist';
+import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import type { MapHudEvents } from '../../canvas/map-hud';
 import { allowsMapShortcut } from '../../canvas/map-keyboard';
@@ -327,6 +329,24 @@ export class TokenRenderer3d {
   private lastLeftClick: { time: number; tokenId: string } | null = null;
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
+  private readonly teleportMist=new TeleportMist();
+
+  playTeleportMist(events:readonly TeleportMistEvent[]):void{
+    if(!this.destroyed&&!this.sceneState.viewer.previewTokenId)this.teleportMist.play(events);
+  }
+  private tickTeleportMist():void{
+    if(this.sceneState.viewer.previewTokenId){this.teleportMist.clear();return;}
+    this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
+      const fp=tokenTo3dFootprint(t,this.grid,this.groundSurface);
+      const y=fp.groundY+fp.sideMeters*0.4;
+      const center=this.sceneMgr.worldToCanvasPoint({x:fp.centerX,y,z:fp.centerZ});
+      const az=this.sceneMgr.orbit.azimuthAngle;
+      const edge=this.sceneMgr.worldToCanvasPoint({x:fp.centerX+Math.cos(az)*fp.sideMeters*0.55,y,z:fp.centerZ-Math.sin(az)*fp.sideMeters*0.55});
+      if(!center||!edge)return null;
+      const radius=Math.min(220,Math.hypot(edge.x-center.x,edge.y-center.y));
+      return radius>=1?{...center,radius}:null;
+    }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.tokens,this.sceneState.viewer.role==='gm'));
+  }
   private teleportPicker: ((destination: Point) => void) | undefined;
 
   setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
@@ -351,6 +371,7 @@ export class TokenRenderer3d {
     this.hudContainer = new Container();
     this.hudContainer.eventMode = 'none';
     this.sceneMgr.hudLayer.addChild(this.hudContainer);
+    this.hudContainer.addChild(this.teleportMist.graphics);
     this.lightMarkers.eventMode = 'none';
     this.hudContainer.addChild(this.lightMarkers);
 
@@ -585,6 +606,7 @@ export class TokenRenderer3d {
   tick(): void {
     if (this.destroyed) return;
     this.projectLightMarkers();
+    this.tickTeleportMist();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {
       this.lastViewMode = mode;

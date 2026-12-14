@@ -56,6 +56,7 @@ describe('HostSession: monster actions that cast spells (note 0096)', () => {
     expect(t.session.state.tokens[mage]?.position).toEqual({ x: 500, y: 500 });
     expect(applied(use(mage, 1000, 500))).toBe(true);
     expect(t.session.state.tokens[mage]?.position).toEqual({ x: 1000, y: 500 });
+    expect(t.session.state.chat.findLast(e=>e.kind==='spell_applied')).toMatchObject({teleportAnimation:true,results:[{targetTokenId:mage}]});
     expect(applied(use(mage, 1100, 500))).toBe(false);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });

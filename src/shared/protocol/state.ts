@@ -522,6 +522,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     spellOf: SpellOfSchema,
     casterName: NameSchema,
     label: LabelSchema,
+    /** Marca uma resolução de teleporte confirmada; não contém coordenadas. */
+    teleportAnimation: z.literal(true).optional(),
     /** A cura: os dados (ausentes em `full`), o total e se são PV temporários. */
     healing: z
       .strictObject({ dice: z.string().min(1).max(100).optional(), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), full: z.boolean(), temporary: z.boolean() })

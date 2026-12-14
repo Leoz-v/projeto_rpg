@@ -26,6 +26,7 @@ import { MapHud, useMapHud } from './MapHud';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
+import { useTeleportMist } from './use-teleport-mist';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
 import { WallHudControls } from './WallHudControls';
@@ -428,6 +429,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
   }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement]);
+
+  useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
 
   useEffect(() => {
     stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);

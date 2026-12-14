@@ -1,0 +1,54 @@
+import { Graphics } from 'pixi.js';
+import type { Point } from '../../../shared/protocol';
+import type { TeleportMistEvent } from './teleport-mist-events';
+
+export const MIST_DURATION_MS=720;
+interface MistCenter extends Point { radius:number }
+type Active={event:TeleportMistEvent;started:number};
+type Project=(event:TeleportMistEvent)=>readonly (MistCenter|null)[];
+
+export function prefersReducedMistMotion():boolean {
+  return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Local visual only. No assets, sound, token interpolation or network writes.
+ * Two independent silvery clouds deliberately never draw a path between them.
+ */
+export class TeleportMist {
+  readonly graphics=new Graphics();
+  private active:Active[]=[];
+  constructor(){
+    this.graphics.eventMode='none';
+  }
+  play(events:readonly TeleportMistEvent[]):void{
+    if(prefersReducedMistMotion())return;
+    const started=performance.now();
+    this.active=[...this.active,...events.map(event=>({event,started}))].slice(-12);
+  }
+  tick(project:Project,visible:(event:TeleportMistEvent)=>boolean):void{
+    const g=this.graphics.clear();
+    if(prefersReducedMistMotion()){this.active=[];return;}
+    const now=performance.now();
+    this.active=this.active.filter(({event,started})=>now-started<MIST_DURATION_MS&&visible(event));
+    for(const {event,started} of this.active){
+      const progress=Math.max(0,(now-started)/MIST_DURATION_MS);
+      project(event).forEach((center,index)=>{
+        if(!center||!Number.isFinite(center.x)||!Number.isFinite(center.y)||center.radius<=0)return;
+        const p=Math.max(0,Math.min(1,(progress-index*0.12)/0.88));
+        const alpha=Math.sin(Math.PI*p);
+        if(alpha<=0)return;
+        const {x,y,radius:r}=center;
+        g.circle(x,y,r*(0.45+0.75*p)).stroke({color:0xe2e9ff,alpha:0.55*alpha,width:Math.max(1,r*0.055)});
+        for(let i=0;i<14;i++){
+          const angle=i*2.399963+index*0.9+p*0.7;
+          const distance=r*(0.15+(i%5)*0.13+p*0.38);
+          const cx=x+Math.cos(angle)*distance,cy=y+Math.sin(angle)*distance*0.72;
+          const puff=r*(0.11+(i%3)*0.055)*(0.8+p*0.65);
+          g.circle(cx,cy,puff).fill({color:i%3===0?0xffffff:0xc4d4ec,alpha:0.17*alpha});
+          g.circle(cx,cy,puff*0.55).fill({color:0xf5f7ff,alpha:0.15*alpha});
+        }
+      });
+    }
+  }
+  clear():void{this.active=[];this.graphics.clear();}
+}

@@ -64,6 +64,8 @@ import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
+import { TeleportMist } from './teleport-mist';
+import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
 
 /**
  * O mapa em PixiJS v8, desacoplado do React (CLAUDE.md): a tela entrega a
@@ -345,6 +347,18 @@ export function createWorldLayers(): WorldLayers {
 
 export class MapStage {
   private readonly world: Container;
+  private readonly teleportMist=new TeleportMist();
+
+  playTeleportMist(events:readonly TeleportMistEvent[]):void{
+    if(!this.destroyed&&!this.scene.viewer.previewTokenId)this.teleportMist.play(events);
+  }
+  private tickTeleportMist():void{
+    if(this.scene.viewer.previewTokenId){this.teleportMist.clear();return;}
+    this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
+      const side=tokenSide(t.size);
+      return {x:t.position.x+side/2,y:t.position.y+side/2,radius:side*0.55};
+    }),event=>mistStillVisible(event,this.scene.map?.id,this.scene.tokens,this.scene.viewer.role==='gm'));
+  }
   private readonly sceneLayer: Container;
   private readonly backgroundLayer: Container;
   private readonly gridLayer: Graphics;
@@ -423,6 +437,8 @@ export class MapStage {
     const layers = createWorldLayers();
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
+    this.sceneLayer.addChild(this.teleportMist.graphics);
+    app.ticker.add(()=>this.tickTeleportMist());
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;
