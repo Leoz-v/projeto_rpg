@@ -161,7 +161,7 @@ Registro histórico do roadmap original, encerrado: cada fase, os PRs em que foi
    8. **Conversores de texto** da importação (hoje em Python, em `srd-source/tools/`) levados para o motor em TypeScript, para o editor usar no "colar e converter". Escolhas do usuário (07/12/2026; nota 0148): o TS faz a leitura genérica em `rules-engine/convert` e o Python fica com a extração do PDF e a curadoria, com um teste de paridade contra o compêndio; seis conversores, um PR cada; o que é genérico entra, e os padrões da curadoria viram sugestão revisada.
       - ✅ 24a monstros (`convertMonster`, o fixture `tests/srd/monster-blocks.json` e o teste de paridade nos 330 blocos; ver `docs/decisions/0148-conversores-em-typescript.md`).
       - ✅ 24b magias (`convertSpell`, com a resolução sugerida; o fixture `tests/srd/spell-blocks.json` e o teste de paridade nas 339 magias).
-      - 24c itens, 24d talentos, 24e antecedentes, 24f espécies.
+      - ⏸️ 24c itens, 24d talentos, 24e antecedentes, 24f espécies: pausados (pedido de 14/12/2026), porque o resultado depende demais do texto de cada usuário; a ferramenta de criação vem antes. Ver `docs/decisions/0231-ferramenta-de-criacao.md`.
 
 ## Trilhas paralelas
 
@@ -205,6 +205,7 @@ Feitas por outros contribuidores ao lado das fases.
 
 ## Propostas posteriores e adiadas (registro histórico)
 
+- **Atual — Ferramenta de criação** (pedido de 14/12/2026; nota 0231): uma ferramenta só, na seção Homebrew do Compêndio, para criar espécies, antecedentes, talentos, classes, subclasses, magias, itens, criaturas, armadilhas, perigos e maldições, com a ficha do Tidy editando direto os dados do schema. O homebrew de itens (notas 0187 a 0209) vira a base, generalizada num catálogo por tipo. Ordem: base comum, espécies, antecedentes, talentos, classes, subclasses, magias, criaturas, armadilhas/perigos/maldições, exportar e importar.
 - **Editor de conteúdo e automações (homebrew)** (pedido de 28/11/2026, depois da Fase 10): o usuário cria à mão, de forma facilitada, monstros, magias, itens, subclasses, talentos, antecedentes e espécies (inclusive dos livros que tiver), com formulários validados pelos schemas, colar e converter o texto, as automações declaradas pelos mesmos blocos da curadoria do SRD, um botão de testar contra um alvo e pacotes exportáveis. Sem scripts: mecânica nova vira código no motor. Ver `docs/decisions/0084-editor-de-conteudo-e-automacoes.md`.
 - **Redesenho da ficha** (pedido de 01/12/2026, depois do editor de conteúdo): as ideias de layout do Tidy 5e Sheets (cabeçalho com PV, CA e iniciativa, atributos em selos, barra lateral recolhível, abas, listas em seções com colunas, favoritos e botões de uso na linha), reimplementadas em React sobre a ficha derivada, sem código do Tidy. Em PRs, com as escolhas de layout levadas ao usuário. Ver `docs/decisions/0108-redesenho-da-ficha.md`. Substituído pela adoção direta do fork do Tidy 5e Sheets (Quadrone, PR #160): ver `docs/decisions/0118-adaptacao-tidy-5e-sheets.md`. A ficha passou a fazer parte diretamente do renderer na [nota 0215](decisions/0215-tidy-no-renderer.md); a integração de outros tipos de ficha depende dos contratos da mesa.
 
