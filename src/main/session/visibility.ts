@@ -629,6 +629,9 @@ function ownSheetPreferences(state: SessionState, playerId: string): NonNullable
 function redactTemplate(template: AreaTemplate, isVisible: (id: string) => boolean): AreaTemplate {
   const shown = { ...template, targets: template.targets.filter(isVisible) };
   delete shown.spellZone;
+  if (shown.lifetime) {
+    shown.lifetime = shown.lifetime.remainingSeconds !== undefined ? { remainingSeconds: shown.lifetime.remainingSeconds } : {};
+  }
   return shown;
 }
 

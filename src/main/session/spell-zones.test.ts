@@ -19,7 +19,7 @@ const cleric: Creature = {
   ...priest,
   id: 'cleric',
   name: 'Sacerdote',
-  actions: priest.actions.map((a) => (a.kind === 'spellcasting' ? { ...a, spells: [...a.spells, ...['stinking_cloud', 'sleet_storm'].map((spellId) => ({ spellId, uses: 'at_will' as const }))] } : a)),
+  actions: priest.actions.map((a) => (a.kind === 'spellcasting' ? { ...a, spells: [...a.spells, ...['stinking_cloud', 'sleet_storm', 'grease'].map((spellId) => ({ spellId, uses: 'at_will' as const }))] } : a)),
 };
 const creature = (id: string) => (id === 'cleric' ? cleric : compendium.creatures.find((c) => c.id === id));
 
@@ -72,6 +72,55 @@ function table() {
 }
 
 describe('HostSession: spell areas that last, every turn (note 0146)', () => {
+  it('Grease expires after ten full rounds without concentration or real-time timers', () => {
+    const t = table();
+    t.fight('Goblin');
+    expect(t.zone('grease', { x: 20, y: 20 }).result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates)[0]?.lifetime?.remainingSeconds).toBe(60);
+    for (let i = 0; i < 9; i++) expect(t.next().result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates)[0]?.lifetime?.remainingSeconds).toBe(6);
+    expect(t.next().result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates)).toHaveLength(0);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('repositioning preserves elapsed duration; manual removal remains available', () => {
+    const t = table();
+    t.fight('Goblin');
+    t.zone('grease', { x: 20, y: 20 });
+    const first = Object.values(t.session.state.templates)[0];
+    if (!first?.source) throw new Error('Missing spell area');
+    t.next();
+    expect(t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId: first.mapId, at: { x: 21, y: 21 }, source: first.source } }).result.status).toBe('applied');
+    const moved = Object.values(t.session.state.templates)[0];
+    expect(moved?.lifetime?.remainingSeconds).toBe(54);
+    if (!moved) throw new Error('Missing moved area');
+    expect(t.session.handle(GM.playerId, { kind: 'template.remove', data: { templateId: moved.id } }).result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates)).toHaveLength(0);
+  });
+  it('preserves non-concentration duration when combat ends and resumes', () => {
+    const t = table();
+    t.fight('Goblin');
+    expect(t.zone('grease', { x: 20, y: 20 }).result.status).toBe('applied');
+    t.next();
+    expect(t.session.handle(GM.playerId, { kind: 'combat.end', data: {} }).result.status).toBe('applied');
+    expect(Object.values(t.session.state.templates)[0]?.lifetime).toEqual({ remainingSeconds: 54 });
+    t.fight('Goblin');
+    t.next();
+    expect(Object.values(t.session.state.templates)[0]?.lifetime?.remainingSeconds).toBe(48);
+    expect(t.valid()).toBe(true);
+  });
+
+  it('does not recreate a concentration area after concentration ends', () => {
+    const t = table();
+    expect(t.zone('stinking_cloud', { x: 20, y: 20 }).result.status).toBe('applied');
+    const area = Object.values(t.session.state.templates)[0];
+    if (!area?.source) throw new Error('Missing spell area');
+    t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
+    expect(t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId: area.mapId, at: area.at, source: area.source } }).result.status).toBe('rejected');
+    expect(Object.values(t.session.state.templates)).toHaveLength(0);
+  });
+
   it('Stinking Cloud: the save of who starts the turn in it; Poisoned until the end of that turn', () => {
     const t = table();
     t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
@@ -104,6 +153,8 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     const viewer = { playerId: randomUUID(), role: 'player' as const };
     const shown = viewOf(t.session.state, viewer);
     expect(Object.values(shown.templates)[0]?.spellZone).toBeUndefined();
+    expect(Object.values(shown.templates)[0]?.lifetime?.anchor).toBeUndefined();
+    expect(Object.values(shown.templates)[0]?.lifetime?.concentration).toBeUndefined();
     const save = t.last('save_roll');
     if (!save || !template) throw new Error('missing save or template');
     expect(save.failure?.spell?.zone?.id).toBe(castId);
@@ -111,6 +162,8 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     const patch = opsFor([{ op: 'add', path: '/templates/' + template.id, value: template }], viewer, t.session.state);
     expect(patch[0]).toMatchObject({ op: 'add' });
     expect(patch[0]).not.toHaveProperty('value.spellZone');
+    expect(patch[0]).not.toHaveProperty('value.lifetime.concentration');
+    expect(patch[0]).not.toHaveProperty('value.lifetime.anchor');
     expect(viewOf(t.session.state, { playerId: GM.playerId, role: 'gm' }).templates[template.id]?.spellZone?.id).toBe(castId);
     // Limpar de novo também não encerra o gabarito; removê-lo, sim.
     t.session.handle(GM.playerId, { kind: 'chat.clear', data: {} });
@@ -150,6 +203,7 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     expect(t.saves()).toBe(before);
     t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
     t.session.handle(GM.playerId, { kind: 'concentration.end', data: { tokenId: t.token('Sacerdote') } });
+    expect(Object.values(t.session.state.templates)).toHaveLength(0);
     t.next(1);
     expect(t.saves()).toBe(before);
   });
