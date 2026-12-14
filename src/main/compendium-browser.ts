@@ -43,7 +43,7 @@ function presentLists(lists: Lists, source: CompendiumEntry['source'], className
   return [
     ...lists.items.map(item => presentItem(item, source)),
     ...lists.spells.map(spell => ({
-      ...base, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
+      ...base, spellLevel: spell.level, category: 'spells' as const, pack: campaign ? 'campaign-spells' as const : 'spells' as const,
       ...present(spell, 'Magia', [spell.level === 0 ? 'Truque' : `${spell.level}º círculo`, spell.castingTime, spell.range, spell.duration]),
     })),
     ...lists.creatures.map(creature => ({
