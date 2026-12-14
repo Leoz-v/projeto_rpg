@@ -2871,3 +2871,43 @@ button.map-card-preview:hover .map-card-image {
 .tidy5e-sheet .tidy-actor-effects-compact button[role="switch"][aria-checked="false"] {
   opacity: 0.75;
 }
+
+
+/* Token editor only; light HUDs retain their existing layout. */
+.token-hud.token-hud-editor {
+  width: 360px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.token-hud-editor > :not(.token-hud-content) { flex-shrink: 0; }
+.token-hud-editor .token-hud-header strong { min-width: 0; overflow-wrap: anywhere; }
+.token-hud-editor .token-hud-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); }
+.token-hud-editor .token-hud-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.token-hud-editor .token-hud-pages button { flex: 1 1 auto; padding: 6px; }
+.token-hud-editor button[aria-pressed="true"] { border-color: var(--accent); }
+.token-hud-editor .token-hud-content { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.token-hud-editor .token-hud-content > div:not([hidden]) { display: grid; gap: 8px; }
+.token-hud-editor .token-hud-content > div[hidden] { display: none; }
+.token-hud-editor .token-hud-section:empty { display: none; }
+.token-hud-editor .token-hud-section:first-child { border-top: 0; padding-top: 0; }
+.token-hud-editor .token-hud-stepper { flex-wrap: wrap; }
+.token-hud-editor .token-hud-stepper-controls { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.token-hud-editor .token-hud-stepper-controls button { flex: 1 1 auto; }
+.token-hud-editor .hp-control { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.token-hud-editor .hp-control input { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; }
+.token-hud-editor .hp-control button { min-width: 0; padding: 6px 3px; font-size: .85rem; white-space: normal; }
+.token-hud-editor .hp-control .error { grid-column: 1 / -1; }
+.token-hud-editor .condition-edit { display: grid; grid-template-columns: minmax(0, 1fr); }
+.token-hud-editor select { min-width: 0; max-width: 100%; }
+.token-hud-editor .condition-edit select { width: 100%; }
+.token-hud-editor .row { flex-wrap: wrap; min-width: 0; }
+.token-hud-editor .row > label { min-width: 0; max-width: 100%; }
+.token-hud-editor .condition-tag { white-space: normal; max-width: 100%; }
