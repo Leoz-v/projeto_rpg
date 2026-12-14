@@ -160,6 +160,7 @@ test('a hidden token leaves the player view and the combat order, and comes back
   await expect.poll(() => tokenOf(player, 'Goblin')).toBeDefined();
 
   const hud = await openHud(gm, 'Goblin');
+  await hud.getByRole('button', { name: 'Mestre', exact: true }).click();
   await hud.getByLabel('Oculto dos jogadores').click();
   await expect.poll(() => tokenOf(player, 'Goblin')).toBeUndefined();
 
