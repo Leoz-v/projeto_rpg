@@ -777,6 +777,7 @@ export class StylizedSkybox {
   }
 
   applyLightingSettings(settings: LightingSettings): void {
+    this.mesh.visible = settings.preset !== 'dungeon';
     const palette = resolveSkyboxPalette(settings);
     const sunDir = computeCelestialDirection(settings.sunAzimuthDeg, settings.sunElevationDeg);
     this.material.applyPalette(palette, sunDir);

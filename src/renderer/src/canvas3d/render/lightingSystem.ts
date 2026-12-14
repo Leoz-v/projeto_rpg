@@ -160,15 +160,17 @@ export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, Light
     preset: 'dungeon',
     sunAzimuthDeg: 315,
     sunElevationDeg: 62,
-    sunIntensity: 0.42,
-    sunColor: '#8aa0bd',
-    ambientIntensity: 0.22,
-    skyColor: '#2d3748',
-    groundColor: '#171412',
-    backdropColor: '#11151d',
+    sunIntensity: 0,
+    sunColor: '#ffffff',
+    // Diffuse presentation fill, not a celestial light or a rules-level light source.
+    // Different upper/lower bounce colors give rocks and props volume without a horizontal light direction.
+    ambientIntensity: 0.24,
+    skyColor: '#a1a7a8',
+    groundColor: '#302923',
+    backdropColor: '#100e0d',
     fogEnabled: true,
-    fogColor: '#151a24',
-    shadowsEnabled: true,
+    fogColor: '#100e0d',
+    shadowsEnabled: false,
     pointLightsEnabled: true,
     pointLightIntensity: 1.9,
     pointLightRangeScale: 1.25,
@@ -331,6 +333,8 @@ export function extractLavaLightClusters(grid: TerrainGrid, maxClusters = 10): L
  * so switching to Dusk/Night/Dungeon visibly adapts unlit RS2 terrain too.
  */
 export function computeUnlitMoodTintHex(settings: LightingSettings): number {
+  // Indoor unlit materials are graded by the occluded vision/light mask, not a night tint.
+  if (settings.preset === 'dungeon') return 0xffffff;
   const sunHex = hexStringToNumber(settings.sunColor, 0xffffff);
   const skyHex = hexStringToNumber(settings.skyColor, 0xc6ddf5);
   const sr = ((sunHex >> 16) & 0xff) / 255;
@@ -611,8 +615,9 @@ export class LightingManager {
       backdropColor: backdropHex,
       fogEnabled: s.fogEnabled,
       fogColor: hexStringToNumber(s.fogColor, backdropHex),
-      fogNear: Math.max(48, maxSpan * 1.05),
-      fogFar: Math.max(150, maxSpan * 3.1),
+      // Subtle depth haze for caves, rather than the outdoor sky-colored atmosphere.
+      fogNear: s.preset === 'dungeon' ? Math.max(24, maxSpan * 0.8) : Math.max(48, maxSpan * 1.05),
+      fogFar: s.preset === 'dungeon' ? Math.max(80, maxSpan * 2.2) : Math.max(150, maxSpan * 3.1),
     });
 
     this.scene.skybox.applyLightingSettings(s);

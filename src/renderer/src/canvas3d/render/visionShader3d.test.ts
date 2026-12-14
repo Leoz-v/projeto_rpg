@@ -9,7 +9,7 @@ import {
   type Token,
   WORLD_UNITS_PER_CELL,
 } from '../../../../shared/protocol';
-import { fillVision3dMaskImageData, mapLightingConfigToPreset, visionLighting3dBit } from './visionShader3d';
+import { fillVision3dMaskImageData, mapLightingConfigToPreset, mapLightingConfigToSettings, visionLighting3dBit } from './visionShader3d';
 import { makeToken as makeFixtureToken } from '../../../../shared/protocol/test-fixtures';
 
 const MAP_ID = '00000000-0000-4000-8000-000000000001';
@@ -55,6 +55,11 @@ describe('visionShader3d', () => {
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleVisionMask');
     expect(visionLighting3dBit.gl?.fragment?.end).toContain('sampleLightTint');
     expect(visionLighting3dBit.gpu?.fragment?.end).toContain('sampleLightTint');
+    for (const shader of [visionLighting3dBit.gl, visionLighting3dBit.gpu]) {
+      expect(shader?.fragment?.end).toContain('mix(0.28, 0.20, caveGrade)');
+      expect(shader?.fragment?.end).toContain('mix(shadowFloor, 1.0, lightFactor)');
+      expect(shader?.fragment?.end).toContain('smoothstep(0.75, 0.95, desat)');
+    }
   });
 
   it('maps environment, timeOfDay, and ambientOverride to 3D lighting presets', () => {
@@ -64,8 +69,36 @@ describe('visionShader3d', () => {
     expect(mapLightingConfigToPreset({ environment: 'exterior', timeOfDay: 'twilight', ambientOverride: null })).toBe('twilight');
     expect(mapLightingConfigToPreset({ environment: 'exterior', timeOfDay: 'night', ambientOverride: null })).toBe('night');
     expect(mapLightingConfigToPreset({ environment: 'interior', timeOfDay: 'day', ambientOverride: null })).toBe('dungeon');
-    expect(mapLightingConfigToPreset({ environment: 'interior', timeOfDay: 'night', ambientOverride: 'bright' })).toBe('daylight');
+    expect(mapLightingConfigToPreset({ environment: 'interior', timeOfDay: 'night', ambientOverride: 'bright' })).toBe('dungeon');
     expect(mapLightingConfigToPreset({ environment: 'exterior', timeOfDay: 'day', ambientOverride: 'darkness' })).toBe('night');
+  });
+
+  it('never creates celestial light or directional shadows indoors, regardless of time and override', () => {
+    const times = ['day', 'dawn', 'dusk', 'twilight', 'night'] as const;
+    const overrides = [null, 'bright', 'dim', 'darkness'] as const;
+    for (const timeOfDay of times) {
+      for (const ambientOverride of overrides) {
+        const settings = mapLightingConfigToSettings({ environment: 'interior', timeOfDay, ambientOverride });
+        expect(settings.preset).toBe('dungeon');
+        expect(settings.sunIntensity).toBe(0);
+        expect(settings.shadowsEnabled).toBe(false);
+        expect(settings.skyColor).not.toBe(settings.groundColor);
+        expect(settings.fogEnabled).toBe(ambientOverride !== 'bright');
+        expect(settings.pointLightsEnabled).toBe(true);
+        expect(settings).toEqual(mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'day', ambientOverride }));
+      }
+    }
+    const dark = mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'day', ambientOverride: 'darkness' });
+    const dim = mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'day', ambientOverride: 'dim' });
+    const bright = mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'day', ambientOverride: 'bright' });
+    expect(dark).toEqual(mapLightingConfigToSettings({ environment: 'interior', timeOfDay: 'night', ambientOverride: null }));
+    expect(dark.ambientIntensity).toBeLessThan(dim.ambientIntensity);
+    expect(dim.ambientIntensity).toBeLessThan(bright.ambientIntensity);
+    expect(dark.pointLightIntensity).toBe(bright.pointLightIntensity);
+    expect(dark.pointLightRangeScale).toBe(bright.pointLightRangeScale);
+    const outside = mapLightingConfigToSettings({ environment: 'exterior', timeOfDay: 'night', ambientOverride: null });
+    expect(outside.sunIntensity).toBeGreaterThan(0);
+    expect(outside.shadowsEnabled).toBe(true);
   });
 
   it('quenches unshadowed PointLight bleed behind walls, applies B&W Darkvision in darkness, and keeps A=255', () => {

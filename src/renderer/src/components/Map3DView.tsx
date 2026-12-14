@@ -39,7 +39,7 @@ import { cameraTargetToWorld2d } from '../canvas3d/render/tokenGeometry3d';
 import { TokenRenderer3d } from '../canvas3d/render/tokenRenderer3d';
 import {
   applyVisionMaskToMaterial,
-  mapLightingConfigToPreset,
+  mapLightingConfigToSettings,
   visionLighting3dBit,
 } from '../canvas3d/render/visionShader3d';
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../canvas3d/terrain/constants';
@@ -315,6 +315,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       });
 
       let lastFlatLightsSig = '';
+      let lastFlatLightingConfigSig = '';
       const worldW = mapWidth * TILE_SIZE_METERS;
       const worldL = mapHeight * TILE_SIZE_METERS;
 
@@ -328,6 +329,11 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         fog3d,
         syncLightingAndVision: (nextMap, tokens, viewerInfo, profiles, characters) => {
           if (isCancelled() || scene.isDestroyed) return;
+          const cfgSig = `${nextMap.lighting.environment}:${nextMap.lighting.timeOfDay}:${nextMap.lighting.ambientOverride ?? ''}`;
+          if (cfgSig !== lastFlatLightingConfigSig) {
+            lastFlatLightingConfigSig = cfgSig;
+            lighting.loadSettings(mapLightingConfigToSettings(nextMap.lighting));
+          }
           fog3d.setScene(nextMap, tokens, viewerInfo, {
             ...(profiles ? { visionProfiles: profiles } : {}),
             characters,
@@ -544,7 +550,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         const cfgSig = `${nextMap.lighting.environment}:${nextMap.lighting.timeOfDay}:${nextMap.lighting.ambientOverride ?? ''}`;
         if (cfgSig !== lastLightingConfigSig) {
           lastLightingConfigSig = cfgSig;
-          lighting.applyPreset(mapLightingConfigToPreset(nextMap.lighting));
+          lighting.loadSettings(mapLightingConfigToSettings(nextMap.lighting));
+          const interior = nextMap.lighting.environment === 'interior';
+          surfaceRenderer.setDirectionalTerrainShading(!interior);
+          interiorRenderer.setDirectionalTerrainShading(!interior);
         }
 
         assets.applyPropLightOverrides(nextMap.propLightOverrides);
