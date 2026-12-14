@@ -1,0 +1,60 @@
+/**
+ * Rótulos em pt-BR do formulário gerado do schema (nota 0234). O que não está
+ * aqui aparece com o identificador legível ("flat bonus"); a lista cresce com
+ * o uso.
+ */
+
+const FIELDS: Record<string, string> = {
+  id: 'Identificador', name: 'Nome', description: 'Descrição', creatureType: 'Tipo de criatura', sizes: 'Tamanhos',
+  speed: 'Deslocamento (ft)', levels: 'Concessões por nível', level: 'Nível', grants: 'Concessões', kind: 'Tipo',
+  effect: 'Efeito', effects: 'Efeitos', feature: 'Característica', featId: 'Talento', count: 'Quantidade',
+  options: 'Opções', pick: 'Escolher', from: 'Entre', ability: 'Atributo', abilities: 'Atributos', amount: 'Quantidade',
+  max: 'Máximo', type: 'Tipo', target: 'Alvo', value: 'Valor', damageType: 'Tipo de dano', condition: 'Condição',
+  sense: 'Sentido', range: 'Alcance (ft)', when: 'Quando', note: 'Observação', uses: 'Usos', recharge: 'Recarga',
+  spellId: 'Magia', categories: 'Categorias', category: 'Categoria', mode: 'Modo', dice: 'Dados', bonus: 'Bônus',
+  base: 'Base', dexCap: 'Limite de DES', skill: 'Perícia', tool: 'Ferramenta', language: 'Idioma',
+  per: 'Recupera em', label: 'Rótulo', reminder: 'Lembrete', on: 'Momento', radius: 'Raio (ft)', resource: 'Recurso',
+  cost: 'Custo', grantAs: 'Concede como', not: 'Não', all: 'Todas', any: 'Qualquer',
+};
+
+const VALUES: Record<string, string> = {
+  // Concessões
+  effect: 'Efeito', feature: 'Característica', feat: 'Talento', choice: 'Escolha', ability_increase: 'Aumento de atributo',
+  // Escolhas
+  proficiency: 'Proficiência', skill_expertise: 'Especialização em perícia', ability: 'Atributo', ability_score: 'Valor de atributo',
+  weapon_mastery: 'Maestria em arma', subclass: 'Subclasse', spell: 'Magia', known_spell: 'Magia conhecida', option: 'Opção',
+  // Efeitos mais comuns
+  flat_bonus: 'Bônus fixo', set_base_ac: 'CA base', advantage: 'Vantagem', disadvantage: 'Desvantagem',
+  resistance: 'Resistência', vulnerability: 'Vulnerabilidade', immunity: 'Imunidade', grant_proficiency: 'Proficiência concedida',
+  grant_spell: 'Magia concedida', grant_sense: 'Sentido', grant_speed: 'Deslocamento extra', set_minimum_score: 'Valor mínimo de atributo',
+  condition: 'Condição', half_proficiency: 'Meia proficiência', resource: 'Recurso', feature_use: 'Uso de característica',
+  reminder: 'Lembrete', d20_rule: 'Regra do d20', d20_bonus: 'Bônus no d20', extra_damage: 'Dano extra',
+  damage_reduction: 'Redução de dano', crit_range: 'Margem de crítico', rest_recovery: 'Recuperação no descanso',
+  zero_hp: 'Ao cair a 0 PV', turn_start_heal: 'Cura no início do turno', minimum_speed: 'Deslocamento mínimo',
+  // Atributos
+  str: 'Força', dex: 'Destreza', con: 'Constituição', int: 'Inteligência', wis: 'Sabedoria', cha: 'Carisma',
+  // Tamanhos
+  tiny: 'Miúdo', small: 'Pequeno', medium: 'Médio', large: 'Grande', huge: 'Enorme', gargantuan: 'Imenso',
+  // Tipos de criatura
+  aberration: 'Aberração', beast: 'Fera', celestial: 'Celestial', construct: 'Constructo', dragon: 'Dragão',
+  elemental: 'Elemental', fey: 'Fada', fiend: 'Corruptor', giant: 'Gigante', humanoid: 'Humanoide',
+  monstrosity: 'Monstruosidade', ooze: 'Limo', plant: 'Planta', undead: 'Morto-vivo',
+  // Tipos de dano
+  acid: 'Ácido', bludgeoning: 'Contundente', cold: 'Frio', fire: 'Fogo', force: 'Energia', lightning: 'Elétrico',
+  necrotic: 'Necrótico', piercing: 'Perfurante', poison: 'Veneno', psychic: 'Psíquico', radiant: 'Radiante',
+  slashing: 'Cortante', thunder: 'Trovejante',
+  // Descansos e sentidos
+  short_rest: 'Descanso curto', long_rest: 'Descanso longo', darkvision: 'Visão no escuro', blindsight: 'Percepção às cegas',
+  tremorsense: 'Sentido sísmico', truesight: 'Visão verdadeira',
+};
+
+const humanize = (key: string): string => key.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+
+/** O rótulo de um campo do schema. */
+export const fieldLabel = (key: string): string => FIELDS[key] ?? humanize(key);
+
+/** O rótulo de um valor fixo (tipo de efeito, enum). */
+export const valueLabel = (value: unknown): string => {
+  const text = String(value);
+  return VALUES[text] ?? humanize(text);
+};

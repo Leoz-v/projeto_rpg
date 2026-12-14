@@ -3,7 +3,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { GameMap, Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -41,6 +41,8 @@ export const IpcChannel = {
   creationOptions: 'compendium:creation-options',
   searchItems: 'compendium:search-items',
   spellCatalog: 'compendium:spell-catalog',
+  contentTemplates: 'compendium:content-templates',
+  contentTemplate: 'compendium:content-template',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
@@ -456,6 +458,10 @@ export interface VttApi {
   /** Espécies, antecedentes e classes do compêndio. */
   creationOptions(): Promise<IpcResult<CreationOptions>>;
   spellCatalog(level: number): Promise<IpcResult<SpellCatalogEntry[]>>;
+  /** As entradas do SRD de um tipo, para começar um conteúdo homebrew a partir delas (nota 0234). */
+  contentTemplates(kind: ContentKind): Promise<IpcResult<{ id: string; name: string }[]>>;
+  /** A definição completa de uma entrada do SRD, ou `null` se ela não existe. */
+  contentTemplate(request: { kind: ContentKind; id: string }): Promise<IpcResult<ContentPayload | null>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

@@ -10,7 +10,7 @@ import { type AppInfo, type Asset3dFolder, IpcChannel, type IpcResult, type Tabl
 import { CompendiumQuerySchema } from '../shared/compendium-browser';
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema } from 'rules-engine/schemas';
-import { IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { ContentKindSchema, IntentSchema, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
@@ -18,7 +18,7 @@ import { create3dCatalogWorkerRunner } from './assets/catalog-3d-runner';
 import { characterSheet, creationOptions } from './character-sheet';
 import { groupSheetSnapshot } from './group-sheet-snapshot';
 import { browseCompendium } from './compendium-browser';
-import { campaignCompendium } from './campaign-compendium';
+import { campaignCompendium, contentTemplate, contentTemplates } from './campaign-compendium';
 import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
@@ -277,6 +277,12 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   });
   handle(IpcChannel.creationOptions, () => creationOptions(getCompendium()));
   handle(IpcChannel.spellCatalog, (payload) => spellCatalog(getCompendium(), parse(z.int().min(0).max(9), payload)));
+  // Só o SRD: o conteúdo da campanha já está no estado da mesa (nota 0234).
+  handle(IpcChannel.contentTemplates, (payload) => contentTemplates(compendium ??= loadSrdCompendium(), parse(ContentKindSchema, payload)));
+  handle(IpcChannel.contentTemplate, (payload) => {
+    const { kind, id } = parse(z.strictObject({ kind: ContentKindSchema, id: z.string().max(100) }), payload);
+    return contentTemplate(compendium ??= loadSrdCompendium(), kind, id);
+  });
   handle(IpcChannel.monsterBlock, (payload) => {
     const id = parse(z.string().max(100), payload);
     return monsterBlock(getCompendium(), id);
