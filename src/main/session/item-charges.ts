@@ -94,13 +94,14 @@ export function dawn(ctx: SessionContext, playerId: string): PatchOp[] {
 export function itemSpellEntry(
   ctx: SessionContext,
   playerId: string,
-  cast: { character: SessionCharacter; sheet: DerivedSheet; spell: Spell; level: number; itemName: string; caster: ItemCaster; notes: string[]; concentration?: boolean },
+  cast: { character: SessionCharacter; sheet: DerivedSheet; spell: Spell; level: number; itemName: string; caster: ItemCaster; notes: string[]; concentration?: boolean; castingId?: string },
 ): PatchOp {
   const { character, spell, caster, level } = cast;
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: cast.sheet.level, modifier: caster.modifier });
   return ctx.appendChat({
     kind: 'spell_cast',
     ...ctx.entryBase(playerId),
+    ...(cast.castingId !== undefined ? { id: cast.castingId } : {}),
     characterId: character.id,
     spellId: spell.id,
     characterName: character.name,
@@ -161,6 +162,7 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
   const level = itemSpellLevel(known, spell.level, charges);
   const caster = itemCaster(item, sheet);
   const concentration = spell.concentration && known.noConcentration !== true;
+  const castingId = ctx.deps.newId();
   // A poção que conjura é bebida: uma unidade a menos (nota 0115).
   const path = toPointer('characters', character.id, 'inventory', 'items', String(index));
   const drunk: PatchOp[] = potion ? [entry.quantity > 1 ? { op: 'replace', path: `${path}/quantity`, value: entry.quantity - 1 } : { op: 'remove', path }] : [];
@@ -180,10 +182,11 @@ export function castFromItem(ctx: SessionContext, playerId: string, role: Role, 
         ...problems.map((p) => `Permitido pelo mestre: ${p}`),
       ],
       concentration,
+      castingId,
     }),
     ...spent.ops,
     ...drunk,
-    ...(concentration && character.concentration?.spellId !== spell.id ? concentrate(ctx, playerId, role, character.id, spell.id, true) : []),
+    ...(concentration ? concentrate(ctx, playerId, role, character.id, spell.id, true, castingId) : []),
     ...(spell.level > 0 ? ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale') : []),
   ];
 }

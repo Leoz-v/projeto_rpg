@@ -1368,7 +1368,7 @@ export const TokenSummonSchema = z.strictObject({
   by: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
   source: LabelSchema,
   key: IdSchema,
-  concentration: z.strictObject({ spellId: z.string().min(1).max(64) }).optional(),
+  concentration: z.strictObject({ spellId: z.string().min(1).max(64), castingId: UuidSchema.optional() }).optional(),
   vanish: z.literal(true).optional(),
   duration: LabelSchema.optional(),
   /** Sai quando quem invocou morre ou sai da mesa (as árvores do Treant; nota 0120). */
@@ -1638,6 +1638,7 @@ export const PendingSaveSchema = z.strictObject({
   ...SaveFailureFields,
   /** Concentração que acaba na falha. */
   concentration: IdSchema.optional(),
+  concentrationCastingId: UuidSchema.optional(),
 });
 export type PendingSave = z.infer<typeof PendingSaveSchema>;
 
@@ -1703,7 +1704,7 @@ export const PendingInspirationSchema = z.strictObject({
     /** Salvaguarda forçada (`save.force`, magia, item): as consequências da falha, como na Resistência Lendária. */
     z.strictObject({ kind: z.literal('save'), save: PendingSaveSchema.omit({ id: true }) }),
     /** Salvaguarda de Concentração: a entrada `concentration_save` e a magia que acaba na falha. */
-    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema }),
+    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() }),
     /** Salvaguarda contra a Morte: o `death_save` só entra quando decidir. */
     z.strictObject({ kind: z.literal('death') }),
   ]),
@@ -1815,6 +1816,7 @@ const GridPointSchema = z.strictObject({ x: z.number().min(-1).max(1001), y: z.n
  * é resolvido.
  */
 export const AreaTemplateSchema = z.strictObject({
+  spell: ConditionSpellSchema.optional(),
   id: UuidSchema,
   mapId: UuidSchema,
   authorId: UuidSchema,
