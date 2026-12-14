@@ -15,7 +15,7 @@ import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, useAreaPlacement, type AreaPlacementRequest } from '../store/area-placement';
+import { cancelAreaPlacement, completeTeleportDraft, getAreaPlacement, startAreaPlacement, useAreaPlacement, type AreaPlacementRequest } from '../store/area-placement';
 import type { Area } from 'rules-engine/schemas';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
@@ -276,7 +276,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !teleportPlacement ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
   const bakedPropLights = useBaked3dPropLights(scene3dHash);
@@ -375,13 +375,9 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       ...(teleportPlacement ? { teleport: teleportPlacement, onBlocked:setError } : {}),
       onPlace: (at) => {
         if (teleportPlacement) {
-          if(getAreaPlacement()!==placing||pendingTeleport.current)return;
+          if(!placing||getAreaPlacement()!==placing||pendingTeleport.current)return;
           const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
-          if(teleportPlacement.selectDestination){
-            teleportPlacement.selectDestination(destination);
-            cancelAreaPlacement();
-            return;
-          }
+          if(completeTeleportDraft(placing,destination)){setError(null);return;}
           pendingTeleport.current=placing;
           setError(null);
           void sendIntent({

@@ -46,7 +46,7 @@ import {
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, getAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, completeTeleportDraft, getAreaPlacement, useAreaPlacement } from '../store/area-placement';
 import { extractTeleportModels } from '../../../shared/teleport-model-geometry';
 import { createTeleportPreviewEvaluator, TeleportPreview3d, type LandingPreview, type TeleportPreviewScene } from '../canvas3d/render/teleportPreview3d';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
@@ -719,7 +719,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? (draftTeleport?.tokenId??primarySelectedId) : null);
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !picking ? primarySelectedId : null);
   const lightPlacement = useLightPlacement(
     hostRef, map, isGm && lightingHudOpen && !picking,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
@@ -790,12 +790,13 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     previewRef.current=preview;
     preview.setSelected(draftRef.current?.selected);
     viewer.tokens3d.setTeleportPicker(point => {
+      if(!point){setError('Clique em uma superfície do mapa.');return;}
       const candidate=evaluator.evaluate(point);
       setLandingPreview(candidate);
       if(candidate.validity==='blocked')return;
       if(draftOnly){draftRef.current?.onSelect(candidate.destination);return;}
       if(!placing||!teleport||pendingTeleport.current||getAreaPlacement()!==placing)return;
-      if(teleport.selectDestination){teleport.selectDestination(candidate.destination);cancelAreaPlacement();return;}
+      if(completeTeleportDraft(placing,candidate.destination)){setError(null);return;}
       pendingTeleport.current=placing;
       setTeleportPending(true);
       setError(null);

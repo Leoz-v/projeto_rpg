@@ -347,9 +347,9 @@ export class TokenRenderer3d {
       return radius>=1?{...center,radius}:null;
     }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.tokens,this.sceneState.viewer.role==='gm'));
   }
-  private teleportPicker: ((destination: Point) => void) | undefined;
+  private teleportPicker: ((destination: Point | null) => void) | undefined;
 
-  setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
+  setTeleportPicker(picker: ((destination: Point | null) => void) | undefined): void {
     if(this.destroyed||this.sceneMgr.isDestroyed)return;
     this.teleportPicker = picker;
     this.sceneMgr.app.canvas.style.cursor = picker ? 'crosshair' : '';
@@ -979,9 +979,9 @@ export class TokenRenderer3d {
           // No fallback to the horizontal plane: require an actual ground hit.
           e.preventDefault();
           e.stopImmediatePropagation();
+          canvas.focus({preventScroll:true});
           this.events.onCloseHud();
-          const point=this.pickTeleportGround(e.clientX,e.clientY);
-          if(point)this.teleportPicker(point);
+          this.teleportPicker(this.pickTeleportGround(e.clientX,e.clientY));
           return;
         }
 
@@ -991,6 +991,7 @@ export class TokenRenderer3d {
         }
 
         if (e.button === 2) {
+          if(this.teleportPicker){this.downClient=null;return;}
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
           const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);

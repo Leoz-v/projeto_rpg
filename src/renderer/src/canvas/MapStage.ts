@@ -1743,6 +1743,7 @@ export class MapStage {
     this.rightAction = undefined;
     if (e.button === 1) return;
     if (e.button === 2) {
+      if(this.areaPlacement?.teleport){this.updateCursor();return;}
       if (!action) return;
       if (action.panning) {
         this.updateCursor();

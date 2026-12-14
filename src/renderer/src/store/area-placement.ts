@@ -56,6 +56,15 @@ export function cancelAreaPlacement(): void {
 /** Compare identity before an asynchronous placement result closes a newer picker. */
 export function getAreaPlacement(): AreaPlacementRequest | null { return current; }
 
+/** A local draft callback must never resolve an old or replaced request. */
+export function completeTeleportDraft(request:AreaPlacementRequest,destination:Point):boolean {
+  const select=request.teleport?.selectDestination;
+  if(current!==request||!select)return false;
+  select(destination);
+  if(current===request)cancelAreaPlacement();
+  return true;
+}
+
 export function useAreaPlacement(): AreaPlacementRequest | null {
   return useSyncExternalStore(
     (listener) => {
@@ -63,5 +72,6 @@ export function useAreaPlacement(): AreaPlacementRequest | null {
       return () => listeners.delete(listener);
     },
     () => current,
+    () => null,
   );
 }
