@@ -1,5 +1,5 @@
 import { spellStateBlock } from '../../shared/spell-state';
-import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, withoutRevealed } from 'rules-engine';
+import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, type ToolCheckTarget, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
 import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
@@ -28,7 +28,7 @@ export interface SessionDeps {
   /** Problemas de uma entrada nova do inventário (`inventoryEntryProblems` do motor); vazio = pode entrar. */
   itemProblems(entry: { itemId: string; baseItemId?: string | undefined; variantId?: string | undefined; spellId?: string | undefined }, state?: Pick<SessionState, 'content'>): string[];
   /** Ficha calculada pelo motor; `undefined` sem ficha (atributos não definidos). */
-  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'content'>): DerivedSheet | undefined;
+  characterSheet(character: SessionCharacter, state?: Pick<SessionState, 'content'>, requestedToolCheck?: ToolCheckTarget): DerivedSheet | undefined;
   /** PV médios do bloco de estatísticas de um monstro do compêndio. */
   monsterHpMax(monsterId: string): number | undefined;
   /** Bloco de estatísticas de um monstro do compêndio. */
@@ -106,7 +106,10 @@ export class SessionContext {
       pruneSteps: steps => deps.pruneSteps(steps, this.current),
       itemProblems: entry => deps.itemProblems(entry, this.current),
       item: id => deps.item(id, this.current),
-      characterSheet: character => raw(withAllyAuras(this.current, raw, character)),
+      characterSheet: (character, _state, requestedToolCheck) => {
+        const adjusted = withAllyAuras(this.current, raw, character);
+        return requestedToolCheck === undefined ? raw(adjusted) : deps.characterSheet(adjusted, this.current, requestedToolCheck);
+      },
     };
     this.sceneGeometry = createSceneGeometryCache(deps);
     this.vision = createSessionVisionResolver(deps, this.sceneGeometry);
@@ -176,9 +179,9 @@ export class SessionContext {
   }
 
   /** A ficha do personagem, se quem pede pode rolar por ele (dono ou mestre). */
-  sheetOf(playerId: string, role: Role, characterId: string): { character: SessionCharacter; sheet: DerivedSheet } {
+  sheetOf(playerId: string, role: Role, characterId: string, requestedToolCheck?: ToolCheckTarget): { character: SessionCharacter; sheet: DerivedSheet } {
     const character = this.ownCharacter(playerId, role, characterId);
-    const sheet = this.deps.characterSheet(character);
+    const sheet = this.deps.characterSheet(character, undefined, requestedToolCheck);
     if (!sheet) throw violation('O personagem ainda não tem ficha (defina os atributos)');
     return { character, sheet };
   }
