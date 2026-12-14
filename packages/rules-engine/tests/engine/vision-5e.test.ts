@@ -183,6 +183,16 @@ describe('vision-5e core detection modes (1-to-1)', () => {
     expect(
       testTargetDetection([{ actor: obs, ctx: makeCtx({ distanceFeet: 20, hasSoundLos: false }) }], makeTarget()).visible,
     ).toBe(false);
+    for (const status of ['deafened', 'defeated', 'petrified', 'sleeping', 'unconscious'] as const) {
+      expect(testTargetDetection([
+        { actor: makeObserver({ hearing: 25 }, [status]), ctx: makeCtx({ distanceFeet: 20, hasSoundLos: true }) },
+      ], makeTarget()).visible).toBe(false);
+    }
+    // Inaudible blocks hearing, not other precise or imprecise senses.
+    const silentGroundedTarget = makeTarget(['inaudible']);
+    expect(testTargetDetection([
+      { actor: makeObserver({ hearing: 25, feelTremor: 25 }), ctx: makeCtx({ distanceFeet: 20, hasSoundLos: true }) },
+    ], silentGroundedTarget).matchedModes).toEqual(['feelTremor']);
   });
 
   it('Detect Evil & Good, Detect Poison & Disease, Detect Thoughts, Divine Sense, Eyes of the Grave, Life Sense, Blood Sense', () => {
