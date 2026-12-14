@@ -3,13 +3,17 @@ import 'pixi.js/unsafe-eval';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
-import type { Footprint, GridCell } from 'rules-engine/space';
+import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
+import { snapTeleportCorner, teleportDestinationProblem, teleportMapSight } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
   type FogCell,
   type FogMode,
   type GameMap,
+  computeMapLightGrid,
+  computeTokenVisionGrid,
+  type VisionGrid,
   type NewWallSegment,
   type Point,
   pointToSegmentDistance,
@@ -60,6 +64,8 @@ import { TOKEN_SELECTION_MARKER } from './token-indicators';
 import { calculateTokenScatterOffsets } from './token-scatter';
 import { coveredLabels, splitTokenName } from './token-names';
 import { VisionLightingFilter } from './vision-filter';
+import { TeleportMist } from './teleport-mist';
+import { mistStillVisible, type TeleportMistEvent } from './teleport-mist-events';
 
 /**
  * O mapa em PixiJS v8, desacoplado do React (CLAUDE.md): a tela entrega a
@@ -126,7 +132,9 @@ export interface Scene {
 export interface AreaPlacement {
   area: Area;
   from?: Footprint | undefined;
+  teleport?: { tokenId: string; distanceFeet: number; requiresSight: boolean; selected?: Point | undefined };
   onPlace: (at: GridPoint) => void;
+  onBlocked?: (message: string) => void;
 }
 
 export interface MapStageHandle {
@@ -340,6 +348,18 @@ export function createWorldLayers(): WorldLayers {
 
 export class MapStage {
   private readonly world: Container;
+  private readonly teleportMist=new TeleportMist();
+
+  playTeleportMist(events:readonly TeleportMistEvent[]):void{
+    if(!this.destroyed&&!this.scene.viewer.previewTokenId)this.teleportMist.play(events);
+  }
+  private tickTeleportMist():void{
+    if(this.scene.viewer.previewTokenId){this.teleportMist.clear();return;}
+    this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
+      const side=tokenSide(t.size);
+      return {x:t.position.x+side/2,y:t.position.y+side/2,radius:side*0.55};
+    }),event=>mistStillVisible(event,this.scene.map?.id,this.scene.tokens,this.scene.viewer.role==='gm'));
+  }
   private readonly sceneLayer: Container;
   private readonly backgroundLayer: Container;
   private readonly gridLayer: Graphics;
@@ -352,6 +372,7 @@ export class MapStage {
   private readonly rulerLayer: Graphics;
   private readonly templateLayer: Graphics;
   private areaPlacement: AreaPlacement | undefined;
+  private teleportSight: VisionGrid | undefined;
   private areaPreview: GridPoint | undefined;
   private readonly rulerHud = new Container();
   private readonly rulerBadgeBg = new Graphics();
@@ -417,6 +438,8 @@ export class MapStage {
     const layers = createWorldLayers();
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
+    this.sceneLayer.addChild(this.teleportMist.graphics);
+    app.ticker.add(()=>{this.tickTeleportMist();});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;
@@ -547,6 +570,7 @@ export class MapStage {
     if (this.destroyed) return;
     if (this.scene.map?.id !== scene.map?.id) this.cancelDrag();
     this.scene = scene;
+    this.refreshTeleportSight();
     const map = scene.map;
     const renderedKey = scene.renderedBackground?.key ?? '';
     const mapKey = map ? `${map.id}:${map.width}x${map.height}:${map.background ?? ''}:${map.cellPx ?? ''}:${renderedKey}` : '';
@@ -567,6 +591,7 @@ export class MapStage {
   setAreaPlacement(placement: AreaPlacement | null): void {
     if (this.destroyed) return;
     this.areaPlacement = placement ?? undefined;
+    this.refreshTeleportSight();
     this.areaPreview = undefined;
     if (placement) {
       this.cancelDrag();
@@ -576,15 +601,48 @@ export class MapStage {
     this.updateCursor();
   }
 
+  /** Cache da visão local de quem conjura; nunca consulta estado oculto do Host. */
+  private refreshTeleportSight(): void {
+    this.teleportSight = undefined;
+    const rule = this.areaPlacement?.teleport;
+    const map = this.scene.map;
+    if (!rule?.requiresSight || !map || !map.fog.autoEnabled || map.scene3d !== null) return;
+    const token = this.scene.tokens.find(t => t.id === rule.tokenId && t.mapId === map.id);
+    const profile = token && this.scene.visionProfiles?.[token.id];
+    if (!token || !profile) return;
+    this.teleportSight = computeTokenVisionGrid(map, token, profile, computeMapLightGrid(map, this.scene.tokens,{bakedPropLights:this.scene.bakedPropLights??[]}));
+  }
+
   /** O ponto da área sob o ponteiro: a Esfera e o Cilindro na interseção mais próxima, o Cubo no canto da célula. */
   private areaPointAt(e: FederatedPointerEvent): GridPoint {
     const world = screenToWorld(this.camera, e.global);
     const x = world.x / WORLD_UNITS_PER_CELL;
     const y = world.y / WORLD_UNITS_PER_CELL;
+    const rule=this.areaPlacement?.teleport;
+    const token=rule&&this.scene.tokens.find(t=>t.id===rule.tokenId);
+    if(token){
+      const p=snapTeleportCorner(world,spaceSquares(token.size));
+      return {x:p.x/WORLD_UNITS_PER_CELL,y:p.y/WORLD_UNITS_PER_CELL};
+    }
     const shape = this.areaPlacement?.area.shape;
     if (shape === 'sphere' || shape === 'cylinder') return { x: Math.round(x), y: Math.round(y) };
     if (shape === 'cube') return { x: Math.floor(x), y: Math.floor(y) };
     return { x, y };
+  }
+
+  private teleportCandidate(at:GridPoint):{blocked:string|undefined;unknown:boolean}{
+    const rule=this.areaPlacement?.teleport,map=this.scene.map;
+    if(!map||!rule)return {blocked:'Conjurador indisponível',unknown:false};
+    const token=this.scene.tokens.find(t=>t.id===rule.tokenId&&t.mapId===map.id);
+    if(!token)return {blocked:'Conjurador indisponível',unknown:false};
+    const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
+    const problem=teleportDestinationProblem(map,token,destination,map.scene3d===null?this.scene.tokens:[],rule.distanceFeet);
+    if(problem)return {blocked:problem==='range'?'Destino fora do alcance':problem==='bounds'?'Fora do mapa':'Destino indisponível',unknown:false};
+    // In a top-down rendering of native 3D, elevation and collision are
+    // verified by the Host. Do not reject from projected token overlap.
+    if(map.scene3d!==null)return {blocked:undefined,unknown:true};
+    const visible=!rule.requiresSight?true:teleportMapSight(map,token,destination,this.teleportSight);
+    return {blocked:visible===false?'Destino sem visão confirmada':undefined,unknown:visible===undefined};
   }
 
   /** Os gabaritos da cena e a prévia: as células cobertas e o contorno da forma. */
@@ -596,6 +654,28 @@ export class MapStage {
     for (const shape of this.scene.templates ?? []) this.drawArea(g, shape, COLORS.rulerArea, map.width, map.height);
     for (const trap of this.scene.traps ?? []) this.drawArea(g, trap.shape, trap.armed ? COLORS.trap : COLORS.trapDisarmed, map.width, map.height);
     const placing = this.areaPlacement;
+    if (placing?.teleport) {
+      const { tokenId, distanceFeet } = placing.teleport;
+      const token = this.scene.tokens.find(t => t.id === tokenId && t.mapId === map.id);
+      if (!token) return;
+      const u = WORLD_UNITS_PER_CELL;
+      const half = spaceSquares(token.size) / 2;
+      const from = { x: token.position.x / u + half, y: token.position.y / u + half };
+      g.circle(from.x * u, from.y * u, distanceFeet / 5 * u).stroke({ width: 3, color: COLORS.rulerLine, alpha: 0.8 });
+      const selected = placing.teleport.selected;
+      if (selected) {
+        const side = spaceSquares(token.size) * u;
+        g.rect(selected.x, selected.y, side, side).stroke({ width: 5, color: 0xffd166, alpha: 1 });
+      }
+      if (this.areaPreview) {
+        const at = this.areaPreview;
+        const candidate=this.teleportCandidate(at);
+        const color=candidate.blocked?0xef6464:candidate.unknown?0xffd166:0x42c98c;
+        const side=spaceSquares(token.size)*u;
+        g.rect(at.x*u,at.y*u,side,side).fill({color,alpha:0.25}).stroke({color,width:4,alpha:1});
+      }
+      return;
+    }
     if (placing && this.areaPreview) {
       this.drawArea(g, placeArea(placing.area, { at: this.areaPreview, ...(placing.from ? { from: placing.from } : {}) }), COLORS.rulerLine, map.width, map.height);
     }
@@ -1440,6 +1520,14 @@ export class MapStage {
     if (e.button !== 0) return;
 
     const map = this.scene.map;
+    if(this.areaPlacement?.teleport){
+      const at=this.areaPointAt(e);
+      const candidate=this.teleportCandidate(at);
+      this.areaPreview=at;this.drawTemplates();
+      if(candidate.blocked)this.areaPlacement.onBlocked?.(candidate.blocked);
+      else this.areaPlacement.onPlace(at);
+      return;
+    }
     const wallTool = this.activeWallTool();
     if (map && wallTool !== 'none') {
       this.events.onCloseHud();
@@ -1656,6 +1744,7 @@ export class MapStage {
     this.rightAction = undefined;
     if (e.button === 1) return;
     if (e.button === 2) {
+      if(this.areaPlacement?.teleport){this.updateCursor();return;}
       if (!action) return;
       if (action.panning) {
         this.updateCursor();

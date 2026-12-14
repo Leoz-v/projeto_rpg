@@ -252,6 +252,18 @@ function suggest(description: string, level: number): { resolution: Json[]; cant
   return out;
 }
 
+/** Only suggest the unambiguous single-sentence self/instantaneous pattern.
+ * Multi-target, recurring, conditional, or cross-map teleportation stays manual.
+ * The user must review suggestions before publication. */
+export function suggestSelfTeleport(description:string, range:string, duration:string):Json|undefined{
+  if(range.trim().toLowerCase()!=='self'||duration.trim().toLowerCase()!=='instantaneous')return undefined;
+  const m=/^(?:Briefly surrounded by [^.,;]+, )?you teleport up to (\d{1,5}) (?:feet|ft\.?) to an unoccupied (?:space|location)(?: that you can see)?\.?$/i.exec(flat(description).trim());
+  if(!m)return undefined;
+  const distanceFeet=Number(m[1]);
+  if(distanceFeet<1||distanceFeet>10000)return undefined;
+  return {kind:'teleport',subject:'self',distanceFeet,requiresSight:/that you can see/i.test(m[0]),requiresUnoccupiedSpace:true};
+}
+
 export function convertSpell(raw: string): SpellConversion {
   const problems: string[] = [];
   const lines = cleanLines(raw, { modSave: true });
@@ -292,7 +304,8 @@ export function convertSpell(raw: string): SpellConversion {
   data.classes = classes;
   data.description = description;
   const suggested: string[] = [];
-  const suggestion = suggest(description, level);
+  const teleport=suggestSelfTeleport(description,range,duration);
+  const suggestion = teleport ? {resolution:[teleport]} : suggest(description, level);
   if (suggestion.cantripUpgrade) {
     data.cantripUpgrade = suggestion.cantripUpgrade;
     suggested.push('cantripUpgrade');

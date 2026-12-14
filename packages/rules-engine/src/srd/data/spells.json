@@ -7683,7 +7683,16 @@
       "warlock",
       "wizard"
     ],
-    "description": "Briefly surrounded by silvery mist, you teleport up to 30 feet to an unoccupied space you can see."
+    "description": "Briefly surrounded by silvery mist, you teleport up to 30 feet to an unoccupied space you can see.",
+    "resolution": [
+      {
+        "kind": "teleport",
+        "subject": "self",
+        "distanceFeet": 30,
+        "requiresSight": true,
+        "requiresUnoccupiedSpace": true
+      }
+    ]
   },
   {
     "id": "modify_memory",

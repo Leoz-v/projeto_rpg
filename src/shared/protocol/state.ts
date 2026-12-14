@@ -1,4 +1,4 @@
-import { ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -106,6 +106,10 @@ const SpellEffectDamageSchema = z.array(z.strictObject({ dice: DiceSchema, type:
 const SpellEffectCountSchema = z.int().min(1).max(MAX_SAVE_TARGETS);
 const SpellEffectConditionsSchema = z.array(ConditionSchema).max(15);
 export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    label: LabelSchema.optional(),
+    ...teleportPartFields,
+  }),
   z.strictObject({
     label: LabelSchema.optional(),
     kind: z.literal('attack'),
@@ -513,6 +517,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     spellOf: SpellOfSchema,
     casterName: NameSchema,
     label: LabelSchema,
+    /** Marca uma resolução de teleporte confirmada; não contém coordenadas. */
+    teleportAnimation: z.union([z.literal(true),TeleportAnimationSchema]).optional(),
     /** A cura: os dados (ausentes em `full`), o total e se são PV temporários. */
     healing: z
       .strictObject({ dice: z.string().min(1).max(100).optional(), rolls: z.array(DieSchema).max(200), total: z.int().nonnegative(), full: z.boolean(), temporary: z.boolean() })
@@ -931,6 +937,8 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
     targetTokenId: UuidSchema,
     targetName: NameSchema,
     amount: z.int().nonnegative(),
+    /** Atribuição interna, capturada pelo Host ao aplicar a proposta; nunca enviada aos jogadores. */
+    damageSource: z.strictObject({ entryId: UuidSchema, tokenId: UuidSchema, turn: z.strictObject({ round: z.int().positive(), tokenId: UuidSchema }).optional() }).optional(),
     /** O valor proposto, quando o mestre aplicou outro. */
     proposed: z.int().nonnegative().optional(),
     /** Caiu a 0 PV, dano massivo. */

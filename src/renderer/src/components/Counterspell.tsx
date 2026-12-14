@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
+import { spellReactionProfile, type SpellReactionProfile } from 'rules-engine/schemas';
 import type { ChatEntry, SessionState, SpellSlotRef } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 
@@ -23,6 +24,9 @@ const COUNTERSPELL = 'counterspell';
 export interface SlotCaster {
   characterId: string;
   name: string;
+  spellId: string;
+  spellName: string;
+  profile: SpellReactionProfile;
   /** Os espaços que dão para a magia (do círculo dela ou maior), com algum disponível. */
   slots: { slot: SpellSlotRef; label: string }[];
 }
@@ -32,7 +36,7 @@ export interface SlotCaster {
  * espaço agora (pela ficha calculada no processo main): o Counterspell e o
  * Shield (nota 0141).
  */
-export function useSlotCasters(state: SessionState, viewer: Viewer, spellId: string): SlotCaster[] {
+export function useSlotCasters(state: SessionState, viewer: Viewer, kind: SpellReactionProfile['kind']): SlotCaster[] {
   const [found, setFound] = useState<SlotCaster[]>([]);
   const mine = Object.values(state.characters).filter((c) => viewer.role === 'gm' || c.ownerId === viewer.playerId);
   const key = JSON.stringify(mine.map((c) => [c.id, c.name, c.spellSlotsSpent, c.steps, c.adjustments.map((a) => a.id)]));
@@ -40,25 +44,29 @@ export function useSlotCasters(state: SessionState, viewer: Viewer, spellId: str
     let alive = true;
     const list = JSON.parse(key) as [string, string, Parameters<typeof availableSpellSlots>[1], ...unknown[]][];
     void Promise.all(
-      list.map(async ([id, name, spent]): Promise<SlotCaster | undefined> => {
+      list.map(async ([id, name, spent]): Promise<SlotCaster[]> => {
         const result = await window.vtt.characterSheet(id);
         const sheet = result.ok ? result.value.sheet : null;
-        const castable = sheet?.spellcasting.castable.find((c) => c.spellId === spellId);
-        if (!sheet || !castable?.slots || !sheet.spellcasting.canCast) return undefined;
+        if (!result.ok || !sheet || !sheet.spellcasting.canCast) return [];
         const pools = availableSpellSlots(sheet.spellcasting, spent);
-        const slots = [
-          ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
-          ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
-        ];
-        return slots.length > 0 ? { characterId: id, name, slots } : undefined;
+        return sheet.spellcasting.castable.flatMap((castable): SlotCaster[] => {
+          const definition = result.value.spellDetails?.[castable.spellId]?.definition;
+          const profile = definition && spellReactionProfile(definition);
+          if (!castable.slots || !definition || !profile || profile.kind !== kind) return [];
+          const slots = [
+            ...pools.levels.filter((p) => p.level >= castable.level && p.available > 0).map((p) => ({ slot: { level: p.level }, label: `${p.level}º` })),
+            ...(pools.pact && pools.pact.level >= castable.level && pools.pact.available > 0 ? [{ slot: 'pact' as const, label: `Pacto (${pools.pact.level}º)` }] : []),
+          ];
+          return slots.length ? [{ characterId: id, name, spellId: castable.spellId, spellName: definition.name, profile, slots }] : [];
+        });
       }),
     ).then((all) => {
-      if (alive) setFound(all.filter((c) => c !== undefined));
+      if (alive) setFound(all.flat());
     });
     return () => {
       alive = false;
     };
-  }, [key, spellId]);
+  }, [key, kind]);
   return found;
 }
 
@@ -77,15 +85,15 @@ export function counterOpen(state: SessionState, entry: CastEntry): boolean {
 }
 
 export function CounterspellActions({ entry, state, viewer }: { entry: CastEntry; state: SessionState; viewer: Viewer }) {
-  const casters = useSlotCasters(state, viewer, COUNTERSPELL);
+  const casters = useSlotCasters(state, viewer, 'counterspell');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const used = new Set(state.combat?.usedReactions?.flatMap((r) => (r.characterId !== undefined ? [r.characterId] : [])) ?? []);
   const options = casters.filter((c) => c.characterId !== entry.characterId && !used.has(c.characterId));
   if (!counterOpen(state, entry) || options.length === 0) return null;
-  const send = (characterId: string, slot: SpellSlotRef): void => {
+  const send = (characterId: string, spellId: string, slot: SpellSlotRef): void => {
     setBusy(true);
-    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId: COUNTERSPELL, using: { slot }, counter: { entryId: entry.id } } }).then((refused) => {
+    void sendIntent({ kind: 'spell.cast', data: { characterId, spellId, using: { slot }, counter: { entryId: entry.id } } }).then((refused) => {
       setBusy(false);
       setError(refused);
     });
@@ -95,16 +103,16 @@ export function CounterspellActions({ entry, state, viewer }: { entry: CastEntry
       {options.flatMap((c) =>
         c.slots.map((s) => (
           <button
-            key={`${c.characterId}-${s.label}`}
+            key={`${c.characterId}-${c.spellId}-${s.label}`}
             type="button"
             className="secondary small"
             disabled={busy}
             title={`Reação: ${c.name} conjura Counterspell com um espaço ${s.label}; ${entry.characterName} faz uma salvaguarda de Constituição`}
             onClick={() => {
-              send(c.characterId, s.slot);
+              send(c.characterId, c.spellId, s.slot);
             }}
           >
-            Counterspell ({c.name}, {s.label})
+            {c.spellName} ({c.name}, {s.label})
           </button>
         )),
       )}

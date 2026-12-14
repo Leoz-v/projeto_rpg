@@ -210,6 +210,9 @@ ENLARGE = [("Aumentar", ENLARGE_EFFECTS), ("Reduzir", REDUCE_EFFECTS)]
 
 # Nome da magia -> (partes, citações de apoio, melhoria do truque: "damage" multiplica os dados, "count" os ataques).
 RESOLUTION = {
+    # --- Teleporte -------------------------------------------------------------------------------------------
+    "Misty Step": ([{"kind": "teleport", "subject": "self", "distanceFeet": 30, "requiresSight": True, "requiresUnoccupiedSpace": True}],
+                   ["teleport up to 30 feet to an unoccupied space you can see"], None),
     # --- Ataques de magia ---------------------------------------------------------------------------------------
     "Acid Arrow": ([atk("ranged", dmg("4d4", "acid", "1d4"), on_miss="half"),
                     auto(dmg("2d4", "acid", "1d4"), label="Fim do próximo turno do alvo")],

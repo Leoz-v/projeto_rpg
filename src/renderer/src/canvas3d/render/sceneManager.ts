@@ -412,6 +412,18 @@ export class SceneManager {
     }
   }
 
+  /** Focus a local destination picker without exposing mutable camera state to React. */
+  focusTeleportDraft(x: number, y: number, z: number, span: number): void {
+    this.setCameraViewMode('top_down');
+    this.orbit.target.set(x,y,z);
+    this.view.camera.position.set(x,y+Math.max(12,span),z+0.05);
+    this.view.camera.orthographicSize=Math.max(6,span*0.58);
+    this.view.camera.lookAt({x,y,z});
+    this.orbit.update();
+    this.app.canvas.tabIndex=0;
+    this.app.canvas.setAttribute('aria-label','Mapa 3D de destino do teleporte');
+  }
+
   resetCameraToMap(mapWidth: number, mapLength: number): void {
     const worldW = mapWidth * TILE_SIZE_METERS;
     const worldL = mapLength * TILE_SIZE_METERS;

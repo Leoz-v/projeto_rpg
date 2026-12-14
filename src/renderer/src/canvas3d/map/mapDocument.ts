@@ -25,6 +25,7 @@ import {
 import type { AssetScalePolicy } from '../render/modelScalePolicy';
 import type { TerrainShadingMode } from '../render/terrainRenderer';
 import type { WallDecorMode } from '../render/wallDecoration';
+import { parseTeleportModelProxy, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
 
 export const VTT_MAP_SCHEMA_VERSION = 1;
 export const MIN_MAP_TILES = 8;
@@ -91,6 +92,8 @@ export interface SerializedProp {
   lightColor?: string;
   /** Optional baked unrotated world dimensions `(sizeX, sizeY, sizeZ)` in tiles for accurate wall/collision extraction. */
   boundsTiles?: [number, number, number];
+  /** Conservative collision data baked by the GM's map editor. */
+  teleportCollision?: TeleportModelProxy;
 }
 
 export interface SerializedPointLight {
@@ -425,6 +428,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       rawBoundsTiles[2] > 0
         ? [rawBoundsTiles[0], rawBoundsTiles[1], rawBoundsTiles[2]]
         : undefined;
+    const teleportCollision = parseTeleportModelProxy(p.teleportCollision);
     props.push({
       key: p.key,
       ...(layer ? { layer } : {}),
@@ -446,6 +450,7 @@ export function parseMapDocument(raw: unknown, fallbackName = 'Imported Map'): V
       ...(p.decoration === true ? { decoration: true } : {}),
       ...(lightColor ? { lightColor } : {}),
       ...(boundsTiles ? { boundsTiles } : {}),
+      ...(teleportCollision ? { teleportCollision } : {}),
     });
   }
 

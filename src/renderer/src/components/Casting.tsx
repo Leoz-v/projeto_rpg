@@ -2,18 +2,22 @@ import { ChatText } from './ChatText';
 import { waysToCast } from './sheet-availability';
 import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
-import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
+import { useContext, useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
+import { spaceSquares } from 'rules-engine/space';
 import { applySpellBoosts, initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { transmuteParts, METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import { MAX_SAVE_TARGETS, type ChatEntry, type IntentData, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
+import { MAX_SAVE_TARGETS, WORLD_UNITS_PER_CELL, type ChatEntry, type IntentData, type Point, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
-import { startAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, getAreaPlacement, startAreaPlacement, TeleportDraftOwnerContext, type AreaPlacementRequest } from '../store/area-placement';
+import { TeleportDestinationPicker } from './TeleportDestinationPicker';
+import { TeleportDestinationPicker3D } from './TeleportDestinationPicker3D';
+import { teleportDestinationProblem } from '../../../shared/teleportation';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
 import { CastSummon } from './Summons';
@@ -293,6 +297,7 @@ const typeLabel = (type: DamageType | DamageType[]): string => (typeof type === 
 
 /** Resumo de uma parte: "ataque à distância +7 · 2d10 fogo", "salvaguarda de Sabedoria CD 13 · na falha: Paralisado (até a magia acabar)", "cura 2d8+3". */
 function partSummary(part: SpellEffectPart, effect: NonNullable<CastEntry['effect']>): string {
+  if (part.kind === 'teleport') return `teleporte de quem conjura até ${part.distanceFeet} ft${part.requiresSight ? ' para espaço visível e desocupado' : ' para espaço desocupado'}`;
   const targets = part.count !== undefined && !pickPerSlot(part) ? ` (até ${part.count} alvo${part.count > 1 ? 's' : ''})` : '';
   if (part.kind === 'buff') {
     const effects = [...part.effects.map(describeEffect), ...(part.hpMax !== undefined ? [`+${part.hpMax} PV máximos e PV (rolados por alvo)`] : [])].join(' · ');
@@ -380,7 +385,88 @@ function CastPartField({ label, native, children }: { label: string; native: boo
 }
 
 /** Alvos e opções de uma parte: um alvo por ataque ou projétil (pode repetir), ou alvos distintos (salvaguarda, cura, condição). */
-function SpellPartForm({ entry, part, index, targets, draftRef, inDialog = false }: { entry: PartFormEntry; part: SpellEffectPart; index: number; targets: { id: string; name: string; characterId: string | null }[]; draftRef?: Ref<SpellPartDraftHandle>; inDialog?: boolean }) {
+type SpellPartFormProps = { entry: PartFormEntry; part: SpellEffectPart; index: number; targets: { id: string; name: string; characterId: string | null }[]; draftRef?: Ref<SpellPartDraftHandle> | undefined; inDialog?: boolean };
+
+function SpellPartForm(props: SpellPartFormProps) {
+  const { part, ...rest } = props;
+  return part.kind === 'teleport'
+    ? <TeleportPartForm {...rest} part={part} />
+    : <RegularSpellPartForm {...rest} part={part} />;
+}
+
+function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormProps, 'part'> & { part: Extract<SpellEffectPart, { kind: 'teleport' }> }) {
+  const table = useTable();
+  const state = table.status === 'table' ? table.view.state : undefined;
+  const caster = state && Object.values(state.tokens).find(t => entry.tokenId !== undefined
+    ? t.id === entry.tokenId
+    : t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId);
+  const map = state && caster ? Object.values(state.maps).find(m => m.id === caster.mapId) : undefined;
+  const native3d = map !== undefined && map.scene3d !== null;
+  const supported = state !== undefined && caster !== undefined && map !== undefined && map.id === state.activeMapId
+    && caster.elevation >= 0 && (native3d || caster.elevation === 0) && !caster.mounted;
+  const [col, setCol] = useState('');
+  const [row, setRow] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  const draftOwner=useContext(TeleportDraftOwnerContext);
+  const activePick=useRef<AreaPlacementRequest|null>(null);
+  useEffect(()=>()=>{if(activePick.current&&getAreaPlacement()===activePick.current)cancelAreaPlacement();},[]);
+  const destination = /^\d+(?:\.5)?$/.test(col) && /^\d+(?:\.5)?$/.test(row)
+    ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
+  const problem = supported && !native3d && destination
+    ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
+  const request: SpellEffectDraft | null = supported && destination && Number.isSafeInteger(destination.x) && Number.isSafeInteger(destination.y)
+    && destination.x / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.width
+    && destination.y / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.height && problem === undefined
+    ? { part: index, targetTokenIds: [caster.id], destination }
+    : null;
+  useImperativeHandle(draftRef, () => ({ request: () => request }));
+  return <div className="spell-part-form">
+    <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
+    {!supported ? <p className="hint">Teleporte automático requer o token no mapa ativo, na superfície e sem montaria. Use a resolução manual quando necessário.</p> : <>
+      {native3d && <p className="hint">Destino no terreno ou superfície de modelo validada pelo Host. Mapas antigos com modelos precisam ser salvos novamente no editor; líquidos e geometria sem apoio verificável exigem resolução manual.</p>}
+      {(!draftRef || draftOwner) && <button type="button" className="button button-primary" disabled={busy} onClick={() => {
+        setShowMap(false);
+        const request:AreaPlacementRequest={
+          area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },
+          label: entry.spellName,
+          fromTokenId: caster.id,
+          teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight,
+            ...(draftRef?{draftOwner,selectDestination:(at:Point)=>{
+              setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));
+            }}:{}) },
+        };
+        activePick.current=request;
+        startAreaPlacement(request);
+      }}>Escolher destino na mesa</button>}
+      {draftRef && destination && request && <p role="status" className="hint">Destino selecionado: coluna {col}, linha {row}. Confirme a conjuração para teleportar.</p>}
+      {draftRef && <>
+        <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => {setShowMap(value => !value);}}>
+          {showMap ? 'Ocultar prévia' : 'Abrir prévia em janela'}
+        </button>
+        {showMap && (native3d
+          ? <TeleportDestinationPicker3D key={`${map.id}:${caster.id}`} map={map} token={caster}
+              distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
+              onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />
+          : <TeleportDestinationPicker key={`${map.id}:${caster.id}`} map={map} token={caster}
+              distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
+              onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />)}
+      </>}
+      {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
+      <label>Coluna <input type="number" min={0} max={map.width - spaceSquares(caster.size)} step={native3d || spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={col} onChange={e => {setCol(e.target.value);}} /></label>
+      <label>Linha <input type="number" min={0} max={map.height - spaceSquares(caster.size)} step={native3d || spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={row} onChange={e => {setRow(e.target.value);}} /></label>
+      {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {
+        if (!request || busy) return;
+        setBusy(true);
+        void sendIntent({ kind: 'spell.effect', data: { ...request, entryId: entry.id } }).then(refused => { setError(refused); setBusy(false); });
+      }}>Teleportar</button>}
+      {error && <p role="alert">{error}</p>}
+    </>}
+  </div>;
+}
+
+function RegularSpellPartForm({ entry, part, index, targets, draftRef, inDialog = false }: Omit<SpellPartFormProps, 'part'> & { part: Exclude<SpellEffectPart, { kind: 'teleport' }> }) {
   const slots = pickPerSlot(part) ? part.count : 0;
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
@@ -680,7 +766,7 @@ function SpellEffect({ entry, state, viewer }: { entry: CastEntry; state: Sessio
   return (
     <ul className="spell-parts">
       {effect.parts.map((part, i) => {
-        const spent = once && used.has(i);
+        const spent = (once || part.kind==='teleport') && used.has(i);
         return (
           <li key={i}>
             <p>

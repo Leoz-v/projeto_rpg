@@ -1,6 +1,8 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
 import type { Point, Token } from '../../../../shared/protocol';
+import { TeleportMist } from '../../canvas/teleport-mist';
+import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
 import type { MapHudEvents } from '../../canvas/map-hud';
 import { allowsMapShortcut } from '../../canvas/map-keyboard';
@@ -327,6 +329,35 @@ export class TokenRenderer3d {
   private lastLeftClick: { time: number; tokenId: string } | null = null;
   private lastRightClick: { time: number; tokenId: string } | null = null;
   private interactionEnabled = true;
+  private readonly teleportMist=new TeleportMist();
+
+  playTeleportMist(events:readonly TeleportMistEvent[]):void{
+    if(!this.destroyed&&!this.sceneState.viewer.previewTokenId)this.teleportMist.play(events);
+  }
+  private tickTeleportMist():void{
+    if(this.sceneState.viewer.previewTokenId){this.teleportMist.clear();return;}
+    this.teleportMist.tick(event=>[event.from,event.to].map(t=>{
+      const fp=tokenTo3dFootprint(t,this.grid,this.groundSurface);
+      const y=fp.groundY+fp.sideMeters*0.4;
+      const center=this.sceneMgr.worldToCanvasPoint({x:fp.centerX,y,z:fp.centerZ});
+      if(!center)return null;
+      const edges=[
+        this.sceneMgr.worldToCanvasPoint({x:fp.centerX+fp.sideMeters*0.65,y,z:fp.centerZ}),
+        this.sceneMgr.worldToCanvasPoint({x:fp.centerX,y,z:fp.centerZ+fp.sideMeters*0.65}),
+      ];
+      const radius=Math.max(12,Math.min(220,Math.max(0,...edges.map(edge=>edge?Math.hypot(edge.x-center.x,edge.y-center.y):0))));
+      return {...center,radius};
+    }),event=>mistStillVisible(event,this.sceneState.map?.id,this.sceneState.tokens,this.sceneState.viewer.role==='gm'));
+  }
+  private teleportPicker: ((destination: Point | null) => void) | undefined;
+
+  setTeleportPicker(picker: ((destination: Point | null) => void) | undefined): void {
+    if(this.destroyed||this.sceneMgr.isDestroyed)return;
+    this.teleportPicker = picker;
+    this.sceneMgr.app.canvas.style.cursor = picker ? 'crosshair' : '';
+    this.downClient = null;
+    this.syncKeyboardPanMode();
+  }
   private lastViewMode: CameraViewMode;
   private destroyed = false;
 
@@ -342,6 +373,7 @@ export class TokenRenderer3d {
     this.hudContainer = new Container();
     this.hudContainer.eventMode = 'none';
     this.sceneMgr.hudLayer.addChild(this.hudContainer);
+    this.hudContainer.addChild(this.teleportMist.graphics);
     this.lightMarkers.eventMode = 'none';
     this.hudContainer.addChild(this.lightMarkers);
 
@@ -537,6 +569,7 @@ export class TokenRenderer3d {
   }
 
   private selectedMovableTokens(): Token[] {
+    if (this.teleportPicker) return [];
     const out: Token[] = [];
     for (const id of this.sceneState.selectedIds) {
       const entry = this.entries.get(id);
@@ -575,6 +608,8 @@ export class TokenRenderer3d {
   tick(): void {
     if (this.destroyed) return;
     this.projectLightMarkers();
+    if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
+    this.tickTeleportMist();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {
       this.lastViewMode = mode;
@@ -622,6 +657,17 @@ export class TokenRenderer3d {
    * Converte um ponto de viewport (`clientX`, `clientY`) em coordenadas lógicas 2D
    * do mundo, usando raycast no terreno/superfícies (com fallback no plano `y = 0`).
    */
+  /** Ground raycast for teleportation; never falls back to an empty plane. */
+  pickTeleportGround(clientX: number, clientY: number): Point | null {
+    const ray=this.sceneMgr.clientPointToRay(clientX,clientY);
+    const hit=pickGroundSurface(this.grid,ray,this.groundSurface?.getWalkableSurfaces()??[]);
+    return hit?cameraTargetToWorld2d(hit.worldX,hit.worldZ):null;
+  }
+
+  teleportGroundFeet(x:number,z:number):number{
+    return sampleGroundSurfaceY(this.grid,x*TILE_SIZE_METERS,z*TILE_SIZE_METERS,this.groundSurface?.getWalkableSurfaces()??[])/METERS_PER_FOOT;
+  }
+
   clientToWorld2d(clientX: number, clientY: number): Point | null {
     const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
     const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
@@ -932,12 +978,23 @@ export class TokenRenderer3d {
       (e) => {
         if (e.target !== canvas) return;
 
+        if (this.teleportPicker && e.button === 0) {
+          // No fallback to the horizontal plane: require an actual ground hit.
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          canvas.focus({preventScroll:true});
+          this.events.onCloseHud();
+          this.teleportPicker(this.pickTeleportGround(e.clientX,e.clientY));
+          return;
+        }
+
         if (e.button === 1) {
           this.events.onCloseHud();
           return;
         }
 
         if (e.button === 2) {
+          if(this.teleportPicker){this.downClient=null;return;}
           const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
           const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
           const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
@@ -1192,6 +1249,7 @@ export class TokenRenderer3d {
       'keydown',
       (e) => {
         if (!allowsMapShortcut(e)) return;
+        if (this.teleportPicker) return;
         if (e.code === 'Escape' && this.sceneState.selectedIds.length > 0) {
           this.events.onSelect([]);
           return;

@@ -24,6 +24,8 @@ import {
 import { Assets, type Texture, type Ticker } from 'pixi.js';
 import { propLightId, type PropLightOverrides } from '../../../../shared/protocol';
 import type { MapLayerId, SerializedProp } from '../map/mapDocument';
+import { flatTopRectangles, parseTeleportModelProxy, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
+import { MAX_MESH_COORDINATES } from '../../../../shared/teleport-surface-mesh';
 import { classifyPropLightSource } from './lightingSystem';
 import { cloneNormalizedGlbMaterial } from './materialAlpha';
 import { applyVisionMaskToMaterial, visionLighting3dBit } from './visionShader3d';
@@ -175,6 +177,7 @@ export class AssetManager {
   private readonly sourceCache = new Map<string, Promise<Scene3DSource>>();
   private readonly placed: PlacedAsset[] = [];
   private readonly localTrianglesCache = new Map<string, Float32Array>();
+  private readonly incompleteTriangleAssets = new Set<string>();
   private readonly walkableSurfaceCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
   private readonly blockingObstacleCache = new Map<MapLayerId, readonly WalkableSurfaceCollider[]>();
 
@@ -599,6 +602,7 @@ export class AssetManager {
 
     const visit = (node: Container3D): void => {
       if (node === p.shadowDisc || node === p.caveVoidMesh) return;
+      if (node instanceof Mesh3D && !node.geometry.attributes.aPosition) this.incompleteTriangleAssets.add(p.entry.glbUrl);
       if (node instanceof Mesh3D && node.geometry.attributes.aPosition) {
         try {
           const pos = getAttributeData(node.geometry, 'aPosition', 3);
@@ -627,6 +631,7 @@ export class AssetManager {
               const i2 = hasIndices ? idx[t * 3 + 2]! : t * 3 + 2;
               const indices = [i0, i1, i2];
               for (const vi of indices) {
+                if (!Number.isInteger(vi) || vi < 0 || vi * 3 + 2 >= pos.length) this.incompleteTriangleAssets.add(p.entry.glbUrl);
                 const vx = pos[vi * 3] ?? 0;
                 const vy = pos[vi * 3 + 1] ?? 0;
                 const vz = pos[vi * 3 + 2] ?? 0;
@@ -639,6 +644,7 @@ export class AssetManager {
             }
           }
         } catch {
+          this.incompleteTriangleAssets.add(p.entry.glbUrl);
           // Ignore geometries with unreadable/interleaved attributes; OBB fallback applies.
         }
       }
@@ -1639,13 +1645,47 @@ export class AssetManager {
     this.setGrids(nextGrid, nextGrid);
   }
 
+  private bakeTeleportCollision(p: PlacedAsset, remainingCoordinates: number): TeleportModelProxy | undefined {
+    if (p.layer === 'interior' || p.decoration) return undefined;
+    const b = computePlacedWorldBounds(this.gridForLayer(p.layer), p, this.offsetYForLayer(p.layer));
+    const walkable = this.getWalkableSurfaceColliders(p.layer).some(c => c.id === p.id);
+    const triangles = this.getOrExtractModelLocalTriangles(p);
+    const m = p.model.getGlobalTransform(new Matrix4()).elements;
+    let minX=b.minX/TILE_SIZE_METERS,maxX=b.maxX/TILE_SIZE_METERS;
+    let minZ=b.minZ/TILE_SIZE_METERS,maxZ=b.maxZ/TILE_SIZE_METERS;
+    let minFeet=b.minY/METERS_PER_FOOT,maxFeet=b.maxY/METERS_PER_FOOT;
+    let meshTop=-Infinity;
+    const complete = p.animKind === 'none' && !this.incompleteTriangleAssets.has(p.entry.glbUrl);
+    const transformed = walkable && complete && triangles.length <= 180000 ? new Float64Array(triangles.length) : undefined;
+    for (let i=0;i+2<triangles.length;i+=3) {
+      const x=triangles[i]!,y=triangles[i+1]!,z=triangles[i+2]!;
+      const px=(m[0]*x+m[4]!*y+m[8]!*z+m[12]!)/TILE_SIZE_METERS;
+      const py=(m[1]!*x+m[5]!*y+m[9]!*z+m[13]!)/METERS_PER_FOOT;
+      const pz=(m[2]!*x+m[6]!*y+m[10]!*z+m[14]!)/TILE_SIZE_METERS;
+      if (![px,py,pz].every(Number.isFinite)) return undefined;
+      minX=Math.min(minX,px);maxX=Math.max(maxX,px);minZ=Math.min(minZ,pz);maxZ=Math.max(maxZ,pz);
+      minFeet=Math.min(minFeet,py);maxFeet=Math.max(maxFeet,py);meshTop=Math.max(meshTop,py);
+      if (transformed) { transformed[i]=px;transformed[i+1]=py;transformed[i+2]=pz; }
+    }
+    // Use the real top only if the conservative model bound agrees. Thin
+    // padded or non-rectangular models remain blockers, never invented floors.
+    const support = transformed && Number.isFinite(meshTop)
+      ? flatTopRectangles(transformed,meshTop) : [];
+    const mesh = transformed && transformed.length >= 9 && transformed.length <= Math.min(MAX_MESH_COORDINATES,remainingCoordinates)
+      ? Array.from(transformed, n => Math.round(n*100000)/100000) : undefined;
+    return parseTeleportModelProxy({ minX,maxX,minZ,maxZ,minFeet,maxFeet,walkable,support,...(mesh?{mesh}:{}) });
+  }
+
   serializePlacedProps(): SerializedProp[] {
     const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+    let remainingCoordinates=900000;
     return this.placed.map((p) => {
       const bx = round3((p.localSizeX * Math.abs(p.baseScaleX) * p.scaleX) / TILE_SIZE_METERS);
       const by = round3((p.localSizeY * Math.abs(p.baseScaleY) * p.scaleY) / TILE_SIZE_METERS);
       const bz = round3((p.localSizeZ * Math.abs(p.baseScaleZ) * p.scaleZ) / TILE_SIZE_METERS);
       const hasBounds = bx > 0 && by > 0 && bz > 0;
+      const teleportCollision = this.bakeTeleportCollision(p,remainingCoordinates);
+      remainingCoordinates-=teleportCollision?.mesh?.length??0;
       return {
         key: p.entry.key,
         ...(p.layer === 'interior' ? { layer: 'interior' as const } : {}),
@@ -1667,6 +1707,7 @@ export class AssetManager {
         ...(p.decoration ? { decoration: true } : {}),
         ...(p.lightColor ? { lightColor: p.lightColor } : {}),
         ...(hasBounds ? { boundsTiles: [bx, by, bz] as [number, number, number] } : {}),
+        ...(teleportCollision ? { teleportCollision } : {}),
       };
     });
   }

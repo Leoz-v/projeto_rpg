@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkActionCasts, counterable, counterRefundsSlot, creatureTraits, monsterSpells, spellcastingOf, spellReflected, spellReflectionOf } from '../../src/engine';
-import { ActionCastsSchema, EffectSchema, MonsterReactionSchema } from '../../src/schemas';
+import { ActionCastsSchema, EffectSchema, MonsterReactionSchema, SpellSchema, spellReactionProfile } from '../../src/schemas';
+import { initialSpellPartIndices } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
 
 const srd = loadSrdCompendium();
@@ -83,5 +84,28 @@ describe('Reflective Carapace (note 0138)', () => {
     expect([1, 2, 3, 4, 5, 6].map((roll) => spellReflected(reflection, roll))).toEqual([false, false, false, false, false, true]);
     expect(EffectSchema.safeParse({ type: 'spell_reflection', spellIds: [], die: 6, reflectOn: 6 }).success).toBe(false);
     expect(EffectSchema.safeParse({ type: 'spell_reflection', spellIds: ['magic_missile'], die: 6, reflectOn: 7 }).success).toBe(false);
+  });
+});
+
+describe('catalog-driven spell reactions (P7.7a)', () => {
+  it('recognizes imported Counterspell by declared capability, never by name', () => {
+    const original = spell('counterspell');
+    const imported = SpellSchema.parse({ ...original, id: 'world_counterspell', castingTime: '1 reaction (when you see a creature casting)', reaction: { kind: 'counterspell' } });
+    expect(spellReactionProfile(imported)).toEqual({ kind: 'counterspell' });
+    expect(spellReactionProfile({ ...imported, reaction: undefined })).toBeUndefined();
+    expect(spellReactionProfile(original)).toEqual({ kind: 'counterspell' });
+    expect(SpellSchema.safeParse({ ...imported, castingTime: '1 action' }).success).toBe(false);
+    expect(SpellSchema.safeParse({ ...imported, level: 1 }).success).toBe(false);
+    expect(SpellSchema.safeParse({ ...imported, reaction: { kind: 'script' } }).success).toBe(false);
+  });
+  it('recognizes imported Shield and preserves its specific negated IDs', () => {
+    const original = spell('shield');
+    const imported = SpellSchema.parse({ ...original, id: 'world_shield', castingTime: '1 reaction (when hit)' });
+    expect(spellReactionProfile(imported)).toMatchObject({ kind: 'shield', negates: ['magic_missile'] });
+    expect(initialSpellPartIndices(imported)).toEqual([]);
+  });
+  it('does not automatically resolve native reaction damage during initial casting', () => {
+    const fixture = SpellSchema.parse({ ...spell('hellish_rebuke'), castingTime: '1 reaction (when damaged)' });
+    expect(initialSpellPartIndices(fixture)).toEqual([]);
   });
 });

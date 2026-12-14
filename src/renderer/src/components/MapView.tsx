@@ -15,7 +15,7 @@ import { DEFAULT_RULER_OPTIONS, type RulerOptions } from '../canvas/ruler';
 import { playerColorHex, type TargetingSettings, type TargetPipEntry } from '../canvas/targeting';
 import { render3dMapTo2dCanvas } from '../canvas3d/render/mapConversion';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, startAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { cancelAreaPlacement, completeTeleportDraft, getAreaPlacement, startAreaPlacement, useAreaPlacement, type AreaPlacementRequest } from '../store/area-placement';
 import type { Area } from 'rules-engine/schemas';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
@@ -26,6 +26,7 @@ import { MapHud, useMapHud } from './MapHud';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
+import { useTeleportMist } from './use-teleport-mist';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
 import { WallHudControls } from './WallHudControls';
@@ -152,6 +153,7 @@ interface Map2DProps {
 function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onViewerModeChange, onEdit3dMap }: Map2DProps) {
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MapStage | null>(null);
+  const pendingTeleport=useRef<AreaPlacementRequest|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [wallTool, setWallTool] = useState<WallTool>('none');
@@ -257,6 +259,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
 
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
   const placing = useAreaPlacement();
+  const teleportPlacement = placing?.teleport;
   const tools = useMapToolPanel(
     isGm ? fogTool : 'none', onFogTool, useCallback((next) => {
       if (next === 'lighting') cancelAreaPlacement();
@@ -273,7 +276,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision && !teleportPlacement ? primarySelectedId : null);
   const scene3dHash = map?.scene3d ?? null;
   const mapName = map?.name ?? '';
   const bakedPropLights = useBaked3dPropLights(scene3dHash);
@@ -355,6 +358,11 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     return byToken;
   }, [state.targets, state.players, state.tokens, state.characters, info.playerId, targetingSettings.useTokenImage]);
   useEffect(() => {
+    if (teleportPlacement && map?.id !== teleportPlacement.mapId) {
+      cancelAreaPlacement();
+      stage?.setAreaPlacement(null);
+      return;
+    }
     if (!stage) return;
     if (!placing || !map) {
       stage.setAreaPlacement(null);
@@ -364,7 +372,30 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     stage.setAreaPlacement({
       area: placing.area,
       ...(from ? { from } : {}),
+      ...(teleportPlacement ? { teleport: teleportPlacement, onBlocked:setError } : {}),
       onPlace: (at) => {
+        if (teleportPlacement) {
+          if(getAreaPlacement()!==placing||pendingTeleport.current)return;
+          const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
+          if(completeTeleportDraft(placing,destination)){setError(null);return;}
+          pendingTeleport.current=placing;
+          setError(null);
+          void sendIntent({
+            kind: 'spell.effect',
+            data: {
+              entryId: teleportPlacement.entryId,
+              part: teleportPlacement.part,
+              targetTokenIds: [teleportPlacement.tokenId],
+              destination,
+            },
+          }).then(refused=>{
+            if(getAreaPlacement()!==placing)return;
+            if(refused)setError(refused);
+            else cancelAreaPlacement();
+          }).catch(()=>{if(getAreaPlacement()===placing)setError('Não foi possível resolver o teleporte');})
+            .finally(()=>{if(pendingTeleport.current===placing)pendingTeleport.current=null;});
+          return;
+        }
         if (placing.place) {
           placing.place(at);
           return;
@@ -377,7 +408,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a posição de quem conjura vale no início do posicionamento
-  }, [stage, placing, map]);
+  }, [stage, placing, map, teleportPlacement]);
 
   useEffect(() => {
     const previewToken = previewId === null ? undefined : state.tokens[previewId];
@@ -400,18 +431,20 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       isDead: (token) => isTokenDead(token, state.characters),
       viewer: { role: info.role, playerId: info.playerId, previewTokenId: previewId },
       ...(previewPlayerId ? { fogViewer: { role: 'player' as const, playerId: previewPlayerId } } : {}),
-      fogTool: isGm ? fogTool : 'none',
-      wallTool: stageWallTool,
+      fogTool: isGm && !teleportPlacement ? fogTool : 'none',
+      wallTool: teleportPlacement ? 'none' : stageWallTool,
       visionProfiles,
       characters: state.characters,
       bakedPropLights,
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement]);
+
+  useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
 
   useEffect(() => {
-    stage?.setRulerMode(rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
-  }, [stage, rulerActive, fogTool, wallTool, map]);
+    stage?.setRulerMode(!teleportPlacement && rulerActive && fogTool === 'none' && wallTool === 'none' && map !== null);
+  }, [stage, rulerActive, fogTool, wallTool, map,teleportPlacement]);
 
   useEffect(() => {
     stage?.setRulerOptions(rulerOptions);
@@ -467,7 +500,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
           {isGm && !placing && !lightPlacement.pending && <FreeArea fromTokenId={selectedIds.length === 1 ? selectedIds[0] : undefined} />}
           {placing && (
             <p>
-              Posicionando <strong>{placing.label}</strong>: clique no mapa (Esc cancela){' '}
+              Posicionando <strong>{placing.label}</strong>: {teleportPlacement ? 'clique no destino; verde: válido, vermelho: bloqueado, amarelo: Host confirma. Arraste com botão direito para navegar' : 'clique no mapa'} (Esc cancela){' '}
               <button type="button" className="link" onClick={cancelAreaPlacement}>
                 Cancelar
               </button>

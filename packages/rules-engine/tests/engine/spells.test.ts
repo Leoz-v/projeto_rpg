@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDice, addFlat, cantripTier, multiplyDice, initialSpellPartIndices, resolveSpellParts, spellDamageWith } from '../../src/engine/spells';
 import { loadSrdCompendium } from '../../src/srd';
-import { SpellCureOptionSchema, SpellRevivePartSchema } from '../../src/schemas';
+import { SpellCureOptionSchema, SpellRevivePartSchema, SpellSchema, SpellTeleportPartSchema } from '../../src/schemas';
 import type { ResolvedSpellPart } from '../../src/engine/spells';
 
 const damageOf = (part: ResolvedSpellPart | undefined) => (part && 'damage' in part ? part.damage : []);
@@ -51,6 +51,29 @@ describe('cantrip tiers (SRD: levels 5, 11 and 17)', () => {
 });
 
 describe('resolveSpellParts', () => {
+  it('Misty Step: self range is separate from teleport distance, with no upcast scaling', () => {
+    const misty = spell('misty_step');
+    expect(misty.range).toBe('Self');
+    expect(initialSpellPartIndices(misty)).toEqual([0]);
+    expect(resolveSpellParts(misty, { slotLevel: 5, characterLevel: 9, modifier: 4 })).toEqual([
+      { kind: 'teleport', subject: 'self', distanceFeet: 30, requiresSight: true, requiresUnoccupiedSpace: true },
+    ]);
+  });
+
+  it('resolves arbitrary spell IDs, explicit initial timing, range scaling and declarative animation',()=>{
+    const source=spell('misty_step');
+    const teleport=SpellTeleportPartSchema.parse({kind:'teleport',subject:'self',distanceFeet:20,distancePerSlotFeet:10,requiresSight:false,requiresUnoccupiedSpace:true,timing:'cast',label:'Shift',animation:{departure:'flash',arrival:'rings',color:0x33aaee,durationMs:900}});
+    const custom=SpellSchema.parse({...source,id:'world_arcane_shift',name:'Arcane Shift',resolution:[teleport]});
+    expect(initialSpellPartIndices(custom)).toEqual([0]);
+    expect(resolveSpellParts(custom,{slotLevel:4,characterLevel:7,modifier:3})[0]).toEqual({...teleport,distancePerSlotFeet:undefined,distanceFeet:40});
+    const manual={...custom,resolution:[{...teleport,timing:'manual' as const}]};
+    expect(initialSpellPartIndices(manual)).toEqual([]);
+    const compound=SpellSchema.parse({...custom,resolution:[teleport,{kind:'heal',label:'Heal',healing:{dice:'1d4'}}]});
+    expect(initialSpellPartIndices(compound)).toEqual([0]);
+    expect(SpellTeleportPartSchema.safeParse({...teleport,animation:{departure:'flash',arrival:'rings',durationMs:99999}}).success).toBe(false);
+    expect(SpellTeleportPartSchema.safeParse({...teleport,animation:{departure:'custom_script',arrival:'rings'}}).success).toBe(false);
+  });
+
   it('Fireball: 8d6 Fire, Dexterity save for half, +1d6 per slot above 3', () => {
     const at3 = resolveSpellParts(spell('fireball'), { characterLevel: 5, modifier: 4 });
     // Salvaguarda sem `count`: quantos alvos a mesa marcar.
@@ -245,8 +268,8 @@ describe('spellDamageWith', () => {
 describe('spells with structured resolution in the SRD compendium', () => {
   const structured = srd.spells.filter((s) => s.resolution.length > 0);
 
-  it('covers the damage, healing, condition, buff, revive, cure and weapon attack spells (180 of 339)', () => {
-    expect(structured).toHaveLength(180);
+  it('covers the damage, healing, condition, buff, revive, cure and weapon attack and teleport spells (181 of 339)', () => {
+    expect(structured).toHaveLength(181);
   });
 
   it('grants movement speeds with concentration and an extra target per upcast slot', () => {

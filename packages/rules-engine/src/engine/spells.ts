@@ -1,6 +1,6 @@
 import type { Effect, SpellBoostFilter } from '../schemas/effect';
 import type { DamageType, RepeatStage } from '../schemas/common';
-import type { Spell, SpellPart } from '../schemas/spell';
+import { isReactionCastingTime, type Spell, type SpellPart } from '../schemas/spell';
 import type { SheetSpellBoost } from './types';
 
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;
@@ -105,6 +105,7 @@ export interface ResolvedSpellOption {
  * ele não há limite. A cura vem como expressão de dados ou `full`.
  */
 export type ResolvedSpellPart =
+  | Omit<PartOf<'teleport'>,'distancePerSlotFeet'>
   /** `bonusOnce`: somado à primeira rolagem de dano só (Empowered Evocation num ataque de vários raios; nota 0103). */
   | (Omit<PartOf<'attack'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
   | (Omit<PartOf<'damage'>, 'damage' | 'count'> & { damage: ResolvedSpellDamage[]; count: number; bonusOnce?: number | undefined })
@@ -163,13 +164,18 @@ const INITIAL_LASTING_ROLLS = new Set([
 ]);
 
 export function initialSpellPartIndices(spell: Pick<Spell, 'id' | 'duration' | 'castingTime' | 'resolution'>): number[] {
-  if (spell.castingTime.startsWith('Reaction')) return [];
+  if (isReactionCastingTime(spell.castingTime)) return [];
   const { resolution } = spell;
   if (resolution.length > 1) {
-    return (INITIAL_MULTI_PARTS[spell.id] ?? []).filter(index => resolution[index] !== undefined);
+    const legacy=new Set(INITIAL_MULTI_PARTS[spell.id]??[]);
+    return resolution.flatMap((part,index)=>{
+      if(part.kind==='teleport'&&part.timing!==undefined)return part.timing==='cast'?[index]:[];
+      return legacy.has(index)?[index]:[];
+    });
   }
   const part = resolution[0];
   if (!part || (part.kind === 'save' && part.zone) || (part.kind === 'buff' && part.reaction)) return [];
+  if(part.kind==='teleport'&&part.timing!==undefined)return part.timing==='cast'?[0]:[];
   if (spell.duration === 'Instantaneous' || INITIAL_LASTING_ROLLS.has(spell.id)) return [0];
   return part.kind === 'buff' || part.kind === 'condition' || part.kind === 'heal' || part.kind === 'cure' || part.kind === 'revive' ? [0] : [];
 }
@@ -191,6 +197,10 @@ export function resolveSpellParts(spell: Spell, options: SpellCastOptions): Reso
   const slot = Math.max(spell.level, options.slotLevel ?? spell.level);
   return spell.resolution.map((part): ResolvedSpellPart => {
     switch (part.kind) {
+      case 'teleport': {
+        const {distancePerSlotFeet,...resolved}=part;
+        return {...resolved,distanceFeet:Math.min(10000,part.distanceFeet+above*(distancePerSlotFeet??0))};
+      }
       case 'attack':
       case 'damage': {
         const { damage, count, ...rest } = part;

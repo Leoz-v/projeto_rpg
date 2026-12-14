@@ -33,6 +33,8 @@ const SpellEffectDataSchema = z.strictObject({
   part: z.int().min(0).max(MAX_SPELL_PARTS - 1),
   /** Ataque e dano direto: um alvo por ataque ou projétil (pode repetir). Salvaguarda: alvos distintos. */
   targetTokenIds: z.array(UuidSchema).min(1).max(MAX_SAVE_TARGETS),
+  /** Destino em unidades de mundo, somente para uma parte teleport. */
+  destination: PointSchema.optional(),
   /** Tipo escolhido, quando a parte deixa a escolha para quem conjura (Chromatic Orb). */
   damageType: DamageTypeSchema.optional(),
   /** Condição escolhida, quando a salvaguarda deixa a escolha (Blindness/Deafness). */

@@ -10,11 +10,11 @@ import {
   checkMetamagic,
   checkActionCasts,
   checkOverchannel,
-  COUNTERSPELL_ID,
   creatureD20,
   DAMAGE_NAME,
   type DamageType,
   damageNotes,
+  effectiveConditions,
   MAX_RNG,
   monsterSpells,
   OVERCHANNEL_COUNTER,
@@ -36,7 +36,7 @@ import {
   transmuteParts,
 } from 'rules-engine';
 import { alreadyChanged, recheckAttack } from './roll-reactions';
-import type { Ability, Shape, Summon } from 'rules-engine/schemas';
+import { isReactionCastingTime, spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
 import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
@@ -57,6 +57,8 @@ import { casterEffectsOps, damagePenaltyOf, enfeebledOnSuccess, hitRetaliation, 
 import { concentrate, endConcentration } from './vitality';
 import { proposalOp } from './proposals';
 import { requireCombatTargets } from './combat-targets';
+import { teleportToken } from './teleportation';
+import { retaliationTarget } from './damage-events';
 
 /** Conjurar (nota 0053) e usar as partes da magia estruturada (nota 0055). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
@@ -94,13 +96,23 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     : data.ability !== undefined ? eligibleCasters.find((c) => c.ability === data.ability) : eligibleCasters[0];
   if (!caster) throw violation(`${character.name} não conjura ${spell.name} com esse atributo`);
   // Counterspell (nota 0138): confere a magia que vai ser anulada e a Reação antes de gastar o espaço.
-  const counter = data.counter ? characterCounter(ctx, character, spell.id, data.counter.entryId) : undefined;
+  const profile = spellReactionProfile(spell);
+  if (spell.reaction && profile?.kind === 'counterspell' && !data.counter) throw violation('Escolha a magia a interromper');
+  const counter = data.counter ? characterCounter(ctx, character, spell, data.counter.entryId) : undefined;
   // Reação a uma entrada (Shield; nota 0141): confere antes de gastar o espaço.
   if (data.trigger && data.counter) throw violation('Uma reação por conjuração');
   if (data.effects && (data.trigger || data.counter)) throw violation('Uma conjuração de reação não resolve partes adicionais');
-  const trigger = data.trigger ? spellTrigger(ctx, character, spell, data.trigger.entryId) : undefined;
+  if (profile?.kind === 'damage_retaliation' && !data.trigger) throw violation('Escolha o evento de dano que dispara a reação');
+  const retaliation = data.trigger && profile?.kind === 'damage_retaliation' ? {
+    target: retaliationTarget(ctx, playerId, role, character.id, data.trigger.entryId, profile.rangeFeet),
+    entryId: data.trigger.entryId,
+    budget: characterReactionBudget(ctx, character),
+  } : undefined;
+  const trigger = data.trigger && !retaliation ? spellTrigger(ctx, character, spell, data.trigger.entryId) : undefined;
 
-  const notes: string[] = [...(counter?.notes ?? []), ...(trigger?.notes ?? [])];
+  // Manual reaction spells still spend the same combat reaction as linked reactions.
+  const manualReaction = !counter && !trigger && !retaliation && isReactionCastingTime(spell.castingTime) ? characterReactionBudget(ctx, character) : undefined;
+  const notes: string[] = [...(counter?.notes ?? []), ...(trigger?.notes ?? []), ...(retaliation?.budget.notes ?? []), ...(manualReaction?.notes ?? [])];
   let ops: PatchOp[] = [];
   /** Círculo em que a magia foi conjurada (o do espaço; sem espaço, o da magia). */
   let castLevel = castable.level;
@@ -216,6 +228,10 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   castOps.push(...sanctuaryBroken(ctx, playerId, casterToken));
   // A salvaguarda de quem conjurou a magia anulada, com a CD desta conjuração; a Reação fica marcada.
   if (counter) return ctx.inSequence([...castOps, ...counter.reaction], [() => counterSave(ctx, playerId, counter.target, character.name, caster.saveDc)]);
+  if (retaliation) return ctx.inSequence([...castOps, ...retaliation.budget.ops, ctx.appendChat({
+    kind: 'spell_reaction', ...ctx.entryBase(playerId), entryOf: retaliation.entryId,
+    characterId: character.id, characterName: character.name, spellName: spell.name.slice(0, 100), notes: ['Reação ao dano confirmado'],
+  })], [() => useSpellEffect(ctx, playerId, role, { entryId: base.id, part: 0, targetTokenIds: [retaliation.target.id] }, true)]);
   if (data.effects !== undefined) {
     const initial = initialSpellPartIndices(spell);
     if (data.effects.length !== initial.length || new Set(data.effects.map(effect => effect.part)).size !== initial.length ||
@@ -226,9 +242,9 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
     if (mapId === null || data.effects.some(effect => effect.targetTokenIds.some(id => ctx.current.tokens[id]?.mapId !== mapId))) {
       throw violation('Escolha alvos no mapa ativo');
     }
-    return ctx.inSequence(castOps, [...data.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, role, { ...effect, entryId: base.id })));
+    return ctx.inSequence([...castOps, ...(manualReaction?.ops ?? [])], [...data.effects].sort((a, b) => a.part - b.part).map(effect => () => useSpellEffect(ctx, playerId, role, { ...effect, entryId: base.id })));
   }
-  if (!trigger) return castOps;
+  if (!trigger) return [...castOps, ...(manualReaction?.ops ?? [])];
   // O efeito entra em quem conjura na hora; depois, o ataque é conferido de novo (ou o dano da magia sai).
   const link = { characterId: character.id, spellId: spell.id };
   const part = parts[trigger.part];
@@ -253,6 +269,19 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   );
 }
 
+/** Shared character reaction budget for linked and manually adjudicated spells.
+ * Validate before resource expenditure; the returned ops commit atomically with the cast. */
+function characterReactionBudget(ctx: SessionContext, character: SessionCharacter): { ops: PatchOp[]; notes: string[] } {
+  if (character.deathSaves.dead) throw violation(`${character.name} está morto`);
+  if (effectiveConditions(character.conditions.active.map(c => c.condition)).has('incapacitated')) throw violation(`${character.name} está Incapacitado: sem Reação`);
+  const combat = ctx.current.combat;
+  if (!combat || !combat.combatants.some(c => ctx.current.tokens[c.tokenId]?.characterId === character.id)) {
+    return { ops: [], notes: ['Fora do combate: confiram se a Reação já foi usada nesta rodada'] };
+  }
+  if (combat.usedReactions?.some(r => r.characterId === character.id)) throw violation(`${character.name} já usou a Reação: ela volta no início do próximo turno`);
+  return { ops: [ctx.replaceCombat({ ...combat, usedReactions: [...(combat.usedReactions ?? []), { characterId: character.id, round: combat.round }] })], notes: [] };
+}
+
 /**
  * Uma magia de reação contra uma entrada (Shield; nota 0141): a parte `buff`
  * com `reaction`, o token de quem conjura e a Reação livre. O ataque precisa
@@ -266,6 +295,7 @@ function spellTrigger(
   spell: NonNullable<ReturnType<SessionContext['deps']['spell']>>,
   entryId: string,
 ): { part: number; token: Token; notes: string[]; reaction: PatchOp[]; resolve: (playerId: string) => PatchOp[] } {
+  if (spellReactionProfile(spell)?.kind !== 'shield') throw violation(`${spell.name} não é uma reação a uma rolagem`);
   const index = spell.resolution.findIndex((p) => p.kind === 'buff' && p.reaction !== undefined);
   const part = spell.resolution[index];
   if (part?.kind !== 'buff' || !part.reaction) throw violation(`${spell.name} não é uma reação a uma rolagem`);
@@ -273,17 +303,14 @@ function spellTrigger(
   const token = Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === ctx.current.activeMapId);
   if (!token) throw violation(`${character.name} precisa estar no mapa`);
   const source = ctx.current.chat.find((e) => e.id === entryId);
-  const combat = ctx.current.combat;
-  const fighting = combat?.combatants.some((c) => c.tokenId === token.id) ? combat : undefined;
-  if (fighting?.usedReactions?.some((r) => r.characterId === character.id)) throw violation(`${character.name} já usou a Reação: ela volta no início do próximo turno`);
-  const reactionOps = fighting ? [ctx.replaceCombat({ ...fighting, usedReactions: [...(fighting.usedReactions ?? []), { characterId: character.id, round: fighting.round }] })] : [];
-  const notes = fighting ? [] : ['Fora do combate: confiram se a Reação já foi usada nesta rodada'];
+  const { ops: reactionOps, notes } = characterReactionBudget(ctx, character);
   const log = (playerId: string, extra: { hit?: { before: boolean; after: boolean } }, lines: string[]): PatchOp =>
     ctx.appendChat({ kind: 'spell_reaction', ...ctx.entryBase(playerId), entryOf: entryId, characterId: character.id, characterName: character.name, spellName: spell.name.slice(0, 100), ...extra, notes: lines.map((n) => n.slice(0, 200)).slice(0, 50) });
   if (source?.kind === 'attack_roll') {
     if (source.targetTokenId !== token.id) throw violation(`${spell.name}: só quando ${character.name} é atingido`);
     if (!source.hit) throw violation('Só depois de um acerto');
     if (alreadyChanged(ctx, source.id, 'roll', undefined) || ctx.current.chat.some((e) => e.kind === 'spell_reaction' && e.entryOf === source.id)) throw violation('Esta rolagem já foi mudada');
+    if (source.damage?.proposalId !== undefined && !ctx.current.proposals[source.damage.proposalId]) throw violation('O dano deste ataque já foi resolvido');
     return {
       part: index,
       token,
@@ -317,17 +344,13 @@ function spellTrigger(
  * O Counterspell de um personagem (nota 0138): só a magia Counterspell, com a
  * Reação livre no combate, contra uma magia que ainda não teve efeito.
  */
-function characterCounter(ctx: SessionContext, character: SessionCharacter, spellId: string, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
-  if (spellId !== COUNTERSPELL_ID) throw violation('Só o Counterspell anula uma magia');
-  const combat = ctx.current.combat;
+function characterCounter(ctx: SessionContext, character: SessionCharacter, spell: Spell, entryId: string): { target: ReturnType<typeof counterTarget>; notes: string[]; reaction: PatchOp[] } {
+  if (spellReactionProfile(spell)?.kind !== 'counterspell') throw violation('Só o Counterspell anula uma magia');
+  const { ops: reaction, notes: budgetNotes } = characterReactionBudget(ctx, character);
   const tokens = Object.values(ctx.current.tokens).filter((t) => t.characterId === character.id);
   const token = tokens.find((t) => t.mapId === ctx.current.activeMapId) ?? tokens[0];
-  const fighting = combat && token && combat.combatants.some((c) => c.tokenId === token.id) ? combat : undefined;
-  if (fighting?.usedReactions?.some((r) => r.characterId === character.id)) throw violation(`${character.name} já usou a Reação: ela volta no início do próximo turno`);
   const target = counterTarget(ctx, entryId, { token, characterId: character.id });
-  const notes = [`Contra ${target.entry.spellName} (${target.entry.characterName})`.slice(0, 200), ...target.notes];
-  if (!fighting) notes.push('Fora do combate: confiram se a Reação já foi usada nesta rodada');
-  const reaction = fighting ? [ctx.replaceCombat({ ...fighting, usedReactions: [...(fighting.usedReactions ?? []), { characterId: character.id, round: fighting.round }] })] : [];
+  const notes = [`Contra ${target.entry.spellName} (${target.entry.characterName})`.slice(0, 200), ...target.notes, ...budgetNotes];
   return { target, notes, reaction };
 }
 
@@ -653,9 +676,14 @@ function requireWeapon(ctx: SessionContext, rule: NonNullable<Extract<SpellEffec
  * quem conjurou estiver concentrado nela. As demais (Fire Shield, Glyph of
  * Warding) podem repetir; o mestre acompanha pelo chat.
  */
-export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>): PatchOp[] {
+export function useSpellEffect(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'spell.effect'>, linkedRetaliation = false): PatchOp[] {
   const entry = ctx.current.chat.find((e) => e.id === data.entryId);
   const part = entry?.kind === 'spell_cast' ? entry.effect?.parts[data.part] : undefined;
+  if (!linkedRetaliation && entry?.kind === 'spell_cast' && entry.characterId && entry.spellId &&
+      !(typeof entry.using === 'object' && 'item' in entry.using)) {
+    const definition = ctx.deps.spell(entry.spellId);
+    if (definition && spellReactionProfile(definition)?.kind === 'damage_retaliation') throw violation('Esta reação resolve o alvo pelo evento de dano');
+  }
   if (entry?.kind === 'spell_cast' && entry.effect && part) {
     const user = spellUser(ctx, playerId, role, entry, entry.effect);
     requireCombatTargets(ctx, playerId, role, data.targetTokenIds, user.link);
@@ -686,7 +714,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (!part) throw violation('Parte da magia não encontrada');
   const user = spellUser(ctx, playerId, role, entry, effect);
   requireNotCountered(ctx, entry.id);
-  if (entry.duration === 'Instantaneous' && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
+  if ((entry.duration === 'Instantaneous' || part.kind === 'teleport') && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
     throw violation('Esta parte da magia já foi usada');
   }
   if (entry.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${entry.spellName}`);
@@ -700,6 +728,27 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if (options.length > 0 && !option) throw violation('Escolha uma das opções da magia');
   if (data.weaponId !== undefined && !(part.kind === 'buff' && part.weapon) && part.kind !== 'weapon_attack') throw violation('Esta parte não age numa arma');
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
+  if (part.kind === 'teleport') {
+    if (targets.length !== 1 || !data.destination) throw violation('Escolha um destino para quem conjurou');
+    const target = targets[0];
+    const caster = target && user.tokenOn(target.mapId);
+    if (!caster || target.id !== caster.id) throw violation('Esta magia teleporta apenas quem conjurou');
+    if (data.damageType !== undefined || data.amounts !== undefined || data.templateId !== undefined ||
+        data.careful !== undefined || data.heightened !== undefined || data.sculpt !== undefined) {
+      throw violation('Opções incompatíveis com teleporte');
+    }
+    const moved = teleportToken(ctx, playerId, role, caster, data.destination, part);
+    return [
+      ...moved,
+      ctx.appendChat({
+        kind: 'spell_applied', ...ctx.entryBase(playerId),
+        spellOf: { entryId: entry.id, part: data.part }, casterName: user.name, label: partLabel(entry, part),
+        ...(part.animation?.departure==='none'&&part.animation.arrival==='none' ? {} : {teleportAnimation:part.animation??true}),
+        results: [{ targetTokenId: caster.id, targetName: caster.name, notes: ['Teleporte realizado'] }],
+      }),
+    ];
+  }
+  if (data.destination !== undefined) throw violation('Esta parte da magia não teleporta');
   if (part.kind === 'weapon_attack') return weaponAttack(ctx, playerId, role, { entry, part, data, targets, ability: effect.ability, label: partLabel(entry, part), link: user.link });
   const metamagic = metamagicTargets(ctx, entry, part, data, targets);
   const spellOf: SpellOf = { entryId: entry.id, part: data.part };
