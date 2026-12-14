@@ -7,7 +7,7 @@ import {
 import { modelGroundFeet, modelSupportPlane, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
 import { planeFeet } from '../../../../shared/teleport-surface-mesh';
 import {
-  snapTeleportCorner, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible,
+  snapTeleportCorner, teleportDestinationProblem, teleportMapSight, terrainTeleportLandingIssue, terrainTeleportDestinationVisible, TELEPORT_LANDING_MESSAGES,
 } from '../../../../shared/teleportation';
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../terrain/constants';
 
@@ -64,7 +64,7 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
   const originGround=ground(ox,oz);
   const originFeet=(originGround??groundFeet(ox,oz))+token.elevation;
   const origin=world(ox,oz,originFeet);
-  const light=requiresSight&&profile&&supported
+  const light=requiresSight&&map.fog.autoEnabled&&profile&&supported
     ? computeMapLightGrid(map,tokens,hf?{heightfield:hf,bakedPropLights}:undefined):undefined;
   const vision=light&&profile&&!native?computeTokenVisionGrid(map,token,profile,light):undefined;
 
@@ -83,14 +83,18 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
       validity='blocked';reason='Fora do alcance';
     }else if(supported){
       const problem=native&&hf&&models!==undefined
-        ? terrainTeleportDestinationProblem(map,hf,token,destination,tokens,distanceFeet,models)
+        ? terrainTeleportLandingIssue(map,hf,token,destination,tokens,distanceFeet,models)
         : teleportDestinationProblem(map,token,destination,tokens,distanceFeet);
-      if(problem){validity='blocked';reason=problem==='range'?'Fora do alcance':'Destino indisponível';}
+      if(problem){validity='blocked';reason=problem==='blocked'?'Destino indisponível (parede ou ocupação)':TELEPORT_LANDING_MESSAGES[problem];}
       else if(!requiresSight){validity='valid';reason='Prévia válida';}
+      else if(!map.fog.autoEnabled){
+        validity=teleportMapSight(map,token,destination)===true?'valid':'blocked';
+        reason=validity==='valid'?'Prévia válida':'Destino fora da área revelada';
+      }
       else if(profile&&light){
         const visible=native&&hf&&models!==undefined
           ? terrainTeleportDestinationVisible(map,hf,token,destination,profile,light,models)
-          : vision!==undefined&&teleportDestinationVisible(map,token,destination,vision);
+          : teleportMapSight(map,token,destination,vision)===true;
         validity=visible?'valid':'blocked';
         reason=visible?'Prévia válida':'Destino sem visão confirmada';
       }

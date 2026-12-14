@@ -67,3 +67,7 @@ O conversor de texto sugere a resolução apenas para a frase simples de telepor
 ## Seleção na mesa
 
 O seletor principal da conjuração usa o mapa da mesa em vez de outra janela 3D. A janela de conjuração é suspensa sem desmontar o rascunho; clicar num destino válido retorna às opções, sem gastar espaços ou mover tokens. Esc/Cancelar retorna ao rascunho. A prévia em janela continua opcional, maior e inicialmente em vista superior. A seleção do chat mantém o seletor aberto se o Host recusar o destino. O clique indica o centro da criatura (Tiny usa meios quadrados), e a prévia 3D usa um único contorno horizontal de alcance; distância vertical continua sendo verificada. Mapas 3D abertos em 2D mostram validação de altura pendente.
+
+## Diagnóstico de destinos indisponíveis
+
+Com névoa automática desligada, o teleporte segue a visibilidade manual da mesa (células reveladas); não exige uma grade de visão que a mesa desativou. Com névoa automática ligada, exige visão real de quem conjura. A colisão/ocupação continua obrigatória nos dois modos. O relevo admite inclinação moderada, sem exigir terreno perfeitamente plano; paredes sintéticas de penhasco não são obstáculos infinitamente altos. O seletor 3D informa a causa de recusa geométrica conhecida (origem, destino, apoio, ocupação, dimensão ou objeto). O Host mantém detalhes de geometria oculta genéricos para jogadores. Mapas antigos sem proxies de colisão ainda exigem salvar novamente no editor.

@@ -4,7 +4,7 @@ import { Application, BufferImageSource, CanvasSource, Container, type Federated
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
 import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
-import { snapTeleportCorner, teleportDestinationProblem, teleportDestinationVisible } from '../../../shared/teleportation';
+import { snapTeleportCorner, teleportDestinationProblem, teleportMapSight } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
@@ -606,11 +606,11 @@ export class MapStage {
     this.teleportSight = undefined;
     const rule = this.areaPlacement?.teleport;
     const map = this.scene.map;
-    if (!rule?.requiresSight || !map || map.scene3d !== null) return;
+    if (!rule?.requiresSight || !map || !map.fog.autoEnabled || map.scene3d !== null) return;
     const token = this.scene.tokens.find(t => t.id === rule.tokenId && t.mapId === map.id);
     const profile = token && this.scene.visionProfiles?.[token.id];
     if (!token || !profile) return;
-    this.teleportSight = computeTokenVisionGrid(map, token, profile, computeMapLightGrid(map, this.scene.tokens));
+    this.teleportSight = computeTokenVisionGrid(map, token, profile, computeMapLightGrid(map, this.scene.tokens,{bakedPropLights:this.scene.bakedPropLights??[]}));
   }
 
   /** O ponto da área sob o ponteiro: a Esfera e o Cilindro na interseção mais próxima, o Cubo no canto da célula. */
@@ -640,7 +640,7 @@ export class MapStage {
     // In a top-down rendering of native 3D, elevation and collision are
     // verified by the Host. Do not reject from projected token overlap.
     if(map.scene3d!==null)return {blocked:undefined,unknown:true};
-    const visible=!rule.requiresSight?true:this.teleportSight?teleportDestinationVisible(map,token,destination,this.teleportSight):undefined;
+    const visible=!rule.requiresSight?true:teleportMapSight(map,token,destination,this.teleportSight);
     return {blocked:visible===false?'Destino sem visão confirmada':undefined,unknown:visible===undefined};
   }
 

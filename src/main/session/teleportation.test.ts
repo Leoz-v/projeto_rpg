@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE } from 'rules-engine/vision';
-import { defaultMapFog, LIGHT_CODE_BRIGHT, LIGHT_CODE_DARKNESS, PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
-import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible } from '../../shared/teleportation';
+import { defaultMapFog, encodeFogBits, fullFogBits, LIGHT_CODE_BRIGHT, LIGHT_CODE_DARKNESS, PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
+import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, teleportMapSight, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible, terrainTeleportLandingIssue } from '../../shared/teleportation';
 
 const token = { id: 'caster', mapId: 'map', position: { x: 100, y: 100 }, size: 'medium' as const };
 const map = { id: 'map', width: 20, height: 20, walls: [] as WallSegment[] };
@@ -36,6 +36,13 @@ describe('teleport destination sight', () => {
     width: map.width, height: map.height, layer: 'surface',
     perception: new Uint8Array(map.width * map.height).fill(code),
     seenBits: new Uint8Array(Math.ceil(map.width * map.height / 8)),
+  });
+  it('uses revealed cells when automatic vision is disabled, even with a dark vision grid',()=>{
+    const revealed={...map,fog:defaultMapFog(20,20)};
+    const at={x:400,y:100};
+    expect(teleportMapSight(revealed,token,at,vision(0))).toBe(true);
+    expect(teleportMapSight({...revealed,fog:{...revealed.fog,autoEnabled:true}},token,at,vision(0))).toBe(false);
+    expect(teleportMapSight({...revealed,fog:{...revealed.fog,manual:encodeFogBits(fullFogBits(20,20))}},token,at)).toBe(false);
   });
   it('requires actual sight, not a sensed or unseen cell', () => {
     expect(teleportDestinationVisible(map, token, { x: 400, y: 100 }, vision(PERCEPTION_CODE_BRIGHT_COLOR))).toBe(true);
@@ -73,8 +80,21 @@ describe('3D terrain teleport', () => {
     expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [other], 30)).toBe('blocked');
     expect(terrainTeleportDestinationProblem(map, hf, caster, destination, [{ ...other, elevation: 10 }], 30)).toBeUndefined();
   });
+  it('accepts gentle terrain slopes and diagnoses steep or missing support',()=>{
+    const slope={...hf,heights:hf.heights.map((_,i)=>(i%21)*32)};
+    expect(terrainTeleportLandingIssue(map,slope,caster,destination,[],30)).toBeUndefined();
+    const hole={...hf,holes:hf.holes.map((h,i)=>i===26?1:h)};
+    expect(terrainTeleportLandingIssue(map,hole,caster,destination,[],30)).toBe('destination_surface');
+    expect(terrainTeleportLandingIssue(map,{...hf,width:19},caster,destination,[],30)).toBe('scene');
+  });
+  it('uses the same manual reveal policy for native 3D maps',()=>{
+    const litMap={...map,fog:defaultMapFog(20,20)};
+    const dark={width:20,height:20,layer:'surface' as const,levels:new Uint8Array(400).fill(LIGHT_CODE_DARKNESS),sources:[]};
+    expect(terrainTeleportDestinationVisible(litMap,hf,caster,destination,DEFAULT_VISION_PROFILE,dark)).toBe(true);
+    expect(terrainTeleportDestinationVisible({...litMap,fog:{...litMap.fog,autoEnabled:true}},hf,caster,destination,DEFAULT_VISION_PROFILE,dark)).toBe(false);
+  });
   it('checks finite wall height and lighting from the elevated caster', () => {
-    const litMap = { ...map, fog: defaultMapFog(20, 20) };
+    const litMap = { ...map, fog: {...defaultMapFog(20, 20),autoEnabled:true} };
     const light = { width: 20, height: 20, layer: 'surface' as const, levels: new Uint8Array(400).fill(LIGHT_CODE_BRIGHT), sources: [] };
     const lowWall = { ...wall, kind: 'wall' as const, heightFeet: 3 };
     const elevated = { ...caster, elevation: 10 };

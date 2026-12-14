@@ -111,8 +111,9 @@ export function modelGroundFeet(hf: TerrainHeightfield, models: readonly Telepor
     if (!p.walkable || !contains(p,x,z)) continue;
     if(p.mesh){
       const h=meshTopAt(p.mesh,x,z);
+      // Complete geometry can prove there is no surface at this point.
+      // Empty corners of a mesh AABB must not invalidate the terrain below.
       if(h!==undefined)best=Math.max(best,h);
-      else unknown=Math.max(unknown,p.maxFeet);
     }else if (p.support.some(q => contains(q,x,z))) best = Math.max(best,p.maxFeet);
     else unknown = Math.max(unknown,p.maxFeet);
   }

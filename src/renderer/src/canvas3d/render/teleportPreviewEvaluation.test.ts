@@ -3,7 +3,7 @@ import { DEFAULT_VISION_PROFILE } from 'rules-engine/vision';
 import { defaultMapFog } from '../../../../shared/protocol';
 import { createTeleportPreviewEvaluator, snapTeleportDestination } from './teleportPreviewEvaluation';
 
-const map={id:'map',width:20,height:20,scene3d:'scene',walls:[],fog:defaultMapFog(20,20),
+const map={id:'map',width:20,height:20,scene3d:'scene',walls:[],fog:{...defaultMapFog(20,20),autoEnabled:true},
   lighting:{environment:'exterior' as const,timeOfDay:'day' as const,ambientOverride:null},lights:[],propLightOverrides:{}};
 const token={id:'caster',mapId:'map',position:{x:100,y:100},size:'medium' as const,
   elevation:0,ownerIds:[],characterId:null,visionFeet:null};
@@ -31,6 +31,10 @@ describe('3D teleport preview',()=>{
     expect(createTeleportPreviewEvaluator({...base,geometry:{...base.geometry,models:undefined}}).evaluate({x:400,y:100}).validity).toBe('unknown');
     expect(createTeleportPreviewEvaluator({...base,profile:undefined}).evaluate({x:400,y:100}).validity).toBe('unknown');
     expect(createTeleportPreviewEvaluator(base).evaluate({x:400,y:100}).validity).toBe('valid');
+  });
+  it('allows a revealed destination without a loaded vision profile when automatic fog is disabled',()=>{
+    const manual={...map,fog:defaultMapFog(20,20)};
+    expect(createTeleportPreviewEvaluator({...base,map:manual,profile:undefined}).evaluate({x:450,y:150}).validity).toBe('valid');
   });
   it('keeps a selected draft coordinate local and excludes invalid manual inputs',()=>{
     const evaluator=createTeleportPreviewEvaluator(base);

@@ -3,7 +3,7 @@ import {
   type PatchOp, type Point, type Role, type Token,
   toPointer,
 } from '../../shared/protocol';
-import { teleportDestinationProblem, teleportDestinationVisible, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible } from '../../shared/teleportation';
+import { teleportDestinationProblem, teleportMapSight, terrainTeleportLandingIssue, terrainTeleportDestinationVisible, TELEPORT_LANDING_MESSAGES } from '../../shared/teleportation';
 import { type SessionContext, notAllowed, violation } from './context';
 import { recordExploredOps } from './fog';
 import { riderOf } from './mounts';
@@ -28,18 +28,22 @@ export function teleportToken(ctx: SessionContext, playerId: string, role: Role,
   if ((!hf && token.elevation !== 0) || token.elevation < 0) throw violation('Camada ou elevação de origem não suportada');
   const tokens = Object.values(ctx.current.tokens);
   const problem = hf
-    ? terrainTeleportDestinationProblem(map, hf, token, destination, tokens, policy.distanceFeet, scene?.teleportModels ?? [])
+    ? terrainTeleportLandingIssue(map, hf, token, destination, tokens, policy.distanceFeet, scene?.teleportModels ?? [])
     : teleportDestinationProblem(map, token, destination, tokens, policy.distanceFeet);
-  if (problem === 'range') throw violation('Destino fora do alcance do teleporte');
-  if (problem !== undefined) throw violation('Destino indisponível para teleporte');
-  if (policy.requiresSight) {
+  if (problem === 'range') throw violation(TELEPORT_LANDING_MESSAGES.range);
+  if (problem === 'bounds') throw violation(TELEPORT_LANDING_MESSAGES.bounds);
+  if (problem !== undefined) throw violation(role==='gm'&&problem!=='blocked'
+    ? TELEPORT_LANDING_MESSAGES[problem] : 'Destino indisponível: espaço ou apoio bloqueado');
+  if(policy.requiresSight&&!map.fog.autoEnabled){
+    if(teleportMapSight(map,token,destination)!==true)throw violation('Destino fora da área revelada');
+  } else if (policy.requiresSight) {
     const profile = ctx.vision.profileFor(ctx.current, token, map);
     const light = computeMapLightGrid(map, tokens, hf ? { heightfield: hf, bakedPropLights: scene?.bakedPropLights ?? [] } : undefined);
     const visible = hf
       ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light, scene?.teleportModels ?? [])
-      : teleportDestinationVisible(map, token, destination, computeTokenVisionGrid(map, token, profile, light));
+      : teleportMapSight(map, token, destination, computeTokenVisionGrid(map, token, profile, light));
     if (!visible) {
-      throw violation('Destino indisponível para teleporte');
+      throw violation('Destino sem visão confirmada pelo conjurador');
     }
   }
   const moved = { ...token, position: destination, elevation: 0 };
