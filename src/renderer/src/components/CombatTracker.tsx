@@ -190,16 +190,40 @@ export function CombatTracker(props: DockProps) {
     return () => { alive = false; };
   }, [hasActors, view.rev]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = list.current;
     if (!node) return;
-    const container = node.closest('.table')?.querySelector('.map') ?? node.parentElement?.parentElement;
-    if (!container) return;
-    const observer = new ResizeObserver(() => {
-      setAvailable(vertical ? container.clientHeight - 245 : container.clientWidth - 80);
-    });
-    observer.observe(container);
-    return () => { observer.disconnect(); };
+    const table = node.closest('.table');
+    let container: Element | null = null;
+    const measure = () => {
+      if (!container?.isConnected) return;
+      const extent = vertical ? container.clientHeight : container.clientWidth;
+      // An unmounted or temporarily hidden viewer must not collapse the portraits.
+      if (extent > 0) setAvailable(Math.max(1, extent - (vertical ? 245 : 80)));
+    };
+    const observer = new ResizeObserver(measure);
+    const bind = () => {
+      const next = table ? table.querySelector(':scope > .map') : node.parentElement?.parentElement ?? null;
+      if (next === container) return;
+      observer.disconnect();
+      container = next;
+      if (container) {
+        measure();
+        observer.observe(container);
+      } else {
+        setAvailable(0);
+      }
+    };
+    // MapView replaces the entire map element when switching between 2D and 3D.
+    // Observe the stable table for that replacement, not the viewer's subtree.
+    const replacements = table ? new MutationObserver(bind) : null;
+    if (table && replacements) replacements.observe(table, { childList: true });
+    bind();
+    return () => {
+      replacements?.disconnect();
+      observer.disconnect();
+      container = null;
+    };
   }, [vertical, running]);
   useEffect(() => {
     active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
