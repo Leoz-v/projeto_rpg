@@ -379,12 +379,17 @@ describe('TableController: persistence failures', () => {
     const ana = app();
     await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
     await waitFor(gm.events, e => e.kind === 'state' && e.state.players[ana.playerId]?.connected === true);
-    // Preserve the real implementation; it is explicitly called with the database instance below.
+    expect(gm.controller.view()?.state.players[ana.playerId]?.connected).toBe(true);
+    // Fail based on the state being saved, not the order of calls to save().
+    let failAfterShutdown = true;
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const originalSave = CampaignDb.prototype.save;
-    const save = vi.spyOn(CampaignDb.prototype, 'save')
-      .mockImplementationOnce(function (this: CampaignDb, state, ops) { originalSave.call(this, state, ops); })
-      .mockImplementationOnce(() => { throw new Error('disk unavailable after shutdown'); });
+    const save = vi.spyOn(CampaignDb.prototype, 'save').mockImplementation(function (this: CampaignDb, state, ops) {
+      if (failAfterShutdown && state.players[ana.playerId]?.connected === false) {
+        throw new Error('disk unavailable after shutdown');
+      }
+      originalSave.call(this, state, ops);
+    });
     try {
       const leaving = gm.controller.leave();
       expect(gm.controller.hasTableLifecycle()).toBe(true);
@@ -395,6 +400,7 @@ describe('TableController: persistence failures', () => {
       await expect(gm.controller.send({ kind: 'chat.message', data: { text: 'Não aceitar' } })).rejects.toThrow('A rede foi encerrada');
       const snapshot: unknown = JSON.parse(gm.controller.recoverySnapshot());
       expect(snapshot).toMatchObject({ state: { players: { [ana.playerId]: { connected: false } } } });
+      failAfterShutdown = false;
       gm.controller.retryPersistence();
       expect(gm.controller.view()?.persistence).toEqual({ status: 'saved', recoveryOnly: true });
     } finally {
