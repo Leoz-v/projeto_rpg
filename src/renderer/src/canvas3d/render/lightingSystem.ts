@@ -160,15 +160,16 @@ export const LIGHTING_PRESETS: Record<Exclude<LightingPresetId, 'custom'>, Light
     preset: 'dungeon',
     sunAzimuthDeg: 315,
     sunElevationDeg: 62,
-    sunIntensity: 0.42,
-    sunColor: '#8aa0bd',
-    ambientIntensity: 0.22,
-    skyColor: '#2d3748',
-    groundColor: '#171412',
-    backdropColor: '#11151d',
-    fogEnabled: true,
-    fogColor: '#151a24',
-    shadowsEnabled: true,
+    sunIntensity: 0,
+    sunColor: '#ffffff',
+    // Neutral presentation fill for GM overview and darkvision; rules-level darkness is set by the solver.
+    ambientIntensity: 0.18,
+    skyColor: '#ffffff',
+    groundColor: '#ffffff',
+    backdropColor: '#101010',
+    fogEnabled: false,
+    fogColor: '#101010',
+    shadowsEnabled: false,
     pointLightsEnabled: true,
     pointLightIntensity: 1.9,
     pointLightRangeScale: 1.25,
@@ -331,6 +332,8 @@ export function extractLavaLightClusters(grid: TerrainGrid, maxClusters = 10): L
  * so switching to Dusk/Night/Dungeon visibly adapts unlit RS2 terrain too.
  */
 export function computeUnlitMoodTintHex(settings: LightingSettings): number {
+  // Indoor unlit materials are graded by the occluded vision/light mask, not a night tint.
+  if (settings.preset === 'dungeon') return 0xffffff;
   const sunHex = hexStringToNumber(settings.sunColor, 0xffffff);
   const skyHex = hexStringToNumber(settings.skyColor, 0xc6ddf5);
   const sr = ((sunHex >> 16) & 0xff) / 255;

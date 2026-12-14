@@ -29,7 +29,7 @@ import {
   resolveRendererTokenProfile,
   writePixel,
 } from '../../canvas/fog-render';
-import type { LightingPresetId } from './lightingSystem';
+import { createDefaultLightingSettings, type LightingPresetId, type LightingSettings } from './lightingSystem';
 
 /**
  * ShaderBit `@pixi/3d` e gerador de máscara de visão/iluminação ocluída em 3D (nota 0081):
@@ -139,10 +139,10 @@ export function applyVisionMaskToMaterial(
 }
 
 export function mapLightingConfigToPreset(config: MapLightingConfig): Exclude<LightingPresetId, 'custom'> {
+  if (config.environment === 'interior') return 'dungeon';
   if (config.ambientOverride === 'bright') return 'daylight';
   if (config.ambientOverride === 'dim') return 'twilight';
-  if (config.ambientOverride === 'darkness') return config.environment === 'interior' ? 'dungeon' : 'night';
-  if (config.environment === 'interior') return 'dungeon';
+  if (config.ambientOverride === 'darkness') return 'night';
   switch (config.timeOfDay) {
     case 'day':
       return 'daylight';
@@ -154,6 +154,16 @@ export function mapLightingConfigToPreset(config: MapLightingConfig): Exclude<Li
     case 'night':
       return 'night';
   }
+}
+
+/** Resolve presentation lighting without introducing celestial lighting indoors. */
+export function mapLightingConfigToSettings(config: MapLightingConfig): LightingSettings {
+  const settings = createDefaultLightingSettings(mapLightingConfigToPreset(config));
+  if (config.environment !== 'interior') return settings;
+  const ambientIntensity = config.ambientOverride === 'bright' ? 0.9
+    : config.ambientOverride === 'dim' ? 0.4
+      : settings.ambientIntensity;
+  return { ...settings, ambientIntensity };
 }
 
 function occludedLightByte(lightCode: number): number {

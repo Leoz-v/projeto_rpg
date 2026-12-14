@@ -218,6 +218,8 @@ export function LightingHudControls({
                   type="button"
                   className={map.lighting.timeOfDay === tod ? 'active' : ''}
                   aria-pressed={map.lighting.timeOfDay === tod}
+                  disabled={map.lighting.environment === 'interior'}
+                  title={map.lighting.environment === 'interior' ? 'O horário não afeta ambientes internos' : undefined}
                   onClick={() => void sendIntent({ kind: 'lighting.config', data: { mapId: map.id, timeOfDay: tod } }).then(onError)}
                 >
                   {TIME_OF_DAY_LABELS[tod]}

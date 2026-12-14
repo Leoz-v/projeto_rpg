@@ -68,6 +68,7 @@ export class TerrainRenderer {
   private rotationGizmoMesh: Mesh3D | null = null;
 
   private shadingMode: TerrainShadingMode = 'pbr_shadows';
+  private directionalTerrainShading = true;
   private showGrid = true;
   private gridSuppressed = false;
   private ghostAlpha: number | null = null;
@@ -146,6 +147,17 @@ export class TerrainRenderer {
   setShadingMode(mode: TerrainShadingMode): void {
     if (this.shadingMode === mode) return;
     this.shadingMode = mode;
+    this.refreshCachedChunkMeshes();
+  }
+
+  /** Interior maps must not retain the baked solar shading of the RS2 color buffers. */
+  setDirectionalTerrainShading(enabled: boolean): void {
+    if (this.directionalTerrainShading === enabled) return;
+    this.directionalTerrainShading = enabled;
+    if (this.shadingMode !== 'pbr_shadows') this.refreshCachedChunkMeshes();
+  }
+
+  private refreshCachedChunkMeshes(): void {
     for (let cz = 0; cz < this.grid.chunksZ; cz++) {
       for (let cx = 0; cx < this.grid.chunksX; cx++) {
         const idx = cz * this.grid.chunksX + cx;
@@ -290,11 +302,13 @@ export class TerrainRenderer {
     }
 
     const colors =
-      this.shadingMode === 'worldlab_flat'
-        ? built.colorsFlat
-        : this.shadingMode === 'rs2_gouraud'
-          ? built.colorsRs2
-          : built.colorsAlbedo;
+      !this.directionalTerrainShading
+        ? built.colorsAlbedo
+        : this.shadingMode === 'worldlab_flat'
+          ? built.colorsFlat
+          : this.shadingMode === 'rs2_gouraud'
+            ? built.colorsRs2
+            : built.colorsAlbedo;
     const material = this.shadingMode === 'pbr_shadows' ? this.pbrMaterial : this.rs2Material;
 
     const geometry = new Geometry3D({
