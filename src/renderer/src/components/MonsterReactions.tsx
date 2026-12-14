@@ -63,7 +63,7 @@ export function useMonsterReactions(state: SessionState, viewer: Viewer): Readon
 /** O token que fez a rolagem da entrada (o alvo da salvaguarda, ou o personagem da rolagem da ficha). */
 function rollerOf(entry: ChatEntry, state: SessionState, targetTokenId: string | undefined): Token | undefined {
   if (entry.kind === 'save_roll' && targetTokenId !== undefined) return state.tokens[targetTokenId];
-  if (entry.kind === 'd20_roll' && (entry.target.kind === 'skill' || entry.target.kind === 'save')) {
+  if (entry.kind === 'd20_roll' && (entry.target.kind === 'ability' || entry.target.kind === 'skill' || entry.target.kind === 'tool' || entry.target.kind === 'save')) {
     return Object.values(state.tokens).find((t) => t.characterId === entry.characterId && t.mapId === state.activeMapId);
   }
   return undefined;
