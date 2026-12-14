@@ -171,6 +171,7 @@ O cliente aguarda por padrão 30 s pela primeira resposta de cada ação. O prim
 - `ops` segue **JSON Patch (RFC 6902)**, restrito a `add`, `remove` e `replace`.
 - `rev` cresce de 1 em 1 por sessão. O cliente aplica um patch só se `baseRev` for igual à revisão local. Se houver lacuna, o cliente descarta o patch e manda `Intent` `session.resync`; o Host responde com `StateSnapshot`.
 - Cada cliente recebe o patch filtrado para o que pode ver (seção 2.12). O `rev` é o mesmo para todos; um patch pode chegar com `ops` vazio.
+- O diário de personagem usa patches por entrada (`/characters/<id>/journal/<índice>`); para terceiros, o Host recalcula os índices da lista compartilhada. Tornar uma anotação privada remove a entrada da visão pública. A lista inteira só é necessária ao inicializar o campo legado ou quando não há estado anterior para projetar o patch.
 
 ### 2.7.1 `StateTransferChunk`
 

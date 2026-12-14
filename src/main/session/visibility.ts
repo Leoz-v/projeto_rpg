@@ -575,6 +575,48 @@ function redactCharacterNotes(character: SessionCharacter, viewer: Viewer): Sess
   return publicCharacter;
 }
 
+/** Compara as listas autorizadas, sem transmitir os índices privados do Host. */
+function journalOps(
+  characterId: string,
+  before: SessionCharacter['journal'],
+  after: SessionCharacter['journal'],
+): PatchOp[] {
+  const path = toPointer('characters', characterId, 'journal');
+  if (after === undefined) return before === undefined ? [] : [{ op: 'remove', path }];
+  if (before === undefined) return [{ op: 'add', path, value: after }];
+
+  const ops: PatchOp[] = [];
+  const entries = [...before];
+  const ids = new Set(after.map(entry => entry.id));
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry && !ids.has(entry.id)) {
+      ops.push({ op: 'remove', path: toPointer('characters', characterId, 'journal', i) });
+      entries.splice(i, 1);
+    }
+  }
+  for (const [i, entry] of after.entries()) {
+    const entryPath = toPointer('characters', characterId, 'journal', i);
+    const current = entries[i];
+    if (current?.id !== entry.id) {
+      const oldIndex = entries.findIndex(item => item.id === entry.id);
+      if (oldIndex !== -1) {
+        ops.push({ op: 'remove', path: toPointer('characters', characterId, 'journal', oldIndex) });
+        entries.splice(oldIndex, 1);
+      }
+      ops.push({ op: 'add', path: entryPath, value: entry });
+      entries.splice(i, 0, entry);
+    } else if (current !== entry && (
+      current.revision !== entry.revision || current.updatedAt !== entry.updatedAt ||
+      current.title !== entry.title || current.content !== entry.content || current.visibility !== entry.visibility
+    )) {
+      ops.push({ op: 'replace', path: entryPath, value: entry });
+      entries[i] = entry;
+    }
+  }
+  return ops;
+}
+
 /** A lista filtrada também remove relações com facções que o jogador não conhece. */
 export function visibleFactions(state: SessionState, viewer: Viewer): NonNullable<SessionState['factions']> {
   const factions = state.factions ?? {};
@@ -829,6 +871,7 @@ export function opsFor(
     return getDetAfter(id).level === DETECTION_LEVELS.PRECISE;
   };
 
+  const projectedJournals = new Set<string>();
   const filtered = ops.flatMap((op): PatchOp[] => {
     // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
@@ -852,12 +895,13 @@ export function opsFor(
       if (field === 'journal' || field?.startsWith('journal/')) {
         if (!character) return [];
         if (character.ownerId === viewer.playerId) return [op];
-        const after = redactCharacterNotes(character, viewer).journal ?? [];
-        const beforeCharacter = prevState?.characters[characterPath[1]];
-        const before = beforeCharacter ? redactCharacterNotes(beforeCharacter, viewer).journal ?? [] : undefined;
-        if (before !== undefined && JSON.stringify(before) === JSON.stringify(after)) return [];
-        // Reenvia somente a lista pública; uma mudança shared -> private remove a entrada do cliente.
-        return [{ op: 'add', path: toPointer('characters', character.id, 'journal'), value: after }];
+        if (projectedJournals.has(character.id)) return [];
+        projectedJournals.add(character.id);
+        const after = redactCharacterNotes(character, viewer).journal;
+        const beforeCharacter = prevState?.characters[character.id];
+        const before = beforeCharacter ? redactCharacterNotes(beforeCharacter, viewer).journal : undefined;
+        // Sem estado anterior, mantém o fallback de lista pública.
+        return journalOps(character.id, before, after);
       }
     }
     // Com o estado anterior, o combate e os alvos são comparados inteiros no fim: esconder um token também os muda.

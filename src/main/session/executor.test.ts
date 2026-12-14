@@ -3808,3 +3808,78 @@ describe('HostSession: NPC published homebrew passive effects', () => {
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });
+
+describe('HostSession: entry-level journal patches', () => {
+  it('synchronizes changes at authorized indices without exposing private notes', () => {
+    const session = setup();
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Journal owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const path = `/characters/${characterId}/journal`;
+    let owner = session.viewFor(ANA.playerId);
+    let observer = session.viewFor(BRUNO.playerId);
+    let gm = session.viewFor(GM.playerId);
+    function step(intent: Intent, ownerOp: { op: string; path: string }, publicOp?: { op: string; path: string }) {
+      const result = session.handle(ANA.playerId, intent);
+      if (!result.change) throw new Error('missing journal change');
+      const ownerOps = session.patchFor(result.change, ANA.playerId).ops;
+      const publicOps = session.patchFor(result.change, BRUNO.playerId).ops;
+      const gmOps = session.patchFor(result.change, GM.playerId).ops;
+      expect(ownerOps).toEqual([expect.objectContaining(ownerOp)]);
+      expect(gmOps).toEqual(ownerOps);
+      expect(publicOps).toEqual(publicOp ? [expect.objectContaining(publicOp)] : []);
+      expect(JSON.stringify(publicOps)).not.toContain('secret text');
+      owner = applyPatch(owner, ownerOps);
+      observer = applyPatch(observer, publicOps);
+      gm = applyPatch(gm, gmOps);
+      expect(owner).toEqual(session.viewFor(ANA.playerId));
+      expect(observer).toEqual(session.viewFor(BRUNO.playerId));
+      expect(gm).toEqual(session.viewFor(GM.playerId));
+      expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    }
+    const shared = { title: 'Shared', content: 'public text', visibility: 'shared' as const };
+    const hidden = { title: 'Private', content: 'secret text', visibility: 'private' as const };
+    const create = (entry: typeof shared | typeof hidden): Intent => ({ kind: 'journal.create', data: { characterId, entry } });
+    step(create(shared), { op: 'add', path: path + '/0' }, { op: 'add', path: path + '/0' });
+    const publicId = session.state.characters[characterId]?.journal?.[0]?.id ?? '';
+    step(create(hidden), { op: 'add', path: path + '/0' });
+    const privateId = session.state.characters[characterId]?.journal?.[0]?.id ?? '';
+    step(create({ ...shared, title: 'Newest' }), { op: 'add', path: path + '/0' }, { op: 'add', path: path + '/0' });
+
+    const update = (entryId: string, expectedRevision: number, entry: typeof shared | typeof hidden): Intent => ({
+      kind: 'journal.update', data: { characterId, entryId, expectedRevision, entry },
+    });
+    const remove = (entryId: string, expectedRevision: number): Intent => ({
+      kind: 'journal.remove', data: { characterId, entryId, expectedRevision },
+    });
+    step(update(publicId, 1, { ...shared, title: 'Edited' }), { op: 'replace', path: path + '/2' }, { op: 'replace', path: path + '/1' });
+    step(update(privateId, 1, hidden), { op: 'replace', path: path + '/1' });
+    step(update(privateId, 2, shared), { op: 'replace', path: path + '/1' }, { op: 'add', path: path + '/1' });
+    step(update(publicId, 2, hidden), { op: 'replace', path: path + '/2' }, { op: 'remove', path: path + '/2' });
+
+    const before = session.state;
+    expect(rejection(session.handle(ANA.playerId, remove(privateId, 1)))).toBe('rule_violation');
+    expect(rejection(session.handle(ANA.playerId, update(privateId, 1, shared)))).toBe('rule_violation');
+    expect(rejection(session.handle(BRUNO.playerId, remove(privateId, 3)))).toBe('not_allowed');
+    expect(session.state).toBe(before);
+    step(remove(publicId, 3), { op: 'remove', path: path + '/2' });
+    step(remove(privateId, 3), { op: 'remove', path: path + '/1' }, { op: 'remove', path: path + '/1' });
+  });
+
+  it('initializes a missing legacy journal before using entry patches', () => {
+    const session = setup();
+    expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Legacy owner' } }))).toBe(true);
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const path = `/characters/${characterId}/journal`;
+    session.current = applyPatch(session.state, [{ op: 'remove', path }]);
+    const observer = session.viewFor(BRUNO.playerId);
+    const entry = { title: 'Legacy', content: 'secret text', visibility: 'private' as const };
+    const first = session.handle(ANA.playerId, { kind: 'journal.create', data: { characterId, entry } });
+    if (!first.change) throw new Error('missing journal initialization');
+    expect(first.change.ops).toEqual([{ op: 'add', path, value: [expect.objectContaining(entry)] }]);
+    const publicOps = session.patchFor(first.change, BRUNO.playerId).ops;
+    expect(publicOps).toEqual([{ op: 'add', path, value: [] }]);
+    expect(applyPatch(observer, publicOps)).toEqual(session.viewFor(BRUNO.playerId));
+    const second = session.handle(ANA.playerId, { kind: 'journal.create', data: { characterId, entry } });
+    expect(second.change?.ops).toEqual([{ op: 'add', path: path + '/0', value: expect.objectContaining(entry) }]);
+  });
+});
