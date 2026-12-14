@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE } from 'rules-engine/vision';
 import { defaultMapFog } from '../../../../shared/protocol';
+import { makeToken } from '../../../../shared/protocol/test-fixtures';
 import { createTeleportPreviewEvaluator, snapTeleportDestination } from './teleportPreviewEvaluation';
 
 const map={id:'map',width:20,height:20,scene3d:'scene',walls:[],fog:{...defaultMapFog(20,20),autoEnabled:true},
   lighting:{environment:'exterior' as const,timeOfDay:'day' as const,ambientOverride:null},lights:[],propLightOverrides:{}};
-const token={id:'caster',mapId:'map',position:{x:100,y:100},size:'medium' as const,
-  elevation:0,ownerIds:[],characterId:null,visionFeet:null};
+const token=makeToken({id:'caster',mapId:'map',position:{x:100,y:100}});
 const hf={width:20,length:20,heights:new Array<number>(441).fill(0),holes:new Array<number>(400).fill(0),interiorDepthFeet:12};
 const base={map,token,tokens:[token],distanceFeet:30,requiresSight:true,profile:DEFAULT_VISION_PROFILE,
   geometry:{heightfield:hf,models:[],bakedPropLights:[]},groundFeet:()=>0};

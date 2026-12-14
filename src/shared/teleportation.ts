@@ -1,4 +1,4 @@
-import { spaceSquares } from 'rules-engine';
+import { spaceSquares } from 'rules-engine/space';
 import { classifyPerception, type VisionProfile } from 'rules-engine/vision';
 import { decodeFogBits, getFogCell, hasTerrainLineOfSight3D, isSurfaceHole, lightLevelFromCode, sampleHeightFeet, segmentIntersectsSegment, wallBlocksFromPoint, wallBlocksVision, type MapLightGrid, type TerrainHeightfield, hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
 

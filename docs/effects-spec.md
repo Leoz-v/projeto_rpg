@@ -1018,3 +1018,7 @@ O resultado de cada ataque contra a CA (20 natural sempre acerta, 1 natural semp
 - Exaustão: −2 × nível nos testes d20 e −5 ft × nível no deslocamento.
 
 O motor implementa essas regras em `engine/sheet.ts`; o detalhamento está em `docs/decisions/0005-motor-da-ficha-derivada.md`.
+
+## Resolução declarativa de teleporte em magias
+
+Em `Spell.resolution`, a parte `{ "kind": "teleport", "subject": "self", "distanceFeet": 30, "requiresSight": true, "requiresUnoccupiedSpace": true }` resolve teleporte próprio, sem despacho pelo nome da magia. `distancePerSlotFeet` é um acréscimo inteiro positivo opcional por círculo acima do nível base (até 10000 ft de alcance total no círculo 9); não se aplica a truques. `timing` permite selecionar execução inicial (`cast`) ou posterior (`manual`); a parte só é usada uma vez por conjuração. `animation` aceita as configurações declarativas descritas em [teleportation.md](teleportation.md). O motor calcula o alcance resolvido; o Host valida o destino e o cliente apenas apresenta a prévia e os efeitos visuais. O [protocolo](network-protocol.md) define a intenção e o resultado.

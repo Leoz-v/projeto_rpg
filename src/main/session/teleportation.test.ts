@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VISION_PROFILE } from 'rules-engine/vision';
+import { makeToken } from '../../shared/protocol/test-fixtures';
 import { defaultMapFog, encodeFogBits, fullFogBits, LIGHT_CODE_BRIGHT, LIGHT_CODE_DARKNESS, PERCEPTION_CODE_BRIGHT_COLOR, PERCEPTION_CODE_SENSE_ONLY, type VisionGrid, type WallSegment } from '../../shared/protocol';
 import { supportsTerrainTeleport, teleportDestinationProblem, teleportDestinationVisible, teleportMapSight, terrainTeleportDestinationProblem, terrainTeleportDestinationVisible, terrainTeleportLandingIssue } from '../../shared/teleportation';
 
-const token = { id: 'caster', mapId: 'map', position: { x: 100, y: 100 }, size: 'medium' as const };
+const token = makeToken({ id: 'caster', mapId: 'map', position: { x: 100, y: 100 } });
 const map = { id: 'map', width: 20, height: 20, walls: [] as WallSegment[] };
 const wall: WallSegment = { id: 'wall', x1: 3, y1: 0, x2: 3, y2: 10, kind: 'window', open: false, locked: false, layer: 'surface', source: 'manual' };
 const check = (x: number, y: number, walls: WallSegment[] = [], tokens = [token]) =>
