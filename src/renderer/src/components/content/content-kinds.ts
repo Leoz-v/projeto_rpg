@@ -1,5 +1,5 @@
 import {
-  BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
   type Subclass,
 } from 'rules-engine/schemas';
 import { z } from 'zod';
@@ -26,8 +26,11 @@ export interface ContentEditorKind {
   /** Valida a definição inteira; os problemas vêm com o caminho do campo. */
   validate: (value: JsonValue) => { ok: true; payload: ContentPayload } | { ok: false; issues: z.core.$ZodIssue[] };
   blank: (id: string, name: string) => JsonValue;
-  /** A ficha do Tidy, só para leitura: o que a definição mostra. */
-  project: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
+  /**
+   * A ficha de item do Tidy, só para leitura: o que a definição mostra. Sem
+   * ela, a moldura é a ficha de NPC com a prévia do bloco (criaturas, nota 0240).
+   */
+  project?: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
 }
 
 const schemas = new Map<ContentKind, JsonSchema>();
@@ -288,7 +291,24 @@ export const SPELL_EDITOR: ContentEditorKind = {
   },
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR];
+/** Criaturas: a moldura é a ficha de NPC do Tidy com a prévia do bloco montada pelo processo main (nota 0240). */
+export const CREATURE_EDITOR: ContentEditorKind = {
+  kind: 'creature',
+  label: 'Criatura',
+  plural: 'Criaturas',
+  words: { new: 'Nova criatura', published: 'Publicadas', this: 'esta criatura' },
+  jsonSchema: () => jsonSchemaOf('creature', CreatureSchema),
+  validate: (value) => {
+    const parsed = CreatureSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'creature', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, size: ['medium'], type: 'humanoid', ac: 10, initiative: 0, hp: { average: 4, formula: '1d8' }, speed: { walk: 30 },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, passivePerception: 10, cr: 0, xp: 10, actions: [],
+  }),
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

@@ -1,4 +1,4 @@
-# 0240 — Áreas de magia independentes do chat
+# 0241 — Áreas de magia independentes do chat
 
 ## Contexto
 
