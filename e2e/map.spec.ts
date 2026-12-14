@@ -539,7 +539,9 @@ test('combat carousel keeps its size and proportions across viewer replacements'
   const portrait = dock.locator('.turn-order li:not(.current)').first();
   const viewer = page.getByRole('group', { name: 'Visualizador' });
   await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
-  const appearance = dock.locator('details.dock-settings');
+  const appearance = dock.locator('details.dock-settings').filter({
+    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
+  });
   await appearance.locator('summary').click();
   await appearance.getByRole('combobox', { name: 'Tamanho', exact: true }).selectOption('140');
   await expect(appearance.getByLabel('Ajustar ao espaço')).toBeChecked();
