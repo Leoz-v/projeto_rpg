@@ -1,10 +1,11 @@
-import { chargedItem, type InventoryEntry } from 'rules-engine';
-import { MAX_SAVED_ENCOUNTERS, toPointer, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
-import { type SessionContext, violation } from './context';
+import { chargedItem, spaceSquares, type InventoryEntry } from 'rules-engine';
+import { MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
+import { EMPTY_INVENTORY, type SessionContext, violation } from './context';
 import { startCombat } from './combat';
+import { createToken } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -22,6 +23,17 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   if (!current || current.revision !== intent.data.expectedRevision) throw violation('Encontro alterado ou removido');
   const path = toPointer('encounters', current.id);
   const replace = (changes: Partial<SavedEncounter>): PatchOp => ({ op: 'replace', path, value: { ...current, ...changes, revision: current.revision + 1 } });
+  if (intent.kind === 'encounter.blueprint.save') {
+    for (const variant of intent.data.blueprint.variants) {
+      for (const row of variant.enemies) {
+        if (!ctx.deps.creature(row.monsterId) || !ctx.deps.monsterExists(row.monsterId)) throw violation('Monstro não encontrado no compêndio');
+        for (const item of row.equipment) validateBlueprintItem(ctx, item);
+      }
+      for (const item of variant.loot) validateBlueprintItem(ctx, item);
+    }
+    return [replace({ blueprint: intent.data.blueprint })];
+  }
+  if (intent.kind === 'encounter.instantiate') return instantiateEncounter(ctx, current, intent.data);
   if (intent.kind === 'encounter.update') {
     const { name, description, mapId, tokenIds } = intent.data;
     checkRoster(mapId, tokenIds);
@@ -67,4 +79,62 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     return [replace({ inventory: validateTransferredInventory(inventory) }), { op: 'replace', path: toPointer('characters', character.id, 'inventory'), value: validateTransferredInventory(personal) }];
   }
   return [replace({ inventory: validateTransferredInventory(inventory) })];
+}
+
+type BlueprintItem = EncounterBlueprint['variants'][number]['loot'][number] | EncounterBlueprint['variants'][number]['enemies'][number]['equipment'][number];
+
+function validateBlueprintItem(ctx: SessionContext, item: BlueprintItem): void {
+  const problems = ctx.deps.itemProblems(item);
+  if (problems.length) throw violation(problems[0] ?? 'Item inválido');
+  const definition = ctx.deps.item(item.itemId);
+  if (!definition || (definition.kind === 'gear' && (definition.service || definition.vehicle))) throw violation('Item inválido');
+  if (item.quantity > 1 && chargedItem(definition)) throw violation('Cadastre itens com cargas individualmente');
+  if ('equipped' in item && item.equipped && !['weapon', 'armor', 'magic_item'].includes(definition.kind)) throw violation('Este item não pode ser equipado');
+}
+
+function freshItem(ctx: SessionContext, item: BlueprintItem): InventoryEntry {
+  validateBlueprintItem(ctx, item);
+  const { itemId, quantity, baseItemId, variantId, spellId } = item;
+  return { instanceId: ctx.deps.newId(), itemId, quantity, equipped: 'equipped' in item && item.equipped === true, attuned: false,
+    ...(baseItemId === undefined ? {} : { baseItemId }), ...(variantId === undefined ? {} : { variantId }), ...(spellId === undefined ? {} : { spellId }) };
+}
+
+/** Deployment creates an independent encounter without modifying the template. */
+function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data: Extract<EncounterIntent, { kind: 'encounter.instantiate' }>['data']): PatchOp[] {
+  if (ctx.current.combat) throw violation('Instancie o encontro fora de combate');
+  if (Object.keys(ctx.current.encounters ?? {}).length >= MAX_SAVED_ENCOUNTERS) throw violation('Limite de encontros atingido');
+  const variant = source.blueprint?.variants.find(v => v.name === data.variant);
+  if (!variant) throw violation('Variante não encontrada');
+  const map = ctx.map(data.mapId);
+  const tokenIds: string[] = [];
+  const occupied = Object.values(ctx.current.tokens).filter(t => t.mapId === map.id).map(t => ({ ...t.position, side: spaceSquares(t.size) * WORLD_UNITS_PER_CELL }));
+  const steps: (() => PatchOp[])[] = [];
+  for (const row of variant.enemies) {
+    const creature = ctx.deps.creature(row.monsterId);
+    const size = creature?.size[0];
+    if (!creature || !size || !ctx.deps.monsterExists(row.monsterId)) throw violation('Monstro não encontrado no compêndio');
+    const range = row.positions.length - row.min + 1;
+    const count = row.min + (range === 1 ? 0 : ctx.deps.rng.roll(range) - 1);
+    for (const offset of row.positions.slice(0, count)) {
+      const position = { x: data.origin.x + offset.x, y: data.origin.y + offset.y };
+      ctx.requireInside(map, position, size);
+      const side = spaceSquares(size) * WORLD_UNITS_PER_CELL;
+      if (occupied.some(p => position.x < p.x + p.side && p.x < position.x + side && position.y < p.y + p.side && p.y < position.y + side)) throw violation('Posição inicial ocupada');
+      occupied.push({ ...position, side });
+      steps.push(() => {
+        const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position });
+        tokenIds.push(token.id);
+        if (row.equipment.length) {
+          const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: row.equipment.map(item => freshItem(ctx, item)) });
+          ops.push({ op: 'add', path: toPointer('tokens', token.id, 'npcInventory'), value: { revision: 1, inventory } });
+        }
+        return ops;
+      });
+    }
+  }
+  const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: variant.loot.filter(item => item.chance === 100 || (item.chance > 0 && ctx.deps.rng.roll(100) <= item.chance)).map(item => freshItem(ctx, item)) });
+  return ctx.inSequence([], [...steps, () => {
+    const encounter: SavedEncounter = { id: ctx.deps.newId(), revision: 1, name: (source.name + ' — ' + variant.name).slice(0, 100), description: source.description, mapId: map.id, tokenIds, inventory };
+    return [{ op: 'add', path: toPointer('encounters', encounter.id), value: encounter }];
+  }]);
 }

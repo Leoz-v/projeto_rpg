@@ -1,4 +1,4 @@
-import { type Compendium, type Grant, loadSrdCompendium, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, MAX_CONTENT_REVISION,
   type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role,
@@ -63,6 +63,40 @@ export function contentReferenceProblem(compendium: Compendium, payload: Content
     }
     case 'feat':
       return grantReferenceProblem(compendium, payload.definition.grants);
+    case 'creature': {
+      // As magias do bloco, o equipamento e as outras formas (nota 0240).
+      const creature = payload.definition;
+      const spell = monsterSpells(creature).find(entry => !compendium.spells.some(known => known.id === entry.spellId));
+      if (spell) return `Magia inexistente: ${spell.spellId}`;
+      const gear = creature.gear.find(entry => entry.itemId !== undefined && !compendium.items.some(item => item.id === entry.itemId));
+      if (gear) return `Item inexistente: ${gear.itemId ?? ''}`;
+      const form = creature.traits.find(trait => trait.becomes && trait.becomes.monsterId !== creature.id && resolveCreature(compendium.creatures, compendium.spells, trait.becomes.monsterId) === undefined);
+      return form?.becomes ? `Criatura inexistente: ${form.becomes.monsterId}` : undefined;
+    }
+    case 'affliction': {
+      // A criatura e a ação que amaldiçoam, as espécies imunes, as magias que acabam e a pomada (nota 0243).
+      const affliction = payload.definition;
+      for (const id of affliction.source?.monsters ?? []) {
+        const monster = resolveCreature(compendium.creatures, compendium.spells, id);
+        if (!monster) return `Criatura inexistente: ${id}`;
+        const actionId = affliction.source?.actionId ?? '';
+        if (![...monster.actions, ...monster.traits].some(entry => entry.id === actionId)) return `Ação inexistente em ${monster.name}: ${actionId}`;
+      }
+      const species = affliction.immuneSpecies.find(id => !compendium.species.some(known => known.id === id));
+      if (species) return `Espécie inexistente: ${species}`;
+      const spell = affliction.endedBy.find(id => !compendium.spells.some(known => known.id === id));
+      if (spell) return `Magia inexistente: ${spell}`;
+      const tool = affliction.ointment?.tool;
+      return tool !== undefined && !compendium.items.some(item => item.id === tool) ? `Item inexistente: ${tool}` : undefined;
+    }
+    case 'spell': {
+      // As classes da lista e as criaturas invocadas (nota 0239).
+      const spell = payload.definition;
+      const cls = spell.classes.find(id => !compendium.classes.some(known => known.id === id));
+      if (cls) return `Classe inexistente: ${cls}`;
+      const creature = spell.summon?.options.find(option => resolveCreature(compendium.creatures, [spell, ...compendium.spells], option.monsterId) === undefined);
+      return creature ? `Criatura inexistente: ${creature.monsterId}` : undefined;
+    }
     default:
       return undefined;
   }

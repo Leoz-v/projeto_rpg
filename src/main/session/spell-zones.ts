@@ -1,5 +1,5 @@
 import { footprintInArea, placeArea } from 'rules-engine';
-import { concentrationMatchesCast, type AreaTemplate, type ChatEntry, type PatchOp, type SpellEffectPart, type Token } from '../../shared/protocol';
+import { concentrationMatchesCast, type AreaTemplate, type PatchOp, type SpellEffectPart, type SpellZoneCast, type Token } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { applySpellFailure } from './casting';
 import type { SessionContext } from './context';
@@ -13,19 +13,18 @@ import { footprintOf } from './templates';
  * botão. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`.
  */
 
-type CastEntry = Extract<ChatEntry, { kind: 'spell_cast' }>;
 type SavePart = Extract<SpellEffectPart, { kind: 'save' }>;
 
 interface Zone {
   template: AreaTemplate;
-  entry: CastEntry;
+  entry: SpellZoneCast;
   partIndex: number;
   part: SavePart;
 }
 
 /** A magia ainda vale: quem conjurou segue no mapa e, se é de Concentração, concentrado nela. */
-function stillActive(ctx: SessionContext, entry: CastEntry): boolean {
-  const spellId = entry.effect?.spellId;
+function stillActive(ctx: SessionContext, entry: SpellZoneCast): boolean {
+  const spellId = entry.effect.spellId;
   if (entry.tokenId !== undefined) {
     const token = ctx.current.tokens[entry.tokenId];
     return token !== undefined && (!entry.concentration || concentrationMatchesCast(token.concentration, spellId, entry.id));
@@ -39,9 +38,9 @@ function zonesOn(ctx: SessionContext, mapId: string): Zone[] {
   return Object.values(ctx.current.templates).flatMap((template) => {
     const { source } = template;
     if (template.mapId !== mapId || !template.lasting || !source || !('entryId' in source)) return [];
-    const entry = ctx.current.chat.find((e): e is CastEntry => e.kind === 'spell_cast' && e.id === source.entryId);
-    const part = entry?.effect?.parts[source.part];
-    if (!entry || part?.kind !== 'save' || !part.zone || !stillActive(ctx, entry)) return [];
+    const entry = template.spellZone;
+    const part = entry?.effect.parts[source.part];
+    if (!entry || entry.id !== source.entryId || part?.kind !== 'save' || !part.zone || !stillActive(ctx, entry)) return [];
     return [{ template, entry, partIndex: source.part, part }];
   });
 }
@@ -65,7 +64,6 @@ function zoneSave(ctx: SessionContext, playerId: string, zone: Zone, tokenId: st
   if (done.some((z) => current(z) && z.templateId === zone.template.id && z.tokenId === tokenId)) return [];
   const { entry, part, partIndex } = zone;
   const effect = entry.effect;
-  if (!effect) return [];
   const mark = ctx.replaceCombat({ ...combat, zoneSaves: [...done.filter(current), { templateId: zone.template.id, tokenId, round: combat.round, turnTokenId }].slice(-200) });
   const [condition] = part.onFailConditions;
   const spellOf = { entryId: entry.id, part: partIndex };
@@ -83,10 +81,10 @@ function zoneSave(ctx: SessionContext, playerId: string, zone: Zone, tokenId: st
     against: { source: 'spell', ...(condition ? { condition } : {}) },
     visibility: 'public',
     spellOf,
-    pending: { spell: spellOf },
+    pending: { spell: { ...spellOf, zone: entry } },
   });
   const failed = saves.failed;
-  return ctx.inSequence([mark, ...saves.ops], failed.length > 0 ? [() => applySpellFailure(ctx, playerId, spellOf, failed, saves.entryId)] : []);
+  return ctx.inSequence([mark, ...saves.ops], failed.length > 0 ? [() => applySpellFailure(ctx, playerId, { ...spellOf, zone: entry }, failed, saves.entryId)] : []);
 }
 
 /** No início do turno do token: as áreas em que ele está. */

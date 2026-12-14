@@ -66,6 +66,8 @@ export interface TidyNpcSheetProps {
   inventoryPanel?: ReactNode;
   /** Existing host-owned effects and duration controls for the linked token. */
   actorEffectsPanel?: ReactNode;
+  /** The creation tool editor for a homebrew creature (note 0240): an "Editar" tab, opened first. */
+  editorPanel?: ReactNode;
   /** Existing host combat controls for explicitly supported action IDs. */
   combatActions?: NpcCombatActions;
   /** Host-advertised form selection/reversion, independent of block loading. */
@@ -121,6 +123,7 @@ function NpcSheetInstance({
   canControlToken = isGm,
   inventoryPanel,
   actorEffectsPanel,
+  editorPanel,
   combatActions,
   formControls,
   onNpcRoll,
@@ -220,7 +223,8 @@ function NpcSheetInstance({
     { id: 'effects', title: 'Efeitos', iconClass: 'fas fa-bolt' },
     { id: 'biography', title: 'Biografia', iconClass: 'fas fa-book-open' },
     { id: 'journal', title: 'Diário', iconClass: 'fas fa-feather' },
-  ], customTabs, 'statblock', { documentName: 'Actor', type: 'npc', id: sheetId });
+    { id: 'editor', title: 'Editar', iconClass: 'fas fa-pen-to-square', available: editorPanel != null },
+  ], customTabs, editorPanel != null ? 'editor' : 'statblock', { documentName: 'Actor', type: 'npc', id: sheetId });
   const sidebar = useActorSidebarPreference('npc', tabSelection.selectedTabId);
   const conditionPermissions = { canEdit: canEdit && tabSelection.isTabActive('effects'), isGm };
   const conditionImmunities = npcConditionImmunities(effectiveDefenses?.conditionImmunities);
@@ -765,6 +769,12 @@ function NpcSheetInstance({
                     </div>
                   </div>
                 </TidyPersistentTab>
+
+                {editorPanel != null && <TidyPersistentTab active={tabSelection.isTabActive('editor')} available={tabSelection.isTabAvailable('editor')}>
+                  <div {...tabPanelAttributes('editor', tabSelection.isTabActive('editor'), 'tidy-tab')}>
+                    <div className="tidy5e-embedded-panel">{editorPanel}</div>
+                  </div>
+                </TidyPersistentTab>}
 
                 {tabSelection.customTabs.map(tab => (
 

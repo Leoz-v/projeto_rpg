@@ -1,16 +1,14 @@
 import {
-  BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Subclass,
+  AfflictionSchema, BackgroundSchema, ClassSchema, CreatureSchema, FeatSchema, HazardSchema, TrapSchema, type Affliction, type Hazard, type Trap, SpeciesSchema, SpellSchema, SubclassSchema, type Background, type Class, type Feat, type Grant, type Species, type Spell,
+  type Subclass,
 } from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
 import { valueLabel } from './labels';
+import type { ContentRefs } from './references';
 import type { JsonSchema, JsonValue } from './schema-form';
 
-/** As entradas que um campo pode citar: as do SRD e as da campanha (nota 0238). */
-export interface ContentRefs {
-  classes: readonly { id: string; name: string; draft?: boolean }[];
-}
 
 /**
  * Os tipos que a ferramenta de criação já edita (notas 0231 e 0234): o
@@ -28,10 +26,11 @@ export interface ContentEditorKind {
   /** Valida a definição inteira; os problemas vêm com o caminho do campo. */
   validate: (value: JsonValue) => { ok: true; payload: ContentPayload } | { ok: false; issues: z.core.$ZodIssue[] };
   blank: (id: string, name: string) => JsonValue;
-  /** A ficha do Tidy, só para leitura: o que a definição mostra. */
-  project: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
-  /** Troca os campos que citam outras entradas por uma lista com os nomes. */
-  withRefs?: (form: JsonSchema, refs: ContentRefs, value: JsonValue) => JsonSchema;
+  /**
+   * A ficha de item do Tidy, só para leitura: o que a definição mostra. Sem
+   * ela, a moldura é a ficha de NPC com a prévia do bloco (criaturas, nota 0240).
+   */
+  project?: (value: JsonValue, refs?: ContentRefs) => TidyItemSheetData;
 }
 
 const schemas = new Map<ContentKind, JsonSchema>();
@@ -216,16 +215,6 @@ export const CLASS_EDITOR: ContentEditorKind = {
   },
 };
 
-/**
- * Uma referência como lista de opções com os nomes. O valor atual entra mesmo
- * que não exista mais, para o seletor não mostrar outra opção no lugar dele.
- */
-export function referenceChoice(options: ContentRefs['classes'], current: unknown): JsonSchema {
-  const listed = options.map(option => ({ const: option.id, title: option.draft ? `${option.name} (rascunho)` : option.name }));
-  const missing = typeof current === 'string' && !options.some(option => option.id === current) ? [{ const: current, title: `${current} (não encontrada)` }] : [];
-  return { type: 'string', oneOf: [...missing, ...listed] };
-}
-
 export const SUBCLASS_EDITOR: ContentEditorKind = {
   kind: 'subclass',
   label: 'Subclasse',
@@ -253,13 +242,163 @@ export const SUBCLASS_EDITOR: ContentEditorKind = {
       },
     };
   },
-  withRefs: (form, refs, value) => ({
-    ...form,
-    properties: { ...form.properties, classId: referenceChoice(refs.classes, sourceOf(value).classId) },
+};
+
+/** As escolas como a ficha do Tidy as lista. */
+const SCHOOL_CODE: Record<Spell['school'], string> = {
+  abjuration: 'abj', conjuration: 'con', divination: 'div', enchantment: 'enc', evocation: 'evo', illusion: 'ill', necromancy: 'nec', transmutation: 'trs',
+};
+
+export const SPELL_EDITOR: ContentEditorKind = {
+  kind: 'spell',
+  label: 'Magia',
+  plural: 'Magias',
+  words: { new: 'Nova magia', published: 'Publicadas', this: 'esta magia' },
+  jsonSchema: () => jsonSchemaOf('spell', SpellSchema),
+  validate: (value) => {
+    const parsed = SpellSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'spell', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, level: 1, school: 'evocation', castingTime: 'Action', range: '60 feet', components: { verbal: true, somatic: true },
+    duration: 'Instantaneous', concentration: false, ritual: false, classes: [], description: name, resolution: [],
+  }),
+  project: (value) => {
+    const parsed = SpellSchema.safeParse(value);
+    const spell: Partial<Spell> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const description = text(source.description);
+    const components = spell.components
+      ? [spell.components.verbal ? 'V' : '', spell.components.somatic ? 'S' : '', spell.components.material ? 'M' : ''].filter(Boolean).join(', ')
+      : undefined;
+    return {
+      id: text(source.id) ?? 'homebrew_spell',
+      name: text(source.name) ?? 'Magia sem nome',
+      subtype: 'spell',
+      ...(description ? { description } : {}),
+      details: {
+        level: spell.level,
+        school: spell.school ? SCHOOL_CODE[spell.school] : undefined,
+        castingTime: spell.castingTime,
+        range: spell.range,
+        duration: spell.duration,
+        components: components || undefined,
+        materials: spell.components?.material,
+        concentration: spell.concentration,
+        ritual: spell.ritual,
+      },
+    };
+  },
+};
+
+/** Criaturas: a moldura é a ficha de NPC do Tidy com a prévia do bloco montada pelo processo main (nota 0240). */
+export const CREATURE_EDITOR: ContentEditorKind = {
+  kind: 'creature',
+  label: 'Criatura',
+  plural: 'Criaturas',
+  words: { new: 'Nova criatura', published: 'Publicadas', this: 'esta criatura' },
+  jsonSchema: () => jsonSchemaOf('creature', CreatureSchema),
+  validate: (value) => {
+    const parsed = CreatureSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'creature', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, size: ['medium'], type: 'humanoid', ac: 10, initiative: 0, hp: { average: 4, formula: '1d8' }, speed: { walk: 30 },
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, passivePerception: 10, cr: 0, xp: 10, actions: [],
   }),
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR];
+/** A ficha de item do Tidy com um tipo fora dos itens: o rótulo, o ícone e os dados (nota 0243). */
+function customSheet(value: JsonValue, fallback: string, kind: { label: string; icon: string }, details: Record<string, string | number | boolean | undefined>): TidyItemSheetData {
+  const source = sourceOf(value);
+  const description = text(source.description);
+  return {
+    id: text(source.id) ?? 'homebrew_entry',
+    name: text(source.name) ?? fallback,
+    subtype: 'feat',
+    customKind: kind,
+    ...(description ? { description } : {}),
+    details,
+  };
+}
+
+const save = (value: { ability: string; dc: number } | undefined): string | undefined => (value ? `${valueLabel(value.ability)} CD ${value.dc}` : undefined);
+
+export const TRAP_EDITOR: ContentEditorKind = {
+  kind: 'trap',
+  label: 'Armadilha',
+  plural: 'Armadilhas',
+  words: { new: 'Nova armadilha', published: 'Publicadas', this: 'esta armadilha' },
+  jsonSchema: () => jsonSchemaOf('trap', TrapSchema),
+  validate: (value) => {
+    const parsed = TrapSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'trap', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, severity: 'Nuisance Trap (Levels 1-4)', levels: '1-4', trigger: 'Uma criatura pisa na placa de pressão.', duration: 'Instantaneous',
+    targets: 'creature', size: 5, tiers: [], description: name,
+  }),
+  project: (value) => {
+    const parsed = TrapSchema.safeParse(value);
+    const trap: Partial<Trap> = parsed.success ? parsed.data : {};
+    return customSheet(value, 'Armadilha sem nome', { label: 'Armadilha', icon: 'fas fa-dungeon' }, {
+      Gravidade: trap.severity, Níveis: trap.levels, Gatilho: trap.trigger, Duração: trap.duration,
+      Alvo: trap.targets ? (trap.targets === 'area' ? 'Todos na área' : 'Quem a dispara') : undefined,
+      'Tamanho (ft)': trap.size, Salvaguarda: save(trap.effect?.save), 'Volta a valer': trap.resets,
+    });
+  },
+};
+
+const EVERY: Record<NonNullable<Hazard['every']>, string> = { turn: 'A cada turno', minute: 'A cada minuto', hour: 'A cada hora', day: 'A cada dia' };
+
+export const HAZARD_EDITOR: ContentEditorKind = {
+  kind: 'hazard',
+  label: 'Perigo',
+  plural: 'Perigos',
+  words: { new: 'Novo perigo', published: 'Publicados', this: 'este perigo' },
+  jsonSchema: () => jsonSchemaOf('hazard', HazardSchema),
+  validate: (value) => {
+    const parsed = HazardSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'hazard', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, group: 'hazard', apply: { kind: 'note' }, description: name }),
+  project: (value) => {
+    const parsed = HazardSchema.safeParse(value);
+    const hazard: Partial<Hazard> = parsed.success ? parsed.data : {};
+    const apply = hazard.apply;
+    return customSheet(value, 'Perigo sem nome', { label: 'Perigo', icon: 'fas fa-triangle-exclamation' }, {
+      Grupo: hazard.group ? valueLabel(hazard.group) : undefined, Repete: hazard.every ? EVERY[hazard.every] : undefined,
+      Efeito: apply ? valueLabel(apply.kind) : undefined, Salvaguarda: apply?.kind === 'save' ? save(apply) : undefined,
+    });
+  },
+};
+
+export const AFFLICTION_EDITOR: ContentEditorKind = {
+  kind: 'affliction',
+  label: 'Maldição ou contágio',
+  plural: 'Maldições e contágios',
+  words: { new: 'Nova maldição ou contágio', published: 'Publicados', this: 'esta maldição ou contágio' },
+  jsonSchema: () => jsonSchemaOf('affliction', AfflictionSchema),
+  validate: (value) => {
+    const parsed = AfflictionSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'affliction', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({ id, name, kind: 'curse', immuneSpecies: [], symptoms: { conditions: [] }, endedBy: ['remove_curse'], notes: [], description: name }),
+  project: (value) => {
+    const parsed = AfflictionSchema.safeParse(value);
+    const affliction: Partial<Affliction> = parsed.success ? parsed.data : {};
+    const label = affliction.kind === 'contagion' ? 'Contágio' : 'Maldição';
+    return customSheet(value, `${label} sem nome`, { label, icon: 'fas fa-skull' }, {
+      Exposição: save(affliction.infection), Incubação: affliction.incubation ? `${affliction.incubation} dias` : undefined,
+      Sintomas: affliction.symptoms?.conditions.map(condition => valueLabel(condition)).join(', ') || undefined,
+      Combater: save(affliction.fight), 'Acaba ao amanhecer': affliction.endsAtDawn,
+    });
+  },
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [
+  SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR, CREATURE_EDITOR, TRAP_EDITOR, HAZARD_EDITOR, AFFLICTION_EDITOR,
+];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

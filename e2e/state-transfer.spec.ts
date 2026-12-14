@@ -1,12 +1,11 @@
 import type { VttApi } from '../src/shared/ipc';
 import type { GameMap, NewWallSegment } from '../src/shared/protocol';
-import { chat, expect, freePort, hostCampaign, joinTable, say, test } from './support/app';
+import { chat, expect, hostCampaign, joinTable, say, test } from './support/app';
 import { stateOf } from './support/map';
 
 test('a player joins a large campaign and still receives live updates', async ({ open }) => {
-  const port = await freePort();
   const gm = await open('Mestre');
-  await hostCampaign(gm, 'Atlas da campanha', port);
+  const port = await hostCampaign(gm, 'Atlas da campanha');
   await gm.page.evaluate(async () => {
     const vtt = (window as unknown as { vtt: VttApi }).vtt;
     const walls: NewWallSegment[] = Array.from({ length: 1_200 }, (_, index) => {

@@ -40,7 +40,7 @@ export function finishRest(ctx: SessionContext, playerId: string): PatchOp[] {
   });
   for (const character of characters) {
     // A maldição que tira os benefícios do descanso (Rakshasa, Incubus, Mummy Lord; nota 0137).
-    const cursed = restRules(character).noBenefit[rest.kind];
+    const cursed = restRules(ctx, character).noBenefit[rest.kind];
     if (cursed !== undefined) {
       notes.push(`${character.name}: sem os benefícios do descanso (${cursed})`);
       continue;
@@ -132,7 +132,7 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
   const recovered: string[] = [];
   const sheet = ctx.deps.characterSheet(character);
   // Restlessness (Sewer Plague; nota 0133): com Exaustão, o descanso longo não devolve PV nem tira Exaustão.
-  const restless = restRules(character).noLongRestRecovery;
+  const restless = restRules(ctx, character).noLongRestRecovery;
   if (restless) recovered.push('Contágio (Restlessness): sem PV nem Exaustão');
   if (sheet && character.hp.damage > 0 && !character.deathSaves.dead && !restless) {
     const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: character.hp.damage });
@@ -140,7 +140,7 @@ function longRest(ctx: SessionContext, playerId: string, character: SessionChara
     recovered.push(`PV cheios (+${healed.result.hpChange})`);
   }
   // Os PV máximos tirados pela maldição voltam depois de ela acabar (nota 0137).
-  const maxBack = maxHpBackAfterLongRest(character);
+  const maxBack = maxHpBackAfterLongRest(ctx, character);
   ops.push(...maxBack.ops);
   if (maxBack.note !== undefined) recovered.push(maxBack.note);
   // A penalidade de voltar dos mortos cai 1 (nota 0139), sobre os ajustes que o descanso já mudou.
@@ -211,7 +211,7 @@ export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, d
   const conModifier = sheet.abilities.con.modifier;
   // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
   const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
-  const weak = restRules(character).halfHitDice;
+  const weak = restRules(ctx, character).halfHitDice;
   const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: weak ? halvedHitDieHealing(full) : full });
   const key = String(data.die) as keyof SessionCharacter['hitDiceSpent'];
   return [

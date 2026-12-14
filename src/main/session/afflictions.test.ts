@@ -258,3 +258,28 @@ describe('HostSession: curses and magical contagions (note 0133)', () => {
     expect(t.last('hazard_applied')?.notes).toEqual(['Herói: a espécie é imune']);
   });
 });
+
+describe('HostSession: homebrew curses and hazards from the campaign catalog (note 0243)', () => {
+  const publish = (t: ReturnType<typeof table>, content: Extract<Intent, { kind: 'content.create' }>['data']['content']) => {
+    expect(applied(t.session.handle(GM.playerId, { kind: 'content.create', data: { content } }))).toBe(true);
+    const record = Object.values(t.session.state.content ?? {}).find((r) => r.definition.id === content.definition.id);
+    if (!record) throw new Error('missing record');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'content.publish', data: { id: record.id, expectedRevision: 1 } }))).toBe(true);
+  };
+
+  it('applies a published contagion and hazard like the SRD ones; drafts stay unknown', () => {
+    const t = table();
+    const rot = compendium.afflictions.find((a) => a.id === 'sight_rot');
+    const heat = compendium.hazards.find((h) => h.apply.kind === 'save' && h.apply.damage.length === 0 && h.apply.exhaustion);
+    if (!rot || !heat) throw new Error('srd entries missing');
+    expect(reason(t.expose('homebrew_eye_rot', ['Herói']))).toBe('Maldição ou contágio não encontrado no compêndio');
+    publish(t, { kind: 'affliction', definition: { ...rot, id: 'homebrew_eye_rot', name: 'Olho podre' } });
+    expect(applied(t.expose('homebrew_eye_rot', ['Herói']))).toBe(true);
+    expect(t.state('homebrew_eye_rot')).toEqual({ id: 'homebrew_eye_rot' });
+    expect(t.conditions()).toEqual(['blinded']);
+
+    publish(t, { kind: 'hazard', definition: { ...heat, id: 'homebrew_heat', name: 'Calor' } });
+    expect(applied(t.session.handle(GM.playerId, { kind: 'hazard.apply', data: { hazardId: 'homebrew_heat', targetTokenIds: [t.token('Bia')] } }))).toBe(true);
+    expect(t.character('Bia').conditions.exhaustion).toBe(1);
+  });
+});

@@ -542,13 +542,6 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
       );
     }
   }
-  for (const template of Object.values(ctx.current.templates)) {
-    const source = template.source;
-    const entry = !template.spell && source && 'entryId' in source ? ctx.current.chat.find((e) => e.id === source.entryId) : undefined;
-    const legacyMatch = link.castingId === undefined && entry?.kind === 'spell_cast' && entry.concentration &&
-      entry.spellId === link.spellId && ('characterId' in link ? entry.characterId === link.characterId : entry.tokenId === link.tokenId);
-    if (sameSpellLink(template.spell, link) || legacyMatch) ops.push({ op: 'remove', path: toPointer('templates', template.id) });
-  }
   ops.push(...removeSpellLights(ctx, link));
   return ops;
 }

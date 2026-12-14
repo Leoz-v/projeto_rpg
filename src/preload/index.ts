@@ -33,6 +33,7 @@ const api: VttApi = {
   spellCatalog: (level) => ipcRenderer.invoke(IpcChannel.spellCatalog, level),
   contentTemplates: (kind) => ipcRenderer.invoke(IpcChannel.contentTemplates, kind),
   contentTemplate: (request) => ipcRenderer.invoke(IpcChannel.contentTemplate, request),
+  previewMonsterBlock: (definition) => ipcRenderer.invoke(IpcChannel.previewMonsterBlock, definition),
   searchItems: (query) => ipcRenderer.invoke(IpcChannel.searchItems, query),
   inventoryLabels: (entries) => ipcRenderer.invoke(IpcChannel.inventoryLabels, entries),
   groupSheetSnapshot: (id) => ipcRenderer.invoke(IpcChannel.groupSheetSnapshot, id),

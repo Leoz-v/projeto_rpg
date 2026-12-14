@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -26,18 +27,33 @@ export interface Table extends HostedTable {
   player: Person;
 }
 
+const issuedPorts = new Set<number>();
+
 async function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer();
-    server.once('error', fail);
-    server.listen(0, () => {
-      const address = server.address();
-      server.close(() => {
-        if (address !== null && typeof address === 'object') done(address.port);
-        else fail(new Error('Sem porta livre'));
+  // Fora da faixa efêmera padrão do Linux/Windows: conexões de saída do
+  // Electron não devem disputar as portas que os testes usam para hospedar.
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const port = randomInt(20_000, 30_000);
+    if (issuedPorts.has(port)) continue;
+    const available = await new Promise<boolean>((done, fail) => {
+      const server = createServer();
+      server.once('error', (error: NodeJS.ErrnoException) => {
+        if (error.code === 'EADDRINUSE') done(false);
+        else fail(error);
+      });
+      server.listen(port, () => {
+        server.close((error) => {
+          if (error) fail(error);
+          else done(true);
+        });
       });
     });
-  });
+    if (available) {
+      issuedPorts.add(port);
+      return port;
+    }
+  }
+  throw new Error('Sem porta livre para o teste');
 }
 
 async function launch(name: string, profile: string): Promise<Person> {
@@ -90,9 +106,8 @@ export const test = base.extend<Fixtures>({
     expect(people.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`)), 'erros na tela').toEqual([]);
   },
   hostedTable: async ({ open }, use) => {
-    const port = await freePort();
     const gm = await open('Mestre');
-    await hostCampaign(gm, 'Mina Perdida', port);
+    const port = await hostCampaign(gm, 'Mina Perdida');
     await use({ gm, port });
   },
   table: async ({ open, hostedTable: { gm, port } }, use) => {
@@ -105,13 +120,26 @@ export const test = base.extend<Fixtures>({
 export const lobbyForm = (person: Person, title: 'Hospedar mesa' | 'Entrar em mesa'): Locator =>
   person.page.locator('form', { has: person.page.getByRole('heading', { name: title }) });
 
-export async function hostCampaign(gm: Person, campaign: string, port: number): Promise<void> {
+export async function hostCampaign(gm: Person, campaign: string, initialPort?: number): Promise<number> {
   const form = lobbyForm(gm, 'Hospedar mesa');
   await form.getByLabel('Nome da campanha').fill(campaign);
   await form.getByLabel('Seu nome').fill(gm.name);
-  await form.getByLabel('Porta').fill(String(port));
-  await form.getByRole('button', { name: 'Hospedar' }).click();
-  await expect(gm.page.getByRole('heading', { level: 1, name: campaign })).toBeVisible();
+  const heading = gm.page.getByRole('heading', { level: 1, name: campaign });
+  let port = initialPort ?? await freePort();
+  issuedPorts.add(port);
+  // Entre liberar a sondagem e abrir o Host, outro processo ainda pode
+  // ocupar a porta. Só esse erro de infraestrutura permite nova tentativa.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const message = `A porta ${port} já está em uso`;
+    const occupied = gm.page.getByRole('alert').filter({ hasText: new RegExp('^' + message + '$') });
+    await form.getByLabel('Porta').fill(String(port));
+    await form.getByRole('button', { name: 'Hospedar' }).click();
+    await expect(heading.or(occupied)).toBeVisible();
+    if (await heading.isVisible()) return port;
+    if (attempt === 2) throw new Error(message);
+    port = await freePort();
+  }
+  throw new Error('Não foi possível hospedar a campanha');
 }
 
 /** Preenche e envia o formulário, sem esperar o resultado. */

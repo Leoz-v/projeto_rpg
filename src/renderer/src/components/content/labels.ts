@@ -22,6 +22,31 @@ const FIELDS: Record<string, string> = {
   startingGrants: 'Concessões da primeira classe', multiclassGrants: 'Concessões ao entrar por multiclasse',
   lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
   group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
+  castingTime: 'Tempo de conjuração', components: 'Componentes', verbal: 'Verbal', somatic: 'Somático', material: 'Material',
+  duration: 'Duração', concentration: 'Concentração', classes: 'Classes', cantripUpgrade: 'Melhoria do truque',
+  reaction: 'Reação', resolution: 'Partes da resolução', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
+  spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',
+  size: 'Tamanho', origin: 'Origem',
+  swarmOf: 'Enxame de', tags: 'Rótulos', alignment: 'Tendência', ac: 'CA', initiative: 'Iniciativa', hp: 'Pontos de vida',
+  average: 'Média', formula: 'Fórmula', saves: 'Salvaguardas', skills: 'Perícias', passivePerception: 'Percepção passiva',
+  languages: 'Idiomas', telepathy: 'Telepatia (ft)', gear: 'Equipamento', cr: 'Nível de desafio', xp: 'XP', lairXp: 'XP no covil',
+  notes: 'Notas', traits: 'Traços', legendaryActionUses: 'Ações lendárias por rodada', lairCount: 'No covil', actions: 'Ações',
+  walk: 'Caminhada (ft)', swim: 'Natação (ft)', climb: 'Escalada (ft)', burrow: 'Escavação (ft)', hover: 'Flutuar',
+  itemId: 'Item', quantity: 'Quantidade', becomes: 'Pode se tornar', limit: 'Limite de usos', toHit: 'Bônus de ataque',
+  reach: 'Alcance corpo a corpo (ft)', longRange: 'Alcance longo (ft)', dc: 'CD', activation: 'Ativação', attackKind: 'Tipo de ataque',
+  onHitConditions: 'Condições ao acertar', onFailConditions: 'Condições na falha', onSuccess: 'No sucesso', spells: 'Magias',
+  multiattack: 'Ataques múltiplos', damageTypes: 'Tipos de dano', conditions: 'Condições',
+  severity: 'Gravidade', trigger: 'Gatilho', targets: 'Alvo', resets: 'Volta a valer', notice: 'Só avisa ao disparar',
+  hits: 'Vezes que o dano entra', failNote: 'Na falha, também', tiers: 'Faixas de nível', every: 'Repete', apply: 'Efeito',
+  dcStep: 'A CD sobe por repetição', exhaustion: 'Exaustão', cause: 'Causa', autoSucceedResistant: 'Passa quem resiste a',
+  skipSwimmers: 'Quem nada não faz a salvaguarda', armorDisadvantage: 'Desvantagem com armadura média ou pesada',
+  waterCheck: 'Teste na água', roll: 'Rolagem', times: 'Vezes', unit: 'Unidade', state: 'Estado',
+  source: 'Origem', monsters: 'Criaturas', actionId: 'Ação', infection: 'Exposição', immuneSpecies: 'Espécies imunes',
+  incubation: 'Incubação (dias)', symptoms: 'Sintomas', whileExhausted: 'Enquanto tem Exaustão', noHealing: 'Não recupera PV',
+  noRest: 'Sem benefícios do descanso', maxHpLoss: 'PV máximos perdidos por amanhecer', endsAtDawn: 'Acaba ao amanhecer',
+  endsWithSource: 'Acaba quando a criatura morre', laughter: 'Riso', possession: 'Possessão', fight: 'Combater',
+  recuperation: 'Recuperação', endedBy: 'Magias que acabam', ointment: 'Pomada', doses: 'Doses', spread: 'Contágio',
+  successes: 'Sucessos para acabar', exhaustionSteps: 'Exaustão por falha', immuneAfter: 'Imune depois', days: 'Dias', at: 'Quando',
 };
 
 const VALUES: Record<string, string> = {
@@ -53,7 +78,24 @@ const VALUES: Record<string, string> = {
   necrotic: 'Necrótico', piercing: 'Perfurante', poison: 'Veneno', psychic: 'Psíquico', radiant: 'Radiante',
   slashing: 'Cortante', thunder: 'Trovejante',
   // Classes
-  all: 'Todos', any: 'Qualquer um', full: 'Completa', half: 'Meia', pact: 'Magia de pacto',
+  all: 'Todos', any: 'Qualquer um', full: 'Completa', half: 'Metade', pact: 'Magia de pacto',
+  // Escolas de magia
+  abjuration: 'Abjuração', conjuration: 'Conjuração', divination: 'Adivinhação', enchantment: 'Encantamento',
+  evocation: 'Evocação', illusion: 'Ilusão', necromancy: 'Necromancia', transmutation: 'Transmutação',
+  // Partes da resolução de uma magia
+  attack: 'Ataque', buff: 'Benefício', counterspell: 'Contramágica', cure: 'Remover condição', damage: 'Dano',
+  damage_retaliation: 'Retaliação', heal: 'Cura', revive: 'Reviver', save: 'Salvaguarda', teleport: 'Teletransporte',
+  weapon_attack: 'Ataque com arma',
+  // Ações de criatura
+  text: 'Texto', reaction: 'Reação', action: 'Ação', bonus_action: 'Ação bônus', legendary: 'Ação lendária',
+  // Perigos, maldições e contágios
+  hazard: 'Perigo', environment: 'Ambiente', fear: 'Medo', mental_stress: 'Estresse mental', need: 'Necessidade',
+  fall: 'Queda', exhaustion: 'Exaustão', ongoing: 'Contínuo', note: 'Aviso', curse: 'Maldição', contagion: 'Contágio',
+  burning: 'Em chamas', suffocating: 'Sufocando', dehydration: 'Desidratação', malnutrition: 'Desnutrição', suffocation: 'Sufocamento',
+  creature: 'Quem a dispara', dawn: 'Amanhecer', contact: 'Contato', always: 'Sempre', unless_underwater: 'Fora d’água',
+  none: 'Nada', short: 'Curto', long: 'Longo', turn: 'Turno', minute: 'Minuto', hour: 'Hora', day: 'Dia',
+  // Áreas
+  sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone', line: 'Linha', cube: 'Cubo', emanation: 'Emanação', point: 'Ponto', self: 'Você',
   // Descansos e sentidos
   short_rest: 'Descanso curto', long_rest: 'Descanso longo', darkvision: 'Visão no escuro', blindsight: 'Percepção às cegas',
   tremorsense: 'Sentido sísmico', truesight: 'Visão verdadeira',

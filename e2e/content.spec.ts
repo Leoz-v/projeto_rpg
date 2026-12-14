@@ -127,3 +127,71 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });
+
+test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Magias', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Explosão');
+  await section.getByLabel('Começar de').selectOption({ label: 'Fireball' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Explosão' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Explosão', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar magia' });
+  // As classes aparecem pelo nome, não pelo identificador.
+  const classes = editor.getByRole('group', { name: 'Classes', exact: true });
+  await expect(classes.getByLabel('Wizard')).toBeChecked();
+  await classes.getByLabel('Sorcerer').uncheck();
+  await classes.getByLabel('Cleric').check();
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { classes: ['cleric', 'wizard'] } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
+});
+
+test('GM copies an SRD creature, sees the stat block preview and publishes it (note 0240)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Criaturas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Goblin chefe');
+  await section.getByLabel('Começar de').selectOption({ label: 'Goblin Warrior' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Goblin chefe' }).click();
+
+  // A ficha de NPC do Tidy abre na aba "Editar"; o bloco é a prévia montada pelo Host.
+  const sheet = gm.page.getByRole('dialog', { name: 'Goblin chefe' });
+  const editor = sheet.getByRole('region', { name: 'Editar criatura' });
+  await editor.getByLabel('CA', { exact: true }).fill('18');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { ac: 18 } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
+
+  // O jogador encontra a criatura no compêndio da campanha.
+  const found = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchMonsters('Goblin chefe'));
+  expect(found).toMatchObject({ ok: true, value: [expect.objectContaining({ name: 'Goblin chefe' })] });
+});
+
+test('GM copies an SRD trap, edits its trigger and the trap panel lists it once published (note 0243)', async ({ table: { gm } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Armadilhas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Fosso de lanças');
+  await section.getByLabel('Começar de').selectOption({ label: 'Spiked Pit' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Fosso de lanças' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Fosso de lanças', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar armadilha' });
+  await editor.getByLabel('Gatilho', { exact: true }).fill('Alguém pisa na tampa falsa.');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { trigger: 'Alguém pisa na tampa falsa.' } });
+  const traps = async () => {
+    const result = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.traps());
+    return result.ok ? result.value.map(trap => trap.name) : [];
+  };
+  expect(await traps()).not.toContain('Fosso de lanças');
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(traps).toContain('Fosso de lanças');
+});

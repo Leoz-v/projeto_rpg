@@ -508,7 +508,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
           )}
           {mapTemplates.map((t) => (
             <p key={t.id}>
-              {t.label} · {t.targets.length} na área{t.lasting ? ' · dura' : ''}{' '}
+              {t.label} · {t.targets.length} na área{t.lifetime?.remainingSeconds !== undefined ? ` · ${t.lifetime.remainingSeconds >= 60 ? `${Math.floor(t.lifetime.remainingSeconds / 60)} min ${t.lifetime.remainingSeconds % 60} s` : `${t.lifetime.remainingSeconds} s`} restantes` : t.lasting ? ' · dura' : ''}{' '}
               {(isGm || t.authorId === info.playerId) && (
                 <button type="button" className="link" onClick={() => void sendIntent({ kind: 'template.remove', data: { templateId: t.id } }).then(setError)}>
                   Tirar
