@@ -1823,8 +1823,8 @@ const GridPointSchema = z.strictObject({ x: z.number().min(-1).max(1001), y: z.n
  * Gabarito de área no mapa (nota 0099): a área, o ponto escolhido e de quem
  * parte (o Cone, a Linha, a Emanação), a origem (a parte da magia ou a ação
  * do monstro) e os alvos que o Host propõe (quem tem alguma célula dentro).
- * `lasting`: fica até alguém tirar (Fog Cloud); sem ele, sai quando o efeito
- * é resolvido.
+ * `lasting`: permanece após resolver; `lifetime` acompanha duração e término
+ * das magias. Áreas livres continuam até alguém tirar.
  */
 export const AreaTemplateSchema = z.strictObject({
   id: UuidSchema,
@@ -1839,6 +1839,12 @@ export const AreaTemplateSchema = z.strictObject({
   lasting: z.boolean(),
   /** Host-only cast mechanics for automatic saves, retained for the template lifetime. */
   spellZone: SpellZoneCastSchema.optional(),
+  lifetime: z.strictObject({
+    remainingSeconds: z.int().positive().optional(),
+    // Metadados de controle do Host, omitidos nas visões dos jogadores.
+    anchor: z.strictObject({ tokenId: UuidSchema, round: z.int().positive() }).optional(),
+    concentration: z.strictObject({ spellId: IdSchema, caster: z.union([z.strictObject({ tokenId: UuidSchema }), z.strictObject({ characterId: UuidSchema })]) }).optional(),
+  }).optional(),
 });
 export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;
 
