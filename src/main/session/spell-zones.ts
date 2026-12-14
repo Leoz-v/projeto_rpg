@@ -24,7 +24,7 @@ interface Zone {
 
 /** A magia ainda vale: quem conjurou segue no mapa e, se é de Concentração, concentrado nela. */
 function stillActive(ctx: SessionContext, entry: SpellZoneCast): boolean {
-  const spellId = entry.effect?.spellId;
+  const spellId = entry.effect.spellId;
   if (entry.tokenId !== undefined) {
     const token = ctx.current.tokens[entry.tokenId];
     return token !== undefined && (!entry.concentration || token.concentration?.spellId === spellId);
@@ -39,7 +39,7 @@ function zonesOn(ctx: SessionContext, mapId: string): Zone[] {
     const { source } = template;
     if (template.mapId !== mapId || !template.lasting || !source || !('entryId' in source)) return [];
     const entry = template.spellZone;
-    const part = entry?.effect?.parts[source.part];
+    const part = entry?.effect.parts[source.part];
     if (!entry || entry.id !== source.entryId || part?.kind !== 'save' || !part.zone || !stillActive(ctx, entry)) return [];
     return [{ template, entry, partIndex: source.part, part }];
   });
@@ -64,7 +64,6 @@ function zoneSave(ctx: SessionContext, playerId: string, zone: Zone, tokenId: st
   if (done.some((z) => current(z) && z.templateId === zone.template.id && z.tokenId === tokenId)) return [];
   const { entry, part, partIndex } = zone;
   const effect = entry.effect;
-  if (!effect) return [];
   const mark = ctx.replaceCombat({ ...combat, zoneSaves: [...done.filter(current), { templateId: zone.template.id, tokenId, round: combat.round, turnTokenId }].slice(-200) });
   const [condition] = part.onFailConditions;
   const spellOf = { entryId: entry.id, part: partIndex };
