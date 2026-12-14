@@ -68,6 +68,8 @@ function UnionField({ node, root, value, onChange, path, label: given, issues, i
   const discriminator = discriminatorOf(variants);
   const nullable = isNullable(node);
   const empty = value === null || value === undefined;
+  // Uma referência a algo que não existe mais aparece como tal, não como a primeira opção.
+  const missing = !empty && variants.every(v => v.const !== undefined) && !variants.some(v => v.const === value);
   const index = variantIndex(variants, discriminator, value);
   const variant = variants[index];
   const id = fieldId(idPrefix, path);
@@ -85,9 +87,10 @@ function UnionField({ node, root, value, onChange, path, label: given, issues, i
       : null;
   return <div className="schema-field schema-union">
     <label htmlFor={id}>{label}</label>
-    <select id={id} value={empty && nullable ? '' : String(index)} onChange={e => { choose(e.target.value); }}
+    <select id={id} value={missing ? 'missing' : empty && nullable ? '' : String(index)} onChange={e => { choose(e.target.value); }}
       aria-invalid={messages ? true : undefined} aria-describedby={messages ? errorId : undefined}>
       {nullable && <option value="">— nenhum —</option>}
+      {missing && <option value="missing" disabled>{valueLabel(value)} (não encontrado)</option>}
       {variants.map((v, i) => <option key={variantKey(v, discriminator, i)} value={i}>{v.title ?? valueLabel(variantKey(v, discriminator, i))}</option>)}
     </select>
     <Errors id={errorId} messages={messages} />
@@ -242,16 +245,23 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
     </fieldset>;
   }
 
-  // Lista de opções fixas (os tamanhos): caixas de seleção.
-  if (items.enum) {
-    const options = items.enum;
+  // Lista de opções fixas (os tamanhos, as classes de uma magia): caixas de seleção.
+  const fixed = fixedOptions(items, root);
+  if (fixed) {
+    const known = new Set(fixed.map(option => option.value));
+    const missing = list.filter(entry => !known.has(entry));
+    const toggle = (option: JsonValue, on: boolean) => {
+      onChange(on ? [...fixed.map(o => o.value).filter(v => list.includes(v) || v === option), ...missing] : list.filter(v => v !== option));
+    };
+    if (fixed.length > MAX_CHECKS) return <ChosenList {...{ label, id, messages, list, fixed, onChange, full }} />;
     return <fieldset className="schema-object schema-checks" aria-describedby={messages ? `${id}-error` : undefined}>
       <legend>{label}</legend>
       <div className="row">
-        {options.map(option => <label key={String(option)} className="check">
-          <input type="checkbox" checked={list.includes(option as JsonValue)} onChange={e => {
-            onChange(e.target.checked ? options.filter(o => list.includes(o as JsonValue) || o === option) as JsonValue[] : list.filter(v => v !== option));
-          }} /> {valueLabel(option)}
+        {fixed.map(option => <label key={JSON.stringify(option.value)} className="check">
+          <input type="checkbox" checked={list.includes(option.value)} onChange={e => { toggle(option.value, e.target.checked); }} /> {option.label}
+        </label>)}
+        {missing.map(entry => <label key={JSON.stringify(entry)} className="check">
+          <input type="checkbox" checked onChange={() => { toggle(entry, false); }} /> {valueLabel(entry)} (não encontrado)
         </label>)}
       </div>
       <Errors id={`${id}-error`} messages={messages} />
@@ -280,6 +290,48 @@ function ArrayField({ node, root, value, onChange, path, label, issues, idPrefix
     </ol>
     <button type="button" className="secondary schema-add" disabled={full} aria-label={`Adicionar em ${label}`}
       onClick={() => { onChange([...list, defaultFor(items, root)]); }}>+ Adicionar</button>
+    <Errors id={`${id}-error`} messages={messages} />
+  </fieldset>;
+}
+
+/** Acima disto, as opções fixas de uma lista viram um seletor para adicionar (as magias do SRD são centenas). */
+const MAX_CHECKS = 24;
+
+interface FixedOption { value: JsonValue; label: string }
+
+/** As opções fixas dos itens de uma lista: um enum, ou uma união de constantes com nome (as referências). */
+function fixedOptions(items: JsonSchema, root: JsonSchema): FixedOption[] | undefined {
+  if (items.enum) return items.enum.map(option => ({ value: option as JsonValue, label: valueLabel(option) }));
+  const variants = variantsOf(items, root);
+  if (variants.length === 0 || !variants.every(v => v.const !== undefined)) return undefined;
+  return variants.map(v => ({ value: v.const as JsonValue, label: v.title ?? valueLabel(v.const) }));
+}
+
+/** Uma lista longa de opções fixas: os escolhidos, cada um com "Remover", e um seletor para adicionar. */
+function ChosenList({ label, id, messages, list, fixed, onChange, full }: {
+  label: string; id: string; messages: readonly string[] | undefined; list: JsonValue[]; fixed: FixedOption[];
+  onChange: (next: JsonValue) => void; full: boolean;
+}) {
+  const name = (entry: JsonValue) => fixed.find(option => option.value === entry)?.label ?? `${valueLabel(entry)} (não encontrado)`;
+  const remaining = fixed.filter(option => !list.includes(option.value));
+  return <fieldset className="schema-object schema-chosen" aria-describedby={messages ? `${id}-error` : undefined}>
+    <legend>{label} <span className="hint">({list.length})</span></legend>
+    {list.length === 0 ? <p className="hint">Nenhum item.</p> : <ul className="schema-chosen-list">
+      {list.map(entry => <li key={JSON.stringify(entry)} className="row">
+        <span>{name(entry)}</span>
+        <button type="button" className="link danger" aria-label={`Remover ${name(entry)}`} onClick={() => { onChange(list.filter(v => v !== entry)); }}>Remover</button>
+      </li>)}
+    </ul>}
+    <div className="schema-optional row">
+      <label htmlFor={`${id}-add`} className="hint">Adicionar</label>
+      <select id={`${id}-add`} value="" disabled={full} onChange={e => {
+        const option = remaining[Number(e.target.value)];
+        if (option) onChange([...list, option.value]);
+      }}>
+        <option value="">Escolha…</option>
+        {remaining.map((option, i) => <option key={JSON.stringify(option.value)} value={i}>{option.label}</option>)}
+      </select>
+    </div>
     <Errors id={`${id}-error`} messages={messages} />
   </fieldset>;
 }

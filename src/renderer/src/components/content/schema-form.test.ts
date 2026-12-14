@@ -1,11 +1,12 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, referenceChoice, SPECIES_EDITOR, SUBCLASS_EDITOR } from './content-kinds';
+import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, SPECIES_EDITOR, SPELL_EDITOR, SUBCLASS_EDITOR } from './content-kinds';
+import { EMPTY_REFS, referenceChoice, withReferences } from './references';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
 import {
-  defaultFor, discriminatorOf, issuesByPath, isObject, itemsOf, type JsonValue, resolve, switchVariant,
+  defaultFor, discriminatorOf, issuesByPath, isObject, itemsOf, type JsonSchema, type JsonValue, resolve, switchVariant,
   variantIndex, variantKey, variantsOf,
 } from './schema-form';
 
@@ -188,7 +189,7 @@ describe('class editor (note 0237)', () => {
 
 describe('subclass editor (note 0238)', () => {
   const compendium = loadSrdCompendium();
-  const refs = { classes: [{ id: 'fighter', name: 'Fighter' }, { id: 'homebrew_warrior', name: 'Guerreiro', draft: true }] };
+  const refs = { ...EMPTY_REFS, classes: [{ id: 'fighter', name: 'Fighter' }, { id: 'homebrew_warrior', name: 'Guerreiro', draft: true }] };
 
   it('accepts a blank subclass and copies of every SRD subclass', () => {
     expect(SUBCLASS_EDITOR.validate(SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste')).ok).toBe(true);
@@ -197,22 +198,67 @@ describe('subclass editor (note 0238)', () => {
     }
   });
 
-  it('offers the class as a list with names, keeping a missing class visible', () => {
-    const choice = referenceChoice(refs.classes, 'homebrew_gone');
-    expect(choice.oneOf?.map(v => [v.const, v.title])).toEqual([
-      ['homebrew_gone', 'homebrew_gone (não encontrada)'], ['fighter', 'Fighter'], ['homebrew_warrior', 'Guerreiro (rascunho)'],
-    ]);
+  it('offers the class as a list with names, drafts marked', () => {
+    const choice = referenceChoice(refs.classes);
+    expect(choice.oneOf?.map(v => [v.const, v.title])).toEqual([['fighter', 'Fighter'], ['homebrew_warrior', 'Guerreiro (rascunho)']]);
     const variants = variantsOf(choice, choice);
-    expect(variantIndex(variants, discriminatorOf(variants), 'homebrew_warrior')).toBe(2);
-    const value = SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste');
-    const form = SUBCLASS_EDITOR.withRefs?.(SUBCLASS_EDITOR.jsonSchema(), refs, value);
-    expect(form?.properties?.classId?.oneOf).toHaveLength(2);
+    expect(variantIndex(variants, discriminatorOf(variants), 'homebrew_warrior')).toBe(1);
+    const form = withReferences(SUBCLASS_EDITOR.jsonSchema(), refs);
+    expect(form.properties?.classId?.oneOf).toHaveLength(2);
   });
 
   it('projects the subclass with the name of its class', () => {
     const champion = compendium.subclasses.find(s => s.id === 'champion');
     expect(SUBCLASS_EDITOR.project({ ...champion, id: 'homebrew_champion' } as unknown as JsonValue, refs)).toMatchObject({
       subtype: 'subclass', details: { classIdentifier: 'Fighter' },
+    });
+  });
+});
+
+describe('references with names (note 0239)', () => {
+  const refs = {
+    classes: [{ id: 'wizard', name: 'Wizard' }], spells: [{ id: 'fireball', name: 'Fireball' }],
+    feats: [{ id: 'alert', name: 'Alert' }], creatures: [{ id: 'wolf', name: 'Wolf' }],
+  };
+  /** Todos os nós de um schema, com o nome da propriedade que os contém. */
+  const nodes = (node: JsonSchema, key = ''): [string, JsonSchema][] => [[key, node],
+    ...Object.entries(node.properties ?? {}).flatMap(([k, child]) => nodes(child, k)),
+    ...(typeof node.items === 'object' ? nodes(node.items, key) : []),
+    ...[...(node.oneOf ?? []), ...(node.anyOf ?? []), ...(node.prefixItems ?? [])].flatMap(child => nodes(child, key)),
+    ...Object.values(node.$defs ?? {}).flatMap(child => nodes(child))];
+
+  it('turns every reference field of every kind into a named list, at any depth', () => {
+    for (const editor of [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR, SUBCLASS_EDITOR, SPELL_EDITOR]) {
+      const form = withReferences(editor.jsonSchema(), refs);
+      const plain = nodes(form).filter(([key, node]) => ['classId', 'spellId', 'featId', 'monsterId'].includes(key) && node.type === 'string' && !node.oneOf);
+      expect(plain.map(([key]) => key), editor.kind).toEqual([]);
+    }
+    const spell = withReferences(SPELL_EDITOR.jsonSchema(), refs);
+    const classes = spell.properties?.classes;
+    expect(typeof classes?.items === 'object' && classes.items.oneOf?.[0]).toEqual({ const: 'wizard', title: 'Wizard' });
+  });
+
+  it('keeps plain text while the lists are still loading', () => {
+    const form = withReferences(SUBCLASS_EDITOR.jsonSchema(), EMPTY_REFS);
+    expect(form.properties?.classId).toMatchObject({ type: 'string' });
+    expect(form.properties?.classId?.oneOf).toBeUndefined();
+  });
+});
+
+describe('spell editor (note 0239)', () => {
+  const compendium = loadSrdCompendium();
+
+  it('accepts a blank spell and copies of every SRD spell', () => {
+    expect(SPELL_EDITOR.validate(SPELL_EDITOR.blank('homebrew_spell', 'Teste')).ok).toBe(true);
+    for (const spell of compendium.spells) {
+      expect(SPELL_EDITOR.validate({ ...spell, id: 'homebrew_copy' } as unknown as JsonValue).ok, spell.id).toBe(true);
+    }
+  });
+
+  it('projects the spell onto the read-only Tidy sheet', () => {
+    const fireball = compendium.spells.find(s => s.id === 'fireball');
+    expect(SPELL_EDITOR.project({ ...fireball, id: 'homebrew_fireball' } as unknown as JsonValue)).toMatchObject({
+      subtype: 'spell', details: { level: 3, school: 'evo', castingTime: 'Action', range: '150 feet', components: 'V, S, M', concentration: false },
     });
   });
 });
