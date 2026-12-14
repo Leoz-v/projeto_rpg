@@ -4,6 +4,7 @@ import { spellStateBlock } from '../../../shared/spell-state';
 import { classSourceForCast, spellClassOptions } from '../../../shared/spell-class-sources';
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref, useState } from 'react';
 import type { DerivedSheet } from 'rules-engine';
+import { spaceSquares } from 'rules-engine/space';
 import { applySpellBoosts, initialSpellPartIndices, resolveSpellParts } from 'rules-engine/spells';
 import { transmuteParts, METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
@@ -397,7 +398,7 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
     ? state.tokens[entry.tokenId]
     : Object.values(state.tokens).find(t => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId));
   const map = caster && state?.maps[caster.mapId];
-  const supported = map?.scene3d === null && caster !== undefined && caster.elevation === 0 && !caster.mounted;
+  const supported = map?.scene3d === null && map.id === state?.activeMapId && caster !== undefined && caster.elevation === 0 && !caster.mounted;
   const [col, setCol] = useState('');
   const [row, setRow] = useState('');
   const [busy, setBusy] = useState(false);
@@ -410,6 +411,15 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   return <div className="spell-part-form">
     <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
     {!supported ? <p className="hint">Teleporte automático requer o token no mapa 2D, ao nível do solo e sem montaria. Use a resolução manual quando necessário.</p> : <>
+      {!draftRef && caster && map && <button type="button" className="secondary small" disabled={busy} onClick={() => {
+        startAreaPlacement({
+          area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },
+          label: entry.spellName,
+          fromTokenId: caster.id,
+          teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight },
+        });
+      }}>Escolher destino no mapa</button>}
+      {draftRef && <p className="hint">Para escolher o destino visualmente, adie a resolução e use a magia no chat.</p>}
       <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - 1} step={1} value={col} onChange={e => setCol(e.target.value)} /></label>
       <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - 1} step={1} value={row} onChange={e => setRow(e.target.value)} /></label>
       {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WallSegment } from '../../shared/protocol';
-import { teleportDestinationProblem } from './teleportation';
+import { teleportDestinationProblem } from '../../shared/teleportation';
 
 const token = { id: 'caster', mapId: 'map', position: { x: 100, y: 100 }, size: 'medium' as const };
 const map = { id: 'map', width: 20, height: 20, walls: [] as WallSegment[] };

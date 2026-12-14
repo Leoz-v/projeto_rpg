@@ -13,6 +13,15 @@ export interface AreaPlacementRequest {
   /** De quem parte (o Cone, a Linha, a Emanação). */
   fromTokenId?: string | undefined;
   source?: AreaTemplate['source'];
+  /** Seleciona um destino de teleporte, não cria um gabarito persistente. */
+  teleport?: {
+    entryId: string;
+    part: number;
+    tokenId: string;
+    mapId: string;
+    distanceFeet: number;
+    requiresSight: boolean;
+  };
   /**
    * O clique vai para quem pediu, no lugar do `template.place` (a criatura
    * invocada, com o espaço dela como Cubo; nota 0119). Quem pediu encerra.

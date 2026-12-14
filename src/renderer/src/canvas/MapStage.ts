@@ -3,13 +3,15 @@ import 'pixi.js/unsafe-eval';
 import { Application, BufferImageSource, CanvasSource, Container, type FederatedPointerEvent, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
-import type { Footprint, GridCell } from 'rules-engine/space';
+import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
+import { teleportDestinationProblem } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
   type FogCell,
   type FogMode,
   type GameMap,
+  hasLineOfSight2D,
   type NewWallSegment,
   type Point,
   pointToSegmentDistance,
@@ -126,6 +128,7 @@ export interface Scene {
 export interface AreaPlacement {
   area: Area;
   from?: Footprint | undefined;
+  teleport?: { tokenId: string; distanceFeet: number; requiresSight: boolean };
   onPlace: (at: GridPoint) => void;
 }
 
@@ -596,6 +599,25 @@ export class MapStage {
     for (const shape of this.scene.templates ?? []) this.drawArea(g, shape, COLORS.rulerArea, map.width, map.height);
     for (const trap of this.scene.traps ?? []) this.drawArea(g, trap.shape, trap.armed ? COLORS.trap : COLORS.trapDisarmed, map.width, map.height);
     const placing = this.areaPlacement;
+    if (placing?.teleport) {
+      const { tokenId, distanceFeet, requiresSight } = placing.teleport;
+      const token = this.scene.tokens.find(t => t.id === tokenId && t.mapId === map.id);
+      if (!token) return;
+      const u = WORLD_UNITS_PER_CELL;
+      const half = spaceSquares(token.size) / 2;
+      const from = { x: token.position.x / u + half, y: token.position.y / u + half };
+      g.circle(from.x * u, from.y * u, distanceFeet / 5 * u).stroke({ width: 3, color: COLORS.rulerLine, alpha: 0.8 });
+      if (this.areaPreview) {
+        const at = this.areaPreview;
+        const destination = { x: at.x * u, y: at.y * u };
+        const problem = teleportDestinationProblem(map, token, destination, this.scene.tokens, distanceFeet);
+        const visible = !requiresSight || hasLineOfSight2D(from, { x: at.x + half, y: at.y + half }, map.walls);
+        // Only preview public geometry; lighting, concealed creatures and all rules remain Host-authoritative.
+        const color = problem === undefined && visible ? 0x42c98c : 0xef6464;
+        this.drawArea(g, placeArea(placing.area, { at }), color, map.width, map.height);
+      }
+      return;
+    }
     if (placing && this.areaPreview) {
       this.drawArea(g, placeArea(placing.area, { at: this.areaPreview, ...(placing.from ? { from: placing.from } : {}) }), COLORS.rulerLine, map.width, map.height);
     }
