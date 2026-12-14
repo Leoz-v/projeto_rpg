@@ -525,6 +525,53 @@ test('combat carousel stays clear of map tools at desktop sizes', async ({ table
   }
 });
 
+test('combat carousel keeps its size and proportions across viewer replacements', async ({ hostedTable: { gm } }) => {
+  const { page } = gm;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await createMap(gm, 'Arena');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo' });
+  await placeMonster(gm, 'Goblin Warrior', { name: 'Goblin' });
+  await placeMonster(gm, 'Wolf', { name: 'Lobo 2' });
+  await openTool(gm, 'Encontros');
+  await page.getByRole('button', { name: 'Iniciar combate' }).click();
+  const dock = page.locator('.battle-dock');
+  await expect(dock.locator('.portrait')).toHaveCount(3);
+  const portrait = dock.locator('.turn-order li:not(.current)').first();
+  const viewer = page.getByRole('group', { name: 'Visualizador' });
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  const appearance = dock.locator('details.dock-settings').filter({
+    has: page.locator('summary').filter({ hasText: /^Aparência do carrossel$/ }),
+  });
+  await appearance.locator('summary').click();
+  await appearance.getByRole('combobox', { name: 'Tamanho', exact: true }).selectOption('140');
+  await expect(appearance.getByLabel('Ajustar ao espaço')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(portrait).toHaveCSS('width', '140px');
+  await expect(portrait).toHaveCSS('height', '210px');
+
+  // A resize must reach the newly mounted viewer, not the detached 2D element.
+  await viewer.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Mapa 3D: Arena' })).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect.poll(() => portrait.evaluate(node => node.getBoundingClientRect().width)).toBeLessThan(140);
+  await expect.poll(() => portrait.evaluate(node => node.getBoundingClientRect().width)).toBeGreaterThan(44);
+  await viewer.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Mapa 2D: Arena' })).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(portrait).toHaveCSS('width', '140px');
+
+  await dock.getByRole('button', { name: 'Gerenciar combate' }).click();
+  const aspect = appearance.getByRole('slider', { name: /Proporção/ });
+  if (!(await aspect.isVisible())) await appearance.locator('summary').click();
+  await aspect.press('End');
+  await expect(portrait).toHaveCSS('height', '280px');
+  await page.keyboard.press('Escape');
+  await viewer.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Mapa 3D: Arena' })).toBeVisible();
+  await expect(portrait).toHaveCSS('width', '140px');
+  await expect(portrait).toHaveCSS('height', '280px');
+});
+
 test('combat carousel reorders turns, synchronizes events and rolls initiatives', async ({ table: { gm, player } }) => {
   const { page } = gm;
   await page.setViewportSize({ width: 1600, height: 900 });
