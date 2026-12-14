@@ -127,3 +127,25 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
 });
+
+test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Magias', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Explosão');
+  await section.getByLabel('Começar de').selectOption({ label: 'Fireball' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Explosão' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Explosão', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar magia' });
+  // As classes aparecem pelo nome, não pelo identificador.
+  const classes = editor.getByRole('group', { name: 'Classes', exact: true });
+  await expect(classes.getByLabel('Wizard')).toBeChecked();
+  await classes.getByLabel('Sorcerer').uncheck();
+  await classes.getByLabel('Cleric').check();
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { classes: ['cleric', 'wizard'] } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
+});

@@ -22,6 +22,11 @@ const FIELDS: Record<string, string> = {
   startingGrants: 'Concessões da primeira classe', multiclassGrants: 'Concessões ao entrar por multiclasse',
   lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
   group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
+  castingTime: 'Tempo de conjuração', components: 'Componentes', verbal: 'Verbal', somatic: 'Somático', material: 'Material',
+  duration: 'Duração', concentration: 'Concentração', classes: 'Classes', cantripUpgrade: 'Melhoria do truque',
+  reaction: 'Reação', resolution: 'Partes da resolução', area: 'Área', summon: 'Invocação', shape: 'Forma', monsterId: 'Criatura',
+  spellIds: 'Magias', rangeFeet: 'Alcance (ft)', length: 'Comprimento (ft)', width: 'Largura (ft)', height: 'Altura (ft)',
+  size: 'Tamanho (ft)', origin: 'Origem',
 };
 
 const VALUES: Record<string, string> = {
@@ -54,6 +59,15 @@ const VALUES: Record<string, string> = {
   slashing: 'Cortante', thunder: 'Trovejante',
   // Classes
   all: 'Todos', any: 'Qualquer um', full: 'Completa', half: 'Meia', pact: 'Magia de pacto',
+  // Escolas de magia
+  abjuration: 'Abjuração', conjuration: 'Conjuração', divination: 'Adivinhação', enchantment: 'Encantamento',
+  evocation: 'Evocação', illusion: 'Ilusão', necromancy: 'Necromancia', transmutation: 'Transmutação',
+  // Partes da resolução de uma magia
+  attack: 'Ataque', buff: 'Benefício', counterspell: 'Contramágica', cure: 'Remover condição', damage: 'Dano',
+  damage_retaliation: 'Retaliação', heal: 'Cura', revive: 'Reviver', save: 'Salvaguarda', teleport: 'Teletransporte',
+  weapon_attack: 'Ataque com arma',
+  // Áreas
+  sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone', line: 'Linha', cube: 'Cubo', emanation: 'Emanação', point: 'Ponto', self: 'Você',
   // Descansos e sentidos
   short_rest: 'Descanso curto', long_rest: 'Descanso longo', darkvision: 'Visão no escuro', blindsight: 'Percepção às cegas',
   tremorsense: 'Sentido sísmico', truesight: 'Visão verdadeira',
