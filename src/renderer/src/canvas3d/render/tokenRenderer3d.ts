@@ -331,6 +331,7 @@ export class TokenRenderer3d {
 
   setTeleportPicker(picker: ((destination: Point) => void) | undefined): void {
     this.teleportPicker = picker;
+    this.sceneMgr.app.canvas.style.cursor = picker ? 'crosshair' : '';
     this.downClient = null;
     this.syncKeyboardPanMode();
   }
@@ -630,6 +631,17 @@ export class TokenRenderer3d {
    * Converte um ponto de viewport (`clientX`, `clientY`) em coordenadas lógicas 2D
    * do mundo, usando raycast no terreno/superfícies (com fallback no plano `y = 0`).
    */
+  /** Ground raycast for teleportation; never falls back to an empty plane. */
+  pickTeleportGround(clientX: number, clientY: number): Point | null {
+    const ray=this.sceneMgr.clientPointToRay(clientX,clientY);
+    const hit=pickGroundSurface(this.grid,ray,this.groundSurface?.getWalkableSurfaces()??[]);
+    return hit?cameraTargetToWorld2d(hit.worldX,hit.worldZ):null;
+  }
+
+  teleportGroundFeet(x:number,z:number):number{
+    return sampleGroundSurfaceY(this.grid,x*TILE_SIZE_METERS,z*TILE_SIZE_METERS,this.groundSurface?.getWalkableSurfaces()??[])/METERS_PER_FOOT;
+  }
+
   clientToWorld2d(clientX: number, clientY: number): Point | null {
     const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
     const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
@@ -945,9 +957,8 @@ export class TokenRenderer3d {
           e.preventDefault();
           e.stopImmediatePropagation();
           this.events.onCloseHud();
-          const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
-          const hit = pickGroundSurface(this.grid, ray, this.groundSurface?.getWalkableSurfaces() ?? []);
-          if (hit) this.teleportPicker(cameraTargetToWorld2d(hit.worldX, hit.worldZ));
+          const point=this.pickTeleportGround(e.clientX,e.clientY);
+          if(point)this.teleportPicker(point);
           return;
         }
 

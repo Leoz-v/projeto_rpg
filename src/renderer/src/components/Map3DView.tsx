@@ -45,8 +45,9 @@ import {
 import { METERS_PER_FOOT, TILE_SIZE_METERS } from '../canvas3d/terrain/constants';
 import { TerrainGrid } from '../canvas3d/terrain/terrainGrid';
 import { sendIntent } from '../store/table';
-import { cancelAreaPlacement, useAreaPlacement } from '../store/area-placement';
-import { spaceSquares } from 'rules-engine/space';
+import { cancelAreaPlacement, getAreaPlacement, useAreaPlacement } from '../store/area-placement';
+import { extractTeleportModels } from '../../../shared/teleport-model-geometry';
+import { createTeleportPreviewEvaluator, TeleportPreview3d, type LandingPreview, type TeleportPreviewScene } from '../canvas3d/render/teleportPreview3d';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
@@ -98,6 +99,7 @@ interface ActiveViewer {
   tokens3d: TokenRenderer3d;
   ruler3d: RulerTool3d | null;
   fog3d: FogLayer3d;
+  teleportGeometry: TeleportPreviewScene;
   syncLightingAndVision: (
     nextMap: GameMap,
     tokens: readonly Token[],
@@ -150,6 +152,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const viewerRef = useRef<ActiveViewer | null>(null);
   const [viewer, setViewer] = useState<ActiveViewer | null>(null);
   const [loading, setLoading] = useState(true);
+  const [landingPreview,setLandingPreview]=useState<LandingPreview|undefined>();
+  const [teleportPending,setTeleportPending]=useState(false);
+  const pendingTeleport=useRef<ReturnType<typeof getAreaPlacement>>(null);
   const [error, setError] = useState<string | null>(null);
   const [camMode, setCamMode] = useState<CameraViewMode>('perspective');
   const [gridVisible, setGridVisible] = useState(true);
@@ -331,6 +336,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         tokens3d,
         ruler3d: null,
         fog3d,
+        teleportGeometry:{heightfield:null,models:[],bakedPropLights:[]},
         syncLightingAndVision: (nextMap, tokens, viewerInfo, profiles, characters) => {
           if (isCancelled() || scene.isDestroyed) return;
           const cfgSig = `${nextMap.lighting.environment}:${nextMap.lighting.timeOfDay}:${nextMap.lighting.ambientOverride ?? ''}`;
@@ -601,6 +607,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         tokens3d,
         ruler3d,
         fog3d,
+        teleportGeometry:{heightfield,models:extractTeleportModels(raw),bakedPropLights},
         syncLightingAndVision,
         width: surfaceGrid.width,
         length: surfaceGrid.length,
@@ -736,19 +743,36 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       cancelAreaPlacement();
       return;
     }
-    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !teleport) return;
+    setLandingPreview(undefined);
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !teleport || !placing || loading) return;
     const token = state.tokens[teleport.tokenId];
     if (!token || token.mapId !== map.id) { cancelAreaPlacement(); return; }
-    viewer.tokens3d.setTeleportPicker(point => {
-      const unit = WORLD_UNITS_PER_CELL;
-      const side = spaceSquares(token.size);
-      const destination = { x: Math.floor(point.x / unit) * unit, y: Math.floor(point.y / unit) * unit };
-      if (destination.x < 0 || destination.y < 0 || destination.x / unit + side > map.width || destination.y / unit + side > map.height) return;
-      cancelAreaPlacement();
-      void sendIntent({ kind: 'spell.effect', data: { entryId: teleport.entryId, part: teleport.part, targetTokenIds: [token.id], destination } }).then(setError);
+    const evaluator=createTeleportPreviewEvaluator({
+      map,token,tokens:Object.values(state.tokens),distanceFeet:teleport.distanceFeet,
+      requiresSight:teleport.requiresSight,profile:visionProfiles?.[token.id],
+      geometry:viewer.teleportGeometry,groundFeet:(x,z)=>viewer.tokens3d.teleportGroundFeet(x,z),
     });
-    return () => { viewer.tokens3d.setTeleportPicker(undefined); };
-  }, [viewer, teleport, map.id, map.width, map.height, state.tokens]);
+    const preview=new TeleportPreview3d(viewer.scene,evaluator,teleport.distanceFeet,
+      (x,y)=>viewer.tokens3d.pickTeleportGround(x,y),setLandingPreview);
+    viewer.tokens3d.setTeleportPicker(point => {
+      if(pendingTeleport.current||getAreaPlacement()!==placing)return;
+      const candidate=evaluator.evaluate(point);
+      setLandingPreview(candidate);
+      if(candidate.validity==='blocked')return;
+      pendingTeleport.current=placing;
+      setTeleportPending(true);
+      setError(null);
+      void sendIntent({ kind: 'spell.effect', data: { entryId: teleport.entryId, part: teleport.part, targetTokenIds: [token.id], destination:candidate.destination } })
+        .then(refused=>{
+          if(getAreaPlacement()!==placing)return;
+          if(refused)setError(refused);
+          else cancelAreaPlacement();
+        })
+        .catch(()=>{if(getAreaPlacement()===placing)setError('Não foi possível resolver o teleporte');})
+        .finally(()=>{if(pendingTeleport.current===placing){pendingTeleport.current=null;setTeleportPending(false);}});
+    });
+    return () => { preview.destroy();viewer.tokens3d.setTeleportPicker(undefined); };
+  }, [viewer, teleport, placing, map, state.tokens, visionProfiles, loading]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
@@ -821,10 +845,13 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         </p>
       )}
       {teleport && <div className="map-areas" role="status">
-        <p>Teleporte: clique no chão até {teleport.distanceFeet} ft de distância. O Host valida a altura e o destino.{' '}
-          <button type="button" className="link" onClick={cancelAreaPlacement}>Cancelar</button>
+        <p>Teleporte: {teleport.distanceFeet} ft · esfera de alcance · verde: prévia válida; vermelho: bloqueado; amarelo: não confirmado.{' '}
+          <button type="button" className="link" onClick={cancelAreaPlacement} disabled={teleportPending}>Cancelar</button>
         </p>
-      </div>}
+        <p>{loading?'Carregando geometria…':teleportPending?'Validando no Host…':landingPreview
+          ? `${landingPreview.reason} · ${landingPreview.distanceFeet.toFixed(1)} ft · Δ altura ${landingPreview.deltaFeet.toFixed(1)} ft`
+          : 'Mova o cursor sobre o chão e clique para escolher.'} A decisão final é do Host.</p>
+      </div>
       <MapToolbar
         onEscape={cancelAreaPlacement}
         tools={tools}

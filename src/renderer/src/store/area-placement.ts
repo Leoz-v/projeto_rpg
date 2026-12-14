@@ -47,6 +47,9 @@ export function cancelAreaPlacement(): void {
   notify();
 }
 
+/** Compare identity before an asynchronous placement result closes a newer picker. */
+export function getAreaPlacement(): AreaPlacementRequest | null { return current; }
+
 export function useAreaPlacement(): AreaPlacementRequest | null {
   return useSyncExternalStore(
     (listener) => {
