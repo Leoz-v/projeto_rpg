@@ -20,7 +20,8 @@ import {
   WORLD_UNITS_PER_CELL,
 } from '../../shared/protocol';
 import { HostSession } from './executor';
-import { resolveAllTokenVisionProfiles } from './vision';
+import { createSessionVisionResolver, resolveAllTokenVisionProfiles } from './vision';
+import { previewMapForToken } from './visibility';
 
 const compendium = loadSrdCompendium();
 const CAMPAIGN = { id: randomUUID(), name: 'Visao D&D' };
@@ -338,6 +339,14 @@ describe('HostSession: sheet-driven occluded vision and lighting', () => {
     expect(hasAnyFogBit(decodeFogBits(session.state.maps[mapId]?.fog.explored[ANA.playerId] ?? '', 30, 10))).toBe(false);
     expect(views[BRUNO.playerId]?.tokens[nearId]?.name).toBe('Inimigo Perto');
     expect(views[BRUNO.playerId]?.tokens[farId]).toBeUndefined();
+
+    const previewVision = createSessionVisionResolver(session.deps);
+    for (const [playerId, tokenId] of [[ANA.playerId, mirielTokenId], [BRUNO.playerId, elariaTokenId]] as const) {
+      const preview = previewMapForToken(session.state, tokenId, previewVision);
+      expect(preview?.playerId).toBe(playerId);
+      expect(preview?.map).toEqual(views[playerId]?.maps[mapId]);
+      expect(Object.fromEntries((preview?.tokens ?? []).map((token) => [token.id, token]))).toEqual(views[playerId]?.tokens);
+    }
 
     // Human lights a carried Torch (20 ft bright + 20 ft dim = 40 ft total): now Ana sees Inimigo Perto & Elaria precisely!
     applyAndCheckViews(

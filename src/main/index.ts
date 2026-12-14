@@ -23,6 +23,8 @@ import { monsterActions, monsterBlock, npcDefenseView, searchItems, searchMonste
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
 import { SessionContext } from './session/context';
+import { previewMapForToken } from './session/visibility';
+import { createSessionVisionResolver } from './session/vision';
 import { npcRollPreviews } from './session/npc-rolls';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
@@ -328,6 +330,17 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       const max = characterSheet(c, getCompendium()).sheet?.hpMax.total;
       return max === undefined ? [] : [[c.id, max]];
     }));
+  });
+  const previewVision = createSessionVisionResolver({
+    characterSheet: (c) => characterSheet(c, getCompendium()).sheet ?? undefined,
+    creature: creatureOf,
+    readAsset: (sha) => assets.read(sha)?.bytes,
+  });
+  handle(IpcChannel.tokenVisionPreview, (payload) => {
+    const tokenId = parse(UuidSchema, payload);
+    const view = table.view();
+    if (!view || view.info.role !== 'gm') return null;
+    return previewMapForToken(view.state, tokenId, previewVision);
   });
   handle(IpcChannel.tokenVisionProfiles, () => {
     const state = table.view()?.state;

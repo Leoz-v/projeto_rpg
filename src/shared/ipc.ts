@@ -3,11 +3,17 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
+import type { GameMap, Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
+
+export interface TokenVisionPreview {
+  playerId: string | null;
+  map: GameMap;
+  tokens: Token[];
+}
 
 /** Canais de IPC. `table:event` vai do main para o renderer; os outros são `invoke`. */
 export const IpcChannel = {
@@ -39,6 +45,7 @@ export const IpcChannel = {
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
   tokenVisionProfiles: 'table:token-vision-profiles',
+  tokenVisionPreview: 'table:token-vision-preview',
   monsterActions: 'compendium:monster-actions',
   monsterBlock: 'compendium:monster-block',
   npcDefenses: 'table:npc-defenses',
@@ -445,6 +452,7 @@ export interface VttApi {
   characterHpMaxima(): Promise<IpcResult<Record<string, number>>>;
   /** Perfis de visão derivados para cada token visível na mesa atual (ficha, monstro e condições). */
   tokenVisionProfiles(): Promise<IpcResult<Record<string, VisionProfile>>>;
+  tokenVisionPreview(tokenId: string): Promise<IpcResult<TokenVisionPreview | null>>;
   /** Espécies, antecedentes e classes do compêndio. */
   creationOptions(): Promise<IpcResult<CreationOptions>>;
   spellCatalog(level: number): Promise<IpcResult<SpellCatalogEntry[]>>;
