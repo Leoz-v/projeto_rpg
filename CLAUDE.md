@@ -93,6 +93,7 @@ O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mest
 O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O VTT compila e testa a ficha junto com o renderer, sem pacote, bundle separado ou pin do fork ([decisão 0215](docs/decisions/0215-tidy-no-renderer.md)).
 
 - `src/renderer/src/components/TidySheetHost.tsx` integra as fichas. O Host valida as `Intent` e controla regras, permissões e persistência; os contratos ficam em `src/shared/`.
+- Testes de ferramenta são derivados no motor e rolados pelo Host pelo mesmo fluxo de `roll.d20`; a perícia relevante é contextual (nota 0236).
 - Fichas de personagem usam `characterId`; fichas de monstros usam a identidade do token selecionado, não o ID do compêndio.
 - Os fluxos de ficha, inventário e NPCs, o catálogo homebrew do mestre e a preparação diária do Druida estão documentados nas [decisões do projeto](docs/decisions/) (0153–0215).
 
