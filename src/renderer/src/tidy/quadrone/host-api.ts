@@ -408,6 +408,8 @@ export interface ProjetoRpgDerivedSheet {
     conditionImmunities: readonly { condition: string; sources?: readonly { name: string }[] }[];
     vulnerabilities: readonly { damageType: string; sources?: readonly { name: string }[] }[];
   };
+  /** Host-derived default tool checks; absent on older bridges. */
+  toolChecks?: readonly TidyToolCheckStat[];
   proficiencies: {
     armor: readonly string[];
     weapons: readonly string[];
@@ -1047,7 +1049,19 @@ export interface TidyActorLimitedData {
   sharedJournal?: readonly CharacterJournalEntry[];
 }
 
+export interface TidyToolCheckStat extends Stat {
+  toolId: string;
+  name: string;
+  ability: Ability;
+  skill?: Skill | undefined;
+  toolProficiency: 'none' | 'proficient' | 'expertise';
+  utilize: string;
+}
+
+export type ToolCheckTarget = { kind: 'tool'; toolId: string; ability?: Ability | undefined; skill?: Skill | undefined };
+
 export type SheetRollTarget =
+  | ToolCheckTarget
   | { kind: 'ability'; ability: Ability }
   | { kind: 'initiative' }
   | { kind: 'death_save' }
