@@ -71,3 +71,9 @@ O seletor principal da conjuração usa o mapa da mesa em vez de outra janela 3D
 ## Diagnóstico de destinos indisponíveis
 
 Com névoa automática desligada, o teleporte segue a visibilidade manual da mesa (células reveladas); não exige uma grade de visão que a mesa desativou. Com névoa automática ligada, exige visão real de quem conjura. A colisão/ocupação continua obrigatória nos dois modos. O relevo admite inclinação moderada, sem exigir terreno perfeitamente plano; paredes sintéticas de penhasco não são obstáculos infinitamente altos. O seletor 3D informa a causa de recusa geométrica conhecida (origem, destino, apoio, ocupação, dimensão ou objeto). O Host mantém detalhes de geometria oculta genéricos para jogadores. Mapas antigos sem proxies de colisão ainda exigem salvar novamente no editor.
+
+## Pisos de modelos e efeitos visuais
+
+Pisos finos e plataformas usam a altura real da malha, não a altura inflada da caixa de colisão. Pequenas bordas chanfradas são toleradas; o volume de colisão não se estende indefinidamente até o teto. O seletor nativo usa meios quadrados sobre modelos elevados para encaixar pisos fora da grade. O orçamento de malhas foi ampliado (90.000 coordenadas por modelo, 900.000 por mapa). Mapas existentes devem ser salvos novamente no editor para gerar os proxies atualizados; andares sobrepostos continuam limitados à superfície caminhável mais alta.
+
+As transições confirmadas são capturadas no store antes do batching do React. A névoa padrão agora dura 1100 ms, começa no primeiro quadro renderizado, tem maior opacidade e aparece acima da HUD dos tokens. Com movimento reduzido, usa uma marca estática. As extremidades continuam sujeitas à visibilidade do cliente e não há reprodução de histórico.

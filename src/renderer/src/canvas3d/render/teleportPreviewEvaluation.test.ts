@@ -36,6 +36,12 @@ describe('3D teleport preview',()=>{
     const manual={...map,fog:defaultMapFog(20,20)};
     expect(createTeleportPreviewEvaluator({...base,map:manual,profile:undefined}).evaluate({x:450,y:150}).validity).toBe('valid');
   });
+  it('centers a landing on a raised floor placed between grid cells',()=>{
+    const platform={minX:3.5,maxX:4.5,minZ:1.5,maxZ:2.5,minFeet:0,maxFeet:2,walkable:true,
+      support:[{minX:3.5,maxX:4.5,minZ:1.5,maxZ:2.5,feet:2}]};
+    const evaluator=createTeleportPreviewEvaluator({...base,requiresSight:false,geometry:{...base.geometry,models:[platform]}});
+    expect(evaluator.evaluate({x:400,y:200})).toMatchObject({destination:{x:350,y:150},validity:'valid'});
+  });
   it('keeps a selected draft coordinate local and excludes invalid manual inputs',()=>{
     const evaluator=createTeleportPreviewEvaluator(base);
     const at={x:400,y:100};

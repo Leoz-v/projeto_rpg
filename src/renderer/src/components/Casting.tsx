@@ -453,8 +453,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
               onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />)}
       </>}
       {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
-      <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - (caster?spaceSquares(caster.size):1)} step={caster && spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={col} onChange={e => setCol(e.target.value)} /></label>
-      <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - (caster?spaceSquares(caster.size):1)} step={caster && spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={row} onChange={e => setRow(e.target.value)} /></label>
+      <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - (caster?spaceSquares(caster.size):1)} step={native3d || (caster && spaceSquares(caster.size)===0.5) ? 0.5 : 1} value={col} onChange={e => setCol(e.target.value)} /></label>
+      <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - (caster?spaceSquares(caster.size):1)} step={native3d || (caster && spaceSquares(caster.size)===0.5) ? 0.5 : 1} value={row} onChange={e => setRow(e.target.value)} /></label>
       {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {
         if (!request || busy) return;
         setBusy(true);

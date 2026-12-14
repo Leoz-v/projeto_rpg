@@ -608,7 +608,7 @@ export class TokenRenderer3d {
   tick(): void {
     if (this.destroyed) return;
     this.projectLightMarkers();
-    if(this.teleportMist.graphics.parent===this.hudContainer)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
+    if(this.teleportMist.graphics.parent===this.hudContainer&&this.hudContainer.children.at(-1)!==this.teleportMist.graphics)this.hudContainer.setChildIndex(this.teleportMist.graphics,this.hudContainer.children.length-1);
     this.tickTeleportMist();
     const mode = this.sceneMgr.viewMode;
     if (mode !== this.lastViewMode) {

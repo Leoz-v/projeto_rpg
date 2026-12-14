@@ -15,7 +15,8 @@ describe('host model collision proxies',()=>{
     expect(extractTeleportModels({props:[{key:'platform'}]})).toBeUndefined();
     expect(extractTeleportModels({props:[{teleportCollision:box}]})).toEqual([box]);
     expect(extractTeleportModels({props:[{decoration:true}]})).toEqual([]);
-    expect(parseTeleportModelProxy({...box,support:[{...box.support[0],feet:9}]})).toBeUndefined();
+    expect(parseTeleportModelProxy({...box,support:[{...box.support[0],feet:9.85}]})).toBeDefined();
+    expect(parseTeleportModelProxy({...box,support:[{...box.support[0],feet:11}]})).toBeUndefined();
   });
   it('supports an entire footprint, not just the center or an unsupported bridge edge',()=>{
     expect(modelGroundFeet(hf,[box],3,3)).toBe(10);

@@ -1,7 +1,7 @@
 import { spaceSquares } from 'rules-engine/space';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
-  computeMapLightGrid, computeTokenVisionGrid, type ExtractedPropLight,
+  computeMapLightGrid, computeTokenVisionGrid, sampleHeightFeet, isSurfaceHole, type ExtractedPropLight,
   type GameMap, type LightingVisionTokenLike, type Point, type TerrainHeightfield, type Token, WORLD_UNITS_PER_CELL,
 } from '../../../../shared/protocol';
 import { modelGroundFeet, modelSupportPlane, type TeleportModelProxy } from '../../../../shared/teleport-model-geometry';
@@ -68,7 +68,16 @@ export function createTeleportPreviewEvaluator(options:EvaluationOptions){
     ? computeMapLightGrid(map,tokens,hf?{heightfield:hf,bakedPropLights}:undefined):undefined;
   const vision=light&&profile&&!native?computeTokenVisionGrid(map,token,profile,light):undefined;
 
-  const snap=(point:Point)=>snapTeleportDestination(point,side);
+  const snap=(point:Point)=>{
+    const ordinary=snapTeleportDestination(point,side);
+    if(!native||!hf||!models||point.x<0||point.y<0||point.x>=map.width*unit||point.y>=map.height*unit)return ordinary;
+    const px=point.x/unit,pz=point.y/unit;
+    const surface=modelGroundFeet(hf,models,px,pz);
+    // Model floors need not be aligned to the tabletop grid. On a raised
+    // surface, center the creature at the nearest half-cell instead.
+    if(surface===undefined||(!isSurfaceHole(hf,px,pz)&&surface<=sampleHeightFeet(hf,px,pz)+0.02))return ordinary;
+    return {x:Math.round((px-side/2)*2)*unit/2,y:Math.round((pz-side/2)*2)*unit/2};
+  };
   const evaluateDestination=(destination:Point):LandingPreview=>{
     const x=destination.x/unit,z=destination.y/unit,cx=x+side/2,cz=z+side/2;
     const inBounds=x>=0&&z>=0&&x+side<=map.width&&z+side<=map.height;
