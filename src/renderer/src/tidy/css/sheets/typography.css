@@ -14,6 +14,7 @@
   font-family: 'Roboto Condensed';
   font-style: normal;
   font-weight: 100 900;
+  font-display: swap;
   src:
     url('../../assets/fonts/roboto-condensed/RobotoCondensed-VariableFont_wght.ttf') format('truetype-variations'),
     url('../../assets/fonts/roboto-condensed/RobotoCondensed-VariableFont_wght.ttf') format('truetype');
@@ -23,6 +24,7 @@
   font-family: 'Roboto Condensed';
   font-style: italic;
   font-weight: 100 900;
+  font-display: swap;
   src:
     url('../../assets/fonts/roboto-condensed/RobotoCondensed-Italic-VariableFont_wght.ttf') format('truetype-variations'),
     url('../../assets/fonts/roboto-condensed/RobotoCondensed-Italic-VariableFont_wght.ttf') format('truetype');
@@ -32,6 +34,8 @@
 @font-face {
   font-family: 'Signika Negative';
   font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
   src:
     url('../../assets/fonts/signika-negative/SignikaNegative-VariableFont_wght.ttf') format('truetype-variations'),
     url('../../assets/fonts/signika-negative/SignikaNegative-VariableFont_wght.ttf') format('truetype');
