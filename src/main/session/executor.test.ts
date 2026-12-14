@@ -35,7 +35,7 @@ function setup(overrides: Partial<SessionDeps> = {}): HostSession {
     monsterExists: (id) => id === 'goblin',
     pruneSteps: (steps) => steps,
     itemProblems: (entry) => (entry.itemId === 'rope' || entry.itemId === 'ring_of_protection' ? [] : ['Item desconhecido']),
-    characterSheet: (c) => characterSheet(c, compendium).sheet ?? undefined,
+    characterSheet: (c, _state, requestedToolCheck) => characterSheet(c, compendium, requestedToolCheck).sheet ?? undefined,
     monsterHpMax: (id) => (id === 'goblin' ? 7 : undefined),
     creature: (id) => compendium.creatures.find((c) => c.id === id),
     item: () => undefined,
@@ -707,6 +707,25 @@ describe('HostSession: rolls from the sheet', () => {
     expect(entry).toMatchObject({ characterName: 'Thorin', mode: 'advantage', dice: [4, 17], natural: 17, advantage: ['Remarkable Athlete (Champion)'] });
     expect(entry.total).toBe(17 + entry.modifier);
     expect(entry.parts.reduce((sum, p) => sum + p.value, 0)).toBe(entry.modifier);
+  });
+
+  it('rolls carried tools authoritatively, including contextual skills and secret visibility', () => {
+    const { session, id } = withFighter([4, 17]);
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId: id, itemId: 'thieves_tools' } }))).toBe(true);
+    const target = { kind: 'tool', toolId: 'thieves_tools', ability: 'str', skill: 'athletics' } as const;
+    const intent = { kind: 'roll.d20', data: { characterId: id, target, visibility: 'gm' } } as const;
+    expect(rejection(session.handle(BRUNO.playerId, intent))).toBe('not_allowed');
+    expect(rejection(session.handle(ANA.playerId, { ...intent, data: { ...intent.data, target: { kind: 'tool', toolId: 'dagger' } } }))).toBe('rule_violation');
+    const outcome = session.handle(ANA.playerId, intent);
+    expect(applied(outcome)).toBe(true);
+    const entry = last(session);
+    expect(entry).toMatchObject({ kind: 'd20_roll', target, label: "Thieves' Tools", visibility: 'gm', dice: [4, 17], natural: 17, critical: false });
+    if (entry?.kind !== 'd20_roll' || !outcome.change) throw new Error('sem rolagem');
+    expect(entry.modifier).toBe(session.deps.characterSheet(session.state.characters[id]!)?.skills.athletics.total);
+    expect(entry.total).toBe(17 + entry.modifier);
+    expect(entry.parts.reduce((sum, part) => sum + part.value, 0)).toBe(entry.modifier);
+    expect(session.patchFor(outcome.change, BRUNO.playerId).ops[0]).toMatchObject({ value: { kind: 'hidden_roll' } });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 
   it('marks critical hits only on attack rolls', () => {
