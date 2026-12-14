@@ -1,4 +1,4 @@
-import { BackgroundSchema, FeatSchema, SpeciesSchema, type Background, type Feat, type Grant, type Species } from 'rules-engine/schemas';
+import { BackgroundSchema, ClassSchema, FeatSchema, SpeciesSchema, type Background, type Class, type Feat, type Grant, type Species } from 'rules-engine/schemas';
 import { z } from 'zod';
 import type { ContentKind, ContentPayload } from '../../../../shared/protocol';
 import type { TidyItemSheetData } from '../../tidy';
@@ -174,7 +174,40 @@ export const FEAT_EDITOR: ContentEditorKind = {
   },
 };
 
-export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR];
+export const CLASS_EDITOR: ContentEditorKind = {
+  kind: 'class',
+  label: 'Classe',
+  plural: 'Classes',
+  words: { new: 'Nova classe', published: 'Publicadas', this: 'esta classe' },
+  jsonSchema: () => jsonSchemaOf('class', ClassSchema),
+  validate: (value) => {
+    const parsed = ClassSchema.safeParse(value);
+    return parsed.success ? { ok: true, payload: { kind: 'class', definition: parsed.data } } : { ok: false, issues: parsed.error.issues };
+  },
+  blank: (id, name) => ({
+    id, name, description: '', hitDie: 8, primaryAbilities: ['str'], primaryAbilityMode: 'all', startingGrants: [], multiclassGrants: [], levels: [],
+  }),
+  project: (value) => {
+    const parsed = ClassSchema.safeParse(value);
+    const cls: Partial<Class> = parsed.success ? parsed.data : {};
+    const source = sourceOf(value);
+    const description = text(source.description);
+    return {
+      id: text(source.id) ?? 'homebrew_class',
+      name: text(source.name) ?? 'Classe sem nome',
+      subtype: 'class',
+      ...(description ? { description } : {}),
+      details: {
+        hitDie: cls.hitDie ? `d${cls.hitDie}` : undefined,
+        primaryAbility: (cls.primaryAbilities ?? []).map(ability => valueLabel(ability)).join(cls.primaryAbilityMode === 'any' ? ' ou ' : ' e ') || undefined,
+        spellcastingProgression: cls.spellcasting?.progression ?? (parsed.success ? 'none' : undefined),
+        spellcastingAbility: cls.spellcasting ? valueLabel(cls.spellcasting.ability) : undefined,
+      },
+    };
+  },
+};
+
+export const CONTENT_EDITORS: readonly ContentEditorKind[] = [SPECIES_EDITOR, BACKGROUND_EDITOR, FEAT_EDITOR, CLASS_EDITOR];
 
 /** Um identificador homebrew novo, único na campanha. */
 export const newContentId = (): string => 'homebrew_' + crypto.randomUUID().replaceAll('-', '');

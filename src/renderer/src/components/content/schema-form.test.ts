@@ -1,7 +1,7 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_EDITOR, FEAT_EDITOR, SPECIES_EDITOR } from './content-kinds';
+import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, SPECIES_EDITOR } from './content-kinds';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
 import {
@@ -149,6 +149,39 @@ describe('background and feat editors (note 0235)', () => {
     const asi = compendium.feats.find(f => f.id === 'ability_score_improvement');
     expect(FEAT_EDITOR.project({ ...asi, id: 'homebrew_asi' } as unknown as JsonValue)).toMatchObject({
       subtype: 'feat', details: { featType: 'general', prerequisites: 'Nível 4+', repeatable: true },
+    });
+  });
+});
+
+describe('class editor (note 0237)', () => {
+  const compendium = loadSrdCompendium();
+
+  it('accepts a blank class and copies of every SRD class', () => {
+    expect(CLASS_EDITOR.validate(CLASS_EDITOR.blank('homebrew_class', 'Teste')).ok).toBe(true);
+    for (const cls of compendium.classes) {
+      expect(CLASS_EDITOR.validate({ ...cls, id: 'homebrew_copy' } as unknown as JsonValue).ok, cls.id).toBe(true);
+    }
+  });
+
+  it('describes the hit die as fixed values and the prepared spells as twenty numbers', () => {
+    const schema = CLASS_EDITOR.jsonSchema();
+    const hitDie = resolve(schema.properties?.hitDie ?? {}, schema);
+    const variants = variantsOf(hitDie, schema);
+    expect(variants.map((v, i) => variantKey(v, discriminatorOf(variants), i))).toEqual(['6', '8', '10', '12']);
+    const spellcasting = resolve(schema.properties?.spellcasting ?? {}, schema);
+    const prepared = resolve(spellcasting.properties?.preparedSpells ?? {}, schema);
+    expect(prepared).toMatchObject({ type: 'array', minItems: 20, maxItems: 20 });
+    expect(defaultFor(spellcasting, schema)).toMatchObject({ progression: 'full', preparedSpells: Array.from({ length: 20 }, () => 0) });
+  });
+
+  it('projects the class onto the read-only Tidy sheet', () => {
+    const paladin = compendium.classes.find(c => c.id === 'paladin');
+    expect(CLASS_EDITOR.project({ ...paladin, id: 'homebrew_paladin' } as unknown as JsonValue)).toMatchObject({
+      subtype: 'class', details: { hitDie: 'd10', primaryAbility: 'Força e Carisma', spellcastingProgression: 'half', spellcastingAbility: 'Carisma' },
+    });
+    const fighter = compendium.classes.find(c => c.id === 'fighter');
+    expect(CLASS_EDITOR.project({ ...fighter, id: 'homebrew_fighter' } as unknown as JsonValue)).toMatchObject({
+      details: { spellcastingProgression: 'none' },
     });
   });
 });

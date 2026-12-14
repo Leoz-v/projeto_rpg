@@ -17,6 +17,11 @@ const FIELDS: Record<string, string> = {
   cost: 'Custo', grantAs: 'Concede como', not: 'Não', all: 'Todas', any: 'Qualquer',
   abilityOptions: 'Atributos do antecedente', prerequisite: 'Pré-requisito', minLevel: 'Nível mínimo',
   anyAbilityAtLeast: 'Atributo mínimo (basta um)', repeatable: 'Pode ser escolhido mais de uma vez',
+  hitDie: 'Dado de Vida (faces)', primaryAbilities: 'Atributos primários', primaryAbilityMode: 'Multiclasse exige 13 em',
+  spellcasting: 'Conjuração', progression: 'Progressão de espaços', preparedSpells: 'Magias preparadas por nível de classe',
+  startingGrants: 'Concessões da primeira classe', multiclassGrants: 'Concessões ao entrar por multiclasse',
+  lists: 'Listas de magias', maxLevel: 'Nível máximo', classId: 'Classe', school: 'Escola', ritual: 'Ritual',
+  group: 'Grupo', requires: 'Exige', boost: 'Reforço', limits: 'Limites', maxCr: 'ND máximo', fly: 'Voo',
 };
 
 const VALUES: Record<string, string> = {
@@ -47,6 +52,8 @@ const VALUES: Record<string, string> = {
   acid: 'Ácido', bludgeoning: 'Contundente', cold: 'Frio', fire: 'Fogo', force: 'Energia', lightning: 'Elétrico',
   necrotic: 'Necrótico', piercing: 'Perfurante', poison: 'Veneno', psychic: 'Psíquico', radiant: 'Radiante',
   slashing: 'Cortante', thunder: 'Trovejante',
+  // Classes
+  all: 'Todos', any: 'Qualquer um', full: 'Completa', half: 'Meia', pact: 'Magia de pacto',
   // Descansos e sentidos
   short_rest: 'Descanso curto', long_rest: 'Descanso longo', darkvision: 'Visão no escuro', blindsight: 'Percepção às cegas',
   tremorsense: 'Sentido sísmico', truesight: 'Visão verdadeira',
