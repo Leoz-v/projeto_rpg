@@ -210,7 +210,7 @@ function FloatingFrame({
   children: ReactNode;
   recipient?: CompendiumRecipient;
 }) {
-  const drop = useCompendiumDropTarget(win.spec.id, recipient, win.minimized);
+  const { setNodeRef, isOver } = useCompendiumDropTarget(win.spec.id, recipient, win.minimized);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   const onPointerDownBar = (e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -239,8 +239,8 @@ function FloatingFrame({
   return (
     <div
       id={'compendium-target:' + win.spec.id}
-      ref={drop.setNodeRef}
-      data-compendium-over={drop.isOver || undefined}
+      ref={setNodeRef}
+      data-compendium-over={isOver || undefined}
       style={{
         position: 'fixed',
         left: `${win.x}px`,
@@ -253,7 +253,7 @@ function FloatingFrame({
         resize: win.minimized ? 'none' : 'both',
         overflow: 'hidden',
         borderRadius: 'var(--radius)',
-        boxShadow: drop.isOver ? '0 0 0 3px #d5b76c, 0 18px 48px rgba(0, 0, 0, 0.72)' : '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
+        boxShadow: isOver ? '0 0 0 3px #d5b76c, 0 18px 48px rgba(0, 0, 0, 0.72)' : '0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(159, 146, 117, 0.55)',
       }}
       onPointerDown={onFocus}
     >

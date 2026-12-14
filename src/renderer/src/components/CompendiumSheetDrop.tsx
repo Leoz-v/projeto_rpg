@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 import { ABILITIES, type Ability } from 'rules-engine/schemas';
 import type { CompendiumEntry } from '../../../shared/compendium-browser';
 import type { ItemSummary, SpellCatalogEntry, TableView } from '../../../shared/ipc';
@@ -32,10 +32,10 @@ function liveTarget(node: HTMLElement, recipient: CompendiumRecipient): boolean 
 }
 
 export function CompendiumDragHandle({ entry }: { entry: CompendiumEntry }) {
-  const drag = useDraggable({ id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry } });
-  return <button type="button" className="secondary compendium-drag-handle" ref={drag.setNodeRef}
-    {...drag.attributes} {...drag.listeners} aria-label={'Arrastar ' + entry.name}
-    title="Arraste para uma ficha editável" style={{ cursor: drag.isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: JSON.stringify(['compendium', entry.source, entry.category, entry.id]), data: { entry } });
+  return <button type="button" className="secondary compendium-drag-handle" ref={setNodeRef}
+    {...attributes} {...listeners} aria-label={'Arrastar ' + entry.name}
+    title="Arraste para uma ficha editável" style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
     <Icon name="grip-vertical" />
   </button>;
 }
@@ -93,7 +93,7 @@ function DropForm({ drop, view, onClose }: { drop: Drop; view: TableView; onClos
   const spell = selection && 'spell' in selection ? selection.spell : undefined;
   const scrollSpells = item?.variants.find(row => row.id === variant)?.spells ?? [];
   const valid = !!name && liveTarget(node, recipient);
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || submitted || !name || !liveTarget(node, recipient) || !selection) return;
     let intent: Intent;
