@@ -732,7 +732,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
     if (targets.length !== 1 || !data.destination) throw violation('Escolha um destino para quem conjurou');
     const target = targets[0];
     const caster = target && user.tokenOn(target.mapId);
-    if (!caster || target?.id !== caster.id) throw violation('Esta magia teleporta apenas quem conjurou');
+    if (!caster || target.id !== caster.id) throw violation('Esta magia teleporta apenas quem conjurou');
     if (data.damageType !== undefined || data.amounts !== undefined || data.templateId !== undefined ||
         data.careful !== undefined || data.heightened !== undefined || data.sculpt !== undefined) {
       throw violation('Opções incompatíveis com teleporte');

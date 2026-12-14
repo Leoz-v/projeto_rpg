@@ -375,7 +375,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       ...(teleportPlacement ? { teleport: teleportPlacement, onBlocked:setError } : {}),
       onPlace: (at) => {
         if (teleportPlacement) {
-          if(!placing||getAreaPlacement()!==placing||pendingTeleport.current)return;
+          if(getAreaPlacement()!==placing||pendingTeleport.current)return;
           const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
           if(completeTeleportDraft(placing,destination)){setError(null);return;}
           pendingTeleport.current=placing;

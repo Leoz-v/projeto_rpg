@@ -244,9 +244,10 @@ describe('P7.7b: confirmed damage retaliation', () => {
     const fireball = t.monsterCast(mage, 'fireball').entryId;
     expect(applied(t.effect(fireball, [t.token('Elara')]))).toBe(true);
     const proposal = Object.values(t.session.state.proposals)[0];
-    expect(proposal).toBeDefined();
-    expect(applied(t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal!.id, amount: 1 } }))).toBe(true);
-    const event = t.last('damage_applied')!;
+    if (!proposal) throw new Error('Expected damage proposal');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'damage.apply', data: { proposalId: proposal.id, amount: 1 } }))).toBe(true);
+    const event = t.last('damage_applied');
+    if (!event) throw new Error('Expected confirmed damage event');
     expect(event.damageSource).toMatchObject({ tokenId: mage });
     expect(redactEntry(event, { role: 'player', playerId: ANA.playerId }, t.session.state.tokens)).not.toHaveProperty('damageSource');
     expect(damageReactionOpen(t.session.state, event)).toBe(true);

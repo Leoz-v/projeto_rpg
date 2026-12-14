@@ -26,7 +26,7 @@ export function parseTeleportModelProxy(value: unknown): TeleportModelProxy | un
       !finite(minFeet) || !finite(maxFeet) || maxX <= minX || maxZ <= minZ || maxFeet <= minFeet ||
       typeof walkable !== 'boolean' || !Array.isArray(support) || support.length > MAX_RECTS) return undefined;
   const rects: SupportRect[] = [];
-  for (const raw of support) {
+  for (const raw of support as readonly unknown[]) {
     if (!raw || typeof raw !== 'object') return undefined;
     const q = raw as Partial<SupportRect>;
     const { minX: x0, maxX: x1, minZ: z0, maxZ: z1, feet } = q;
@@ -56,14 +56,19 @@ export function flatTopRectangles(triangles: ArrayLike<number>, topFeet: number)
   const round = (v: number) => Math.round(v * 10000) / 10000;
   const pairs = new Map<string, { mask: number; rect: SupportRect }>();
   for (let i = 0; i + 8 < triangles.length; i += 9) {
-    const pts = [0, 3, 6].map(j => ({ x: round(triangles[i+j]!), y: triangles[i+j+1]!, z: round(triangles[i+j+2]!) }));
+    const pts = [0, 3, 6].flatMap(j => {
+      const x=triangles[i+j],y=triangles[i+j+1],z=triangles[i+j+2];
+      return finite(x)&&finite(y)&&finite(z)?[{x:round(x),y,z:round(z)}]:[];
+    });
+    if (pts.length !== 3) continue;
     if (pts.some(p => !finite(p.x) || !finite(p.y) || !finite(p.z) || Math.abs(p.y-topFeet) > EPS)) continue;
     const x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x));
     const z0 = Math.min(...pts.map(p => p.z)), z1 = Math.max(...pts.map(p => p.z));
     if (x1-x0 <= EPS || z1-z0 <= EPS || pts.some(p => (p.x !== x0 && p.x !== x1) || (p.z !== z0 && p.z !== z1))) continue;
     const corners = new Set(pts.map(p => (p.x === x1 ? 1 : 0) + (p.z === z1 ? 2 : 0)));
     if (corners.size !== 3) continue;
-    const missing = [0,1,2,3].find(c => !corners.has(c))!;
+    const missing = [0,1,2,3].find(c => !corners.has(c));
+    if (missing === undefined) continue;
     const key = [x0,x1,z0,z1].join(':');
     const old = pairs.get(key);
     pairs.set(key, { mask: (old?.mask ?? 0) | (1 << missing), rect: { minX:x0,maxX:x1,minZ:z0,maxZ:z1,feet:topFeet } });
@@ -144,7 +149,8 @@ function legacyFootprintSupported(models: readonly TeleportModelProxy[], x:numbe
   const xs = [...new Set([x,x+side,...rects.flatMap(q => [Math.max(x,q.minX),Math.min(x+side,q.maxX)])])].sort((a,b)=>a-b);
   const zs = [...new Set([z,z+side,...rects.flatMap(q => [Math.max(z,q.minZ),Math.min(z+side,q.maxZ)])])].sort((a,b)=>a-b);
   for (let i=1;i<xs.length;i++) for (let j=1;j<zs.length;j++) {
-    const x0=xs[i-1]!,x1=xs[i]!,z0=zs[j-1]!,z1=zs[j]!;
+    const x0=xs[i-1],x1=xs[i],z0=zs[j-1],z1=zs[j];
+    if (x0===undefined||x1===undefined||z0===undefined||z1===undefined) return false;
     if (!rects.some(q => q.minX <= x0+EPS && q.maxX >= x1-EPS && q.minZ <= z0+EPS && q.maxZ >= z1-EPS)) return false;
   }
   return true;

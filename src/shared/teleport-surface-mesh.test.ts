@@ -21,7 +21,8 @@ describe('mesh-backed teleport landing',()=>{
   });
   it('supports a continuous gentle ramp, not a steep face',()=>{
     const ramp=quad(2,2,4,4,x=>2*x);
-    const plane=meshLandingPlane([ramp],2,2,1,5)!;
+    const plane=meshLandingPlane([ramp],2,2,1,5);
+    if (!plane) throw new Error('Expected ramp landing plane');
     expect(planeFeet(plane,3,2)).toBeCloseTo(6);
     expect(meshObstructsLanding(ramp,2,2,1,plane)).toBe(false);
     expect(meshLandingPlane([quad(2,2,4,4,x=>5*x)],2,2,1,12.5)).toBeUndefined();
@@ -36,7 +37,8 @@ describe('mesh-backed teleport landing',()=>{
   it('does not allow duplicate triangles to cover a hole or an obstruction above a tread',()=>{
     const half=low.slice(0,9);
     expect(meshLandingPlane([[...half,...half]],2,2,1,5)).toBeUndefined();
-    const plane=meshLandingPlane([low],2,2,1,5)!;
+    const plane=meshLandingPlane([low],2,2,1,5);
+    if (!plane) throw new Error('Expected floor landing plane');
     expect(meshObstructsLanding([...low,...quad(2.2,2.2,2.8,2.8,()=>7)],2,2,1,plane)).toBe(true);
   });
   it('tests the real mesh against visibility and rejects malformed proxy geometry',()=>{

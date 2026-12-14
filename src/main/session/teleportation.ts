@@ -20,15 +20,15 @@ export function teleportToken(ctx: SessionContext, playerId: string, role: Role,
   const map = ctx.map(token.mapId);
   if (token.dead) throw violation('Token derrotado não pode se teleportar');
   if (token.mounted || riderOf(ctx.current, token.id)) throw violation('Teleporte automático sem montaria');
-  const scene = map.scene3d !== null ? ctx.sceneGeometry.sceneFor(map) : undefined;
-  const hf = scene?.heightfield;
-  if (map.scene3d !== null && (!hf || !scene?.terrainTeleportSupported)) {
+  const scene = ctx.sceneGeometry.sceneFor(map);
+  const hf = scene.heightfield;
+  if (map.scene3d !== null && (!hf || !scene.terrainTeleportSupported)) {
     throw violation('Teleporte 3D requer geometria de colisão atualizada e sem líquidos; salve o mapa no editor ou resolva manualmente');
   }
   if ((!hf && token.elevation !== 0) || token.elevation < 0) throw violation('Camada ou elevação de origem não suportada');
   const tokens = Object.values(ctx.current.tokens);
   const problem = hf
-    ? terrainTeleportLandingIssue(map, hf, token, destination, tokens, policy.distanceFeet, scene?.teleportModels ?? [])
+    ? terrainTeleportLandingIssue(map, hf, token, destination, tokens, policy.distanceFeet, scene.teleportModels ?? [])
     : teleportDestinationProblem(map, token, destination, tokens, policy.distanceFeet);
   if (problem === 'range') throw violation(TELEPORT_LANDING_MESSAGES.range);
   if (problem === 'bounds') throw violation(TELEPORT_LANDING_MESSAGES.bounds);
@@ -38,9 +38,9 @@ export function teleportToken(ctx: SessionContext, playerId: string, role: Role,
     if(teleportMapSight(map,token,destination)!==true)throw violation('Destino fora da área revelada');
   } else if (policy.requiresSight) {
     const profile = ctx.vision.profileFor(ctx.current, token, map);
-    const light = computeMapLightGrid(map, tokens, hf ? { heightfield: hf, bakedPropLights: scene?.bakedPropLights ?? [] } : undefined);
+    const light = computeMapLightGrid(map, tokens, hf ? { heightfield: hf, bakedPropLights: scene.bakedPropLights } : undefined);
     const visible = hf
-      ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light, scene?.teleportModels ?? [])
+      ? terrainTeleportDestinationVisible(map, hf, token, destination, profile, light, scene.teleportModels ?? [])
       : teleportMapSight(map, token, destination, computeTokenVisionGrid(map, token, profile, light));
     if (!visible) {
       throw violation('Destino sem visão confirmada pelo conjurador');

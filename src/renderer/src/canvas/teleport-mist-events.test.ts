@@ -1,8 +1,9 @@
 import { describe,expect,it } from 'vitest';
 import type { ChatEntry } from '../../../shared/protocol';
+import { makeToken } from '../../../shared/protocol/test-fixtures';
 import { deriveTeleportMist,mistStillVisible } from './teleport-mist-events';
 
-const token={id:'mage',mapId:'map',hidden:false,size:'medium' as const,elevation:0,position:{x:100,y:100}};
+const token=makeToken({id:'mage',mapId:'map',position:{x:100,y:100}});
 const moved={...token,position:{x:600,y:100}};
 const entry:ChatEntry={kind:'spell_applied',id:'entry',at:1,authorId:'gm',spellOf:{entryId:'cast',part:0},casterName:'Mage',label:'Misty Step',teleportAnimation:true,results:[{targetTokenId:'mage',targetName:'Mage',notes:[]}]};
 const before={rev:4,chatFrom:0,info:{role:'player' as const,playerId:'p'},state:{campaign:{id:'campaign',name:'Campaign'},activeMapId:'map',tokens:{mage:token},chat:[] as ChatEntry[]}};
@@ -32,7 +33,8 @@ describe('teleport mist from projected live snapshots',()=>{
     expect(deriveTeleportMist({...before,state:{...before.state,tokens:{mage:{...token,detectionLevel:'imprecise' as const}}}},after)).toEqual([]);
   });
   it('stops immediately when the token disappears, moves again or the map changes',()=>{
-    const event=deriveTeleportMist(before,after)[0]!;
+    const [event]=deriveTeleportMist(before,after);
+    if(!event)throw new Error('Expected teleport effect');
     expect(mistStillVisible(event,'map',[moved],false)).toBe(true);
     expect(mistStillVisible(event,'map',[],false)).toBe(false);
     expect(mistStillVisible(event,'map',[token],false)).toBe(false);

@@ -19,8 +19,12 @@ export function planeFeet(plane: SurfacePlane, x: number, z: number): number {
 
 export function* surfaceTriangles(mesh: readonly number[]): Generator<SurfaceTriangle> {
   for (let i = 0; i + 8 < mesh.length; i += 9) {
-    const vertex = (j: number): SurfaceVertex => ({ x: mesh[i+j]!, feet: mesh[i+j+1]!, z: mesh[i+j+2]! });
-    yield [vertex(0), vertex(3), vertex(6)];
+    const vertex = (j: number): SurfaceVertex | undefined => {
+      const x=mesh[i+j],feet=mesh[i+j+1],z=mesh[i+j+2];
+      return x===undefined||feet===undefined||z===undefined?undefined:{x,feet,z};
+    };
+    const a=vertex(0),b=vertex(3),c=vertex(6);
+    if(a&&b&&c)yield [a,b,c];
   }
 }
 function cross(a: SurfaceVertex, b: SurfaceVertex, p: SurfaceVertex): number {
@@ -37,7 +41,7 @@ export function trianglePlane(t: SurfaceTriangle): SurfacePlane | undefined {
 function contains(t: SurfaceTriangle, x: number, z: number): boolean {
   const p = {x,z,feet:0};
   const sign = Math.sign(cross(t[0],t[1],t[2]));
-  return sign !== 0 && t.every((v,i)=> sign*cross(v,t[(i+1)%3]!,p) >= -EPS);
+  return sign !== 0 && t.every((v,i)=> sign*cross(v,t[(i+1)%3] ?? t[0],p) >= -EPS);
 }
 export function meshTopAt(mesh: readonly number[], x: number, z: number): number | undefined {
   let best=-Infinity;
@@ -50,7 +54,8 @@ export function meshTopAt(mesh: readonly number[], x: number, z: number): number
 function clip(poly: readonly SurfaceVertex[], distance: (v:SurfaceVertex)=>number): SurfaceVertex[] {
   const out:SurfaceVertex[]=[];
   for(let i=0;i<poly.length;i++){
-    const a=poly[i]!,b=poly[(i+1)%poly.length]!;
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    if(!a||!b)continue;
     const da=distance(a),db=distance(b);
     if(da>=0)out.push(a);
     if((da>0&&db<0)||(da<0&&db>0)){
@@ -63,7 +68,8 @@ function clip(poly: readonly SurfaceVertex[], distance: (v:SurfaceVertex)=>numbe
 function area(poly:readonly SurfaceVertex[]):number{
   let result=0;
   for(let i=0;i<poly.length;i++){
-    const a=poly[i]!,b=poly[(i+1)%poly.length]!;
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    if(!a||!b)continue;
     result+=a.x*b.z-b.x*a.z;
   }
   return Math.abs(result)/2;
@@ -91,7 +97,8 @@ function coversSquare(triangles:readonly SurfaceTriangle[],x:number,z:number,sid
       let inside=poly;
       for(let i=0;i<3&&inside.length;i++){
         if (--budget.remaining < 0) return false;
-        const a=t[i]!,b=t[(i+1)%3]!;
+        const a=t[i],b=t[(i+1)%3];
+        if(!a||!b)return false;
         const dist=(p:SurfaceVertex)=>sign*cross(a,b,p);
         const outside=clip(inside,p=>-dist(p));
         if(area(outside)>EPS*EPS)next.push(outside);

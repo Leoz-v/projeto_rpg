@@ -1659,7 +1659,7 @@ export class AssetManager {
     const transformed = walkable && complete && triangles.length <= 180000 ? new Float64Array(triangles.length) : undefined;
     for (let i=0;i+2<triangles.length;i+=3) {
       const x=triangles[i]!,y=triangles[i+1]!,z=triangles[i+2]!;
-      const px=(m[0]!*x+m[4]!*y+m[8]!*z+m[12]!)/TILE_SIZE_METERS;
+      const px=(m[0]*x+m[4]!*y+m[8]!*z+m[12]!)/TILE_SIZE_METERS;
       const py=(m[1]!*x+m[5]!*y+m[9]!*z+m[13]!)/METERS_PER_FOOT;
       const pz=(m[2]!*x+m[6]!*y+m[10]!*z+m[14]!)/TILE_SIZE_METERS;
       if (![px,py,pz].every(Number.isFinite)) return undefined;

@@ -25,7 +25,7 @@ export function DamageRetaliationActions({ entry, state, viewer }: { entry: Dama
   };
   return <div className="proposal">
     {options.flatMap(c => c.slots.map(s => <button key={`${c.characterId}-${c.spellId}-${s.label}`} type="button" className="secondary small"
-      disabled={busy} title="Reação ao dano confirmado; o Host confere a origem, a visão e o alcance" onClick={() => send(c.characterId, c.spellId, s.slot)}>
+      disabled={busy} title="Reação ao dano confirmado; o Host confere a origem, a visão e o alcance" onClick={() => {send(c.characterId, c.spellId, s.slot);}}>
       {c.spellName} ({c.name}, {s.label})
     </button>))}
     {error && <p className="error">{error}</p>}

@@ -23,8 +23,10 @@ describe('host model collision proxies',()=>{
     expect(modelGroundFeet(hf,[{...box,support:[]}],3,3)).toBeUndefined();
     expect(modelFootprintSupported([box],2,2,2,10)).toBe(true);
     expect(modelFootprintSupported([box],3.5,2,1,10)).toBe(false);
-    const halfA={...box,support:[{...box.support[0]!,maxX:3}]};
-    const halfB={...box,support:[{...box.support[0]!,minX:3}]};
+    const [rect]=box.support;
+    if (!rect) throw new Error('Expected support rectangle');
+    const halfA={...box,support:[{...rect,maxX:3}]};
+    const halfB={...box,support:[{...rect,minX:3}]};
     expect(modelFootprintSupported([halfA,halfB],2,2,2,10)).toBe(true);
   });
   it('blocks solid occupancy and sight while permitting space on top',()=>{

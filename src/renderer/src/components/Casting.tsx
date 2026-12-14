@@ -9,7 +9,7 @@ import { applySpellBoosts, initialSpellPartIndices, resolveSpellParts } from 'ru
 import { transmuteParts, METAMAGIC_AFTER_ROLL, OVERCHANNEL_COUNTER, overchannelBacklash, TRANSMUTABLE_DAMAGE } from 'rules-engine/metamagic';
 import { availableUses } from 'rules-engine/resources';
 import type { Ability, DamageType, MetamagicOption } from 'rules-engine/schemas';
-import { MAX_SAVE_TARGETS, WORLD_UNITS_PER_CELL, type ChatEntry, type IntentData, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
+import { MAX_SAVE_TARGETS, WORLD_UNITS_PER_CELL, type ChatEntry, type IntentData, type Point, type SessionCharacter, type SessionState, type SpellEffectPart, type TableCondition } from '../../../shared/protocol';
 import { sendIntent, useTable } from '../store/table';
 import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
@@ -397,12 +397,13 @@ function SpellPartForm(props: SpellPartFormProps) {
 function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormProps, 'part'> & { part: Extract<SpellEffectPart, { kind: 'teleport' }> }) {
   const table = useTable();
   const state = table.status === 'table' ? table.view.state : undefined;
-  const caster = state && (entry.tokenId !== undefined
-    ? state.tokens[entry.tokenId]
-    : Object.values(state.tokens).find(t => t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId));
-  const map = caster && state?.maps[caster.mapId];
-  const native3d = map?.scene3d != null;
-  const supported = map !== undefined && map.id === state?.activeMapId && caster !== undefined && caster.elevation >= 0 && (native3d || caster.elevation === 0) && !caster.mounted;
+  const caster = state && Object.values(state.tokens).find(t => entry.tokenId !== undefined
+    ? t.id === entry.tokenId
+    : t.characterId !== null && t.characterId === entry.characterId && t.mapId === state.activeMapId);
+  const map = state && caster ? Object.values(state.maps).find(m => m.id === caster.mapId) : undefined;
+  const native3d = map !== undefined && map.scene3d !== null;
+  const supported = state !== undefined && caster !== undefined && map !== undefined && map.id === state.activeMapId
+    && caster.elevation >= 0 && (native3d || caster.elevation === 0) && !caster.mounted;
   const [col, setCol] = useState('');
   const [row, setRow] = useState('');
   const [busy, setBusy] = useState(false);
@@ -413,9 +414,9 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   useEffect(()=>()=>{if(activePick.current&&getAreaPlacement()===activePick.current)cancelAreaPlacement();},[]);
   const destination = /^\d+(?:\.5)?$/.test(col) && /^\d+(?:\.5)?$/.test(row)
     ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
-  const problem = supported && !native3d && caster && map && destination && state
+  const problem = supported && !native3d && destination
     ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
-  const request: SpellEffectDraft | null = supported && caster && map && destination && Number.isSafeInteger(destination.x) && Number.isSafeInteger(destination.y)
+  const request: SpellEffectDraft | null = supported && destination && Number.isSafeInteger(destination.x) && Number.isSafeInteger(destination.y)
     && destination.x / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.width
     && destination.y / WORLD_UNITS_PER_CELL + spaceSquares(caster.size) <= map.height && problem === undefined
     ? { part: index, targetTokenIds: [caster.id], destination }
@@ -425,14 +426,14 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
     <p className="hint">Teleporte até {part.distanceFeet} ft. Escolha a célula de destino (a partir de 0, no canto superior esquerdo).</p>
     {!supported ? <p className="hint">Teleporte automático requer o token no mapa ativo, na superfície e sem montaria. Use a resolução manual quando necessário.</p> : <>
       {native3d && <p className="hint">Destino no terreno ou superfície de modelo validada pelo Host. Mapas antigos com modelos precisam ser salvos novamente no editor; líquidos e geometria sem apoio verificável exigem resolução manual.</p>}
-      {caster && map && (!draftRef || draftOwner) && <button type="button" className="button button-primary" disabled={busy} onClick={() => {
+      {(!draftRef || draftOwner) && <button type="button" className="button button-primary" disabled={busy} onClick={() => {
         setShowMap(false);
         const request:AreaPlacementRequest={
           area: { shape: 'cube', size: spaceSquares(caster.size) * 5, origin: 'point' },
           label: entry.spellName,
           fromTokenId: caster.id,
           teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight,
-            ...(draftRef?{draftOwner,selectDestination:(at:import('../../../shared/protocol').Point)=>{
+            ...(draftRef?{draftOwner,selectDestination:(at:Point)=>{
               setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));
             }}:{}) },
         };
@@ -440,8 +441,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
         startAreaPlacement(request);
       }}>Escolher destino na mesa</button>}
       {draftRef && destination && request && <p role="status" className="hint">Destino selecionado: coluna {col}, linha {row}. Confirme a conjuração para teleportar.</p>}
-      {draftRef && caster && map && <>
-        <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
+      {draftRef && <>
+        <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => {setShowMap(value => !value);}}>
           {showMap ? 'Ocultar prévia' : 'Abrir prévia em janela'}
         </button>
         {showMap && (native3d
@@ -453,8 +454,8 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
               onSelect={at=>{setCol(String(at.x/WORLD_UNITS_PER_CELL));setRow(String(at.y/WORLD_UNITS_PER_CELL));}} />)}
       </>}
       {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
-      <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - (caster?spaceSquares(caster.size):1)} step={native3d || (caster && spaceSquares(caster.size)===0.5) ? 0.5 : 1} value={col} onChange={e => setCol(e.target.value)} /></label>
-      <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - (caster?spaceSquares(caster.size):1)} step={native3d || (caster && spaceSquares(caster.size)===0.5) ? 0.5 : 1} value={row} onChange={e => setRow(e.target.value)} /></label>
+      <label>Coluna <input type="number" min={0} max={map.width - spaceSquares(caster.size)} step={native3d || spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={col} onChange={e => {setCol(e.target.value);}} /></label>
+      <label>Linha <input type="number" min={0} max={map.height - spaceSquares(caster.size)} step={native3d || spaceSquares(caster.size)===0.5 ? 0.5 : 1} value={row} onChange={e => {setRow(e.target.value);}} /></label>
       {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {
         if (!request || busy) return;
         setBusy(true);

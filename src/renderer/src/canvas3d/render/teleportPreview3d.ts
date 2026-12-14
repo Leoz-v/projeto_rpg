@@ -17,7 +17,7 @@ export class TeleportPreview3d {
   private readonly graphics=new Graphics();
   private readonly abort=new AbortController();
   private pointer:{x:number;y:number}|undefined;
-  private dirty=false;
+  private dirty=true;
   private last:LandingPreview|undefined;
   private selected:LandingPreview|undefined;
 
@@ -41,7 +41,7 @@ export class TeleportPreview3d {
       if(e.buttons!==0){this.clearHover();return;}
       this.pointer={x:e.clientX,y:e.clientY};this.dirty=true;
     },{signal:this.abort.signal});
-    canvas.addEventListener('pointerleave',()=>this.clearHover(),{signal:this.abort.signal});
+    canvas.addEventListener('pointerleave',()=>{this.clearHover();},{signal:this.abort.signal});
     canvas.addEventListener('wheel',()=>{this.dirty=true;},{signal:this.abort.signal});
     scene.app.ticker.add(this.tick);
   }
@@ -56,7 +56,7 @@ export class TeleportPreview3d {
       if(!p){this.last=undefined;this.lastCell=undefined;this.onPreview(undefined);}
       else{
         const at=this.evaluator.snap(p);
-        const key=at.x+':'+at.y;
+        const key=`${at.x}:${at.y}`;
         if(key!==this.lastCell){this.lastCell=key;this.last=this.evaluator.evaluate(p);this.onPreview(this.last);}
       }
     }

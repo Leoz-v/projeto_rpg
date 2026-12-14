@@ -174,7 +174,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const [teleportPending,setTeleportPending]=useState(false);
   const pendingTeleport=useRef<ReturnType<typeof getAreaPlacement>>(null);
   const [error, setError] = useState<string | null>(null);
-  const [camMode, setCamMode] = useState<CameraViewMode>('perspective');
+  const [camMode, setCamMode] = useState<CameraViewMode>(draftOnly?'top_down':'perspective');
   const [gridVisible, setGridVisible] = useState(true);
   const [rulerOptions, setRulerOptions] = useState<RulerOptions>({ ...DEFAULT_RULER_OPTIONS });
   const [previewTokenVision, setPreviewTokenVision] = useState(true);
@@ -203,7 +203,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
 
     setLoading(true);
     setError(null);
-    setCamMode('perspective');
+    setCamMode(draftOnly?'top_down':'perspective');
 
     const mountFlat2dMap = async (): Promise<void> => {
       const surfaceGrid = new TerrainGrid(mapWidth, mapHeight);
@@ -776,7 +776,6 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       cancelAreaPlacement();
       return;
     }
-    setLandingPreview(undefined);
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !pickTokenId || pickRange===undefined || pickSight===undefined || loading) return;
     const token = state.tokens[pickTokenId];
     if (!token || token.mapId !== map.id) { if(!draftOnly)cancelAreaPlacement(); return; }
@@ -823,18 +822,10 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     const centerX=x*TILE_SIZE_METERS,centerZ=z*TILE_SIZE_METERS;
     const span=Math.max(8,pickRange*METERS_PER_FOOT*2.2);
     const scene=viewer.scene;
-    scene.setCameraViewMode('top_down');
-    setCamMode('top_down');
-    scene.orbit.target.set(centerX,y,centerZ);
-    scene.view.camera.position.set(centerX,y+Math.max(12,span),centerZ+0.05);
-    scene.view.camera.orthographicSize=Math.max(6,span*0.58);
-    scene.view.camera.lookAt({x:centerX,y,z:centerZ});
-    scene.orbit.update();
-    scene.app.canvas.tabIndex=0;
-    scene.app.canvas.setAttribute('aria-label','Mapa 3D de destino do teleporte');
+    scene.focusTeleportDraft(centerX,y,centerZ,span);
     // Clicking the canvas moves focus away from the coordinate inputs, while
     // the enclosing dialog prevents global shortcuts in the main map.
-    const focus=()=>scene.app.canvas.focus({preventScroll:true});
+    const focus=()=>{scene.app.canvas.focus({preventScroll:true});};
     scene.app.canvas.addEventListener('pointerdown',focus);
     return ()=>{scene.app.canvas.removeEventListener('pointerdown',focus);};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keep the user's camera during token/state updates
@@ -900,9 +891,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     <p className="hint">Clique para escolher o destino; o contorno dourado marca a escolha. Nenhuma magia é conjurada até confirmar o formulário.</p>
     <div ref={hostRef} aria-label="Mapa 3D do teleporte" style={{width:'100%',height:'min(58vh, 560px)',minHeight:320,position:'relative',overflow:'hidden',background:'#101115'}} />
     <div className="row">
-      <button type="button" disabled={loading} onClick={()=>setCamera('perspective')}>Perspectiva</button>
-      <button type="button" disabled={loading} onClick={()=>setCamera('top_down')}>Topo</button>
-      <button type="button" disabled={loading} onClick={()=>setCamera('orthographic')}>Ortográfica</button>
+      <button type="button" disabled={loading} onClick={()=>{setCamera('perspective');}}>Perspectiva</button>
+      <button type="button" disabled={loading} onClick={()=>{setCamera('top_down');}}>Topo</button>
+      <button type="button" disabled={loading} onClick={()=>{setCamera('orthographic');}}>Ortográfica</button>
     </div>
     <p className="hint" role="status">{loading?'Carregando mapa 3D…':landingPreview
       ? `${landingPreview.reason} · ${landingPreview.distanceFeet.toFixed(1)} ft · Δ altura ${landingPreview.deltaFeet.toFixed(1)} ft`

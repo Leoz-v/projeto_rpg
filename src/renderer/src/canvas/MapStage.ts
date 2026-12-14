@@ -439,7 +439,7 @@ export class MapStage {
     this.world = layers.world;
     this.sceneLayer = layers.sceneLayer;
     this.sceneLayer.addChild(this.teleportMist.graphics);
-    app.ticker.add(()=>this.tickTeleportMist());
+    app.ticker.add(()=>{this.tickTeleportMist();});
     this.backgroundLayer = layers.backgroundLayer;
     this.gridLayer = layers.gridLayer;
     this.lightTintLayer = layers.lightTintLayer;
@@ -632,8 +632,9 @@ export class MapStage {
 
   private teleportCandidate(at:GridPoint):{blocked:string|undefined;unknown:boolean}{
     const rule=this.areaPlacement?.teleport,map=this.scene.map;
-    const token=rule&&this.scene.tokens.find(t=>t.id===rule.tokenId&&t.mapId===map?.id);
-    if(!map||!token||!rule)return {blocked:'Conjurador indisponível',unknown:false};
+    if(!map||!rule)return {blocked:'Conjurador indisponível',unknown:false};
+    const token=this.scene.tokens.find(t=>t.id===rule.tokenId&&t.mapId===map.id);
+    if(!token)return {blocked:'Conjurador indisponível',unknown:false};
     const destination={x:at.x*WORLD_UNITS_PER_CELL,y:at.y*WORLD_UNITS_PER_CELL};
     const problem=teleportDestinationProblem(map,token,destination,map.scene3d===null?this.scene.tokens:[],rule.distanceFeet);
     if(problem)return {blocked:problem==='range'?'Destino fora do alcance':problem==='bounds'?'Fora do mapa':'Destino indisponível',unknown:false};

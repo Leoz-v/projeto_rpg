@@ -51,15 +51,15 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
     return () => { current = false; };
   }, [tokens, characters]);
   useEffect(() => {
-    if (!stage || !tokens || !characters || !view) return;
+    if (!stage || !view) return;
     stage.setScene({
-      map, tokens: Object.values(tokens), characters, visionProfiles: profiles,
+      map, tokens: Object.values(view.state.tokens), characters: view.state.characters, visionProfiles: profiles,
       viewer: { role: view.info.role, playerId: view.info.playerId },
       canDrag: () => false, selectedIds: [], targetedIds: [], activeId: null,
       conditions: () => [], health: () => null, isDead: t => t.dead,
       fogTool: 'none', keyboardMovementBlocked: true,
     });
-  }, [stage, map, tokens, characters, profiles, view]);
+  }, [stage, map, profiles, view]);
   useEffect(() => {
     if (!stage) return;
     stage.setAreaPlacement({

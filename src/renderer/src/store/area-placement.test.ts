@@ -29,7 +29,8 @@ describe('tabletop teleport draft selection',()=>{
   });
   it('never completes a deferred host action as a local draft',()=>{
     const request=draft(vi.fn());
-    delete request.teleport!.selectDestination;
+    if (!request.teleport) throw new Error('Expected teleport placement');
+    delete request.teleport.selectDestination;
     startAreaPlacement(request);
     expect(completeTeleportDraft(request,{x:300,y:200})).toBe(false);
     expect(getAreaPlacement()).toBe(request);
