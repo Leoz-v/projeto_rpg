@@ -11,6 +11,16 @@ describe('character reference tooltip data', () => {
     expect(reference).toContain('Host bonus: +5');
   });
 
+  it('uses the projected check even without an inventory definition', () => {
+    const reference = toolReference({ id: 'kit', level: 'proficient' }, undefined, {
+      toolId: 'kit', name: 'Kit', toolProficiency: 'proficient', ability: 'dex', total: 5,
+      parts: [{ label: 'Host bonus', value: 5 }], utilize: 'Pick a lock (DC 15)',
+    });
+    expect(reference).toContain('Host bonus: +5');
+    expect(reference).toContain('Pick a lock (DC 15)');
+    expect(reference).not.toContain('não disponibilizada');
+  });
+
   it('uses only the matching tool definition and leaves missing rules unknown', () => {
     const tool = { id: 'kit', level: 'expertise' } as const;
     const inventory = {
