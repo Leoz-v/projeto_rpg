@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { TokenVisionPreview } from '../../../shared/ipc';
 import type { GameMap, SessionState } from '../../../shared/protocol';
 
@@ -37,11 +37,15 @@ export function useTokenVisionPreview(state: SessionState, map: GameMap | null, 
   // A geometria/iluminação redigida vem da projeção, mas a memória do
   // snapshot atual do GM já é autoritativa. Nunca substituí-la por uma
   // resposta IPC anterior ou por uma memória de outro jogador.
-  const renderedMap = map && preview ? {
-    ...preview.map,
-    fog: { ...preview.map.fog, explored: playerId !== null
-      ? (map.fog.explored[playerId] === undefined ? {} : { [playerId]: map.fog.explored[playerId] })
-      : preview.map.fog.explored },
-  } : map;
+  const renderedMap = useMemo(() => {
+    if (!map || !preview) return map;
+    const bits = playerId === null ? undefined : map.fog.explored[playerId];
+    return {
+      ...preview.map,
+      fog: { ...preview.map.fog, explored: playerId === null
+        ? preview.map.fog.explored
+        : bits === undefined ? {} : { [playerId]: bits } },
+    };
+  }, [map, preview, playerId]);
   return { activeId, preview, playerId, renderedMap };
 }

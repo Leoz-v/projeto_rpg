@@ -2,7 +2,7 @@ import { FlatMaterial, Geometry3D, Mesh3D } from '@pixi/3d';
 import { CanvasSource, Texture } from 'pixi.js';
 import { resolveActiveLightSources, type FogCell, type FogMode, type GameMap, type Token } from '../../../../shared/protocol';
 import { paintOccludedLightTint } from '../../canvas/lighting-2d';
-import { fillFogImageData, type FogRenderOptions, fogSignature, type FogTool, type FogViewer } from '../../canvas/fog-render';
+import { fillFogImageData, type FogRenderOptions, fogSignature, type FogTool, type FogViewer, removeDuplicateMemoryShroud } from '../../canvas/fog-render';
 import { METERS_PER_FOOT, METERS_PER_HEIGHT_UNIT, TILE_SIZE_METERS } from '../terrain/constants';
 import type { LiquidSurface } from '../terrain/liquidSurface';
 import { pickTerrain } from '../terrain/raycast';
@@ -264,6 +264,7 @@ export class FogLayer3d {
     }
     this.lastFogRgba = new Uint8ClampedArray(imageData.data);
     this.syncPropVisibility();
+    removeDuplicateMemoryShroud(imageData.data, this.viewer);
 
     // Sobrepõe pré-visualização da ferramenta ativa (pincel ou retângulo) diretamente na textura.
     if (this.brush) {

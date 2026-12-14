@@ -70,6 +70,17 @@ const RGBA_GM_MANUAL = [22, 16, 52, 155] as const;
 const RGBA_GM_AUTO = [8, 7, 14, 70] as const;
 
 /** Canais da máscara do filtro `VisionLightingFilter`: `(desaturate, brightness, veilTint, fogFill)`. */
+/** A memória já é escurecida pelo shader 3D. A malha de névoa não deve
+ * escurecer essas mesmas células de novo; conserva a classificação original
+ * para ocultação de objetos e mantém a névoa opaca e a visão geral do GM.
+ */
+export function removeDuplicateMemoryShroud(data: Uint8ClampedArray, viewer: FogViewer): void {
+  if (viewer.role === 'gm' && !viewer.previewTokenId) return;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] === RGBA_PLAYER_EXPLORED[3]) data[i] = 0;
+  }
+}
+
 export const MASK_BRIGHT = [0, 255, 0, 0] as const;
 export const MASK_DIM = [0, 165, 0, 0] as const;
 export const MASK_DARKVISION_BW = [255, 198, 40, 0] as const;
@@ -566,6 +577,7 @@ export function fogSignature(
     bakedSig,
   ];
 
+  const observerIds = viewer.role === 'player' ? resolveRendererObserverIds(map, tokens, viewer.playerId, options) : undefined;
   for (const t of tokens) {
     if (t.mapId !== map.id) continue;
     const isCarriedLight = carriedLightTokenIds.has(t.id);
@@ -575,11 +587,11 @@ export function fogSignature(
         ? t.id === previewToken.id
         : viewer.role === 'gm'
           ? isPlayerOwnedToken(t, options?.characters)
-          : isViewerObserverToken(t, viewer.playerId, options?.characters));
+          : (observerIds?.has(t.id) ?? false));
     if (!isCarriedLight && !isRelevantObserver) continue;
     const pSig = profileSig(options?.visionProfiles?.[t.id]);
     const condSig = t.conditions.active.map((c) => c.condition).join(',');
-    parts.push(`${t.id}:${t.position.x},${t.position.y}:${t.size}:${t.visionFeet ?? ''}:${t.characterId ?? ''}:${condSig}:${pSig}`);
+    parts.push(`${t.id}:${t.position.x},${t.position.y}:${t.size}:${t.visionFeet ?? ''}:${t.characterId ?? ''}:${t.hidden}:${t.dead}:${condSig}:${pSig}`);
   }
   return parts.join('|');
 }

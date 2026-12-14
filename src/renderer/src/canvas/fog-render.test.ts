@@ -15,6 +15,7 @@ import {
   fillFogImageData,
   fillVisionMaskImageData,
   fogSignature,
+  removeDuplicateMemoryShroud,
   MASK_BRIGHT,
   MASK_DARKVISION_BW,
   MASK_GM_DARKNESS,
@@ -110,6 +111,17 @@ describe('fog-render', () => {
     expect(pixelAlpha(gmPreview, 6, 4, 0)).toBe(145); // seen before = dark
     expect(pixelAlpha(gmPreview, 6, 5, 0)).toBe(255); // not seen = opaque black/fog
     expect(pixelAlpha(gmPreview, 6, 1, 0)).toBe(255); // manual fog = opaque black/fog
+
+    // O shader já representa a memória; não aplicar uma segunda camada escura.
+    removeDuplicateMemoryShroud(gmPreview, { role: 'gm', playerId: 'gm', previewTokenId: hero.id });
+    removeDuplicateMemoryShroud(data, { role: 'player', playerId: PLAYER_ID });
+    expect(gmPreview).toEqual(data);
+    expect(pixelAlpha(gmPreview, 6, 4, 0)).toBe(0);
+    expect(pixelAlpha(gmPreview, 6, 5, 0)).toBe(255);
+    expect(pixelAlpha(gmPreview, 6, 1, 0)).toBe(255);
+    const before = gmData.slice();
+    removeDuplicateMemoryShroud(gmData, { role: 'gm', playerId: 'gm' });
+    expect(gmData).toEqual(before);
   });
 
   it('produces selective B&W Darkvision in unlit cells while keeping lit cells full color in the same frame', () => {
