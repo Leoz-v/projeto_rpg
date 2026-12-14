@@ -4,7 +4,7 @@ import { criticalDice } from './attack';
 import { CONDITION_NAME } from './names';
 import type { D20RollInput, D20Step } from './d20';
 import { type Rng, rollDice } from './dice';
-import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, SpellCaster, WeaponAttack } from './types';
+import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, SpellCaster, ToolCheckTarget, WeaponAttack } from './types';
 
 /**
  * Rolagens a partir da ficha calculada: o que entra no `rollD20` (modificador,
@@ -15,6 +15,7 @@ import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, Spel
 export type SheetRollTarget =
   | { kind: 'ability'; ability: Ability }
   | { kind: 'skill'; skill: Skill }
+  | ToolCheckTarget
   | { kind: 'save'; ability: Ability }
   | { kind: 'initiative' }
   | { kind: 'death_save' }
@@ -76,6 +77,11 @@ function statFor(sheet: DerivedSheet, target: SheetRollTarget): { stat: RollStat
       return { stat: sheet.checks[target.ability] };
     case 'skill':
       return { stat: sheet.skills[target.skill] };
+    case 'tool': {
+      const stat = sheet.toolChecks.find((check) => check.toolId === target.toolId && check.skill === target.skill &&
+        (target.ability === undefined || check.ability === target.ability));
+      return stat ? { stat } : undefined;
+    }
     case 'save':
       return { stat: sheet.saves[target.ability] };
     case 'initiative':
