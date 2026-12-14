@@ -1,5 +1,5 @@
 import { spaceSquares } from 'rules-engine';
-import { type GameMap, type Point, type Token, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
+import { hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW, type GameMap, type Point, type Token, type VisionGrid, type WallSegment, wallBlocksMovement, WORLD_UNITS_PER_CELL } from './protocol';
 
 const FEET_PER_CELL = 5;
 type FootprintToken = Pick<Token, 'id' | 'mapId' | 'position' | 'size'>;
@@ -51,3 +51,21 @@ export function teleportDestinationProblem(
   return undefined;
 }
 
+/** Sight from the caster alone. A known or sensed cell is not necessarily visible. */
+export function teleportDestinationVisible(
+  map: Pick<GameMap, 'width' | 'height' | 'walls'>,
+  token: Pick<Token, 'position' | 'size'>,
+  destination: Point,
+  vision: VisionGrid,
+): boolean {
+  const u = WORLD_UNITS_PER_CELL;
+  const half = spaceSquares(token.size) / 2;
+  const from = { x: token.position.x / u + half, y: token.position.y / u + half };
+  const to = { x: destination.x / u + half, y: destination.y / u + half };
+  const col = Math.floor(to.x);
+  const row = Math.floor(to.y);
+  if (col < 0 || row < 0 || col >= map.width || row >= map.height ||
+      vision.width !== map.width || vision.height !== map.height) return false;
+  return (vision.perception[row * map.width + col] ?? 0) >= PERCEPTION_CODE_DARKVISION_BW &&
+    hasLineOfSight2D(from, to, map.walls);
+}

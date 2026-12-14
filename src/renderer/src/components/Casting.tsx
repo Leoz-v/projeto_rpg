@@ -15,6 +15,8 @@ import type { SpellPresentation } from '../../../shared/ipc';
 import { defaultSpellTargets } from './spell-target-defaults';
 import { GoldHeaderUnderline } from '../tidy/quadrone/components/GoldHeaderUnderline';
 import { startAreaPlacement } from '../store/area-placement';
+import { TeleportDestinationPicker } from './TeleportDestinationPicker';
+import { teleportDestinationProblem } from '../../../shared/teleportation';
 import type { ChatViewer } from './Chat';
 import { TargetChecklist } from './SaveEffect';
 import { CastSummon } from './Summons';
@@ -403,9 +405,13 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
   const [row, setRow] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const request: SpellEffectDraft | null = supported && caster && map && /^\d+$/.test(col) && /^\d+$/.test(row)
-    && Number(col) < map.width && Number(row) < map.height
-    ? { part: index, targetTokenIds: [caster.id], destination: { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } }
+  const [showMap, setShowMap] = useState(false);
+  const destination = /^\d+$/.test(col) && /^\d+$/.test(row)
+    ? { x: Number(col) * WORLD_UNITS_PER_CELL, y: Number(row) * WORLD_UNITS_PER_CELL } : undefined;
+  const problem = supported && caster && map && destination && state
+    ? teleportDestinationProblem(map, caster, destination, Object.values(state.tokens), part.distanceFeet) : undefined;
+  const request: SpellEffectDraft | null = supported && caster && map && destination && problem === undefined
+    ? { part: index, targetTokenIds: [caster.id], destination }
     : null;
   useImperativeHandle(draftRef, () => ({ request: () => request }));
   return <div className="spell-part-form">
@@ -419,7 +425,15 @@ function TeleportPartForm({ entry, part, index, draftRef }: Omit<SpellPartFormPr
           teleport: { entryId: entry.id, part: index, tokenId: caster.id, mapId: map.id, distanceFeet: part.distanceFeet, requiresSight: part.requiresSight },
         });
       }}>Escolher destino no mapa</button>}
-      {draftRef && <p className="hint">Para escolher o destino visualmente, adie a resolução e use a magia no chat.</p>}
+      {draftRef && caster && map && <>
+        <button type="button" className="secondary small" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
+          {showMap ? 'Ocultar mapa' : 'Escolher destino no mapa'}
+        </button>
+        {showMap && <TeleportDestinationPicker key={`${map.id}:${caster.id}`} map={map} token={caster}
+          distanceFeet={part.distanceFeet} requiresSight={part.requiresSight} selected={destination}
+          onSelect={at => { setCol(String(at.x / WORLD_UNITS_PER_CELL)); setRow(String(at.y / WORLD_UNITS_PER_CELL)); }} />}
+      </>}
+      {problem && <p role="status" className="hint">{problem === 'range' ? 'Destino fora do alcance.' : 'Destino indisponível.'}</p>}
       <label>Coluna <input type="number" min={0} max={(map?.width ?? 1) - 1} step={1} value={col} onChange={e => setCol(e.target.value)} /></label>
       <label>Linha <input type="number" min={0} max={(map?.height ?? 1) - 1} step={1} value={row} onChange={e => setRow(e.target.value)} /></label>
       {!draftRef && <button type="button" disabled={!request || busy} onClick={() => {

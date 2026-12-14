@@ -1,10 +1,9 @@
-import { spaceSquares } from 'rules-engine';
 import {
-  computeMapLightGrid, computeTokenVisionGrid, hasLineOfSight2D, PERCEPTION_CODE_DARKVISION_BW,
+  computeMapLightGrid, computeTokenVisionGrid,
   type PatchOp, type Point, type Role, type Token,
-  toPointer, WORLD_UNITS_PER_CELL,
+  toPointer,
 } from '../../shared/protocol';
-import { teleportDestinationProblem } from '../../shared/teleportation';
+import { teleportDestinationProblem, teleportDestinationVisible } from '../../shared/teleportation';
 import { type SessionContext, notAllowed, violation } from './context';
 import { recordExploredOps } from './fog';
 import { riderOf } from './mounts';
@@ -30,12 +29,7 @@ export function teleportSelf(ctx: SessionContext, playerId: string, role: Role, 
     const profile = ctx.vision.profileFor(ctx.current, token, map);
     const light = computeMapLightGrid(map, tokens);
     const vision = computeTokenVisionGrid(map, token, profile, light);
-    const half = spaceSquares(token.size) / 2;
-    const from = { x: token.position.x / WORLD_UNITS_PER_CELL + half, y: token.position.y / WORLD_UNITS_PER_CELL + half };
-    const to = { x: destination.x / WORLD_UNITS_PER_CELL + half, y: destination.y / WORLD_UNITS_PER_CELL + half };
-    const index = Math.floor(to.y) * map.width + Math.floor(to.x);
-    // Senses-only detection and shared or remembered fog are not the caster's sight.
-    if ((vision.perception[index] ?? 0) < PERCEPTION_CODE_DARKVISION_BW || !hasLineOfSight2D(from, to, map.walls)) {
+    if (!teleportDestinationVisible(map, token, destination, vision)) {
       throw violation('Destino indisponível para teleporte');
     }
   }

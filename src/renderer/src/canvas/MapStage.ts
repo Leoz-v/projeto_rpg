@@ -4,14 +4,16 @@ import { Application, BufferImageSource, CanvasSource, Container, type Federated
 import { areaCells, type AreaTemplate as AreaShape, cellInArea, CONE_HALF_ANGLE, type GridPoint, placeArea } from 'rules-engine/areas';
 import type { Area } from 'rules-engine/schemas';
 import { spaceSquares, type Footprint, type GridCell } from 'rules-engine/space';
-import { teleportDestinationProblem } from '../../../shared/teleportation';
+import { teleportDestinationProblem, teleportDestinationVisible } from '../../../shared/teleportation';
 import type { VisionProfile } from 'rules-engine/vision';
 import {
   type ExtractedPropLight,
   type FogCell,
   type FogMode,
   type GameMap,
-  hasLineOfSight2D,
+  computeMapLightGrid,
+  computeTokenVisionGrid,
+  type VisionGrid,
   type NewWallSegment,
   type Point,
   pointToSegmentDistance,
@@ -128,7 +130,7 @@ export interface Scene {
 export interface AreaPlacement {
   area: Area;
   from?: Footprint | undefined;
-  teleport?: { tokenId: string; distanceFeet: number; requiresSight: boolean };
+  teleport?: { tokenId: string; distanceFeet: number; requiresSight: boolean; selected?: Point | undefined };
   onPlace: (at: GridPoint) => void;
 }
 
@@ -355,6 +357,7 @@ export class MapStage {
   private readonly rulerLayer: Graphics;
   private readonly templateLayer: Graphics;
   private areaPlacement: AreaPlacement | undefined;
+  private teleportSight: VisionGrid | undefined;
   private areaPreview: GridPoint | undefined;
   private readonly rulerHud = new Container();
   private readonly rulerBadgeBg = new Graphics();
@@ -550,6 +553,7 @@ export class MapStage {
     if (this.destroyed) return;
     if (this.scene.map?.id !== scene.map?.id) this.cancelDrag();
     this.scene = scene;
+    this.refreshTeleportSight();
     const map = scene.map;
     const renderedKey = scene.renderedBackground?.key ?? '';
     const mapKey = map ? `${map.id}:${map.width}x${map.height}:${map.background ?? ''}:${map.cellPx ?? ''}:${renderedKey}` : '';
@@ -570,6 +574,7 @@ export class MapStage {
   setAreaPlacement(placement: AreaPlacement | null): void {
     if (this.destroyed) return;
     this.areaPlacement = placement ?? undefined;
+    this.refreshTeleportSight();
     this.areaPreview = undefined;
     if (placement) {
       this.cancelDrag();
@@ -577,6 +582,18 @@ export class MapStage {
     }
     this.drawTemplates();
     this.updateCursor();
+  }
+
+  /** Cache da visão local de quem conjura; nunca consulta estado oculto do Host. */
+  private refreshTeleportSight(): void {
+    this.teleportSight = undefined;
+    const rule = this.areaPlacement?.teleport;
+    const map = this.scene.map;
+    if (!rule?.requiresSight || !map || map.scene3d !== null) return;
+    const token = this.scene.tokens.find(t => t.id === rule.tokenId && t.mapId === map.id);
+    const profile = token && this.scene.visionProfiles?.[token.id];
+    if (!token || !profile) return;
+    this.teleportSight = computeTokenVisionGrid(map, token, profile, computeMapLightGrid(map, this.scene.tokens));
   }
 
   /** O ponto da área sob o ponteiro: a Esfera e o Cilindro na interseção mais próxima, o Cubo no canto da célula. */
@@ -607,13 +624,19 @@ export class MapStage {
       const half = spaceSquares(token.size) / 2;
       const from = { x: token.position.x / u + half, y: token.position.y / u + half };
       g.circle(from.x * u, from.y * u, distanceFeet / 5 * u).stroke({ width: 3, color: COLORS.rulerLine, alpha: 0.8 });
+      const selected = placing.teleport.selected;
+      if (selected) {
+        const side = spaceSquares(token.size) * u;
+        g.rect(selected.x, selected.y, side, side).stroke({ width: 5, color: 0xffd166, alpha: 1 });
+      }
       if (this.areaPreview) {
         const at = this.areaPreview;
         const destination = { x: at.x * u, y: at.y * u };
         const problem = teleportDestinationProblem(map, token, destination, this.scene.tokens, distanceFeet);
-        const visible = !requiresSight || hasLineOfSight2D(from, { x: at.x + half, y: at.y + half }, map.walls);
-        // Only preview public geometry; lighting, concealed creatures and all rules remain Host-authoritative.
-        const color = problem === undefined && visible ? 0x42c98c : 0xef6464;
+        const visible = !requiresSight ? true : this.teleportSight
+          ? teleportDestinationVisible(map, token, destination, this.teleportSight) : undefined;
+        // Green is provisional; missing vision information is amber, not a false approval.
+        const color = problem !== undefined || visible === false ? 0xef6464 : visible === undefined ? 0xffd166 : 0x42c98c;
         this.drawArea(g, placeArea(placing.area, { at }), color, map.width, map.height);
       }
       return;
