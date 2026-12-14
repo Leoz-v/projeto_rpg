@@ -13,12 +13,18 @@ function positionCard(panel: HTMLElement, map: HTMLElement, reference: Element |
       offset(canvas ? { mainAxis: 12, crossAxis: -24 } : 10),
       flip({ ...bounds, crossAxis: false }),
       shift({ ...bounds, crossAxis: true }),
-      canvas ? hide({ boundary: map }) : size({
+      size({
         ...bounds,
-        apply({ availableHeight }) {
-          panel.style.maxHeight = `${Math.max(0, Math.min(320, availableHeight))}px`;
+        apply({ availableHeight, availableWidth }) {
+          if (canvas) {
+            panel.style.maxWidth = `${Math.max(0, availableWidth)}px`;
+            panel.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+          } else {
+            panel.style.maxHeight = `${Math.max(0, Math.min(320, availableHeight))}px`;
+          }
         },
       }),
+      ...(canvas ? [hide({ boundary: map })] : []),
     ],
   };
   let revision = 0;
@@ -30,7 +36,7 @@ function positionCard(panel: HTMLElement, map: HTMLElement, reference: Element |
       padding.bottom = dock?.classList.contains('dock-bottom') ? dock.offsetHeight + 80 : 12;
       padding.left = dock?.classList.contains('dock-left') ? dock.offsetWidth + 12 : 12;
       padding.right = dock?.classList.contains('dock-right') ? dock.offsetWidth + 12 : 12;
-      panel.style.maxHeight = 'max(120px, calc(100% - ' + String(padding.top + padding.bottom) + 'px))';
+
     }
     void computePosition(reference, panel, options).then(({ x, y, middlewareData }) => {
       if (current !== revision) return;
