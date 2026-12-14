@@ -28,5 +28,20 @@ export function useTokenVisionPreview(state: SessionState, map: GameMap | null, 
   const preview = activeId !== null && result?.tokenId === activeId && result.map === map &&
     result.tokens === tokens && result.characters === characters && result.players === players &&
     result.definitions === definitions ? result.preview : null;
-  return { activeId, preview };
+  // A memória é independente da lista de tokens detectados. Não espere a
+  // resposta IPC para escolher a perspectiva quando o token se move.
+  const observer = activeId === null ? undefined : tokens[activeId];
+  const characterOwner = observer?.characterId ? characters[observer.characterId]?.ownerId : undefined;
+  const playerId = preview?.playerId ?? [characterOwner, ...(observer?.ownerIds ?? [])]
+    .find((id) => id !== undefined && players[id]?.role === 'player') ?? null;
+  // A geometria/iluminação redigida vem da projeção, mas a memória do
+  // snapshot atual do GM já é autoritativa. Nunca substituí-la por uma
+  // resposta IPC anterior ou por uma memória de outro jogador.
+  const renderedMap = map && preview ? {
+    ...preview.map,
+    fog: { ...preview.map.fog, explored: playerId !== null
+      ? (map.fog.explored[playerId] === undefined ? {} : { [playerId]: map.fog.explored[playerId] })
+      : preview.map.fog.explored },
+  } : map;
+  return { activeId, preview, playerId, renderedMap };
 }

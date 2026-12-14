@@ -496,11 +496,23 @@ export function previewMapForToken(state: SessionState, tokenId: string, vision:
     detections.set(token.id, detection);
     if (detection.visible) tokens.push(redactToken(token, viewer, detection));
   }
-  return {
-    playerId,
-    map: redactMap(map, viewer, state, (id) => detections.get(id)?.level === DETECTION_LEVELS.PRECISE),
-    tokens,
-  };
+  const projectedMap = redactMap(map, viewer, state, (id) => detections.get(id)?.level === DETECTION_LEVELS.PRECISE);
+  // A prévia individual usa as mesmas chaves de memória registradas em fog.ts.
+  // Um NPC atribuído ao GM não possui playerId de jogador, mas sua memória
+  // ainda fica sob ownerIds (não sob o ID do token).
+  if (playerId === null) {
+    const keys = new Set(observer.ownerIds);
+    if (characterOwner) keys.add(characterOwner);
+    if (keys.size === 0) keys.add(observer.id);
+    projectedMap.fog = {
+      ...projectedMap.fog,
+      explored: Object.fromEntries([...keys].flatMap((key) => {
+        const bits = map.fog.explored[key];
+        return bits === undefined ? [] : [[key, bits]];
+      })),
+    };
+  }
+  return { playerId, map: projectedMap, tokens };
 }
 
 /** A mesma detecção usada nos snapshots e patches, para validar a mira no Host. */

@@ -677,18 +677,17 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const lightingHudOpen = active === 'lighting';
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
   const selectedToken = primarySelectedId !== null ? (state.tokens[primarySelectedId] ?? null) : null;
-  const { activeId: previewId, preview } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
+  const { activeId: previewId, preview, playerId: previewPlayerId, renderedMap } = useTokenVisionPreview(state, map, isGm && previewTokenVision ? primarySelectedId : null);
   const lightPlacement = useLightPlacement(
     hostRef, map, isGm && lightingHudOpen,
     (x, y) => viewerRef.current?.tokens3d.clientToWorld2d(x, y) ?? null,
   );
 
   useEffect(() => {
-    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
+    if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed || !renderedMap) return;
     const tokens = previewId === null ? Object.values(state.tokens) : preview?.tokens ?? [state.tokens[previewId]!];
     const viewerInfo = { role: info.role, playerId: info.playerId, previewTokenId: previewId };
-    const fogViewer: FogViewer = preview?.playerId ? { role: 'player', playerId: preview.playerId } : viewerInfo;
-    const renderedMap = preview?.map ?? map;
+    const fogViewer: FogViewer = previewPlayerId ? { role: 'player', playerId: previewPlayerId } : viewerInfo;
     viewer.tokens3d.setScene({
       map: renderedMap,
       tokens,
@@ -710,7 +709,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, fogTool, bakedPropLights]);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights]);
 
   useEffect(() => {
     if (!viewer || viewer !== viewerRef.current || viewer.scene.isDestroyed) return;
