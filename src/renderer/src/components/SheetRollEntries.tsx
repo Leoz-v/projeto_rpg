@@ -18,6 +18,8 @@ export function rollTargetLabel(target: SheetRollTarget, attackName?: string): s
       return `Teste de ${ABILITY_LABEL[target.ability].long}`;
     case 'skill':
       return SKILL_LABEL[target.skill];
+    case 'tool':
+      return `Ferramenta: ${attackName ?? target.toolId}${target.skill ? ` · ${SKILL_LABEL[target.skill]}` : ''}${target.ability ? ` (${ABILITY_LABEL[target.ability].short})` : ''}`;
     case 'save':
       return `Salvaguarda de ${ABILITY_LABEL[target.ability].long}`;
     case 'initiative':
