@@ -174,7 +174,7 @@ describe('HostSession: items that summon (note 0119)', () => {
     const ring = t.give('ring_of_djinni_summoning');
     expect(applied(t.place({ characterId: t.id, instanceId: ring }, [{ monsterId: 'djinni', at: cell(10, 5) }]))).toBe(true);
     expect(t.character().concentration).toMatchObject({ spellId: 'ring_of_djinni_summoning', name: 'Ring of Djinni Summoning' });
-    expect(t.token('Djinni')?.summon?.concentration).toEqual({ spellId: 'ring_of_djinni_summoning' });
+    expect(t.token('Djinni')?.summon?.concentration).toEqual({ spellId: 'ring_of_djinni_summoning', castingId: t.character().concentration?.castingId });
     t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } });
     expect(t.token('Djinni')).toBeUndefined();
     expect(t.last('summon_ended')).toMatchObject({ name: 'Djinni', reason: 'concentration' });

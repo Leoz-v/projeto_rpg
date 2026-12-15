@@ -254,18 +254,18 @@ export function changeCharacterHp(
 }
 
 /** Passa a se concentrar numa magia da ficha que exige Concentração; a anterior termina. */
-export function concentrate(ctx: SessionContext, playerId: string, role: Role, characterId: string, spellId: string, fromItem = false): PatchOp[] {
+export function concentrate(ctx: SessionContext, playerId: string, role: Role, characterId: string, spellId: string, fromItem = false, castingId?: string, advantage = false): PatchOp[] {
   const { character, sheet } = ctx.sheetOf(playerId, role, characterId);
   if (character.deathSaves.dead) throw violation(`${character.name} está morto`);
   if (effectiveConditions(character.conditions.active.map((c) => c.condition)).has('incapacitated')) throw violation(`${character.name} está Incapacitado`);
   ctx.requireCanCastNow(character);
   // Pelo item, a magia não precisa estar na ficha (nota 0075).
   if (!fromItem && !sheet.spellcasting.concentration.includes(spellId)) throw violation('Esta magia não está na ficha ou não exige Concentração');
-  if (character.concentration?.spellId === spellId) throw violation(`${character.name} já está concentrado nesta magia`);
+  if (castingId === undefined && character.concentration?.spellId === spellId) throw violation(`${character.name} já está concentrado nesta magia`);
   const name = (ctx.deps.spell(spellId)?.name ?? spellId).slice(0, 100);
   return [
     ...(character.concentration ? endConcentration(ctx, playerId, character, 'replaced') : []),
-    { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId, name } },
+    { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId, name, ...(castingId !== undefined ? { castingId } : {}), ...(advantage ? { advantage: true } : {}) } },
     ctx.appendChat({ kind: 'concentration', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, spellName: name, event: 'started', notes: [] }),
   ];
 }
@@ -278,7 +278,7 @@ export function endConcentration(
   notes: string[] = [],
 ): PatchOp[] {
   if (!character.concentration) return [];
-  const { spellId, name } = character.concentration;
+  const { spellId, name, castingId } = character.concentration;
   return [
     { op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: null },
     ctx.appendChat({
@@ -292,7 +292,7 @@ export function endConcentration(
       notes,
     }),
     // As condições que a magia pôs caem junto (Hold Person, nota 0058).
-    ...liftSpellConditions(ctx, playerId, { characterId: character.id, spellId }, name, character.conditions),
+    ...liftSpellConditions(ctx, playerId, { characterId: character.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, character.conditions),
   ];
 }
 
@@ -355,7 +355,7 @@ export function concentrationSave(
         label: `Concentração: ${concentration.name}`.slice(0, 100),
         dc,
         roll: { mode: roll.input.mode, dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, notes: d20StepNotes(result.steps).slice(0, 50) },
-        wait: { kind: 'concentration', entryId: base.id, spellId: concentration.spellId },
+        wait: { kind: 'concentration', entryId: base.id, spellId: concentration.spellId, ...(concentration.castingId !== undefined ? { castingId: concentration.castingId } : {}) },
       }),
     );
     return { ops, kept: true };

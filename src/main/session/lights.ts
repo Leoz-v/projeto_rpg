@@ -79,6 +79,9 @@ export function addLight(ctx: SessionContext, playerId: string, role: Role, data
     if ('characterId' in input.spell) ctx.ownCharacter(playerId, role, input.spell.characterId);
     else if (role !== 'gm' && !ctx.controls(playerId, ctx.token(input.spell.tokenId))) throw notAllowed('Você não controla este token');
   }
+  const holder = input.spell ? ('characterId' in input.spell ? ctx.current.characters[input.spell.characterId] : ctx.current.tokens[input.spell.tokenId]) : undefined;
+  const castingId = holder?.concentration?.spellId === input.spell?.spellId ? holder?.concentration?.castingId : undefined;
+  if (input.spell?.castingId !== undefined && input.spell.castingId !== castingId) throw violation('A Concentração desta conjuração terminou');
   const light: MapLightSource = {
     id: ctx.deps.newId(),
     name: input.name,
@@ -97,7 +100,7 @@ export function addLight(ctx: SessionContext, playerId: string, role: Role, data
     elevationFeet: input.elevationFeet ?? 5,
     attach: input.attach,
     ownerId: role === 'gm' ? null : playerId,
-    ...(input.spell ? { spell: input.spell } : {}),
+    ...(input.spell ? { spell: { ...input.spell, ...(castingId !== undefined ? { castingId } : {}) } } : {}),
     ...(input.itemInstanceId !== undefined ? { itemInstanceId: input.itemInstanceId } : {}),
   };
   const nextLights = [...map.lights, light];

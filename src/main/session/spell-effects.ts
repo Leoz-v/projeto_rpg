@@ -504,8 +504,9 @@ export function liftSpellConditions(ctx: SessionContext, playerId: string, link:
   const matches = (c: ConditionState['active'][number]): boolean => sameSpellLink(c.spell, link);
   const lift = (path: string, state: ConditionState, name: string, logTarget: { characterId: string } | { tokenId: string }): void => {
     const removed = state.active.filter(matches);
-    if (removed.length === 0) return;
-    ops.push({ op: 'replace', path, value: { ...state, active: withoutDependents(state.active.filter((c) => !matches(c))) } });
+    const repeats = state.repeats?.filter((r) => !sameSpellLink(r.spell, link));
+    if (removed.length === 0 && repeats?.length === state.repeats?.length) return;
+    ops.push({ op: 'replace', path, value: { ...state, active: withoutDependents(state.active.filter((c) => !matches(c))), ...(repeats !== undefined ? { repeats } : {}) } });
     for (const { condition } of removed) {
       ops.push(
         ctx.appendChat({ kind: 'condition_changed', ...ctx.entryBase(playerId), target: logTarget, targetName: name, change: { kind: 'removed', condition }, notes: [`Fim de ${spellName}`.slice(0, 200)] }),

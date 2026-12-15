@@ -1,5 +1,5 @@
 import { AREA_ROUND_SECONDS } from 'rules-engine';
-import { type AreaTemplate, type Combat, type PatchOp, toPointer } from '../../shared/protocol';
+import { concentrationMatchesLink, type AreaTemplate, type Combat, type PatchOp, toPointer } from '../../shared/protocol';
 import type { SessionContext } from './context';
 
 type Lifetime = NonNullable<AreaTemplate['lifetime']>;
@@ -47,7 +47,7 @@ export function endedAreaLifetimes(ctx: SessionContext): PatchOp[] {
     const link = lifetime.concentration;
     if (link) {
       const caster = 'tokenId' in link.caster ? ctx.current.tokens[link.caster.tokenId] : ctx.current.characters[link.caster.characterId];
-      if (caster?.concentration?.spellId !== link.spellId) return [remove(template)];
+      if (!concentrationMatchesLink(caster?.concentration, link)) return [remove(template)];
     }
     if (lifetime.anchor && (!ctx.current.combat || ctx.current.combat.preparing)) {
       const next = { ...lifetime };

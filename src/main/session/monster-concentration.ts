@@ -8,14 +8,13 @@ import { liftSpellConditions } from './spell-effects';
 
 /** Concentração dos monstros (nota 0068), com as regras da dos personagens (nota 0045). Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
-/** Passa a se concentrar na magia; a anterior termina. A mesma magia de novo mantém. */
-export function concentrateToken(ctx: SessionContext, playerId: string, token: Token, spell: { id: string; name: string }): PatchOp[] {
+/** Passa a se concentrar na magia; a anterior termina. Uma nova conjuração sempre substitui a anterior. */
+export function concentrateToken(ctx: SessionContext, playerId: string, token: Token, spell: { id: string; name: string }, castingId: string): PatchOp[] {
   if (effectiveConditions(token.conditions.active.map((c) => c.condition)).has('incapacitated')) throw violation(`${token.name} está Incapacitado`);
-  if (token.concentration?.spellId === spell.id) return [];
   const name = spell.name.slice(0, 100);
   return [
     ...endTokenConcentration(ctx, playerId, token, 'replaced'),
-    { op: 'replace', path: toPointer('tokens', token.id, 'concentration'), value: { spellId: spell.id, name } },
+    { op: 'replace', path: toPointer('tokens', token.id, 'concentration'), value: { spellId: spell.id, name, castingId } },
     ctx.appendChat({ kind: 'concentration', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, spellName: name, event: 'started', notes: [] }),
   ];
 }
@@ -29,11 +28,11 @@ export function endTokenConcentration(
   own: ConditionState = token.conditions,
 ): PatchOp[] {
   if (!token.concentration) return [];
-  const { spellId, name } = token.concentration;
+  const { spellId, name, castingId } = token.concentration;
   return [
     { op: 'replace', path: toPointer('tokens', token.id, 'concentration'), value: null },
     ctx.appendChat({ kind: 'concentration', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, spellName: name, event: 'ended', reason, notes: [] }),
-    ...liftSpellConditions(ctx, playerId, { tokenId: token.id, spellId }, name, own),
+    ...liftSpellConditions(ctx, playerId, { tokenId: token.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, own),
   ];
 }
 
@@ -83,6 +82,7 @@ export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token
             targetName: token.name,
             label: `Concentração: ${token.concentration.name}`.slice(0, 100),
             concentration: token.concentration.spellId,
+            ...(token.concentration.castingId !== undefined ? { concentrationCastingId: token.concentration.castingId } : {}),
           }),
         ]
       : success

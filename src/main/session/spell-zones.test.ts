@@ -194,6 +194,24 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('recasting the same concentration spell ends the old area and rejects its old cast', () => {
+    const t = table();
+    expect(t.zone('stinking_cloud', { x: 10.5, y: 10.5 }).result.status).toBe('applied');
+    const first = t.last('spell_cast')?.id;
+    const oldTemplate = Object.keys(t.session.state.templates)[0];
+    expect(t.session.state.tokens[t.token('Sacerdote')]?.concentration?.castingId).toBe(first);
+    expect(t.zone('stinking_cloud', { x: 20.5, y: 20.5 }).result.status).toBe('applied');
+    const second = t.last('spell_cast')?.id;
+    expect(second).not.toBe(first);
+    expect(t.session.state.tokens[t.token('Sacerdote')]?.concentration?.castingId).toBe(second);
+    expect(Object.keys(t.session.state.templates)).not.toContain(oldTemplate);
+    expect(Object.keys(t.session.state.templates)).toHaveLength(1);
+    const mapId = Object.keys(t.session.state.maps)[0] ?? '';
+    expect(t.session.handle(GM.playerId, { kind: 'template.place', data: { mapId, at: { x: 10, y: 10 }, source: { entryId: first ?? '', part: 0 } } }).result.status).toBe('rejected');
+    expect(t.session.handle(GM.playerId, { kind: 'spell.effect', data: { entryId: first ?? '', part: 0, targetTokenIds: [t.token('Goblin')] } }).result.status).toBe('rejected');
+    expect(t.valid()).toBe(true);
+  });
+
   it('nothing when the Concentration ends or out of the area', () => {
     const t = table();
     t.zone('stinking_cloud', { x: 20.5, y: 20.5 });

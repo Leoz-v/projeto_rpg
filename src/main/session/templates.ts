@@ -1,5 +1,5 @@
 import { areaDurationSeconds, type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
-import { type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { concentrationMatchesCast, type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 
 /**
@@ -75,13 +75,12 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
     const seconds = lasting ? areaDurationSeconds(cast.duration) : undefined;
     const owner: NonNullable<NonNullable<AreaTemplate['lifetime']>['concentration']>['caster'] | undefined =
       cast.tokenId !== undefined ? { tokenId: cast.tokenId } : cast.characterId !== undefined ? { characterId: cast.characterId } : undefined;
-    const concentration = lasting && cast.concentration && owner ? { spellId: cast.effect.spellId, caster: owner } : undefined;
-    if (concentration) {
-      const activeCaster = 'tokenId' in concentration.caster
-        ? ctx.current.tokens[concentration.caster.tokenId]
-        : ctx.current.characters[concentration.caster.characterId];
-      if (activeCaster?.concentration?.spellId !== concentration.spellId) throw violation('A concentração desta magia terminou');
-    }
+    const activeCaster = owner ? ('tokenId' in owner ? ctx.current.tokens[owner.tokenId] : ctx.current.characters[owner.characterId]) : undefined;
+    if (cast.concentration && !concentrationMatchesCast(activeCaster?.concentration, cast.effect.spellId, cast.id)) throw violation('A concentração desta conjuração terminou');
+    const castingId = activeCaster?.concentration?.castingId;
+    const concentration = lasting && cast.concentration && owner
+      ? { spellId: cast.effect.spellId, caster: owner, ...(castingId !== undefined ? { castingId } : {}) }
+      : undefined;
     const combat = ctx.current.combat;
     const turn = combat && !combat.preparing ? combat.combatants[combat.turn] : undefined;
     const lifetime = lasting ? {

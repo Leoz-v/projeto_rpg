@@ -132,7 +132,7 @@ describe('HostSession: Metamagic and Sorcery Points (note 0109)', () => {
   it('Extended Spell: Advantage on the saves to keep the Concentration', () => {
     const t = table(featureEffects('extended_spell'));
     expect(applied(t.cast('bless', 1, { options: ['extended'] }))).toBe(true);
-    expect(t.character().concentration).toEqual({ spellId: 'bless', name: 'Bless', advantage: true });
+    expect(t.character().concentration).toMatchObject({ spellId: 'bless', name: 'Bless', advantage: true, castingId: expect.any(String) as unknown });
     expect(t.last('spell_cast')?.notes).toEqual(expect.arrayContaining(['Extended Spell: dura 2 minuto(s)', 'Extended Spell: Vantagem nas salvaguardas para manter a Concentração']));
     t.queue.push(2, 15);
     t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { characterId: t.id }, change: { kind: 'damage', amount: 4 } } });

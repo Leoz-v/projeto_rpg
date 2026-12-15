@@ -1380,7 +1380,7 @@ export const TokenSummonSchema = z.strictObject({
   by: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
   source: LabelSchema,
   key: IdSchema,
-  concentration: z.strictObject({ spellId: z.string().min(1).max(64) }).optional(),
+  concentration: z.strictObject({ spellId: z.string().min(1).max(64), castingId: UuidSchema.optional() }).optional(),
   vanish: z.literal(true).optional(),
   duration: LabelSchema.optional(),
   /** Sai quando quem invocou morre ou sai da mesa (as árvores do Treant; nota 0120). */
@@ -1650,6 +1650,7 @@ export const PendingSaveSchema = z.strictObject({
   ...SaveFailureFields,
   /** Concentração que acaba na falha. */
   concentration: IdSchema.optional(),
+  concentrationCastingId: UuidSchema.optional(),
 });
 export type PendingSave = z.infer<typeof PendingSaveSchema>;
 
@@ -1715,7 +1716,7 @@ export const PendingInspirationSchema = z.strictObject({
     /** Salvaguarda forçada (`save.force`, magia, item): as consequências da falha, como na Resistência Lendária. */
     z.strictObject({ kind: z.literal('save'), save: PendingSaveSchema.omit({ id: true }) }),
     /** Salvaguarda de Concentração: a entrada `concentration_save` e a magia que acaba na falha. */
-    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema }),
+    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() }),
     /** Salvaguarda contra a Morte: o `death_save` só entra quando decidir. */
     z.strictObject({ kind: z.literal('death') }),
   ]),
@@ -1843,7 +1844,7 @@ export const AreaTemplateSchema = z.strictObject({
     remainingSeconds: z.int().positive().optional(),
     // Metadados de controle do Host, omitidos nas visões dos jogadores.
     anchor: z.strictObject({ tokenId: UuidSchema, round: z.int().positive() }).optional(),
-    concentration: z.strictObject({ spellId: IdSchema, caster: z.union([z.strictObject({ tokenId: UuidSchema }), z.strictObject({ characterId: UuidSchema })]) }).optional(),
+    concentration: z.strictObject({ spellId: IdSchema, castingId: UuidSchema.optional(), caster: z.union([z.strictObject({ tokenId: UuidSchema }), z.strictObject({ characterId: UuidSchema })]) }).optional(),
   }).optional(),
 });
 export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;

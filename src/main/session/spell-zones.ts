@@ -1,5 +1,5 @@
 import { footprintInArea, placeArea } from 'rules-engine';
-import { type AreaTemplate, type PatchOp, type SpellEffectPart, type SpellZoneCast, type Token } from '../../shared/protocol';
+import { concentrationMatchesCast, type AreaTemplate, type PatchOp, type SpellEffectPart, type SpellZoneCast, type Token } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { applySpellFailure } from './casting';
 import type { SessionContext } from './context';
@@ -27,10 +27,10 @@ function stillActive(ctx: SessionContext, entry: SpellZoneCast): boolean {
   const spellId = entry.effect.spellId;
   if (entry.tokenId !== undefined) {
     const token = ctx.current.tokens[entry.tokenId];
-    return token !== undefined && (!entry.concentration || token.concentration?.spellId === spellId);
+    return token !== undefined && (!entry.concentration || concentrationMatchesCast(token.concentration, spellId, entry.id));
   }
   const character = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : undefined;
-  return character !== undefined && (!entry.concentration || character.concentration?.spellId === spellId);
+  return character !== undefined && (!entry.concentration || concentrationMatchesCast(character.concentration, spellId, entry.id));
 }
 
 /** Os gabaritos de magia com `zone` no mapa do token. */

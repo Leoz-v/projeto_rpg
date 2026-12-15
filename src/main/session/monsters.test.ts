@@ -305,7 +305,7 @@ describe('HostSession: monster spells (note 0067)', () => {
     const t = setupCaster('mage', [10]);
     t.cast('invisibility');
     expect(applied(t.use([t.caster]))).toBe(true);
-    expect(t.session.state.tokens[t.caster]?.conditions.active).toEqual([{ condition: 'invisible', spell: { tokenId: t.caster, spellId: 'invisibility' } }]);
+    expect(t.session.state.tokens[t.caster]?.conditions.active).toMatchObject([{ condition: 'invisible', spell: { tokenId: t.caster, spellId: 'invisibility' } }]);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
 
@@ -341,7 +341,7 @@ describe('HostSession: monster concentration (note 0068)', () => {
 
   it('starts with the cast and a new spell replaces it, ending what it kept', () => {
     const t = concentrating([10]);
-    expect(t.token()?.concentration).toEqual({ spellId: 'invisibility', name: 'Invisibility' });
+    expect(t.token()?.concentration).toMatchObject({ spellId: 'invisibility', name: 'Invisibility', castingId: expect.any(String) as unknown });
     expect(t.goblinConditions()).toHaveLength(1);
     t.cast('fly');
     expect(t.token()?.concentration?.spellId).toBe('fly');
