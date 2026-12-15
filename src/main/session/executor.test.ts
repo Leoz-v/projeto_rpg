@@ -3916,11 +3916,11 @@ describe('HostSession: entry-level journal patches', () => {
     const entry = { title: 'Legacy', content: 'secret text', visibility: 'private' as const };
     const first = session.handle(ANA.playerId, { kind: 'journal.create', data: { characterId, entry } });
     if (!first.change) throw new Error('missing journal initialization');
-    expect(first.change.ops).toEqual([{ op: 'add', path, value: [expect.objectContaining(entry)] }]);
+    expect(first.change.ops).toMatchObject([{ op: 'add', path, value: [entry] }]);
     const publicOps = session.patchFor(first.change, BRUNO.playerId).ops;
     expect(publicOps).toEqual([{ op: 'add', path, value: [] }]);
     expect(applyPatch(observer, publicOps)).toEqual(session.viewFor(BRUNO.playerId));
     const second = session.handle(ANA.playerId, { kind: 'journal.create', data: { characterId, entry } });
-    expect(second.change?.ops).toEqual([{ op: 'add', path: path + '/0', value: expect.objectContaining(entry) }]);
+    expect(second.change?.ops).toMatchObject([{ op: 'add', path: path + '/0', value: entry }]);
   });
 });
