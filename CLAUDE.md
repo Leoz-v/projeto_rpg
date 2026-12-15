@@ -52,6 +52,8 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - Cada identidade remota prova posse de uma chave Ed25519 num desafio único do Host. A chave privada fica no `app.db` do jogador; só a chave pública vinculada ao id fica no banco da campanha, fora do estado da sessão. Identidades legadas exigem autorização local do mestre (nota 0228).
   - Envios de imagens de jogadores têm limites por conexão e por Host, controle de taxa e prazo fixo (nota 0223).
   - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md)).
+  - Gabaritos de magia duradouros têm duração própria em tempo de jogo e término por concentração, com remoção manual preservada (nota 0242). Cada nova conjuração de Concentração recebe o UUID do `spell_cast` como `castingId`; reconjurar a mesma magia encerra a instância anterior e seus vínculos. A identificação do catálogo continua separada (nota 0250).
+  - O diário de personagem é sincronizado por entrada, com índices recalculados sobre a lista autorizada de cada jogador; o Host preserva as revisões por entrada e a privacidade (nota 0251).
   - **Host é a autoridade** durante a sessão: guarda a campanha, resolve todas as regras, **rola todos os dados** (RNG exclusivo no Host) e transmite o estado resultante. Clientes nunca alteram estado nem rolam dados localmente — enviam intenções (`Intent`) ao Host.
   - Fluxo de uma ação: `renderer (cliente) -> IPC -> main (cliente) -> WS -> main (Host) -> rules-engine -> WS broadcast -> main -> IPC -> renderers`. O próprio mestre usa o mesmo fluxo via IPC local, sem atalhos.
   - **Consequência operacional:** a sessão roda no processo main do Host, então **o app do Host precisa ficar aberto** durante toda a sessão (pode minimizar; fechar o app encerra a mesa).
@@ -68,9 +70,11 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - Migrações sequenciais controladas por `PRAGMA user_version`, gerando backup automático (`.bak`) antes de alterar o schema.
   - Sem módulo nativo: o `node:sqlite` vem com o Node (o do Electron no app, o do sistema nos testes). Todo o acesso fica em `src/main/db/`, para uma troca de biblioteca, se precisar, ficar restrita a essa pasta.
 - **Assets endereçados por hash do conteúdo (SHA-256 via `node:crypto`):** cacheados localmente e transferidos uma única vez sob demanda. Servidos ao PixiJS via protocolo customizado `vtt-asset://` registrado com `protocol.handle` (evitando tráfego Base64 pelo IPC), aceitando imagens (PNG, JPEG, WebP) e documentos JSON de mapas 3D (`application/json`). Modelos `.glb`, `.fbx` e `.obj` embutidos em `resources/3d-assets/`, em `<userData>/3d-assets/` e em pastas locais adicionadas pelo usuário (persistidas em `app.db`) são servidos via `vtt-3d://` (notas 0056 e 0107). A entrega dos arquivos usa streaming assíncrono, com limite de 512 MiB por arquivo (nota 0149).
-  - Downloads WebSocket leem e enviam um pedaço por vez, com fila e taxa por jogador; aguardam o socket drenar antes de continuar (nota 0229).
-- **Geometria de cenas 3D no Host:** terreno (altura, aberturas e interior) e luzes embutidas são extraídos uma vez por SHA-256 e compartilhados entre movimento, névoa e visibilidade durante a sessão. Paredes e portas editáveis permanecem no estado do mapa; a extração de paredes embutidas na criação/atualização usa os metadados atuais do catálogo 3D ([nota 0222](docs/decisions/0222-cache-geometria-cenas.md)).
+  - Downloads WebSocket leem e enviam um pedaço por vez, com fila e taxa por jogador; aguardam o socket drenar antes de continuar (nota 0246).
+- **Geometria de cenas 3D no Host:** terreno (altura, aberturas e interior) e luzes embutidas são extraídos uma vez por SHA-256 e compartilhados entre movimento, névoa e visibilidade durante a sessão. Paredes e portas editáveis permanecem no estado do mapa; a extração de paredes embutidas na criação/atualização usa os metadados atuais do catálogo 3D ([nota 0245](docs/decisions/0245-cache-geometria-cenas.md)).
 - **Teleporte de magias:** resolução declarativa em `Spell.resolution`, com alcance calculado pelo motor. O Host valida o destino e usa a geometria de apoio dos modelos salva na cena. A prévia e os efeitos visuais são locais, derivados do estado autorizado e filtrado. Limitações, formato e comportamento em 2D/3D: [docs/teleportation.md](docs/teleportation.md).
+- **Áreas de magia por turno:** o Host guarda os dados mecânicos da conjuração no gabarito duradouro; limpar o chat não encerra a automação. Os dados internos não são compartilhados com jogadores, e os gabaritos continuam restritos à sessão (nota 0241).
+- **Modelos de encontro:** o mestre guarda composições do compêndio, posições relativas, equipamento, quantidades e tabelas de saque por variante. O Host instancia novos tokens e um registro de encontro independente, sem iniciar combate nem alterar o modelo (nota 0244).
 - **Alvos de combate:** o Host valida os IDs indicados em ataques, salvaguardas forçadas e partes de magia pela detecção atual e pelo mapa da origem. O mestre adjudica efeitos sobre criaturas não detectadas (nota 0226). A fila de combate enviada aos jogadores acompanha a mesma detecção em snapshots e patches (nota 0230).
 - **Elevação de tokens:** o Host distingue voo, escalada e reposicionamento do mestre. O deslocamento efetivo e a altura da parede vêm do estado da mesa, não do cliente (nota 0225).
 - **Personagens e fichas:** o personagem pertence à campanha (`<campanha>.db` do Host) e é criado **dentro da sessão**, por `Intent` ao Host; o mestre acompanha ao vivo e pode editar as escolhas de qualquer personagem. O estado guarda só as escolhas; cada app calcula a ficha no processo main com o motor (ver `docs/decisions/0029-personagens-na-sessao.md`).
@@ -87,7 +91,7 @@ A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por 
 
 As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)).
 
-O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)).
+O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)). O homebrew sai e entra em arquivo JSON, sempre como rascunho ([decisão 0247](docs/decisions/0247-exportar-e-importar-homebrew.md)).
 
 ## Integração das fichas (Tidy 5e Sheets)
 
@@ -129,6 +133,7 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │       └── store/       # Estado reativo da UI
 │   └── shared/              # Tipos da API de IPC (ipc.ts), schemas Zod (ipc-schemas.ts), protocolo de rede e versões
 ├── e2e/                     # Testes de ponta a ponta (Playwright) com o app de verdade
+├── scripts/                 # Scripts do workspace (typecheck em paralelo, nota 0249)
 └── docs/
     ├── decisions/           # Registro de decisões (NNNN-titulo.md)
     ├── roadmap.md           # Histórico completo do Roadmap (fases, PRs, versões)
@@ -214,8 +219,14 @@ pnpm test
 # Testes de ponta a ponta (gera o build e abre o app)
 pnpm test:e2e
 
-# Checagem de tipos e lint em todo o workspace
+# Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
+
+# Lint completo, sem cache (o da CI; nota 0249)
+pnpm lint:full
+
+# Um arquivo de ponta a ponta, depois de `pnpm exec electron-vite build`
+pnpm exec playwright test e2e/content.spec.ts
 
 # Build e empacotamento local (electron-builder)
 pnpm build

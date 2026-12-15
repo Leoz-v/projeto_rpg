@@ -53,8 +53,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Sem cache: as regras com tipos também conferem arquivos que não mudaram (nota 0249).
       - name: Lint
-        run: pnpm lint
+        run: pnpm lint:full
 
       - name: Test
         run: pnpm test

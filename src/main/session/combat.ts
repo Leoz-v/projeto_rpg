@@ -9,6 +9,7 @@ import { applyPatch, type ChatEntry, type Combat, type ConditionState, type Time
 import { type SessionContext, violation, notAllowed } from './context';
 import { repeatSavesAt } from './repeat-saves';
 import { zoneSavesAtStart } from './spell-zones';
+import { advanceAreaRound } from './template-lifetimes';
 import { regainReaction } from './damage-reactions';
 import { monsterTraitRoll } from './monster-traits';
 import { rechargeMonster } from './monsters';
@@ -140,11 +141,11 @@ export function leaveCombat(ctx: SessionContext, playerId: string, tokenId: stri
   // Durações presas aos turnos de quem saiu não teriam fim: terminam agora, como os efeitos que ele causou ou sofria.
   const expired = expire(ctx, combat, (until) => until.tokenId === tokenId, playerId, (e) => e.sourceTokenId === tokenId || e.targetTokenId === tokenId);
   const combatants = remaining.filter(c => !c.event?.expires || c.event.expires > position.round);
-  return [
+  return ctx.inSequence([
     ...expired.ops,
     ctx.replaceCombat({ ...combat, ...roundEvents(combat, position.round), round: position.round, turn: position.turn, combatants, effects: expired.effects }),
     ...(position.newRound ? [ctx.appendChat({ kind: 'combat_event', ...ctx.entryBase(playerId), event: 'round', round: position.round })] : []),
-  ];
+  ], [() => advanceAreaRound(ctx, combat)]);
 }
 
 export function changeOrder(ctx: SessionContext, playerId: string, intent: Extract<Intent, { kind: 'combat.reroll' | 'combat.reorder' | 'combat.roll' }>): PatchOp[] {
@@ -261,7 +262,7 @@ export function advanceTurn(ctx: SessionContext, playerId: string, role: Role): 
     ctx.replaceCombat({ ...withoutTurnDamage(combat), combatants: refreshed, ...roundEvents(combat, position.round), round: position.round, turn: position.turn, effects: expired.effects, ...regainReaction(ctx, combat, started) }),
   ];
   // As áreas de magia em que o token começa o turno (Stinking Cloud; nota 0146), já no turno novo.
-  return started !== undefined ? ctx.inSequence(advanced, [() => zoneSavesAtStart(ctx, playerId, started)]) : advanced;
+  return ctx.inSequence(advanced, [() => advanceAreaRound(ctx, combat), ...(started !== undefined ? [() => zoneSavesAtStart(ctx, playerId, started)] : [])]);
 }
 
 /**

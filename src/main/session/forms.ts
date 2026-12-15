@@ -1,3 +1,4 @@
+import { concentrationMatchesCast, concentrationMatchesLink } from '../../shared/protocol';
 import { availableUses, effectiveConditions, shapeProblem, WILD_SHAPE, wildShapeTempHp } from 'rules-engine';
 import type { Creature } from 'rules-engine/schemas';
 import { type ChatEntry, type CreatureForm, type CreatureTarget, type IntentData, type PatchOp, type Role, type SessionCharacter, type SpellLink, type Token, toPointer } from '../../shared/protocol';
@@ -57,7 +58,7 @@ export function startForm(ctx: SessionContext, playerId: string, role: Role, dat
   const { shape } = entry;
   const caster = casterOf(ctx, entry, shape);
   if (role !== 'gm' && !caster.controlledBy(playerId)) throw notAllowed('Só quem conjurou escolhe a forma');
-  if (entry.concentration && !concentrating(ctx, caster.link)) throw violation(`${entry.characterName} não está mais concentrado em ${entry.spellName}`);
+  if (entry.concentration && !concentratingCast(ctx, caster.link, entry.id)) throw violation(`${entry.characterName} não está mais concentrado em ${entry.spellName}`);
   const subject = subjectOf(ctx, data.target);
   if (subject.character ? subject.character.deathSaves.dead : subject.token.dead) throw violation(`${nameOf(subject)} está morto`);
   if (shape.target === 'self' && !isCaster(subject, caster.link)) throw violation('Esta magia não muda a forma deste alvo');
@@ -147,7 +148,12 @@ function casterOf(ctx: SessionContext, entry: CastEntry, shape: CastShape): { li
 /** Quem conjurou ainda se concentra na magia (personagem ou monstro). */
 function concentrating(ctx: SessionContext, link: SpellLink): boolean {
   const holder = 'characterId' in link ? ctx.current.characters[link.characterId] : ctx.current.tokens[link.tokenId];
-  return holder?.concentration?.spellId === link.spellId;
+  return concentrationMatchesLink(holder?.concentration, link);
+}
+
+function concentratingCast(ctx: SessionContext, link: SpellLink, entryId: string): boolean {
+  const holder = 'characterId' in link ? ctx.current.characters[link.characterId] : ctx.current.tokens[link.tokenId];
+  return concentrationMatchesCast(holder?.concentration, link.spellId, entryId);
 }
 
 function isCaster(subject: Subject, link: SpellLink): boolean {
@@ -179,7 +185,9 @@ function applyShape(ctx: SessionContext, playerId: string, subject: Subject, ent
   if (!shape) return [];
   const previous = formOf(subject);
   const first = !(previous && 'entryId' in previous.source && previous.source.entryId === entry.id);
-  const caster = entry.characterId !== undefined ? { characterId: entry.characterId, spellId: shape.spellId } : entry.tokenId !== undefined ? { tokenId: entry.tokenId, spellId: shape.spellId } : undefined;
+  const holder = entry.characterId !== undefined ? ctx.current.characters[entry.characterId] : entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : undefined;
+  const casting = entry.concentration && holder?.concentration?.castingId !== undefined ? { castingId: entry.id } : {};
+  const caster = entry.characterId !== undefined ? { characterId: entry.characterId, spellId: shape.spellId, ...casting } : entry.tokenId !== undefined ? { tokenId: entry.tokenId, spellId: shape.spellId, ...casting } : undefined;
   const form: CreatureForm = {
     monsterId: creature.id,
     name: creature.name.slice(0, 100),
@@ -246,7 +254,7 @@ export function formFromSave(ctx: SessionContext, playerId: string, failure: { e
   const creature = ctx.deps.creature(failure.monsterId);
   if (!entry?.shape || !creature) return [];
   const caster = casterOf(ctx, entry, entry.shape);
-  if (entry.concentration && !concentrating(ctx, caster.link)) return [];
+  if (entry.concentration && !concentratingCast(ctx, caster.link, entry.id)) return [];
   const subject = subjectOf(ctx, { tokenId: token.id });
   return applyShape(ctx, playerId, subject, entry, creature, { keepItems: false, fromSave: saveEntryId });
 }

@@ -1,4 +1,5 @@
 import type { CompendiumPage, CompendiumQuery } from './compendium-browser';
+import type { HomebrewImport } from './homebrew-file';
 import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
@@ -8,6 +9,12 @@ import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
 export type { AppInfo, CampaignChoice, HostTableRequest, IpcError, JoinTableRequest, Preferences } from './ipc-schemas';
+
+/** As cópias de um item publicado que mudam com a definição nova, por dono, ou o que impede a mudança (nota 0248). */
+export interface ItemEditPreview {
+  owners: { owner: string; changes: string[] }[];
+  problem?: string | undefined;
+}
 
 export interface TokenVisionPreview {
   playerId: string | null;
@@ -43,6 +50,10 @@ export const IpcChannel = {
   spellCatalog: 'compendium:spell-catalog',
   contentTemplates: 'compendium:content-templates',
   contentTemplate: 'compendium:content-template',
+  previewMonsterBlock: 'compendium:preview-monster-block',
+  exportHomebrew: 'content:export-homebrew',
+  importHomebrew: 'content:import-homebrew',
+  previewItemEdit: 'content:preview-item-edit',
   inventoryLabels: 'compendium:inventory-labels',
   groupSheetSnapshot: 'table:group-sheet-snapshot',
   characterHpMaxima: 'table:character-hp-maxima',
@@ -462,6 +473,14 @@ export interface VttApi {
   contentTemplates(kind: ContentKind): Promise<IpcResult<{ id: string; name: string }[]>>;
   /** A definição completa de uma entrada do SRD, ou `null` se ela não existe. */
   contentTemplate(request: { kind: ContentKind; id: string }): Promise<IpcResult<ContentPayload | null>>;
+  /** O bloco de estatísticas de uma criatura em edição, para a prévia do editor (nota 0240); `null` se a definição for inválida. */
+  previewMonsterBlock(definition: unknown): Promise<IpcResult<MonsterBlockView | null>>;
+  /** Grava num arquivo as entradas escolhidas do catálogo da campanha (nota 0247); a quantidade gravada, ou `null` se cancelou. Só o mestre. */
+  exportHomebrew(contentIds: readonly string[]): Promise<IpcResult<number | null>>;
+  /** Lê e valida um arquivo de homebrew escolhido pelo mestre (nota 0247), sem alterar a campanha; `null` se cancelou. */
+  importHomebrew(): Promise<IpcResult<HomebrewImport | null>>;
+  /** O que a mecânica nova de um item publicado muda nas cópias da mesa (nota 0248), sem alterar nada. Só o mestre. */
+  previewItemEdit(request: { contentId: string; definition: unknown }): Promise<IpcResult<ItemEditPreview>>;
   /** Abre o seletor de arquivos e importa uma imagem; `null` se o usuário cancelou. */
   importAsset(): Promise<IpcResult<ImportedAsset | null>>;
   /** Grava o JSON de um mapa 3D no armazenamento de assets (por SHA-256) para uso em `map.create` / `map.update`. */

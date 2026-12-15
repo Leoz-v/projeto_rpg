@@ -1,6 +1,6 @@
 import { COUNTERSPELL, COUNTERSPELL_ID, counterable, counterRefundsSlot } from 'rules-engine';
 import { spellReactionProfile } from 'rules-engine/schemas';
-import type { ChatEntry, PatchOp, PendingSave, Token } from '../../shared/protocol';
+import { concentrationMatchesCast, type ChatEntry, type PatchOp, type PendingSave, type Token } from '../../shared/protocol';
 import { rollSaves } from './attacks';
 import { type SessionContext, violation } from './context';
 import { endTokenConcentration } from './monster-concentration';
@@ -114,9 +114,9 @@ export function applyCounter(ctx: SessionContext, playerId: string, counter: Cou
     notes.push(using.slot === 'pact' ? 'O Espaço de Pacto não é gasto' : `O espaço de ${using.slot.level}º círculo não é gasto`);
   }
   if (entry.concentration && entry.spellId !== undefined) {
-    if (character?.concentration?.spellId === entry.spellId) ops.push(...endConcentration(ctx, playerId, character, 'countered'));
+    if (character && concentrationMatchesCast(character.concentration, entry.spellId, entry.id)) ops.push(...endConcentration(ctx, playerId, character, 'countered'));
     const token = entry.tokenId !== undefined ? ctx.current.tokens[entry.tokenId] : undefined;
-    if (token?.concentration?.spellId === entry.spellId) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered'));
+    if (token && concentrationMatchesCast(token.concentration, entry.spellId, entry.id)) ops.push(...endTokenConcentration(ctx, playerId, token, 'countered'));
   }
   return [
     ctx.appendChat({

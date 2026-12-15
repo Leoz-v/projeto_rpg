@@ -4,6 +4,8 @@ import { TidyItemSheet, TidySettingsScope, type TidyItemDefinitionSaveRequest, t
 import type { TableView } from '../../../shared/ipc';
 import { MAX_ITEM_DEFINITION_DRAFTS, MAX_PUBLISHED_ITEM_DEFINITIONS, PublishedItemDefinitionSchema, HomebrewRestoreConditionSchema, HomebrewSummonCreatureSchema, itemDrafts, publishedItems, type HomebrewRestoration, type Intent } from '../../../shared/protocol';
 import { SidebarSection } from './SidebarSection';
+import { ITEM_EDITOR } from './content/content-kinds';
+import { ContentSheet, useContentRefs } from './content/ContentWorkspace';
 import { publishedDefinitionSaveIntent, definitionSaveIntent, ammunitionOptions, magicBaseOptions, newHomebrewDefinition, toTidyDefinition, type HomebrewItemKind } from './tidy-definition';
 
 async function submit(intent: Intent): Promise<TidyItemDefinitionSaveResult> {
@@ -28,6 +30,8 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const [restoreConditions, setRestoreConditions] = useState<HomebrewRestoration['conditions']>(['poisoned']);
   const [restoreExhaustion, setRestoreExhaustion] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [rulesId, setRulesId] = useState<string | null>(null);
+  const refs = useContentRefs(view.state.content, view.info.role === 'gm');
   const [editPublished, setEditPublished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -37,7 +41,8 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
   const published = publishedItems(view.state);
   const draft = selectedId ? drafts[selectedId] : undefined;
   const record = draft ?? (selectedId ? published[selectedId] : undefined);
-  const blocked = busy || record !== undefined;
+  const rules = rulesId ? view.state.content?.[rulesId] : undefined;
+  const blocked = busy || record !== undefined || rules !== undefined;
   const atDraftLimit = Object.keys(drafts).length >= MAX_ITEM_DEFINITION_DRAFTS;
   const atPublishLimit = Object.keys(published).length >= MAX_PUBLISHED_ITEM_DEFINITIONS;
   const baseOptions = kind === 'summon' ? HomebrewSummonCreatureSchema.options : kind === 'ranged-weapon' ? ammunitionOptions() : magicBaseOptions(kind);
@@ -64,7 +69,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
 
   return <>
     <SidebarSection id="homebrew-items" title="Itens homebrew" className="panel" defaultOpen>
-      <p className="hint">Rascunhos privados do mestre. Itens publicados entram no compêndio da campanha. Revise nome e descrição sem mudar as regras; crie uma cópia para alterações mecânicas.</p>
+      <p className="hint">Rascunhos privados do mestre. Itens publicados entram no compêndio da campanha. Nos publicados, revise o texto ou edite as regras: as cópias nos inventários se ajustam à versão nova. Para mudar o tipo do item, crie uma cópia.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
@@ -159,7 +164,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
           <div className="row">
             <button type="button" disabled={blocked} onClick={() => { setEditPublished(false); setSelectedId(entry.id); }}>Editar ficha</button>
             <button type="button" disabled={blocked || !valid || atPublishLimit} onClick={() => {
-              if (window.confirm('Publicar esta revisão? As regras do item publicado não poderão ser alteradas; nome e descrição poderão ser revisados.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
+              if (window.confirm('Publicar esta revisão? O item entra no compêndio da campanha e fica visível para os jogadores.')) void run({ kind: 'item_definition.publish', data: { draftId: entry.id, expectedRevision: entry.revision } });
             }}>Publicar</button>
             <button type="button" className="danger" disabled={blocked} onClick={() => {
               if (window.confirm('Excluir este rascunho?')) void run({ kind: 'item_definition.remove', data: { draftId: entry.id, expectedRevision: entry.revision } });
@@ -172,6 +177,7 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
         <span>{entry.definition.name} · revisão {entry.revision}</span>
         <button type="button" disabled={blocked} onClick={() => { setEditPublished(false); setSelectedId(entry.id); }}>Ver ficha</button>
         <button type="button" disabled={blocked} onClick={() => { setEditPublished(true); setSelectedId(entry.id); }}>Revisar texto</button>
+        <button type="button" disabled={blocked} aria-label={`Editar regras: ${entry.definition.name}`} onClick={() => { setRulesId(entry.id); }}>Editar regras</button>
         <button type="button" disabled={blocked || atDraftLimit} onClick={() => {
           if (window.confirm('Criar cópia privada com novo identificador? O item original e seu inventário permanecem intactos.')) void run({ kind: 'item_definition.fork', data: { publishedId: entry.id, expectedRevision: entry.revision } });
         }}>Copiar para rascunho</button>
@@ -183,6 +189,10 @@ export function HomebrewItemCatalog({ view }: { view: TableView }) {
           {...(draft || editPublished ? { definitionCommit: { revision: record.revision, save } } : {})}
           instancePanel={draft ? <p className="hint">Edite nome, descrição, detalhes nativos de arma, fórmula/tipo da atividade Cura ou valor (1–3) do efeito Bônus de CA, conforme o modelo. Na atividade Conjuração: magic_missile, hold_person ou fireball; custo e máximo de 1–10, recuperação 1d4/1d6/1d8 (+1 a +3 opcional). Nos consumíveis ofensivos, edite 1–3 partes de dano e os campos da rolagem (CD fixa 1–40, bônus fixo de ataque −5 a +20). Efeitos passivos: até 6 modificações no mesmo efeito, flat_bonus (ac, initiative, save.all; valor 1–3), resistance/immunity (chave damage.fire etc., valor true), immunity (condition.poisoned etc., valor true). Somente CA aceita condição JSON wearingArmor ou wieldingShield. Poção composta: edite também a fórmula e o tipo de cura. Poção temporária: mantenha o vínculo Efeitos passivos e alvo próprio; duração especial: Até o início do próximo turno ou Até o fim do próximo turno. Manual: na aba Progressão, mantenha nível 0, pontos 0, limite 2, máximo 20; edite os aumentos fixos (até 2 pontos no total) e até duas perícias (IDs nativos, modo padrão). Aplicação exclusiva do mestre. Armadura: CA base leve 11–14, média 12–16, pesada 14–18; escudo bônus 1–3. Limite de DES na média 0–3, FOR na pesada 1–20; Furtividade opcional. Categoria fixa. Ferramenta: categoria e atributo nativo (str, dex, con, int, wis, cha); sem bônus arbitrários. Arma, armadura ou escudo mágico: edite somente Bônus Mágico (1–3); a base SRD é fixa. Pergaminho: círculo fixo e magia escolhida no inventário; edite somente os dados descritivos. Arma à distância: munição fixa, gasto manual; edite dano, alcance e categoria à distância. Poção de restauração: condições fixadas na criação, exibidas para consulta; edite somente dados descritivos. Poção de recuperação: círculo máximo fixo de 1–3, somente quem usa. Óleo de arma: bônus fixo 1–3, arma própria em combate, até o início do próximo turno. Invocação: criatura fixa escolhida na criação; uma ativa por definição, 30 ft, duração manual. Mantenha as demais configurações. Salve e feche a ficha antes de publicar.</p> : <p className="hint">{editPublished ? 'Revise apenas nome e descrição. Alterações mecânicas exigem uma cópia como rascunho.' : 'Definição publicada; somente leitura.'}</p>}
           onClose={() => { if (!pending.current) { setSelectedId(null); setEditPublished(false); } }} />
+      </TidySettingsScope>, document.body)}
+    {rules?.kind === 'item' && rules.status === 'published' && createPortal(
+      <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
+        <ContentSheet key={rules.id} view={view} record={rules} editor={ITEM_EDITOR} refs={refs} onClose={() => { setRulesId(null); }} />
       </TidySettingsScope>, document.body)}
   </>;
 }

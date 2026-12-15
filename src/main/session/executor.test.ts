@@ -2356,13 +2356,15 @@ describe('HostSession: casting spells (note 0053)', () => {
     expect(w.session.state.chat).toEqual([]);
   });
 
-  it('a Concentration spell becomes the Concentration; casting it again keeps it', () => {
+  it('a Concentration spell becomes the Concentration; recasting replaces it', () => {
     const w = wizard();
     w.cast('fly', { slot: { level: 3 } });
-    expect(w.character().concentration).toEqual({ spellId: 'fly', name: 'Fly' });
+    expect(w.character().concentration).toMatchObject({ spellId: 'fly', name: 'Fly', castingId: expect.any(String) as unknown });
+    const firstCastingId = w.character().concentration?.castingId;
     expect(w.last('concentration')).toMatchObject({ event: 'started', spellName: 'Fly' });
     w.cast('fly', { slot: { level: 3 } });
-    expect(w.session.state.chat.filter((e) => e.kind === 'concentration')).toHaveLength(1);
+    expect(w.session.state.chat.filter((e) => e.kind === 'concentration')).toHaveLength(3);
+    expect(w.character().concentration?.castingId).not.toBe(firstCastingId);
     w.cast('greater_invisibility', { slot: { level: 4 } });
     expect(w.character().concentration?.spellId).toBe('greater_invisibility');
     expect(w.session.state.chat.filter((e) => e.kind === 'concentration').at(-2)).toMatchObject({ event: 'ended', reason: 'replaced' });
@@ -2653,8 +2655,8 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     expect(rejection(t.use(entryId, [t.goblin1], { condition: 'paralyzed' }))).toBe('rule_violation');
     expect(applied(t.use(entryId, [t.goblin1, t.goblin2]))).toBe(true);
     const link = { characterId: t.id, spellId: 'hold_person' };
-    expect(t.conditionsOf(t.goblin1)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
-    expect(t.conditionsOf(t.goblin2)).toEqual([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
+    expect(t.conditionsOf(t.goblin1)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
+    expect(t.conditionsOf(t.goblin2)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
     expect(t.session.state.chat.filter((e) => e.kind === 'condition_changed')).toHaveLength(2);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } }))).toBe(true);
     expect(t.conditionsOf(t.goblin1)).toEqual([]);
@@ -2677,7 +2679,7 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     const { entryId } = t.cast('invisibility', { slot: 'pact' });
     expect(applied(t.use(entryId, [t.morg]))).toBe(true);
     expect(t.session.state.chat.at(-2)).toMatchObject({ kind: 'spell_applied', label: 'Invisibility', results: [{ targetName: 'Morg', notes: ['Invisível'] }] });
-    expect(t.character().conditions.active).toEqual([{ condition: 'invisible', spell: { characterId: t.id, spellId: 'invisibility' } }]);
+    expect(t.character().conditions.active).toMatchObject([{ condition: 'invisible', spell: { characterId: t.id, spellId: 'invisibility' } }]);
     t.cast('hold_person', { slot: 'pact' });
     expect(t.character().conditions.active).toEqual([]);
   });
@@ -2780,7 +2782,7 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
           { type: 'd20_bonus', dice: '1d4', target: 'attack.all' },
           { type: 'd20_bonus', dice: '1d4', target: 'save.all' },
         ],
-        spell: { characterId: t.id, spellId: 'bless' },
+        spell: { characterId: t.id, spellId: 'bless', castingId: entryId },
       },
     ]);
     t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target: { kind: 'save', ability: 'wis' }, visibility: 'public' } });
@@ -2791,12 +2793,20 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
 
-  it('the same spell does not stack: using it again renews the effect', () => {
+  it('recasting the same concentration spell ends the old effect before applying the new one', () => {
     const t = table();
     const first = t.cast('bless', 'free');
-    t.use(first, [t.morg]);
+    expect(applied(t.use(first, [t.morg]))).toBe(true);
+    expect(t.character().adjustments).toMatchObject([{ spell: { castingId: first } }]);
     const second = t.cast('bless', { slot: 'pact' });
-    t.use(second, [t.morg]);
+    expect(second).not.toBe(first);
+    expect(t.character().adjustments).toEqual([]);
+    expect(rejection(t.use(first, [t.morg]))).toBe('rule_violation');
+    expect(applied(t.use(second, [t.morg]))).toBe(true);
+    expect(t.character().adjustments).toHaveLength(1);
+    expect(t.character().adjustments).toMatchObject([{ spell: { castingId: second } }]);
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_applied', results: [{ notes: ['Efeito na ficha'] }] });
+    expect(applied(t.use(second, [t.morg]))).toBe(true);
     expect(t.character().adjustments).toHaveLength(1);
     expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_applied', results: [{ notes: ['Efeito renovado (a mesma magia não se acumula)'] }] });
   });
@@ -3805,6 +3815,37 @@ describe('HostSession: NPC published homebrew passive effects', () => {
     expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
     expect(token().npcInventory?.passiveItemIds).toBeUndefined();
     expect(session.blockOf(token())?.initiative).toBe(initial);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('Reusable encounter blueprints', () => {
+  it('deploys independent fresh rosters and loot, rejects occupied positions and player edits', () => {
+    const session = setup({ monsterExists: id => id === 'goblin_warrior', monsterHpMax: () => 7, item: id => compendium.items.find(item => item.id === id), itemProblems: () => [], rng: { roll: sides => sides } });
+    const { mapId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const source = Object.values(session.state.encounters ?? {})[0];
+    if (!source) throw new Error('Expected saved encounter');
+    const blueprint = { variants: [{ name: 'Normal', enemies: [{ monsterId: 'goblin_warrior', min: 1, positions: [{ x: 0, y: 0 }, { x: 100, y: 0 }], equipment: [{ itemId: 'rope', quantity: 1 }] }], loot: [{ itemId: 'rope', quantity: 1, chance: 100 }] }] };
+    const save: Intent = { kind: 'encounter.blueprint.save', data: { encounterId: source.id, expectedRevision: source.revision, blueprint } };
+    expect(rejection(session.handle(ANA.playerId, save))).toBe('not_allowed');
+    expect(applied(run(save))).toBe(true);
+    const deploy = (x: number): Intent => ({ kind: 'encounter.instantiate', data: { encounterId: source.id, expectedRevision: 2, mapId, variant: 'Normal', origin: { x, y: 200 } } });
+    expect(applied(run(deploy(0)))).toBe(true);
+    const before = session.state;
+    expect(rejection(run(deploy(0)))).toBe('rule_violation');
+    expect(session.state).toEqual(before);
+    expect(applied(run(deploy(400)))).toBe(true);
+    const records = Object.values(session.state.encounters ?? {});
+    const instances = records.filter(e => e.id !== source.id);
+    expect(instances).toHaveLength(2);
+    expect(instances.map(e => e.tokenIds.length)).toEqual([2, 2]);
+    expect(new Set(instances.flatMap(e => e.tokenIds)).size).toBe(4);
+    expect(new Set(instances.map(e => e.inventory.items[0]?.instanceId)).size).toBe(2);
+    expect(instances.every(e => e.tokenIds.every(id => session.state.tokens[id]?.npcInventory?.inventory.items.length === 1))).toBe(true);
+    expect(session.state.encounters?.[source.id]?.tokenIds).toEqual([]);
+    expect(session.state.encounters?.[source.id]?.blueprint).toEqual(blueprint);
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

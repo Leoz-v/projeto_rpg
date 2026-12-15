@@ -73,7 +73,7 @@ function failure(ctx: SessionContext, playerId: string, pending: Omit<PendingSav
   // Undead Fortitude (nota 0094): o monstro com 1 PV cai a 0.
   if (pending.zeroHp) ops.push(...zeroHpFlipped(ctx, token, false).ops);
   // A magia pode ter trocado enquanto a falha esperava.
-  if (pending.concentration !== undefined && token.concentration?.spellId === pending.concentration) ops.push(...endTokenConcentration(ctx, playerId, token, 'failed_save'));
+  if (pending.concentration !== undefined && token.concentration?.spellId === pending.concentration && token.concentration.castingId === pending.concentrationCastingId) ops.push(...endTokenConcentration(ctx, playerId, token, 'failed_save'));
   return ops;
 }
 

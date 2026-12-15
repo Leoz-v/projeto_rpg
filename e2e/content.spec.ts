@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import type { VttApi } from '../src/shared/ipc';
 import { publishedContent } from '../src/shared/protocol';
 import { expect, openTool, test } from './support/app';
@@ -126,4 +127,162 @@ test('GM makes a subclass for a homebrew class, picking the class by name (note 
   await expect.poll(async () => (await records()).find(r => r.kind === 'subclass')).toMatchObject({ revision: 2, definition: { classId: warriorId } });
   await editor.getByRole('button', { name: 'Publicar' }).click();
   await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name).sort()).toEqual(['Bruto', 'Guerreiro']);
+});
+
+test('GM copies an SRD spell, picks its classes by name and publishes it (note 0239)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Magias', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Explosão');
+  await section.getByLabel('Começar de').selectOption({ label: 'Fireball' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Explosão' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Explosão', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar magia' });
+  // As classes aparecem pelo nome, não pelo identificador.
+  const classes = editor.getByRole('group', { name: 'Classes', exact: true });
+  await expect(classes.getByLabel('Wizard')).toBeChecked();
+  await classes.getByLabel('Sorcerer').uncheck();
+  await classes.getByLabel('Cleric').check();
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { classes: ['cleric', 'wizard'] } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Explosão']);
+});
+
+test('GM copies an SRD creature, sees the stat block preview and publishes it (note 0240)', async ({ table: { gm, player } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Criaturas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Goblin chefe');
+  await section.getByLabel('Começar de').selectOption({ label: 'Goblin Warrior' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Goblin chefe' }).click();
+
+  // A ficha de NPC do Tidy abre na aba "Editar"; o bloco é a prévia montada pelo Host.
+  const sheet = gm.page.getByRole('dialog', { name: 'Goblin chefe' });
+  const editor = sheet.getByRole('region', { name: 'Editar criatura' });
+  await editor.getByLabel('CA', { exact: true }).fill('18');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { ac: 18 } });
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(async () => publishedContent((await stateOf(player)).content).map(r => r.definition.name)).toEqual(['Goblin chefe']);
+
+  // O jogador encontra a criatura no compêndio da campanha.
+  const found = await player.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.searchMonsters('Goblin chefe'));
+  expect(found).toMatchObject({ ok: true, value: [expect.objectContaining({ name: 'Goblin chefe' })] });
+});
+
+test('GM copies an SRD trap, edits its trigger and the trap panel lists it once published (note 0243)', async ({ table: { gm } }) => {
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const section = gm.page.getByRole('region', { name: 'Armadilhas', exact: true });
+  await section.getByLabel('Nome', { exact: true }).fill('Fosso de lanças');
+  await section.getByLabel('Começar de').selectOption({ label: 'Spiked Pit' });
+  await section.getByRole('button', { name: 'Criar rascunho' }).click();
+  await section.getByRole('button', { name: 'Editar: Fosso de lanças' }).click();
+
+  const sheet = gm.page.getByRole('dialog', { name: 'Fosso de lanças', exact: true });
+  const editor = sheet.getByRole('region', { name: 'Editar armadilha' });
+  await editor.getByLabel('Gatilho', { exact: true }).fill('Alguém pisa na tampa falsa.');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})[0]).toMatchObject({ revision: 2, definition: { trigger: 'Alguém pisa na tampa falsa.' } });
+  const traps = async () => {
+    const result = await gm.page.evaluate(async () => (window as unknown as { vtt: VttApi }).vtt.traps());
+    return result.ok ? result.value.map(trap => trap.name) : [];
+  };
+  expect(await traps()).not.toContain('Fosso de lanças');
+  await editor.getByRole('button', { name: 'Publicar' }).click();
+  await expect.poll(traps).toContain('Fosso de lanças');
+});
+
+test('GM exports homebrew to a file and imports it back, replacing and adding entries (note 0247)', async ({ table: { gm, player } }) => {
+  const file = test.info().outputPath('homebrew.json');
+  // Os diálogos do sistema não abrem no teste: os dois devolvem o mesmo arquivo.
+  await gm.app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, file);
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  const spells = gm.page.getByRole('region', { name: 'Magias', exact: true });
+  await spells.getByLabel('Nome', { exact: true }).fill('Bola azul');
+  await spells.getByLabel('Começar de').selectOption({ label: 'Fireball' });
+  await spells.getByRole('button', { name: 'Criar rascunho' }).click();
+  await expect(spells.getByRole('button', { name: 'Editar: Bola azul' })).toBeVisible();
+
+  const transfer = gm.page.getByRole('region', { name: 'Exportar e importar' });
+  await transfer.getByRole('button', { name: 'Exportar 1 entrada' }).click();
+  await expect(transfer.getByText('1 entrada exportada.')).toBeVisible();
+  const exported = JSON.parse(await readFile(file, 'utf8')) as { format: string; entries: { kind: string; definition: { id: string; name: string } }[] };
+  expect(exported).toMatchObject({ format: 'vtt-homebrew', entries: [{ kind: 'spell', definition: { name: 'Bola azul' } }] });
+
+  // Outra mesa teria a mesma magia mudada e ainda não teria a segunda.
+  const [record] = Object.values((await stateOf(gm)).content ?? {});
+  if (!record || record.kind !== 'spell') throw new Error('spell draft missing');
+  const renamed = await gm.page.evaluate(async ({ id, definition }) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'content.update', data: { id, expectedRevision: 1, content: { kind: 'spell', definition: { ...definition, name: 'Bola roxa' } } },
+  }), { id: record.id, definition: record.definition });
+  expect(renamed).toMatchObject({ ok: true, value: { status: 'applied' } });
+  const first = exported.entries[0];
+  if (!first) throw new Error('entry missing');
+  exported.entries.push({ ...first, definition: { ...first.definition, id: 'homebrew_bola_verde', name: 'Bola verde' } });
+  await writeFile(file, JSON.stringify(exported), 'utf8');
+
+  await transfer.getByRole('button', { name: 'Escolher arquivo…' }).click();
+  const existing = transfer.getByLabel('Magia: Bola azul');
+  await expect(existing).toHaveValue('skip');
+  await expect(transfer.getByText('Já existe na campanha (rascunho)')).toBeVisible();
+  await expect(transfer.getByLabel('Magia: Bola verde')).toHaveValue('create');
+  await existing.selectOption({ label: 'Substituir a da campanha' });
+  await transfer.getByRole('button', { name: 'Importar 2 entradas' }).click();
+  await expect(transfer.getByText('2 entradas importadas.')).toBeVisible();
+
+  await expect.poll(async () => Object.values((await stateOf(gm)).content ?? {})
+    .map(r => [r.definition.name, r.status, r.revision]).sort()).toEqual([['Bola azul', 'draft', 3], ['Bola verde', 'draft', 1]]);
+  // Tudo entra como rascunho: nada chega aos jogadores antes de publicar.
+  expect(publishedContent((await stateOf(player)).content)).toEqual([]);
+});
+
+test('GM edits the rules of a published item and the player copy adjusts (note 0248)', async ({ table: { gm, player } }) => {
+  const created = await gm.page.evaluate(async () => {
+    const vtt = (window as unknown as { vtt: VttApi }).vtt;
+    const template = await vtt.contentTemplate({ kind: 'item', id: 'ring_of_protection' });
+    if (!template.ok || template.value?.kind !== 'item') return 'template missing';
+    const create = await vtt.sendIntent({ kind: 'content.create', data: { content: { kind: 'item', definition: { ...template.value.definition, id: 'homebrew_ring', name: 'Anel da casa' } } } });
+    return create.ok ? create.value.status : create.error.message;
+  });
+  expect(created).toBe('applied');
+  const [draft] = Object.values((await stateOf(gm)).content ?? {});
+  if (!draft) throw new Error('draft missing');
+  const published = await gm.page.evaluate(async (id) => (window as unknown as { vtt: VttApi }).vtt.sendIntent({ kind: 'content.publish', data: { id, expectedRevision: 1 } }), draft.id);
+  expect(published).toMatchObject({ ok: true, value: { status: 'applied' } });
+
+  // O jogador guarda o anel equipado e sintonizado.
+  const send = (intent: Parameters<VttApi['sendIntent']>[0]) => player.page.evaluate(async (i) => (window as unknown as { vtt: VttApi }).vtt.sendIntent(i), intent);
+  await send({ kind: 'character.create', data: { name: 'Thorin' } });
+  await expect.poll(async () => Object.keys((await stateOf(player)).characters).length).toBe(1);
+  const characterId = Object.keys((await stateOf(player)).characters)[0] ?? '';
+  await send({ kind: 'inventory.add', data: { characterId, itemId: 'homebrew_ring' } });
+  const copy = async () => (await stateOf(player)).characters[characterId]?.inventory.items.find(e => e.itemId === 'homebrew_ring');
+  await expect.poll(copy).toBeDefined();
+  const instanceId = (await copy())?.instanceId ?? '';
+  expect(await send({ kind: 'inventory.update', data: { characterId, instanceId, equipped: true, attuned: true } })).toMatchObject({ ok: true, value: { status: 'applied' } });
+
+  await openTool(gm, 'Compêndio');
+  await gm.page.getByRole('button', { name: 'Homebrew', exact: true }).click();
+  await gm.page.getByRole('region', { name: 'Itens homebrew' }).getByRole('button', { name: 'Editar regras: Anel da casa' }).click();
+  const editor = gm.page.getByRole('dialog', { name: 'Anel da casa', exact: true }).getByRole('region', { name: 'Editar item' });
+  await editor.getByRole('button', { name: 'Remover Sintonização' }).click();
+  await editor.getByLabel('Ativação', { exact: true }).selectOption({ label: 'Equipado' });
+
+  // Antes de salvar, o mestre vê o que muda em cada cópia.
+  let message = '';
+  gm.page.once('dialog', dialog => { message = dialog.message(); });
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => (await copy())?.attuned).toBe(false);
+  expect(message).toContain('Thorin: a sintonização foi desfeita');
+  expect(await copy()).toMatchObject({ instanceId, equipped: true });
+  expect(publishedContent((await stateOf(player)).content)).toMatchObject([{ revision: 2, definition: { activation: 'equipped' } }]);
 });

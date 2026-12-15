@@ -57,10 +57,12 @@ export function readScroll(ctx: SessionContext, playerId: string, role: Role, da
     );
     if (!success) return ops;
   }
+  const castingId = ctx.deps.newId();
   const name = `${item.name} (${left > 0 ? `restam ${left}` : 'consumido'})`;
   return [
     ...ops,
     itemSpellEntry(ctx, playerId, {
+      castingId,
       character,
       sheet,
       spell,
@@ -70,6 +72,6 @@ export function readScroll(ctx: SessionContext, playerId: string, role: Role, da
       caster: { ability: reading.ability, modifier: reading.modifier, saveDc: entry.scribed?.saveDc ?? scroll.saveDc, attackBonus: entry.scribed?.attackBonus ?? scroll.attackBonus },
       notes: [name, ...(reading.onList ? [] : ['Permitido pelo mestre: fora da lista de magias do personagem'])],
     }),
-    ...(spell.concentration && character.concentration?.spellId !== spell.id ? concentrate(ctx, playerId, role, character.id, spell.id, true) : []),
+    ...(spell.concentration ? concentrate(ctx, playerId, role, character.id, spell.id, true, castingId) : []),
   ];
 }

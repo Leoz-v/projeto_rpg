@@ -47,12 +47,12 @@ export type TurnExpiryValue = z.infer<typeof TurnExpirySchema>;
 
 /** Condições ativas de uma criatura na mesa e o nível de Exaustão. */
 /** Condição imposta por uma magia (nota 0056): quem conjurou e a magia; com Concentração, cai quando ela acaba. */
-export const ConditionSpellSchema = z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema })]);
+export const ConditionSpellSchema = z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() })]);
 /** Quem conjurou (personagem, ou monstro pelo token; nota 0067) e a magia. */
 export type SpellLink = z.infer<typeof ConditionSpellSchema>;
 
 /** A mesma magia, conjurada por quem. */
-export const sameSpellLink = (a: SpellLink | undefined, b: SpellLink): boolean => a?.spellId === b.spellId && sameCaster(a, b);
+export const sameSpellLink = (a: SpellLink | undefined, b: SpellLink): boolean => a?.spellId === b.spellId && a.castingId === b.castingId && sameCaster(a, b);
 
 /** Conjuradas pelo mesmo personagem ou monstro. */
 export function sameCaster(a: SpellLink, b: SpellLink): boolean {
@@ -79,7 +79,7 @@ export const RepeatSaveSchema = z.strictObject({
   whileCondition: ConditionSchema.exclude(['exhaustion']).optional(),
   /** Contra magia: as Vantagens contra magias valem. */
   magical: z.literal(true).optional(),
-  spell: z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema })]).optional(),
+  spell: z.union([z.strictObject({ characterId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() }), z.strictObject({ tokenId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() })]).optional(),
   save: UuidSchema,
   /** As etapas (nota 0145), com os sucessos e as falhas já contados nas repetidas. */
   stage: RepeatStageSchema.extend({ successes: z.int().min(0).max(2), failures: z.int().min(0).max(2) }).optional(),
@@ -119,8 +119,17 @@ export type DeathSaves = z.infer<typeof DeathSavesSchema>;
 
 /** Magia em que o personagem se concentra (nota 0045); o nome vem do compêndio, para o chat e a tela. */
 /** `advantage`: Vantagem nas salvaguardas para manter esta Concentração (Extended Spell; nota 0109). */
-export const ConcentrationSchema = z.strictObject({ spellId: z.string().min(1).max(64), name: z.string().min(1).max(100), advantage: z.literal(true).optional() });
+export const ConcentrationSchema = z.strictObject({ spellId: z.string().min(1).max(64), name: z.string().min(1).max(100), castingId: UuidSchema.optional(), advantage: z.literal(true).optional() });
 export type Concentration = z.infer<typeof ConcentrationSchema>;
+
+/** O id da conjuração é o id da entrada spell_cast. Estados antigos não têm esse campo. */
+export function concentrationMatchesCast(current: Concentration | null | undefined, spellId: string | undefined, entryId: string): boolean {
+  return current != null && current.spellId === spellId && (current.castingId === undefined || current.castingId === entryId);
+}
+
+export function concentrationMatchesLink(current: Concentration | null | undefined, link: { spellId: string; castingId?: string | undefined }): boolean {
+  return current != null && current.spellId === link.spellId && current.castingId === link.castingId;
+}
 
 /** Tamanhos de Dado de Vida das classes. */
 export const HitDieSchema = z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]);

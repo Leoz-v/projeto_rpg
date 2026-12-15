@@ -357,7 +357,7 @@ export function resolveInspirationSave(ctx: SessionContext, playerId: string, ro
       return [...ops, ...settleSave(ctx, playerId, wait.save, success)];
     case 'concentration':
       // A magia pode ter trocado enquanto a falha esperava.
-      return [...ops, ...(!success && character.concentration?.spellId === wait.spellId ? endConcentration(ctx, playerId, character, 'failed_save') : [])];
+      return [...ops, ...(!success && character.concentration?.spellId === wait.spellId && character.concentration.castingId === wait.castingId ? endConcentration(ctx, playerId, character, 'failed_save') : [])];
     case 'death': {
       // Aceita com o 1 natural, conta duas falhas: só um uso que muda o d20 fazia esperar (nota 0087).
       const { mode, modifier } = pending.roll;

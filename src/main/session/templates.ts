@@ -1,5 +1,5 @@
-import { type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
-import { type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { areaDurationSeconds, type Area, footprintInArea, type Footprint, itemUse, placeArea } from 'rules-engine';
+import { concentrationMatchesCast, type AreaTemplate, type IntentData, type PatchOp, type Role, type Token, toPointer, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { type SessionContext, notAllowed, violation } from './context';
 
 /**
@@ -7,7 +7,7 @@ import { type SessionContext, notAllowed, violation } from './context';
  * magia ou da ação do monstro, todos veem, e o Host propõe os alvos (quem tem
  * alguma célula dentro; a geometria é do motor, `rules-engine/areas`). O
  * gabarito sai quando o efeito é resolvido, menos o que dura (Fog Cloud), que
- * sai pela mão de quem o pôs ou do mestre. Funções do executor da sessão
+ * sai ao expirar ou pela mão de quem o pôs ou do mestre. Funções do executor da sessão
  * (`HostSession`), sobre o `SessionContext`.
  */
 
@@ -21,6 +21,8 @@ interface Origin {
   area: Area;
   label: string;
   lasting: boolean;
+  lifetime?: AreaTemplate['lifetime'];
+  spellZone?: AreaTemplate['spellZone'];
   /** De quem parte, se a origem diz (quem conjurou, o monstro). */
   caster?: Token | undefined;
 }
@@ -34,6 +36,9 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
   if (fromCaster(origin.area) && !from) throw violation('Esta área parte de quem conjura: ponha o token no mapa');
   const shape = placeArea(origin.area, { at: data.at, ...(from ? { from: footprintOf(from) } : {}) });
   const targets = Object.values(ctx.current.tokens).filter((t) => t.mapId === map.id && !t.dead && footprintInArea(shape, footprintOf(t)));
+  const replaced = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
+  // Mover uma área não reinicia o relógio da conjuração.
+  const lifetime = replaced[0]?.lifetime ?? origin.lifetime;
   const template: AreaTemplate = {
     id: ctx.deps.newId(),
     mapId: map.id,
@@ -45,9 +50,10 @@ export function placeTemplate(ctx: SessionContext, playerId: string, role: Role,
     ...(data.source ? { source: data.source } : {}),
     targets: targets.map((t) => t.id).slice(0, 500),
     lasting: origin.lasting,
+    ...(lifetime ? { lifetime } : {}),
+    ...(origin.spellZone ? { spellZone: origin.spellZone } : {}),
   };
   // Posicionar de novo a mesma origem troca o gabarito.
-  const replaced = data.source !== undefined ? Object.values(ctx.current.templates).filter((t) => sameSource(t.source, data.source)) : [];
   return [...replaced.map((t): PatchOp => ({ op: 'remove', path: toPointer('templates', t.id) })), { op: 'add', path: toPointer('templates', template.id), value: template }];
 }
 
@@ -65,7 +71,34 @@ function originOf(ctx: SessionContext, playerId: string, role: Role, data: Inten
       cast.tokenId !== undefined
         ? ctx.current.tokens[cast.tokenId]
         : Object.values(ctx.current.tokens).find((t) => t.characterId !== null && t.characterId === cast.characterId && t.mapId === mapId);
-    return { area, label: cast.spellName, lasting: !/^instant/i.test(cast.duration), caster };
+    const lasting = !/^instant/i.test(cast.duration);
+    const seconds = lasting ? areaDurationSeconds(cast.duration) : undefined;
+    const owner: NonNullable<NonNullable<AreaTemplate['lifetime']>['concentration']>['caster'] | undefined =
+      cast.tokenId !== undefined ? { tokenId: cast.tokenId } : cast.characterId !== undefined ? { characterId: cast.characterId } : undefined;
+    const activeCaster = owner ? ('tokenId' in owner ? ctx.current.tokens[owner.tokenId] : ctx.current.characters[owner.characterId]) : undefined;
+    if (cast.concentration && !concentrationMatchesCast(activeCaster?.concentration, cast.effect.spellId, cast.id)) throw violation('A concentração desta conjuração terminou');
+    const castingId = activeCaster?.concentration?.castingId;
+    const concentration = lasting && cast.concentration && owner
+      ? { spellId: cast.effect.spellId, caster: owner, ...(castingId !== undefined ? { castingId } : {}) }
+      : undefined;
+    const combat = ctx.current.combat;
+    const turn = combat && !combat.preparing ? combat.combatants[combat.turn] : undefined;
+    const lifetime = lasting ? {
+      ...(seconds !== undefined ? { remainingSeconds: seconds } : {}),
+      ...(seconds !== undefined && combat && turn ? { anchor: { tokenId: turn.tokenId, round: combat.round } } : {}),
+      ...(concentration ? { concentration } : {}),
+    } : undefined;
+    const part = cast.effect.parts[source.part];
+    const spellZone: AreaTemplate['spellZone'] = lasting && part?.kind === 'save' && part.zone ? {
+      id: cast.id,
+      ...(cast.characterId !== undefined ? { characterId: cast.characterId } : {}),
+      ...(cast.tokenId !== undefined ? { tokenId: cast.tokenId } : {}),
+      characterName: cast.characterName,
+      spellName: cast.spellName,
+      concentration: cast.concentration,
+      effect: cast.effect,
+    } : undefined;
+    return { area, label: cast.spellName, lasting, caster, lifetime, ...(spellZone ? { spellZone } : {}) };
   }
   if (source && 'featureId' in source) {
     // A área de uma característica usada (Nature's Sanctuary; nota 0114): dura até alguém tirar.

@@ -7,6 +7,7 @@ import {
 } from 'rules-engine/vision';
 import {
   AreaTemplateSchema,
+  type AreaTemplate,
   type ChatEntry,
   ChatEntrySchema,
   type Combat,
@@ -134,6 +135,11 @@ export function redactEntry(original: ChatEntry, viewer: Viewer, tokens: Session
   if (viewer.role !== 'gm' && entry.kind === 'damage_applied' && entry.damageSource) {
     entry = { ...entry };
     delete entry.damageSource;
+  }
+  if (viewer.role !== 'gm' && entry.kind === 'save_roll' && entry.failure?.spell?.zone) {
+    const spell = { ...entry.failure.spell };
+    delete spell.zone;
+    entry = { ...entry, failure: { ...entry.failure, spell } };
   }
   if (entry.kind === 'initiative_roll') {
     if (viewer.role === 'gm') return entry;
@@ -662,6 +668,15 @@ function ownSheetPreferences(state: SessionState, playerId: string): NonNullable
   return record ? { [playerId]: record } : {};
 }
 
+function redactTemplate(template: AreaTemplate, isVisible: (id: string) => boolean): AreaTemplate {
+  const shown = { ...template, targets: template.targets.filter(isVisible) };
+  delete shown.spellZone;
+  if (shown.lifetime) {
+    shown.lifetime = shown.lifetime.remainingSeconds !== undefined ? { remainingSeconds: shown.lifetime.remainingSeconds } : {};
+  }
+  return shown;
+}
+
 export function viewOf(
   state: SessionState,
   viewer: Viewer,
@@ -702,7 +717,7 @@ export function viewOf(
     ...combatQueuesFor(state, viewer, (id) => detections.get(id)?.level ?? DETECTION_LEVELS.NONE),
     combat: redactCombat(state.combat, viewer, state.tokens, isPreciseForCombat),
     // Os alvos do gabarito: só os tokens que o jogador vê (nota 0099).
-    templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, { ...t, targets: t.targets.filter((tokenId) => tokenId in visibleTokens) }])),
+    templates: Object.fromEntries(Object.entries(state.templates).map(([id, t]) => [id, redactTemplate(t, (tokenId) => tokenId in visibleTokens)])),
     // Alvos marcados pelos jogadores: só os tokens visíveis (nota 0122).
     targets: redactTargets(state.targets, (tokenId) => tokenId in visibleTokens),
   };
@@ -921,7 +936,7 @@ export function opsFor(
     if (combatQueuePath(op.path) !== undefined) return [];
     if (TEMPLATE_PATH.test(op.path) && op.op !== 'remove') {
       const template = AreaTemplateSchema.safeParse(op.value);
-      return [template.success ? { ...op, value: { ...template.data, targets: template.data.targets.filter((id) => isVisible(id)) } } : op];
+      return [template.success ? { ...op, value: redactTemplate(template.data, isVisible) } : op];
     }
 
     // Memória de exploração por jogador: só a do próprio viewer passa.

@@ -38,7 +38,7 @@ import {
 import { alreadyChanged, recheckAttack } from './roll-reactions';
 import { isReactionCastingTime, spellReactionProfile, type Ability, type Shape, type Spell, type Summon } from 'rules-engine/schemas';
 import { contactOnHit, worthProposing } from './monster-damage';
-import { type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
+import { concentrationMatchesCast, type Concentration, type ChatEntry, type IntentData, type PatchOp, type PendingSave, type Role, type SessionAdjustment, type SessionCharacter, type SpellEffectPart, type SpellLink, type Token, toPointer } from '../../shared/protocol';
 import { attackCircumstances, autoCriticalNotes, makeAttack, natural20Groups, withDefenseAgainst, rollSaves, rollTargetDamage, targetDamageOf, targetOf, withCircumstances } from './attacks';
 import { notAllowed, type SessionContext, violation } from './context';
 import { monsterTraitRoll, traitsOf } from './monster-traits';
@@ -171,13 +171,9 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   const parts = meta?.transmute !== undefined ? transmuteParts(boosted.parts, meta.transmute) : boosted.parts;
   notes.push(...boosted.notes.map((n) => n.slice(0, 200)));
 
-  // Concentração: a magia nova substitui a anterior; a mesma magia de novo mantém.
-  if (castable.concentration && character.concentration?.spellId !== spell.id) {
-    ops.push(...concentrate(ctx, playerId, role, character.id, spell.id));
-  }
-  // Extended Spell: Vantagem nas salvaguardas para manter esta Concentração.
-  if (castable.concentration && meta?.extendedConcentration) {
-    ops.push({ op: 'replace', path: toPointer('characters', character.id, 'concentration'), value: { spellId: spell.id, name: spell.name.slice(0, 100), advantage: true } });
+  // Cada conjuração de Concentração substitui a anterior, mesmo para a mesma magia.
+  if (castable.concentration) {
+    ops.push(...concentrate(ctx, playerId, role, character.id, spell.id, false, base.id, meta?.extendedConcentration === true));
   }
   // Conjurar uma magia que não seja truque interrompe o descanso (SRD 5.2.1, "Short Rest").
   if (castable.level > 0) ops.push(...ctx.leaveRest(playerId, character, 'Conjurou uma magia: o descanso não vale'));
@@ -246,7 +242,7 @@ export function castSpell(ctx: SessionContext, playerId: string, role: Role, dat
   }
   if (!trigger) return [...castOps, ...(manualReaction?.ops ?? [])];
   // O efeito entra em quem conjura na hora; depois, o ataque é conferido de novo (ou o dano da magia sai).
-  const link = { characterId: character.id, spellId: spell.id };
+  const link = { characterId: character.id, spellId: spell.id, ...(castable.concentration ? { castingId: base.id } : {}) };
   const part = parts[trigger.part];
   if (part?.kind !== 'buff') throw violation(`${spell.name} não reage assim`);
   return ctx.inSequence(
@@ -548,12 +544,13 @@ function monsterCast(
   const current = ctx.token(token.id);
   const level = known.level ?? spell.level;
   const concentration = spell.concentration && !known.noConcentration;
-  const concentrationOps = concentration ? concentrateToken(ctx, playerId, current, spell) : [];
+  const base = ctx.entryBase(playerId);
+  const concentrationOps = concentration ? concentrateToken(ctx, playerId, current, spell, base.id) : [];
   const parts = resolveSpellParts(spell, { slotLevel: level, characterLevel: 1, modifier: known.modifier });
   return [
     ctx.appendChat({
       kind: 'spell_cast',
-      ...ctx.entryBase(playerId),
+      ...base,
       tokenId: token.id,
       spellId: spell.id,
       characterName: token.name,
@@ -601,22 +598,22 @@ interface SpellUser {
   name: string;
   link: SpellLink;
   /** A magia em que está concentrado. */
-  concentration: string | null;
+  concentration: Concentration | null;
   /** Token de quem conjurou no mapa do alvo, se houver. */
   tokenOn(mapId: string): Token | undefined;
   /** O d20 do ataque de magia; `against`: o alvo e o alcance, para os traços do monstro que conjura (Pack Tactics; nota 0093). */
   attackD20(attackBonus: number, declared: { advantage?: boolean | undefined; disadvantage?: boolean | undefined }, against?: { target: Token; range: 'melee' | 'ranged' }): SheetD20;
 }
 
-function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: CastEntry, effect: NonNullable<CastEntry['effect']>): SpellUser {
+function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: Pick<CastEntry, 'tokenId' | 'characterId' | 'id' | 'concentration'>, effect: NonNullable<CastEntry['effect']>): SpellUser {
   const { tokenId } = entry;
   if (tokenId !== undefined) {
     const token = ctx.token(tokenId);
     if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
     return {
       name: token.name,
-      link: { tokenId, spellId: effect.spellId },
-      concentration: token.concentration?.spellId ?? null,
+      link: { tokenId, spellId: effect.spellId, ...(entry.concentration && token.concentration?.castingId !== undefined ? { castingId: entry.id } : {}) },
+      concentration: token.concentration,
       tokenOn: (mapId) => (token.mapId === mapId ? token : undefined),
       attackD20: (attackBonus, declared, against) =>
         creatureD20(
@@ -632,8 +629,8 @@ function spellUser(ctx: SessionContext, playerId: string, role: Role, entry: Cas
   const { character, sheet } = ctx.sheetOf(playerId, role, entry.characterId ?? '');
   return {
     name: character.name,
-    link: { characterId: character.id, spellId: effect.spellId },
-    concentration: character.concentration?.spellId ?? null,
+    link: { characterId: character.id, spellId: effect.spellId, ...(entry.concentration && character.concentration?.castingId !== undefined ? { castingId: entry.id } : {}) },
+    concentration: character.concentration,
     tokenOn: (mapId) => Object.values(ctx.current.tokens).find((t) => t.characterId === character.id && t.mapId === mapId),
     attackD20: (attackBonus, declared) =>
       spellAttackD20(sheet, { ability: effect.ability, saveDc: effect.saveDc, attack: { total: attackBonus, parts: [{ label: 'Bônus de ataque de magia', value: attackBonus }] } }, declared),
@@ -649,7 +646,7 @@ const withBonusOnce = (damage: SpellDamage, bonus: number | undefined): SpellDam
   bonus === undefined ? damage : damage.map((d, i) => (i === 0 ? { ...d, dice: addFlat(d.dice, bonus) } : d));
 
 /** Nome de uma parte no log: a magia, e a parte quando ela tem nome ("Ice Knife: Explosão"). */
-const partLabel = (entry: CastEntry, part: SpellEffectPart): string => (part.label ? `${entry.spellName}: ${part.label}` : entry.spellName).slice(0, 100);
+const partLabel = (entry: Pick<CastEntry, 'spellName'>, part: SpellEffectPart): string => (part.label ? `${entry.spellName}: ${part.label}` : entry.spellName).slice(0, 100);
 
 /** Nome do efeito na ficha ou no token: "Hex: Força (Morg)". */
 const effectName = (label: string, option: string | undefined, caster: string): string => `${label}${option !== undefined ? `: ${option}` : ''} (${caster})`;
@@ -717,7 +714,7 @@ function applySpellPart(ctx: SessionContext, playerId: string, role: Role, data:
   if ((entry.duration === 'Instantaneous' || part.kind === 'teleport') && ctx.current.chat.some((e) => 'spellOf' in e && e.spellOf?.entryId === entry.id && e.spellOf.part === data.part)) {
     throw violation('Esta parte da magia já foi usada');
   }
-  if (entry.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${entry.spellName}`);
+  if (entry.concentration && !concentrationMatchesCast(user.concentration, effect.spellId, entry.id)) throw violation(`${user.name} não está mais concentrado em ${entry.spellName}`);
   if (part.kind !== 'attack' && part.kind !== 'save' && part.kind !== 'weapon_attack' && (data.advantage !== undefined || data.disadvantage !== undefined)) {
     throw violation('Vantagem e Desvantagem só valem nos ataques e nas salvaguardas');
   }
@@ -1068,13 +1065,14 @@ function enfeebledOps(ctx: SessionContext, playerId: string, user: SpellUser, ta
  * mais concentrado, a magia acabou e nada entra.
  */
 export function applySpellFailure(ctx: SessionContext, playerId: string, spell: NonNullable<PendingSave['spell']>, failed: Token[], fromSave: string): PatchOp[] {
-  const entry = ctx.current.chat.find((e) => e.id === spell.entryId);
-  if (entry?.kind !== 'spell_cast' || !entry.effect) return [];
+  const cast = spell.zone ? undefined : ctx.current.chat.find((e) => e.id === spell.entryId);
+  const entry = spell.zone ?? (cast?.kind === 'spell_cast' ? cast : undefined);
+  if (!entry?.effect || entry.id !== spell.entryId) return [];
   const part = entry.effect.parts[spell.part];
   const gone = entry.tokenId !== undefined ? !(entry.tokenId in ctx.current.tokens) : !(entry.characterId !== undefined && entry.characterId in ctx.current.characters);
   if (part?.kind !== 'save' || gone) return [];
   const user = spellUser(ctx, playerId, 'gm', entry, entry.effect);
-  if (entry.concentration && user.concentration !== entry.effect.spellId) return [];
+  if (entry.concentration && !concentrationMatchesCast(user.concentration, entry.effect.spellId, entry.id)) return [];
   return spellFailure(
     ctx,
     playerId,
@@ -1276,7 +1274,7 @@ export function seekSpellAttack(ctx: SessionContext, playerId: string, role: Rol
   const part = effect.parts[spellOf.part];
   if (part?.kind !== 'attack') throw violation('Seeking Spell: só num ataque de magia');
   const user = spellUser(ctx, playerId, role, cast, effect);
-  if (cast.concentration && user.concentration !== effect.spellId) throw violation(`${user.name} não está mais concentrado em ${cast.spellName}`);
+  if (cast.concentration && !concentrationMatchesCast(user.concentration, effect.spellId, cast.id)) throw violation(`${user.name} não está mais concentrado em ${cast.spellName}`);
   const damage = spellDamageWith(part.damage, damageType);
   if (!damage) throw violation('Escolha o tipo de dano entre os da magia');
   const target = ctx.current.tokens[of.targetTokenId];

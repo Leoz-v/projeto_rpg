@@ -1,6 +1,6 @@
 import { teleportPartFields, TeleportAnimationSchema, ABILITY_ROLL_SETS, AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, CostSchema, ExhaustionCauseSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, RepeatStageSchema, ShapeSchema, SkillSchema, SpellConditionEndSchema, CraftingProjectSchema, TravelSetupSchema, InventorySchema, SizeSchema, TriggerMomentSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { z } from 'zod';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_ADJUSTMENTS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_HIT_POINTS, MAX_INITIATIVE, MAX_MAP_LIGHTS, MAX_MAP_WALLS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_CRAFTING_PROJECTS, MAX_SPELL_OPTIONS, MAX_SUMMONED, MAX_SPELL_PARTS, MAX_TURN_TRIGGER_ITEMS, MIN_INITIATIVE } from './constants';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, ConcentrationSchema, ConditionSpellSchema, HitDiceSpentSchema, HitDieSchema, SpellSlotRefSchema, SpellSlotsSpentSchema, ResourcesSpentSchema, ConditionStateSchema, DeathSavesSchema, RollAgainstSchema, HitPointStateSchema, InstanceIdSchema, LabelSchema, TableConditionSchema, TurnExpirySchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { WallSegmentSchema } from '../collision';
 import { defaultMapLighting, MapLightingConfigSchema, MapLightSourceSchema, MapPropLightSettingsSchema, PropLightOverridesSchema } from '../lighting';
@@ -43,39 +43,6 @@ export const PlayerSchema = z.strictObject({
   connected: z.boolean(),
 });
 export type Player = z.infer<typeof PlayerSchema>;
-
-/**
- * O que a falha numa salvaguarda forçada faz (notas 0069 e 0091): condições
- * da ação do monstro, efeitos e condições da magia, ou de um item ou
- * característica. Fica na falha que espera e na entrada `save_roll`, para o
- * Host refazer a conta quando a salvaguarda muda depois.
- */
-const SaveFailureFields = {
-  /** Condições da ação do monstro `actorTokenId`. */
-  impose: z.strictObject({ actorTokenId: UuidSchema, actionId: IdSchema }).optional(),
-  /** Efeitos e condições da magia. */
-  spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional() }).optional(),
-  /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
-  /** `destroy`: a falha destrói o alvo (a fenda dos talismãs, a Mace of Disruption; nota 0147). */
-  item: z
-    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
-    .refine((i) => i.conditions.length > 0 || i.destroy === true, { message: 'condições ou destroy' })
-    .optional(),
-  /** A forma da magia `entryId` (Polymorph; nota 0124). */
-  form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
-  /** A salvaguarda repetida `id` (nota 0144): no sucesso, o que veio dela acaba. */
-  repeat: z.strictObject({ id: UuidSchema }).optional(),
-  /** A Exaustão de um perigo (nota 0132), com a causa que a prende. */
-  exhaustion: z.strictObject({ label: LabelSchema, cause: ExhaustionCauseSchema.optional() }).optional(),
-  /** O contágio ou a maldição (nota 0133): pega (`infect`) ou começa a rir (`laugh`, Cackle Fever). */
-  affliction: z.strictObject({ id: IdSchema, event: z.enum(['infect', 'laugh']) }).optional(),
-  /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
-  zeroHp: z.literal(true).optional(),
-  /** O Counterspell (nota 0138): na falha, a magia `entryId` (o `spell_cast`) se dissipa; `by`, quem anulou. */
-  counter: z.strictObject({ entryId: UuidSchema, by: NameSchema }).optional(),
-};
-export const SaveFailureSchema = z.strictObject(SaveFailureFields);
-export type SaveFailure = z.infer<typeof SaveFailureSchema>;
 
 const entryBase = {
   id: UuidSchema,
@@ -226,6 +193,61 @@ export const SpellEffectPartSchema = z.discriminatedUnion('kind', [
   z.strictObject({ label: LabelSchema.optional(), kind: z.literal('weapon_attack'), count: SpellEffectCountSchema.optional(), damageType: DamageTypeSchema, extra: DiceSchema.optional() }),
 ]);
 export type SpellEffectPart = z.infer<typeof SpellEffectPartSchema>;
+
+const SpellCastEffectSchema = z.strictObject({
+  spellId: IdSchema,
+  ability: AbilitySchema,
+  saveDc: z.int().min(1).max(40),
+  attackBonus: z.int().min(-20).max(40),
+  parts: z.array(SpellEffectPartSchema).min(1).max(MAX_SPELL_PARTS),
+  area: AreaSchema.optional(),
+});
+
+/** Host-owned mechanical snapshot of a placed spell zone, not its chat message. */
+export const SpellZoneCastSchema = z.strictObject({
+  id: UuidSchema,
+  characterId: UuidSchema.optional(),
+  tokenId: UuidSchema.optional(),
+  characterName: NameSchema,
+  spellName: NameSchema,
+  concentration: z.boolean(),
+  effect: SpellCastEffectSchema,
+});
+export type SpellZoneCast = z.infer<typeof SpellZoneCastSchema>;
+
+/**
+ * O que a falha numa salvaguarda forçada faz (notas 0069 e 0091): condições
+ * da ação do monstro, efeitos e condições da magia, ou de um item ou
+ * característica. Fica na falha que espera e na entrada `save_roll`, para o
+ * Host refazer a conta quando a salvaguarda muda depois.
+ */
+const SaveFailureFields = {
+  /** Condições da ação do monstro `actorTokenId`. */
+  impose: z.strictObject({ actorTokenId: UuidSchema, actionId: IdSchema }).optional(),
+  /** Efeitos e condições da magia. */
+  spell: z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1), option: z.int().min(0).optional(), condition: TableConditionSchema.optional(), zone: SpellZoneCastSchema.optional() }).optional(),
+  /** Condições de um item usado (nota 0074) ou de uma característica (nota 0082), com o uso cujo dano não as encerra. */
+  /** `destroy`: a falha destrói o alvo (a fenda dos talismãs, a Mace of Disruption; nota 0147). */
+  item: z
+    .strictObject({ label: LabelSchema, conditions: z.array(TableConditionSchema).max(15), endsOnDamage: UuidSchema.optional(), until: TurnExpirySchema.optional(), destroy: z.literal(true).optional() })
+    .refine((i) => i.conditions.length > 0 || i.destroy === true, { message: 'condições ou destroy' })
+    .optional(),
+  /** A forma da magia `entryId` (Polymorph; nota 0124). */
+  form: z.strictObject({ entryId: UuidSchema, monsterId: IdSchema }).optional(),
+  /** A salvaguarda repetida `id` (nota 0144): no sucesso, o que veio dela acaba. */
+  repeat: z.strictObject({ id: UuidSchema }).optional(),
+  /** A Exaustão de um perigo (nota 0132), com a causa que a prende. */
+  exhaustion: z.strictObject({ label: LabelSchema, cause: ExhaustionCauseSchema.optional() }).optional(),
+  /** O contágio ou a maldição (nota 0133): pega (`infect`) ou começa a rir (`laugh`, Cackle Fever). */
+  affliction: z.strictObject({ id: IdSchema, event: z.enum(['infect', 'laugh']) }).optional(),
+  /** A salvaguarda ao cair a 0 PV (Undead Fortitude; nota 0094): na falha, o monstro fica a 0 PV; no sucesso, com 1. */
+  zeroHp: z.literal(true).optional(),
+  /** O Counterspell (nota 0138): na falha, a magia `entryId` (o `spell_cast`) se dissipa; `by`, quem anulou. */
+  counter: z.strictObject({ entryId: UuidSchema, by: NameSchema }).optional(),
+};
+export const SaveFailureSchema = z.strictObject(SaveFailureFields);
+export type SaveFailure = z.infer<typeof SaveFailureSchema>;
+
 /** Parte de magia usada por uma entrada (`spell.effect`): o `spell_cast` e o índice da parte. */
 const SpellOfSchema = z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) });
 /** O d20 de uma rolagem, no log. */
@@ -682,17 +704,7 @@ export const ChatEntrySchema = z.discriminatedUnion('kind', [
      * Magia estruturada (nota 0055): quem conjurou e as partes calculadas no
      * círculo usado, para `spell.effect`. Ausente nas magias só de texto.
      */
-    effect: z
-      .strictObject({
-        spellId: IdSchema,
-        ability: AbilitySchema,
-        saveDc: z.int().min(1).max(40),
-        attackBonus: z.int().min(-20).max(40),
-        parts: z.array(SpellEffectPartSchema).min(1).max(MAX_SPELL_PARTS),
-        /** A área de efeito da magia (nota 0098), para o gabarito no mapa (nota 0099). */
-        area: AreaSchema.optional(),
-      })
-      .optional(),
+    effect: SpellCastEffectSchema.optional(),
     /** As criaturas que a magia cria (nota 0119), no círculo usado; a entrada `summoned` com `entryOf` diz que já foram postas. */
     summon: SummonOfferSchema.extend({ spellId: IdSchema }).optional(),
     /** A forma que a magia dá (Shapechange, nota 0121; Polymorph, True Polymorph e Animal Shapes, nota 0124), com o Nível de Desafio máximo já calculado. */
@@ -1368,7 +1380,7 @@ export const TokenSummonSchema = z.strictObject({
   by: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
   source: LabelSchema,
   key: IdSchema,
-  concentration: z.strictObject({ spellId: z.string().min(1).max(64) }).optional(),
+  concentration: z.strictObject({ spellId: z.string().min(1).max(64), castingId: UuidSchema.optional() }).optional(),
   vanish: z.literal(true).optional(),
   duration: LabelSchema.optional(),
   /** Sai quando quem invocou morre ou sai da mesa (as árvores do Treant; nota 0120). */
@@ -1638,6 +1650,7 @@ export const PendingSaveSchema = z.strictObject({
   ...SaveFailureFields,
   /** Concentração que acaba na falha. */
   concentration: IdSchema.optional(),
+  concentrationCastingId: UuidSchema.optional(),
 });
 export type PendingSave = z.infer<typeof PendingSaveSchema>;
 
@@ -1703,7 +1716,7 @@ export const PendingInspirationSchema = z.strictObject({
     /** Salvaguarda forçada (`save.force`, magia, item): as consequências da falha, como na Resistência Lendária. */
     z.strictObject({ kind: z.literal('save'), save: PendingSaveSchema.omit({ id: true }) }),
     /** Salvaguarda de Concentração: a entrada `concentration_save` e a magia que acaba na falha. */
-    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema }),
+    z.strictObject({ kind: z.literal('concentration'), entryId: UuidSchema, spellId: IdSchema, castingId: UuidSchema.optional() }),
     /** Salvaguarda contra a Morte: o `death_save` só entra quando decidir. */
     z.strictObject({ kind: z.literal('death') }),
   ]),
@@ -1811,8 +1824,8 @@ const GridPointSchema = z.strictObject({ x: z.number().min(-1).max(1001), y: z.n
  * Gabarito de área no mapa (nota 0099): a área, o ponto escolhido e de quem
  * parte (o Cone, a Linha, a Emanação), a origem (a parte da magia ou a ação
  * do monstro) e os alvos que o Host propõe (quem tem alguma célula dentro).
- * `lasting`: fica até alguém tirar (Fog Cloud); sem ele, sai quando o efeito
- * é resolvido.
+ * `lasting`: permanece após resolver; `lifetime` acompanha duração e término
+ * das magias. Áreas livres continuam até alguém tirar.
  */
 export const AreaTemplateSchema = z.strictObject({
   id: UuidSchema,
@@ -1825,6 +1838,14 @@ export const AreaTemplateSchema = z.strictObject({
   source: z.union([z.strictObject({ entryId: UuidSchema, part: z.int().min(0).max(MAX_SPELL_PARTS - 1) }), z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }), z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }), z.strictObject({ characterId: UuidSchema, featureId: IdSchema })]).optional(),
   targets: z.array(UuidSchema).max(500),
   lasting: z.boolean(),
+  /** Host-only cast mechanics for automatic saves, retained for the template lifetime. */
+  spellZone: SpellZoneCastSchema.optional(),
+  lifetime: z.strictObject({
+    remainingSeconds: z.int().positive().optional(),
+    // Metadados de controle do Host, omitidos nas visões dos jogadores.
+    anchor: z.strictObject({ tokenId: UuidSchema, round: z.int().positive() }).optional(),
+    concentration: z.strictObject({ spellId: IdSchema, castingId: UuidSchema.optional(), caster: z.union([z.strictObject({ tokenId: UuidSchema }), z.strictObject({ characterId: UuidSchema })]) }).optional(),
+  }).optional(),
 });
 export type AreaTemplate = z.infer<typeof AreaTemplateSchema>;
 
@@ -1867,6 +1888,28 @@ export const VehicleRecordSchema = VehicleDetailsSchema.extend({
 export type RegisteredVehicle = z.infer<typeof VehicleRecordSchema>;
 
 export const MAX_SAVED_ENCOUNTERS = 40;
+const BlueprintItemSchema = z.strictObject({
+  itemId: IdSchema, baseItemId: IdSchema.optional(), variantId: IdSchema.optional(), spellId: IdSchema.optional(),
+  quantity: z.int().min(1).max(MAX_ITEM_QUANTITY),
+});
+const BlueprintEnemySchema = z.strictObject({
+  monsterId: IdSchema, min: z.int().min(0).max(MAX_COMBATANTS),
+  // Each possible creature has a relative position in world units.
+  positions: z.array(PointSchema).min(1).max(MAX_COMBATANTS),
+  equipment: z.array(BlueprintItemSchema.extend({ equipped: z.boolean().optional() })).max(20),
+}).refine(row => row.min <= row.positions.length, 'Quantidade mínima maior que a máxima');
+const BlueprintVariantSchema = z.strictObject({
+  name: NameSchema,
+  enemies: z.array(BlueprintEnemySchema).min(1).max(MAX_COMBATANTS),
+  loot: z.array(BlueprintItemSchema.extend({ chance: z.int().min(0).max(100) })).max(50),
+}).refine(v => v.enemies.reduce((n, row) => n + row.positions.length, 0) <= MAX_COMBATANTS &&
+  v.enemies.some(row => row.min > 0), 'Composição vazia ou acima do limite de combatentes');
+export const EncounterBlueprintSchema = z.strictObject({
+  variants: z.array(BlueprintVariantSchema).min(1).max(6)
+    .refine(rows => new Set(rows.map(row => row.name)).size === rows.length, 'Variante repetida'),
+});
+export type EncounterBlueprint = z.infer<typeof EncounterBlueprintSchema>;
+
 export const EncounterDetailsSchema = z.strictObject({
   name: z.string().trim().min(1).max(100), description: z.string().max(4000),
   mapId: UuidSchema, tokenIds: z.array(UuidSchema).max(MAX_COMBATANTS)
@@ -1874,6 +1917,7 @@ export const EncounterDetailsSchema = z.strictObject({
 });
 export const SavedEncounterSchema = EncounterDetailsSchema.safeExtend({
   id: UuidSchema, revision: z.int().positive(),
+  blueprint: EncounterBlueprintSchema.optional(),
   inventory: InventorySchema.refine((inventory) => (inventory.containers?.length ?? 0) === 0 &&
     inventory.items.length <= 500 && inventory.items.every((entry) => !entry.equipped && !entry.attuned && !entry.pact)),
 });

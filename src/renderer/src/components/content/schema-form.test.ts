@@ -1,11 +1,15 @@
 import { loadSrdCompendium } from 'rules-engine';
 import { SpeciesSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_EDITOR, CLASS_EDITOR, FEAT_EDITOR, referenceChoice, SPECIES_EDITOR, SUBCLASS_EDITOR } from './content-kinds';
+import {
+  AFFLICTION_EDITOR, BACKGROUND_EDITOR, CLASS_EDITOR, CONTENT_EDITORS, CREATURE_EDITOR, FEAT_EDITOR, HAZARD_EDITOR, SPECIES_EDITOR, SPELL_EDITOR,
+  SUBCLASS_EDITOR, TRAP_EDITOR,
+} from './content-kinds';
+import { EMPTY_REFS, referenceChoice, withReferences } from './references';
 import { fieldLabel, valueLabel } from './labels';
 import { itemSummary } from './SchemaForm';
 import {
-  defaultFor, discriminatorOf, issuesByPath, isObject, itemsOf, type JsonValue, resolve, switchVariant,
+  defaultFor, discriminatorOf, issuesByPath, isObject, itemsOf, type JsonSchema, type JsonValue, resolve, switchVariant,
   variantIndex, variantKey, variantsOf,
 } from './schema-form';
 
@@ -90,7 +94,7 @@ describe('species editor', () => {
 
   it('projects the species onto the read-only Tidy sheet', () => {
     const dwarf = loadSrdCompendium().species.find(s => s.id === 'dwarf');
-    const sheet = SPECIES_EDITOR.project({ ...dwarf, id: 'homebrew_dwarf' } as unknown as JsonValue);
+    const sheet = SPECIES_EDITOR.project?.({ ...dwarf, id: 'homebrew_dwarf' } as unknown as JsonValue);
     expect(sheet).toMatchObject({ id: 'homebrew_dwarf', subtype: 'species', details: { creatureType: 'Humanoide', size: 'Médio', speed: 30, darkvision: 120 } });
     expect(SpeciesSchema.safeParse({ ...dwarf, id: 'homebrew_dwarf' }).success).toBe(true);
   });
@@ -143,11 +147,11 @@ describe('background and feat editors (note 0235)', () => {
 
   it('projects backgrounds and feats onto the read-only Tidy sheet', () => {
     const acolyte = compendium.backgrounds.find(b => b.id === 'acolyte');
-    expect(BACKGROUND_EDITOR.project({ ...acolyte, id: 'homebrew_acolyte' } as unknown as JsonValue)).toMatchObject({
+    expect(BACKGROUND_EDITOR.project?.({ ...acolyte, id: 'homebrew_acolyte' } as unknown as JsonValue)).toMatchObject({
       subtype: 'background', details: { abilityScores: 'Inteligência, Sabedoria, Carisma', originFeat: 'magic initiate cleric', skills: 'insight, religion' },
     });
     const asi = compendium.feats.find(f => f.id === 'ability_score_improvement');
-    expect(FEAT_EDITOR.project({ ...asi, id: 'homebrew_asi' } as unknown as JsonValue)).toMatchObject({
+    expect(FEAT_EDITOR.project?.({ ...asi, id: 'homebrew_asi' } as unknown as JsonValue)).toMatchObject({
       subtype: 'feat', details: { featType: 'general', prerequisites: 'Nível 4+', repeatable: true },
     });
   });
@@ -176,11 +180,11 @@ describe('class editor (note 0237)', () => {
 
   it('projects the class onto the read-only Tidy sheet', () => {
     const paladin = compendium.classes.find(c => c.id === 'paladin');
-    expect(CLASS_EDITOR.project({ ...paladin, id: 'homebrew_paladin' } as unknown as JsonValue)).toMatchObject({
+    expect(CLASS_EDITOR.project?.({ ...paladin, id: 'homebrew_paladin' } as unknown as JsonValue)).toMatchObject({
       subtype: 'class', details: { hitDie: 'd10', primaryAbility: 'Força e Carisma', spellcastingProgression: 'half', spellcastingAbility: 'Carisma' },
     });
     const fighter = compendium.classes.find(c => c.id === 'fighter');
-    expect(CLASS_EDITOR.project({ ...fighter, id: 'homebrew_fighter' } as unknown as JsonValue)).toMatchObject({
+    expect(CLASS_EDITOR.project?.({ ...fighter, id: 'homebrew_fighter' } as unknown as JsonValue)).toMatchObject({
       details: { spellcastingProgression: 'none' },
     });
   });
@@ -188,7 +192,7 @@ describe('class editor (note 0237)', () => {
 
 describe('subclass editor (note 0238)', () => {
   const compendium = loadSrdCompendium();
-  const refs = { classes: [{ id: 'fighter', name: 'Fighter' }, { id: 'homebrew_warrior', name: 'Guerreiro', draft: true }] };
+  const refs = { ...EMPTY_REFS, classes: [{ id: 'fighter', name: 'Fighter' }, { id: 'homebrew_warrior', name: 'Guerreiro', draft: true }] };
 
   it('accepts a blank subclass and copies of every SRD subclass', () => {
     expect(SUBCLASS_EDITOR.validate(SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste')).ok).toBe(true);
@@ -197,22 +201,107 @@ describe('subclass editor (note 0238)', () => {
     }
   });
 
-  it('offers the class as a list with names, keeping a missing class visible', () => {
-    const choice = referenceChoice(refs.classes, 'homebrew_gone');
-    expect(choice.oneOf?.map(v => [v.const, v.title])).toEqual([
-      ['homebrew_gone', 'homebrew_gone (não encontrada)'], ['fighter', 'Fighter'], ['homebrew_warrior', 'Guerreiro (rascunho)'],
-    ]);
+  it('offers the class as a list with names, drafts marked', () => {
+    const choice = referenceChoice(refs.classes);
+    expect(choice.oneOf?.map(v => [v.const, v.title])).toEqual([['fighter', 'Fighter'], ['homebrew_warrior', 'Guerreiro (rascunho)']]);
     const variants = variantsOf(choice, choice);
-    expect(variantIndex(variants, discriminatorOf(variants), 'homebrew_warrior')).toBe(2);
-    const value = SUBCLASS_EDITOR.blank('homebrew_sub', 'Teste');
-    const form = SUBCLASS_EDITOR.withRefs?.(SUBCLASS_EDITOR.jsonSchema(), refs, value);
-    expect(form?.properties?.classId?.oneOf).toHaveLength(2);
+    expect(variantIndex(variants, discriminatorOf(variants), 'homebrew_warrior')).toBe(1);
+    const form = withReferences(SUBCLASS_EDITOR.jsonSchema(), refs);
+    expect(form.properties?.classId?.oneOf).toHaveLength(2);
   });
 
   it('projects the subclass with the name of its class', () => {
     const champion = compendium.subclasses.find(s => s.id === 'champion');
-    expect(SUBCLASS_EDITOR.project({ ...champion, id: 'homebrew_champion' } as unknown as JsonValue, refs)).toMatchObject({
+    expect(SUBCLASS_EDITOR.project?.({ ...champion, id: 'homebrew_champion' } as unknown as JsonValue, refs)).toMatchObject({
       subtype: 'subclass', details: { classIdentifier: 'Fighter' },
     });
+  });
+});
+
+describe('references with names (note 0239)', () => {
+  const refs = {
+    classes: [{ id: 'wizard', name: 'Wizard' }], spells: [{ id: 'fireball', name: 'Fireball' }],
+    feats: [{ id: 'alert', name: 'Alert' }], creatures: [{ id: 'wolf', name: 'Wolf' }], items: [{ id: 'longsword', name: 'Longsword' }],
+    species: [{ id: 'gnome', name: 'Gnome' }],
+  };
+  /** Todos os nós de um schema, com o nome da propriedade que os contém. */
+  const nodes = (node: JsonSchema, key = ''): [string, JsonSchema][] => [[key, node],
+    ...Object.entries(node.properties ?? {}).flatMap(([k, child]) => nodes(child, k)),
+    ...(typeof node.items === 'object' ? nodes(node.items, key) : []),
+    ...[...(node.oneOf ?? []), ...(node.anyOf ?? []), ...(node.prefixItems ?? [])].flatMap(child => nodes(child, key)),
+    ...Object.values(node.$defs ?? {}).flatMap(child => nodes(child))];
+
+  it('turns every reference field of every kind into a named list, at any depth', () => {
+    for (const editor of CONTENT_EDITORS) {
+      const form = withReferences(editor.jsonSchema(), refs);
+      const plain = nodes(form).filter(([key, node]) => ['classId', 'spellId', 'featId', 'monsterId', 'itemId'].includes(key) && node.type === 'string' && !node.oneOf);
+      expect(plain.map(([key]) => key), editor.kind).toEqual([]);
+    }
+    const spell = withReferences(SPELL_EDITOR.jsonSchema(), refs);
+    const classes = spell.properties?.classes;
+    expect(typeof classes?.items === 'object' && classes.items.oneOf?.[0]).toEqual({ const: 'wizard', title: 'Wizard' });
+  });
+
+  it('keeps plain text while the lists are still loading', () => {
+    const form = withReferences(SUBCLASS_EDITOR.jsonSchema(), EMPTY_REFS);
+    expect(form.properties?.classId).toMatchObject({ type: 'string' });
+    expect(form.properties?.classId?.oneOf).toBeUndefined();
+  });
+});
+
+describe('spell editor (note 0239)', () => {
+  const compendium = loadSrdCompendium();
+
+  it('accepts a blank spell and copies of every SRD spell', () => {
+    expect(SPELL_EDITOR.validate(SPELL_EDITOR.blank('homebrew_spell', 'Teste')).ok).toBe(true);
+    for (const spell of compendium.spells) {
+      expect(SPELL_EDITOR.validate({ ...spell, id: 'homebrew_copy' } as unknown as JsonValue).ok, spell.id).toBe(true);
+    }
+  });
+
+  it('projects the spell onto the read-only Tidy sheet', () => {
+    const fireball = compendium.spells.find(s => s.id === 'fireball');
+    expect(SPELL_EDITOR.project?.({ ...fireball, id: 'homebrew_fireball' } as unknown as JsonValue)).toMatchObject({
+      subtype: 'spell', details: { level: 3, school: 'evo', castingTime: 'Action', range: '150 feet', components: 'V, S, M', concentration: false },
+    });
+  });
+});
+
+describe('creature editor (note 0240)', () => {
+  it('accepts a blank creature and copies of every SRD creature', () => {
+    expect(CREATURE_EDITOR.validate(CREATURE_EDITOR.blank('homebrew_beast', 'Teste')).ok).toBe(true);
+    for (const creature of loadSrdCompendium().creatures) {
+      expect(CREATURE_EDITOR.validate({ ...creature, id: 'homebrew_copy' }).ok, creature.id).toBe(true);
+    }
+  });
+
+  it('uses the NPC sheet as its frame instead of an item projection', () => {
+    expect(CREATURE_EDITOR.project).toBeUndefined();
+  });
+});
+
+describe('trap, hazard and affliction editors (note 0243)', () => {
+  const compendium = loadSrdCompendium();
+  const editors = [[TRAP_EDITOR, compendium.traps], [HAZARD_EDITOR, compendium.hazards], [AFFLICTION_EDITOR, compendium.afflictions]] as const;
+
+  it('accepts blank entries and copies of every SRD trap, hazard and affliction', () => {
+    for (const [editor, list] of editors) {
+      expect(editor.validate(editor.blank('homebrew_entry', 'Teste')).ok, editor.kind).toBe(true);
+      for (const entry of list) {
+        expect(editor.validate({ ...entry, id: 'homebrew_copy' }).ok, `${editor.kind}:${entry.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('frames them in the item sheet with their own kind and details', () => {
+    const pit = compendium.traps.find(t => t.id === 'spiked_pit');
+    expect(TRAP_EDITOR.project?.({ ...pit, id: 'homebrew_pit' })).toMatchObject({
+      customKind: { label: 'Armadilha' }, details: { Níveis: '1-4', Alvo: 'Quem a dispara' },
+    });
+    const plague = compendium.afflictions.find(a => a.id === 'sewer_plague');
+    expect(AFFLICTION_EDITOR.project?.({ ...plague, id: 'homebrew_plague' })).toMatchObject({
+      customKind: { label: 'Contágio' }, details: { Exposição: 'Constituição CD 11' },
+    });
+    expect(HAZARD_EDITOR.project?.(HAZARD_EDITOR.blank('homebrew_h', 'Gás'))).toMatchObject({ customKind: { label: 'Perigo' }, details: { Efeito: 'Aviso' } });
   });
 });

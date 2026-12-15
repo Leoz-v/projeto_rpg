@@ -14,6 +14,7 @@ export { applyDamageReaction, type DamagePart, damagePartsOf, damageReactionProb
 export { addInspirationDie, applyOwnUse, HEROIC_INSPIRATION, HEROIC_INSPIRATION_ID, type InspirationRoll, inspirationRollOf, inspirationUseless, type OwnRoll, type OwnRollResult, type SelfUse, selfUseLabel, type SheetSelfInspiration } from './inspiration';
 export { featureEnded, isMonkWeapon, isPoolUse, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, wearsHeavyArmor } from './feature-uses';
 export { baseItemOptions, inventoryEntryProblems, resolveInventory } from './items';
+export { publishedItemChangeProblem, reconcileInventoryEntry, type ReconciledEntry } from './item-reconcile';
 export { inventoryUnitWeight } from './carrying';
 export { ABILITY_ROLL_DICE, ABILITY_ROLL_SIDES, type AbilityRollSet, rollAbilityScores, usesRolledValues } from './ability-scores';
 export { applyHitPointChange, clampHitPoints, currentHitPoints, type HitPointChange, isBloodied, type HitPointResult, type HitPointState } from './hit-points';
