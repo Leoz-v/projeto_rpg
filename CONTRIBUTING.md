@@ -33,6 +33,8 @@ Valeu por ajudar! O objetivo do projeto é um VTT **sólido e previsível**: pou
 
    Mexeu na rede, na sessão ou numa tela? Rode também `pnpm test:e2e`: ele abre o app de verdade, com mestre e jogador em perfis temporários.
 
+   O `pnpm lint` usa cache e só confere de novo os arquivos alterados. Mudou tipos compartilhados (schemas, protocolo)? Rode `pnpm lint:full`, o mesmo da CI, que confere tudo (nota 0249). Para rodar só um arquivo de ponta a ponta: `pnpm exec electron-vite build` e depois `pnpm exec playwright test e2e/<arquivo>.spec.ts`.
+
 7. Abra o PR para a `main` descrevendo **o quê** e **por quê**.
 8. A CI (GitHub Actions) roda as mesmas verificações em Windows e Linux, e os testes de ponta a ponta no Linux (o Mac não é suportado, nota 0233). O PR só entra com tudo verde.
 

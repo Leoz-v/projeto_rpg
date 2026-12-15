@@ -4,9 +4,10 @@ import type { MonsterBlockView, TableView } from '../../../../shared/ipc';
 import type { ContentRecord, Intent } from '../../../../shared/protocol';
 import { TidyItemSheet, TidyNpcSheet, TidySettingsScope } from '../../tidy';
 import { SidebarSection } from '../SidebarSection';
-import { CONTENT_EDITORS, type ContentEditorKind, newContentId } from './content-kinds';
+import { CONTENT_EDITORS, type ContentEditorKind, contentEditorOf, newContentId } from './content-kinds';
 import { type ContentRef, type ContentRefs, withReferences } from './references';
 import { fieldLabel } from './labels';
+import { HomebrewTransfer } from './HomebrewTransfer';
 import { SchemaField } from './SchemaForm';
 import { issuesByPath, type JsonSchema, type JsonValue } from './schema-form';
 
@@ -29,7 +30,7 @@ async function submit(intent: Intent): Promise<string | null> {
 }
 
 /** As entradas que um campo pode citar: as do SRD e as da campanha, inclusive rascunhos (notas 0238 e 0239). */
-function useContentRefs(content: TableView['state']['content'], active: boolean): ContentRefs {
+export function useContentRefs(content: TableView['state']['content'], active: boolean): ContentRefs {
   const [srd, setSrd] = useState<Record<RefKind, ContentRef[]>>({ class: [], spell: [], feat: [], creature: [], item: [], species: [] });
   useEffect(() => {
     if (!active) return;
@@ -55,8 +56,9 @@ export function ContentWorkspace({ view }: { view: TableView }) {
   if (view.info.role !== 'gm') return null;
   const records = Object.values(view.state.content ?? {});
   const open = openId ? view.state.content?.[openId] : undefined;
-  const editor = open ? CONTENT_EDITORS.find(entry => entry.kind === open.kind) : undefined;
+  const editor = open && open.kind !== 'item' ? contentEditorOf(open.kind) : undefined;
   return <>
+    <HomebrewTransfer view={view} />
     {CONTENT_EDITORS.map(entry => <KindSection key={entry.kind} editor={entry} records={records.filter(r => r.kind === entry.kind)} onOpen={setOpenId} />)}
     {open && editor && createPortal(
       <TidySettingsScope scope={{ campaignId: view.state.campaign.id, playerId: view.info.playerId }}>
@@ -131,13 +133,25 @@ function RecordList({ title, records, action, onOpen }: { title: string; records
   </div>;
 }
 
+/** O identificador não se edita: some do formulário, também em cada forma de uma união (os itens). */
+function withoutId(node: JsonSchema): JsonSchema {
+  const variants = (list: JsonSchema[] | undefined) => list?.map(withoutId);
+  return {
+    ...node,
+    ...(node.properties ? { properties: Object.fromEntries(Object.entries(node.properties).filter(([key]) => key !== 'id')) } : {}),
+    ...(node.required ? { required: node.required.filter(key => key !== 'id') } : {}),
+    ...(node.oneOf ? { oneOf: variants(node.oneOf) } : {}),
+    ...(node.anyOf ? { anyOf: variants(node.anyOf) } : {}),
+  };
+}
+
 /** Os personagens da mesa que usam a entrada em alguma escolha de construção. */
 export function affectedCharacters(state: TableView['state'], definitionId: string): string[] {
   const needle = JSON.stringify(definitionId);
   return Object.values(state.characters).filter(c => JSON.stringify(c.steps).includes(needle)).map(c => c.name);
 }
 
-function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
+export function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView; record: ContentRecord; editor: ContentEditorKind; refs: ContentRefs; onClose: () => void }) {
   // Só as alterações locais e a revisão em que começaram; sem elas, a tela mostra a versão do Host.
   const [edit, setEdit] = useState<{ value: JsonValue; base: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,11 +165,7 @@ function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView
   const result = useMemo(() => editor.validate(draft), [editor, draft]);
   const issues = useMemo(() => issuesByPath(result.ok ? [] : result.issues), [result]);
   const root = useMemo(() => withReferences(editor.jsonSchema(), refs), [editor, refs]);
-  const form: JsonSchema = useMemo(() => ({
-    ...root,
-    properties: Object.fromEntries(Object.entries(root.properties ?? {}).filter(([key]) => key !== 'id')),
-    required: (root.required ?? []).filter(key => key !== 'id'),
-  }), [root]);
+  const form: JsonSchema = useMemo(() => withoutId(root), [root]);
   const idPrefix = `content-${record.id}`;
   const published = record.status === 'published';
 
@@ -168,9 +178,19 @@ function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView
     } finally { pending.current = false; setBusy(false); }
   }
 
-  function save() {
-    if (!result.ok || conflict) return;
-    if (published) {
+  async function save() {
+    if (!result.ok || conflict || pending.current) return;
+    if (published && record.kind === 'item') {
+      // As cópias do item na mesa se ajustam à mecânica nova (nota 0248): o mestre vê o que muda antes.
+      const preview = await window.vtt.previewItemEdit({ contentId: record.id, definition: result.payload.definition });
+      if (!preview.ok) { setError(preview.error.message); return; }
+      if (preview.value.problem) { setError(preview.value.problem); return; }
+      const owners = preview.value.owners;
+      const list = owners.length > 0
+        ? `\n\nCópias que mudam:\n${owners.map(o => `• ${o.owner}: ${o.changes.length > 0 ? o.changes.join('; ') : 'ajustadas'}`).join('\n')}`
+        : '\n\nNenhuma cópia na mesa precisa de ajuste.';
+      if (!window.confirm(`Salvar a mudança no item publicado? Todos na mesa recebem a versão nova, e as fichas são recalculadas.${list}`)) return;
+    } else if (published) {
       const names = affectedCharacters(view.state, record.definition.id);
       const who = names.length > 0 ? `\n\nPersonagens que usam ${editor.words.this}: ${names.join(', ')}. As fichas serão recalculadas, e escolhas que deixarem de existir voltam como pendentes.` : '';
       if (!window.confirm(`Salvar a mudança no conteúdo publicado? Todos na mesa recebem a versão nova.${who}`)) return;
@@ -181,7 +201,7 @@ function ContentSheet({ view, record, editor, refs, onClose }: { view: TableView
   const panel = <section className="content-editor stack" aria-label={`Editar ${editor.label.toLowerCase()}`}>
     <div className="content-editor-bar row">
       <strong>{published ? 'No compêndio da campanha' : 'Rascunho'} · revisão {record.revision}{dirty ? ' · alterações não salvas' : ''}</strong>
-      <button type="button" disabled={busy || !dirty || !result.ok || conflict} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button>
+      <button type="button" disabled={busy || !dirty || !result.ok || conflict} onClick={() => { void save(); }}>{busy ? 'Salvando…' : 'Salvar'}</button>
       <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => { setEdit(null); }}>Descartar</button>
       {!published && <button type="button" className="secondary" disabled={busy || dirty || !result.ok}
         title={dirty ? 'Salve antes de publicar' : undefined}

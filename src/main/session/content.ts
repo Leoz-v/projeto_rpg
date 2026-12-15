@@ -1,10 +1,11 @@
-import { type Compendium, type Grant, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
+import { type Compendium, type Grant, type Item, loadSrdCompendium, monsterSpells, resolveCreature } from 'rules-engine';
 import {
   contentCatalogProblem, MAX_CONTENT_REVISION,
-  type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role,
+  type ContentKind, type ContentPayload, type ContentRecord, type Intent, type PatchOp, type Role, type SessionState,
 } from '../../shared/protocol';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { type SessionContext, violation } from './context';
+import { type ItemEditImpact, itemEditImpact } from './item-edit';
 
 type ContentIntent = Extract<Intent, { kind: 'content.create' | 'content.update' | 'content.publish' | 'content.remove' }>;
 
@@ -157,6 +158,12 @@ export function expectedContent(ctx: SessionContext, id: string, expectedRevisio
   return current;
 }
 
+/** O efeito na mesa de trocar a definição publicada de um item pela de `record` (nota 0248). */
+export function publishedItemImpact(state: SessionState, before: Item, record: Extract<ContentRecord, { kind: 'item' }>): ItemEditImpact {
+  const compendium = campaignCompendium(loadSrdCompendium(), { ...state.content, [record.id]: record });
+  return itemEditImpact(state, compendium, before, record.definition);
+}
+
 /** Criar, editar, publicar e excluir conteúdo da campanha: só o mestre (nota 0232). */
 export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIntent): PatchOp[] {
   ctx.requireGm(role);
@@ -173,13 +180,15 @@ export function mutateContent(ctx: SessionContext, role: Role, intent: ContentIn
       if (payload.kind !== current.kind || payload.definition.id !== current.definition.id) {
         throw violation('Identificador e tipo do conteúdo são imutáveis');
       }
-      if (current.status === 'published') {
-        // Itens publicados seguem a revisão de texto e a cópia (nota 0197) até a etapa dos itens.
-        if (current.kind === 'item') throw violation('Itens publicados: revise o texto ou crie uma cópia');
-        const problem = contentReferenceProblem(sessionCompendium(ctx), payload);
-        if (problem) throw violation(problem);
-      }
-      return writeContent(ctx, { ...payload, id: current.id, status: current.status, revision: current.revision + 1 });
+      const record: ContentRecord = { ...payload, id: current.id, status: current.status, revision: current.revision + 1 };
+      if (current.status !== 'published') return writeContent(ctx, record);
+      const problem = contentReferenceProblem(sessionCompendium(ctx), payload);
+      if (problem) throw violation(problem);
+      if (current.kind !== 'item' || payload.kind !== 'item') return writeContent(ctx, record);
+      // As cópias do item na mesa se ajustam à mecânica nova (nota 0248).
+      const impact = publishedItemImpact(ctx.current, current.definition, { ...record, kind: 'item', definition: payload.definition });
+      if (impact.problem) throw violation(impact.problem);
+      return [...writeContent(ctx, record), ...impact.ops];
     }
     case 'content.publish': {
       const current = expectedContent(ctx, intent.data.id, intent.data.expectedRevision);

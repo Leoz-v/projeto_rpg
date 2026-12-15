@@ -7,6 +7,7 @@ import {
   ContentRecordSchema, contentCatalogProblem, contentDefinitionProblem, diceProblem, type Intent, MAX_CONTENT_DICE, publishedContent,
   type SessionCharacter, SessionStateSchema,
 } from '../../shared/protocol';
+import { buildHomebrewFile, readHomebrewFile } from '../../shared/homebrew-file';
 import { campaignCompendium, COMPENDIUM_LIST } from '../campaign-compendium';
 import { characterSheet } from '../character-sheet';
 import { presentMonsterBlock } from '../compendium';
@@ -341,5 +342,75 @@ describe('content catalog limits', () => {
         expect(contentDefinitionProblem({ ...entry, id: `homebrew_${entry.id}` }), `${list}:${entry.id}`).toBeUndefined();
       }
     }
+  });
+});
+
+describe('homebrew file between campaigns (note 0247)', () => {
+  it('brings a class and its subclass to another table as drafts that publish in order', () => {
+    const fighter = compendium.classes.find((c) => c.id === 'fighter');
+    const champion = compendium.subclasses.find((s) => s.classId === 'fighter');
+    if (!fighter || !champion) throw new Error('SRD entries missing');
+    const source = table();
+    const cls: Intent = { kind: 'content.create', data: { content: { kind: 'class', definition: { ...fighter, id: 'homebrew_knight', name: 'Cavaleiro' } } } };
+    const sub: Intent = { kind: 'content.create', data: { content: { kind: 'subclass', definition: { ...champion, id: 'homebrew_banneret', name: 'Porta-estandarte', classId: 'homebrew_knight' } } } };
+    expect(applied(source.session.handle(GM.playerId, cls))).toBe(true);
+    expect(applied(source.session.handle(GM.playerId, sub))).toBe(true);
+
+    const read = readHomebrewFile(buildHomebrewFile(source.records(), '0.7.0', new Date()), 'homebrew.json');
+    expect(read.invalid).toEqual([]);
+    const target = table();
+    for (const content of read.entries) expect(applied(target.session.handle(GM.playerId, { kind: 'content.create', data: { content } }))).toBe(true);
+    expect(target.records().map((r) => [r.kind, r.status])).toEqual([['class', 'draft'], ['subclass', 'draft']]);
+
+    // A subclasse espera a classe ser publicada, como qualquer rascunho.
+    const publish = (kind: string) => {
+      const record = target.records().find((r) => r.kind === kind);
+      if (!record) throw new Error('record missing');
+      return target.session.handle(GM.playerId, { kind: 'content.publish', data: { id: record.id, expectedRevision: record.revision } });
+    };
+    expect(reason(publish('subclass'))).toBe('Classe inexistente: homebrew_knight');
+    expect(applied(publish('class'))).toBe(true);
+    expect(applied(publish('subclass'))).toBe(true);
+
+    // Importar de novo o mesmo arquivo esbarra nos identificadores que já existem.
+    const again = read.entries[0];
+    if (!again) throw new Error('entry missing');
+    expect(reason(target.session.handle(GM.playerId, { kind: 'content.create', data: { content: again } }))).toBe('Identificador já existe na campanha');
+  });
+});
+
+describe('published item mechanics (note 0248)', () => {
+  it('edits a published item and adjusts the copies in inventories', () => {
+    const ring = compendium.items.find((i) => i.id === 'ring_of_protection');
+    if (!ring || ring.kind !== 'magic_item') throw new Error('ring missing');
+    const { session, records } = table();
+    const definition = { ...ring, id: 'homebrew_ring', name: 'Anel da casa' };
+    session.handle(GM.playerId, { kind: 'content.create', data: { content: { kind: 'item', definition } } });
+    const draft = records()[0];
+    if (!draft) throw new Error('draft missing');
+    expect(applied(session.handle(GM.playerId, { kind: 'content.publish', data: { id: draft.id, expectedRevision: 1 } }))).toBe(true);
+
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: 'homebrew_ring' } }))).toBe(true);
+    const copy = () => session.state.characters[characterId]?.inventory.items.find((e) => e.itemId === 'homebrew_ring');
+    const instanceId = copy()?.instanceId ?? '';
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId, instanceId, equipped: true, attuned: true } }))).toBe(true);
+    expect(copy()).toMatchObject({ attuned: true });
+
+    // Outro tipo de item: recusado, e a cópia fica como estava.
+    const sword = compendium.items.find((i) => i.id === 'longsword');
+    const asWeapon = session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'item', definition: { ...sword, id: 'homebrew_ring', name: 'Anel da casa' } as typeof definition } } });
+    expect(reason(asWeapon)).toContain('tipo');
+
+    // Sem sintonização: a cópia deixa de estar sintonizada, mas segue equipada.
+    const plain = { ...definition, attunement: undefined, activation: 'equipped' as const };
+    const update = session.handle(GM.playerId, { kind: 'content.update', data: { id: draft.id, expectedRevision: 1, content: { kind: 'item', definition: plain } } });
+    expect(applied(update)).toBe(true);
+    expect(session.state.content?.[draft.id]).toMatchObject({ status: 'published', revision: 2 });
+    expect(copy()).toMatchObject({ instanceId, equipped: true, attuned: false });
+    if (!update.change) throw new Error('missing change');
+    expect(session.patchFor(update.change, ANA.playerId).ops.map((op) => op.path)).toEqual([`/content/${draft.id}`, `/characters/${characterId}/inventory`]);
+    expect(SessionStateSchema.safeParse(session.state).error?.issues.slice(0, 2)).toBeUndefined();
   });
 });

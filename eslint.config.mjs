@@ -11,7 +11,7 @@ const nodeBuiltins = {
 
 export default tseslint.config(
   // A fonte importada do Tidy usa o typecheck e a suíte do app; as regras estritas do Host ficam no seu próprio código.
-  { ignores: ['.agents/skills/**', '.claude/skills/**', '.github/skills/**', 'out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'src/renderer/src/tidy/**'] },
+  { ignores: ['.local/**', '.agents/skills/**', '.claude/skills/**', '.github/skills/**', 'out/**', 'dist/**', 'release/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'src/renderer/src/tidy/**'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
@@ -73,7 +73,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', '*.config.ts', 'e2e/**/*.ts'],
+    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', '*.config.ts', 'e2e/**/*.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
 );

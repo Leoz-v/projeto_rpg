@@ -2782,7 +2782,7 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
           { type: 'd20_bonus', dice: '1d4', target: 'attack.all' },
           { type: 'd20_bonus', dice: '1d4', target: 'save.all' },
         ],
-        spell: { characterId: t.id, spellId: 'bless' },
+        spell: { characterId: t.id, spellId: 'bless', castingId: entryId },
       },
     ]);
     t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target: { kind: 'save', ability: 'wis' }, visibility: 'public' } });
@@ -2793,12 +2793,20 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
 
-  it('the same spell does not stack: using it again renews the effect', () => {
+  it('recasting the same concentration spell ends the old effect before applying the new one', () => {
     const t = table();
     const first = t.cast('bless', 'free');
-    t.use(first, [t.morg]);
+    expect(applied(t.use(first, [t.morg]))).toBe(true);
+    expect(t.character().adjustments).toMatchObject([{ spell: { castingId: first } }]);
     const second = t.cast('bless', { slot: 'pact' });
-    t.use(second, [t.morg]);
+    expect(second).not.toBe(first);
+    expect(t.character().adjustments).toEqual([]);
+    expect(rejection(t.use(first, [t.morg]))).toBe('rule_violation');
+    expect(applied(t.use(second, [t.morg]))).toBe(true);
+    expect(t.character().adjustments).toHaveLength(1);
+    expect(t.character().adjustments).toMatchObject([{ spell: { castingId: second } }]);
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_applied', results: [{ notes: ['Efeito na ficha'] }] });
+    expect(applied(t.use(second, [t.morg]))).toBe(true);
     expect(t.character().adjustments).toHaveLength(1);
     expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_applied', results: [{ notes: ['Efeito renovado (a mesma magia não se acumula)'] }] });
   });

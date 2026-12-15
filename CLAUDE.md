@@ -52,7 +52,7 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
   - Cada identidade remota prova posse de uma chave Ed25519 num desafio único do Host. A chave privada fica no `app.db` do jogador; só a chave pública vinculada ao id fica no banco da campanha, fora do estado da sessão. Identidades legadas exigem autorização local do mestre (nota 0228).
   - Envios de imagens de jogadores têm limites por conexão e por Host, controle de taxa e prazo fixo (nota 0223).
   - **Prazo de ações remotas:** cada `Intent` espera até 30 s pela primeira resposta; o primeiro `pending_gm` dá até 5 min para o resultado final. A expiração encerra só a espera local, sem reenviar nem cancelar no Host ([nota 0152](docs/decisions/0152-prazo-acoes-remotas.md)).
-  - Gabaritos de magia duradouros têm duração própria em tempo de jogo e término por concentração, com remoção manual preservada (nota 0242). Cada nova conjuração de Concentração recebe o UUID do `spell_cast` como `castingId`; reconjurar a mesma magia encerra a instância anterior e seus vínculos. A identificação do catálogo continua separada (nota 0247).
+  - Gabaritos de magia duradouros têm duração própria em tempo de jogo e término por concentração, com remoção manual preservada (nota 0242). Cada nova conjuração de Concentração recebe o UUID do `spell_cast` como `castingId`; reconjurar a mesma magia encerra a instância anterior e seus vínculos. A identificação do catálogo continua separada (nota 0250).
   - **Host é a autoridade** durante a sessão: guarda a campanha, resolve todas as regras, **rola todos os dados** (RNG exclusivo no Host) e transmite o estado resultante. Clientes nunca alteram estado nem rolam dados localmente — enviam intenções (`Intent`) ao Host.
   - Fluxo de uma ação: `renderer (cliente) -> IPC -> main (cliente) -> WS -> main (Host) -> rules-engine -> WS broadcast -> main -> IPC -> renderers`. O próprio mestre usa o mesmo fluxo via IPC local, sem atalhos.
   - **Consequência operacional:** a sessão roda no processo main do Host, então **o app do Host precisa ficar aberto** durante toda a sessão (pode minimizar; fechar o app encerra a mesa).
@@ -90,7 +90,7 @@ A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por 
 
 As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)).
 
-O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)).
+O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)). O homebrew sai e entra em arquivo JSON, sempre como rascunho ([decisão 0247](docs/decisions/0247-exportar-e-importar-homebrew.md)).
 
 ## Integração das fichas (Tidy 5e Sheets)
 
@@ -132,6 +132,7 @@ O código, CSS e assets da ficha Quadrone ficam em `src/renderer/src/tidy/`. O V
 │   │       └── store/       # Estado reativo da UI
 │   └── shared/              # Tipos da API de IPC (ipc.ts), schemas Zod (ipc-schemas.ts), protocolo de rede e versões
 ├── e2e/                     # Testes de ponta a ponta (Playwright) com o app de verdade
+├── scripts/                 # Scripts do workspace (typecheck em paralelo, nota 0249)
 └── docs/
     ├── decisions/           # Registro de decisões (NNNN-titulo.md)
     ├── roadmap.md           # Histórico completo do Roadmap (fases, PRs, versões)
@@ -217,8 +218,14 @@ pnpm test
 # Testes de ponta a ponta (gera o build e abre o app)
 pnpm test:e2e
 
-# Checagem de tipos e lint em todo o workspace
+# Checagem de tipos (4 projetos em paralelo) e lint em todo o workspace
 pnpm typecheck && pnpm lint
+
+# Lint completo, sem cache (o da CI; nota 0249)
+pnpm lint:full
+
+# Um arquivo de ponta a ponta, depois de `pnpm exec electron-vite build`
+pnpm exec playwright test e2e/content.spec.ts
 
 # Build e empacotamento local (electron-builder)
 pnpm build
