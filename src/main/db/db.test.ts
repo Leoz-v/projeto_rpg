@@ -209,6 +209,28 @@ describe('CampaignDb', () => {
     db.close();
   });
 
+  it('enrolls and rotates only an existing player, retaining ownership across restarts', () => {
+    const s = state();
+    const path = join(tempDir(), 'identity.db');
+    const db = CampaignDb.create(path, s.campaign, 0);
+    db.save(s);
+    const first = 'a'.repeat(88);
+    const replacement = 'b'.repeat(88);
+    expect(db.recoveryPlayers()).toEqual([{ id: ANA, displayName: 'Ana', previous: null }]);
+    expect(() => db.approvePlayerKey(GM, null, first)).toThrow();
+    expect(() => db.approvePlayerKey(randomUUID(), null, first)).toThrow();
+    db.approvePlayerKey(ANA, null, first);
+    expect(() => db.approvePlayerKey(ANA, null, replacement)).toThrow();
+    expect(db.playerIdentityKey(ANA)).toBe(first);
+    db.approvePlayerKey(ANA, first, replacement);
+    db.close();
+    const reopened = CampaignDb.open(path);
+    expect(reopened.playerIdentityKey(ANA)).toBe(replacement);
+    expect(reopened.load().characters).toEqual(s.characters);
+    expect(reopened.load().tokens).toEqual(s.tokens);
+    reopened.close();
+  });
+
   it('round-trips optional preferred spell classes in character build data', () => {
     const s = state();
     const hero = s.characters[HERO];

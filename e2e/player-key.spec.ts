@@ -1,0 +1,42 @@
+import type { VttApi } from '../src/shared/ipc';
+import { chat, expect, lobbyForm, test } from './support/app';
+
+test('only an approved replacement can resume the original player identity', async ({ table: { gm, player, port }, open }) => {
+  const original = await player.page.evaluate(async () => {
+    const api = (window as unknown as { vtt: VttApi }).vtt;
+    await api.sendIntent({ kind: 'character.create', data: { name: 'Luna' } });
+    const result = await api.getTable();
+    if (!result.ok || !result.value) throw new Error('Missing table');
+    return result.value.info.playerId;
+  });
+  await player.app.close();
+  const replacement = await open('Ana nova');
+  await replacement.page.getByRole('button', { name: 'Jogador', exact: true }).click();
+  const join = lobbyForm(replacement, 'Entrar em mesa');
+  await join.getByText('Recuperar acesso à mesa').click();
+  await join.getByRole('button', { name: 'Mostrar minha chave pública' }).click();
+  const key = await join.getByLabel('Minha chave pública', { exact: true }).inputValue();
+  await join.getByLabel(/ID anterior/).fill(original);
+  await join.getByLabel('Seu nome').fill('Ana');
+  await join.getByLabel('Endereço do Host').fill('127.0.0.1:' + String(port));
+  await join.getByRole('button', { name: 'Entrar' }).click();
+  await expect(replacement.page.getByRole('alert')).toBeVisible();
+  await gm.app.close();
+  const back = await open('Mestre');
+  const form = lobbyForm(back, 'Hospedar mesa');
+  await form.getByText('Recuperar acesso de um jogador').click();
+  await form.getByRole('button', { name: 'Listar jogadores' }).click();
+  await form.getByLabel('Jogador salvo').selectOption(original);
+  await form.getByLabel('Chave pública enviada pelo jogador').fill(key);
+  await back.app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 1; });
+  await form.getByRole('button', { name: 'Revisar substituição da chave' }).click();
+  await expect(form.getByText(/Chave autorizada/)).toBeVisible();
+  await form.getByRole('button', { name: 'Hospedar' }).click();
+  await expect(chat(back)).toBeVisible();
+  await join.getByRole('button', { name: 'Entrar' }).click();
+  await expect(chat(replacement)).toBeVisible();
+  const result = await replacement.page.evaluate(() => (window as unknown as { vtt: VttApi }).vtt.getTable());
+  if (!result.ok || !result.value) throw new Error('Missing recovered table');
+  expect(result.value.info.playerId).toBe(original);
+  expect(Object.values(result.value.state.characters)).toMatchObject([{ name: 'Luna', ownerId: original }]);
+});

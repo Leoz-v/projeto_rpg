@@ -1,3 +1,4 @@
+import { PlayerKeyApproval, PlayerKeyDetails } from './PlayerKeyRecovery';
 import { Icon } from './Icon';
 import { type SyntheticEvent, useEffect, useState } from 'react';
 import type { AppInfo, CampaignChoice, CampaignSummary, Preferences } from '../../../shared/ipc';
@@ -81,6 +82,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
           )}
         </div>
       )}
+      {selected !== NEW_CAMPAIGN && <PlayerKeyApproval key={selected} campaignId={selected} busy={busy} setBusy={setBusy} />}
       {selected === NEW_CAMPAIGN && (
         <label>Nome da campanha
           <input required maxLength={100} placeholder="Ex.: O vale das brumas" value={campaignName} onChange={(e) => { setCampaignName(e.target.value); }} />
@@ -105,6 +107,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
 }
 
 function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
+  const [returningPlayerId, setReturningPlayerId] = useState('');
   const [address, setAddress] = useState(preferences.lastAddress ?? '');
   const [displayName, setDisplayName] = useState(preferences.displayName ?? '');
   const [password, setPassword] = useState('');
@@ -114,7 +117,7 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
     setBusy(true);
     onError(null);
     const pass = optional(password);
-    const error = await joinTable({ address: address.trim(), displayName: displayName.trim(), ...(pass ? { password: pass } : {}) });
+    const error = await joinTable({ address: address.trim(), ...(returningPlayerId.trim() ? { returningPlayerId: returningPlayerId.trim() } : {}), displayName: displayName.trim(), ...(pass ? { password: pass } : {}) });
     setBusy(false);
     onError(error);
   };
@@ -122,6 +125,7 @@ function JoinForm({ active, busy, setBusy, preferences, onError }: FormProps) {
   return (
     <form hidden={!active} onSubmit={(e) => void submit(e)}>
       <h2>Entrar em mesa</h2>
+      <PlayerKeyDetails value={returningPlayerId} change={setReturningPlayerId} busy={busy} />
       <p>Use o endereço que o mestre enviou para você.</p>
       <label>Endereço do Host
         <input required placeholder={`100.64.0.7:${DEFAULT_PORT}`} value={address} onChange={(e) => { setAddress(e.target.value); }} />

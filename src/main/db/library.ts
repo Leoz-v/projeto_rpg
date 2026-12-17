@@ -61,6 +61,17 @@ export class CampaignLibrary {
     return this.appDb.campaigns();
   }
 
+  manageIdentities<T>(id: string, action: (db: CampaignDb, name: string) => T): T {
+    const campaign = this.appDb.campaign(id);
+    if (!campaign || !existsSync(campaign.file)) throw new CampaignNotFoundError('Campanha não encontrada');
+    const db = CampaignDb.open(campaign.file);
+    try {
+      return action(db, campaign.name);
+    } finally {
+      db.close();
+    }
+  }
+
   open(choice: CampaignChoice): OpenCampaign {
     if (choice.kind === 'new') return this.create(choice.name);
     const summary = this.appDb.campaign(choice.id);

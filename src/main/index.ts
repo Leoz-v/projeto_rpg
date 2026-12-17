@@ -22,6 +22,7 @@ import { browseCompendium } from './compendium-browser';
 import { campaignCompendium, contentTemplate, contentTemplates } from './campaign-compendium';
 import { monsterActions, monsterBlock, npcDefenseView, presentMonsterBlock, searchItems, searchMonsters, spellCatalog } from './compendium';
 import { AppDb, CampaignLibrary, CampaignNotFoundError } from './db';
+import { identityPublicKey } from './identity';
 import { cryptoRng, resolveAllTokenVisionProfiles } from './session';
 import { SessionContext } from './session/context';
 import { publishedItemImpact } from './session/content';
@@ -269,6 +270,39 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     compendium ??= loadSrdCompendium(), table.view()?.state.content, parse(CompendiumQuerySchema, payload),
   ));
   handle(IpcChannel.searchMonsters, (payload) => searchMonsters(getCompendium().creatures, parse(z.string().max(100), payload)));
+  const requireLobby = () => {
+    if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de recuperar um vínculo.');
+  };
+  handle(IpcChannel.recoveryIdentity, () => {
+    requireLobby();
+    return { playerId: appDb.playerId(), publicKey: identityPublicKey(appDb.playerIdentityPrivateKey()) };
+  });
+  handle(IpcChannel.recoveryPlayers, payload => {
+    requireLobby();
+    return library.manageIdentities(parse(UuidSchema, payload), db => db.recoveryPlayers());
+  });
+  handle(IpcChannel.approvePlayerKey, payload => {
+    requireLobby();
+    // Canonical DER SubjectPublicKeyInfo for Ed25519, followed by the 32-byte public key.
+    const { campaignId, playerId, publicKey, previous } = parse(z.strictObject({
+      campaignId: UuidSchema, playerId: UuidSchema, previous: z.string().regex(/^[a-f0-9]{88}$/).nullable(),
+      publicKey: z.string().regex(/^302a300506032b6570032100[a-f0-9]{64}$/),
+    }), payload);
+    return library.manageIdentities(campaignId, (db, name) => {
+      const player = db.recoveryPlayers().find(p => p.id === playerId);
+      if (!player || previous !== player.previous) throw new TableError('Atualize a lista de jogadores e confira o vínculo.');
+      if (publicKey === previous) throw new TableError('Esta chave já está autorizada.');
+      const answer = dialog.showMessageBoxSync({
+        type: 'warning', buttons: ['Cancelar', 'Autorizar chave'], cancelId: 0, defaultId: 0,
+        message: 'Autorizar acesso de ' + player.displayName + ' em ' + name + '?',
+        detail: ['Confirme o ID e a chave com o jogador por outro canal. A chave anterior perderá acesso.',
+          'ID do jogador', player.id, 'Nova chave pública', publicKey].join('\n'),
+      });
+      if (answer !== 1) return false;
+      db.approvePlayerKey(playerId, previous, publicKey);
+      return true;
+    });
+  });
   handle(IpcChannel.deleteCampaign, async (payload) => {
     const id = parse(UuidSchema, payload);
     if (table.isHosting(id)) throw new TableError('Encerre a mesa antes de excluir esta campanha');

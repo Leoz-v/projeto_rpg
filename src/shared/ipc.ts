@@ -16,6 +16,12 @@ export interface ItemEditPreview {
   problem?: string | undefined;
 }
 
+export interface RecoveryPlayer {
+  id: string;
+  displayName: string;
+  previous: string | null;
+}
+
 export interface TokenVisionPreview {
   playerId: string | null;
   map: GameMap;
@@ -28,6 +34,9 @@ export const IpcChannel = {
   getPreferences: 'app:get-preferences',
   listCampaigns: 'campaigns:list',
   deleteCampaign: 'campaigns:delete',
+  recoveryIdentity: 'identity:public',
+  recoveryPlayers: 'campaigns:players',
+  approvePlayerKey: 'campaigns:approve-key',
   searchMonsters: 'compendium:search-monsters',
   browseCompendium: 'compendium:browse',
   hostTable: 'table:host',
@@ -426,6 +435,9 @@ export interface VttApi {
   listCampaigns(): Promise<IpcResult<CampaignSummary[]>>;
   /** Exclui uma campanha hospedada aqui (o arquivo vai para a Lixeira). */
   deleteCampaign(id: string): Promise<IpcResult<null>>;
+  recoveryIdentity(): Promise<IpcResult<{ playerId: string; publicKey: string }>>;
+  recoveryPlayers(campaignId: string): Promise<IpcResult<RecoveryPlayer[]>>;
+  approvePlayerKey(request: { campaignId: string; playerId: string; previous: string | null; publicKey: string }): Promise<IpcResult<boolean>>;
   hostTable(request: HostTableRequest): Promise<IpcResult<TableView>>;
   joinTable(request: JoinTableRequest): Promise<IpcResult<TableView>>;
   leaveTable(): Promise<IpcResult<null>>;
