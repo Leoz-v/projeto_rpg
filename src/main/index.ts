@@ -12,6 +12,7 @@ import { buildHomebrewFile, HomebrewFileError, type HomebrewImport, MAX_HOMEBREW
 import { HostTableRequestSchema, JoinTableRequestSchema } from '../shared/ipc-schemas';
 import { CraftChoiceSchema, CreatureSchema } from 'rules-engine/schemas';
 import { ContentKindSchema, contentDefinitionProblem, DraftItemDefinitionSchema, IntentSchema, MAX_CONTENT_ENTRIES, MAX_ASSET_BYTES, MAX_CHAT_HISTORY, UuidSchema, type SessionState } from '../shared/protocol';
+import { readRecovery, recoveryDetails } from './recovery';
 import { PROTOCOL_VERSION } from '../shared/versions';
 import { ASSET_SCHEME, AssetError, assetResponse, AssetStore, type Catalog3dController, create3dAssetController, type StoredAsset, VTT_3D_SCHEME } from './assets';
 import catalog3dWorkerPath from './assets/catalog-3d-worker?modulePath';
@@ -304,6 +305,35 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
   handle(IpcChannel.retryPersistence, () => {
     table.retryPersistence();
     return null;
+  });
+  handle(IpcChannel.restoreRecovery, async () => {
+    const requireLobby = () => {
+      if (table.hasTableLifecycle()) throw new TableError('Encerre a mesa antes de restaurar uma cópia.');
+    };
+    requireLobby();
+    const result = await dialog.showOpenDialog({
+      title: 'Restaurar campanha de um arquivo de recuperação',
+      properties: ['openFile'], filters: [{ name: 'Recuperação (JSON)', extensions: ['json'] }],
+    });
+    const path = result.filePaths[0];
+    if (result.canceled || !path) return null;
+    try {
+      const info = await stat(path);
+      if (!info.isFile() || info.size > 128 * 1024 * 1024) throw new TableError('Selecione um arquivo de recuperação de até 128 MB.');
+      const { state, exportedAt } = readRecovery(await readFile(path, 'utf8'));
+      requireLobby();
+      const answer = await dialog.showMessageBox({
+        type: 'question', buttons: ['Cancelar', 'Criar cópia'], defaultId: 0, cancelId: 0,
+        message: 'Restaurar uma cópia de ' + state.campaign.name + '?',
+        detail: new Date(exportedAt).toLocaleString('pt-BR') + '\n' + recoveryDetails(state, hash => assets.has(hash)),
+      });
+      if (answer.response !== 1) return null;
+      requireLobby();
+      return library.restoreCopy(state);
+    } catch (error) {
+      if (error instanceof TableError) throw error;
+      throw new TableError('Não foi possível ler ou gravar a cópia. Verifique o arquivo e o espaço disponível.');
+    }
   });
   handle(IpcChannel.exportRecovery, async () => {
     const capture = table.prepareRecoveryExport();

@@ -9,6 +9,7 @@ import { CAMPAIGN_DB_MIGRATIONS, CAMPAIGN_DB_SCHEMA_VERSION, CampaignDb, Campaig
 import { CampaignLibrary, CampaignNotFoundError } from './library';
 import { DatabaseTooNewError, migrate } from './migrate';
 import { openDatabase, userVersion } from './sqlite';
+import { readRecovery, recoveryDetails } from '../recovery';
 import { makeToken } from '../../shared/protocol/test-fixtures';
 
 /** Integração das migrações e dos repositórios SQLite (CLAUDE.md: testes de migração). */
@@ -218,6 +219,40 @@ describe('CampaignDb', () => {
     db.save(s);
     expect(db.load().characters[HERO]?.spellClassSources).toEqual({fire_bolt:'wizard'});
     db.close();
+  });
+
+  it('previews and restores a playable independent copy and rejects incompatible files', () => {
+    const dir = tempDir();
+    const app = AppDb.open(join(dir, 'app.db'));
+    const library = new CampaignLibrary(app, join(dir, 'campaigns'));
+    const original = library.open({ kind: 'new', name: 'Original' });
+    const id = randomUUID();
+    const s = state({ campaign: original.campaign,
+      combat: { round: 3, turn: 0, combatants: [{ tokenId: TOKEN, initiative: 9, modifier: 2 }], effects: [] },
+      content: { [id]: { id, kind: 'item', status: 'published', revision: 2, definition: {
+        id: 'homebrew_rope', name: 'Corda', kind: 'gear', activation: 'carried', effects: [], consumable: false, contents: [],
+      } } },
+    });
+    original.close();
+    const file = { format: 'vtt-campaign-recovery', version: 1, exportedAt: new Date().toISOString(), rev: 4, state: s };
+    expect(() => readRecovery('{')).toThrow();
+    expect(() => readRecovery(JSON.stringify({ ...file, version: 2 }))).toThrow();
+    expect(() => readRecovery(JSON.stringify({ ...file, state: { ...s, activeMapId: randomUUID() } }))).toThrow();
+    expect(library.list()).toHaveLength(1);
+    const parsed = readRecovery(JSON.stringify(file)).state;
+    const preview = recoveryDetails(parsed, () => false);
+    expect(preview).toContain('Ana');
+    expect(preview).toContain('aaaaaaaaaaaa');
+    const copy = library.restoreCopy(parsed);
+    expect(copy).not.toBe(s.campaign.id);
+    const restored = library.open({ kind: 'existing', id: copy });
+    expect(restored.restored).toMatchObject({ maps: s.maps, characters: s.characters, combat: s.combat, content: s.content });
+    expect(restored.identityKeys.get(ANA)).toBeUndefined();
+    restored.close();
+    const unchanged = library.open({ kind: 'existing', id: s.campaign.id });
+    expect(unchanged.restored?.characters).toEqual({});
+    unchanged.close();
+    app.close();
   });
 
   it('round-trips published homebrew content, one row per entry', () => {

@@ -278,7 +278,7 @@ export function TableScreen({ view }: { view: TableView }) {
       if (exportFile) {
         const result = await window.vtt.exportRecovery();
         if (!result.ok) setPersistenceMessage(result.error.message);
-        else if (result.value) setPersistenceMessage('Estado exportado. O JSON é uma cópia de emergência para recuperação manual; não é uma campanha importável nem inclui imagens ou credenciais.');
+        else if (result.value) setPersistenceMessage('Estado exportado. Restaure uma cópia pelo lobby. O arquivo não inclui imagens ou credenciais.');
       } else {
         const result = await window.vtt.retryPersistence();
         if (!result.ok) setPersistenceMessage(result.error.message);
@@ -318,7 +318,7 @@ export function TableScreen({ view }: { view: TableView }) {
               <div className="campaign-recovery" role="group" aria-label="Recuperação da campanha">
                 <span>{persistence.recoveryOnly ? 'Rede encerrada. Recupere a campanha antes de sair.' : 'Alterações ainda em memória. Não feche o app.'}</span>
                 <button type="button" disabled={leaving || recovering} onClick={() => void recover(false)}>Tentar salvar</button>
-                <button type="button" disabled={leaving || recovering} onClick={() => void recover(true)} title="Cópia JSON para recuperação manual, sem imagens ou credenciais">Exportar recuperação</button>
+                <button type="button" disabled={leaving || recovering} onClick={() => void recover(true)} title="Cópia JSON para restaurar no lobby, sem imagens ou credenciais">Exportar recuperação</button>
               </div>
             )}
           </div>

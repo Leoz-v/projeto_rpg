@@ -35,6 +35,7 @@ export const IpcChannel = {
   leaveTable: 'table:leave',
   retryPersistence: 'table:retry-persistence',
   exportRecovery: 'table:export-recovery',
+  restoreRecovery: 'campaigns:restore-recovery',
   getTable: 'table:get',
   importAsset: 'assets:import',
   save3dMapAsset: 'assets:save-3d-map',
@@ -431,6 +432,7 @@ export interface VttApi {
   leaveTable(): Promise<IpcResult<null>>;
   retryPersistence(): Promise<IpcResult<null>>;
   exportRecovery(): Promise<IpcResult<boolean>>;
+  restoreRecovery(): Promise<IpcResult<string | null>>;
   /** A mesa atual, ou `null` (ex.: depois de recarregar a janela). */
   getTable(): Promise<IpcResult<TableView | null>>;
   sendIntent(intent: Intent): Promise<IpcResult<IntentResultPayload>>;
