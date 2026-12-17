@@ -58,7 +58,7 @@ function zoneSave(ctx: SessionContext, playerId: string, zone: Zone, tokenId: st
   const combat = ctx.current.combat;
   const token = ctx.current.tokens[tokenId];
   const turnTokenId = combat?.combatants[combat.turn]?.tokenId;
-  if (!combat || !token || turnTokenId === undefined) return [];
+  if (!combat || combat.preparing || !token || turnTokenId === undefined) return [];
   const done = combat.zoneSaves ?? [];
   const current = (z: (typeof done)[number]): boolean => z.round === combat.round && z.turnTokenId === turnTokenId;
   if (done.some((z) => current(z) && z.templateId === zone.template.id && z.tokenId === tokenId)) return [];
