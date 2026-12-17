@@ -3,6 +3,7 @@ import { type Creature, loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { type ChatEntry, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
+import { CampaignDb } from '../db/campaign-db';
 import { HostSession } from './executor';
 import { viewOf, opsFor, redactEntry } from './visibility';
 
@@ -25,7 +26,7 @@ const creature = (id: string) => (id === 'cleric' ? cleric : compendium.creature
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table() {
+function table(restored?: HostSession['state']) {
   const queue: number[] = [];
   const session = new HostSession({ id: randomUUID(), name: 'Mesa' }, GM, {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
@@ -40,8 +41,8 @@ function table() {
     creature,
     item: (id) => compendium.items.find((x) => x.id === id),
     spell: (id) => compendium.spells.find((s) => s.id === id),
-  });
-  session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
+  }, restored);
+  if (!restored) session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mesa', width: 40, height: 40 } });
   const mapId = Object.keys(session.state.maps)[0] ?? '';
   const place = (name: string, monsterId: string, x: number, y: number) => session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position: cell(x, y), size: 'medium', monsterId } });
   place('Goblin', 'goblin_warrior', 10, 10);
@@ -134,6 +135,34 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     t.next(20);
     expect(t.last('save_roll')?.results[0]?.success).toBe(true);
     expect(t.conditionsOf('Goblin')).toEqual([]);
+  });
+
+  it('resumes lasting spell areas after a save and chat clear, including the next automatic save', () => {
+    const t = table();
+    t.zone('stinking_cloud', { x: 10.5, y: 10.5 });
+    t.fight('Goblin');
+    for (let round = 0; round < 4; round++) t.next(20);
+    t.session.handle(GM.playerId, { kind: 'chat.clear', data: {} });
+    const state = t.session.state;
+    expect(state.chat).toEqual([]);
+    const area = Object.values(state.templates)[0];
+    if (!area) throw new Error('missing area');
+    expect(area.lifetime?.remainingSeconds).toBe(36);
+    const id = randomUUID();
+    const db = CampaignDb.create(':memory:', state.campaign, 0);
+    try {
+      db.save({ ...state, templates: { ...state.templates, [id]: { ...area, id, lasting: false } } });
+      const resumed = table(db.load());
+      expect(resumed.session.state.templates).toEqual(state.templates);
+      expect(resumed.next(1).result.status).toBe('applied');
+      expect(resumed.conditionsOf('Goblin')).toMatchObject([{ condition: 'poisoned' }]);
+      const change = resumed.session.handle(GM.playerId, { kind: 'template.remove', data: { templateId: area.id } }).change;
+      if (!change) throw new Error('expected removal');
+      db.save(resumed.session.state, change.ops);
+      expect(db.load().templates).toEqual({});
+    } finally {
+      db.close();
+    }
   });
 
   it('continues turn-start saves and failed-save effects after clearing the cast from chat', () => {
