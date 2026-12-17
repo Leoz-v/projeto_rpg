@@ -3846,6 +3846,24 @@ describe('Reusable encounter blueprints', () => {
     expect(instances.every(e => e.tokenIds.every(id => session.state.tokens[id]?.npcInventory?.inventory.items.length === 1))).toBe(true);
     expect(session.state.encounters?.[source.id]?.tokenIds).toEqual([]);
     expect(session.state.encounters?.[source.id]?.blueprint).toEqual(blueprint);
+    expect(instances.every(e => e.tokenIds.every(id => !session.state.tokens[id]?.hidden))).toBe(true);
+    const hidden = run({ kind: 'encounter.instantiate', data: {
+      encounterId: source.id, expectedRevision: 2, mapId, variant: 'Normal', origin: { x: 0, y: 400 }, hidden: true,
+    } });
+    const ambush = Object.values(session.state.encounters ?? {}).find(e => !records.some(old => old.id === e.id));
+    if (!ambush || !hidden.change) throw new Error('missing hidden group');
+    const patch = session.patchFor(hidden.change, ANA.playerId);
+    for (const id of ambush.tokenIds) {
+      expect(session.state.tokens[id]?.hidden).toBe(true);
+      expect(session.viewFor(ANA.playerId).tokens[id]).toBeUndefined();
+      expect(JSON.stringify(patch)).not.toContain(id);
+    }
+    const reveal: Intent = { kind: 'encounter.reveal', data: { encounterId: ambush.id, expectedRevision: ambush.revision } };
+    expect(rejection(session.handle(ANA.playerId, reveal))).toBe('not_allowed');
+    expect(rejection(run({ ...reveal, data: { ...reveal.data, expectedRevision: 5 } }))).toBe('rule_violation');
+    expect(applied(run(reveal))).toBe(true);
+    for (const id of ambush.tokenIds) expect(session.viewFor(ANA.playerId).tokens[id]?.hidden).toBe(false);
+    expect(session.state.combat).toBeNull();
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
 });

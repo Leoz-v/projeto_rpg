@@ -47,6 +47,7 @@ export function EncounterManagement({ view, mapId, selected, select, action }: {
 }
 function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; mapId: string; selected: SavedEncounter | undefined; action: Action }) {
   const { run, busy } = action;
+  const [hidden, setHidden] = useState(false);
   const [sourceId, setSource] = useState('');
   const [variant, setVariant] = useState('');
   const [x, setX] = useState('0');
@@ -62,10 +63,11 @@ function BlueprintPanel({ view, mapId, selected, action }: { view: TableView; ma
     <label>Modelo<select value={sourceId} disabled={busy} onChange={e => { setSource(e.target.value); setVariant(''); }}><option value="">Selecionar…</option>{templates.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
     {source && chosen && <>
       <label>Dificuldade / variante<select value={chosen.name} onChange={e => { setVariant(e.target.value); }}>{variants.map(v => <option key={v.name}>{v.name}</option>)}</select></label>
+      <label className="check"><input type="checkbox" checked={hidden} disabled={busy} onChange={e => { setHidden(e.target.checked); }} /> Criar tokens ocultos para os jogadores</label>
       <label>Origem X (células)<input type="number" min={0} max={199} value={x} onChange={e => { setX(e.target.value); }} /></label>
       <label>Origem Y (células)<input type="number" min={0} max={199} value={y} onChange={e => { setY(e.target.value); }} /></label>
       <button type="button" disabled={busy || !!view.state.combat || !number(x, 0, 199) || !number(y, 0, 199)} onClick={() => {
-        void run({ kind: 'encounter.instantiate', data: { ...base(source), mapId, variant: chosen.name, origin: { x: Number(x) * WORLD_UNITS_PER_CELL, y: Number(y) * WORLD_UNITS_PER_CELL } } });
+        void run({ kind: 'encounter.instantiate', data: { ...base(source), mapId, hidden, variant: chosen.name, origin: { x: Number(x) * WORLD_UNITS_PER_CELL, y: Number(y) * WORLD_UNITS_PER_CELL } } });
       }}>Instanciar no mapa</button>
     </>}
   </details>;
@@ -114,6 +116,7 @@ function RosterEditor({ selected, tokens, combat, action }: { selected: SavedEnc
   const [stored, setStored] = useState<ReturnType<typeof details> | null>(null);
   const draft = stored ?? details(selected);
   const conflict = draft.revision !== selected.revision;
+  const hiddenCount = tokens.filter(t => t.hidden && selected.tokenIds.includes(t.id)).length;
   const missing = draft.tokenIds.filter((id) => !tokens.some((t) => t.id === id));
   const patch = (changes: Partial<ReturnType<typeof details>>) => { setStored((old) => ({ ...(old ?? details(selected)), ...changes })); };
   return <form className="stack" onSubmit={(e) => {
@@ -129,6 +132,11 @@ function RosterEditor({ selected, tokens, combat, action }: { selected: SavedEnc
       {missing.length > 0 && <button type="button" onClick={() => { patch({ tokenIds: draft.tokenIds.filter((id) => !missing.includes(id)) }); }}>Remover {missing.length} referência(s) ausente(s)</button>}
     </fieldset>
     <div className="row"><button type="submit" disabled={busy || conflict || !stored || !!missing.length || !draft.name.trim()}>Salvar encontro</button><button type="button" disabled={busy || !stored} onClick={() => { setStored(null); }}>Descartar</button>
+      {hiddenCount > 0 && <button type="button" disabled={busy || !!stored || !!missing.length} onClick={() => {
+        if (window.confirm('Revelar todos os tokens ocultos deste encontro conforme a visão de cada jogador?')) {
+          void run({ kind: 'encounter.reveal', data: base(selected) });
+        }
+      }}>Revelar tokens ocultos ({hiddenCount})</button>}
       <button type="button" disabled={busy || combat || !!stored || !!missing.length || !tokens.some((t) => !t.dead && selected.tokenIds.includes(t.id))} onClick={() => { if (window.confirm('Rolar iniciativa dos tokens vivos do encontro salvo?')) void run({ kind: 'encounter.start', data: base(selected) }); }}>Iniciar encontro salvo</button>
       <button type="button" disabled={busy || !!stored || selected.inventory.items.length > 0 || Object.values(selected.inventory.currency).some((n) => n > 0)} onClick={() => { if (window.confirm('Excluir encontro vazio?')) void run({ kind: 'encounter.remove', data: base(selected) }); }}>Excluir</button></div>
   </form>;

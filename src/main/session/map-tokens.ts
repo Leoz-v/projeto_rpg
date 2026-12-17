@@ -264,7 +264,7 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
 }
 
 /** Um token novo (o do mestre, ou uma criatura invocada com `summon`; nota 0119). */
-export function createToken(ctx: SessionContext, data: IntentData<'token.create'>, summon: TokenSummon | null = null): { token: Token; ops: PatchOp[] } {
+export function createToken(ctx: SessionContext, data: IntentData<'token.create'>, summon: TokenSummon | null = null, hidden = false): { token: Token; ops: PatchOp[] } {
   const map = ctx.map(data.mapId);
   ctx.requireInside(map, data.position, data.size);
   if (data.monsterId !== undefined && !ctx.deps.monsterExists(data.monsterId)) throw violation('Monstro não encontrado no compêndio');
@@ -296,7 +296,7 @@ export function createToken(ctx: SessionContext, data: IntentData<'token.create'
     visionStatuses: [],
     rotation: 0,
     elevation: 0,
-    hidden: false,
+    hidden,
     dead: false,
     summon,
     form: null,

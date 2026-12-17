@@ -5,7 +5,7 @@ import { startCombat } from './combat';
 import { createToken } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -42,6 +42,11 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   if (intent.kind === 'encounter.remove') {
     if (current.inventory.items.length || Object.values(current.inventory.currency).some((n) => n > 0)) throw violation('Distribua ou remova o saque antes de excluir o encontro');
     return [{ op: 'remove', path }];
+  }
+  if (intent.kind === 'encounter.reveal') {
+    checkRoster(current.mapId, current.tokenIds);
+    return current.tokenIds.filter(id => ctx.current.tokens[id]?.hidden)
+      .map(id => ({ op: 'replace', path: toPointer('tokens', id, 'hidden'), value: false }));
   }
   if (intent.kind === 'encounter.start') {
     if (ctx.current.activeMapId !== current.mapId) throw violation('Ative o mapa do encontro');
@@ -122,7 +127,7 @@ function instantiateEncounter(ctx: SessionContext, source: SavedEncounter, data:
       if (occupied.some(p => position.x < p.x + p.side && p.x < position.x + side && position.y < p.y + p.side && p.y < position.y + side)) throw violation('Posição inicial ocupada');
       occupied.push({ ...position, side });
       steps.push(() => {
-        const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position });
+        const { token, ops } = createToken(ctx, { mapId: map.id, name: creature.name.slice(0, 100), monsterId: row.monsterId, size, position }, null, data.hidden);
         tokenIds.push(token.id);
         if (row.equipment.length) {
           const inventory = validateTransferredInventory({ ...structuredClone(EMPTY_INVENTORY), items: row.equipment.map(item => freshItem(ctx, item)) });
