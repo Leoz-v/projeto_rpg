@@ -15,7 +15,7 @@ test('only an approved replacement can resume the original player identity', asy
   const join = lobbyForm(replacement, 'Entrar em mesa');
   await join.getByText('Recuperar acesso à mesa').click();
   await join.getByRole('button', { name: 'Mostrar minha chave pública' }).click();
-  const key = await join.getByLabel('Minha chave pública', { exact: true }).inputValue();
+  const key = await join.getByRole('textbox', { name: 'Minha chave pública', exact: true }).inputValue();
   await join.getByLabel(/ID anterior/).fill(original);
   await join.getByLabel('Seu nome').fill('Ana');
   await join.getByLabel('Endereço do Host').fill('127.0.0.1:' + String(port));
