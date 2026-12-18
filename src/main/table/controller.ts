@@ -153,6 +153,10 @@ export class TableController {
         port: request.port ?? DEFAULT_PORT,
         ...(deps.listenHost !== undefined ? { host: deps.listenHost } : {}),
         ...(request.password !== undefined ? { password: request.password } : {}),
+        onMapPing: (ping) => {
+          const table = this.table;
+          if (table?.mode === 'host' && table.session === session && !table.stopped) deps.emit({ kind: 'mapPing', ping });
+        },
         // Salva e avisa a tela (o mestre vê o estado completo). Depois de encerrar, as quedas dos jogadores são ignoradas.
         onChange: (change) => {
           const table = this.table;
@@ -273,6 +277,10 @@ export class TableController {
     try {
       const connected = await HostClient.connect({
         url: hostUrl(request.address),
+        onMapPing: (ping) => {
+          const table = this.table;
+          if (table?.mode === 'player' && table.client === client) deps.emit({ kind: 'mapPing', ping });
+        },
         playerId,
         identityPrivateKey,
         displayName: request.displayName,

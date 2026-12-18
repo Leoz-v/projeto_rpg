@@ -68,6 +68,7 @@ export function TargetHudControls({ settings, targetCount, isGm, onChange, onCle
 
   return (
     <div className="fog-popover" role="group" aria-label="Controles de mira de tokens">
+      <p className="ruler-hint">Fora de combate, use Ctrl ou ⌘ + clique em um ponto livre e visível para sinalizá-lo ao grupo.</p>
       <div className="fog-popover-row">
         <span className="ruler-hint">Modo</span>
         <div className="map3d-hud-group" role="group" aria-label="Modo de mira">

@@ -2911,3 +2911,31 @@ button.map-card-preview:hover .map-card-image {
 .token-hud-editor .row { flex-wrap: wrap; min-width: 0; }
 .token-hud-editor .row > label { min-width: 0; max-width: 100%; }
 .token-hud-editor .condition-tag { white-space: normal; max-width: 100%; }
+
+.map-ping {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 4px #000;
+}
+.map-ping::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #000, inset 0 0 2px white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-ping::after { animation: map-pulse 900ms ease-out infinite; }
+}
+@keyframes map-pulse {
+  from { transform: scale(.5); }
+  to { transform: scale(1.7); opacity: 0; }
+}

@@ -11,6 +11,7 @@ import {
   type HostMessage,
   HostMessageSchema,
   type Intent,
+  type MapPing,
   MAX_FRAME_BYTES,
   PatchError,
   type Role,
@@ -47,6 +48,7 @@ export interface ConnectOptions {
   gmApprovalTimeoutMs?: number;
   /** Só os testes mudam a versão anunciada. */
   protocolVersion?: number;
+  onMapPing?: (ping: MapPing) => void;
 }
 
 export interface Welcome {
@@ -125,6 +127,7 @@ export class HostClient {
     snapshot: { rev: number; state: SessionState; chatFrom: number },
     private readonly intentTimeoutMs = INTENT_TIMEOUT_MS,
     private readonly gmApprovalTimeoutMs = GM_APPROVAL_TIMEOUT_MS,
+    private readonly onMapPing?: (ping: MapPing) => void,
   ) {
     this.current = snapshot.state;
     this.revision = snapshot.rev;
@@ -228,7 +231,7 @@ export class HostClient {
             stateReceiver.clear();
             socket.removeAllListeners('message');
             socket.removeAllListeners('close');
-            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs));
+            resolve(new HostClient(socket, welcome, state.payload, options.intentTimeoutMs, options.gmApprovalTimeoutMs, options.onMapPing));
           } catch (err: unknown) {
             if (!(err instanceof StateTransferError)) throw err;
             fail(new ConnectError('connection_failed', 'O Host enviou um estado inválido'));
@@ -450,6 +453,9 @@ export class HostClient {
 
   private route(message: Exclude<HostMessage, { type: 'StateTransferChunk' }>): void {
     switch (message.type) {
+      case 'MapPing':
+        if (!this.resyncing) this.onMapPing?.(message.payload);
+        return;
       case 'IntentResult': {
         const pending = this.pending.get(message.replyTo);
         if (!pending) return;

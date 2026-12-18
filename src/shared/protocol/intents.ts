@@ -105,6 +105,8 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('container.coins'), sourceId: InstanceIdSchema.nullable(), destinationId: InstanceIdSchema.nullable(), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }),
 ]);
 
+export const MapPingDataSchema = z.strictObject({ mapId: UuidSchema, point: PointSchema });
+
 export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.revise'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive(), patch: PublishedItemMetadataPatchSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.fork'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive() }) }),
@@ -186,6 +188,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       })
       .refine((d) => d.name !== undefined || d.width !== undefined || d.height !== undefined || d.scene3d !== undefined, { message: 'nada para alterar' }),
   }),
+  z.strictObject({ kind: z.literal('map.ping'), data: MapPingDataSchema }),
   z.strictObject({ kind: z.literal('pin.create'), data: z.strictObject({ mapId: UuidSchema, position: PointSchema, content: PinContentSchema }) }),
   z.strictObject({ kind: z.literal('pin.edit'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema, content: PinContentSchema }) }),
   z.strictObject({ kind: z.literal('pin.reveal'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema }) }),

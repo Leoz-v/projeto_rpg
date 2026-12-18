@@ -51,6 +51,7 @@ import { cancelAreaPlacement, completeTeleportDraft, getAreaPlacement, useAreaPl
 import { extractTeleportModels } from '../../../shared/teleport-model-geometry';
 import { createTeleportPreviewEvaluator, TeleportPreview3d, type LandingPreview, type TeleportPreviewScene } from '../canvas3d/render/teleportPreview3d';
 import { ActiveEffectsHud } from './ActiveEffectsHud';
+import { MapPings, pingHandler } from './MapPings';
 import { useTeleportMist } from './use-teleport-mist';
 import { FogHudControls } from './FogHudControls';
 import { LightingHudControls } from './LightingHudControls';
@@ -736,6 +737,8 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
     const fogViewer: FogViewer = previewPlayerId ? { role: 'player', playerId: previewPlayerId } : viewerInfo;
     viewer.tokens3d.setScene({
       map: renderedMap,
+      ...(!state.combat && previewId === null && !lightPlacement.pending && !draftOnly && !loading && !placing
+        ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       tokens,
       canDrag: (token) => !draftOnly && (info.role === 'gm' || token.ownerIds.includes(info.playerId)),
       selectedIds,
@@ -755,7 +758,7 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       bakedPropLights,
     });
     viewer.syncLightingAndVision(renderedMap, tokens, fogViewer, visionProfiles, state.characters);
-  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking]);
+  }, [viewer, map, state.tokens, state.characters, state.combat, maxima, visionProfiles, info.role, info.playerId, highlightId, selectedIds, targetedIds, targetingSettings, primarySelectedId, isGm, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, bakedPropLights,draftOnly,picking, loading, placing, lightPlacement.pending]);
 
   useTeleportMist(view,!draftOnly&&viewer!==null&&!loading&&previewId===null,events=>viewer?.tokens3d.playTeleportMist(events));
 
@@ -913,6 +916,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
       onDrop={handleDrop}
     >
       <div ref={hostRef} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
+      {viewer && !loading && !picking && previewId === null && !state.combat && (
+        <MapPings key={map.id} mapId={map.id} stage={viewer.tokens3d} players={state.players} />
+      )}
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">
           Solte para colocar <strong>{dropHoverLabel}</strong> no mapa

@@ -1013,10 +1013,18 @@ export class TokenRenderer3d {
 
         if (!this.interactionEnabled || e.button !== 0) return;
 
-        this.events.onCloseHud();
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
         const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+        if (!hit && this.sceneState.onMapPing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.downClient = null;
+          const ground = pickGroundSurface(this.grid, ray, this.groundSurface?.getWalkableSurfaces() ?? []);
+          if (ground) this.sceneState.onMapPing(cameraTargetToWorld2d(ground.worldX, ground.worldZ));
+          return;
+        }
+        this.events.onCloseHud();
         this.downClient = { x: e.clientX, y: e.clientY, button: 0, tokenId: hit?.id ?? null };
 
         if (!hit) return;
