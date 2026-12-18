@@ -466,6 +466,15 @@
 .wall-popover input[type='number'] { width: 5rem; min-width: 0; max-width: 100%; }
 
 .map :is(.fog-popover, .ruler-popover) { background: var(--panel); }
+.map .route-controls {
+  width: min(17rem, max(100px, calc(50cqw - 86px)));
+  padding: .65rem;
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+.route-controls > :is(strong, output, span) { width: 100%; }
+.route-controls output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.route-controls button:disabled { cursor: default; opacity: .5; }
 .map .lighting-popover { min-width: min(22rem, 90cqw); }
 .map .map-areas, .map-zoom {
   background: #1b1e25f5;

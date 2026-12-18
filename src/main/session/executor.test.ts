@@ -257,6 +257,34 @@ describe('HostSession: tokens', () => {
     expect(session.state.tokens[tokenId]?.position).toEqual({ x: 500, y: 100 });
   });
 
+  it('checks each route segment as a walk and commits a valid detour in one revision', () => {
+    const session = setup();
+    const { mapId, tokenId } = withMap(session);
+    const from = { x: 0, y: 0 };
+    const to = { x: 400, y: 0 };
+    const route = (waypoints: typeof from[], actor = ANA.playerId) =>
+      session.handle(actor, { kind: 'token.route', data: { mapId, tokenId, from, waypoints } });
+    expect(applied(session.handle(GM.playerId, { kind: 'wall.add', data: {
+      mapId, walls: [{ x1: 3, y1: 0, x2: 3, y2: 2, kind: 'door', open: false }],
+    } }))).toBe(true);
+    const before = session.state;
+    const rev = session.rev;
+    expect(rejection(route([{ x: 100, y: 0 }], BRUNO.playerId))).toBe('not_allowed');
+    expect(rejection(route([{ x: 100, y: 0 }, { x: 100, y: 1000 }, from]))).toBe('rule_violation');
+    for (const actor of [ANA.playerId, GM.playerId]) {
+      const blocked = route([{ x: 200, y: 0 }, to, { x: 400, y: 300 }], actor);
+      expect(blocked.result).toMatchObject({ status: 'rejected', message: 'Movimento bloqueado por parede ou porta fechada' });
+      expect(blocked.change).toBeUndefined();
+    }
+    expect(session.state).toBe(before);
+    expect(session.rev).toBe(rev);
+    const detour = route([{ x: 0, y: 300 }, { x: 400, y: 300 }, to]);
+    expect(detour.result).toEqual({ status: 'applied', rev: rev + 1 });
+    expect(session.state.tokens[tokenId]?.position).toEqual(to);
+    expect(rejection(route([{ x: 400, y: 200 }]))).toBe('rule_violation'); // origem desatualizada
+    expect(session.rev).toBe(rev + 1);
+  });
+
   it('lets only the GM remove tokens', () => {
     const session = setup();
     const { tokenId } = withMap(session);
