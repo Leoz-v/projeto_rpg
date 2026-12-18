@@ -226,6 +226,30 @@ describe('HostSession: spell areas that last, every turn (note 0146)', () => {
     expect(t.saves()).toBe(before);
   });
 
+  it.each([false, true])('skips Sleet Storm during initiative preparation (autoBegin=%s)', (autoBegin) => {
+    const t = table();
+    const tokenId = t.token('Goblin');
+    expect(t.zone('sleet_storm', { x: 20, y: 20 }).result.status).toBe('applied');
+    const run = (intent: Parameters<HostSession['handle']>[1]) => {
+      expect(t.session.handle(GM.playerId, intent).result.status).toBe('applied');
+    };
+    run({ kind: 'combat.prepare', data: { tokenIds: [tokenId] } });
+    const before = t.saves();
+    expect(t.move('Goblin', 20, 20).result.status).toBe('applied');
+    expect(t.saves()).toBe(before);
+    expect(t.conditionsOf('Goblin')).toEqual([]);
+    expect(t.session.state.combat?.zoneSaves).toBeUndefined();
+    run({ kind: 'combat.options', data: { autoBegin } });
+    run({ kind: 'combat.roll', data: { tokenId } });
+    if (!autoBegin) run({ kind: 'combat.begin', data: {} });
+    expect(t.session.state.combat?.preparing).toBe(false);
+    t.move('Goblin', 10, 10);
+    t.move('Goblin', 20, 20, 20);
+    t.move('Goblin', 10, 10);
+    t.move('Goblin', 20, 20);
+    expect(t.saves()).toBe(before + 1);
+  });
+
   it('Sleet Storm: entering it rolls once per turn; the failure is Prone and breaks the Concentration', () => {
     const t = table();
     t.zone('sleet_storm', { x: 20, y: 20 });
