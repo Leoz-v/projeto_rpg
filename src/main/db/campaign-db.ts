@@ -281,6 +281,23 @@ export class CampaignDb {
     this.db.prepare('INSERT INTO player_identity_keys (player_id, public_key) VALUES (?, ?)').run(playerId, publicKey);
   }
 
+  recoveryPlayers() {
+    const rows = this.db.prepare("SELECT id, display_name FROM players WHERE role = 'player' ORDER BY display_name").all();
+    return rows.map(row => {
+      const { id, display_name: displayName } = z.object({ id: z.uuid(), display_name: z.string() }).parse(row);
+      return { id, displayName, previous: this.playerIdentityKey(id) ?? null };
+    });
+  }
+
+  approvePlayerKey(id: string, previous: string | null, publicKey: string): void {
+    transaction(this.db, () => {
+      const player = this.recoveryPlayers().find(p => p.id === id);
+      if (!player || player.previous !== previous) throw new CampaignDbError('Vínculo desatualizado');
+      if (previous === null) this.registerPlayerIdentityKey(id, publicKey);
+      else this.db.prepare('UPDATE player_identity_keys SET public_key = ? WHERE player_id = ?').run(publicKey, id);
+    });
+  }
+
   private hasCampaign(): boolean {
     return this.db.prepare('SELECT 1 FROM campaign').get() !== undefined;
   }

@@ -46,6 +46,7 @@ export const HostAddressSchema = z
 
 export const JoinTableRequestSchema = z.strictObject({
   address: HostAddressSchema,
+  returningPlayerId: UuidSchema.optional(),
   displayName: NameSchema,
   password: PasswordSchema.optional(),
 });

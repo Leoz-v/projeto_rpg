@@ -260,6 +260,7 @@ export class TableController {
 
   private async startJoining(request: JoinTableRequest, opening: OpeningTable): Promise<TableView> {
     const { deps } = this;
+    const playerId = request.returningPlayerId ?? deps.playerId;
     let identityPrivateKey: string;
     try {
       identityPrivateKey = deps.identityPrivateKey();
@@ -272,7 +273,7 @@ export class TableController {
     try {
       const connected = await HostClient.connect({
         url: hostUrl(request.address),
-        playerId: deps.playerId,
+        playerId,
         identityPrivateKey,
         displayName: request.displayName,
         appVersion: deps.appVersion,
@@ -281,7 +282,7 @@ export class TableController {
       });
       client = connected;
       opening.abort.signal.throwIfAborted();
-      const info: TableInfo = { mode: 'player', role: connected.welcome.role, playerId: deps.playerId, campaignName: connected.welcome.campaignName };
+      const info: TableInfo = { mode: 'player', role: connected.welcome.role, playerId, campaignName: connected.welcome.campaignName };
       const view = { info, rev: connected.rev, ...chatWindow(connected.state, connected.chatFrom) };
       stopState = connected.subscribe((state, rev) => { deps.emit({ kind: 'state', rev, ...chatWindow(state, connected.chatFrom) }); });
       stopClose = connected.onClose((message) => {
