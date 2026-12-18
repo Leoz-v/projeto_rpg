@@ -90,6 +90,8 @@ Dores que tivemos com Roll20, Foundry e Fantasy Grounds — todo design deve ata
 
 A entrada separa mestre e jogador. A mesa combina mapa central, ferramentas por papel e atividade independente. O React mantém os rascunhos e o perfil local guarda a largura dos painéis ([decisão 0216](docs/decisions/0216-interface-da-mesa.md)). A ordem dos turnos ocupa uma faixa sob o mapa, independente do chat ([decisão 0217](docs/decisions/0217-combate-independente-do-chat.md)). No chat, o React formata o texto compartilhado e distingue os autores e os resultados resolvidos pelo Host ([decisão 0218](docs/decisions/0218-apresentacao-do-chat.md)). Consulte o [guia de navegação e estilos](design/DESIGN.md).
 
+Em Encontros, o mestre pode instanciar os tokens ocultos e revelar o grupo pelo encontro salvo (nota 0253).
+
 As ferramentas de cada papel ficam no cabeçalho. Recolher o painel libera toda a margem esquerda ([decisão 0219](docs/decisions/0219-ferramentas-no-cabecalho.md)).
 
 O Compêndio reúne consulta ao SRD e ao conteúdo publicado da campanha. O mestre mantém os rascunhos e a publicação na seção Homebrew ([decisão 0221](docs/decisions/0221-compendio-da-mesa.md)). O catálogo `content` guarda rascunhos e publicados de todos os tipos do compêndio, com travas gerais de tamanho e de dados ([decisão 0232](docs/decisions/0232-catalogo-de-conteudo.md)). A ferramenta de criação edita cada tipo num formulário gerado do schema do motor, dentro da ficha do Tidy só para leitura (`components/content/`, [decisão 0234](docs/decisions/0234-editor-de-especies.md)). O homebrew sai e entra em arquivo JSON, sempre como rascunho ([decisão 0247](docs/decisions/0247-exportar-e-importar-homebrew.md)).
