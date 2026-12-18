@@ -4,7 +4,7 @@ import { npcRollPreviews } from './npc-rolls';
 import { tokenEquipmentRollEffects } from './token-block';
 import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
-import { itemDrafts, publishedItems, applyPatch, DraftItemDefinitionSchema, type Intent, SessionStateSchema } from '../../shared/protocol';
+import { itemDrafts, publishedItems, applyPatch, DraftItemDefinitionSchema, type Intent, IntentSchema, MAX_COINS, MAX_COMBATANTS, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
@@ -3816,6 +3816,85 @@ describe('HostSession: NPC published homebrew passive effects', () => {
     expect(token().npcInventory?.passiveItemIds).toBeUndefined();
     expect(session.blockOf(token())?.initiative).toBe(initial);
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+});
+
+describe('Encounter coin splitting', () => {
+  function prepare(currency = { cp: 5, sp: 2, ep: 1, gp: 11, pp: 8 }) {
+    const session = setup();
+    const { mapId, tokenId } = withMap(session);
+    const run = (intent: Intent) => session.handle(GM.playerId, intent);
+    for (const name of ['Lia', 'Nim', 'Bia']) expect(applied(run({ kind: 'character.create', data: { name } }))).toBe(true);
+    const [first, second, other] = Object.values(session.state.characters);
+    if (!first || !second || !other) throw new Error('Missing characters');
+    expect(applied(run({ kind: 'encounter.create', data: { name: 'Patrulha', description: '', mapId, tokenIds: [] } }))).toBe(true);
+    const encounterId = Object.keys(session.state.encounters ?? {})[0] ?? '';
+    expect(applied(run({ kind: 'encounter.loot.currency', data: { encounterId, expectedRevision: 1, currency } }))).toBe(true);
+    const split = (characterIds = [first.id, second.id], expectedRevision = 2): Intent => ({
+      kind: 'encounter.coins.split', data: { encounterId, expectedRevision, characterIds },
+    });
+    function expectRejected(intent: Intent, playerId = GM.playerId) {
+      const before = structuredClone(session.state);
+      const rev = session.rev;
+      const outcome = session.handle(playerId, intent);
+      expect(rejection(outcome)).toBe(playerId === GM.playerId ? 'rule_violation' : 'not_allowed');
+      expect(outcome.change).toBeUndefined();
+      expect(session.rev).toBe(rev);
+      expect(session.state).toEqual(before);
+    }
+    return { session, run, tokenId, first, second, other, encounterId, split, expectRejected };
+  }
+
+  it('commits one patch, adds to existing balances, keeps remainders private and rejects replay', () => {
+    const { session, run, first, second, other, encounterId, split, expectRejected } = prepare();
+    expect(applied(run({ kind: 'inventory.currency', data: { characterId: first.id, currency: { cp: 1, sp: 2, ep: 3, gp: 4, pp: 5 } } }))).toBe(true);
+    expect(applied(run({ kind: 'inventory.add', data: { characterId: first.id, itemId: 'rope' } }))).toBe(true);
+    const before = structuredClone(session.state);
+    const rev = session.rev;
+    const intent = split();
+    expect(IntentSchema.safeParse(intent).success).toBe(true);
+    const { change } = run(intent);
+    if (!change) throw new Error('Expected a single state change');
+    expect(session.rev).toBe(rev + 1);
+    expect(applyPatch(before, change.ops)).toEqual(session.state);
+    expect(session.state.encounters?.[encounterId]).toMatchObject({ revision: 3, inventory: { currency: { cp: 1, sp: 0, ep: 1, gp: 1, pp: 0 } } });
+    expect(session.state.characters[first.id]?.inventory.currency).toEqual({ cp: 3, sp: 3, ep: 3, gp: 9, pp: 9 });
+    expect(session.state.characters[first.id]?.inventory.items).toEqual(before.characters[first.id]?.inventory.items);
+    expect(session.state.characters[second.id]?.inventory.currency).toEqual({ cp: 2, sp: 1, ep: 0, gp: 5, pp: 4 });
+    expect(session.state.characters[other.id]).toEqual(before.characters[other.id]);
+    expect(session.patchFor(change, ANA.playerId).ops.some(op => op.path.startsWith('/encounters'))).toBe(false);
+    expectRejected(intent);
+  });
+
+  it('rejects players, duplicate, empty, oversized and missing recipients without changing state', () => {
+    const { first, split, expectRejected } = prepare();
+    expectRejected(split(), ANA.playerId);
+    expectRejected(split(undefined, 1));
+    for (const ids of [[], [first.id, first.id], Array.from({ length: MAX_COMBATANTS + 1 }, () => randomUUID())]) {
+      expect(IntentSchema.safeParse(split(ids)).success).toBe(false);
+      expectRejected(split(ids));
+    }
+    expectRejected(split([first.id, randomUUID()]));
+  });
+
+  it('rolls back the whole distribution if the last recipient would overflow or is transformed', () => {
+    const { session, run, second, split, expectRejected } = prepare();
+    const balance = (pp: number) => run({ kind: 'inventory.currency', data: { characterId: second.id, currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp } } });
+    expect(applied(balance(MAX_COINS))).toBe(true);
+    expectRejected(split());
+    expect(applied(balance(0))).toBe(true);
+    const recipient = session.state.characters[second.id];
+    if (!recipient) throw new Error('Missing recipient');
+    recipient.form = { monsterId: 'wolf', name: 'Lobo', source: { featureId: 'wild_shape' }, sourceName: 'Wild Shape', keepItems: false, keepMental: true, spells: false };
+    expectRejected(split());
+  });
+
+  it('refuses combat and a distribution with no whole coins per character', () => {
+    const { run, tokenId, split, expectRejected } = prepare();
+    expect(applied(run({ kind: 'combat.start', data: { tokenIds: [tokenId] } }))).toBe(true);
+    expectRejected(split());
+    const tiny = prepare({ cp: 1, sp: 1, ep: 1, gp: 1, pp: 1 });
+    tiny.expectRejected(tiny.split());
   });
 });
 

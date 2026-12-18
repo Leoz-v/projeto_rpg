@@ -71,6 +71,8 @@ const CombatJoinSchema = z
     surprisedTokenIds: z.array(UuidSchema).max(MAX_COMBATANTS).optional(),
   })
   .refine((d) => (d.surprisedTokenIds ?? []).every((id) => d.tokenIds.includes(id)), { message: 'surpreso fora da lista de tokens' });
+export const EncounterRecipientsSchema = z.array(UuidSchema).min(1).max(MAX_COMBATANTS)
+  .refine(ids => new Set(ids).size === ids.length, 'destinatário repetido');
 const CoinsSchema = z.int().min(0).max(MAX_COINS);
 
 const NpcTransferPeerSchema = z.discriminatedUnion('kind', [
@@ -584,6 +586,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
   z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
   z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({
+    kind: z.literal('encounter.coins.split'),
+    data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterIds: EncounterRecipientsSchema }),
+  }),
   z.strictObject({ kind: z.literal('encounter.coins'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
   z.strictObject({ kind: z.literal('spell.class_source'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema, classId: IdSchema.nullable(), expectedClassId: IdSchema.nullable() }) }),
   z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),

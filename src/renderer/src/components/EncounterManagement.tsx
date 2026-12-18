@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ItemSummary, MonsterSummary, TableView } from '../../../shared/ipc';
 import { MAX_COINS, MAX_COMBATANTS, MAX_ITEM_QUANTITY, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, EncounterBlueprintSchema, type EncounterBlueprint, type Intent, type SavedEncounter } from '../../../shared/protocol';
 import { useInventoryLabels } from './inventory-labels';
+import { COINS, splitEncounterCoins } from '../../../shared/encounter-coins';
 
-const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 type Coin = typeof COINS[number];
 type Run = (intent: Intent) => Promise<boolean>;
 const number = (raw: string, min: number, max: number) => /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) >= min && Number(raw) <= max;
@@ -206,6 +206,7 @@ export function EncounterLoot({ encounter, view, action }: { encounter: SavedEnc
       <button type="submit" disabled={busy || !moneyDraft || moneyConflict}>Salvar moedas</button><button type="button" disabled={busy || !moneyDraft} onClick={() => { setMoneyDraft(null); }}>Descartar</button>
       {moneyConflict && <p role="alert">Saque alterado; descarte o rascunho.</p>}
     </form>
+    <CoinSplit key={encounter.revision} encounter={encounter} view={view} action={action} editing={!!moneyDraft} />
     <h4>Transferências</h4>
     <div className="row"><label>Personagem<select value={characterId} onChange={(e) => { setCharacter(e.target.value); setInstance(''); }}><option value="">Selecionar…</option>{Object.values(view.state.characters).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <label>Direção<select value={direction} onChange={(e) => { setDirection(e.target.value === 'deposit' ? 'deposit' : 'withdraw'); setInstance(''); }}><option value="withdraw">Saque → personagem</option><option value="deposit">Personagem → saque</option></select></label></div>
@@ -218,4 +219,55 @@ export function EncounterLoot({ encounter, view, action }: { encounter: SavedEnc
     }}><label>Moeda<select value={coin} onChange={(e) => { const c = COINS.find((v) => v === e.target.value); if (c) setCoin(c); }}>{COINS.map((c) => <option key={c} value={c}>{c.toUpperCase()} ({source?.currency[c] ?? 0})</option>)}</select></label>
       <label>Quantidade<input type="number" min={1} max={source?.currency[coin] ?? 1} value={coinQuantity} onChange={(e) => { setCoinQuantity(e.target.value); }} /></label><button type="submit" disabled={!canTransfer || !source || !number(coinQuantity, 1, source.currency[coin])}>Transferir moedas</button></form>
   </section>;
+}
+
+function formatCoins(currency: SavedEncounter['inventory']['currency']) {
+  return COINS.filter(coin => currency[coin] > 0).map(coin => `${currency[coin]} ${coin.toUpperCase()}`).join(' · ') || '0';
+}
+
+function CoinSplit({ encounter, view, action, editing }: {
+  encounter: SavedEncounter; view: TableView; action: Action; editing: boolean;
+}) {
+  const [ids, setIds] = useState<string[]>([]);
+  const characters = Object.values(view.state.characters);
+  const split = splitEncounterCoins(encounter.inventory.currency, ids.length);
+  const unavailable = ids.some(id => !view.state.characters[id] || view.state.characters[id].form);
+  const overflow = split && ids.some(id => {
+    const character = view.state.characters[id];
+    return character && COINS.some(coin => character.inventory.currency[coin] + split.share[coin] > MAX_COINS);
+  });
+  const blocked = editing || !!view.state.combat || action.busy;
+  return <fieldset className="stack" disabled={blocked}>
+    <legend>Dividir moedas do saque</legend>
+    {editing ? <p className="hint">Salve ou descarte as alterações nas moedas antes de dividir.</p>
+      : view.state.combat ? <p className="hint">Distribua o saque fora de combate.</p>
+      : <p className="hint">Selecione os personagens que receberão partes iguais, sem trocar moedas.</p>}
+    {characters.length === 0 && <p className="hint">Nenhum personagem na mesa.</p>}
+    <div className="row">
+      {characters.map(c => {
+        const checked = ids.includes(c.id);
+        return <label className="check" key={c.id}>
+          <input type="checkbox" checked={checked} disabled={!checked && (!!c.form || ids.length >= MAX_COMBATANTS)}
+            onChange={() => { setIds(checked ? ids.filter(id => id !== c.id) : [...ids, c.id]); }} />
+          {c.name}{characters.some(other => other.id !== c.id && other.name === c.name) && ` · ${c.id.slice(0, 8)}`}
+          {c.form ? ' (transformado)' : ''}
+        </label>;
+      })}
+    </div>
+    <div aria-live="polite">
+      {split && <>
+        <p>Cada personagem recebe: <strong>{formatCoins(split.share)}</strong></p>
+        <p>Fica no saque: <strong>{formatCoins(split.remainder)}</strong></p>
+        {unavailable ? <p role="alert">Personagem indisponível. Revise a seleção.</p>
+          : overflow ? <p role="alert">A divisão ultrapassa o limite de moedas de um personagem.</p>
+          : !split.hasShare && <p className="hint">Não há moedas suficientes para dividir.</p>}
+      </>}
+    </div>
+    <div className="row">
+      <button type="button" disabled={blocked || !split?.hasShare || unavailable || !!overflow} onClick={() => {
+        void action.run({ kind: 'encounter.coins.split', data: { ...base(encounter), characterIds: ids } });
+      }}>Dividir moedas ({ids.length})</button>
+      <button type="button" disabled={!ids.length} onClick={() => { setIds([]); }}>Limpar seleção</button>
+    </div>
+  </fieldset>;
 }
