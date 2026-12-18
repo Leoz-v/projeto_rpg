@@ -41,7 +41,7 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
         if (!event.repeat) toggle('ruler');
       } else if (event.key === 'Escape') {
         onEscape?.();
-        if (active === 'ruler' || active === 'route') toggle(active);
+        if (active === 'ruler' || active === 'route' || active === 'pins') toggle(active);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -85,6 +85,9 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
           <Icon name="map-pin" />
         </button>
       )}
+      <button type="button" {...button('pins')} aria-label="Marcadores da cena" title="Marcadores da cena">
+        <Icon name="list" />
+      </button>
       <button type="button" {...button('lighting')} aria-label="Luz" title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão">
         <Icon name="lightbulb" />
       </button>

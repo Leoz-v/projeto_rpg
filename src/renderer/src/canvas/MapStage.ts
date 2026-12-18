@@ -563,6 +563,10 @@ export class MapStage {
   }
 
   /** Converte coordenadas de viewport (`clientX`, `clientY`) para o mundo lógico. */
+  projectPin(position: Point): Point {
+    return worldToScreen(this.camera, position);
+  }
+
   clientToWorld(clientX: number, clientY: number): Point {
     const rect = this.app.canvas.getBoundingClientRect();
     return screenToWorld(this.camera, { x: clientX - rect.left, y: clientY - rect.top });

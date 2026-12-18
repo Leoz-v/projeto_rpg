@@ -1,0 +1,14 @@
+import type { SessionState } from '../../shared/protocol';
+
+/** Use a visão filtrada de quem pede o download, ou o estado completo para recuperação. */
+export function sessionAssets(state: SessionState): Set<string> {
+  const hashes = [
+    ...Object.values(state.maps).flatMap(m => [
+      m.background, m.scene3d, ...m.pins.map(p => p.content.kind === 'image' ? p.content.image : null),
+    ]),
+    ...Object.values(state.tokens).map(t => t.image),
+    ...Object.values(state.characters).map(c => c.portrait),
+    ...(state.combat?.combatants ?? []).map(c => c.event?.image),
+  ];
+  return new Set(hashes.filter((hash): hash is string => !!hash));
+}

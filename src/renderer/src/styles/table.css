@@ -755,3 +755,52 @@
 .compendium-result-row[data-compendium-draggable="true"] summary { cursor: grab; touch-action: none; user-select: none; }
 .compendium-result-row[data-compendium-dragging="true"] summary { cursor: grabbing; }
 .compendium-drop-notice { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 100001; display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; background: var(--panel, #211b19); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 16px #0008; max-width: calc(100vw - 2rem); }
+
+.scene-pins, .pin-placement {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scene-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-100%, -100%);
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  font-size: 1.25rem;
+  border: 1px solid var(--bg);
+  border-radius: 50% 50% 50% 3px;
+  box-shadow: var(--depth);
+}
+.scene-pin[data-private="true"] { background: var(--panel); color: var(--accent); border: 1px dashed currentColor; }
+.pin-placement { z-index: 10; pointer-events: auto; cursor: crosshair; }
+.pin-hint {
+  position: absolute;
+  z-index: 11;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: .5rem;
+}
+.pin-hint button { margin-left: .5rem; }
+.pin-list { width: min(16rem, 70cqw); }
+.pin-list button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.pin-list small { display: block; color: var(--accent); }
+.pin-dialog {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--depth);
+  width: min(30rem, 90vw);
+}
+.pin-dialog::backdrop { background: #08091299; }
+.pin-dialog:has(img) { width: fit-content; max-width: 90vw; }
+.pin-dialog img { display: block; max-width: 100%; max-height: 65vh; margin-inline: auto; }
+.pin-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pin-dialog .row { margin-top: .75rem; flex-wrap: wrap; }

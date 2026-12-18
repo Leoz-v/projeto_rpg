@@ -236,6 +236,7 @@ export function createMap(ctx: SessionContext, data: IntentData<'map.create'>): 
     lights: [],
     propLightOverrides: {},
     traps: [],
+    pins: [],
   };
   const ops: PatchOp[] = [{ op: 'add', path: toPointer('maps', map.id), value: map }];
   if (ctx.current.activeMapId === null) ops.push({ op: 'replace', path: '/activeMapId', value: map.id });
@@ -256,6 +257,9 @@ export function updateMap(ctx: SessionContext, data: IntentData<'map.update'>): 
   const nextWidth = data.width ?? map.width;
   const nextHeight = data.height ?? map.height;
   if (nextWidth !== map.width || nextHeight !== map.height) {
+    if (map.pins.some(pin => pin.position.x >= nextWidth * WORLD_UNITS_PER_CELL || pin.position.y >= nextHeight * WORLD_UNITS_PER_CELL)) {
+      throw violation('Remova os marcadores fora dos novos limites do mapa antes de reduzir o tamanho');
+    }
     const fresh = defaultMapFog(nextWidth, nextHeight);
     ops.push({
       op: 'replace',

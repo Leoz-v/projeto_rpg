@@ -352,6 +352,7 @@ function redactMap(
     lights: visibleLights(map, state, viewer, isPrecise),
     // As armadilhas escondidas são só do mestre (nota 0128).
     traps: [],
+    pins: map.pins.filter(pin => pin.revealed),
   };
 }
 
@@ -822,6 +823,7 @@ const TOKEN_PATH = /^\/tokens\/([^/]+)$/;
 const TOKEN_ANY_PATH = /^\/tokens\/([^/]+)(?:\/|$)/;
 const MAP_PATH = /^\/maps\/([^/]+)$/;
 const MAP_WALLS_PATH = /^\/maps\/([^/]+)\/walls$/;
+const MAP_PINS_PATH = /^\/maps\/([^/]+)\/pins(?:\/|$)/;
 const MAP_TRAPS_PATH = /^\/maps\/([^/]+)\/traps(?:\/|$)/;
 const MAP_LIGHTS_PATH = /^\/maps\/([^/]+)\/lights(?:\/|$)/;
 const MAP_FOG_PATH = /^\/maps\/([^/]+)\/fog$/;
@@ -962,6 +964,15 @@ export function opsFor(
     }
     // As armadilhas escondidas são só do mestre (nota 0128).
     if (MAP_TRAPS_PATH.test(op.path)) return [];
+    // Os índices do mestre incluem segredos. Envie apenas a lista pública quando ela mudar.
+    const pinMapId = MAP_PINS_PATH.exec(op.path)?.[1];
+    if (pinMapId) {
+      const after = state.maps[pinMapId]?.pins.filter(pin => pin.revealed);
+      if (!after) return [];
+      const before = prevState?.maps[pinMapId]?.pins.filter(pin => pin.revealed);
+      if (before && JSON.stringify(before) === JSON.stringify(after)) return [];
+      return [{ op: 'replace', path: toPointer('maps', pinMapId, 'pins'), value: after }];
+    }
     const wallsPath = MAP_WALLS_PATH.exec(op.path);
     if (wallsPath?.[1] !== undefined && op.op !== 'remove') {
       const map = state.maps[wallsPath[1]];

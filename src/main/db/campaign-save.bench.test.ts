@@ -20,7 +20,7 @@ function largeCampaign(gm: string): SessionState {
   const maps = Array.from({ length: MAPS }, (_, i) => ({
     id: randomUUID(), name: `Mapa ${i}`, width: 60, height: 40, background: null,
     cellPx: null, scene3d: null, fog: defaultMapFog(60, 40), walls: [], lighting: defaultMapLighting(),
-    lights: [], propLightOverrides: {}, traps: [],
+    lights: [], propLightOverrides: {}, traps: [], pins: [],
   }));
   const tokens = maps.flatMap((map) => Array.from({ length: TOKENS_PER_MAP }, (_, i) => makeToken({
     id: randomUUID(), mapId: map.id, position: { x: i * 100, y: 0 },

@@ -4049,3 +4049,59 @@ describe('HostSession: entry-level journal patches', () => {
     expect(second.change?.ops).toMatchObject([{ op: 'add', path: path + '/0', value: entry }]);
   });
 });
+
+describe('scene pins', () => {
+  it('sends only explicitly revealed pins, including when a private pin precedes a public one', () => {
+    const session = setup();
+    const { mapId } = withMap(session);
+    const position = { x: 123, y: 99 };
+    const content = { kind: 'text' as const, text: 'Passagem secreta' };
+    const create = { kind: 'pin.create' as const, data: { mapId, position, content } };
+    expect(rejection(session.handle(ANA.playerId, create))).toBe('not_allowed');
+    const change = session.handle(GM.playerId, create).change;
+    if (!change) throw new Error('missing pin');
+    expect(session.patchFor(change, ANA.playerId).ops).toEqual([]);
+    expect(session.snapshotFor(ANA.playerId).state.maps[mapId]?.pins).toEqual([]);
+    const first = session.state.maps[mapId]?.pins[0];
+    if (!first) throw new Error('missing pin');
+    expect(first.revealed).toBe(false);
+    const data = { mapId, pinId: first.id };
+    for (const kind of ['pin.reveal', 'pin.remove'] as const) {
+      expect(rejection(session.handle(ANA.playerId, { kind, data }))).toBe('not_allowed');
+    }
+    expect(rejection(session.handle(ANA.playerId, { kind: 'pin.edit', data: { ...data, content } }))).toBe('not_allowed');
+    session.handle(GM.playerId, { kind: 'pin.create', data: { mapId, position, content: { kind: 'text', text: 'Farol' } } });
+    const second = session.state.maps[mapId]?.pins[1];
+    if (!second) throw new Error('missing second pin');
+    const before = session.viewFor(ANA.playerId);
+    const reveal = session.handle(GM.playerId, { kind: 'pin.reveal', data: { mapId, pinId: second.id } }).change;
+    if (!reveal) throw new Error('missing change');
+    const ops = session.patchFor(reveal, ANA.playerId).ops;
+    expect(JSON.stringify(ops)).not.toContain(first.id);
+    const after = applyPatch(before, ops);
+    expect(after.maps[mapId]?.pins).toEqual([{ ...second, revealed: true }]);
+    expect(after).toEqual(session.viewFor(ANA.playerId));
+    const edit = session.handle(GM.playerId, { kind: 'pin.edit', data: { ...data, content: { kind: 'text', text: 'Alçapão' } } }).change;
+    if (!edit) throw new Error('missing edit');
+    expect(session.patchFor(edit, ANA.playerId).ops).toEqual([]);
+    expect(session.state.maps[mapId]?.pins[0]?.content).toEqual({ kind: 'text', text: 'Alçapão' });
+    const remove = session.handle(GM.playerId, { kind: 'pin.remove', data: { mapId, pinId: second.id } }).change;
+    if (!remove) throw new Error('missing removal');
+    expect(applyPatch(after, session.patchFor(remove, ANA.playerId).ops).maps[mapId]?.pins).toEqual([]);
+  });
+
+  it('rejects malformed content, implicit reveals, invalid assets and out-of-map points', () => {
+    const session = setup({ readAsset: sha => sha === KNOWN_IMAGE ? Buffer.from('{}') : undefined });
+    const { mapId } = withMap(session);
+    const position = { x: 10, y: 10 };
+    const content = { kind: 'text' as const, text: 'Pista' };
+    for (const text of [' ', 'a'.repeat(501)]) {
+      expect(IntentSchema.safeParse({ kind: 'pin.create', data: { mapId, position, content: { kind: 'text', text } } }).success).toBe(false);
+    }
+    expect(IntentSchema.safeParse({ kind: 'pin.create', data: { mapId, position, content, revealed: true } }).success).toBe(false);
+    for (const image of [KNOWN_IMAGE, UNKNOWN_IMAGE]) {
+      expect(rejection(session.handle(GM.playerId, { kind: 'pin.create', data: { mapId, position, content: { kind: 'image', image } } }))).toBe('rule_violation');
+    }
+    expect(rejection(session.handle(GM.playerId, { kind: 'pin.create', data: { mapId, position: { x: 1000, y: 0 }, content } }))).toBe('rule_violation');
+  });
+});
