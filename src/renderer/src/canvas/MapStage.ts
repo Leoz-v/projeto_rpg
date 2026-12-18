@@ -110,6 +110,7 @@ export interface Scene {
   /** Ferramenta de edição de paredes/portas no 2D (só para o mestre). */
   wallTool?: WallTool;
   keyboardMovementBlocked?: boolean;
+  onMapPing?: (point: Point) => void;
   /** Perfis de visão por token vindos da ficha/monstro (IPC). */
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   /** Personagens da sessão, para associar dono e condições à visão. */
@@ -538,6 +539,10 @@ export class MapStage {
   /** Centro da área visível, no mundo: onde o mestre coloca um token novo. */
   viewCenter(): Point {
     return screenToWorld(this.camera, { x: this.app.screen.width / 2, y: this.app.screen.height / 2 });
+  }
+
+  projectPing(point: Point): Point {
+    return worldToScreen(this.camera, point);
   }
 
   readonly zoomLevel = (): number => this.camera.zoom;
@@ -1628,6 +1633,11 @@ export class MapStage {
         this.events.onTargetTemplate?.([...best.targetTokenIds], e.shiftKey);
         return;
       }
+    }
+
+    if (this.scene.onMapPing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      this.scene.onMapPing(screenToWorld(this.camera, e.global));
+      return;
     }
 
     // Clique esquerdo no canvas vazio: fecha HUD e limpa seleção (sem fazer pan).

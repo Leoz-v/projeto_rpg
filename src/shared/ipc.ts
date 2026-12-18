@@ -4,7 +4,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -396,6 +396,7 @@ export interface TableView {
 }
 
 export type TableEvent =
+  | { kind: 'mapPing'; ping: MapPing }
   | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
   | { kind: 'closed'; message: string };

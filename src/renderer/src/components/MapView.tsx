@@ -26,6 +26,7 @@ import { MapHud, useMapHud } from './MapHud';
 import type { WallTool } from './lighting-hud-helpers';
 import { dropTokenOnMap, getActiveMapDrag, hasMapDrag, mapDragLabel, readMapDrag } from './map-drag';
 import { Map3DView } from './Map3DView';
+import { MapPings, pingHandler } from './MapPings';
 import { useTeleportMist } from './use-teleport-mist';
 import { RulerOptionsBar } from './RulerControls';
 import { TargetHudControls } from './TargetHudControls';
@@ -414,6 +415,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
     const previewToken = previewId === null ? undefined : state.tokens[previewId];
     stage?.setScene({
       map: renderedMap,
+      ...(renderedMap && !state.combat && previewId === null && !lightPlacement.pending && !rendering3d
+        ? { onMapPing: pingHandler(renderedMap, setError) } : {}),
       templates: templateShapes,
       // As armadilhas escondidas (nota 0128): o estado do jogador chega sempre sem elas.
       traps: isGm && previewId === null ? (map?.traps ?? []).map((t) => ({ shape: { shape: 'square' as const, corner: { x: t.x, y: t.y }, size: t.size }, armed: t.armed })) : [],
@@ -438,7 +441,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       bakedPropLights,
       keyboardMovementBlocked: lightPlacement.pending !== null,
     });
-  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement]);
+  }, [stage, templateShapes, templateTargets, map, activeRenderedBg, state.tokens, state.characters, state.combat, maxima, visionProfiles, bakedPropLights, info.role, info.playerId, isGm, highlightId, selectedIds, targetedIds, targetingSettings, otherTargets, primarySelectedId, previewTokenVision, previewId, preview, previewPlayerId, renderedMap, fogTool, stageWallTool, lightPlacement.pending, teleportPlacement, rendering3d]);
 
   useTeleportMist(view,stage!==null&&previewId===null,events=>stage?.playTeleportMist(events));
 
@@ -489,6 +492,9 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
       onDrop={handleDrop}
     >
       <div ref={host} className={lightPlacement.pending ? 'map-canvas light-placement' : 'map-canvas'} />
+      {map && stage && !rendering3d && previewId === null && !state.combat && (
+        <MapPings key={map.id} mapId={map.id} stage={stage} players={state.players} />
+      )}
       {map && stage && <MapZoom stage={stage} />}
       {dropHoverLabel !== null && (
         <p className="map-drop-hint" role="status">

@@ -171,3 +171,72 @@ describe('HostSession: fog of war', () => {
     if (res.result.status === 'rejected') expect(res.result.code).toBe('rule_violation');
   });
 });
+
+describe('map.ping', () => {
+  function mapTable() {
+    const session = setup();
+    const gm = (intent: Intent) => {
+      expect(session.handle(GM.playerId, intent).result.status).toBe('applied');
+    };
+    gm({ kind: 'map.create', data: { name: 'Mina', width: 10, height: 10 } });
+    const mapId = session.state.activeMapId ?? '';
+    gm({ kind: 'token.create', data: { mapId, name: 'Ana', position: { x: 0, y: 0 }, size: 'medium', ownerIds: [ANA.playerId] } });
+    const tokenId = Object.keys(session.state.tokens)[0] ?? '';
+    const ping = (playerId: string, x = 150, y = 50, map = mapId) =>
+      session.handle(playerId, { kind: 'map.ping', data: { mapId: map, point: { x, y } } });
+    return { session, gm, mapId, tokenId, ping };
+  }
+
+  it('sends a live world point without a patch, revision, or snapshot change', () => {
+    const { session, mapId, ping } = mapTable();
+    const before = session.snapshotFor(ANA.playerId);
+    const rev = session.rev;
+    const result = ping(ANA.playerId, 567, 324);
+    expect(result.result).toEqual({ status: 'applied', rev });
+    expect(result.change).toBeUndefined();
+    expect(result.mapPing).toEqual({
+      ping: { mapId, point: { x: 567, y: 324 }, playerId: ANA.playerId },
+      recipients: new Set([GM.playerId, ANA.playerId, BRUNO.playerId]),
+    });
+    expect(session.snapshotFor(ANA.playerId)).toEqual(before);
+    expect(session.rev).toBe(rev);
+  });
+
+  it('does not disclose a hidden token by refusing the player’s apparently empty point', () => {
+    const { gm, tokenId, ping } = mapTable();
+    gm({ kind: 'token.hidden', data: { tokenId, hidden: true } });
+    expect(ping(BRUNO.playerId, 45, 45).result.status).toBe('applied');
+    expect(ping(GM.playerId, 45, 45).result.status).toBe('rejected');
+  });
+
+  it('checks sender and recipients against manual fog and current sight, excluding memory', () => {
+    const { gm, mapId, tokenId, ping } = mapTable();
+    gm({ kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells: [{ x: 1, y: 0 }] } });
+    expect(ping(ANA.playerId).result.status).toBe('rejected');
+    expect(ping(GM.playerId).mapPing?.recipients).toEqual(new Set([GM.playerId]));
+    gm({ kind: 'fog.manual.paint', data: { mapId, mode: 'reveal', cells: [{ x: 1, y: 0 }] } });
+    gm({ kind: 'fog.config', data: { mapId, autoEnabled: true, visionFeet: 10, rememberExplored: true } });
+    expect(ping(ANA.playerId).mapPing?.recipients).toEqual(new Set([GM.playerId, ANA.playerId]));
+    expect(ping(BRUNO.playerId).result.status).toBe('rejected');
+    gm({ kind: 'token.move', data: { tokenId, to: { x: 800, y: 800 } } });
+    expect(ping(ANA.playerId).result.status).toBe('rejected');
+    expect(ping(GM.playerId).mapPing?.recipients).toEqual(new Set([GM.playerId]));
+  });
+
+  it('rejects occupied, off-map and inactive points and leaves combat token pings intact', () => {
+    const { session, gm, tokenId, ping } = mapTable();
+    expect(ping(ANA.playerId, 99, 99).result.status).toBe('rejected');
+    expect(ping(GM.playerId, 1000, 300).result.status).toBe('rejected');
+    expect(ping(GM.playerId, 300, 1000).result.status).toBe('rejected');
+    gm({ kind: 'map.create', data: { name: 'Outro', width: 10, height: 10 } });
+    const inactive = Object.keys(session.state.maps).find(id => id !== session.state.activeMapId);
+    expect(ping(GM.playerId, 150, 50, inactive).result.status).toBe('rejected');
+    gm({ kind: 'combat.prepare', data: { tokenIds: [tokenId] } });
+    expect(ping(GM.playerId).result.status).toBe('rejected');
+    gm({ kind: 'combat.roll', data: { tokenId } });
+    gm({ kind: 'combat.begin', data: {} });
+    expect(ping(ANA.playerId).result.status).toBe('rejected');
+    gm({ kind: 'combat.ping', data: { tokenId } });
+    expect(session.viewFor(ANA.playerId).combat?.ping?.tokenId).toBe(tokenId);
+  });
+});

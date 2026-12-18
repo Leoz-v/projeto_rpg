@@ -12,6 +12,7 @@ import {
   HANDSHAKE_TIMEOUT_MS,
   type HandshakeRejectReason,
   type Intent,
+  type MapPing,
   MAX_FRAME_BYTES,
   PING_INTERVAL_MS,
   PONG_TIMEOUT_MS,
@@ -46,6 +47,7 @@ export interface HostServerOptions {
   identityKeys?: PlayerIdentityKeys;
   /** Prazos (só os testes mudam). */
   timings?: Partial<{ handshakeMs: number; pingIntervalMs: number; pongTimeoutMs: number }>;
+  onMapPing?: (ping: MapPing) => void;
   /** Cada mudança de estado, para a tela do mestre (visão completa). */
   onChange?: (change: StateChange) => void;
   /** Problemas que não chegam a nenhum cliente. */
@@ -124,6 +126,7 @@ export class HostServer {
   /** `Intent` do mestre local (via IPC): o mesmo executor, a mesma transmissão. */
   dispatch(playerId: string, intent: Intent): IntentOutcome {
     const outcome = this.options.session.handle(playerId, intent);
+    if (outcome.mapPing) this.broadcastMapPing(outcome.mapPing);
     if (outcome.change) this.broadcast(outcome.change);
     return outcome;
   }
@@ -377,7 +380,15 @@ export class HostServer {
     const outcome = this.options.session.handle(playerId, message.payload);
     this.send(peer, { type: 'IntentResult', replyTo: message.id, payload: outcome.result });
     if (outcome.resync) this.snapshot(peer, playerId);
+    if (outcome.mapPing) this.broadcastMapPing(outcome.mapPing);
     if (outcome.change) this.broadcast(outcome.change);
+  }
+
+  private broadcastMapPing({ ping, recipients }: NonNullable<IntentOutcome['mapPing']>): void {
+    for (const peer of this.peers) {
+      if (peer.playerId && recipients.has(peer.playerId)) this.send(peer, { type: 'MapPing', payload: ping });
+    }
+    this.options.onMapPing?.(ping);
   }
 
   private sendState(

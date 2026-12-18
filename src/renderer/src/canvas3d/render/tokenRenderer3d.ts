@@ -1,6 +1,6 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
-import type { Point, Token } from '../../../../shared/protocol';
+import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { TeleportMist } from '../../canvas/teleport-mist';
 import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
@@ -668,6 +668,14 @@ export class TokenRenderer3d {
     return sampleGroundSurfaceY(this.grid,x*TILE_SIZE_METERS,z*TILE_SIZE_METERS,this.groundSurface?.getWalkableSurfaces()??[])/METERS_PER_FOOT;
   }
 
+  projectPing(point: Point): Point | null {
+    if (this.destroyed) return null;
+    const x = point.x * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+    const z = point.y * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+    const y = sampleGroundSurfaceY(this.grid, x, z, this.groundSurface?.getWalkableSurfaces() ?? []);
+    return this.sceneMgr.worldToCanvasPoint({ x, y, z });
+  }
+
   clientToWorld2d(clientX: number, clientY: number): Point | null {
     const ray = this.sceneMgr.clientPointToRay(clientX, clientY);
     const surfaces = this.groundSurface?.getWalkableSurfaces() ?? [];
@@ -1005,10 +1013,18 @@ export class TokenRenderer3d {
 
         if (!this.interactionEnabled || e.button !== 0) return;
 
-        this.events.onCloseHud();
         const ray = this.sceneMgr.clientPointToRay(e.clientX, e.clientY);
         const visibleTokens = Array.from(this.entries.values(), (entry) => entry.token);
         const hit = pickToken3d(ray, visibleTokens, this.grid, this.sceneMgr.viewMode, this.groundSurface, this.scatterOffsets);
+        if (!hit && this.sceneState.onMapPing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.downClient = null;
+          const ground = pickGroundSurface(this.grid, ray, this.groundSurface?.getWalkableSurfaces() ?? []);
+          if (ground) this.sceneState.onMapPing(cameraTargetToWorld2d(ground.worldX, ground.worldZ));
+          return;
+        }
+        this.events.onCloseHud();
         this.downClient = { x: e.clientX, y: e.clientY, button: 0, tokenId: hit?.id ?? null };
 
         if (!hit) return;

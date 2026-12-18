@@ -2,6 +2,7 @@ import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDe
 import { areaRestSeconds, currentHitPoints, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
 import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
+import { resolveMapPing } from './map-ping';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
@@ -186,6 +187,10 @@ export class HostSession extends SessionContext {
       const role = this.roleOf(playerId);
       if (!role || !this.isConnected(playerId)) throw notAllowed('Jogador não está na mesa');
       if (intent.kind === 'session.resync') return { result: { status: 'applied', rev: this.revision }, resync: true };
+      if (intent.kind === 'map.ping') {
+        const mapPing = resolveMapPing(this, playerId, intent.data);
+        return { result: { status: 'applied', rev: this.revision }, mapPing };
+      }
       const change = this.commit(this.opsFor(playerId, role, intent));
       return { result: { status: 'applied', rev: change.rev }, change };
     } catch (err: unknown) {
@@ -224,7 +229,7 @@ export class HostSession extends SessionContext {
     return { rev: this.revision, baseRev, ops };
   }
 
-  private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' }>): PatchOp[] {
+  private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' | 'map.ping' }>): PatchOp[] {
     switch (intent.kind) {
       case 'chat.clear':
         this.requireGm(role);

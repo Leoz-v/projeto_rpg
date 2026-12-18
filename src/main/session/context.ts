@@ -1,7 +1,7 @@
 import { spellStateBlock } from '../../shared/spell-state';
 import { type Condition, type Creature, type Defenses, type DerivedSheet, distanceFeet, effectiveConditions, type Item, type Rng, type Size, spaceSquares, type Spell, type ToolCheckTarget, withoutRevealed } from 'rules-engine';
 import type { z } from 'zod';
-import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
+import { applyPatch, type ChatEntry, type Combat, NO_CONDITIONS, type GameMap, type IntentRejectCode, type IntentResultSchema, type MapPing, type PatchOp, type Point, type Role, type SessionCharacter, type SessionState, type Token, type WallAssetMetricsResolver, WORLD_UNITS_PER_CELL } from '../../shared/protocol';
 import { withAllyAuras } from './character-auras';
 import { createSessionVisionResolver, type SessionVisionResolver } from './vision';
 import { createSceneGeometryCache, type SceneGeometryCache } from './scene-geometry';
@@ -55,6 +55,7 @@ export interface IntentOutcome {
   change?: StateChange;
   /** `session.resync`: mandar um `StateSnapshot` só para quem pediu. */
   resync?: boolean;
+  mapPing?: { ping: MapPing; recipients: ReadonlySet<string> };
 }
 
 export interface Identity {

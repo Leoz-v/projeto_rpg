@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, TableView } from '../../../shared/ipc';
-import type { Intent } from '../../../shared/protocol';
+import type { Intent, MapPing } from '../../../shared/protocol';
 import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
 
 /**
@@ -12,6 +12,12 @@ export type TableSnapshot = { status: 'loading' } | { status: 'lobby'; notice?: 
 
 let snapshot: TableSnapshot = { status: 'loading' };
 const listeners = new Set<() => void>();
+const pingListeners = new Set<(ping: MapPing) => void>();
+export function onMapPing(listener: (ping: MapPing) => void): () => void {
+  pingListeners.add(listener);
+  return () => { pingListeners.delete(listener); };
+}
+
 let started = false;
 let mistSequence=0;
 let mistEvents:{sequence:number;at:number;event:TeleportMistEvent}[]=[];
@@ -37,6 +43,13 @@ function start(): void {
       return;
     }
     if (snapshot.status !== 'table') return;
+    if (event.kind === 'mapPing') {
+      const { state } = snapshot.view;
+      if (!state.combat && state.activeMapId === event.ping.mapId) {
+        for (const listener of pingListeners) listener(event.ping);
+      }
+      return;
+    }
     if (event.kind === 'persistence') {
       if (snapshot.view.info.mode === 'host' && snapshot.view.state.campaign.id === event.campaignId) {
         set({ status: 'table', view: { ...snapshot.view, persistence: event.persistence } });
