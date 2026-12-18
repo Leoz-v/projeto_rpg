@@ -217,10 +217,10 @@ describe('CampaignDb', () => {
     const first = 'a'.repeat(88);
     const replacement = 'b'.repeat(88);
     expect(db.recoveryPlayers()).toEqual([{ id: ANA, displayName: 'Ana', previous: null }]);
-    expect(() => db.approvePlayerKey(GM, null, first)).toThrow();
-    expect(() => db.approvePlayerKey(randomUUID(), null, first)).toThrow();
+    expect(() => { db.approvePlayerKey(GM, null, first); }).toThrow();
+    expect(() => { db.approvePlayerKey(randomUUID(), null, first); }).toThrow();
     db.approvePlayerKey(ANA, null, first);
-    expect(() => db.approvePlayerKey(ANA, null, replacement)).toThrow();
+    expect(() => { db.approvePlayerKey(ANA, null, replacement); }).toThrow();
     expect(db.playerIdentityKey(ANA)).toBe(first);
     db.approvePlayerKey(ANA, first, replacement);
     db.close();

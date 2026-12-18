@@ -15,11 +15,11 @@ export function PlayerKeyDetails({ value, change, busy }: { value: string; chang
     <button type="button" disabled={busy} onClick={() => void show()}>Mostrar minha chave pública</button>
     {error && <p role="alert">{error}</p>}
     {identity && <>
-      <label>ID desta instalação<input readOnly value={identity.playerId} onFocus={e => e.target.select()} /></label>
-      <label>Minha chave pública<textarea readOnly rows={4} value={identity.publicKey} onFocus={e => e.target.select()} /></label>
+      <label>ID desta instalação<input readOnly value={identity.playerId} onFocus={e => { e.target.select(); }} /></label>
+      <label>Minha chave pública<textarea readOnly rows={4} value={identity.publicKey} onFocus={e => { e.target.select(); }} /></label>
     </>}
     <label>ID anterior (opcional, só nesta entrada)
-      <input disabled={busy} maxLength={36} value={value} onChange={e => change(e.target.value)} />
+      <input disabled={busy} maxLength={36} value={value} onChange={e => { change(e.target.value); }} />
     </label>
   </details>;
 }
@@ -66,9 +66,9 @@ export function PlayerKeyApproval({ campaignId, busy, setBusy }: {
       </select>
     </label>}
     {player && <>
-      <label>ID salvo para o jogador<input readOnly value={id} onFocus={e => e.target.select()} /></label>
+      <label>ID salvo para o jogador<input readOnly value={id} onFocus={e => { e.target.select(); }} /></label>
       <label>Chave pública enviada pelo jogador
-        <textarea rows={4} value={key} disabled={busy} onChange={e => setKey(e.target.value)} />
+        <textarea rows={4} value={key} disabled={busy} onChange={e => { setKey(e.target.value); }} />
       </label>
       <button type="button" disabled={busy || key.trim().length !== 88} onClick={() => void approve()}>
         {player.previous ? 'Revisar substituição da chave' : 'Revisar vínculo'}
