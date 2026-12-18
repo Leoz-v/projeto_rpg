@@ -4105,3 +4105,70 @@ describe('scene pins', () => {
     expect(rejection(session.handle(GM.playerId, { kind: 'pin.create', data: { mapId, position: { x: 1000, y: 0 }, content } }))).toBe('rule_violation');
   });
 });
+
+describe('HostSession: party transfer between scenes', () => {
+  function scenes() {
+    const session = setup();
+    const { mapId, tokenId } = withMap(session);
+    const sourceToken = session.state.tokens[tokenId];
+    if (!sourceToken) throw new Error('Missing source token');
+    expect(applied(session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Pousada', width: 8, height: 6 } }))).toBe(true);
+    const toMapId = Object.keys(session.state.maps).find(id => id !== mapId) ?? '';
+    const create = (mapId: string, name: string, position: { x: number; y: number }, ownerIds: string[] = []) => {
+      expect(applied(session.handle(GM.playerId, { kind: 'token.create', data: { mapId, name, position, size: 'medium', ownerIds } }))).toBe(true);
+      return Object.values(session.state.tokens).find(t => t.name === name)?.id ?? '';
+    };
+    const bruno = create(mapId, 'Bruno', { x: 100, y: 0 }, [BRUNO.playerId]);
+    const npc = create(mapId, 'Carcereiro', { x: 200, y: 0 });
+    const arrival = { x: 200, y: 200 };
+    const intent: Intent = { kind: 'map.transfer_party', data: {
+      fromMapId: mapId, toMapId, arrival,
+      placements: [{ tokenId, position: arrival }, { tokenId: bruno, position: { x: 200, y: 100 } }],
+    } };
+    return { session, sourceToken, mapId, toMapId, tokenId, bruno, npc, create, intent };
+  }
+
+  it('moves original tokens and their attached lights in one revision without moving NPCs', () => {
+    const { session, sourceToken, mapId, toMapId, tokenId, bruno, npc, intent } = scenes();
+    expect(applied(session.handle(GM.playerId, {
+      kind: 'light.add', data: { mapId, light: { name: 'Lanterna', kind: 'light', attach: { kind: 'token', tokenId } } },
+    }))).toBe(true);
+    const oldView = session.viewFor(ANA.playerId);
+    const rev = session.rev;
+    const result = session.handle(GM.playerId, intent);
+    expect(result.result).toEqual({ status: 'applied', rev: rev + 1 });
+    expect(session.state.activeMapId).toBe(toMapId);
+    expect(session.state.tokens[tokenId]).toEqual({ ...sourceToken, mapId: toMapId, position: { x: 200, y: 200 } });
+    expect(session.state.tokens[bruno]).toMatchObject({ mapId: toMapId, position: { x: 200, y: 100 } });
+    expect(session.state.tokens[npc]?.mapId).toBe(mapId);
+    expect(session.state.maps[mapId]?.lights).toEqual([]);
+    expect(session.state.maps[toMapId]?.lights[0]?.attach).toEqual({ kind: 'token', tokenId });
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+    if (!result.change) throw new Error('Missing transfer patch');
+    expect(applyPatch(oldView, session.patchFor(result.change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+  });
+
+  it('rejects player requests and an obstructed preview without changing the session', () => {
+    const { session, mapId, toMapId, intent, create } = scenes();
+    expect(rejection(session.handle(ANA.playerId, intent))).toBe('not_allowed');
+    create(toMapId, 'Barril', { x: 200, y: 100 });
+    const state = session.state;
+    const rev = session.rev;
+    const result = session.handle(GM.playerId, intent).result;
+    expect(result.status).toBe('rejected');
+    if (result.status === 'rejected') expect(result.message).toContain('prévia');
+    expect(session.rev).toBe(rev);
+    expect(session.state).toEqual(state);
+    expect(session.state.activeMapId).toBe(mapId);
+  });
+
+  it('rejects a transfer during initiative preparation', () => {
+    const { session, tokenId, bruno, intent } = scenes();
+    expect(applied(session.handle(GM.playerId, { kind: 'combat.prepare', data: { tokenIds: [tokenId, bruno] } }))).toBe(true);
+    const rev = session.rev;
+    const result = session.handle(GM.playerId, intent).result;
+    expect(result.status).toBe('rejected');
+    if (result.status === 'rejected') expect(result.message).toContain('combate');
+    expect(session.rev).toBe(rev);
+  });
+});

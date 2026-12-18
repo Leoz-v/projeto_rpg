@@ -24,6 +24,7 @@ export const PONG_TIMEOUT_MS = 30_000;
 export const WORLD_UNITS_PER_CELL = 100;
 /** Cada trecho de uma rota executa uma caminhada inteira no Host. */
 export const MAX_ROUTE_WAYPOINTS = 16;
+export const MAX_PARTY_TRANSFER_TOKENS = 16;
 /** Limites de dimensões de um mapa (em células) e da célula em pixels da imagem. */
 export const MAX_MAP_CELLS = 200;
 export const MAX_CELL_PX = 4096;
