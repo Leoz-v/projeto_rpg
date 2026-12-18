@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import type { TableEvent } from '../../shared/ipc';
 import { HostAddressSchema } from '../../shared/ipc-schemas';
+import { readRecovery } from '../recovery';
 import { AssetStore } from '../assets';
 import { AppDb, CampaignDb, CampaignLibrary } from '../db';
 import { TableController, TableError, hostUrl } from './controller';
@@ -334,6 +335,23 @@ describe('TableController: persistence failures', () => {
     } finally {
       save.mockRestore();
     }
+  });
+
+  it('restarts a failed save from a recovery export on a fresh host', async () => {
+    const { gm } = await hosted();
+    const failure = vi.spyOn(CampaignDb.prototype, 'save').mockImplementation(() => { throw new Error('disk full'); });
+    let json: string;
+    try {
+      await gm.controller.send({ kind: 'chat.message', data: { text: 'Última decisão' } });
+      expect(gm.controller.view()?.persistence?.status).toBe('failed');
+      json = gm.controller.recoverySnapshot();
+    } finally { failure.mockRestore(); }
+    await gm.controller.leave();
+    const fresh = app();
+    const id = fresh.library.restoreCopy(readRecovery(json).state);
+    const view = await fresh.controller.host({ campaign: { kind: 'existing', id }, displayName: 'Mestre', port: 0 });
+    expect(view.state.chat).toMatchObject([{ text: 'Última decisão' }]);
+    expect(view.persistence?.status).toBe('saved');
   });
 
   it('keeps unsaved changes visible, blocks closing and recovers all missed writes', async () => {

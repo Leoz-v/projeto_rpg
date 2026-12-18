@@ -76,6 +76,24 @@ export class CampaignLibrary {
     }
   }
 
+  restoreCopy(state: SessionState): string {
+    mkdirSync(this.dir, { recursive: true });
+    const campaign = { id: randomUUID(), name: 'Recuperada — ' + state.campaign.name.slice(0, 85) };
+    const file = join(this.dir, campaign.id + '.db');
+    const store = CampaignDb.create(file, campaign, this.now());
+    try {
+      try {
+        store.save({ ...state, campaign });
+        store.load();
+      } finally { store.close(); }
+      this.appDb.touchCampaign({ ...campaign, file }, this.now());
+      return campaign.id;
+    } catch (error) {
+      rmSync(file, { force: true });
+      throw error;
+    }
+  }
+
   private create(name: string): OpenCampaign {
     mkdirSync(this.dir, { recursive: true });
     const campaign = { id: randomUUID(), name };

@@ -21,7 +21,20 @@ interface FormProps {
   onError: (message: string | null) => void;
 }
 
-function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDeleted }: FormProps & { campaigns: CampaignSummary[]; onDeleted: () => void }) {
+function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onCampaignsChanged }: FormProps & { campaigns: CampaignSummary[]; onCampaignsChanged: () => void }) {
+  async function restore() {
+    setBusy(true);
+    onError(null);
+    try {
+      const result = await window.vtt.restoreRecovery();
+      if (!result.ok) { onError(result.error.message); return; }
+      if (result.value) {
+        setSelected(result.value);
+        onCampaignsChanged();
+      }
+    } finally { setBusy(false); }
+  }
+
   // Com campanhas salvas, a mais recente vem selecionada: o caso comum é continuar.
   const [selected, setSelected] = useState<string>(campaigns[0]?.id ?? NEW_CAMPAIGN);
   const [campaignName, setCampaignName] = useState('');
@@ -43,7 +56,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
       return;
     }
     setSelected(campaigns.find((c) => c.id !== target.id)?.id ?? NEW_CAMPAIGN);
-    onDeleted();
+    onCampaignsChanged();
   };
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
@@ -60,6 +73,7 @@ function HostForm({ active, busy, setBusy, preferences, campaigns, onError, onDe
   return (
     <form hidden={!active} onSubmit={(e) => void submit(e)}>
       <h2>Hospedar mesa</h2>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void restore()}>Restaurar cópia de recuperação…</button>
       <p>Como mestre, mantenha o app aberto durante a sessão.</p>
       {campaigns.length > 0 && (
         <div className="campaign-picker">
@@ -199,7 +213,7 @@ export function Lobby({ notice }: { notice?: string | undefined }) {
           {notice && !error && <p className="notice" role="status">{notice}</p>}
           {data ? (
             <>
-              <HostForm active={host} busy={busy} setBusy={setBusy} preferences={data.preferences} campaigns={data.campaigns} onError={setError} onDeleted={reloadCampaigns} />
+              <HostForm active={host} busy={busy} setBusy={setBusy} preferences={data.preferences} campaigns={data.campaigns} onError={setError} onCampaignsChanged={reloadCampaigns} />
               <JoinForm active={!host} busy={busy} setBusy={setBusy} preferences={data.preferences} onError={setError} />
             </>
           ) : <p role="status">Carregando campanhas…</p>}

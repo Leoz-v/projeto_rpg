@@ -13,6 +13,7 @@ const api: VttApi = {
   leaveTable: () => ipcRenderer.invoke(IpcChannel.leaveTable),
   retryPersistence: () => ipcRenderer.invoke(IpcChannel.retryPersistence),
   exportRecovery: () => ipcRenderer.invoke(IpcChannel.exportRecovery),
+  restoreRecovery: () => ipcRenderer.invoke(IpcChannel.restoreRecovery),
   getTable: () => ipcRenderer.invoke(IpcChannel.getTable),
   sendIntent: (intent) => ipcRenderer.invoke(IpcChannel.sendIntent, intent),
   importAsset: () => ipcRenderer.invoke(IpcChannel.importAsset),
