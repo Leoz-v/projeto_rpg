@@ -46,7 +46,7 @@ import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { dismountToken, mountAftermath, mountToken, setUnderwater } from './mounts';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, cursesOfGoneSources, endAffliction, possessionSeizes } from './afflictions';
-import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
+import { createMap, createToken, moveToken, moveTokenRoute, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
@@ -239,6 +239,8 @@ export class HostSession extends SessionContext {
         return [this.appendChat({ kind: 'message', ...this.entryBase(playerId), text: intent.data.text })];
       case 'dice.roll':
         return [this.appendChat(roll(this, playerId, intent.data))];
+      case 'token.route':
+        return moveTokenRoute(this, playerId, role, intent.data);
       case 'token.move':
         return moveToken(this, playerId, role, intent.data);
       case 'token.update':
@@ -460,6 +462,7 @@ export class HostSession extends SessionContext {
       case 'encounter.loot.remove':
       case 'encounter.loot.currency':
       case 'encounter.transfer':
+      case 'encounter.coins.split':
       case 'encounter.coins':
         return mutateEncounter(this, playerId, role, intent);
       case 'character.encumbrance': {

@@ -110,6 +110,7 @@ export interface Scene {
   /** Ferramenta de edição de paredes/portas no 2D (só para o mestre). */
   wallTool?: WallTool;
   keyboardMovementBlocked?: boolean;
+  selectingRouteToken?: boolean;
   /** Perfis de visão por token vindos da ficha/monstro (IPC). */
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   /** Personagens da sessão, para associar dono e condições à visão. */
@@ -412,6 +413,7 @@ export class MapStage {
   private lastLeftClick: { time: number; tokenId: string } | undefined;
   private lastRightClick: { time: number; tokenId: string } | undefined;
   private rulerMode = false;
+  private onWaypoint: ((world: Point) => void) | undefined;
   private rulerOptions: RulerOptions = { ...DEFAULT_RULER_OPTIONS };
   private rulerDragging = false;
   private rulerPoints: GridCell[] = [];
@@ -740,9 +742,15 @@ export class MapStage {
   }
 
   /** Ativa ou desativa a ferramenta local de régua (sem `Intent`). */
-  setRulerMode(active: boolean): void {
+  setRulerMode(active: boolean, route?: { points: GridCell[]; onWaypoint: (world: Point) => void }): void {
     if (this.destroyed) return;
     this.rulerMode = active;
+    this.onWaypoint = route?.onWaypoint;
+    if (route) {
+      this.rulerDragging = false;
+      this.rulerPoints = route.points;
+      this.renderRuler();
+    }
     if (active) {
       this.cancelDrag();
       this.pan = undefined;
@@ -1442,6 +1450,10 @@ export class MapStage {
     const token = this.scene.tokens.find((t) => t.id === id);
     const container = this.views.get(id)?.container;
     if (!token || !container) return;
+    if (this.scene.selectingRouteToken) {
+      if (this.scene.canDrag(token)) this.events.onSelect([id]);
+      return;
+    }
 
     const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
     if (
@@ -1598,7 +1610,12 @@ export class MapStage {
     if (this.rulerMode) {
       if (map) {
         this.events.onCloseHud();
-        const cell = worldToGridCell(screenToWorld(this.camera, e.global), map);
+        const world = screenToWorld(this.camera, e.global);
+        if (this.onWaypoint) {
+          this.onWaypoint(world);
+          return;
+        }
+        const cell = worldToGridCell(world, map);
         if (this.rulerOptions.shape === 'line' && e.shiftKey && this.rulerPoints.length >= 2) {
           this.rulerPoints = [...this.rulerPoints, cell];
         } else {

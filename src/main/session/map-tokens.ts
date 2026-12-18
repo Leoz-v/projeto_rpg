@@ -68,9 +68,24 @@ function extractBakedWalls(ctx: SessionContext, sceneDoc: unknown): WallSegment[
 
 const MAX_STEP_UP_FEET = 4.0;
 
-export function moveToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.move'>): PatchOp[] {
-  const token = ctx.token(data.tokenId);
+function controlledToken(ctx: SessionContext, playerId: string, role: Role, tokenId: string): Token {
+  const token = ctx.token(tokenId);
   if (role !== 'gm' && !token.ownerIds.includes(playerId)) throw notAllowed('Você não controla este token');
+  return token;
+}
+
+export function moveTokenRoute(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.route'>): PatchOp[] {
+  const { tokenId, mapId, from, waypoints } = data;
+  const token = controlledToken(ctx, playerId, role, tokenId);
+  if (token.mapId !== mapId || ctx.current.activeMapId !== mapId || token.position.x !== from.x || token.position.y !== from.y) {
+    throw violation('O mapa ou a posição inicial mudou. Planeje a rota novamente.');
+  }
+  // Cada trecho vê a posição e os efeitos do anterior. Só se confirma o conjunto.
+  return ctx.inSequence([], waypoints.map(to => () => moveToken(ctx, playerId, role, { tokenId, to, mode: 'walk' })));
+}
+
+export function moveToken(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'token.move'>): PatchOp[] {
+  const token = controlledToken(ctx, playerId, role, data.tokenId);
   const map = ctx.map(token.mapId);
   ctx.requireInside(map, data.to, token.size);
   // Montado (nota 0136): a montaria independente se move sozinha; os outros andam juntos.

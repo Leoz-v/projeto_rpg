@@ -103,6 +103,59 @@ test('dragging a token moves it for everyone, and the player moves only the own 
   await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position.x).toBeLessThan(500);
 });
 
+test('a player previews, edits and confirms a 2D route around a wall', async ({ table: { gm, player } }) => {
+  await createMap(gm, 'Desvio');
+  await placeMonster(gm, 'Wolf', { name: 'Lobo', owner: 'Ana' });
+  const mapId = (await stateOf(gm)).activeMapId;
+  if (!mapId) throw new Error('expected active map');
+  const added = await gm.page.evaluate(id => (window as unknown as { vtt: VttApi }).vtt.sendIntent({
+    kind: 'wall.add', data: { mapId: id, walls: [{ x1: 4, y1: 3, x2: 4, y2: 4, kind: 'wall' }] },
+  }), mapId);
+  expect(added).toMatchObject({ ok: true, value: { status: 'applied' } });
+  await expect.poll(async () => (await stateOf(player)).maps[mapId]?.walls).toHaveLength(1);
+
+  const { page } = player;
+  await page.getByRole('button', { name: 'Enquadrar mapa' }).click();
+  const box = await canvas(player).boundingBox();
+  if (!box) throw new Error('expected canvas');
+  const cell = Math.min((box.width - 48) / 11, (box.height - 48) / 7);
+  const click = (x: number, y: number) => page.mouse.click(box.x + box.width / 2 + cell * x, box.y + box.height / 2 + cell * y);
+  const plan = page.getByRole('button', { name: 'Planejar rota' });
+  const panel = page.getByRole('group', { name: 'Rota do token' });
+  const confirm = panel.getByRole('button', { name: 'Confirmar rota' });
+  const undo = panel.getByRole('button', { name: 'Desfazer' });
+  await plan.click();
+  await expect(page.getByText('Selecione um token que você controla.')).toBeVisible();
+  await click(0, 0);
+  await expect(confirm).toBeDisabled();
+  await click(-1, 0);
+  await click(-2, 0);
+  await expect(panel.getByRole('alert')).toContainText('Trecho 2 bloqueado');
+  await expect(confirm).toBeDisabled();
+  await undo.click();
+  await expect(confirm).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  expect((await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 500, y: 300 });
+
+  await plan.click();
+  await expect(confirm).toBeDisabled();
+  await click(0, 2);
+  await click(-2, 2);
+  await click(-2, 0);
+  await expect(panel.getByRole('status')).toContainText('30 ft (6 q)');
+  await page.keyboard.press('ArrowLeft');
+  for (const person of [gm, player]) expect((await tokenOf(person, 'Lobo'))?.position).toEqual({ x: 500, y: 300 });
+  await confirm.click();
+  await expect(panel).toBeHidden();
+  for (const person of [gm, player]) {
+    await expect.poll(async () => (await tokenOf(person, 'Lobo'))?.position).toEqual({ x: 300, y: 300 });
+  }
+  await click(-2, 0);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await tokenOf(gm, 'Lobo'))?.position).toEqual({ x: 200, y: 300 });
+});
+
 test('a player uses the flight elevation controls and the GM sees the new height', async ({ table: { gm, player } }) => {
   await createMap(gm, 'Vale');
   await placeMonster(gm, 'Giant Eagle', { name: 'Águia', owner: 'Ana' });

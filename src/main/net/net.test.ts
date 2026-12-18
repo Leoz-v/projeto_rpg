@@ -138,9 +138,9 @@ describe('handshake', () => {
     expect(Object.values(ana.state.players).map((p) => p.displayName).sort()).toEqual(['Ana', 'Mestre']);
   });
 
-  it('rejects a different protocol version with "Atualize o app"', async () => {
+  it.each([172, PROTOCOL_VERSION + 1])('rejects protocol version %i with "Atualize o app"', async (protocolVersion) => {
     const { url } = await host();
-    const err = await connectError(join(url, 'Ana', { protocolVersion: PROTOCOL_VERSION + 1 }));
+    const err = await connectError(join(url, 'Ana', { protocolVersion }));
     expect(err).toMatchObject({ reason: 'protocol_mismatch', message: 'Atualize o app' });
   });
 
