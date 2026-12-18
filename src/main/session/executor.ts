@@ -453,6 +453,7 @@ export class HostSession extends SessionContext {
       case 'encounter.loot.remove':
       case 'encounter.loot.currency':
       case 'encounter.transfer':
+      case 'encounter.coins.split':
       case 'encounter.coins':
         return mutateEncounter(this, playerId, role, intent);
       case 'character.encumbrance': {

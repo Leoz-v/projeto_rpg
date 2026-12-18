@@ -1,11 +1,12 @@
 import { chargedItem, spaceSquares, type InventoryEntry } from 'rules-engine';
-import { MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
+import { COINS, splitEncounterCoins } from '../../shared/encounter-coins';
+import { EncounterRecipientsSchema, MAX_SAVED_ENCOUNTERS, WORLD_UNITS_PER_CELL, toPointer, type EncounterBlueprint, type Intent, type PatchOp, type Role, type SavedEncounter } from '../../shared/protocol';
 import { EMPTY_INVENTORY, type SessionContext, violation } from './context';
 import { startCombat } from './combat';
 import { createToken } from './map-tokens';
 import { transferItem, transferCoins, validateTransferredInventory } from './inventory-transfer';
 
-type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' }>;
+type EncounterIntent = Extract<Intent, { kind: 'encounter.create' | 'encounter.update' | 'encounter.remove' | 'encounter.start' | 'encounter.blueprint.save' | 'encounter.reveal' | 'encounter.instantiate' | 'encounter.loot.add' | 'encounter.loot.remove' | 'encounter.loot.currency' | 'encounter.transfer' | 'encounter.coins' | 'encounter.coins.split' }>;
 export function mutateEncounter(ctx: SessionContext, playerId: string, role: Role, intent: EncounterIntent): PatchOp[] {
   ctx.requireGm(role);
   const encounters = ctx.current.encounters ?? {};
@@ -56,6 +57,22 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     return startCombat(ctx, playerId, { tokenIds });
   }
   const inventory = structuredClone(current.inventory);
+  if (intent.kind === 'encounter.coins.split') {
+    const { characterIds } = intent.data;
+    if (!EncounterRecipientsSchema.safeParse(characterIds).success) throw violation('Destinatários inválidos');
+    const split = splitEncounterCoins(inventory.currency, characterIds.length);
+    if (!split?.hasShare) throw violation('Não há moedas suficientes para dividir');
+    const credits = characterIds.map((id): PatchOp => {
+      const character = transferCharacter(ctx, id);
+      const personal = { ...character.inventory, currency: { ...character.inventory.currency } };
+      for (const coin of COINS) {
+        const quantity = split.share[coin];
+        if (quantity > 0) transferCoins(inventory, personal, { coin, quantity, expectedQuantity: inventory.currency[coin] });
+      }
+      return { op: 'replace', path: toPointer('characters', id, 'inventory', 'currency'), value: validateTransferredInventory(personal).currency };
+    });
+    return [replace({ inventory: validateTransferredInventory(inventory) }), ...credits];
+  }
   if (intent.kind === 'encounter.loot.add') {
     const { itemId, baseItemId, variantId, spellId, quantity } = intent.data;
     const problems = ctx.deps.itemProblems(intent.data);
@@ -73,9 +90,7 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
   } else if (intent.kind === 'encounter.loot.currency') {
     inventory.currency = { ...intent.data.currency };
   } else {
-    const character = ctx.current.characters[intent.data.characterId];
-    if (!character) throw violation('Personagem não encontrado');
-    if (ctx.current.combat || character.form) throw violation('Distribua o saque fora de combate e transformação');
+    const character = transferCharacter(ctx, intent.data.characterId);
     const personal = structuredClone(character.inventory);
     const source = intent.data.direction === 'deposit' ? personal : inventory;
     const target = intent.data.direction === 'deposit' ? inventory : personal;
@@ -84,6 +99,13 @@ export function mutateEncounter(ctx: SessionContext, playerId: string, role: Rol
     return [replace({ inventory: validateTransferredInventory(inventory) }), { op: 'replace', path: toPointer('characters', character.id, 'inventory'), value: validateTransferredInventory(personal) }];
   }
   return [replace({ inventory: validateTransferredInventory(inventory) })];
+}
+
+function transferCharacter(ctx: SessionContext, id: string) {
+  const character = ctx.current.characters[id];
+  if (!character) throw violation('Personagem não encontrado');
+  if (ctx.current.combat || character.form) throw violation('Distribua o saque fora de combate e transformação');
+  return character;
 }
 
 type BlueprintItem = EncounterBlueprint['variants'][number]['loot'][number] | EncounterBlueprint['variants'][number]['enemies'][number]['equipment'][number];
