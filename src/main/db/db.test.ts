@@ -155,7 +155,7 @@ describe('CampaignDb', () => {
         ].map((kept) => ({ dice: [1, ...kept], dropped: 0, total: kept.reduce((a, b) => a + b, 0) })),
       },
     ],
-    maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] } },
+    maps: { [MAP]: { id: MAP, name: 'Caverna', width: 30, height: 20, background: null, cellPx: null, scene3d: null, fog: { ...defaultMapFog(30, 20), autoEnabled: true, visionFeet: 45, rememberExplored: false }, walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] } },
     activeMapId: MAP,
     tokens: {
       [TOKEN]: makeToken({ id: TOKEN, mapId: MAP, name: 'Goblin 1', position: { x: 300, y: 500 }, size: 'small', monsterId: 'goblin', npcJournal: { text: '', revision: 0 }, npcBiography: { biography: 'História privada', appearance: 'Capa verde' }, npcInventory: { revision: 1, inventory: { items: [{ instanceId: 'rope', itemId: 'rope', quantity: 1, equipped: false, attuned: false }], currency: { cp: 0, sp: 0, ep: 0, gp: 2, pp: 0 } } }, hp: { max: 7, damage: 2, temp: 0 }, conditions: { active: [{ condition: 'prone' }], exhaustion: 1 }, spellEffects: [{ id: HERO, name: 'Bane (Thorin)', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all', subtract: true }], spell: { characterId: HERO, spellId: 'bane' } }], rotation: 90, elevation: 15, hidden: true, dead: true, form: { monsterId: 'wolf', name: 'Wolf', source: { spellId: 'polymorph', entryId: HERO }, sourceName: 'Polymorph', keepItems: false, keepMental: false, spells: false, concentration: { characterId: HERO, spellId: 'polymorph' }, vanishTempHp: true, endsWithoutTempHp: true, locked: true, size: 'small' }, shift: { formId: 'wolf', size: 'small' } }),
@@ -599,13 +599,13 @@ describe('CampaignDb', () => {
     const migrated = CampaignDb.open(path);
     expect(migrated.migration).toEqual({ from: 1, to: CAMPAIGN_DB_SCHEMA_VERSION, backup: `${path}.bak` });
     const loaded = migrated.load();
-    expect(loaded.maps[MAP]).toEqual({ id: MAP, name: 'Antigo', width: 20, height: 15, background: null, cellPx: null, scene3d: null, fog: defaultMapFog(20, 15), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] });
+    expect(loaded.maps[MAP]).toEqual({ id: MAP, name: 'Antigo', width: 20, height: 15, background: null, cellPx: null, scene3d: null, fog: defaultMapFog(20, 15), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] });
 
     const withGrid = randomUUID();
     const with3d = randomUUID();
     const sha = 'a'.repeat(64);
     const sha3d = 'b'.repeat(64);
-    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [] };
+    const calibratedMap = { id: withGrid, name: 'Calibrado', width: 30, height: 20, background: sha, cellPx: 70, scene3d: null, fog: defaultMapFog(30, 20), walls: [], lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [] };
     const map3d = {
       id: with3d,
       name: 'Masmorra 3D',
@@ -622,7 +622,7 @@ describe('CampaignDb', () => {
       lighting: defaultMapLighting('interior', 'night'),
       lights: [],
       propLightOverrides: {},
-      traps: [],
+      traps: [], pins: [],
     };
     migrated.save({
       ...loaded,

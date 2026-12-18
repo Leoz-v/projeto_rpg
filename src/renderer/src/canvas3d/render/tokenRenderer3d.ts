@@ -1,6 +1,6 @@
 import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
 import { Container, Graphics, ImageSource, Text, Texture } from 'pixi.js';
-import type { Point, Token } from '../../../../shared/protocol';
+import { type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../../shared/protocol';
 import { TeleportMist } from '../../canvas/teleport-mist';
 import { mistStillVisible,type TeleportMistEvent } from '../../canvas/teleport-mist-events';
 import { type LightHudTarget, pickLightHudMarker } from '../../components/lighting-hud-helpers';
@@ -666,6 +666,14 @@ export class TokenRenderer3d {
 
   teleportGroundFeet(x:number,z:number):number{
     return sampleGroundSurfaceY(this.grid,x*TILE_SIZE_METERS,z*TILE_SIZE_METERS,this.groundSurface?.getWalkableSurfaces()??[])/METERS_PER_FOOT;
+  }
+
+  projectPin(position: Point): Point | null {
+    if (this.destroyed) return null;
+    const x = position.x / WORLD_UNITS_PER_CELL * TILE_SIZE_METERS;
+    const z = position.y / WORLD_UNITS_PER_CELL * TILE_SIZE_METERS;
+    const y = sampleGroundSurfaceY(this.grid, x, z, this.groundSurface?.getWalkableSurfaces() ?? []);
+    return this.sceneMgr.view.worldToScreen({ x, y, z }) ?? null;
   }
 
   clientToWorld2d(clientX: number, clientY: number): Point | null {

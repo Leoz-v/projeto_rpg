@@ -3,7 +3,7 @@ import { type KeyboardEvent, useCallback, useId, useState } from 'react';
 import type { FogTool } from '../canvas/fog-render';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 
-type MapTool = 'targets' | 'ruler' | 'lighting' | 'walls' | 'fog';
+type MapTool = 'targets' | 'ruler' | 'lighting' | 'walls' | 'fog' | 'pins';
 
 /** The toolbar scrolls independently. Keep its panel beside the rail and inside the map. */
 function observeMap(button: ReferenceType, panel: HTMLElement, update: () => void) {

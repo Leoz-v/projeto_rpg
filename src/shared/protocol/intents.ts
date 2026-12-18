@@ -8,7 +8,7 @@ import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusF
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { ContentPayloadSchema } from './content';
-import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { PinContentSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -175,6 +175,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       })
       .refine((d) => d.name !== undefined || d.width !== undefined || d.height !== undefined || d.scene3d !== undefined, { message: 'nada para alterar' }),
   }),
+  z.strictObject({ kind: z.literal('pin.create'), data: z.strictObject({ mapId: UuidSchema, position: PointSchema, content: PinContentSchema }) }),
+  z.strictObject({ kind: z.literal('pin.edit'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema, content: PinContentSchema }) }),
+  z.strictObject({ kind: z.literal('pin.reveal'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('pin.remove'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('map.activate'), data: z.strictObject({ mapId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('token.create'),

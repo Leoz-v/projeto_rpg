@@ -5,6 +5,7 @@ import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from '.
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
+import { mutatePin } from './pins';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
@@ -244,6 +245,12 @@ export class HostSession extends SessionContext {
         return updateToken(this, playerId, role, intent.data);
       case 'token.target':
         return setPlayerTargets(this, playerId, role, intent.data);
+      case 'pin.create':
+      case 'pin.edit':
+      case 'pin.reveal':
+      case 'pin.remove':
+        this.requireGm(role);
+        return mutatePin(this, intent);
       case 'map.create':
         this.requireGm(role);
         return createMap(this, intent.data);

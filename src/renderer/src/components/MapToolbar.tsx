@@ -41,7 +41,7 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
         if (!event.repeat) toggle('ruler');
       } else if (event.key === 'Escape') {
         onEscape?.();
-        if (active === 'ruler') toggle('ruler');
+        if (active === 'ruler' || active === 'pins') toggle(active);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -79,6 +79,9 @@ export function MapToolbar({ tools, isGm, targetCount, onClearTargets, onViewerM
       )}
       <button type="button" {...button('ruler')} aria-label="Régua" aria-keyshortcuts="R" title="Medir distância ou área de impacto (R)">
         <Icon name="ruler" />
+      </button>
+      <button type="button" {...button('pins')} aria-label="Marcadores da cena" title="Marcadores da cena">
+        <Icon name="map-pin" />
       </button>
       <button type="button" {...button('lighting')} aria-label="Luz" title="Iluminação do mapa, tochas, lanternas e magias de luz/escuridão">
         <Icon name="lightbulb" />

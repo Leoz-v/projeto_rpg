@@ -104,7 +104,7 @@ function largeMaps(): SessionState['maps'] {
     const id = randomUUID();
     const map: SessionState['maps'][string] = {
       id, name: `Área ${i} 🏰`, width: 100, height: 100, background: null, cellPx: null, scene3d: null,
-      fog: defaultMapFog(100, 100), lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [],
+      fog: defaultMapFog(100, 100), lighting: defaultMapLighting(), lights: [], propLightOverrides: {}, traps: [], pins: [],
       walls: Array.from({ length: 1_200 }, (_, j) => ({
         id: randomUUID(), kind: 'wall', open: false, locked: false, layer: 'surface', source: 'manual',
         x1: j % 60, y1: Math.floor(j / 60), x2: j % 60 + 1, y2: Math.floor(j / 60),
@@ -556,7 +556,7 @@ describe('chat window (note 0047)', () => {
       const jsonSha = store.put(json).sha256;
       const open = store.openDownload.bind(store);
       const syncRead = vi.spyOn(store, 'read');
-      const { url } = await host({ assets: {
+      const { url, session } = await host({ assets: {
         openDownload: async (sha, signal) => {
           const source = await open(sha, signal);
           if (!source || sha !== pngSha) return source;
@@ -569,6 +569,8 @@ describe('chat window (note 0047)', () => {
           } };
         },
       } });
+      session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Mapa', width: 10, height: 10, background: pngSha } });
+      session.handle(GM.playerId, { kind: 'map.create', data: { name: 'Cena', width: 10, height: 10, scene3d: jsonSha } });
       const ana = await join(url, 'Ana');
       const bia = await join(url, 'Bia');
       const download = ana.requestAsset(pngSha);

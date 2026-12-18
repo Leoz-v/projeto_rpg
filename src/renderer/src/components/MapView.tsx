@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { ScenePins } from './ScenePins';
 import { MapToolbar } from './MapToolbar';
 import { useMapToolPanel } from './useMapToolPanel';
 import { type DragEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -262,7 +263,7 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
   const teleportPlacement = placing?.teleport;
   const tools = useMapToolPanel(
     isGm ? fogTool : 'none', onFogTool, useCallback((next) => {
-      if (next === 'lighting') cancelAreaPlacement();
+      if (next === 'lighting' || next === 'pins') cancelAreaPlacement();
       setWallTool('none');
     }, []),
   );
@@ -529,7 +530,9 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
             onEdit={onEdit3dMap && map.scene3d !== null ? () => { onEdit3dMap(map); } : undefined}
             onEscape={cancelTools}
           />
-          {active && !(lightingHudOpen && placing) && (
+          {stage && !placing && <ScenePins key={map.id} map={map} isGm={isGm && previewId === null} tools={tools}
+            project={point => stage.projectPin(point)} pick={(x, y) => stage.clientToWorld(x, y)} />}
+          {active && active !== 'pins' && !(lightingHudOpen && placing) && (
             <div key={active} className="map-tool-panel" {...panelProps}>
               {active === 'targets' && (
                 <TargetHudControls

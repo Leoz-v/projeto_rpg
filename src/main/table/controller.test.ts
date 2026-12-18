@@ -557,3 +557,29 @@ describe('host address', () => {
     expect(hostUrl('[fd7a:115c::1]')).toBe('ws://[fd7a:115c::1]:47820');
   });
 });
+
+it('keeps private pin bytes unavailable to a joined player even by hash or through a portrait', async () => {
+  const { gm, port } = await hosted();
+  const image = gm.assets.put(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  await gm.controller.send({ kind: 'map.create', data: { name: 'Ruínas', width: 5, height: 5 } });
+  const mapId = gm.controller.view()?.state.activeMapId;
+  if (!mapId) throw new Error('missing map');
+  const ana = app();
+  await ana.controller.join({ address: `127.0.0.1:${port}`, displayName: 'Ana' });
+  expect(await ana.controller.asset(image.sha256)).toBeUndefined();
+  await gm.controller.send({ kind: 'pin.create', data: {
+    mapId, position: { x: 30, y: 20 }, content: { kind: 'image', image: image.sha256 },
+  } });
+  const pin = gm.controller.view()?.state.maps[mapId]?.pins[0];
+  if (!pin) throw new Error('missing pin');
+  await ana.controller.send({ kind: 'character.create', data: { name: 'Lia' } });
+  const characterId = Object.keys(gm.controller.view()?.state.characters ?? {})[0];
+  if (!characterId) throw new Error('missing character');
+  expect(await ana.controller.send({ kind: 'character.update', data: { characterId, portrait: image.sha256 } })).toMatchObject({ status: 'rejected' });
+  expect(JSON.stringify(ana.controller.view())).not.toContain(image.sha256);
+  expect(await ana.controller.asset(image.sha256)).toBeUndefined();
+  expect(ana.assets.has(image.sha256)).toBe(false);
+  await gm.controller.send({ kind: 'pin.reveal', data: { mapId, pinId: pin.id } });
+  await waitFor(ana.events, e => e.kind === 'state' && e.state.maps[mapId]?.pins.length === 1);
+  expect((await ana.controller.asset(image.sha256))?.bytes).toEqual(gm.assets.read(image.sha256)?.bytes);
+});

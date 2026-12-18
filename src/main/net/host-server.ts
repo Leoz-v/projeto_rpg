@@ -1,3 +1,4 @@
+import { sessionAssets } from '../assets/session-assets';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { memoryIdentityKeys, type PlayerIdentityKeys, verifyIdentity } from '../identity';
 import type { AddressInfo } from 'node:net';
@@ -64,6 +65,8 @@ interface Peer {
   handshakeTimer?: NodeJS.Timeout;
   challenge?: { hello: Extract<ClientMessage, { type: 'Handshake' }>; id: string; nonce: string };
   downloads?: AssetDownloads;
+  visibleAssets?: { rev: number; hashes: Set<string> };
+  recentUploads?: string[];
   uploads?: PendingUploads;
   uploadRate?: UploadRate;
   uploadRateNoticeAt?: number;
@@ -207,11 +210,20 @@ export class HostServer {
     }
   }
 
+  private canDownload(peer: Peer, sha: string): boolean {
+    if (!peer.playerId) return false;
+    const { session } = this.options;
+    if (peer.visibleAssets?.rev !== session.rev) {
+      peer.visibleAssets = { rev: session.rev, hashes: sessionAssets(session.snapshotFor(peer.playerId).state) };
+    }
+    return peer.visibleAssets.hashes.has(sha);
+  }
+
   /** Enfileira o pedido sem ler o arquivo no caminho das ações da mesa. */
   private sendAsset(peer: Peer, replyTo: string, sha256: string): void {
     const assets = this.options.assets;
     peer.downloads ??= new AssetDownloads({
-      open: (sha, signal) => assets?.openDownload?.(sha, signal) ?? Promise.resolve(undefined),
+      open: async (sha, signal) => this.canDownload(peer, sha) ? assets?.openDownload?.(sha, signal) : undefined,
       ready: (signal) => waitForDownloadSocket(peer.socket, signal),
       send: (id, payload, signal) => writeDownloadFrame(peer.socket, { type: 'AssetChunk', replyTo: id, payload }, signal),
       fail: (id, code, message) => {
@@ -282,6 +294,8 @@ export class HostServer {
       if (sniffImageMime(assembled.bytes) !== assembled.mime) throw new AssetError('A imagem não corresponde ao formato anunciado');
       const stored = assets.put(assembled.bytes, payload.sha256);
       uploads.finish(uploadId);
+      // Um retrato novo ainda não aparece na visão do jogador. Só aceite hashes de envios concluídos.
+      peer.recentUploads = [stored.sha256, ...(peer.recentUploads ?? [])].slice(0, 32);
       this.send(peer, { type: 'AssetUploadAck', replyTo, payload: { sha256: stored.sha256 } });
     } catch (err: unknown) {
       uploads.finish(uploadId);
@@ -374,6 +388,13 @@ export class HostServer {
   }
 
   private intent(peer: Peer, playerId: string, message: Extract<ClientMessage, { type: 'Intent' }>): void {
+    const portrait = message.payload.kind === 'character.update' && message.payload.data.portrait;
+    if (portrait && !peer.recentUploads?.includes(portrait) && !this.canDownload(peer, portrait)) {
+      this.send(peer, { type: 'IntentResult', replyTo: message.id, payload: {
+        status: 'rejected', code: 'not_allowed', message: 'Envie a imagem antes de usá-la como retrato',
+      } });
+      return;
+    }
     const outcome = this.options.session.handle(playerId, message.payload);
     this.send(peer, { type: 'IntentResult', replyTo: message.id, payload: outcome.result });
     if (outcome.resync) this.snapshot(peer, playerId);
