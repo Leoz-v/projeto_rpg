@@ -1284,6 +1284,20 @@ export const MapTrapSchema = z.strictObject({
 });
 export type MapTrap = z.infer<typeof MapTrapSchema>;
 
+export const MAX_SCENE_PINS = 100;
+export const MAX_PIN_TEXT = 500;
+export const PinContentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('text'), text: z.string().trim().min(1).max(MAX_PIN_TEXT) }),
+  z.strictObject({ kind: z.literal('image'), image: Sha256Schema }),
+]);
+export const ScenePinSchema = z.strictObject({
+  id: UuidSchema,
+  position: PointSchema,
+  content: PinContentSchema,
+  revealed: z.boolean(),
+});
+export type ScenePin = z.infer<typeof ScenePinSchema>;
+
 export const MapSchema = z.strictObject({
   id: UuidSchema,
   name: NameSchema,
@@ -1308,6 +1322,7 @@ export const MapSchema = z.strictObject({
   propLightSettings: MapPropLightSettingsSchema.optional(),
   /** Armadilhas escondidas (nota 0128); para os jogadores, sempre vazia. */
   traps: z.array(MapTrapSchema).max(100).default([]),
+  pins: z.array(ScenePinSchema).max(MAX_SCENE_PINS).default([]),
 });
 export type GameMap = z.infer<typeof MapSchema>;
 

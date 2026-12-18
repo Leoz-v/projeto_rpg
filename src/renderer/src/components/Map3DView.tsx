@@ -1,5 +1,6 @@
 import { WORLD_UNITS_PER_CELL, type Point } from '../../../shared/protocol';
 import { spaceSquares } from 'rules-engine/space';
+import { ScenePins } from './ScenePins';
 import { MapToolbar } from './MapToolbar';
 import { useMapToolPanel } from './useMapToolPanel';
 import { FlatMaterial, Mesh3D, PlaneGeometry } from '@pixi/3d';
@@ -714,7 +715,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
   const pickRange=draftTeleport?.distanceFeet??teleport?.distanceFeet;
   const pickSight=draftTeleport?.requiresSight??teleport?.requiresSight;
   const picking=draftOnly||teleport!==undefined;
-  const tools = useMapToolPanel(fogTool, onFogTool);
+  const tools = useMapToolPanel(fogTool, onFogTool, next => {
+    if (next === 'pins') cancelAreaPlacement();
+  });
   const { active, panelProps } = tools;
   const rulerActive = active === 'ruler';
   const lightingHudOpen = active === 'lighting';
@@ -939,7 +942,9 @@ export function Map3DView({ view, map, maxima, visionProfiles, bakedPropLights =
         onEdit={onEditMap && map.scene3d !== null ? () => { onEditMap(map); } : undefined}
         camera={{ mode: camMode, select: setCamera, gridVisible, toggleGrid, reset: resetCamera }}
       />
-      {active && (
+      {viewer && !loading && !picking && <ScenePins key={map.id} map={map} isGm={isGm && previewId === null} tools={tools}
+        project={point => viewer.tokens3d.projectPin(point)} pick={(x, y) => viewer.tokens3d.clientToWorld2d(x, y)} />}
+      {active && active !== 'pins' && (
         <div key={active} className="map-tool-panel" {...panelProps}>
           {active === 'targets' && (
             <TargetHudControls

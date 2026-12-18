@@ -6,6 +6,7 @@ import { resolveMapPing } from './map-ping';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
+import { mutatePin } from './pins';
 import { mutateJournal } from './journal';
 import { mutateContainer } from './containers';
 import { mutateNpcInventory } from './npc-inventory';
@@ -46,7 +47,7 @@ import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { dismountToken, mountAftermath, mountToken, setUnderwater } from './mounts';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, cursesOfGoneSources, endAffliction, possessionSeizes } from './afflictions';
-import { createMap, createToken, moveToken, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
+import { createMap, createToken, moveToken, moveTokenRoute, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
@@ -243,12 +244,20 @@ export class HostSession extends SessionContext {
         return [this.appendChat({ kind: 'message', ...this.entryBase(playerId), text: intent.data.text })];
       case 'dice.roll':
         return [this.appendChat(roll(this, playerId, intent.data))];
+      case 'token.route':
+        return moveTokenRoute(this, playerId, role, intent.data);
       case 'token.move':
         return moveToken(this, playerId, role, intent.data);
       case 'token.update':
         return updateToken(this, playerId, role, intent.data);
       case 'token.target':
         return setPlayerTargets(this, playerId, role, intent.data);
+      case 'pin.create':
+      case 'pin.edit':
+      case 'pin.reveal':
+      case 'pin.remove':
+        this.requireGm(role);
+        return mutatePin(this, intent);
       case 'map.create':
         this.requireGm(role);
         return createMap(this, intent.data);
@@ -458,6 +467,7 @@ export class HostSession extends SessionContext {
       case 'encounter.loot.remove':
       case 'encounter.loot.currency':
       case 'encounter.transfer':
+      case 'encounter.coins.split':
       case 'encounter.coins':
         return mutateEncounter(this, playerId, role, intent);
       case 'character.encumbrance': {

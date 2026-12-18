@@ -14,4 +14,4 @@ Reaproveitar `combat.ping` exigiria um combatente e centralizaria a câmera. Gua
 
 ## Consequências
 
-O sinal dispensa revisão, patch e gravação. A versão 172 do protocolo exige a atualização conjunta do Host e dos jogadores. A ocupação considera a visão do autor para que uma recusa não denuncie um token oculto.
+O sinal dispensa revisão, patch e gravação. A versão 174 do protocolo exige a atualização conjunta do Host e dos jogadores. A ocupação considera a visão do autor para que uma recusa não denuncie um token oculto.

@@ -2,13 +2,13 @@ import { AbilitySchema, AreaSchema, SkillSchema, BaseScoresSchema, CharacterSche
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
-import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
+import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
 import { ContentPayloadSchema } from './content';
-import { CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { PinContentSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -71,6 +71,8 @@ const CombatJoinSchema = z
     surprisedTokenIds: z.array(UuidSchema).max(MAX_COMBATANTS).optional(),
   })
   .refine((d) => (d.surprisedTokenIds ?? []).every((id) => d.tokenIds.includes(id)), { message: 'surpreso fora da lista de tokens' });
+export const EncounterRecipientsSchema = z.array(UuidSchema).min(1).max(MAX_COMBATANTS)
+  .refine(ids => new Set(ids).size === ids.length, 'destinatário repetido');
 const CoinsSchema = z.int().min(0).max(MAX_COINS);
 
 const NpcTransferPeerSchema = z.discriminatedUnion('kind', [
@@ -134,6 +136,15 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.strictObject({
+    kind: z.literal('token.route'),
+    data: z.strictObject({
+      tokenId: UuidSchema,
+      mapId: UuidSchema,
+      from: PointSchema,
+      waypoints: z.array(PointSchema).min(1).max(MAX_ROUTE_WAYPOINTS),
+    }),
+  }),
+  z.strictObject({
     kind: z.literal('token.update'),
     data: z
       .strictObject({
@@ -178,6 +189,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       .refine((d) => d.name !== undefined || d.width !== undefined || d.height !== undefined || d.scene3d !== undefined, { message: 'nada para alterar' }),
   }),
   z.strictObject({ kind: z.literal('map.ping'), data: MapPingDataSchema }),
+  z.strictObject({ kind: z.literal('pin.create'), data: z.strictObject({ mapId: UuidSchema, position: PointSchema, content: PinContentSchema }) }),
+  z.strictObject({ kind: z.literal('pin.edit'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema, content: PinContentSchema }) }),
+  z.strictObject({ kind: z.literal('pin.reveal'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('pin.remove'), data: z.strictObject({ mapId: UuidSchema, pinId: UuidSchema }) }),
   z.strictObject({ kind: z.literal('map.activate'), data: z.strictObject({ mapId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('token.create'),
@@ -587,6 +602,10 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('encounter.loot.remove'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), instanceId: InstanceIdSchema }) }),
   z.strictObject({ kind: z.literal('encounter.loot.currency'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), currency: z.strictObject({ cp: CoinsSchema, sp: CoinsSchema, ep: CoinsSchema, gp: CoinsSchema, pp: CoinsSchema }) }) }),
   z.strictObject({ kind: z.literal('encounter.transfer'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), instanceId: InstanceIdSchema, quantity: QuantitySchema, expectedQuantity: QuantitySchema }) }),
+  z.strictObject({
+    kind: z.literal('encounter.coins.split'),
+    data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterIds: EncounterRecipientsSchema }),
+  }),
   z.strictObject({ kind: z.literal('encounter.coins'), data: z.strictObject({ encounterId: UuidSchema, expectedRevision: z.int().positive(), characterId: UuidSchema, direction: z.enum(['deposit', 'withdraw']), coin: z.enum(['cp', 'sp', 'ep', 'gp', 'pp']), quantity: z.int().positive().max(MAX_COINS), expectedQuantity: CoinsSchema }) }),
   z.strictObject({ kind: z.literal('spell.class_source'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema, classId: IdSchema.nullable(), expectedClassId: IdSchema.nullable() }) }),
   z.strictObject({ kind: z.literal('character.encumbrance'), data: z.strictObject({ characterId: UuidSchema, enabled: z.boolean() }) }),

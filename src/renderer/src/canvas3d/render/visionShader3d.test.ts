@@ -40,7 +40,7 @@ function makeMap(width: number, height: number, override?: Partial<GameMap>): Ga
     lighting: defaultMapLighting(),
     lights: [],
     propLightOverrides: {},
-    traps: [],
+    traps: [], pins: [],
     ...override,
   };
 }

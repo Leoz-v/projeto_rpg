@@ -668,12 +668,12 @@ export class TokenRenderer3d {
     return sampleGroundSurfaceY(this.grid,x*TILE_SIZE_METERS,z*TILE_SIZE_METERS,this.groundSurface?.getWalkableSurfaces()??[])/METERS_PER_FOOT;
   }
 
-  projectPing(point: Point): Point | null {
+  projectPin(position: Point): Point | null {
     if (this.destroyed) return null;
-    const x = point.x * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
-    const z = point.y * TILE_SIZE_METERS / WORLD_UNITS_PER_CELL;
+    const x = position.x / WORLD_UNITS_PER_CELL * TILE_SIZE_METERS;
+    const z = position.y / WORLD_UNITS_PER_CELL * TILE_SIZE_METERS;
     const y = sampleGroundSurfaceY(this.grid, x, z, this.groundSurface?.getWalkableSurfaces() ?? []);
-    return this.sceneMgr.worldToCanvasPoint({ x, y, z });
+    return this.sceneMgr.view.worldToScreen({ x, y, z }) ?? null;
   }
 
   clientToWorld2d(clientX: number, clientY: number): Point | null {

@@ -111,6 +111,7 @@ export interface Scene {
   wallTool?: WallTool;
   keyboardMovementBlocked?: boolean;
   onMapPing?: (point: Point) => void;
+  selectingRouteToken?: boolean;
   /** Perfis de visão por token vindos da ficha/monstro (IPC). */
   visionProfiles?: Readonly<Record<string, VisionProfile>>;
   /** Personagens da sessão, para associar dono e condições à visão. */
@@ -413,6 +414,7 @@ export class MapStage {
   private lastLeftClick: { time: number; tokenId: string } | undefined;
   private lastRightClick: { time: number; tokenId: string } | undefined;
   private rulerMode = false;
+  private onWaypoint: ((world: Point) => void) | undefined;
   private rulerOptions: RulerOptions = { ...DEFAULT_RULER_OPTIONS };
   private rulerDragging = false;
   private rulerPoints: GridCell[] = [];
@@ -541,10 +543,6 @@ export class MapStage {
     return screenToWorld(this.camera, { x: this.app.screen.width / 2, y: this.app.screen.height / 2 });
   }
 
-  projectPing(point: Point): Point {
-    return worldToScreen(this.camera, point);
-  }
-
   readonly zoomLevel = (): number => this.camera.zoom;
   readonly watchZoom = (listener: () => void) => {
     this.zoomListeners.add(listener);
@@ -566,6 +564,10 @@ export class MapStage {
   }
 
   /** Converte coordenadas de viewport (`clientX`, `clientY`) para o mundo lógico. */
+  projectPin(position: Point): Point {
+    return worldToScreen(this.camera, position);
+  }
+
   clientToWorld(clientX: number, clientY: number): Point {
     const rect = this.app.canvas.getBoundingClientRect();
     return screenToWorld(this.camera, { x: clientX - rect.left, y: clientY - rect.top });
@@ -741,9 +743,15 @@ export class MapStage {
   }
 
   /** Ativa ou desativa a ferramenta local de régua (sem `Intent`). */
-  setRulerMode(active: boolean): void {
+  setRulerMode(active: boolean, route?: { points: GridCell[]; onWaypoint: (world: Point) => void }): void {
     if (this.destroyed) return;
     this.rulerMode = active;
+    this.onWaypoint = route?.onWaypoint;
+    if (route) {
+      this.rulerDragging = false;
+      this.rulerPoints = route.points;
+      this.renderRuler();
+    }
     if (active) {
       this.cancelDrag();
       this.pan = undefined;
@@ -1443,6 +1451,10 @@ export class MapStage {
     const token = this.scene.tokens.find((t) => t.id === id);
     const container = this.views.get(id)?.container;
     if (!token || !container) return;
+    if (this.scene.selectingRouteToken) {
+      if (this.scene.canDrag(token)) this.events.onSelect([id]);
+      return;
+    }
 
     const targeting = this.scene.targeting ?? DEFAULT_TARGETING_SETTINGS;
     if (
@@ -1599,7 +1611,12 @@ export class MapStage {
     if (this.rulerMode) {
       if (map) {
         this.events.onCloseHud();
-        const cell = worldToGridCell(screenToWorld(this.camera, e.global), map);
+        const world = screenToWorld(this.camera, e.global);
+        if (this.onWaypoint) {
+          this.onWaypoint(world);
+          return;
+        }
+        const cell = worldToGridCell(world, map);
         if (this.rulerOptions.shape === 'line' && e.shiftKey && this.rulerPoints.length >= 2) {
           this.rulerPoints = [...this.rulerPoints, cell];
         } else {

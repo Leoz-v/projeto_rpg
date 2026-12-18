@@ -13,7 +13,7 @@ export function pingHandler(map: GameMap, setError: (message: string | null) => 
 
 interface Props {
   mapId: string;
-  stage: { projectPing(point: Point): Point | null };
+  stage: { projectPin(point: Point): Point | null };
   players: SessionState['players'];
 }
 
@@ -50,7 +50,7 @@ function Marker({ ping, stage, name }: { ping: MapPing; stage: Props['stage']; n
     if (!node) return;
     let frame: number;
     const update = () => {
-      const at = stage.projectPing(ping.point);
+      const at = stage.projectPin(ping.point);
       node.hidden = !at;
       if (at) node.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
       frame = requestAnimationFrame(update);

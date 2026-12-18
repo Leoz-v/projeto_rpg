@@ -1,3 +1,4 @@
+import { sessionAssets } from './assets/session-assets';
 import { z } from 'zod';
 import { SessionStateSchema, type SessionState } from '../shared/protocol';
 import { TableError } from './table';
@@ -32,13 +33,7 @@ export function readRecovery(text: string) {
 export function recoveryDetails(state: SessionState, hasAsset: (hash: string) => boolean): string {
   const maps = Object.values(state.maps);
   const characters = Object.values(state.characters);
-  const hashes = new Set([
-    ...maps.flatMap(m => [m.background, m.scene3d]),
-    ...Object.values(state.tokens).map(t => t.image),
-    ...characters.map(c => c.portrait),
-    ...(state.combat?.combatants ?? []).map(c => c.event?.image),
-  ]);
-  const missing = [...hashes].filter((hash): hash is string => !!hash && !hasAsset(hash));
+  const missing = [...sessionAssets(state)].filter(hash => !hasAsset(hash));
   const players = Object.values(state.players).filter(p => p.role === 'player').map(p => p.displayName);
   return [
     String(maps.length) + ' mapa(s), ' + String(characters.length) + ' personagem(ns), ' + String(Object.keys(state.content ?? {}).length) + ' entrada(s) de homebrew.',
