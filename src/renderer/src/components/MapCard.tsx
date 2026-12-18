@@ -35,6 +35,7 @@ export interface MapCardProps {
   onActivate: (mapId: string, mode: MapViewerMode) => void;
   onSwitchViewerMode: (mapId: string, mode: MapViewerMode) => void;
   onOpen3dEditor: (map: GameMap) => void;
+  onTransferParty?: (map: GameMap) => void;
 }
 
 export function MapCard({
@@ -45,6 +46,7 @@ export function MapCard({
   onActivate,
   onSwitchViewerMode,
   onOpen3dEditor,
+  onTransferParty,
 }: MapCardProps) {
   const kind = mapKind(map);
   const preview3dUrl = use3dPreview(map.scene3d, map.name);
@@ -131,6 +133,8 @@ export function MapCard({
               </button>
             </>
           )}
+          {onTransferParty && <button type="button" className="secondary small"
+            onClick={() => { onTransferParty(map); }}>Transferir grupo</button>}
           {map.scene3d !== null && (
             <button
               type="button"

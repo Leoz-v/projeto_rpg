@@ -3,6 +3,7 @@ import { areaRestSeconds, currentHitPoints, isDying, previousTurn } from 'rules-
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
 import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
 import { resolveMapPing } from './map-ping';
+import { transferParty } from './party-transfer';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
@@ -264,6 +265,9 @@ export class HostSession extends SessionContext {
       case 'map.update':
         this.requireGm(role);
         return updateMap(this, intent.data);
+      case 'map.transfer_party':
+        this.requireGm(role);
+        return transferParty(this, intent.data);
       case 'map.activate':
         this.requireGm(role);
         this.map(intent.data.mapId);

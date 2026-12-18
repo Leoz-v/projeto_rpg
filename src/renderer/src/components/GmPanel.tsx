@@ -21,6 +21,7 @@ import { ConditionsControl } from './Conditions';
 import { FogPanel } from './FogPanel';
 import { HitPointsControl, HitPointsSummary } from './HitPoints';
 import { MapCard } from './MapCard';
+import { PartyTransferDialog } from './PartyTransferDialog';
 import { MapGridModal } from './MapGridModal';
 import type { TableTool } from './TableTools';
 import type { MapViewerMode } from './MapView';
@@ -124,6 +125,8 @@ function Maps({
   onOpen3dEditor: (map: GameMap | null) => void;
 }) {
   const { maps, activeMapId, tokens } = view.state;
+  const [transfer, setTransfer] = useState<{ from: string; to: string } | null>(null);
+  const destination = transfer ? maps[transfer.to] : undefined;
   const [search, setSearch] = useState('');
   const mapList = Object.values(maps).sort((a, b) => Number(b.id === activeMapId) - Number(a.id === activeMapId)
     || a.name.localeCompare(b.name, 'pt-BR'));
@@ -246,11 +249,16 @@ function Maps({
                 onActivate={activateMap}
                 onSwitchViewerMode={onSelectViewerMode}
                 onOpen3dEditor={onOpen3dEditor}
+                {...(activeMapId !== null && m.id !== activeMapId && m.scene3d === null && view.state.combat === null
+                  ? { onTransferParty: () => { setTransfer({ from: activeMapId, to: m.id }); } }
+                  : {})}
               />
             ))}
           </ul>
         </div>
       )}
+      {transfer && destination && <PartyTransferDialog key={destination.id} view={view} map={destination}
+        sourceId={transfer.from} close={() => { setTransfer(null); }} />}
       {open ? (
         <form className="stack" onSubmit={(e) => void create(e)}>
           <label>
