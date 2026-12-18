@@ -272,7 +272,7 @@ describe('CampaignDb', () => {
   it('migrates the homebrew item columns into one content row per entry (note 0232)', () => {
     const path = join(tempDir(), 'items.db');
     const legacy = openDatabase(path);
-    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, -1));
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.startsWith('CREATE TABLE content '))));
     const draftId = randomUUID();
     const publishedId = randomUUID();
     const rope = (id: string, name: string) => ({ id, name, kind: 'gear', activation: 'carried', effects: [], consumable: false, contents: [] });
@@ -295,7 +295,7 @@ describe('CampaignDb', () => {
   it('migrates a campaign without homebrew items to an empty catalog', () => {
     const path = join(tempDir(), 'empty.db');
     const legacy = openDatabase(path);
-    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, -1));
+    migrate(legacy, CAMPAIGN_DB_MIGRATIONS.slice(0, CAMPAIGN_DB_MIGRATIONS.findIndex(sql => sql.startsWith('CREATE TABLE content '))));
     legacy.prepare('INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)').run(randomUUID(), 'Vazia', 0);
     legacy.close();
     const migrated = CampaignDb.open(path);

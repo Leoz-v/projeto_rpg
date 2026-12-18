@@ -110,7 +110,7 @@ export class HostSession extends SessionContext {
       encounters: restored?.encounters ?? {},
       proposals: {},
       pendingSaves: {},
-      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: {}, targets: {},
+      pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: restored?.templates ?? {}, targets: {},
       combat: restored?.combat ?? null,
       rest: restored?.rest ?? null,
       travel: restored?.travel ?? null,

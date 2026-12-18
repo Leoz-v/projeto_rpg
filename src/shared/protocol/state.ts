@@ -2062,7 +2062,7 @@ export const SessionStateSchema = z.strictObject({
   pendingInspirations: z.record(UuidSchema, PendingInspirationSchema).default({}),
   /** Personagens a 0 PV que podem usar algo para isso (nota 0089); todos veem, não são gravados. */
   pendingZeroHp: z.record(UuidSchema, PendingZeroHpSchema).default({}),
-  /** Gabaritos de área no mapa (nota 0099): todos veem; não são gravados. */
+  /** Gabaritos de área no mapa (nota 0099). Só áreas duradouras de magias são gravadas (nota 0252). */
   templates: z.record(UuidSchema, AreaTemplateSchema).default({}),
   /** Alvos marcados por cada jogador (playerId → tokenIds; nota 0122). Estado da sessão; não é gravado. */
   targets: z.record(UuidSchema, z.array(UuidSchema).max(500)).default({}),

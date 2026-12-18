@@ -2,6 +2,9 @@ import { parsePointer, type PatchOp, type SessionState } from '../../shared/prot
 
 export const campaignColumns = {
   campaign: ['name', (state: SessionState) => state.campaign.name],
+  templates: ['spell_areas_json', (state: SessionState) => JSON.stringify(Object.fromEntries(
+    Object.entries(state.templates).filter(([, t]) => t.lasting && t.source && 'entryId' in t.source),
+  ))],
   activeMapId: ['active_map_id', (state: SessionState) => state.activeMapId],
   combat: ['combat', (state: SessionState) => state.combat === null ? null : JSON.stringify(state.combat)],
   rest: ['rest', (state: SessionState) => state.rest === null ? null : JSON.stringify(state.rest)],
@@ -19,7 +22,7 @@ export const campaignColumns = {
 type CampaignField = keyof typeof campaignColumns;
 export type RowTable = 'players' | 'maps' | 'tokens' | 'characters' | 'content';
 
-const transientRoots = new Set(['proposals', 'pendingSaves', 'pendingAttacks', 'pendingInspirations', 'pendingZeroHp', 'templates', 'targets']);
+const transientRoots = new Set(['proposals', 'pendingSaves', 'pendingAttacks', 'pendingInspirations', 'pendingZeroHp', 'targets']);
 
 interface CampaignChanges {
   fields: Set<CampaignField>;
