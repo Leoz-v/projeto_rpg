@@ -101,6 +101,26 @@ describe('HostSession: traps (note 0128)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('commits an intermediate trap only if the whole route succeeds', () => {
+    const t = table();
+    const tokenId = t.token('Herói');
+    expect(applied(t.hide('hidden_pit', 3, 0))).toBe(true);
+    const route = (y: number) => t.session.handle(ANA.playerId, { kind: 'token.route', data: {
+      tokenId, mapId: t.mapId, from: { x: 0, y: 0 }, waypoints: [{ x: 300, y: 0 }, { x: 300, y }],
+    } });
+    const before = t.session.state;
+    expect(route(2000).result.status).toBe('rejected');
+    expect(t.session.state).toBe(before);
+    expect(t.last('trap_triggered')).toBeUndefined();
+    expect(t.traps()[0]?.armed).toBe(true);
+
+    expect(applied(route(200))).toBe(true);
+    expect(t.session.state.tokens[tokenId]?.position).toEqual({ x: 300, y: 200 });
+    expect(t.traps()[0]).toMatchObject({ armed: false, triggered: 1 });
+    expect(t.last('trap_triggered')).toMatchObject({ triggeredBy: 'Herói' });
+    expect(t.valid()).toBe(true);
+  });
+
   it('the GM drag repositions without springing; arming and removing', () => {
     const t = table();
     t.hide('falling_net', 4, 4);

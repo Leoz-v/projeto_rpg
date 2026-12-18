@@ -8,6 +8,7 @@ import {
   HandshakeRejectReasonSchema,
   HostMessageSchema,
   IntentSchema,
+  MAX_ROUTE_WAYPOINTS,
   MAX_CONTENT_ENTRY_SIZE,
   type SessionState,
   SessionStateSchema,
@@ -296,6 +297,16 @@ describe('intents', () => {
     expect(intent('dice.roll', { formula: '2d7', visibility: 'public' })).toBe(false);
     expect(intent('dice.roll', { formula: '2d6 + 3', visibility: 'public' })).toBe(false);
     expect(intent('dice.roll', { formula: `1${'+1'.repeat(50)}`, visibility: 'public' })).toBe(false);
+  });
+
+  it('accepts bounded routes of world positions without a drag override', () => {
+    const to = { x: 100, y: 100 };
+    const data = { tokenId: TOKEN, mapId: MAP, from: { x: 0, y: 0 }, waypoints: [to] };
+    expect(intent('token.route', data)).toBe(true);
+    expect(intent('token.route', { ...data, mode: 'drag' })).toBe(false);
+    expect(intent('token.route', { ...data, waypoints: [] })).toBe(false);
+    expect(intent('token.route', { ...data, waypoints: [to, { x: -1, y: 0 }] })).toBe(false);
+    expect(intent('token.route', { ...data, waypoints: Array.from({ length: MAX_ROUTE_WAYPOINTS + 1 }, () => to) })).toBe(false);
   });
 
   it('rejects out-of-range values', () => {
