@@ -22,7 +22,11 @@ export function transferParty(ctx: SessionContext, data: IntentData<'map.transfe
     throw violation('Desmonte os viajantes antes de transferir o grupo.');
   }
   const plan = planPartyArrival(to, arrival, travelers, tokens.filter(t => t.mapId === toMapId));
-  if (!plan || plan.some((p, i) => p.position.x !== placements[i].position.x || p.position.y !== placements[i].position.y)) {
+  if (!plan || plan.length !== placements.length || plan.some((p, i) => {
+    const placement = placements.at(i);
+    return placement === undefined || p.tokenId !== placement.tokenId
+      || p.position.x !== placement.position.x || p.position.y !== placement.position.y;
+  })) {
     throw violation('A prévia de chegada mudou ou não há espaço para o grupo.');
   }
   const moved = new Map(plan.map(p => [p.tokenId, {
