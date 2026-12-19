@@ -704,6 +704,8 @@ export function viewOf(
     return detections.get(tokenId)?.level === DETECTION_LEVELS.PRECISE;
   };
   const publicState = { ...state };
+  const prompt = rollPrompt(state, viewer.playerId);
+  if (prompt) publicState.rollRequest = prompt; else delete publicState.rollRequest;
   const content = publishedCatalog(state.content);
   if (content) publicState.content = content; else delete publicState.content;
   return {
@@ -722,6 +724,12 @@ export function viewOf(
     // Alvos marcados pelos jogadores: só os tokens visíveis (nota 0122).
     targets: redactTargets(state.targets, (tokenId) => tokenId in visibleTokens),
   };
+}
+
+function rollPrompt(state: SessionState, playerId: string): SessionState['rollRequest'] {
+  const request = state.rollRequest;
+  const recipient = request?.recipients.find(r => r.playerId === playerId && r.status === 'pending');
+  return request && recipient ? { ...request, recipients: [recipient] } : undefined;
 }
 
 function redactTargets(targets: SessionState['targets'], isVisible: (tokenId: string) => boolean): SessionState['targets'] {
@@ -890,6 +898,12 @@ export function opsFor(
 
   const projectedJournals = new Set<string>();
   const filtered = ops.flatMap((op): PatchOp[] => {
+    if (op.path === '/rollRequest' || op.path.startsWith('/rollRequest/')) {
+      const before = prevState && rollPrompt(prevState, viewer.playerId);
+      const after = rollPrompt(state, viewer.playerId);
+      if (after && after.id !== before?.id) return [{ op: 'add', path: '/rollRequest', value: after }];
+      return before && !after ? [{ op: 'remove', path: '/rollRequest' }] : [];
+    }
     // Nunca transmitir operações brutas de facções (incluindo IDs ocultos).
     if (op.path === '/factions' || op.path.startsWith('/factions/')) return [];
     if (op.path === '/sheetPreferences' || op.path.startsWith('/sheetPreferences/')) return [];

@@ -22,7 +22,7 @@ export const campaignColumns = {
 type CampaignField = keyof typeof campaignColumns;
 export type RowTable = 'players' | 'maps' | 'tokens' | 'characters' | 'content';
 
-const transientRoots = new Set(['proposals', 'pendingSaves', 'pendingAttacks', 'pendingInspirations', 'pendingZeroHp', 'targets']);
+const transientRoots = new Set(['rollRequest', 'proposals', 'pendingSaves', 'pendingAttacks', 'pendingInspirations', 'pendingZeroHp', 'targets']);
 
 interface CampaignChanges {
   fields: Set<CampaignField>;
