@@ -805,10 +805,10 @@
 .pin-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pin-dialog .row { margin-top: .75rem; flex-wrap: wrap; }
 
-.roll-requests, .roll-prompt { overflow-wrap: anywhere; }
+.roll-requests, .player-roll-request { overflow-wrap: anywhere; }
 .roll-requests fieldset { min-width: 0; gap: .5rem; }
 .roll-requests [role="status"] { border-left: 2px solid var(--accent); padding-left: .6rem; }
-.roll-prompt {
+.player-roll-request {
   position: fixed;
   top: 72px;
   left: 50%;
@@ -824,4 +824,4 @@
   background: var(--panel);
   box-shadow: var(--depth);
 }
-.roll-prompt strong { color: var(--accent); }
+.player-roll-request strong { color: var(--accent); }

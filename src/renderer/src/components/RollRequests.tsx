@@ -114,7 +114,7 @@ export function RollPrompt({ state, playerId }: { state: SessionState; playerId:
   const recipient = request?.recipients.find(r => r.playerId === playerId && r.status === 'pending');
   if (!request || !recipient) return null;
   return (
-    <section className="roll-prompt" aria-label="Pedido de rolagem" aria-live="polite">
+    <section className="player-roll-request" aria-label="Pedido de rolagem" aria-live="polite">
       <div>
         <strong>O mestre pediu uma rolagem</strong>
         <div>{state.characters[recipient.characterId]?.name} · {description(request)}</div>
