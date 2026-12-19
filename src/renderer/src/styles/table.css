@@ -804,3 +804,24 @@
 .pin-dialog img { display: block; max-width: 100%; max-height: 65vh; margin-inline: auto; }
 .pin-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pin-dialog .row { margin-top: .75rem; flex-wrap: wrap; }
+
+.roll-requests, .roll-prompt { overflow-wrap: anywhere; }
+.roll-requests fieldset { min-width: 0; gap: .5rem; }
+.roll-requests [role="status"] { border-left: 2px solid var(--accent); padding-left: .6rem; }
+.roll-prompt {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  padding: .75rem 1rem;
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--depth);
+}
+.roll-prompt strong { color: var(--accent); }

@@ -726,6 +726,74 @@ describe('HostSession: rolls from the sheet', () => {
   }
   const last = (session: HostSession) => session.state.chat.at(-1);
 
+  it('projects a private request, authorizes only its recipient and rolls once through the sheet', () => {
+    const { session, id } = withFighter([4, 17]);
+    const request: Intent = { kind: 'roll.request', data: {
+      characterIds: [id], previousId: null, target: { kind: 'skill', skill: 'athletics' }, visibility: 'gm',
+    } };
+    expect(rejection(session.handle(ANA.playerId, request))).toBe('not_allowed');
+    const before = session.viewFor(ANA.playerId);
+    const created = session.handle(GM.playerId, request).change;
+    if (!created) throw new Error('sem pedido');
+    const requestId = session.state.rollRequest?.id ?? '';
+    const answer: Intent = { kind: 'roll.answer', data: { requestId } };
+    const pending = applyPatch(before, session.patchFor(created, ANA.playerId).ops);
+    expect(pending).toEqual(session.snapshotFor(ANA.playerId).state);
+    expect(pending.rollRequest?.recipients).toEqual([{ playerId: ANA.playerId, characterId: id, status: 'pending' }]);
+    expect(session.patchFor(created, BRUNO.playerId).ops).toEqual([]);
+    expect(session.snapshotFor(BRUNO.playerId).state.rollRequest).toBeUndefined();
+    expect(rejection(session.handle(BRUNO.playerId, answer))).toBe('not_allowed');
+    expect(rejection(session.handle(GM.playerId, answer))).toBe('not_allowed');
+    expect(rejection(session.handle(ANA.playerId, { kind: 'roll.cancel', data: { requestId } }))).toBe('not_allowed');
+    expect(rejection(session.handle(GM.playerId, { ...request, data: { ...request.data, previousId: requestId } }))).toBe('rule_violation');
+    expect(session.state.chat).toEqual(before.chat);
+    const change = session.handle(ANA.playerId, answer).change;
+    if (!change) throw new Error('sem resposta');
+    expect(applyPatch(pending, session.patchFor(change, ANA.playerId).ops)).toEqual(session.viewFor(ANA.playerId));
+    expect(session.state.rollRequest?.recipients[0]?.status).toBe('rolled');
+    expect(last(session)).toMatchObject({
+      kind: 'd20_roll', authorId: ANA.playerId, characterId: id, target: request.data.target, visibility: 'gm',
+      mode: 'advantage', dice: [4, 17], advantage: ['Remarkable Athlete (Champion)'],
+    });
+    expect(session.viewFor(BRUNO.playerId).chat.at(-1)?.kind).toBe('hidden_roll');
+    expect(rejection(session.handle(ANA.playerId, answer))).toBe('rule_violation');
+    expect(rejection(session.handle(GM.playerId, request))).toBe('rule_violation');
+    expect(session.state.chat).toHaveLength(before.chat.length + 1);
+  });
+
+  it('keeps requests across reconnects, preserves completed rolls and rejects late answers', () => {
+    const { session, id } = withFighter([12]);
+    session.handle(BRUNO.playerId, { kind: 'character.create', data: { name: 'Lia' } });
+    const other = Object.keys(session.state.characters).find(key => key !== id) ?? '';
+    const request: Intent = { kind: 'roll.request', data: {
+      characterIds: [id, other], previousId: null, target: { kind: 'save', ability: 'dex' }, visibility: 'public',
+    } };
+    expect(rejection(session.handle(GM.playerId, request))).toBe('rule_violation');
+    expect(session.state.rollRequest).toBeUndefined();
+    session.handle(BRUNO.playerId, { kind: 'character.update', data: { characterId: other, baseScores: fighter.character.baseScores ?? undefined } });
+    expect(rejection(session.handle(GM.playerId, { ...request, data: { ...request.data, characterIds: [id, id] } }))).toBe('rule_violation');
+    expect(applied(session.handle(GM.playerId, request))).toBe(true);
+    const requestId = session.state.rollRequest?.id ?? '';
+    const answer: Intent = { kind: 'roll.answer', data: { requestId } };
+    session.disconnect(BRUNO.playerId);
+    session.connect(BRUNO);
+    const pending = session.snapshotFor(BRUNO.playerId).state;
+    expect(pending.rollRequest?.recipients).toEqual([{ playerId: BRUNO.playerId, characterId: other, status: 'pending' }]);
+    expect(applied(session.handle(ANA.playerId, answer))).toBe(true);
+    const cancel = session.handle(GM.playerId, { kind: 'roll.cancel', data: { requestId } }).change;
+    if (!cancel) throw new Error('sem cancelamento');
+    expect(applyPatch(pending, session.patchFor(cancel, BRUNO.playerId).ops).rollRequest).toBeUndefined();
+    expect(session.state.rollRequest?.recipients.map(r => r.status)).toEqual(['rolled', 'cancelled']);
+    expect(rejection(session.handle(BRUNO.playerId, answer))).toBe('rule_violation');
+    expect(applied(session.handle(GM.playerId, { ...request, data: { ...request.data, previousId: requestId } }))).toBe(true);
+    expect(rejection(session.handle(BRUNO.playerId, answer))).toBe('rule_violation');
+    expect(rejection(session.handle(GM.playerId, { kind: 'roll.cancel', data: { requestId } }))).toBe('rule_violation');
+    expect(session.state.chat).toHaveLength(pending.chat.length + 1);
+    expect(applied(session.handle(BRUNO.playerId, { kind: 'character.remove', data: { characterId: other } }))).toBe(true);
+    expect(session.state.rollRequest?.recipients.map(r => r.status)).toEqual(['pending', 'cancelled']);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
   it('rolls a skill with the sheet modifier, advantage and breakdown', () => {
     const { session, id } = withFighter([4, 17]);
     expect(applied(session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: id, target: { kind: 'skill', skill: 'athletics' }, visibility: 'public' } }))).toBe(true);

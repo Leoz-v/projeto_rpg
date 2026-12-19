@@ -197,6 +197,16 @@ describe('host messages', () => {
 describe('intents', () => {
   const intent = (kind: string, data: unknown): boolean => ok(IntentSchema, { kind, data });
 
+  it('limits requests to checks and saves and takes no roll parameters from the recipient', () => {
+    const request = { previousId: null, characterIds: [HERO], target: { kind: 'save', ability: 'dex' }, visibility: 'gm' };
+    expect(intent('roll.request', request)).toBe(true);
+    expect(intent('roll.request', { ...request, characterIds: [] })).toBe(false);
+    expect(intent('roll.request', { ...request, target: { kind: 'death_save' } })).toBe(false);
+    expect(intent('roll.request', { ...request, target: { kind: 'attack', instanceId: 'sword' } })).toBe(false);
+    expect(intent('roll.answer', { requestId: ID, characterId: HERO })).toBe(false);
+    expect(intent('roll.answer', { requestId: ID, target: request.target, visibility: 'public', total: 20 })).toBe(false);
+  });
+
   it('accepts each kind of the catalog', () => {
     expect(intent('session.resync', {})).toBe(true);
     expect(intent('chat.message', { text: 'Olá' })).toBe(true);
