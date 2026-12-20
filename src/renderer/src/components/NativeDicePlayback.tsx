@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState } from 'react';
+import type { TableView } from '../../../shared/ipc';
+import { onDiceTableEvent } from '../store/table';
+import type { DiceChatReveal, DicePlaybackJob } from '../dice/chat-reveal';
+import { createNativeRollCursor, prepareNativeRoll, type NativeRollBatch } from '../dice/native/roll-admission';
+import { createDicePhysics } from '../dice/native/physics';
+import { createNativeDiceTrayRenderer } from '../dice/native/tray-renderer';
+
+type Job = { batch: NativeRollBatch; finish: () => void };
+const tray = { width: 16, depth: 11 } as const;
+const maxQueued = 2;
+
+function createJob(batch: NativeRollBatch): Job & DicePlaybackJob {
+  let finish = () => {};
+  const done = new Promise<void>(resolve => { finish = resolve; });
+  return { batch, finish, entryId: batch.entryId, done };
+}
+
+/** Layout stays independent of the map, and all outcomes originate in the Host. */
+export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: DiceChatReveal }) {
+  const surface = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [cursor] = useState(() => createNativeRollCursor(view));
+
+  useEffect(() => {
+    const element = canvas.current;
+    const stage = surface.current;
+    if (!element || !stage) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let renderer: ReturnType<typeof createNativeDiceTrayRenderer>;
+    try { renderer = createNativeDiceTrayRenderer(element, tray); }
+    catch { stage.dataset.ready = 'false'; return; }
+    stage.dataset.ready = 'true';
+    stage.dataset.completedRolls = '0';
+    let completed = 0;
+    let collisions = 0;
+    let frame = 0;
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    let active: Job | undefined;
+    let shown: string | undefined;
+    let simulation: ReturnType<typeof createDicePhysics> | undefined;
+    const queue: Job[] = [];
+    let last = 0;
+    let started = 0;
+
+    const resize = () => {
+      const bounds = element.getBoundingClientRect();
+      if (bounds.width > 0 && bounds.height > 0) renderer.resize(bounds.width, bounds.height);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    resize();
+
+    function clearVisual(): void {
+      try { renderer.clear(); } catch { /* A lost graphics context must not block the chat. */ }
+      shown = undefined;
+      if (stage) {
+        stage.dataset.activeRoll = '';
+        stage.dataset.lastFaces = '';
+      }
+    }
+
+    function cancelAll(): void {
+      cancelAnimationFrame(frame);
+      clearTimeout(hold);
+      simulation?.dispose();
+      simulation = undefined;
+      active?.finish();
+      active = undefined;
+      for (const job of queue.splice(0)) job.finish();
+      clearVisual();
+      reveal.clear();
+    }
+
+    function startNext(): void {
+      if (active) return;
+      clearTimeout(hold);
+      const next = queue.shift();
+      if (!next) return;
+      active = next;
+      try {
+        // Seed affects only launch presentation, never the recorded values.
+        let seed = 2166136261;
+        for (const character of next.batch.entryId) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619);
+        simulation = createDicePhysics(next.batch.dice, { ...tray, seed, maxSeconds: 3.2 });
+        renderer.render(simulation.snapshot().poses, next.batch.appearances);
+        shown = next.batch.entryId;
+        collisions = 0;
+        if (stage) {
+          stage.dataset.activeRoll = shown;
+          stage.dataset.lastFaces = '';
+          stage.dataset.collisions = '0';
+        }
+        started = performance.now();
+        last = started;
+        frame = requestAnimationFrame(tick);
+      } catch { cancelAll(); }
+    }
+
+    function tick(now: number): void {
+      const job = active;
+      const physics = simulation;
+      if (!job || !physics) return;
+      if (document.hidden || motion.matches || now - started > 4_500) { cancelAll(); return; }
+      try {
+        const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
+        last = now;
+        const snapshot = physics.step(elapsed);
+        collisions += snapshot.collisions;
+        renderer.render(snapshot.poses, job.batch.appearances);
+        if (stage) stage.dataset.collisions = String(collisions);
+        if (!snapshot.done) { frame = requestAnimationFrame(tick); return; }
+        if (stage) {
+          stage.dataset.completedRolls = String(++completed);
+          stage.dataset.lastFaces = snapshot.poses.map(pose => String(pose.value)).join(',');
+          stage.dataset.activeRoll = '';
+        }
+        job.finish();
+        physics.dispose();
+        simulation = undefined;
+        active = undefined;
+        if (queue.length) startNext();
+        else hold = setTimeout(clearVisual, 900);
+      } catch { cancelAll(); }
+    }
+
+    const unsubscribe = onDiceTableEvent(event => {
+      const result = cursor.accept(event);
+      if (result.reset) cancelAll();
+      if (event.kind !== 'state') return;
+      const visible = new Set(event.state.chat.filter(entry => entry.kind !== 'hidden_roll').map(entry => entry.id));
+      if ((shown !== undefined && !visible.has(shown)) || queue.some(job => !visible.has(job.batch.entryId))) cancelAll();
+      const jobs: DicePlaybackJob[] = [];
+      if (!document.hidden && !motion.matches) {
+        for (const entry of result.entries) {
+          if (queue.length + (active ? 1 : 0) >= maxQueued) break;
+          const batch = prepareNativeRoll(entry, event.state);
+          if (!batch) continue;
+          const job = createJob(batch);
+          queue.push(job);
+          jobs.push(job);
+          startNext();
+        }
+      }
+      // Observe companions before the new state reaches React. Unsupported/failure paths never hold text.
+      reveal.observe(result.entries, jobs);
+    });
+    const onVisibility = () => { if (document.hidden || motion.matches) cancelAll(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    motion.addEventListener('change', onVisibility);
+    return () => {
+      unsubscribe();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      motion.removeEventListener('change', onVisibility);
+      cancelAll();
+      renderer.dispose();
+    };
+  }, [cursor, reveal]);
+
+  return <div ref={surface} className="vtt-dsn-overlay" data-testid="dice-3d-stage" aria-hidden="true">
+    <div className="vtt-dsn-stage"><canvas ref={canvas} /></div>
+  </div>;
+}

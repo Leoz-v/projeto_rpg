@@ -1,0 +1,162 @@
+import {
+  SHARED_DIE_FINISHES, type ActorDiceStyles, type ChatEntry, type DiceStyle,
+  type RecordedDiceTerm, type SessionState, type SharedDieFinish,
+} from '../../../../shared/protocol';
+import type { TableEvent, TableView } from '../../../../shared/ipc';
+import type { DieKind } from './geometry';
+import type { NativeDiceAppearance } from './preview';
+import type { PhysicsDie } from './physics';
+
+type RecordedFace = {
+  sides: number; value: number; rolled?: number | undefined; fixed?: true | undefined;
+  custom?: unknown; worldStyle?: DiceStyle | undefined;
+};
+type Role = 'free' | 'attack' | 'check' | 'save' | 'initiative' | 'damage' | 'healing';
+type VisualFace = RecordedFace & { role: Role; finish?: SharedDieFinish | undefined; actorStyles?: ActorDiceStyles | undefined };
+type DamageGroup = Extract<ChatEntry, { kind: 'damage_roll' }>['groups'][number];
+type D20 = Pick<Extract<ChatEntry, { kind: 'd20_roll' }>, 'dice' | 'diceTerms' | 'modifierDice' | 'diceFinish' | 'diceStyles'>;
+type AppearanceState = Pick<SessionState, 'players' | 'diceRoleStyles' | 'diceRollFinishes'>;
+
+export interface NativeRollBatch {
+  entryId: string;
+  dice: readonly PhysicsDie[];
+  appearances: Readonly<Record<string, NativeDiceAppearance>>;
+}
+
+/** Current native physics shapes. Unsupported/custom/percentile rolls remain text until their visuals exist. */
+function standardKind(sides: number): DieKind | undefined {
+  switch (sides) {
+    case 2: return 'd2';
+    case 4: return 'd4';
+    case 6: return 'd6';
+    case 8: return 'd8';
+    case 10: return 'd10';
+    case 12: return 'd12';
+    case 20: return 'd20';
+    default: return undefined;
+  }
+}
+
+function termsOf(terms: readonly RecordedDiceTerm[]): RecordedFace[] {
+  return terms.flatMap(term => term.results.map(result => ({ sides: term.sides, value: result.face })));
+}
+
+function damageFaces(groups: readonly DamageGroup[], finish?: SharedDieFinish, actorStyles?: ActorDiceStyles): VisualFace[] {
+  return groups.flatMap(group => {
+    const faces = group.diceTerms && !group.rolls.some(die => die.custom || die.fixed)
+      ? termsOf(group.diceTerms) : group.rolls.filter(die => !die.fixed);
+    return faces.map(face => ({ ...face, role: 'damage' as const, finish, actorStyles }));
+  });
+}
+
+function d20Faces(roll: D20, role: Role): VisualFace[] {
+  const faces = roll.diceTerms ? termsOf(roll.diceTerms) : [
+    ...roll.dice.map(value => ({ sides: 20, value })),
+    ...(roll.modifierDice ?? []).flatMap(group => group.rolls.filter(die => !die.fixed)),
+  ];
+  return faces.map(face => ({ ...face, role, finish: roll.diceFinish, actorStyles: roll.diceStyles }));
+}
+
+function facesFor(entry: ChatEntry): VisualFace[] {
+  switch (entry.kind) {
+    case 'roll':
+    case 'tray_throw': {
+      // A completed pending roll has already presented its individual throws.
+      if (entry.kind === 'roll' && entry.trayPresented) return [];
+      return entry.rolls.map((die, index) => ({
+        ...die, role: 'free',
+        finish: entry.sharedThrow?.finish ?? entry.sharedGroup?.[index]?.finish,
+      }));
+    }
+    case 'd20_roll':
+      return d20Faces(entry, entry.target.kind === 'save' ? 'save' : 'check');
+    case 'npc_d20_roll':
+      return d20Faces({ ...entry, diceTerms: entry.diceTerms, modifierDice: entry.modifierDice, diceFinish: entry.diceFinish, diceStyles: entry.diceStyles }, 'check');
+    case 'damage_roll':
+      return damageFaces(entry.groups, entry.diceFinish, entry.diceStyles);
+    case 'attack_roll': {
+      const extra = [
+        ...(entry.mirrorDice ?? []).map(value => ({ sides: 6, value })),
+        ...(entry.reflectionDie && !entry.reflectionDie.fixed ? [entry.reflectionDie] : []),
+      ].map(die => ({ ...die, role: 'attack' as const, finish: entry.diceFinish, actorStyles: entry.diceStyles }));
+      const damage = entry.damage;
+      const penalty = (damage?.penaltyRolls ?? []).flatMap<RecordedFace>(roll => roll.diceTerms && !roll.rolls.some(die => die.custom || die.fixed) ? termsOf(roll.diceTerms) : roll.rolls.filter(die => !die.fixed));
+      const discarded = damage?.discardedWeaponRoll;
+      const unused: RecordedFace[] = discarded ? (discarded.diceTerms && !discarded.rolls.some(die => die.custom || die.fixed) ? termsOf(discarded.diceTerms) : discarded.rolls.filter(die => !die.fixed)) : [];
+      return [
+        ...d20Faces(entry, 'attack'), ...extra,
+        ...damageFaces(damage?.groups ?? [], entry.diceFinish, entry.diceStyles),
+        ...[...penalty, ...unused].map(die => ({ ...die, role: 'damage' as const, finish: entry.diceFinish, actorStyles: entry.diceStyles })),
+      ];
+    }
+    case 'save_roll':
+      return [
+        ...entry.results.flatMap(result => d20Faces({ ...result, diceTerms: result.diceTerms, modifierDice: result.modifierDice, diceFinish: result.diceFinish, diceStyles: result.diceStyles }, 'save')),
+        ...damageFaces(entry.damage?.groups ?? []),
+      ];
+    default: return [];
+  }
+}
+
+function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state: AppearanceState): NativeDiceAppearance {
+  const isShared = (entry.kind === 'roll' || entry.kind === 'tray_throw') && (entry.sharedThrow !== undefined || entry.sharedGroup !== undefined);
+  const finish = isShared ? face.finish ?? 'midnight' : state.diceRollFinishes?.[face.role] ?? face.finish ?? state.players[entry.authorId]?.sharedRollFinish ?? 'midnight';
+  const base = SHARED_DIE_FINISHES[finish];
+  const scope = kind === 'd2' ? undefined : kind;
+  const roleStyles = state.diceRoleStyles?.[face.role];
+  const styles = isShared ? undefined : {
+    ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
+    ...roleStyles?.global, ...(scope && roleStyles?.[scope]), ...face.worldStyle,
+  };
+  return {
+    bodyColor: styles?.diceColor ?? base.diceColor,
+    labelColor: styles?.labelColor ?? base.labelColor,
+    edgeColor: styles?.edgeColor || base.edgeColor,
+  };
+}
+
+/** Consumes a projected entry only. Never reconstructs outcomes from totals or formula text. */
+export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState): NativeRollBatch | null {
+  const faces = facesFor(entry);
+  if (faces.length === 0 || faces.length > 16) return null;
+  const dice: PhysicsDie[] = [];
+  const appearances: Record<string, NativeDiceAppearance> = {};
+  for (const [index, face] of faces.entries()) {
+    const kind = standardKind(face.sides);
+    const value = face.rolled ?? face.value;
+    if (!kind || face.custom || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
+    const id = entry.id + ':' + String(index);
+    dice.push({ id, kind, value });
+    appearances[id] = appearanceFor(face, kind, entry, state);
+  }
+  return { entryId: entry.id, dice, appearances };
+}
+
+export type RollWindow = Pick<TableView, 'rev' | 'chatFrom' | 'chatEpoch' | 'state'>;
+
+/** A resync/history replacement establishes a new baseline; only fresh appended entries play. */
+export function createNativeRollCursor(initial: RollWindow) {
+  let campaign = initial.state.campaign.id;
+  let rev = initial.rev;
+  let epoch = initial.chatEpoch ?? 0;
+  let end = initial.chatFrom + initial.state.chat.length;
+  let lastIds = new Set(initial.state.chat.map(entry => entry.id));
+  return {
+    accept(event: TableEvent): { entries: readonly ChatEntry[]; reset: boolean } {
+      if (event.kind !== 'state') return { entries: [], reset: event.kind === 'closed' };
+      if (event.state.campaign.id === campaign && event.rev < rev) return { entries: [], reset: false };
+      const nextEpoch = event.chatEpoch ?? epoch;
+      const nextEnd = event.chatFrom + event.state.chat.length;
+      const nextIds = new Set(event.state.chat.map(entry => entry.id));
+      const reset = campaign !== event.state.campaign.id || nextEpoch !== epoch || nextEnd < end || event.chatFrom > end;
+      const entries = reset || event.rev === rev ? [] : event.state.chat.filter((entry, index) =>
+        event.chatFrom + index >= end && !lastIds.has(entry.id));
+      campaign = event.state.campaign.id;
+      rev = event.rev;
+      epoch = nextEpoch;
+      end = nextEnd;
+      lastIds = nextIds;
+      return { entries, reset };
+    },
+  };
+}

@@ -21,6 +21,7 @@ import { OpenWindows, TidyWindowLayer, useTidyWindowManager } from './TidyWindow
 import { canInspectToken } from './tidy-actor-access';
 import { TableFrame } from './TableFrame';
 import { IntegratedDice } from './IntegratedDice';
+import { NativeDicePlayback } from './NativeDicePlayback';
 import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
 import { RegisteredVehicles } from './TidyVehicleSheetHost';
@@ -414,6 +415,7 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
+      <NativeDicePlayback key={campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} />
       <IntegratedDice key={campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId}
         role={view.info.role} open={diceSettingsOpen} onClose={() => { setDiceSettingsOpen(false); }} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}

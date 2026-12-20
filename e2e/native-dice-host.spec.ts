@@ -11,7 +11,7 @@ async function entries(person: Person) {
   });
 }
 
-test('native host preserves roll grouping and GM privacy before any graphical renderer exists', async ({ table: { gm, player } }) => {
+test('native host preserves roll grouping and GM privacy with native presentation', async ({ table: { gm, player } }) => {
   await say(player, '/r 2d6 Grouped');
   await say(player, '/r 1d6+1d6 Separate');
   await expect.poll(async () => (await entries(gm)).filter(e => e.kind === 'roll').length).toBe(2);
@@ -42,7 +42,7 @@ test('native host preserves roll grouping and GM privacy before any graphical re
   expect((await entries(gm)).filter(e => e.kind === 'roll').slice(0, 2)).toEqual(hostRolls);
 });
 
-test('native text fallback completes an interactive roll once, without the 3D tray', async ({ table: { gm, player } }) => {
+test('native interactive card completes a roll once by keyboard', async ({ table: { gm, player } }) => {
   await say(player, '/tray 2d6 Pending');
   const card = chat(player).getByLabel('Arremesso pendente');
   await expect(card).toBeVisible();

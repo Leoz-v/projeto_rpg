@@ -42,7 +42,7 @@ export function IntegratedDice({ state, playerId, role, open, onClose }: {
 
   return <dialog ref={dialog} className="vtt-dsn-dialog" aria-label="Dados 3D" onClose={onClose}>
     <header><h2>Dados 3D</h2><button type="button" onClick={onClose}>Fechar</button></header>
-    <p className="hint">Os controles da mesa já funcionam. A animação 3D está sendo integrada ao novo motor.</p>
+    <p className="hint">O Host resolve os resultados. A bandeja anima as faces registradas; os controles e recursos visuais permanecem em integração.</p>
     <div className="vtt-dsn-nav" role="group" aria-label="Configurações dos dados">
       {sectionIds.map(id => <button key={id} type="button" aria-pressed={id === section} onClick={() => { setSection(id); }}>{sections[id]}</button>)}
     </div>

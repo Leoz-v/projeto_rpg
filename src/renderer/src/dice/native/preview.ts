@@ -152,14 +152,14 @@ function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], k
   return texture
 }
 
-interface PreviewModel {
+export interface NativeDiceVisual {
   readonly group: Group
   readonly geometry: DieGeometry
   readonly key: string
   dispose(): void
 }
 
-function makeModel(document: Document, geometry: DieGeometry, appearance: typeof defaults, key: string): PreviewModel {
+function makeModel(document: Document, geometry: DieGeometry, appearance: typeof defaults, key: string): NativeDiceVisual {
   const data = createDieMesh(geometry)
   const labels = previewFaceLabels(geometry, data)
   const buffer = createDiceBufferGeometry(data)
@@ -172,7 +172,10 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: typeof
     return map ? new MeshStandardMaterial({ map, roughness: 0.56, metalness: 0.04 }) : fallback
   })
   const group = new Group()
-  group.add(new Mesh(buffer, materials))
+  const body = new Mesh(buffer, materials)
+  body.castShadow = true
+  body.receiveShadow = true
+  group.add(body)
   const edges = new LineSegments(edgesGeometry, edgeMaterial)
   edges.scale.setScalar(1.001)
   group.add(edges)
@@ -190,6 +193,16 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: typeof
   }
 }
 
+export function nativeDiceAppearanceKey(kind: DieKind, appearance?: NativeDiceAppearance): string {
+  const colors = resolveAppearance(appearance)
+  return [kind, colors.bodyColor, colors.labelColor, colors.edgeColor].join(':')
+}
+
+/** Owns its geometry, materials and canvas textures. Clones borrow those resources until dispose. */
+export function createNativeDiceVisual(document: Document, kind: DieKind, appearance?: NativeDiceAppearance): NativeDiceVisual {
+  return makeModel(document, createDieGeometry(kind), resolveAppearance(appearance), nativeDiceAppearanceKey(kind, appearance))
+}
+
 export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePreview {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
@@ -204,7 +217,7 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
   const fill = new DirectionalLight(0x7bafff, 1.15)
   fill.position.set(3, 2, -3)
   scene.add(fill)
-  let model: PreviewModel | null = null
+  let model: NativeDiceVisual | null = null
   let disposed = false
 
   function render(): void {
