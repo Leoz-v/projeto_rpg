@@ -117,7 +117,7 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
     <p className="hint">Só vale para seus próximos arremessos interativos e respeita o acesso e os limites da mesa.</p>
     {!canUseTray && <p role="status">Bandeja compartilhada reservada ao mestre. Suas outras rolagens continuam normais.</p>}
     {canUseTray && <>
-    <p className="hint">Estes dados ficam na mesa para todos. Selecione um ou mais dados e use os botões de arremesso. O movimento 3D será conectado ao novo motor.</p>
+    <p className="hint">Estes dados ficam na mesa para todos. Clique nos dados para selecionar um grupo. Arraste para mover ou use Shift + arraste para arremessar. Você também pode rolar pelos botões abaixo.</p>
     <label>
       Aparência dos novos dados{' '}
       <select value={finish ?? ''} disabled={busy} onChange={(event) => {

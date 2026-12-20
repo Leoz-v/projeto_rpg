@@ -1,10 +1,21 @@
 import { Body, ConvexPolyhedron, GSSolver, Plane, Quaternion, Vec3 as Vector, World } from 'cannon-es'
-import { createDieGeometry, type DieGeometry, type DieKind, type DieQuaternion, type Vec3 } from './geometry'
+import { bevelDie, createDieGeometry, type DieGeometry, type DieKind, type DieQuaternion, type Vec3 } from './geometry'
 
 export interface PhysicsDie { id: string; kind: DieKind; value: number }
 export interface PhysicsPose { id: string; position: Vec3; quaternion: DieQuaternion; value: number; kind: DieKind }
-export interface PhysicsFrame { poses: readonly PhysicsPose[]; done: boolean; collisions: number }
-export interface PhysicsOptions { seed?: number; width?: number; depth?: number; force?: number; maxSeconds?: number }
+export interface PhysicsImpact {
+  dieId: string
+  surface: 'floor' | 'wall' | 'die'
+  /** Seconds from launch, independent of frame chunking. */
+  time: number
+  impulse: number
+  pan: number
+}
+export interface PhysicsFrame { poses: readonly PhysicsPose[]; done: boolean; collisions: number; impacts: readonly PhysicsImpact[] }
+export interface PhysicsOptions {
+  seed?: number; width?: number; depth?: number; force?: number; maxSeconds?: number
+  launch?: { position: { x: number; y: number }; direction: { x: number; y: number } }
+}
 
 export const MAX_PHYSICS_DICE = 16
 const STEP = 1 / 120
@@ -27,7 +38,7 @@ function geometryFor(kind: DieKind): DieGeometry {
   if (!kinds.includes(kind)) throw new RangeError('Invalid die shape')
   const cached = geometries.get(kind)
   if (cached) return cached
-  const geometry = createDieGeometry(kind)
+  const geometry = bevelDie(createDieGeometry(kind))
   geometries.set(kind, geometry)
   return geometry
 }
@@ -114,10 +125,12 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
   const world = new World({ gravity: new Vector(0, -18, 0), solver })
   world.defaultContactMaterial.friction = 0.34
   world.defaultContactMaterial.restitution = 0.38
-  function wall(position: Vector, normal: Vector): void {
-    world.addBody(new Body({ position, shape: new Plane(), quaternion: new Quaternion().setFromVectors(FORWARD, normal) }))
+  function wall(position: Vector, normal: Vector): Body {
+    const body = new Body({ position, shape: new Plane(), quaternion: new Quaternion().setFromVectors(FORWARD, normal) })
+    world.addBody(body)
+    return body
   }
-  wall(new Vector(), UP)
+  const floor = wall(new Vector(), UP)
   wall(new Vector(-hw, 0, 0), new Vector(1, 0, 0))
   wall(new Vector(hw, 0, 0), new Vector(-1, 0, 0))
   wall(new Vector(0, 0, -hd), FORWARD)
@@ -125,12 +138,17 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
 
   const cols = Math.ceil(Math.sqrt(dice.length))
   const rows = Math.ceil(dice.length / cols)
+  // Keep a whole launch formation inside the walls. Screen-up is negative Z.
+  const launch = options.launch
+  const centerX = launch ? (2 * option(launch.position.x, 0.5, 0, 1) - 1) * (hw - MARGIN - (cols - 1) * SPACE / 2) : 0
+  const centerZ = launch ? (1 - 2 * option(launch.position.y, 0.5, 0, 1)) * (hd - MARGIN - (rows - 1) * SPACE / 2) : 0
+  const heading = launch ? Math.atan2(-option(launch.direction.y, 0, -1, 1), option(launch.direction.x, 0, -1, 1)) : 0
   const bodies = specs.map(({ geometry, ...spec }, i) => {
     const vertices = geometry.vertices.map((vertex) => new Vector(...vertex))
     const shape = new ConvexPolyhedron({ vertices, faces: geometry.faces.map((face) => [...face.indices]) })
-    const x = (i % cols - (cols - 1) / 2) * SPACE
-    const z = (Math.floor(i / cols) - (rows - 1) / 2) * SPACE
-    const angle = 2 * Math.PI * random()
+    const x = centerX + (i % cols - (cols - 1) / 2) * SPACE
+    const z = centerZ + (Math.floor(i / cols) - (rows - 1) / 2) * SPACE
+    const angle = launch ? heading + (random() - 0.5) * 0.35 : 2 * Math.PI * random()
     const speed = 2 + 3 * force + random()
     const twist = 5 + 3 * force
     const r = random()
@@ -156,12 +174,39 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
   let landingTick = 0
   let activeContacts = new Set<string>()
 
-  function frame(collisions: number): PhysicsFrame {
+  const dieIds = new Map(bodies.map(({ body, id }) => [body, id]))
+
+  function collectImpacts(impacts: PhysicsImpact[]): void {
+    const current = new Set<string>()
+    const fresh = new Map<string, PhysicsImpact>()
+    for (const { bi, bj, multiplier } of world.contacts) {
+      const key = bi.id < bj.id ? String(bi.id) + ':' + String(bj.id) : String(bj.id) + ':' + String(bi.id)
+      current.add(key)
+      if (activeContacts.has(key)) continue
+      let hit = fresh.get(key)
+      if (!hit) {
+        const die = dieIds.has(bi) ? bi : bj
+        const other = die === bi ? bj : bi
+        const dieId = dieIds.get(die)
+        if (dieId === undefined) continue
+        const surface = other === floor ? 'floor' : dieIds.has(other) ? 'die' : 'wall'
+        const x = surface === 'die' ? (bi.position.x + bj.position.x) / 2 : die.position.x
+        hit = { dieId, surface, time: tick * STEP, impulse: 0, pan: clamp(x / hw, -1, 1) }
+        fresh.set(key, hit)
+        impacts.push(hit)
+      }
+      // Sum normal impulses across the facets of this pair only on contact onset.
+      hit.impulse += Math.max(0, multiplier) * STEP
+    }
+    activeContacts = current
+  }
+
+  function frame(impacts: PhysicsImpact[] = []): PhysicsFrame {
     return {
       poses: bodies.map(({ id, kind, value, body }) => ({
         id, kind, value, position: body.position.toArray(), quaternion: body.quaternion.toArray()
       })),
-      done, collisions
+      done, collisions: impacts.length, impacts
     }
   }
 
@@ -204,9 +249,9 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
 
   return {
     step(elapsedSeconds) {
-      if (done || disposed || !Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return frame(0)
+      if (done || disposed || !Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return frame()
       accumulator = Math.min(seconds, accumulator + elapsedSeconds)
-      let collisions = 0
+      const impacts: PhysicsImpact[] = []
       while (accumulator + 1e-9 >= STEP) {
         accumulator -= STEP
         tick++
@@ -222,13 +267,7 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
           if (spin > 14) body.angularVelocity.scale(14 / spin, body.angularVelocity)
         }
         world.step(STEP)
-        const current = new Set<string>()
-        for (const { bi, bj } of world.contacts) {
-          const key = bi.id < bj.id ? String(bi.id) + ':' + String(bj.id) : String(bj.id) + ':' + String(bi.id)
-          if (!current.has(key) && !activeContacts.has(key)) collisions++
-          current.add(key)
-        }
-        activeContacts = current
+        collectImpacts(impacts)
         still = bodies.every(({ body }) => body.velocity.lengthSquared() < 0.15
           && body.angularVelocity.lengthSquared() < 0.32) ? still + 1 : 0
         if (tick >= maxTicks - finishTicks || (tick >= 84 && still >= 18)) {
@@ -236,14 +275,15 @@ export function createDicePhysics(dice: readonly PhysicsDie[], options: PhysicsO
           landingTick = tick
         }
       }
-      return frame(collisions)
+      return frame(impacts)
     },
-    snapshot: () => frame(0),
+    snapshot: () => frame(),
     dispose() {
       if (disposed) return
       disposed = done = true
       for (const body of [...world.bodies]) world.removeBody(body)
       bodies.length = 0
+      dieIds.clear()
       activeContacts.clear()
       landings = undefined
     }

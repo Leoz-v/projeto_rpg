@@ -22,6 +22,7 @@ import { canInspectToken } from './tidy-actor-access';
 import { TableFrame } from './TableFrame';
 import { IntegratedDice } from './IntegratedDice';
 import { NativeDicePlayback } from './NativeDicePlayback';
+import { createNativeDicePreferences } from '../dice/native/table-preferences';
 import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
 import { RegisteredVehicles } from './TidyVehicleSheetHost';
@@ -252,6 +253,8 @@ export function TableScreen({ view }: { view: TableView }) {
   }, []);
 
   const campaignId = view.state.campaign.id;
+  const dicePreferences = useMemo(() => createNativeDicePreferences(campaignId, view.info.playerId, localStorage),
+    [campaignId, view.info.playerId]);
   const activeMap = view.state.activeMapId !== null ? (view.state.maps[view.state.activeMapId] ?? null) : null;
   const activeViewerMode: MapViewerMode = activeMap
     ? (viewerByMap[activeMap.id] ?? (activeMap.scene3d !== null ? '3d' : '2d'))
@@ -415,8 +418,8 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
-      <NativeDicePlayback key={campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} />
-      <IntegratedDice key={campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId}
+      <NativeDicePlayback key={campaignId + ':' + view.info.playerId} view={view} reveal={diceReveal} preferences={dicePreferences} />
+      <IntegratedDice key={campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId} preferences={dicePreferences}
         role={view.info.role} open={diceSettingsOpen} onClose={() => { setDiceSettingsOpen(false); }} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {

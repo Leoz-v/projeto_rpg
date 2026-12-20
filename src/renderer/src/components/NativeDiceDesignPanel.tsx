@@ -2,20 +2,22 @@ import { useState } from 'react';
 import type { DiceStyle } from '../../../shared/protocol';
 import { MAX_NATIVE_DESIGNS, NATIVE_DESIGN_KINDS, type NativeDiceLibrary, type NativeDesignKind, type NativeDieDesign } from '../dice/native/design-library';
 import { nativeAppearance } from '../dice/native/native-appearance';
-import { NativeDiceSample } from './NativeDiceSample';
+import { NativeFaceEditor } from './NativeFaceEditor';
+import type { DiceMedia } from '../dice/native/media';
 
 const materials = { plastic: 'Plástico', metal: 'Metal', wood: 'Madeira', glass: 'Vidro', stone: 'Pedra' } as const;
 const textures = { none: 'Nenhuma', marble: 'Mármore', paper: 'Papel', cloudy: 'Nuvens' } as const;
-type Draft = { id?: string; name: string; dieType: NativeDesignKind; style: DiceStyle };
+type Draft = Omit<NativeDieDesign, 'id'> & { id?: string };
 const initial = (): Draft => ({ name: '', dieType: 'd20', style: {
   diceColor: '#344a70', labelColor: '#ffffff', outlineColor: '#0d1828', edgeColor: '#26344d', material: 'plastic', texture: 'none',
 } });
 
-export function NativeDiceDesignPanel({ library }: { library: NativeDiceLibrary }) {
+export function NativeDiceDesignPanel({ library, media }: { library: NativeDiceLibrary; media: DiceMedia }) {
   const [designs, setDesigns] = useState(() => library.list());
   const [draft, setDraft] = useState<Draft>(initial);
   const [removing, setRemoving] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  const [loadingImage, setLoadingImage] = useState(false);
   function changeStyle(style: Partial<DiceStyle>) {
     setDraft(current => ({ ...current, style: { ...current.style, ...style } }));
   }
@@ -29,13 +31,12 @@ export function NativeDiceDesignPanel({ library }: { library: NativeDiceLibrary 
     setRemoving(null);
     setStatus('');
   }
-  const appearance = nativeAppearance(draft.style);
-  const value = draft.dieType === 'd100' ? 90 : Number(draft.dieType.slice(1));
+  const appearance = { ...nativeAppearance(draft.style), media };
 
   return <section className="vtt-dsn-shared" aria-label="Dados personalizados">
     <p className="hint">Visuais locais: não mudam os resultados nem são enviados aos outros jogadores. Estilos da mesa têm prioridade.</p>
     {designs.length === 0 && <p>Nenhum design local salvo.</p>}
-    <ul>{designs.map(design => <li key={design.id}>
+    <ul inert={loadingImage}>{designs.map(design => <li key={design.id}>
       <strong>{design.name}</strong>{' '}{design.dieType}{' '}
       <button type="button" onClick={() => { edit(design); }}>Editar {design.name}</button>{' '}
       {library.equipped(design.dieType) === design.id
@@ -48,15 +49,16 @@ export function NativeDiceDesignPanel({ library }: { library: NativeDiceLibrary 
     </li>)}</ul>
     <form onSubmit={event => {
       event.preventDefault();
+      if (loadingImage) return;
       run(() => { const saved = library.save(draft); edit(saved); }, 'Visual salvo.');
     }}>
-      <fieldset>
+      <fieldset disabled={loadingImage} className="vtt-design-editor">
         <legend>{draft.id ? 'Editar design' : 'Criar design'}</legend>
         <label>Nome do design <input required maxLength={40} value={draft.name}
           onChange={event => { const name = event.currentTarget.value; setDraft(current => ({ ...current, name })); }} /></label>{' '}
         <label>Formato <select disabled={draft.id !== undefined} value={draft.dieType} onChange={event => {
           const kind = NATIVE_DESIGN_KINDS.find(option => option === event.currentTarget.value);
-          if (kind) setDraft(current => ({ ...current, dieType: kind }));
+          if (kind) setDraft(current => ({ ...current, dieType: kind, faces: undefined }));
         }}>{NATIVE_DESIGN_KINDS.map(kind => <option key={kind}>{kind}</option>)}</select></label>{' '}
         <label>Cor do dado <input type="color" value={draft.style.diceColor ?? '#344a70'} onChange={event => { changeStyle({ diceColor: event.currentTarget.value }); }} /></label>{' '}
         <label>Cor dos números <input type="color" value={draft.style.labelColor ?? '#ffffff'} onChange={event => { changeStyle({ labelColor: event.currentTarget.value }); }} /></label>{' '}
@@ -72,11 +74,13 @@ export function NativeDiceDesignPanel({ library }: { library: NativeDiceLibrary 
           const texture = (Object.keys(textures) as (keyof typeof textures)[]).find(option => option === event.currentTarget.value);
           if (texture) changeStyle({ texture });
         }}>{Object.entries(textures).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>{' '}
+        <NativeFaceEditor key={draft.id ?? draft.dieType} kind={draft.dieType} name={draft.name}
+          appearance={appearance} faces={draft.faces} setLoading={setLoadingImage}
+          onChange={faces => { setDraft(current => ({ ...current, faces })); }} />
         <button type="submit" disabled={!draft.id && designs.length >= MAX_NATIVE_DESIGNS}>Salvar design</button>{' '}
         <button type="button" onClick={() => { setDraft(initial()); setStatus(''); }}>Novo design</button>
       </fieldset>
     </form>
-    <NativeDiceSample kind={draft.dieType} value={value} label={String(value)} name={draft.name || draft.dieType} appearance={appearance} />
     {status && <p role="status">{status}</p>}
   </section>;
 }

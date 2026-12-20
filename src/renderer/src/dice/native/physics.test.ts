@@ -30,6 +30,28 @@ function expectSupported(pose: PhysicsPose, width = 16, depth = 11): void {
 }
 
 describe('native dice physics', () => {
+  it('reports each new contact once at its simulation time, without replaying it in later snapshots', () => {
+    const options = { seed: 42, force: 2, width: 8.2, depth: 8.2 }
+    const batch = Array.from({ length: 12 }, (_, i) => ({ id: String(i), kind: 'd6' as const, value: 3 }))
+    const app = createDicePhysics(batch, options)
+    const full = app.step(4)
+    expect(full.impacts).toHaveLength(full.collisions)
+    for (const surface of ['floor', 'wall', 'die']) {
+      expect(full.impacts.some(hit => hit.surface === surface && hit.impulse > 0.5)).toBe(true)
+    }
+    for (const hit of full.impacts) {
+      expect(batch.some(die => die.id === hit.dieId)).toBe(true)
+      expect(hit.time).toBeGreaterThan(0)
+      expect(hit.time).toBeLessThanOrEqual(3.8 - 0.45)
+      expect(hit.impulse).toBeGreaterThanOrEqual(0)
+      expect(Math.abs(hit.pan)).toBeLessThanOrEqual(1)
+    }
+    const split = createDicePhysics(batch, options)
+    expect(Array.from({ length: 240 }, () => split.step(1 / 60).impacts).flat()).toEqual(full.impacts)
+    expect(app.step(1).impacts).toEqual([])
+    expect(app.snapshot().impacts).toEqual([])
+  })
+
   it('preserves supplied faces, order and IDs and puts every supported value flat on the tray', () => {
     for (const kind of kinds) {
       const entries = createDieGeometry(kind).faces.flatMap(({ value }, index) => value === null ? [] : [{ id: String(value) + ":" + String(index), kind, value }])
@@ -58,6 +80,24 @@ describe('native dice physics', () => {
     expect(c.step(0.5).poses).not.toEqual(first.poses)
     expect(valuesChanged.step(0.5).poses.map(({ position, quaternion }) => ({ position, quaternion })))
       .toEqual(first.poses.map(({ position, quaternion }) => ({ position, quaternion })))
+  })
+
+  it('changes the launch with force and keeps the same recorded faces at every playback rate', () => {
+    const launch = (force: number) => createDicePhysics(dice, { force, seed: 7, maxSeconds: 3.2 })
+    const gentle = launch(0.5)
+    const strong = launch(2)
+    expect(gentle.step(0.1).poses[0]?.position).not.toEqual(strong.step(0.1).poses[0]?.position)
+    for (const app of [gentle, strong]) {
+      const final = app.step(3.1)
+      expect(final.done).toBe(true)
+      expect(final.poses.map(({ id, kind, value }) => ({ id, kind, value }))).toEqual(dice)
+      final.poses.forEach(pose => { expectSupported(pose) })
+    }
+    for (const speed of [1, 1.5, 2]) {
+      const app = launch(2)
+      for (let i = 0; i < 192 / speed; i++) app.step(speed / 60)
+      expect(app.snapshot()).toEqual(strong.snapshot())
+    }
   })
 
   it('reports impacts and keeps the physical phase within wall and floor bounds with normal solver slop', () => {
@@ -111,13 +151,13 @@ describe('native dice physics', () => {
     expect(() => createDicePhysics(Array<PhysicsDie>(MAX_PHYSICS_DICE + 1).fill({ id: 'too-many', kind: 'd6', value: 6 }))).toThrow(RangeError)
     expect(() => createDicePhysics(dice, { width: Infinity })).toThrow(RangeError)
     expect(() => createDicePhysics(dice, { maxSeconds: NaN })).toThrow(RangeError)
-    expect(createDicePhysics([]).snapshot()).toEqual({ poses: [], done: true, collisions: 0 })
+    expect(createDicePhysics([]).snapshot()).toEqual({ poses: [], done: true, collisions: 0, impacts: [] })
     const app = createDicePhysics(dice)
     const original = app.snapshot()
     expect(app.step(NaN)).toEqual(original)
     expect(app.step(-1)).toEqual(original)
     app.dispose()
     app.dispose()
-    expect(app.step(2)).toEqual({ poses: [], done: true, collisions: 0 })
+    expect(app.step(2)).toEqual({ poses: [], done: true, collisions: 0, impacts: [] })
   })
 })

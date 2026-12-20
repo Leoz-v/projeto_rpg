@@ -39,6 +39,89 @@ test('live native physics settles matching public faces for both clients and nev
   await expect(gmStage).toHaveAttribute('data-completed-rolls', '3', { timeout: 20_000 });
 });
 
+test('playback and contact audio stay local and respect privacy and immediate text mode', async ({ table: { gm, player } }, info) => {
+  const stage = player.page.getByTestId('dice-3d-stage');
+  const host = gm.page.getByTestId('dice-3d-stage');
+  // Count non-silent buffers submitted to the real Web Audio API on each client.
+  for (const person of [gm, player]) {
+    await person.page.evaluate(() => {
+      let hits = 0;
+      Object.assign(window, { impactCount: () => hits });
+      window.AudioContext = class extends AudioContext {
+        override createBufferSource() {
+          const source = super.createBufferSource();
+          const start = source.start.bind(source);
+          source.start = (...args) => {
+            if (source.buffer?.getChannelData(0).some(sample => Math.abs(sample) > 0.01)) hits++;
+            start(...args);
+          };
+          return source;
+        }
+      };
+    });
+  }
+  const hits = (person: Person) => person.page.evaluate(() => (window as unknown as { impactCount(): number }).impactCount());
+  const dialog = player.page.getByRole('dialog', { name: 'Dados 3D' });
+  async function settings() {
+    await openTool(player, 'Sessão');
+    await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Movimento e som', exact: true }).click();
+  }
+  const close = () => dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await settings();
+  const volume = dialog.getByRole('slider', { name: 'Volume das colisões' });
+  await expect(volume).toHaveValue('0');
+  await volume.fill('35');
+  await dialog.getByLabel('Força do lançamento').selectOption('2');
+  await dialog.getByLabel('Velocidade da animação').selectOption('2');
+  await dialog.screenshot({ path: info.outputPath('playback.png') });
+  await close();
+  await settings();
+  await expect(volume).toHaveValue('35');
+  await expect(dialog.getByLabel('Força do lançamento')).toHaveValue('2');
+  await expect(dialog.getByLabel('Velocidade da animação')).toHaveValue('2');
+  await close();
+  await say(player, '/r 3d6 LocalPlayback');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
+  await expect(stage).toHaveAttribute('data-last-faces', (await lastRoll(gm)).join(','));
+  const audible = await hits(player);
+  expect(audible).toBeGreaterThan(0);
+  expect(audible).toBeLessThanOrEqual(Number(await stage.getAttribute('data-collisions')));
+  await expect(host).toHaveAttribute('data-completed-rolls', '1');
+  expect(await hits(gm)).toBe(0);
+  await say(gm, '/gr 1d6 ConcealedAudio');
+  await expect(host).toHaveAttribute('data-completed-rolls', '2');
+  expect(await hits(player)).toBe(audible);
+  await settings();
+  await dialog.getByLabel('Animar rolagens em 3D').uncheck();
+  await close();
+  await say(player, '/r 1d6 TextOnly');
+  await expect(chat(player).getByText('TextOnly:', { exact: true })).toBeVisible({ timeout: 1500 });
+  await expect(host).toHaveAttribute('data-completed-rolls', '3');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
+  expect(await hits(player)).toBe(audible);
+
+  await settings();
+  await dialog.getByLabel('Animar rolagens em 3D').check();
+  await close();
+  await player.page.emulateMedia({ reducedMotion: 'reduce' });
+  await say(player, '/r 1d6 ReducedAudio');
+  await expect(chat(player).getByText('ReducedAudio:', { exact: true })).toBeVisible({ timeout: 1500 });
+  await expect(host).toHaveAttribute('data-completed-rolls', '4');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '1');
+  expect(await hits(player)).toBe(audible);
+  await player.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await settings();
+  await dialog.getByRole('button', { name: 'Restaurar movimento e som' }).click();
+  await expect(volume).toHaveValue('0');
+  await expect(dialog.getByLabel('Força do lançamento')).toHaveValue('1');
+  await expect(dialog.getByLabel('Velocidade da animação')).toHaveValue('1');
+  await close();
+  await say(player, '/r 1d6 RestoredPlayback');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '2');
+  expect(await hits(player)).toBe(audible);
+});
+
 test('a stalled worker releases chat and the next throw still plays', async ({ hostedTable: { gm } }) => {
   const stage = gm.page.getByTestId('dice-3d-stage');
   await expect(stage).toHaveAttribute('data-ready', 'true');

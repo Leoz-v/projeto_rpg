@@ -177,6 +177,61 @@ export function createDieGeometry(kind: DieKind): DieGeometry {
   }
 }
 
+/** Preserve the original support planes and face order. Each incident face gets
+ * its own copy of a corner, inset towards the projection of the solid's center.
+ * Paired half-edges form the bevels and a ring closes each former vertex. */
+export function bevelDie(geometry: DieGeometry): DieGeometry {
+  const width = geometry.kind === 'd2' ? 0.035 : geometry.kind === 'd4' ? 0.065 : 0.09
+  const vertices: Vec3[] = []
+  const corners = geometry.vertices.map((): number[] => [])
+  const bridges: number[][] = []
+  const edges = new Map<string, [number, number]>()
+  const faces: DieFace[] = geometry.faces.map(face => {
+    const first = vertices.length
+    const indices = face.indices.map((index, i) => {
+      const point = geometry.vertices[index]
+      const ring = corners[index]
+      const next = face.indices[(i + 1) % face.indices.length]
+      if (!point || !ring || next === undefined) throw new RangeError('Invalid die corner')
+      const projection = scale(face.normal, dot(face.normal, point))
+      const a = vertices.length
+      const b = first + (i + 1) % face.indices.length
+      ring.push(a)
+      vertices.push(minus(point, scale(minus(point, projection), width)))
+      const key = String(Math.min(index, next)) + ':' + String(Math.max(index, next))
+      const opposite = edges.get(key)
+      if (opposite) {
+        bridges.push([b, a, opposite[1], opposite[0]])
+        edges.delete(key)
+      } else edges.set(key, [a, b])
+      return a
+    })
+    return { ...face, indices }
+  })
+  if (edges.size) throw new RangeError('Open die hull')
+  function at(index?: number): Vec3 {
+    const vertex = index === undefined ? undefined : vertices[index]
+    if (!vertex) throw new RangeError('Invalid bevel corner')
+    return vertex
+  }
+  function close(indices: number[]) {
+    const a = at(indices[0])
+    const normal = unit(cross(minus(at(indices[1]), a), minus(at(indices[2]), a)))
+    if (dot(a, normal) < 0) faces.push({ indices: indices.reverse(), normal: scale(normal, -1), value: null })
+    else faces.push({ indices, normal, value: null })
+  }
+  for (const bridge of bridges) close(bridge)
+  for (const [index, axis] of geometry.vertices.entries()) {
+    const ring = corners[index]
+    if (!ring || ring.length < 3) throw new RangeError('Open die corner')
+    const tangent = unit(cross(axis, minus(at(ring[0]), axis)))
+    const bitangent = cross(axis, tangent)
+    const angle = (i: number) => Math.atan2(dot(at(i), bitangent), dot(at(i), tangent))
+    close(ring.sort((a, b) => angle(a) - angle(b)))
+  }
+  return { kind: geometry.kind, vertices, faces }
+}
+
 /**
  * The shortest rotation (x, y, z, w) that presents an authoritative result.
  * For d4, a label belongs to the tip opposite the indexed face: the selected

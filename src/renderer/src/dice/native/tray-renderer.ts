@@ -1,9 +1,14 @@
 import { installDiceStudioLighting } from './studio-lighting'
+import { defaultMedia, type DiceMedia } from './media'
+import { createThormund } from './thormund'
 import {
   DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, PCFShadowMap,
-  PlaneGeometry, Scene, ShadowMaterial, WebGLRenderer
+  PlaneGeometry, Scene, ShadowMaterial, Vector3, WebGLRenderer
 } from 'three'
 import type { DieKind, DieQuaternion, Vec3 } from './geometry'
+import { createDieGeometry, orientationForValue } from './geometry'
+import type { SharedDie } from '../../../../shared/protocol'
+import { nativeAppearance } from './native-appearance'
 import { createNativeDiceVisual, nativeDiceAppearanceKey, type NativeDiceAppearance } from './preview'
 
 export interface TrayVisualPose {
@@ -13,6 +18,7 @@ export interface TrayVisualPose {
   readonly value: number
   readonly position: Vec3
   readonly quaternion: DieQuaternion
+  readonly scale?: number
 }
 
 export interface NativeDiceTrayOptions {
@@ -21,7 +27,11 @@ export interface NativeDiceTrayOptions {
 }
 
 export interface NativeDiceTrayRenderer {
-  render(poses: readonly TrayVisualPose[], appearances?: Readonly<Record<string, NativeDiceAppearance>>): void
+  setMedia(media: DiceMedia): void
+  flyby(position: Vec3): void
+  park(dice: readonly SharedDie[]): void
+  project(position: Vec3): { x: number; y: number }
+  render(poses: readonly TrayVisualPose[], appearances?: Readonly<Record<string, NativeDiceAppearance>>, media?: DiceMedia): void
   resize(width: number, height: number): void
   clear(): void
   dispose(): void
@@ -81,12 +91,13 @@ export function createTrayVisualRegistry(
   }
 
   return {
-    render(poses, appearances) {
+    render(poses, appearances, media) {
       seen.clear()
       for (const pose of poses) {
         if (!pose.position.every(Number.isFinite) || !pose.quaternion.every(Number.isFinite) || Math.hypot(...pose.quaternion) < 1e-9) continue
         seen.add(pose.id)
-        const appearance = appearances && Object.hasOwn(appearances, pose.id) ? appearances[pose.id] : undefined
+        const base = appearances && Object.hasOwn(appearances, pose.id) ? appearances[pose.id] : undefined
+        const appearance = media ? { ...base, media } : base
         const key = nativeDiceAppearanceKey(pose.kind, appearance)
         let die = dice.get(pose.id)
         if (die?.key !== key) {
@@ -104,6 +115,7 @@ export function createTrayVisualRegistry(
         }
         die.group.position.set(...pose.position)
         die.group.quaternion.set(...pose.quaternion).normalize()
+        die.group.scale.setScalar(pose.scale ?? 1)
       }
       for (const [id, die] of dice) {
         if (!seen.has(id)) remove(id, die)
@@ -125,10 +137,11 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const scene = new Scene()
-  const disposeLighting = installDiceStudioLighting(renderer, scene)
+  let media = defaultMedia
+  const lighting = installDiceStudioLighting(renderer, scene, redraw)
   const dice = new Group()
   scene.add(dice)
-  const registry = createTrayVisualRegistry(dice, (kind, appearance) => createNativeDiceVisual(canvas.ownerDocument, kind, appearance))
+  const registry = createTrayVisualRegistry(dice, (kind, appearance) => createNativeDiceVisual(canvas.ownerDocument, kind, appearance, redraw))
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 160)
   const cameraScale = Math.max(width, depth) / DEFAULT_WIDTH
@@ -161,6 +174,49 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
   scene.add(floor)
 
   let disposed = false
+  function redraw() {
+    if (!disposed) renderer.render(scene, camera)
+  }
+  const thormund = createThormund(scene, camera, redraw)
+  let parked: readonly SharedDie[] = []
+  const orientations = new Map<string, DieQuaternion>()
+
+  function project(position: Vec3) {
+    const point = new Vector3(...position).project(camera)
+    return { x: (1 + point.x) / 2, y: (1 - point.y) / 2 }
+  }
+
+  function drawParked() {
+    const poses: TrayVisualPose[] = []
+    const appearances: Record<string, NativeDiceAppearance> = {}
+    const radius = Math.min(camera.right * 0.073, camera.top * 0.112)
+    for (const die of parked) {
+      if (die.face === null || die.face < 1 || die.face > die.sides) continue
+      const pair = die.sides === 100
+      const scale = pair ? radius * 0.68 : radius
+      const add = (kind: DieKind, value: number, offset: number) => {
+        const id = die.id + ':' + kind
+        const key = kind + ':' + String(value)
+        let rotation = orientations.get(key)
+        if (!rotation) {
+          rotation = orientationForValue(createDieGeometry(kind), value)
+          orientations.set(key, rotation)
+        }
+        // Invert the orthographic projection at the miniature's center height.
+        const x = (die.position.x * 2 - 1) * camera.right + offset
+        const elevation = scale * 0.8
+        const z = (elevation * TILT_Z - (die.position.y * 2 - 1) * camera.top * Math.hypot(TILT_Y, TILT_Z)) / TILT_Y
+        poses.push({ id, kind, value, scale, position: [x, elevation, z], quaternion: rotation })
+        appearances[id] = nativeAppearance(undefined, die.finish)
+      }
+      if (pair) {
+        add('d100', Math.floor((die.face % 100) / 10) * 10, -scale)
+        add('d10ones', die.face % 10, scale)
+      } else add(('d' + String(die.sides)) as DieKind, die.face, 0)
+    }
+    registry.render(poses, appearances, media)
+  }
+
   function resize(viewWidth: number, viewHeight: number): void {
     if (disposed || !validSize(viewWidth, 0) || !validSize(viewHeight, 0)) return
     const ratio = Math.min(2, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
@@ -172,19 +228,42 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
     camera.bottom = -halfHeight
     camera.top = halfHeight
     camera.updateProjectionMatrix()
+    if (parked.length) drawParked()
     renderer.render(scene, camera)
   }
 
   resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height)
   return {
+    project,
+    setMedia(next) {
+      if (disposed) return
+      media = next
+      lighting.select(next.environment)
+      if (next.thormund) thormund.prepare()
+      else thormund.stop()
+      if (parked.length) drawParked()
+      redraw()
+    },
+    flyby(position) {
+      if (media.thormund) thormund.play(position)
+    },
+    park(dice) {
+      if (disposed) return
+      parked = dice
+      drawParked()
+      renderer.render(scene, camera)
+    },
     render(poses, appearances) {
       if (disposed) return
-      registry.render(poses, appearances)
+      parked = []
+      registry.render(poses, appearances, media)
       renderer.render(scene, camera)
     },
     resize,
     clear() {
       if (disposed) return
+      thormund.stop()
+      parked = []
       registry.clear()
       renderer.clear()
     },
@@ -195,7 +274,8 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
       floorGeometry.dispose()
       floorMaterial.dispose()
       key.shadow.dispose()
-      disposeLighting()
+      thormund.dispose()
+      lighting.dispose()
       scene.clear()
       renderer.dispose()
       if (canvas.style.pointerEvents === 'none') canvas.style.pointerEvents = originalPointerEvents

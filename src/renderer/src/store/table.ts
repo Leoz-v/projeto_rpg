@@ -13,8 +13,9 @@ export type TableSnapshot = { status: 'loading' } | { status: 'lobby'; notice?: 
 let snapshot: TableSnapshot = { status: 'loading' };
 const listeners = new Set<() => void>();
 // Dice presentation admits new entries before the React snapshot exposes their results.
-const diceListeners = new Set<(event: TableEvent) => void>();
-export function onDiceTableEvent(listener: (event: TableEvent) => void): () => void {
+type DiceListener = (event: TableEvent, previousCombat?: TableView['state']['combat']) => void;
+const diceListeners = new Set<DiceListener>();
+export function onDiceTableEvent(listener: DiceListener): () => void {
   diceListeners.add(listener);
   return () => { diceListeners.delete(listener); };
 }
@@ -72,7 +73,7 @@ function start(): void {
       const at=performance.now();
       mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
     }
-    for (const listener of diceListeners) listener(event);
+    for (const listener of diceListeners) listener(event, snapshot.view.state.combat);
     set({ status:'table',view:next });
   });
   void window.vtt.getTable().then((result) => {

@@ -1,12 +1,14 @@
 import {
   type ActorDiceStyles, type ChatEntry, type DiceStyle,
-  type RecordedDiceTerm, type SessionState, type SharedDieFinish, type CustomRollFace,
+  type RecordedDiceTerm, type SessionState, type SharedDieFinish, type CustomRollFace, type SharedDieFlick,
+  type SharedDiePlayback, type SharedDieEffect,
 } from '../../../../shared/protocol';
 import type { TableEvent, TableView } from '../../../../shared/ipc';
 import type { DieKind } from './geometry';
 import type { NativeDiceAppearance } from './preview';
 import type { PhysicsDie } from './physics';
 import { nativeAppearance } from './native-appearance';
+import { faceSlot, type FaceEffect } from './face-art';
 import type { NativeDiceLibrary } from './design-library';
 
 type RecordedFace = {
@@ -14,16 +16,23 @@ type RecordedFace = {
   custom?: CustomRollFace | undefined; worldStyle?: DiceStyle | undefined;
 };
 type Role = 'free' | 'attack' | 'check' | 'save' | 'initiative' | 'damage' | 'healing';
-type VisualFace = RecordedFace & { role: Role; finish?: SharedDieFinish | undefined; actorStyles?: ActorDiceStyles | undefined };
 type DamageGroup = Extract<ChatEntry, { kind: 'damage_roll' }>['groups'][number];
-type D20 = Pick<Extract<ChatEntry, { kind: 'd20_roll' }>, 'dice' | 'diceTerms' | 'modifierDice' | 'diceFinish' | 'diceStyles'>;
+type VisualFace = RecordedFace & {
+  role: Role; finish?: SharedDieFinish; actorStyles?: ActorDiceStyles;
+  damageType?: DamageGroup['type']; shared?: SharedDiePlayback;
+};
+type RollRecord = { rolls?: readonly RecordedFace[]; diceTerms?: readonly RecordedDiceTerm[] };
+type D20 = { dice: readonly number[] } & Partial<Pick<Extract<ChatEntry, { kind: 'd20_roll' }>,
+  'diceTerms' | 'modifierDice' | 'diceFinish' | 'diceStyles'>>;
 type LocalVisuals = { playerId: string; library: Pick<NativeDiceLibrary, 'styleFor'> };
-type AppearanceState = Pick<SessionState, 'players' | 'diceRoleStyles' | 'diceRollFinishes'>;
+type AppearanceState = Pick<SessionState, 'players' | 'diceRoleStyles' | 'diceRollFinishes' | 'diceRollEffects'>;
 
 export interface NativeRollBatch {
   entryId: string;
   dice: readonly PhysicsDie[];
   appearances: Readonly<Record<string, NativeDiceAppearance>>;
+  celebration?: { id: string; effect: FaceEffect };
+  launch?: SharedDieFlick;
 }
 
 /** Native shapes for complete projected results. Unsupported shapes and incomplete records remain text-only. */
@@ -46,19 +55,27 @@ function termsOf(terms: readonly RecordedDiceTerm[]): RecordedFace[] {
   return terms.flatMap(term => term.results.map(result => ({ sides: term.sides, value: result.face })));
 }
 
-function damageFaces(groups: readonly DamageGroup[], finish?: SharedDieFinish, actorStyles?: ActorDiceStyles): VisualFace[] {
-  return groups.flatMap(group => {
-    const faces = group.diceTerms && !group.rolls.some(die => die.custom || die.fixed)
-      ? termsOf(group.diceTerms) : group.rolls.filter(die => !die.fixed);
-    return faces.map(face => ({ ...face, role: 'damage' as const, finish, actorStyles }));
-  });
+function recorded(roll: RollRecord | undefined, role: Role): VisualFace[] {
+  if (!roll) return [];
+  const dice = roll.rolls ?? [];
+  const faces = roll.diceTerms && !dice.some(die => die.custom || die.fixed || die.worldStyle)
+    ? termsOf(roll.diceTerms) : dice.filter(die => !die.fixed);
+  return faces.map(face => ({ ...face, role }));
+}
+
+function single(die: RecordedFace | undefined, role: Role): VisualFace[] {
+  return die && !die.fixed ? [{ ...die, role }] : [];
+}
+
+function damageFaces(groups: readonly (RollRecord & Pick<DamageGroup, 'type'>)[], finish?: SharedDieFinish, actorStyles?: ActorDiceStyles): VisualFace[] {
+  return groups.flatMap(group => recorded(group, 'damage').map(face => ({ ...face, damageType: group.type, finish, actorStyles })));
 }
 
 function d20Faces(roll: D20, role: Role): VisualFace[] {
-  const modifiers = (roll.modifierDice ?? []).flatMap(group => group.rolls.filter(die => !die.fixed));
-  const faces = roll.diceTerms && !modifiers.some(die => die.custom) ? termsOf(roll.diceTerms) : [
+  const modifiers = (roll.modifierDice ?? []).flatMap(group => group.rolls);
+  const faces = roll.diceTerms && !modifiers.some(die => die.custom || die.fixed) ? termsOf(roll.diceTerms) : [
     ...roll.dice.map(value => ({ sides: 20, value })),
-    ...modifiers,
+    ...modifiers.filter(die => !die.fixed),
   ];
   return faces.map(face => ({ ...face, role, finish: roll.diceFinish, actorStyles: roll.diceStyles }));
 }
@@ -69,15 +86,73 @@ function facesFor(entry: ChatEntry): VisualFace[] {
     case 'tray_throw': {
       // A completed pending roll has already presented its individual throws.
       if (entry.kind === 'roll' && entry.trayPresented) return [];
-      return entry.rolls.map((die, index) => ({
-        ...die, role: 'free',
-        finish: entry.sharedThrow?.finish ?? entry.sharedGroup?.[index]?.finish,
-      }));
+      return entry.rolls.map((die, index) => {
+        const shared = entry.sharedThrow ?? entry.sharedGroup?.[index];
+        return { ...die, role: 'free', finish: shared?.finish, shared };
+      });
     }
     case 'd20_roll':
-      return d20Faces(entry, entry.target.kind === 'save' ? 'save' : 'check');
-    case 'npc_d20_roll':
-      return d20Faces({ ...entry, diceTerms: entry.diceTerms, modifierDice: entry.modifierDice, diceFinish: entry.diceFinish, diceStyles: entry.diceStyles }, 'check');
+    case 'npc_d20_roll': {
+      const kind = entry.target.kind;
+      return d20Faces(entry, kind === 'initiative' || kind === 'attack' ? kind : kind === 'save' || kind === 'death_save' ? 'save' : 'check');
+    }
+    case 'initiative_roll': return entry.results.flatMap(result => d20Faces(result, 'initiative'));
+    case 'ability_roll': return entry.sets.flatMap(set => set.dice.map(value => ({ sides: 6, value, role: 'check' as const })));
+    case 'death_save':
+    case 'concentration_save': return d20Faces(entry, 'save');
+    case 'zero_hp': return entry.save ? d20Faces(entry.save, 'save') : [];
+    case 'scroll_check': return d20Faces(entry, 'check');
+    case 'hit_die':
+      return entry.fixedMaximum ? [] : recorded({ rolls: [{ sides: entry.die, value: entry.roll }], diceTerms: entry.diceTerms }, 'healing');
+    case 'recharge_roll': return single({ sides: 6, value: entry.roll }, 'free');
+    case 'item_charges':
+      return recorded({ rolls: entry.d20 === undefined ? [] : [{ sides: 20, value: entry.d20 }], diceTerms: entry.diceTerms }, 'free');
+    case 'trinket_rolled': return recorded({ rolls: [{ sides: 100, value: entry.roll }], diceTerms: entry.diceTerms }, 'free');
+    case 'crafting': return entry.materialsRoll === undefined ? [] : single({ sides: 100, value: entry.materialsRoll }, 'free');
+    case 'item_used': return [...recorded(entry.table, 'free'), ...recorded(entry.table?.sub, 'free')];
+    case 'summoned': return single(entry.randomDraw?.die, 'free');
+    case 'affliction': return recorded(entry.roll, 'save');
+    case 'turn_trigger': return entry.items.flatMap(item => recorded(item.roll, item.healed ? 'healing' : 'free'));
+    case 'dawn': return entry.items.flatMap(item => recorded(item.roll, 'free'));
+    case 'travel': return [
+      ...recorded(entry.encounterRoll, 'free'),
+      ...(entry.checks ?? []).flatMap(check => d20Faces(check, 'check')),
+    ];
+    case 'trap_triggered':
+    case 'hazard_applied': return [
+      ...recorded(entry.setupRoll, 'free'),
+      ...entry.results.flatMap(result => [
+        ...(result.checkRoll ? d20Faces(result.checkRoll, 'check') : []),
+        ...damageFaces(result.damageRoll ?? []),
+      ]),
+    ];
+    case 'inspiration_roll':
+      return entry.effect === 'twenty' ? [] : recorded({ rolls: entry.recordedDice, diceTerms: entry.diceTerms }, 'check');
+    case 'metamagic_roll':
+      return recorded({ rolls: entry.rerolled.map(die => ({ sides: die.sides, value: die.after, custom: die.custom })), diceTerms: entry.diceTerms }, 'damage');
+    case 'roll_reaction':
+      // Only rerolls explicitly identify the raw values as d20s. Never parse the formula.
+      return entry.reroll ? d20Faces({ ...entry, dice: entry.rolled }, 'save')
+        : recorded({ diceTerms: entry.diceTerms }, entry.part === 'damage' ? 'damage' : 'check');
+    case 'damage_reaction': return recorded({ diceTerms: entry.roll?.diceTerms }, 'damage');
+    case 'monster_action': return [
+      ...(entry.inventoryRolls ?? []).flatMap(roll => recorded(roll, 'free')),
+      ...recorded(entry.scrollRoll, 'check'), ...recorded(entry.healingRoll, 'healing'),
+      ...recorded(entry.tempHp, 'healing'),
+    ];
+    case 'spell_cast': return [
+      ...recorded(entry.itemChargeRoll, 'free'), ...single(entry.slotRefundDie, 'free'),
+      ...recorded(entry.overchannel?.backlash, 'damage'),
+    ];
+    case 'spell_applied': return [
+      ...(!entry.healing?.full && !entry.healing?.rollUnused ? recorded(entry.healing, 'healing') : []),
+      ...entry.results.flatMap(result => recorded(result.hpMaxRoll, 'healing')),
+    ];
+    case 'spell_damage': return entry.results.flatMap(result => [
+      ...single(result.reflectionDie, 'save'),
+      ...(result.duplicateDamage ? [] : damageFaces(result.groups)),
+    ]);
+    case 'trait_damage': return damageFaces([entry.group, ...(entry.more ?? [])]);
     case 'damage_roll':
       return damageFaces(entry.groups, entry.diceFinish, entry.diceStyles);
     case 'attack_roll': {
@@ -86,18 +161,18 @@ function facesFor(entry: ChatEntry): VisualFace[] {
         ...(entry.reflectionDie && !entry.reflectionDie.fixed ? [entry.reflectionDie] : []),
       ].map(die => ({ ...die, role: 'attack' as const, finish: entry.diceFinish, actorStyles: entry.diceStyles }));
       const damage = entry.damage;
-      const penalty = (damage?.penaltyRolls ?? []).flatMap<RecordedFace>(roll => roll.diceTerms && !roll.rolls.some(die => die.custom || die.fixed) ? termsOf(roll.diceTerms) : roll.rolls.filter(die => !die.fixed));
+      const penalty = (damage?.penaltyRolls ?? []).flatMap(roll => recorded(roll, 'damage'));
       const discarded = damage?.discardedWeaponRoll;
-      const unused: RecordedFace[] = discarded ? (discarded.diceTerms && !discarded.rolls.some(die => die.custom || die.fixed) ? termsOf(discarded.diceTerms) : discarded.rolls.filter(die => !die.fixed)) : [];
       return [
         ...d20Faces(entry, 'attack'), ...extra,
         ...damageFaces(damage?.groups ?? [], entry.diceFinish, entry.diceStyles),
-        ...[...penalty, ...unused].map(die => ({ ...die, role: 'damage' as const, finish: entry.diceFinish, actorStyles: entry.diceStyles })),
+        ...penalty.map(die => ({ ...die, finish: entry.diceFinish, actorStyles: entry.diceStyles })),
+        ...damageFaces(discarded ? [discarded] : [], entry.diceFinish, entry.diceStyles),
       ];
     }
     case 'save_roll':
       return [
-        ...entry.results.flatMap(result => d20Faces({ ...result, diceTerms: result.diceTerms, modifierDice: result.modifierDice, diceFinish: result.diceFinish, diceStyles: result.diceStyles }, 'save')),
+        ...entry.results.flatMap(result => d20Faces(result, 'save')),
         ...damageFaces(entry.damage?.groups ?? []),
       ];
     default: return [];
@@ -113,11 +188,23 @@ function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state:
     : undefined;
   const scope = kind === 'd2' || kind === 'd3' ? undefined : kind === 'd10ones' ? 'd100' : kind;
   const roleStyles = state.diceRoleStyles?.[face.role];
+  const damageStyles = face.damageType && state.diceRoleStyles?.[face.damageType];
   const styles = isShared ? undefined : {
     ...personal, ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
-    ...roleStyles?.global, ...(scope && roleStyles?.[scope]), ...face.worldStyle,
+    ...roleStyles?.global, ...(scope && roleStyles?.[scope]),
+    ...damageStyles?.global, ...(scope && damageStyles?.[scope]), ...face.worldStyle,
   };
-  return nativeAppearance(styles, finish);
+  const appearance = nativeAppearance(styles, finish);
+  return personal?.faces ? { ...appearance, faces: personal.faces } : appearance;
+}
+
+function celebration(face: VisualFace, value: number, effect?: SharedDieEffect): SharedDiePlayback['effect'] {
+  if (face.shared) return face.shared.effect;
+  if (effect === 'always_sparkles') return 'sparkles';
+  if (effect === 'min_sparkles' && value === 1) return 'sparkles';
+  if (value !== face.sides) return undefined;
+  if (effect === 'max_confetti') return 'confetti';
+  return effect === 'max_sparkles' ? 'sparkles' : undefined;
 }
 
 /** Consumes a projected entry only. Never reconstructs outcomes from totals or formula text. */
@@ -126,11 +213,17 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, loca
   if (faces.length === 0 || faces.length > 16) return null;
   const dice: PhysicsDie[] = [];
   const appearances: Record<string, NativeDiceAppearance> = {};
+  const batch: NativeRollBatch = { entryId: entry.id, dice, appearances };
+  const launch = faces[0]?.shared?.flick ?? ('sheetLaunch' in entry ? entry.sheetLaunch : entry.kind === 'tray_throw' ? entry.flick : undefined);
+  if (launch) batch.launch = launch;
   for (const [index, face] of faces.entries()) {
     const kind = standardKind(face.sides);
     const value = face.rolled ?? face.value;
     if (!kind || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
     const id = entry.id + ':' + String(index);
+    const effect = 'visibility' in entry && entry.visibility !== 'public' ? undefined
+      : celebration(face, value, state.diceRollEffects?.[face.role]);
+    if (!batch.celebration && effect) batch.celebration = { id: kind === 'd100' ? id + ':tens' : id, effect };
     let appearance = appearanceFor(face, kind, entry, state, local);
     if (face.custom) {
       // The physical face is an index, not its score. Only use the immutable
@@ -157,7 +250,30 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, loca
     }
     if (dice.length > 16) return null;
   }
-  return { entryId: entry.id, dice, appearances };
+  // A projected table effect has priority across the entire throw.
+  if (!batch.celebration && !('visibility' in entry && entry.visibility !== 'public')) {
+    for (const die of dice) {
+      const effect = appearances[die.id]?.faces?.[faceSlot(die.kind, die.value)]?.effect;
+      if (effect) {
+        batch.celebration = { id: die.id, effect };
+        break;
+      }
+    }
+  }
+  return batch;
+}
+
+/** The six ability scores have natural set boundaries. Admit both halves or neither. */
+export function prepareNativeBatches(entry: ChatEntry, state: AppearanceState, local: LocalVisuals): NativeRollBatch[] {
+  if (entry.kind !== 'ability_roll') {
+    const batch = prepareNativeRoll(entry, state, local);
+    return batch ? [batch] : [];
+  }
+  const first = prepareNativeRoll({ ...entry, sets: entry.sets.slice(0, 3) }, state, local);
+  const second = prepareNativeRoll({ ...entry, sets: entry.sets.slice(3) }, state, local);
+  if (!first || !second) return [];
+  if (first.celebration) delete second.celebration;
+  return [first, second];
 }
 
 export type RollWindow = Pick<TableView, 'rev' | 'chatFrom' | 'chatEpoch' | 'state'>;
