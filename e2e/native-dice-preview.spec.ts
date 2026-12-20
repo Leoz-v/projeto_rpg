@@ -14,6 +14,7 @@ test('native renderer shows a labeled local dice preview without creating a Host
   await canvas.screenshot({ path: info.outputPath('d20.png') });
   await dialog.getByLabel('Tipo de dado').selectOption('d4');
   await expect(canvas).toHaveAttribute('data-kind', 'd4');
+  await dialog.getByLabel('Mostrar design local').uncheck();
   await dialog.getByLabel('Acabamento da prévia').selectOption('jade');
   await expect(canvas).toHaveAttribute('data-ready', 'true');
   await canvas.screenshot({ path: info.outputPath('d4-jade.png') });
