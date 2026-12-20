@@ -2,7 +2,7 @@ import { Vector3, Quaternion } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { createDieGeometry, type DieKind } from './geometry'
 import { createDieMesh } from './mesh'
-import { createDiceBufferGeometry, previewFaceLabels, previewOrientation } from './preview'
+import { createDiceBufferGeometry, nativeDiceAppearanceKey, previewFaceLabels, previewOrientation } from './preview'
 
 function required<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) throw new Error('Expected preview geometry element is missing')
@@ -67,5 +67,63 @@ describe.each<DieKind>(['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd10ones', 'd12', '
         expect(Number.isFinite(angle)).toBe(true)
       }
     }
+  })
+})
+
+describe('custom indexed face labels', () => {
+  it.each<DieKind>(['d6', 'd8', 'd10', 'd12', 'd20'])('keeps %s text on its indexed physical face', (kind) => {
+    const geometry = createDieGeometry(kind)
+    const mesh = createDieMesh(geometry)
+    const labels = Array.from({ length: geometry.faces.length }, (_, i) => ['0', '-42', '0'][i % 3] ?? '0')
+    const custom = previewFaceLabels(geometry, mesh, labels)
+    const defaults = previewFaceLabels(geometry, mesh)
+    for (const [index, face] of geometry.faces.entries()) {
+      const value = required(face.value)
+      expect(custom[index]).toEqual([{ ...required(required(defaults[index])[0]), text: labels[value - 1] }])
+      const normal = new Vector3(...face.normal).applyQuaternion(new Quaternion(...previewOrientation(geometry, value)))
+      expect(normal.y).toBeCloseTo(1, 12)
+    }
+  })
+
+  it('places d4 text on the three copies of its upward tip, not on the matching base', () => {
+    const geometry = createDieGeometry('d4')
+    const mesh = createDieMesh(geometry)
+    const labels = ['-17', '0', '0', '12']
+    const custom = previewFaceLabels(geometry, mesh, labels)
+    const before = previewFaceLabels(geometry, mesh)
+    const upward = required(geometry.faces.find((face) => face.value === 1))
+    const tip = geometry.vertices.findIndex((_, index) => !upward.indices.includes(index))
+    for (const [index, face] of geometry.faces.entries()) {
+      const names = required(custom[index])
+      const expected = required(before[index]).map((label) => ({ ...label, text: labels[Number(label.text) - 1] }))
+      expect(names).toEqual(expected)
+      expect(names.filter(({ text }) => text === '-17')).toHaveLength(face.indices.includes(tip) ? 1 : 0)
+    }
+  })
+
+  it('falls back atomically for unsupported kinds, invalid length, sparse and unsafe labels', () => {
+    const valid = ['-1', '0', '-1', '6', '9', '12']
+    const geometry = createDieGeometry('d6')
+    const mesh = createDieMesh(geometry)
+    const standard = previewFaceLabels(geometry, mesh)
+    const sparse = Array<string>(6)
+    sparse[0] = '1'
+    for (const invalid of [valid.slice(1), [...valid, '7'], sparse, [' '.repeat(2), ...valid.slice(1)], ['2\n1', ...valid.slice(1)], ['x'.repeat(25), ...valid.slice(1)]]) {
+      expect(previewFaceLabels(geometry, mesh, invalid)).toEqual(standard)
+      expect(nativeDiceAppearanceKey('d6', { faceLabels: invalid })).toBe(nativeDiceAppearanceKey('d6'))
+    }
+    const tens = createDieGeometry('d100')
+    const tensMesh = createDieMesh(tens)
+    const tensLabels = Array.from({ length: 10 }, () => '0')
+    expect(previewFaceLabels(tens, tensMesh, tensLabels)).toEqual(previewFaceLabels(tens, tensMesh))
+    expect(nativeDiceAppearanceKey('d100', { faceLabels: tensLabels })).toBe(nativeDiceAppearanceKey('d100'))
+  })
+
+  it('keys ordered labels without delimiter collisions', () => {
+    const a = ['1:2', '3', '0', '-2', '5', '6']
+    const b = ['1', '2:3', '0', '-2', '5', '6']
+    expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).not.toBe(nativeDiceAppearanceKey('d6', { faceLabels: b }))
+    expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).toBe(nativeDiceAppearanceKey('d6', { faceLabels: [...a] }))
+    expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).not.toBe(nativeDiceAppearanceKey('d6'))
   })
 })

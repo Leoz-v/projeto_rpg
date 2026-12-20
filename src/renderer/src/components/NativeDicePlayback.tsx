@@ -58,6 +58,7 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
       shown = undefined;
       stage.dataset.activeRoll = '';
       stage.dataset.lastFaces = '';
+      stage.dataset.lastLabels = '';
     }
 
     function cancelAll(): void {
@@ -89,6 +90,7 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
         collisions = 0;
         stage.dataset.activeRoll = shown;
         stage.dataset.lastFaces = '';
+        stage.dataset.lastLabels = '';
         stage.dataset.collisions = '0';
         started = performance.now();
         last = started;
@@ -123,6 +125,9 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
         clearTimeout(deadline);
         stage.dataset.completedRolls = String(++completed);
         stage.dataset.lastFaces = snapshot.poses.map(pose => String(pose.value)).join(',');
+        stage.dataset.lastLabels = snapshot.poses.map(pose =>
+          job.batch.appearances[pose.id]?.faceLabels?.[pose.value - 1] ??
+          (pose.kind === 'd100' ? String(pose.value).padStart(2, '0') : String(pose.value))).join(',');
         stage.dataset.activeRoll = '';
         job.finish();
         physics.dispose();

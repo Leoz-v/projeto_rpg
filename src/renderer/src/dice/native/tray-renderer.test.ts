@@ -49,6 +49,27 @@ describe('tray visual registry', () => {
     expect(asset?.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('isolates custom label orders and shares visually identical custom label lists', () => {
+    const { createAsset, registry, scene, assets } = setupRegistry()
+    const standard = { ...origin, kind: 'd6' as const }
+    const second = { ...standard, id: 'second' }
+    const third = { ...standard, id: 'third' }
+    const firstLabels = ['-1', '0', '0', '3', '4', '5']
+    const offByOne = ['0', '-1', '0', '3', '4', '5']
+    registry.render([standard, second, third], {
+      first: { faceLabels: firstLabels },
+      second: { faceLabels: offByOne },
+      third: { faceLabels: [...firstLabels] }
+    })
+    expect(scene.children).toHaveLength(3)
+    expect(createAsset).toHaveBeenCalledTimes(2)
+    registry.render([standard], { first: { faceLabels: [...firstLabels] } })
+    expect(assets[0]?.dispose).not.toHaveBeenCalled()
+    expect(assets[1]?.dispose).toHaveBeenCalledTimes(1)
+    registry.clear()
+    expect(assets[0]?.dispose).toHaveBeenCalledTimes(1)
+  })
+
   it('replaces assets only when skin or shape changes and discards invalid transforms', () => {
     const { createAsset, registry, scene, assets } = setupRegistry()
     registry.render([origin])

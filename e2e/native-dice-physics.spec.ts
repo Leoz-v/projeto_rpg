@@ -1,5 +1,5 @@
 import type { VttApi } from '../src/shared/ipc';
-import { expect, say, chat, test, type Person } from './support/app';
+import { expect, say, chat, openTool, test, type Person } from './support/app';
 
 async function lastRoll(person: Person) {
   return person.page.evaluate(async () => {
@@ -82,4 +82,45 @@ test('both clients display percentile pairs and d3 from the same Host faces', as
   }));
   await stages[0]?.screenshot({ path: info.outputPath('percentile-pair.png') });
   await expect(chat(player).getByText('PercentilePair:', { exact: true })).toBeVisible();
+});
+
+test('campaign custom dice preview and public playback preserve signed labels and private roll isolation', async ({ table: { gm, player } }, info) => {
+  await openTool(gm, 'Sessão');
+  await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  const dialog = gm.page.getByRole('dialog', { name: 'Dados 3D' });
+  await dialog.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Novo dado da campanha' }).click();
+  await dialog.getByLabel('Letra').fill('w');
+  await dialog.getByLabel('Nome', { exact: true }).fill('Runas');
+  await dialog.getByLabel('Valores das faces').fill('0,-3,-3,7');
+  await dialog.getByRole('button', { name: 'Salvar dado' }).click();
+  await expect(dialog.getByText('Runas', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Aparência', exact: true }).click();
+  await dialog.getByLabel('Tipo de dado').selectOption('custom:w');
+  const canvas = dialog.getByTestId('native-dice-preview');
+  await expect(canvas).toHaveAttribute('data-label', '0');
+  await dialog.getByLabel('Face da prévia').selectOption('3');
+  await expect(canvas).toHaveAttribute('data-label', '-3');
+  await expect(canvas).toHaveAttribute('data-ready', 'true');
+  await canvas.screenshot({ path: info.outputPath('custom-d4-preview.png') });
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
+  for (const stage of stages) await expect(stage).toHaveAttribute('data-completed-rolls', '0');
+  await say(player, '/r 2dw+1d6 CustomFaces');
+  await expect.poll(async () => (await lastRoll(gm)).length).toBe(3);
+  const faces = await lastRoll(gm);
+  const labels = faces.map((value, index) => index < 2 ? [0, -3, -3, 7][value - 1] : value);
+  expect(await lastRoll(player)).toEqual(faces);
+  await Promise.all(stages.map(async stage => {
+    await expect(stage).toHaveAttribute('data-completed-rolls', '1', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
+    await expect(stage).toHaveAttribute('data-last-labels', labels.join(','));
+  }));
+  await stages[0]?.screenshot({ path: info.outputPath('custom-live.png') });
+  await expect(chat(player).getByText('CustomFaces:', { exact: true })).toBeVisible();
+  await say(gm, '/gr 1dw SecretCustom');
+  await expect(gm.page.getByTestId('dice-3d-stage')).toHaveAttribute('data-completed-rolls', '2', { timeout: 20_000 });
+  await expect(player.page.getByTestId('dice-3d-stage')).toHaveAttribute('data-completed-rolls', '1');
+  await expect(chat(player).getByText('SecretCustom:', { exact: true })).toHaveCount(0);
+  expect(await lastRoll(player)).toEqual(faces);
 });

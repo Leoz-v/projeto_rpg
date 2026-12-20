@@ -10,6 +10,8 @@ export interface NativeDiceAppearance {
   readonly bodyColor?: string
   readonly labelColor?: string
   readonly edgeColor?: string
+  /** Indexed by physical face value minus one; text never changes die orientation. */
+  readonly faceLabels?: readonly string[]
 }
 
 export interface NativeDicePreview {
@@ -21,6 +23,9 @@ export interface NativeDicePreview {
 
 const defaults = { bodyColor: '#214677', labelColor: '#fff3d6', edgeColor: '#83aed2' }
 const ART_SIZE = 256
+const FACE_LABEL_LIMIT = 24
+const CUSTOM_FACE_COUNTS: Partial<Record<DieKind, number>> = { d4: 4, d6: 6, d8: 8, d10: 10, d12: 12, d20: 20 }
+type ResolvedAppearance = typeof defaults & { faceLabels: readonly string[] | undefined }
 const Y = new Vector3(0, 1, 0)
 const CAMERA = new Vector3(0, 5.3, 2.6)
 
@@ -43,7 +48,24 @@ export function createDiceBufferGeometry(mesh: DieMesh): BufferGeometry {
   return geometry
 }
 
-export function previewFaceLabels(geometry: DieGeometry, mesh: DieMesh): readonly (readonly PreviewLabel[])[] {
+function safeFaceLabels(kind: DieKind, labels: readonly string[] | undefined): readonly string[] | undefined {
+  const candidate: unknown = labels
+  if (!labels || !Array.isArray(candidate) || candidate.length !== CUSTOM_FACE_COUNTS[kind]) return undefined
+  for (const label of labels) {
+    if (typeof label !== 'string' || label.length > FACE_LABEL_LIMIT || !/\S/u.test(label) || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(label)) return undefined
+  }
+  return labels
+}
+
+export function previewFaceLabels(
+  geometry: DieGeometry,
+  mesh: DieMesh,
+  faceLabels?: readonly string[]
+): readonly (readonly PreviewLabel[])[] {
+  const custom = safeFaceLabels(geometry.kind, faceLabels)
+  function labelFor(value: number): string {
+    return custom?.[value - 1] ?? (geometry.kind === 'd100' ? String(value).padStart(2, '0') : String(value))
+  }
   // A tetrahedron vertex is named by the base face that does not contain it.
   const tipValues = geometry.kind === 'd4' ? geometry.vertices.map((_, vertex) =>
     geometry.faces.find((face) => !face.indices.includes(vertex))?.value
@@ -62,15 +84,19 @@ export function previewFaceLabels(geometry: DieGeometry, mesh: DieMesh): readonl
     const u = corners.reduce((sum, corner) => sum + corner.u, 0) / corners.length
     const v = corners.reduce((sum, corner) => sum + corner.v, 0) / corners.length
     if (geometry.kind !== 'd4') {
-      const text = geometry.kind === 'd100' ? String(face.value).padStart(2, '0') : String(face.value)
+      const text = labelFor(face.value)
       return [{ text, u, v, angle: 0 }]
     }
-    return corners.map((corner) => ({
-      text: String(tipValues[corner.vertex]),
-      u: u + 0.61 * (corner.u - u),
-      v: v + 0.61 * (corner.v - v),
-      angle: Math.atan2(corner.u - u, corner.v - v)
-    }))
+    return corners.map((corner) => {
+      const tip = tipValues[corner.vertex]
+      if (tip === undefined || tip === null) throw new RangeError('Missing d4 tip label')
+      return {
+        text: labelFor(tip),
+        u: u + 0.61 * (corner.u - u),
+        v: v + 0.61 * (corner.v - v),
+        angle: Math.atan2(corner.u - u, corner.v - v)
+      }
+    })
   })
 }
 
@@ -106,11 +132,12 @@ function color(value: string | undefined, fallback: string): string {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback
 }
 
-function resolveAppearance(appearance: NativeDiceAppearance | undefined): typeof defaults {
+function resolveAppearance(kind: DieKind, appearance: NativeDiceAppearance | undefined): ResolvedAppearance {
   return {
     bodyColor: color(appearance?.bodyColor, defaults.bodyColor),
     labelColor: color(appearance?.labelColor, defaults.labelColor),
-    edgeColor: color(appearance?.edgeColor, defaults.edgeColor)
+    edgeColor: color(appearance?.edgeColor, defaults.edgeColor),
+    faceLabels: safeFaceLabels(kind, appearance?.faceLabels)
   }
 }
 
@@ -141,7 +168,7 @@ function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], k
     context.save()
     context.translate(u * ART_SIZE, (1 - v) * ART_SIZE)
     context.rotate(angle)
-    context.fillText(text, 0, 0, ART_SIZE * 0.55)
+    context.fillText(text, 0, 0, ART_SIZE * (kind === 'd4' ? 0.24 : 0.55))
     // Mark the orientation of the potentially ambiguous single digits.
     if (text === '6' || text === '9') context.fillRect(-size * 0.13, size * 0.4, size * 0.26, 3)
     context.restore()
@@ -159,9 +186,9 @@ export interface NativeDiceVisual {
   dispose(): void
 }
 
-function makeModel(document: Document, geometry: DieGeometry, appearance: typeof defaults, key: string): NativeDiceVisual {
+function makeModel(document: Document, geometry: DieGeometry, appearance: ResolvedAppearance, key: string): NativeDiceVisual {
   const data = createDieMesh(geometry)
-  const labels = previewFaceLabels(geometry, data)
+  const labels = previewFaceLabels(geometry, data, appearance.faceLabels)
   const buffer = createDiceBufferGeometry(data)
   const edgesGeometry = new EdgesGeometry(buffer, 4)
   const edgeMaterial = new LineBasicMaterial({ color: appearance.edgeColor, opacity: 0.48, transparent: true, depthWrite: false })
@@ -193,14 +220,18 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: typeof
   }
 }
 
+function resolvedAppearanceKey(kind: DieKind, appearance: ResolvedAppearance): string {
+  return JSON.stringify([kind, appearance.bodyColor, appearance.labelColor, appearance.edgeColor, appearance.faceLabels ?? null])
+}
+
 export function nativeDiceAppearanceKey(kind: DieKind, appearance?: NativeDiceAppearance): string {
-  const colors = resolveAppearance(appearance)
-  return [kind, colors.bodyColor, colors.labelColor, colors.edgeColor].join(':')
+  return resolvedAppearanceKey(kind, resolveAppearance(kind, appearance))
 }
 
 /** Owns its geometry, materials and canvas textures. Clones borrow those resources until dispose. */
 export function createNativeDiceVisual(document: Document, kind: DieKind, appearance?: NativeDiceAppearance): NativeDiceVisual {
-  return makeModel(document, createDieGeometry(kind), resolveAppearance(appearance), nativeDiceAppearanceKey(kind, appearance))
+  const resolved = resolveAppearance(kind, appearance)
+  return makeModel(document, createDieGeometry(kind), resolved, resolvedAppearanceKey(kind, resolved))
 }
 
 export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePreview {
@@ -242,12 +273,12 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
   return {
     show(kind, value, appearance) {
       if (disposed) return
-      const colors = resolveAppearance(appearance)
-      const key = [kind, colors.bodyColor, colors.labelColor, colors.edgeColor].join(':')
+      const resolved = resolveAppearance(kind, appearance)
+      const key = resolvedAppearanceKey(kind, resolved)
       const geometry = model?.geometry.kind === kind ? model.geometry : createDieGeometry(kind)
       const pose = previewOrientation(geometry, value)
       if (model?.key !== key) {
-        const next = makeModel(canvas.ownerDocument, geometry, colors, key)
+        const next = makeModel(canvas.ownerDocument, geometry, resolved, key)
         if (model) {
           scene.remove(model.group)
           model.dispose()

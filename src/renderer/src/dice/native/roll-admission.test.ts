@@ -69,6 +69,74 @@ describe('authored native presentation admission', () => {
     expect(prepared?.dice).toEqual([{ id: 'mixed:0', kind: 'd3', value: 1 }, { id: 'mixed:1', kind: 'd10', value: 10 }]);
   });
 
+  it('keeps the physical index and immutable score labels of mixed custom dice', () => {
+    const state = { ...minimal([]), customDiceTerms: [{ denomination: 'w', label: 'Revised', values: [9, 9, 9, 9] }] };
+    const entry = roll('custom', {
+      rolls: [
+        { sides: 4, value: 3, custom: { denomination: 'w', score: -3, effectiveScore: 1, values: [0, -3, -3, 7] } },
+        { sides: 6, value: 4, custom: { denomination: 'z', score: 0, values: [-1000, -1, 7, 0, 7, 1000] } },
+        { sides: 6, value: 6 },
+      ],
+    });
+    const batch = prepareNativeRoll(entry, state);
+    expect(batch?.dice.map(die => die.value)).toEqual([3, 4, 6]);
+    expect(batch?.appearances['custom:0']?.faceLabels).toEqual(['0', '-3', '-3', '7']);
+    expect(batch?.appearances['custom:1']?.faceLabels).toEqual(['-1000', '-1', '7', '0', '7', '1000']);
+    expect(batch?.appearances['custom:2']?.faceLabels).toBeUndefined();
+    if (!batch) throw new Error('Missing custom batch');
+    const physics = createDicePhysics(batch.dice, { maxSeconds: 0.5 });
+    try {
+      const frame = physics.step(0.5);
+      expect(frame.done).toBe(true);
+      expect(frame.poses.map(die => die.value)).toEqual([3, 4, 6]);
+    } finally { physics.dispose(); }
+  });
+
+  it('never looks up missing, malformed or mismatched custom face snapshots in the live catalog', () => {
+    const state = { ...minimal([]), customDiceTerms: [{ denomination: 'w', label: 'Revised', values: [1, 2, 3, 4] }] };
+    for (const custom of [
+      { denomination: 'w', score: 2 },
+      { denomination: 'w', score: 2, values: [1, 2, 3] },
+      { denomination: 'w', score: 2, values: [1, 9, 3, 4] },
+      { denomination: 'w', score: 2, values: [1, 2, 1001, 4] },
+    ]) expect(prepareNativeRoll(roll('old', { rolls: [{ sides: 4, value: 2, custom }] }), state)).toBeNull();
+  });
+
+  it('preserves actual custom damage rolls even when recorded terms omit custom label metadata', () => {
+    const entry: ChatEntry = {
+      kind: 'damage_roll', id: 'damage', authorId: 'player', at: 1,
+      characterId: 'c', characterName: 'Test', label: 'Weapon', visibility: 'public', critical: false,
+      bonus: 0, total: 3, groups: [{ dice: '1dw+1d6', type: 'fire', total: 3,
+        rolls: [{ sides: 4, value: 2, custom: { denomination: 'w', score: -3, values: [0, -3, -3, 7] } },
+          { sides: 6, value: 6 }],
+        diceTerms: [{ sides: 4, count: 1, total: -3, results: [{ face: 2, status: 'kept' }] },
+          { sides: 6, count: 1, total: 6, results: [{ face: 6, status: 'kept' }] }],
+      }],
+    };
+    const batch = prepareNativeRoll(entry, minimal([]));
+    expect(batch?.dice.map(die => die.value)).toEqual([2, 6]);
+    expect(batch?.appearances['damage:0']?.faceLabels).toEqual(['0', '-3', '-3', '7']);
+  });
+
+
+  it('keeps custom modifier dice separate from the primary d20 and fixed bonuses silent', () => {
+    const entry: ChatEntry = {
+      kind: 'd20_roll', id: 'check', authorId: 'player', at: 1,
+      characterId: 'c', characterName: 'Test', visibility: 'public',
+      target: { kind: 'ability', ability: 'str' }, mode: 'normal',
+      dice: [14], natural: 14, modifier: 0, total: 14, critical: false, fumble: false,
+      parts: [], advantage: [], disadvantage: [], notes: [], reminders: [],
+      modifierDice: [{ subtract: false, rolls: [
+        { sides: 4, value: 1, custom: { denomination: 'w', score: 0, values: [0, -3, -3, 7] } },
+        { sides: 6, value: 6, fixed: true },
+      ] }],
+    };
+    const batch = prepareNativeRoll(entry, minimal([]));
+    expect(batch?.dice.map(die => [die.kind, die.value])).toEqual([['d20', 14], ['d4', 1]]);
+    expect(batch?.appearances['check:1']?.faceLabels).toEqual(['0', '-3', '-3', '7']);
+  });
+
+
   it('preserves a historical result and a projected private result as text/animation respectively without exposing a hidden record', () => {
     const secret = roll('private', { visibility: 'gm' });
     expect(prepareNativeRoll(secret, minimal([]))?.dice[0]?.value).toBe(4);

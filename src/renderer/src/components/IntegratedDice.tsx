@@ -46,7 +46,7 @@ export function IntegratedDice({ state, playerId, role, open, onClose }: {
     <div className="vtt-dsn-nav" role="group" aria-label="Configurações dos dados">
       {sectionIds.map(id => <button key={id} type="button" aria-pressed={id === section} onClick={() => { setSection(id); }}>{sections[id]}</button>)}
     </div>
-    {open && section === 'appearance' && <NativeDiceAppearancePanel />}
+    {open && section === 'appearance' && <NativeDiceAppearancePanel terms={state.customDiceTerms ?? []} />}
     {section === 'shared' && <SharedDicePanel key={String(canUseTray)} dice={dice} pending={pending} profile={preferences} access={access}
       policy={state.interactiveDicePolicy ?? 'opt_in'} defaultFinish={state.sharedDiceDefaultFinish ?? 'midnight'}
       defaultEffect={state.sharedDiceDefaultEffect ?? 'none'} isGm={isGm} ownerName={id => state.players[id]?.displayName ?? 'Jogador'} />}

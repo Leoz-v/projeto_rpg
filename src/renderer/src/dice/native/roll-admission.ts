@@ -1,6 +1,6 @@
 import {
   SHARED_DIE_FINISHES, type ActorDiceStyles, type ChatEntry, type DiceStyle,
-  type RecordedDiceTerm, type SessionState, type SharedDieFinish,
+  type RecordedDiceTerm, type SessionState, type SharedDieFinish, type CustomRollFace,
 } from '../../../../shared/protocol';
 import type { TableEvent, TableView } from '../../../../shared/ipc';
 import type { DieKind } from './geometry';
@@ -9,7 +9,7 @@ import type { PhysicsDie } from './physics';
 
 type RecordedFace = {
   sides: number; value: number; rolled?: number | undefined; fixed?: true | undefined;
-  custom?: unknown; worldStyle?: DiceStyle | undefined;
+  custom?: CustomRollFace | undefined; worldStyle?: DiceStyle | undefined;
 };
 type Role = 'free' | 'attack' | 'check' | 'save' | 'initiative' | 'damage' | 'healing';
 type VisualFace = RecordedFace & { role: Role; finish?: SharedDieFinish | undefined; actorStyles?: ActorDiceStyles | undefined };
@@ -23,7 +23,7 @@ export interface NativeRollBatch {
   appearances: Readonly<Record<string, NativeDiceAppearance>>;
 }
 
-/** Native shapes for complete projected results. Unsupported and custom rolls remain text-only. */
+/** Native shapes for complete projected results. Unsupported shapes and incomplete records remain text-only. */
 function standardKind(sides: number): DieKind | undefined {
   switch (sides) {
     case 2: return 'd2';
@@ -52,9 +52,10 @@ function damageFaces(groups: readonly DamageGroup[], finish?: SharedDieFinish, a
 }
 
 function d20Faces(roll: D20, role: Role): VisualFace[] {
-  const faces = roll.diceTerms ? termsOf(roll.diceTerms) : [
+  const modifiers = (roll.modifierDice ?? []).flatMap(group => group.rolls.filter(die => !die.fixed));
+  const faces = roll.diceTerms && !modifiers.some(die => die.custom) ? termsOf(roll.diceTerms) : [
     ...roll.dice.map(value => ({ sides: 20, value })),
-    ...(roll.modifierDice ?? []).flatMap(group => group.rolls.filter(die => !die.fixed)),
+    ...modifiers,
   ];
   return faces.map(face => ({ ...face, role, finish: roll.diceFinish, actorStyles: roll.diceStyles }));
 }
@@ -126,9 +127,19 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState): Nat
   for (const [index, face] of faces.entries()) {
     const kind = standardKind(face.sides);
     const value = face.rolled ?? face.value;
-    if (!kind || face.custom || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
+    if (!kind || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
     const id = entry.id + ':' + String(index);
-    const appearance = appearanceFor(face, kind, entry, state);
+    let appearance = appearanceFor(face, kind, entry, state);
+    if (face.custom) {
+      // The physical face is an index, not its score. Only use the immutable
+      // Host snapshot; the campaign definition may have changed or been deleted.
+      const values = face.custom.values;
+      if (!values || ![4, 6, 8, 10, 12, 20].includes(face.sides)
+        || values.length !== face.sides
+        || values.some(score => !Number.isInteger(score) || Math.abs(score) > 1000)
+        || values[value - 1] !== face.custom.score) return null;
+      appearance = { ...appearance, faceLabels: values.map(String) };
+    }
     if (kind === 'd100') {
       // Decompose a complete Host result, not the formula or total. The
       // conventional all-zero pair is the visual representation of 100.
