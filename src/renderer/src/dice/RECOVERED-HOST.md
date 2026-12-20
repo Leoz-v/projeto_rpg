@@ -140,3 +140,5 @@ Adapted native paths:
 The main entry keeps only the campaign-aware spell lookup. Chat keeps the original pending card, custom scores, and local reveal controller, but uses immediate text reveal and does not offer to populate the absent 3D tray while the new renderer is not connected. Chat formula parsing and traditional text rolling remain available.
 
 Verification: 1,941 tests across rules engine, Host session, networking, database and shared protocol; 12 native chat parser / reveal tests. Full project typecheck, targeted ESLint and Electron production build also passed. No graphical dice playback claim. The old renderer is still a private local behavior reference; no changes are pushed.
+
+Two Windows Electron clients passed two additional independent E2E tests (e2e/native-dice-host.spec.ts): grouped and separate dice terms match both clients, GM-only roll hides faces/formula/total, and interactive text fallback completes two slots without revealing the total early or producing a duplicate roll. These verify the Host and chat fallback, not physical 3D playback.
