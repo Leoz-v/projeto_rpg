@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { trinketItemId } from 'rules-engine';
 import { MAX_INVENTORY_ITEMS, type PatchOp, type Role, toPointer } from '../../shared/protocol';
 import { type InventoryEntry, notAllowed, type SessionContext, violation } from './context';
@@ -21,6 +22,6 @@ export function rollTrinket(ctx: SessionContext, playerId: string, role: Role, c
   const entry: InventoryEntry = { instanceId: ctx.deps.newId(), itemId: item.id, quantity: 1, equipped: false, attuned: false };
   return [
     { op: 'add', path: toPointer('characters', character.id, 'inventory', 'items', '-'), value: entry },
-    ctx.appendChat({ kind: 'trinket_rolled', ...ctx.entryBase(playerId), characterName: character.name, roll, itemName: item.name.replace(/^Trinket: /, '').slice(0, 200) }),
+    ctx.appendChat({ kind: 'trinket_rolled', ...ctx.entryBase(playerId), characterName: character.name, roll, ...recordedDiceTerms('1d100', [{ sides: 100, value: roll }]), itemName: item.name.replace(/^Trinket: /, '').slice(0, 200) }),
   ];
 }

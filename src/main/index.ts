@@ -584,7 +584,7 @@ void app.whenReady().then(() => {
     monsterHpMax: (id) => creatureOf(id)?.hp.average,
     creature: creatureOf,
     item: (id, state) => getCompendium(state).items.find((i) => i.id === id),
-    spell: (id) => getCompendium().spells.find((s) => s.id === id),
+    spell: (id, state) => getCompendium(state).spells.find((s) => s.id === id),
     itemProblems: (entry, state) => inventoryEntryProblems(entry, getCompendium(state)),
     resolve3dAssetMetrics: (key) => catalog3d.getEntry(key),
     prepare3dAssetMetrics: catalog3d.ready,

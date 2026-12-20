@@ -6,6 +6,7 @@ import tieflingRogue from '../../../packages/rules-engine/tests/fixtures/tieflin
 import { type ChatEntry, type Intent, type SessionCharacter, SessionStateSchema } from '../../shared/protocol';
 import { characterSheet } from '../character-sheet';
 import { HostSession } from './executor';
+import { redactEntry } from './visibility';
 
 /**
  * Regras passivas na rolagem (nota 0086): Evasion, Elusive e Savage Attacker.
@@ -118,7 +119,22 @@ describe('HostSession: Savage Attacker (note 0086)', () => {
     // d20 15 acerta; 1d8 2 e 7: fica o 7, +4.
     const first = stab(15, 2, 7);
     expect(first?.damage?.total).toBe(11);
-    expect(first?.notes.find((n) => n.includes('rolados duas vezes'))).toContain('(7 e 2), fica o 7');
+    if (!first?.damage?.discardedWeaponRoll) throw new Error('dados descartados ausentes');
+    const discarded = { type: 'piercing', rolls: [{ sides: 8, value: 2 }],
+      diceTerms: [{ sides: 8, count: 1, total: 0, results: [{ face: 2, status: 'discarded' }] }] };
+    expect(first.damage.discardedWeaponRoll).toEqual(discarded);
+    const bystander = { role: 'player' as const, playerId: randomUUID() };
+    expect(redactEntry(first, bystander, t.session.state.tokens)).toMatchObject({ damage: { total: 11 } });
+    expect(redactEntry(first, bystander, t.session.state.tokens)).not.toHaveProperty('damage.discardedWeaponRoll');
+    const sourceOnly = redactEntry(first, bystander, t.session.state.tokens, tokenId => tokenId === t.lia);
+    expect(sourceOnly).toMatchObject({ damage: { discardedWeaponRoll: { rolls: discarded.rolls } } });
+    expect(sourceOnly).not.toHaveProperty('damage.discardedWeaponRoll.diceTerms');
+    expect(redactEntry(first, bystander, t.session.state.tokens, tokenId => tokenId === t.lia || tokenId === t.goblin))
+      .toHaveProperty('damage.discardedWeaponRoll', discarded);
+    expect(redactEntry(first, bystander, t.session.state.tokens)).not.toHaveProperty('damage.groups.0.diceTerms');
+    expect(first.damage.groups[0]?.diceTerms).toMatchObject([{ count: 1, sides: 8, total: 7 }]);
+    expect(t.valid()).toBe(true);
+    expect(first.notes.find((n) => n.includes('rolados duas vezes'))).toContain('(7 e 2), fica o 7');
     // Fora do combate vale sempre; no combate, uma vez por turno.
     t.queue.push(20, 1);
     t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.lia, t.goblin] } });
@@ -126,12 +142,86 @@ describe('HostSession: Savage Attacker (note 0086)', () => {
     // O segundo no turno: com a Vantagem do Vex do Rapier (15 e 15), 1d8 = 2 só uma vez.
     const second = stab(15, 15, 2);
     expect(second?.damage?.total).toBe(6);
+    expect(second?.damage?.discardedWeaponRoll).toBeUndefined();
     expect(second?.notes.some((n) => n.includes('rolados duas vezes'))).toBe(false);
     expect(t.session.state.combat?.usedRiders?.map((u) => u.riderId)).toEqual(['damage_twice']);
   });
 });
 
 describe('HostSession: native ability checks', () => {
+  it('records the current character finish on a real roll without restyling prior results', () => {
+    const t = table();
+    const data = { target: { characterId: t.id }, finish: 'jade' } as const;
+    const other = { playerId: randomUUID(), displayName: 'Outro' };
+    t.session.connect(other);
+    expect(t.session.handle(other.playerId, { kind: 'dice.actor_finish', data }).result).toMatchObject({ code: 'not_allowed' });
+    expect(t.session.handle(ANA.playerId, { kind: 'dice.actor_finish', data }).result.status).toBe('applied');
+    const style = { target: data.target, scope: 'd20', style: { diceColor: '#123456' } } as const;
+    expect(t.session.handle(other.playerId, { kind: 'dice.actor_style', data: style }).result).toMatchObject({ code: 'not_allowed' });
+    expect(t.session.handle(ANA.playerId, { kind: 'dice.actor_style', data: style }).result.status).toBe('applied');
+    const roll = () => t.session.handle(ANA.playerId, { kind: 'roll.d20', data: {
+      characterId: t.id, target: { kind: 'ability', ability: 'dex' }, visibility: 'public',
+    } });
+    t.queue.push(11, 12);
+    expect(roll().result.status).toBe('applied');
+    const first = t.last('d20_roll');
+    expect(first).toMatchObject({ natural: 11, diceFinish: 'jade', diceStyles: { d20: style.style } });
+    expect(t.session.handle(ANA.playerId, { kind: 'dice.actor_style', data: { ...style, style: null } }).result.status).toBe('applied');
+    expect(t.session.handle(ANA.playerId, { kind: 'dice.actor_finish', data: { ...data, finish: null } }).result.status).toBe('applied');
+    expect(roll().result.status).toBe('applied');
+    expect(t.last('d20_roll')).not.toHaveProperty('diceFinish');
+    expect(t.last('d20_roll')).not.toHaveProperty('diceStyles');
+    expect(t.session.state.chat.find(e => e.id === first?.id)).toHaveProperty('diceStyles', { d20: style.style });
+    expect(t.session.state.chat.find(e => e.id === first?.id)).toHaveProperty('diceFinish', 'jade');
+    expect(t.valid()).toBe(true);
+  });
+  it('projects NPC finishes only for a controlled or precisely perceived source', () => {
+    const t = table();
+    const data = { target: { tokenId: t.goblin }, finish: 'ember' } as const;
+    expect(t.session.handle(ANA.playerId, { kind: 'dice.actor_finish', data }).result).toMatchObject({ code: 'not_allowed' });
+    expect(t.session.handle(GM.playerId, { kind: 'dice.actor_finish', data }).result.status).toBe('applied');
+    const style = { material: 'metal' } as const;
+    expect(t.session.handle(GM.playerId, { kind: 'dice.actor_style', data: { target: data.target, scope: 'd20', style } }).result.status).toBe('applied');
+    t.queue.push(13);
+    expect(t.session.handle(GM.playerId, { kind: 'roll.npc_d20', data: {
+      tokenId: t.goblin, target: { kind: 'ability', ability: 'dex' }, visibility: 'public',
+    } }).result.status).toBe('applied');
+    const roll = t.last('npc_d20_roll');
+    if (!roll) throw new Error('rolagem ausente');
+    expect(roll).toMatchObject({ natural: 13, diceFinish: 'ember', diceStyles: { d20: style } });
+    const viewer = { playerId: ANA.playerId, role: 'player' as const };
+    expect(redactEntry(roll, viewer, t.session.state.tokens)).not.toHaveProperty('diceFinish');
+    expect(redactEntry(roll, viewer, t.session.state.tokens)).not.toHaveProperty('diceStyles');
+    expect(redactEntry(roll, viewer, t.session.state.tokens, id => id === t.goblin)).toHaveProperty('diceStyles', { d20: style });
+    expect(redactEntry(roll, viewer, t.session.state.tokens, id => id === t.goblin)).toHaveProperty('diceFinish', 'ember');
+    expect(redactEntry({ ...roll, concealed: [{ tokenId: t.goblin, name: 'Goblin' }] }, viewer, t.session.state.tokens, () => true)).not.toHaveProperty('diceFinish');
+  });
+
+  it('records the right finish per actor and omits the NPC finish when the viewer cannot identify it', () => {
+    const t = table();
+    t.session.handle(ANA.playerId, { kind: 'dice.actor_finish', data: { target: { characterId: t.id }, finish: 'jade' } });
+    t.session.handle(GM.playerId, { kind: 'dice.actor_finish', data: { target: { tokenId: t.goblin }, finish: 'ember' } });
+    t.queue.push(17, 9);
+    expect(t.session.handle(GM.playerId, { kind: 'combat.start', data: { tokenIds: [t.lia, t.goblin] } }).result.status).toBe('applied');
+    const initiative = t.last('initiative_roll');
+    expect(initiative?.results).toMatchObject([{ tokenId: t.lia, diceFinish: 'jade', dice: [17] }, { tokenId: t.goblin, diceFinish: 'ember', dice: [9] }]);
+    expect(t.session.viewFor(ANA.playerId).chat.findLast(e => e.kind === 'initiative_roll')?.results).toMatchObject([{ tokenId: t.lia, diceFinish: 'jade' }]);
+    const saved = t.session.handle(GM.playerId, { kind: 'save.force', data: {
+      source: { custom: { name: 'Teste', ability: 'dex', dc: 15, damage: [], onSuccess: 'none' } },
+      targetTokenIds: [t.lia, t.goblin], visibility: 'public',
+    } });
+    expect(saved.result.status).toBe('applied');
+    const save = t.last('save_roll');
+    if (!save) throw new Error('salvaguarda ausente');
+    expect(save.results.map(result => result.diceFinish)).toEqual(['jade', 'ember']);
+    const viewer = { role: 'player' as const, playerId: ANA.playerId };
+    const projected = redactEntry(save, viewer, t.session.state.tokens);
+    expect(projected.kind === 'save_roll' && projected.results.map(result => result.diceFinish)).toEqual(['jade', undefined]);
+    const hidden = redactEntry({ ...save, concealed: [{ tokenId: t.goblin, name: 'Goblin' }] }, viewer, t.session.state.tokens, () => true);
+    expect(hidden.kind === 'save_roll' && hidden.results.map(result => result.diceFinish)).toEqual(['jade']);
+    expect(t.valid()).toBe(true);
+  });
+
   it('uses the derived check modifier and host RNG, with effects and declared circumstances', () => {
     const t = table();
     const target = { kind: 'ability' as const, ability: 'dex' as const };

@@ -126,7 +126,7 @@ describe('HostSession: monster traits in the rolls (note 0093)', () => {
     // Reflective Carapace (nota 0138): sem efeito no Tarrasque; no 6 do d6, o raio volta para o dragão.
     const back = ray(tarrasque);
     const atTarrasque = t.session.state.chat.findLast((e): e is Attack => e.kind === 'attack_roll' && e.targetTokenId === tarrasque);
-    expect(atTarrasque).toMatchObject({ hit: false, notes: ['Reflective Carapace: d6 = 6, a magia volta para quem conjurou'] });
+    expect(atTarrasque).toMatchObject({ hit: false, reflectionDie: { sides: 6, value: 6 }, notes: ['Reflective Carapace: d6 = 6, a magia volta para quem conjurou'] });
     expect(back).toMatchObject({ targetTokenId: t.id('Dragão'), hit: true, notes: ['Refletida por Tarrasque'] });
     // Um ataque com arma acerta normalmente.
     t.place('Goblin', 'goblin_warrior', 16, 15);

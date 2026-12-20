@@ -1,6 +1,17 @@
 import { parsePointer, type PatchOp, type SessionState } from '../../shared/protocol';
 
 export const campaignColumns = {
+  diceRollEffects: ['dice_roll_effects_json', (state: SessionState) => JSON.stringify(state.diceRollEffects ?? null)],
+  pendingTrayRolls: ['pending_tray_rolls_json', (state: SessionState) => JSON.stringify(state.pendingTrayRolls ?? null)],
+  interactiveDicePolicy: ['interactive_dice_policy', (state: SessionState) => state.interactiveDicePolicy ?? null],
+  worldDiceDesigns: ['world_dice_designs_json', (state: SessionState) => JSON.stringify(state.worldDiceDesigns ?? null)],
+  diceRoleStyles: ['dice_role_styles_json', (state: SessionState) => JSON.stringify(state.diceRoleStyles ?? null)],
+  diceRollFinishes: ['dice_roll_finishes_json', (state: SessionState) => JSON.stringify(state.diceRollFinishes ?? null)],
+  customDiceTerms: ['custom_dice_terms_json', (state: SessionState) => JSON.stringify(state.customDiceTerms ?? null)],
+  sharedDice: ['shared_dice_json', (state: SessionState) => JSON.stringify(state.sharedDice ?? null)],
+  sharedDiceAccess: ['shared_dice_access', (state: SessionState) => state.sharedDiceAccess ?? null],
+  sharedDiceDefaultFinish: ['shared_dice_default_finish', (state: SessionState) => state.sharedDiceDefaultFinish ?? null],
+  sharedDiceDefaultEffect: ['shared_dice_default_effect', (state: SessionState) => state.sharedDiceDefaultEffect ?? null],
   campaign: ['name', (state: SessionState) => state.campaign.name],
   templates: ['spell_areas_json', (state: SessionState) => JSON.stringify(Object.fromEntries(
     Object.entries(state.templates).filter(([, t]) => t.lasting && t.source && 'entryId' in t.source),

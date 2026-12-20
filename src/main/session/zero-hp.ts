@@ -3,6 +3,7 @@ import { type ChatEntry, type IntentData, type PatchOp, type PendingZeroHp, type
 import { type SessionContext, violation } from './context';
 import { changeResource } from './resources';
 import { changeCharacterHp } from './vitality';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 
 /**
  * Usos ao cair a 0 PV (nota 0089): Relentless Endurance e Relentless Rage.
@@ -75,7 +76,11 @@ export function resolveZeroHp(ctx: SessionContext, playerId: string, role: Role,
     const roll = sheetD20(sheet, { kind: 'save', ability: use.save.ability });
     if (!roll) throw violation('O personagem ainda não tem ficha');
     const result = rollD20({ ...roll.input, dc }, ctx.deps.rng);
-    save = { ability: use.save.ability, dc, mode: roll.input.mode, dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, success: result.success === true };
+    save = {
+      ability: use.save.ability, dc, mode: roll.input.mode,
+      dice: result.dice, natural: result.natural, modifier: roll.input.modifier, total: result.total, success: result.success === true,
+      ...modifierDiceFields(result.steps), ...recordedSheetDiceTerms(result, roll.input.mode),
+    };
     notes.push(...d20StepNotes(result.steps));
     if (!save.success) {
       notes.push('Falhou: continua a 0 PV');
@@ -83,7 +88,7 @@ export function resolveZeroHp(ctx: SessionContext, playerId: string, role: Role,
     }
   }
   // De 0 PV, a cura põe os PV no valor do uso (e tira o Inconsciente); ela mesma tira a espera.
-  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: use.hp }, false, false);
+  const healed = changeCharacterHp(ctx, playerId, character, sheet, { kind: 'healing', amount: use.hp }, false, false, false, save ? base.id : undefined);
   const back = pending.restore.filter((a) => !character.adjustments.some((x) => x.id === a.id));
   if (back.length > 0) notes.push(`Voltou: ${back.map((a) => a.name).join(', ')}`);
   notes.unshift(`${use.hp} PV em vez de 0`);

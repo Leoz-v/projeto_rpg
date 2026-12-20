@@ -16,6 +16,7 @@ import {
 } from 'rules-engine';
 import { type ChatEntry, type ConditionState, type IntentData, MAX_EXHAUSTION_LEVEL, type PatchOp, type Role, type Token } from '../../shared/protocol';
 import { rollSaves, targetOf } from './attacks';
+import { createEnvironmentRollBudget } from './environment-rolls';
 import { conditionAftermath, conditionHolder, withCauses, withOngoing } from './conditions';
 import { sessionCompendium } from './content';
 import { type SessionContext, violation } from './context';
@@ -117,15 +118,19 @@ export function applyHazard(ctx: SessionContext, playerId: string, role: Role, d
   const targets = data.targetTokenIds.map((id) => ctx.token(id));
   const base = ctx.entryBase(playerId);
   const notes: string[] = [];
+  const budget = createEnvironmentRollBudget();
+  let setupRoll: Extract<ChatEntry, { kind: 'hazard_applied' }>['setupRoll'];
   const entry = (results: Extract<ChatEntry, { kind: 'hazard_applied' }>['results'] = []): PatchOp =>
-    ctx.appendChat({ kind: 'hazard_applied', ...base, hazardName: hazard.name.slice(0, 100), results, notes: notes.slice(0, 50).map((n) => n.slice(0, 200)) });
+    ctx.appendChat({ kind: 'hazard_applied', ...base, hazardName: hazard.name.slice(0, 100), results, ...(setupRoll ? { setupRoll } : {}), notes: notes.slice(0, 50).map((n) => n.slice(0, 200)) });
   const ledger = new ConditionLedger(ctx);
   const { apply } = hazard;
 
   switch (apply.kind) {
     case 'note': {
       if (apply.roll) {
-        const rolled = rollDice(apply.roll.dice, ctx.deps.rng).total * apply.roll.times;
+        const dice = rollDice(apply.roll.dice, ctx.deps.rng);
+        const rolled = dice.total * apply.roll.times;
+        if (budget.take(dice.rolls.length)) setupRoll = { rolls: dice.rolls, total: rolled };
         notes.push(`${apply.roll.dice} × ${apply.roll.times}: ${rolled} ${apply.roll.unit}`);
       }
       notes.push('O mestre conduz pelo texto do perigo');
@@ -166,6 +171,8 @@ export function applyHazard(ctx: SessionContext, playerId: string, role: Role, d
       const results = targets.map((target) => {
         const defender = targetOf(ctx, target);
         let groups = rollActionDamage([{ dice, type: 'bludgeoning' }], false, ctx.deps.rng);
+        const rawDamage = groups;
+        let checkRoll: { dice: number[]; total: number } | undefined;
         // Na água: o melhor dos dois testes; no sucesso, metade do dano.
         if (data.water) {
           const checks = apply.waterCheck.skills.flatMap((skill) => {
@@ -175,6 +182,7 @@ export function applyHazard(ctx: SessionContext, playerId: string, role: Role, d
           const best = checks.sort((a, b) => b.modifier - a.modifier)[0];
           if (best) {
             const roll = rollD20({ modifier: best.modifier, mode: best.mode, dc: apply.waterCheck.dc }, ctx.deps.rng);
+            if (budget.take(roll.dice.length)) checkRoll = { dice: roll.dice, total: roll.total };
             const success = roll.success === true;
             notes.push(`${target.name}: teste de ${best.skill === 'athletics' ? 'Atletismo' : 'Acrobacia'} ${roll.total} contra CD ${apply.waterCheck.dc}, ${success ? 'metade do dano' : 'falhou'}${d20StepNotes(roll.steps).length > 0 ? ` (${d20StepNotes(roll.steps).join('; ')})` : ''}`);
             if (success) groups = groups.map((g) => ({ ...g, total: Math.floor(g.total / 2) }));
@@ -188,7 +196,9 @@ export function applyHazard(ctx: SessionContext, playerId: string, role: Role, d
           const imposed = imposeConditions(ctx, playerId, ledger, target, ['prone'], {}, hazard.name);
           ops.push(...imposed.ops);
         }
-        return { targetTokenId: target.id, targetName: target.name, total: applied.total, defenses: [...damageNotes(applied), ...defender.reminders].slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) };
+        const damageRoll = budget.damage(rawDamage);
+        return { targetTokenId: target.id, targetName: target.name, total: applied.total,
+          ...(checkRoll ? { checkRoll } : {}), ...(damageRoll ? { damageRoll } : {}), defenses: [...damageNotes(applied), ...defender.reminders].slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) };
       });
       return [entry(results), ...proposals, ...ops];
     }
@@ -291,6 +301,7 @@ export function hazardTurn(ctx: SessionContext, playerId: string, token: Token, 
   if (on === 'turn_start' && ongoing.includes('burning')) {
     const defender = targetOf(ctx, token);
     const groups = rollActionDamage([{ dice: '1d4', type: 'fire' }], false, ctx.deps.rng);
+    const damageRoll = createEnvironmentRollBudget().damage(groups);
     const applied = applyDamage(defender.defenses, groups.map((g) => ({ amount: g.total, type: g.type })), ctx.deps.rng);
     const base = ctx.entryBase(playerId);
     const proposalId = worthProposing(ctx, token, applied) ? ctx.deps.newId() : undefined;
@@ -299,7 +310,7 @@ export function hazardTurn(ctx: SessionContext, playerId: string, token: Token, 
         kind: 'hazard_applied',
         ...base,
         hazardName: 'Burning',
-        results: [{ targetTokenId: token.id, targetName: token.name, total: applied.total, defenses: damageNotes(applied).slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) }],
+        results: [{ targetTokenId: token.id, targetName: token.name, total: applied.total, ...(damageRoll ? { damageRoll } : {}), defenses: damageNotes(applied).slice(0, 50), ...(proposalId !== undefined ? { proposalId } : {}) }],
         notes: ['Em chamas: 1d4 de fogo no início do turno'],
       }),
       ...(proposalId !== undefined ? [proposalOp(proposalId, base.id, token, applied)] : []),

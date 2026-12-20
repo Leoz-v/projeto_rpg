@@ -142,12 +142,15 @@ describe('HostSession: Mirror Image (note 0141)', () => {
     const diverted = t.goblinAttack();
     expect(diverted).toMatchObject({ hit: false, notes: expect.arrayContaining(['Mirror Image: d6 = 1, 3, 1, uma duplicata leva o golpe (restam 2)']) as unknown });
     expect(diverted?.damage).toBeUndefined();
+    expect(diverted?.mirrorDice).toEqual([1, 3, 1]);
     expect(t.character(t.elara).adjustments[0]?.effects).toEqual([{ type: 'mirror_image', images: 2, hitOn: 3 }]);
     // Cego, o goblin não é enganado.
     t.session.handle(GM.playerId, { kind: 'condition.add', data: { target: { tokenId: t.token('Goblin') }, condition: 'blinded' } });
     // Cego: Desvantagem, dois d20.
     t.queue.push(15, 15, 1);
-    expect(t.goblinAttack()).toMatchObject({ hit: true, notes: expect.arrayContaining(['Mirror Image (Elara): Goblin não é enganado (Cego, Blindsight ou Truesight)']) as unknown });
+    const bypass = t.goblinAttack();
+    expect(bypass).toMatchObject({ hit: true, notes: expect.arrayContaining(['Mirror Image (Elara): Goblin não é enganado (Cego, Blindsight ou Truesight)']) as unknown });
+    expect(bypass).not.toHaveProperty('mirrorDice');
     expect(t.valid()).toBe(true);
   });
 

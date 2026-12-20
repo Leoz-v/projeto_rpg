@@ -1,13 +1,16 @@
 import { AbilitySchema, AreaSchema, SkillSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
-import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
+import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
 import { MAX_ADJUSTMENT_EFFECTS, MAX_COINS, MAX_COMBATANTS, MAX_FOG_PAINT_CELLS, MAX_FORMULA_DICE, MAX_FORMULA_LENGTH, MAX_HIT_POINTS, MAX_ITEM_QUANTITY, MAX_MAP_WALLS, MAX_MULTIATTACK_STEPS, MAX_PARTY_TRANSFER_TOKENS, MAX_ROUTE_WAYPOINTS, MAX_SAVE_TARGETS, MAX_SERVICE_UNITS, MAX_SPELL_OPTIONS, MAX_SPELL_PARTS, MAX_SUMMONED } from './constants';
 import { MapLayerSchema, NewWallSegmentSchema, WallCoordSchema, WallKindSchema } from '../collision';
 import { AmbientLightSchema, HexColorSchema, LightAttachmentSchema, LightRadiusFeetSchema, LightTintPercentSchema, MapEnvironmentSchema, NewMapLightSourceSchema, PropLightIdSchema, PropLightSettingsSchema, TimeOfDaySchema } from '../lighting';
 import { FogCellSchema, FogModeSchema, VisionFeetSchema } from './fog';
 import { DraftItemDefinitionSchema, ItemDefinitionPatchSchema, PublishedItemMetadataPatchSchema } from './item-definitions';
+import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominationSchema } from './custom-dice';
+import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema } from './content';
+import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
 import { PinContentSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
@@ -107,6 +110,31 @@ const NpcInventoryActionSchema = z.discriminatedUnion('kind', [
 
 export const MapPingDataSchema = z.strictObject({ mapId: UuidSchema, point: PointSchema });
 
+const CharacterWeaponSourceSchema = z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema });
+const HitDieSpendSchema = z.strictObject({ characterId: UuidSchema, die: HitDieSchema });
+
+const SheetWeaponDamageSchema = z.strictObject({
+  characterId: UuidSchema,
+  instanceId: InstanceIdSchema,
+  critical: z.boolean().optional(),
+  versatile: z.boolean().optional(),
+  visibility: VisibilitySchema,
+});
+
+const CharacterWeaponAttackSchema = z.strictObject({
+  attacker: CharacterWeaponSourceSchema,
+  targetTokenId: UuidSchema,
+  advantage: z.boolean().optional(),
+  disadvantage: z.boolean().optional(),
+  visibility: VisibilitySchema,
+  riders: z.array(ChosenRiderSchema).max(10).optional(),
+  /** Ação Attack, ataque extra de arma Light ou outro ataque. */
+  use: AttackUseSchema.optional(),
+  /** Tipo alternativo admitido pela arma, e maestria substituta (Tactical Master). */
+  damageType: DamageTypeSchema.optional(),
+  mastery: WeaponMasterySchema.optional(),
+});
+
 export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('item_definition.revise'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive(), patch: PublishedItemMetadataPatchSchema }) }),
   z.strictObject({ kind: z.literal('item_definition.fork'), data: z.strictObject({ publishedId: UuidSchema, expectedRevision: z.int().positive() }) }),
@@ -123,9 +151,49 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('session.resync'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.clear'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('chat.message'), data: z.strictObject({ text: ChatTextSchema }) }),
+  z.strictObject({ kind: z.literal('dice.actor_style'), data: z.strictObject({
+    target: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
+    scope: DiceStyleScopeSchema, style: DiceStyleSchema.nullable(),
+  }) }),
+  z.strictObject({ kind: z.literal('dice.actor_finish'), data: z.strictObject({
+    target: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]),
+    finish: SharedDieFinishSchema.nullable(),
+  }) }),
+  z.strictObject({ kind: z.literal('dice.term_save'), data: CustomDiceTermSchema }),
+  z.strictObject({ kind: z.literal('dice.term_remove'), data: z.strictObject({ denomination: CustomDieDenominationSchema }) }),
+  z.strictObject({ kind: z.literal('dice.player_finish'), data: z.strictObject({ finish: SharedDieFinishSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('dice.roll_effect'), data: z.strictObject({ role: DiceRollRoleSchema, effect: SharedDieEffectSchema }) }),
+  z.strictObject({ kind: z.literal('dice.world_design_save'), data: WorldDieDesignSchema }),
+  z.strictObject({ kind: z.literal('dice.world_design_remove'), data: z.strictObject({ alias: WorldDiceAliasSchema }) }),
+  z.strictObject({ kind: z.literal('dice.role_style'), data: z.strictObject({
+    role: DiceStyleRoleSchema, scope: DiceStyleScopeSchema, style: DiceStyleSchema.nullable(),
+  }) }),
+  z.strictObject({ kind: z.literal('dice.roll_finish'), data: z.strictObject({ role: DiceRollRoleSchema, finish: SharedDieFinishSchema.nullable() }) }),
+  z.strictObject({ kind: z.literal('dice.tray_effect'), data: z.strictObject({ effect: SharedDieEffectSchema }) }),
+  z.strictObject({ kind: z.literal('dice.tray_finish'), data: z.strictObject({ finish: SharedDieFinishSchema }) }),
+  z.strictObject({ kind: z.literal('dice.interactive_policy'), data: z.strictObject({ policy: InteractiveDicePolicySchema }) }),
+  z.strictObject({ kind: z.literal('dice.tray_access'), data: z.strictObject({ access: SharedDiceAccessSchema }) }),
+  z.strictObject({ kind: z.literal('dice.place'), data: z.strictObject({ sides: SharedDieSidesSchema, finish: SharedDieFinishSchema.optional(), effect: SharedDieEffectSchema.optional() }) }),
+  z.strictObject({ kind: z.literal('dice.restyle'), data: SharedDieIdentitySchema.extend({ finish: SharedDieFinishSchema }) }),
+  z.strictObject({ kind: z.literal('dice.effect'), data: SharedDieIdentitySchema.extend({ effect: SharedDieEffectSchema }) }),
+  z.strictObject({ kind: z.literal('dice.move'), data: SharedDieIdentitySchema.extend({ position: SharedDiePointSchema }) }),
+  z.strictObject({ kind: z.literal('dice.remove'), data: SharedDieIdentitySchema }),
+  z.strictObject({ kind: z.literal('dice.throw_group'), data: SharedDiceGroupDataSchema }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_start'), data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), autoSpawn: z.literal(true).optional(), interactive: InteractiveDicePreferenceSchema.optional() }) }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_throw'), data: z.strictObject({
+    id: UuidSchema, slot: z.int().min(0).max(MAX_SHARED_THROW_DICE - 1), flick: SharedDieFlickSchema.optional(),
+  }) }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_parked'), data: SharedDiceGroupDataSchema.extend({
+    id: UuidSchema, dice: z.array(SharedDieIdentitySchema).min(1).max(MAX_SHARED_THROW_DICE)
+      .refine(dice => new Set(dice.map(die => die.id)).size === dice.length),
+  }) }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_spawn'), data: z.strictObject({ id: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_finish'), data: z.strictObject({ id: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('dice.throw'), data: SharedDieIdentitySchema.extend({ flick: SharedDieFlickSchema.optional() }) }),
+  z.strictObject({ kind: z.literal('dice.inline_roll'), data: InlineRollRequestSchema }),
   z.strictObject({
     kind: z.literal('dice.roll'),
-    data: z.strictObject({ formula: FormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema }),
+    data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema, interactive: InteractiveDicePreferenceSchema.optional(), autoSpawn: z.literal(true).optional() }),
   }),
   z.strictObject({
     kind: z.literal('token.move'),
@@ -412,35 +480,27 @@ export const IntentSchema = z.discriminatedUnion('kind', [
       visibility: VisibilitySchema,
     }),
   }),
-  z.strictObject({
-    kind: z.literal('roll.damage'),
-    data: z.strictObject({
-      characterId: UuidSchema,
-      instanceId: InstanceIdSchema,
-      critical: z.boolean().optional(),
-      versatile: z.boolean().optional(),
-      visibility: VisibilitySchema,
-    }),
-  }),
+  z.strictObject({ kind: z.literal('roll.manual_prepare'), data: z.strictObject({
+    requestId: UuidSchema, characterId: UuidSchema, target: ManualSheetRollTargetSchema,
+    advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema,
+  }) }),
+  z.strictObject({ kind: z.literal('roll.manual_attack_prepare'), data: CharacterWeaponAttackSchema.extend({ requestId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('roll.manual_damage_prepare'), data: SheetWeaponDamageSchema.extend({ requestId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('roll.manual_hit_die_prepare'), data: HitDieSpendSchema.extend({ requestId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('roll.manual_throw'), data: z.strictObject({
+    requestId: UuidSchema, flick: SharedDieFlickSchema.optional(),
+  }) }),
+  z.strictObject({ kind: z.literal('roll.manual_cancel'), data: z.strictObject({ requestId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('roll.damage'), data: SheetWeaponDamageSchema }),
   z.strictObject({
     kind: z.literal('attack.make'),
     data: z.strictObject({
       /** Arma equipada de um personagem, ou ação de ataque do monstro de um token. */
+      ...CharacterWeaponAttackSchema.shape,
       attacker: z.union([
-        z.strictObject({ characterId: UuidSchema, instanceId: InstanceIdSchema }),
+        CharacterWeaponSourceSchema,
         z.strictObject({ tokenId: UuidSchema, actionId: IdSchema }),
       ]),
-      targetTokenId: UuidSchema,
-      advantage: z.boolean().optional(),
-      disadvantage: z.boolean().optional(),
-      visibility: VisibilitySchema,
-      riders: z.array(ChosenRiderSchema).max(10).optional(),
-      /** De onde vem o ataque, num personagem (nota 0104): a ação Attack (padrão, conta), o ataque extra da Light ou outro (não conta). */
-      use: AttackUseSchema.optional(),
-      /** Outro tipo de dano do ataque: o da arma do pacto (Pact of the Blade) ou o Force do Empowered Strikes (nota 0105). */
-      damageType: DamageTypeSchema.optional(),
-      /** A maestria que troca a da arma neste ataque (Tactical Master; nota 0105). */
-      mastery: WeaponMasterySchema.optional(),
     }),
   }),
   /** Multiattack de um monstro: os usos em ordem, cada um com a ação e os alvos (um no ataque). */
@@ -658,7 +718,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rest.start'), data: z.strictObject({ kind: z.enum(['short', 'long']), characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine((ids) => new Set(ids).size === ids.length, { message: 'personagem repetido' }) }) }),
   z.strictObject({ kind: z.literal('rest.finish'), data: z.strictObject({}) }),
   z.strictObject({ kind: z.literal('rest.cancel'), data: z.strictObject({}) }),
-  z.strictObject({ kind: z.literal('hit_dice.spend'), data: z.strictObject({ characterId: UuidSchema, die: HitDieSchema }) }),
+  z.strictObject({ kind: z.literal('hit_dice.spend'), data: HitDieSpendSchema }),
   z.strictObject({ kind: z.literal('concentration.set'), data: z.strictObject({ characterId: UuidSchema, spellId: IdSchema }) }),
   z.strictObject({ kind: z.literal('concentration.end'), data: z.union([z.strictObject({ characterId: UuidSchema }), z.strictObject({ tokenId: UuidSchema })]) }),
   z.strictObject({ kind: z.literal('death.set'), data: z.strictObject({ characterId: UuidSchema, deathSaves: DeathSavesSchema }) }),

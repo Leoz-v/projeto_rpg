@@ -111,6 +111,33 @@ describe('HostSession: dropping to 0 HP (note 0089)', () => {
     expect(applied(t.resolve('relentless_endurance', GM.playerId))).toBe(true);
   });
 
+  it('records the exact kept d20, rerolled face, bonus and penalty in a recovery save', () => {
+    const t = table([
+      ...RELENTLESS_RAGE,
+      { type: 'd20_rule', rule: 'reroll', on: 1, target: 'save.con' },
+      { type: 'd20_bonus', dice: '1d8', target: 'save.con' },
+      { type: 'd20_bonus', dice: '1d4', target: 'save.con', subtract: true },
+    ]);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'feature.use', data: { characterId: t.id, featureId: 'rage' } }))).toBe(true);
+    expect(applied(t.damage(50))).toBe(true);
+    t.queue.push(1, 12, 6, 2);
+    expect(applied(t.resolve('relentless_rage'))).toBe(true);
+    expect(t.queue).toEqual([]);
+    expect(t.last('zero_hp')).toMatchObject({ hp: 10, save: {
+      dice: [12], natural: 12, total: 21, success: true,
+      modifierDice: [
+        { rolls: [{ sides: 8, value: 6 }], subtract: false },
+        { rolls: [{ sides: 4, value: 2 }], subtract: true },
+      ],
+      diceTerms: [
+        { sides: 20, count: 1, total: 12, results: [{ face: 12, status: 'kept' }, { face: 1, status: 'rerolled' }] },
+        { sides: 8, sign: 1, results: [{ face: 6, status: 'kept' }] },
+        { sides: 4, sign: -1, results: [{ face: 2, status: 'kept' }] },
+      ],
+    } });
+    expect(t.valid()).toBe(true);
+  });
+
   it('Relentless Rage: only while raging; a CON save, HP twice the level, the Rage comes back, and the DC grows', () => {
     const t = table(RELENTLESS_RAGE);
     // Sem a Rage, só o Relentless Endurance.
@@ -127,7 +154,10 @@ describe('HostSession: dropping to 0 HP (note 0089)', () => {
     // 6 + 5 = 11 contra CD 10: 2 × 5 = 10 PV, e a Rage volta.
     t.queue.push(6);
     expect(applied(t.resolve('relentless_rage'))).toBe(true);
-    expect(t.last('zero_hp')).toMatchObject({ featureName: 'Relentless Rage', save: { ability: 'con', dc: 10, total: 11, success: true }, hp: 10 });
+    const recovery = t.last('zero_hp');
+    if (!recovery) throw new Error('Missing zero-HP recovery');
+    expect(recovery).toMatchObject({ featureName: 'Relentless Rage', save: { ability: 'con', dc: 10, total: 11, success: true }, hp: 10 });
+    expect(t.last('condition_changed')).toMatchObject({ change: { kind: 'removed', condition: 'unconscious' }, revealWith: recovery.id });
     expect(t.char().hp.damage).toBe(40);
     expect(t.unconscious()).toBe(false);
     expect(t.char().adjustments.some((a) => a.feature?.id === 'rage')).toBe(true);

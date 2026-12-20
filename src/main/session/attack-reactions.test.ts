@@ -130,8 +130,12 @@ describe('HostSession: reactions and the rest of the attacks (note 0106)', () =>
     expect(Object.values(t.session.state.proposals).some((p) => p.targetTokenId === t.tokenId('Ogre') && p.amount === 6)).toBe(true);
   });
 
-  it('Lifedrinker: after a hit with the rider, spends the largest Hit Die and heals', () => {
-    const t = table([{ type: 'attack_rider', id: 'lifedrinker', name: 'Lifedrinker', dice: '1d6', mode: 'choice', damageType: ['necrotic', 'psychic', 'radiant'] }, ...featureEffects('lifedrinker').slice(1)]);
+  it.each([false, true])('Lifedrinker spends the largest Hit Die and heals (fixed maximum: %s)', (fixed) => {
+    const t = table([
+      { type: 'attack_rider', id: 'lifedrinker', name: 'Lifedrinker', dice: '1d6', mode: 'choice', damageType: ['necrotic', 'psychic', 'radiant'] },
+      ...featureEffects('lifedrinker').slice(1),
+      ...(fixed ? [{ type: 'hit_die_healing', maximum: true } as const] : []),
+    ]);
     const sword = t.add('longsword');
     t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { characterId: t.id }, change: { kind: 'damage', amount: 20 } } });
     const plain = t.attack(sword, [15, 4]).entry;
@@ -139,8 +143,11 @@ describe('HostSession: reactions and the rest of the attacks (note 0106)', () =>
     const hit = t.attack(sword, [15, 4, 3], 'Ogre', [{ id: 'lifedrinker', damageType: 'necrotic' }]).entry;
     t.queue.push(7);
     expect(applied(t.useOn('lifedrinker_heal', hit?.id ?? ''))).toBe(true);
-    // d10 7 + CON 3 = 10.
-    expect(t.last('hit_die')).toMatchObject({ die: 10, roll: 7, healed: 10 });
+    const heal = t.last('hit_die');
+    expect(heal).toMatchObject({ die: 10, roll: fixed ? 10 : 7, healed: fixed ? 13 : 10 });
+    if (fixed) expect(heal).toHaveProperty('fixedMaximum', true);
+    else expect(heal).not.toHaveProperty('fixedMaximum');
+    expect(t.queue).toEqual(fixed ? [7] : []);
     expect(t.character().hitDiceSpent).toMatchObject({ 10: 1 });
     expect(reason(t.useOn('lifedrinker_heal', hit?.id ?? ''))).toBe('Lifedrinker (Dado de Vida): já usada neste ataque');
   });

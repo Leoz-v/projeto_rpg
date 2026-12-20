@@ -1,4 +1,4 @@
-import { rollDice, spaceSquares } from 'rules-engine';
+import { spaceSquares } from 'rules-engine';
 import {
   type ChatEntry,
   defaultMapFog,
@@ -20,6 +20,7 @@ import {
   WORLD_UNITS_PER_CELL,
 } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed } from './context';
+import { rollChatDice } from './custom-dice';
 import { recordExploredOps } from './fog';
 import { targetVisibilityFor } from './visibility';
 import { leaveCombat } from './combat';
@@ -35,15 +36,16 @@ import { requireElevatedSupport, requireVerticalMove } from './token-elevation';
 
 /** Mapas, tokens e rolagens livres do chat. Funções do executor da sessão (`HostSession`), sobre o `SessionContext`. */
 
-export function roll(ctx: SessionContext, playerId: string, data: IntentData<'dice.roll'>): ChatEntry {
-  const result = rollDice(data.formula, ctx.deps.rng);
+export function roll(ctx: SessionContext, playerId: string, data: IntentData<'dice.roll'>): Extract<ChatEntry, { kind: 'roll' }> {
+  const result = rollChatDice(data.formula, ctx.current.customDiceTerms ?? [], ctx.deps.rng, ctx.current.worldDiceDesigns);
   return {
     kind: 'roll',
     ...ctx.entryBase(playerId),
     formula: data.formula,
     ...(data.label !== undefined ? { label: data.label } : {}),
     visibility: data.visibility,
-    rolls: result.rolls.map((r) => ({ sides: r.sides, value: r.value })),
+    rolls: result.rolls,
+    diceTerms: result.diceTerms,
     total: result.total,
   };
 }

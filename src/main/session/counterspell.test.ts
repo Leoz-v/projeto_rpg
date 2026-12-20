@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { loadSrdCompendium } from 'rules-engine';
+import { type Creature, loadSrdCompendium } from 'rules-engine';
 import { CharacterSchema, SpellSchema } from 'rules-engine/schemas';
 import { describe, expect, it } from 'vitest';
 import wizard from '../../../packages/rules-engine/tests/fixtures/elf-wizard-7.json';
@@ -27,7 +27,7 @@ type CastData = Extract<Intent, { kind: 'spell.cast' }>['data'];
 
 const cell = (x: number, y: number) => ({ x: x * 100, y: y * 100 });
 
-function table(importedCounter = false, grantRebuke = false) {
+function table(importedCounter = false, grantRebuke = false, reflector?: Creature) {
   const original = compendium.spells.find(s => s.id === 'counterspell');
   const content = importedCounter && original
     ? { ...compendium, spells: [...compendium.spells, SpellSchema.parse({ ...original, id: 'world_counterspell', reaction: { kind: 'counterspell' }, castingTime: '1 reaction (when casting is observed)' })] }
@@ -38,13 +38,13 @@ function table(importedCounter = false, grantRebuke = false) {
     rng: { roll: (sides) => Math.min(sides, queue.shift() ?? 1) },
     now: () => 1763769600000,
     newId: randomUUID,
-    monsterExists: (id) => compendium.creatures.some((c) => c.id === id),
+    monsterExists: (id) => id === reflector?.id || compendium.creatures.some((c) => c.id === id),
     assetExists: () => false,
     pruneSteps: (s) => s,
     itemProblems: () => [],
     characterSheet: (c) => characterSheet(c, content).sheet ?? undefined,
-    monsterHpMax: (id) => compendium.creatures.find((c) => c.id === id)?.hp.average,
-    creature: (id) => compendium.creatures.find((c) => c.id === id),
+    monsterHpMax: (id) => id === reflector?.id ? reflector.hp.average : compendium.creatures.find((c) => c.id === id)?.hp.average,
+    creature: (id) => id === reflector?.id ? reflector : compendium.creatures.find((c) => c.id === id),
     item: (id) => compendium.items.find((x) => x.id === id),
     spell: (id) => content.spells.find((s) => s.id === id),
   });
@@ -212,6 +212,27 @@ describe('HostSession: Hellfire Spellcasting (note 0138)', () => {
 });
 
 describe('HostSession: Reflective Carapace on Magic Missile (note 0138)', () => {
+  it('uses the configured reflection die once even with a different creature and trait name', () => {
+    const original = compendium.creatures.find(c => c.id === 'tarrasque');
+    if (!original) throw new Error('Criatura ausente');
+    const reflector: Creature = { ...original, id: 'glass_guardian', name: 'Glass Guardian',
+      traits: original.traits.map(trait => ({
+        ...trait,
+        name: 'Glass Ward',
+        effects: trait.effects.map(effect => effect.type === 'spell_reflection' ? { ...effect, die: 8, reflectOn: 8 } : effect),
+      })),
+    };
+    const t = table(false, false, reflector);
+    const guardian = t.place('Guardian', reflector.id, 8, 5);
+    expect(applied(t.cast('magic_missile', { using: { slot: { level: 1 } } }))).toBe(true);
+    t.queue.push(8, 1, 2, 3);
+    expect(applied(t.effect(t.last('spell_cast')?.id ?? '', [guardian, guardian, guardian], ANA.playerId))).toBe(true);
+    const results = t.last('spell_damage')?.results ?? [];
+    expect(results.flatMap(r => r.reflectionDie ?? [])).toEqual([{ sides: 8, value: 8 }]);
+    expect(results.filter(r => r.duplicateDamage)).toHaveLength(3);
+    expect(results.filter(r => r.targetName === 'Elara').map(r => r.total)).toEqual([2, 3, 4]);
+  });
+
   it('the darts do nothing to the tarrasque; on a 6 they hit the caster', () => {
     const t = table();
     const tarrasque = t.place('Tarrasque', 'tarrasque', 15, 5);
@@ -223,6 +244,7 @@ describe('HostSession: Reflective Carapace on Magic Missile (note 0138)', () => 
     const missed = t.last('spell_damage');
     expect(missed?.results.map((r) => [r.targetName, r.total])).toEqual([['Tarrasque', 0], ['Tarrasque', 0], ['Tarrasque', 0]]);
     expect(missed?.results[0]?.defenses).toEqual(['Reflective Carapace: d6 = 3, sem efeito']);
+    expect(missed?.results.flatMap(r => r.reflectionDie ?? [])).toEqual([{ sides: 6, value: 3 }]);
     expect(Object.values(t.session.state.proposals)).toEqual([]);
 
     t.cast('magic_missile', { using: { slot: { level: 1 } } });
@@ -231,7 +253,9 @@ describe('HostSession: Reflective Carapace on Magic Missile (note 0138)', () => 
     t.effect(second, [tarrasque], ANA.playerId);
     const back = t.last('spell_damage');
     expect(back?.results.map((r) => r.targetName)).toEqual(['Tarrasque', 'Elara']);
+    expect(back?.results[0]).toMatchObject({ reflectionDie: { sides: 6, value: 6 }, duplicateDamage: true });
     expect(back?.results[1]).toMatchObject({ defenses: ['Refletido por Tarrasque'], total: 2 });
+    expect(back?.results[1]).not.toHaveProperty('reflectionDie');
     expect(Object.values(t.session.state.proposals)).toHaveLength(1);
     expect(t.valid()).toBe(true);
   });

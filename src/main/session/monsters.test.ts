@@ -354,7 +354,7 @@ describe('HostSession: monster concentration (note 0068)', () => {
     const rolls = [20];
     const t = concentrating(rolls);
     t.hurt(4);
-    expect(t.session.state.chat.findLast((e) => e.kind === 'concentration_save')).toMatchObject({ tokenId: t.mage, dc: 10, success: true });
+    expect(t.session.state.chat.findLast((e) => e.kind === 'concentration_save')).toMatchObject({ tokenId: t.mage, dc: 10, success: true, diceTerms: [{ sides: 20, count: 1, total: 20 }] });
     expect(t.token()?.concentration).not.toBeNull();
     rolls[0] = 1;
     t.hurt(4);

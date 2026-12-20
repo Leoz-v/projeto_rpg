@@ -168,9 +168,13 @@ describe('HostSession: item charges and spells (note 0075)', () => {
     expect(applied(t.dawn())).toBe(true);
     // 1d6+1 = 4.
     expect(t.spent()).toBe(2);
-    expect(t.last('dawn')?.items).toMatchObject([{ itemName: 'Wand of Fireballs', dice: '1d6+1', rolled: 4, available: 5, max: 7 }]);
+    expect(t.last('dawn')?.items).toMatchObject([{ itemName: 'Wand of Fireballs', dice: '1d6+1', rolled: 4, available: 5, max: 7, roll: { rolls: [{ sides: 6, value: 3 }], total: 4 } }]);
+    expect(t.session.viewFor(ANA.playerId).chat.findLast(e => e.kind === 'dawn')?.items[0]?.roll?.diceTerms)
+      .toEqual([{ sides: 6, count: 1, total: 3, results: [{ face: 3, status: 'kept' }] }]);
+    expect(t.session.viewFor(BRUNO.playerId).chat.findLast(e => e.kind === 'dawn')?.items[0]).not.toHaveProperty('roll');
     expect(applied(t.dawn())).toBe(true);
     expect(t.spent()).toBe(0);
+    expect(t.last('dawn')?.items[0]).toMatchObject({ available: 7, roll: { total: 4 } });
     expect(applied(t.dawn())).toBe(true);
     expect(t.last('dawn')?.items).toEqual([]);
     expect(t.valid()).toBe(true);

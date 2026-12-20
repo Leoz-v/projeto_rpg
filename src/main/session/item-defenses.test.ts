@@ -136,6 +136,7 @@ describe('HostSession: items on the sheet (note 0116)', () => {
     t.session.handle(ANA.playerId, { kind: 'hit_dice.spend', data: { characterId: t.id, die: 10 } });
     // (4 + CON +3) × 2 = 14.
     expect(t.last('hit_die')).toMatchObject({ roll: 4, healed: 14 });
+    expect(t.last('hit_die')).not.toHaveProperty('fixedMaximum');
   });
 
   it('Potion of Vitality: the Hit Dice heal the maximum afterwards', () => {
@@ -146,7 +147,8 @@ describe('HostSession: items on the sheet (note 0116)', () => {
     t.session.handle(GM.playerId, { kind: 'rest.start', data: { kind: 'short', characterIds: [t.id] } });
     t.queue.push(2);
     t.session.handle(ANA.playerId, { kind: 'hit_dice.spend', data: { characterId: t.id, die: 10 } });
-    expect(t.last('hit_die')).toMatchObject({ roll: 10, healed: 13 });
+    expect(t.last('hit_die')).toMatchObject({ roll: 10, healed: 13, fixedMaximum: true });
+    expect(t.queue).toEqual([2]);
   });
 
   it('Pearl of Power: the highest spent slot up to level 3, once per dawn', () => {

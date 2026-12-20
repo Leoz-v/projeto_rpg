@@ -512,6 +512,28 @@ describe('heartbeat', () => {
 });
 
 describe('chat window (note 0047)', () => {
+  it('translates projected replacements into a window and ignores entries before it', async () => {
+    const remote = await controlledHost({});
+    const entry = { kind: 'message' as const, text: 'Some chat', id: randomUUID(), authorId: GM.playerId, at: 1 };
+    const baseRev = remote.client.rev;
+    remote.reply({ type: 'StateSnapshot', payload: {
+      rev: baseRev + 1, state: { ...remote.client.state, chat: [entry] }, chatFrom: 250,
+    } });
+    await flushReplies(remote);
+    const epoch = remote.client.chatEpoch;
+    remote.reply({ type: 'StatePatch', payload: {
+      rev: baseRev + 2, baseRev: baseRev + 1, chatViewChanged: true, ops: [
+        { op: 'replace', path: '/chat/249', value: { ...entry, text: 'Outside the window' } },
+        { op: 'replace', path: '/chat/250', value: { ...entry, text: 'Inside the window' } },
+        { op: 'add', path: '/chat/-', value: { ...entry, id: randomUUID(), text: 'New entry' } },
+      ],
+    } });
+    await flushReplies(remote);
+    expect(remote.client.rev).toBe(baseRev + 2);
+    expect(remote.client.chatFrom).toBe(250);
+    expect(remote.client.chatEpoch).toBe(epoch + 1);
+    expect(remote.client.state.chat).toMatchObject([{ text: 'Inside the window' }, { text: 'New entry' }]);
+  });
   it('sends only the last entries in the snapshot and the older ones on request, filtered for the player', async () => {
     const { server, session, url } = await host();
     for (let i = 0; i < 450; i++) {

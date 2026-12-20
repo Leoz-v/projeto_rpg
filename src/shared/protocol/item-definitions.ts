@@ -1,4 +1,4 @@
-import { AbilitySchema, DamageTypeSchema, ItemSchema, SkillSchema, HomebrewPassiveEffectsSchema, type Item } from 'rules-engine/schemas';
+import { AbilitySchema, CampaignDiceFormulaSchema, DamageTypeSchema, ItemSchema, SkillSchema, HomebrewPassiveEffectsSchema, type Item } from 'rules-engine/schemas';
 import { z } from 'zod';
 import { UuidSchema } from './common';
 import { contentDefinitionProblem, MAX_CONTENT_ENTRIES, type ContentCatalog } from './content';
@@ -27,7 +27,8 @@ export const ItemDefinitionDraftsSchema = z.record(UuidSchema, ItemDefinitionDra
 /** Primeiro subconjunto da tradução Tidy: texto, metadados e campos nativos de armas.
  * Campos não mapeados são recusados, nunca descartados silenciosamente. */
 /** Uma fórmula limitada evita rolagens excessivas no processo principal. */
-export const HomebrewHealingDiceSchema = z.string().regex(/^(?:[1-9]|1[0-9]|20)d(?:3|4|6|8|10|12|20|100)(?:\+(?:[1-9]|[1-4][0-9]|50))?$/);
+const StandardHomebrewEffectDiceSchema = z.string().regex(/^(?:[1-9]|1[0-9]|20)d(?:3|4|6|8|10|12|20|100)(?:\+(?:[1-9]|[1-4][0-9]|50))?$/);
+export const HomebrewHealingDiceSchema = z.union([StandardHomebrewEffectDiceSchema, CampaignDiceFormulaSchema]);
 export const HomebrewHealingSchema = z.strictObject({ dice: HomebrewHealingDiceSchema, temporary: z.boolean() });
 export const HomebrewArmorBonusSchema = z.int().min(1).max(3);
 
@@ -43,7 +44,8 @@ export const HomebrewCastingSchema = z.strictObject({
 export type HomebrewCasting = z.infer<typeof HomebrewCastingSchema>;
 
 // Perfil nativo fechado de uso ofensivo: um alvo, uma parte, sem efeitos extras.
-export const HomebrewCombatDamageSchema = z.strictObject({ dice: HomebrewHealingDiceSchema, type: DamageTypeSchema });
+export const HomebrewCombatDiceSchema = HomebrewHealingDiceSchema;
+export const HomebrewCombatDamageSchema = z.strictObject({ dice: HomebrewCombatDiceSchema, type: DamageTypeSchema });
 export const HomebrewCombatDamagePartsSchema = z.array(HomebrewCombatDamageSchema).min(1).max(3);
 export const HomebrewCombatSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('damage'), damage: HomebrewCombatDamagePartsSchema }),

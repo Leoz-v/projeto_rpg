@@ -1,9 +1,10 @@
 import { type Condition, type ConditionOrigin, conditionWard, CONDITION_NAME, type DamageType, damagePenaltyAmount, type Effect, retaliationApplies, rollDice, type TargetDamage } from 'rules-engine';
-import { type PatchOp, sameSpellLink, type SpellLink, type TimedEffect, type Token, toPointer, type Visibility } from '../../shared/protocol';
+import { type ChatEntry, type PatchOp, sameSpellLink, type SpellLink, type TimedEffect, type Token, toPointer, type Visibility } from '../../shared/protocol';
 import { creatureTypeOf, rollSaves } from './attacks';
 import { untilNextTurn } from './conditions';
 import type { SessionContext } from './context';
 import { ConditionLedger, imposeConditions } from './spell-effects';
+import { createEnvironmentRollBudget } from './environment-rolls';
 
 /**
  * Modificadores de magia (nota 0142): o Faerie Fire tira o benefício de
@@ -143,6 +144,22 @@ export function damagePenaltyOf(ctx: SessionContext, attacker: Token | undefined
   );
 }
 
+type AttackDamageLog = NonNullable<Extract<ChatEntry, { kind: 'attack_roll' }>['damage']>;
+
+export function createDamagePenaltyLog() {
+  const budget = createEnvironmentRollBudget();
+  const rolls: NonNullable<AttackDamageLog['penaltyRolls']> = [];
+  return {
+    notes: [] as string[],
+    rolls,
+    record(result: ReturnType<typeof rollDice>) {
+      if (rolls.length >= 50) return;
+      const playback = budget.roll(result);
+      if (playback) rolls.push(playback);
+    },
+  };
+}
+
 /**
  * Tira a penalidade do dano rolado: entra no bônus (o do primeiro grupo, com
  * mínimo 0, ou o `minimum` da penalidade no total) e deixa a nota com os dados.
@@ -151,7 +168,7 @@ export function withDamagePenalty<R extends { bonus: number; groups: readonly { 
   ctx: SessionContext,
   penalties: readonly DamagePenalty[],
   roll: (critical: boolean, hit: boolean, natural: number) => R,
-  notes: string[],
+  log: ReturnType<typeof createDamagePenaltyLog>,
 ): (critical: boolean, hit: boolean, natural: number) => R {
   if (penalties.length === 0) return roll;
   return (critical, hit, natural) => {
@@ -159,12 +176,14 @@ export function withDamagePenalty<R extends { bonus: number; groups: readonly { 
     let total = rolled.groups.reduce((sum, g) => sum + g.total, rolled.bonus);
     let taken = 0;
     for (const p of penalties) {
-      const value = rollDice(p.dice, ctx.deps.rng).total;
+      const result = rollDice(p.dice, ctx.deps.rng);
+      const value = result.total;
+      log.record(result);
       const amount = damagePenaltyAmount(total, value, p.minimum);
       total -= amount;
       taken += amount;
       const rolledNote = amount < value ? `${p.dice}: ${String(value)}, o dano não fica abaixo de ${String(p.minimum)}` : p.dice;
-      notes.push(`${p.name}: −${String(amount)} no dano (${rolledNote})`.slice(0, 200));
+      log.notes.push(`${p.name}: −${String(amount)} no dano (${rolledNote})`.slice(0, 200));
     }
     return { ...rolled, bonus: rolled.bonus - taken };
   };

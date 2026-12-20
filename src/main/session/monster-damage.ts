@@ -25,6 +25,7 @@ import {
   type ZeroHpSaveCheck,
   zeroHpSaveOf,
 } from 'rules-engine';
+import { withRecordedDamageTerms } from './damage-playback';
 import { MAX_ADJUSTMENTS, MAX_SAVE_TARGETS, type ChatEntry, type PatchOp, type SessionAdjustment, type SessionState, type Token, toPointer, type Visibility } from '../../shared/protocol';
 import type { SessionContext } from './context';
 import { saveOf, targetOf } from './attacks';
@@ -35,6 +36,7 @@ import { deathBurst } from './monster-auras';
 import { zeroHpWard } from './protector';
 import { deathWard } from './revival';
 import { proposalOp } from './proposals';
+import { createEnvironmentRollBudget } from './environment-rolls';
 
 /**
  * Traços de monstro que reagem ao dano e ao turno (nota 0094): absorção,
@@ -281,7 +283,7 @@ export function traitDamage(
   targets: readonly Token[],
   of: { entryId?: string; visibility: Visibility },
 ): PatchOp[] {
-  const [group, ...more] = rollActionDamage(damage, false, ctx.deps.rng);
+  const [group, ...more] = rollActionDamage(damage, false, ctx.deps.rng).map(withRecordedDamageTerms);
   if (!group) return [];
   const entryId = ctx.deps.newId();
   const proposals: PatchOp[] = [];
@@ -301,8 +303,8 @@ export function traitDamage(
     sourceTokenId: source.id,
     sourceName: source.name,
     visibility: of.visibility,
-    group: { dice: group.dice, type: group.type, rolls: group.rolls, total: group.total },
-    ...(more.length > 0 ? { more: more.map((g) => ({ dice: g.dice, type: g.type, rolls: g.rolls, total: g.total })) } : {}),
+    group,
+    ...(more.length > 0 ? { more } : {}),
     results,
   };
   return [ctx.appendChat(entry), ...proposals];
@@ -331,6 +333,7 @@ export function monsterTurnStart(ctx: SessionContext, playerId: string, state: S
 
   // Berserk: o estado é um efeito no token, com o lembrete.
   const context: PredicateContext = { shield: false, conditions: ctx.conditionsOf(token).conditions, bloodied: tokenBloodied(token) };
+  const budget = createEnvironmentRollBudget();
   let effects = token.spellEffects;
   for (const { effect, holds } of turnStartRolls(traits, context)) {
     const active = effects.find((a) => a.name === effect.name);
@@ -342,13 +345,16 @@ export function monsterTurnStart(ctx: SessionContext, playerId: string, state: S
       continue;
     }
     if (holds !== true) continue;
-    const { total } = rollDice(effect.dice, ctx.deps.rng);
+    const result = rollDice(effect.dice, ctx.deps.rng);
+    const { total } = result;
+    const roll = budget.roll(result);
+    const playback = roll ? { roll } : {};
     if (total < effect.min) {
-      items.push({ source: effect.name, text: `Rolou ${total} em ${effect.dice} (precisa de ${effect.min})` });
+      items.push({ source: effect.name, text: `Rolou ${total} em ${effect.dice} (precisa de ${effect.min})`, ...playback });
       continue;
     }
     effects = [...effects, { id: ctx.deps.newId(), name: effect.name, effects: [{ type: 'reminder' as const, on: 'turn_start' as const, note: effect.note }] }].slice(-MAX_ADJUSTMENTS);
-    items.push({ source: effect.name, text: `Rolou ${total} em ${effect.dice}: ${effect.note}`.slice(0, 500) });
+    items.push({ source: effect.name, text: `Rolou ${total} em ${effect.dice}: ${effect.note}`.slice(0, 500), ...playback });
   }
   if (effects !== token.spellEffects) ops.push({ op: 'replace', path: toPointer('tokens', token.id, 'spellEffects'), value: effects });
 

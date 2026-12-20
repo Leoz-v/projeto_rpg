@@ -3,6 +3,7 @@ import type { CharacterSheetView, CreationOptions, InventoryItemDetail, SpellPre
 import type { SessionCharacter } from '../shared/protocol';
 import { progressionSources } from './progression-sources';
 import { featureConditionReferences, spellConditionReferences } from './sheet-condition-reference';
+import { inventoryBaseDefinitionId } from '../shared/inventory-definition-prose';
 import { spellClassChoices } from '../shared/spell-class-sources';
 
 /**
@@ -164,9 +165,7 @@ export function characterSheet(record: SessionCharacter, compendium: Compendium,
     const entry = entries.get(line.instanceId);
     const definition = entry && definitions.get(entry.itemId);
     if (!entry || !definition || line.kind === undefined) continue;
-    const baseId = definition.kind === 'magic_item' && definition.base
-      ? entry.baseItemId ?? (definition.base.ids.length === 1 ? definition.base.ids[0] : undefined)
-      : undefined;
+    const baseId = inventoryBaseDefinitionId(definition, entry.baseItemId);
     const base = baseId === undefined ? undefined : definitions.get(baseId);
     inventoryDetails.set(line.instanceId, {
       definition,

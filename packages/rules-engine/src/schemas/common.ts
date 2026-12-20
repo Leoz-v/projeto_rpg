@@ -177,8 +177,21 @@ const DIE = '(?:\\d+d(?:3|4|6|8|10|12|20|100)|\\d+)';
 export const DiceSchema = z.string().regex(new RegExp(`^${DIE}(?:[+-]${DIE})*$`), 'expressão de dados inválida');
 export type Dice = z.infer<typeof DiceSchema>;
 
+// Campaign dice are opt-in for effect recipes, not table indices or other numeric checks.
+export const CampaignDiceFormulaSchema = z.string().max(100).refine(formula => {
+  const part = '(?:\\d+d(?:3|4|6|8|10|12|20|100|[abeg-z])|\\d+)';
+  if (!new RegExp('^' + part + '(?:[+-]' + part + ')*$', 'u').test(formula) || !/d[abeg-z]/u.test(formula)) return false;
+  let count = 0;
+  for (const [, quantity, denomination, flat] of formula.matchAll(/(?:([0-9]+)d([0-9]+|[abeg-z])|([0-9]+))/gu)) {
+    if (denomination) count += Number(quantity);
+    else if (Number(flat) > 1_000_000) return false;
+  }
+  return count > 0 && count <= 100;
+}, 'Fórmula de dados de campanha inválida.');
+export const EffectDiceSchema = z.union([DiceSchema, CampaignDiceFormulaSchema]);
+
 export const DamageSchema = z.strictObject({
-  dice: DiceSchema,
+  dice: EffectDiceSchema,
   type: DamageTypeSchema,
 });
 export type Damage = z.infer<typeof DamageSchema>;

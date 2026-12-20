@@ -3,6 +3,7 @@ import { loadSrdCompendium } from 'rules-engine';
 import { describe, expect, it } from 'vitest';
 import { type ChatEntry, SessionStateSchema } from '../../shared/protocol';
 import { HostSession, type IntentOutcome } from './executor';
+import { redactEntry } from './visibility';
 
 /**
  * Efeitos diretos das ações de monstro (nota 0097): War Cry, Shimmering
@@ -69,7 +70,19 @@ describe('HostSession: direct effects of monster actions (note 0097)', () => {
     t.fight(giant, ally, t.hero);
     // 2d10 + 5 com 4 em cada dado = 13.
     expect(applied(t.act(giant, 'war_cry', ally))).toBe(true);
-    expect(t.last('monster_action')).toMatchObject({ actionName: 'War Cry', target: { tokenId: ally }, tempHp: { dice: '2d10+5', total: 13 } });
+    const action = t.last('monster_action');
+    if (!action) throw new Error('Missing temporary HP roll');
+    expect(action).toMatchObject({ actionName: 'War Cry', target: { tokenId: ally }, tempHp: { dice: '2d10+5', total: 13,
+      diceTerms: [{ sides: 10, count: 2, total: 8, results: [{ face: 4, status: 'kept' }, { face: 4, status: 'kept' }] }],
+    } });
+    const viewer = { role: 'player', playerId: ANA.playerId } as const;
+    const project = (sees: (id: string) => boolean) => redactEntry(action, viewer, t.session.state.tokens, sees);
+    expect(project(() => true)).toEqual(action);
+    for (const hidden of [giant, ally]) {
+      const projected = project(id => id !== hidden);
+      expect(projected).toMatchObject({ tempHp: { rolls: action.tempHp?.rolls, total: 13 } });
+      expect(projected).not.toHaveProperty('tempHp.diceTerms');
+    }
     expect(t.token(ally).hp?.temp).toBe(13);
     expect(t.token(ally).spellEffects).toMatchObject([{ name: 'War Cry (Gigante)', effects: [{ type: 'advantage', target: 'attack.all' }], until: { at: 'turn_start', tokenId: giant } }]);
     t.session.handle(GM.playerId, { kind: 'attack.make', data: { attacker: { tokenId: ally, actionId: 'frost_axe' }, targetTokenId: t.hero, visibility: 'public' } });
@@ -106,9 +119,27 @@ describe('HostSession: direct effects of monster actions (note 0097)', () => {
     const aboleth = t.place('Aboleth', 'aboleth', 12, 12);
     t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: aboleth }, change: { kind: 'damage', amount: 30 } } });
     expect(applied(t.act(aboleth, 'psychic_drain', t.hero))).toBe(true);
-    expect(t.last('monster_action')).toMatchObject({ healed: 10 });
+    expect(t.last('monster_action')).toMatchObject({ healed: 10, healingRoll: { rolls: [{ sides: 10, value: 10 }], total: 10 } });
     expect(t.token(aboleth).hp?.damage).toBe(20);
     expect(t.last('save_roll')).toMatchObject({ actorName: 'Aboleth', label: 'Consume Memories', results: [{ targetTokenId: t.hero }] });
+  });
+
+  it('records rolled healing before the HP cap and shows faces only when appropriate', () => {
+    const t = table(10);
+    const aboleth = t.place('Aboleth', 'aboleth', 12, 12);
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { tokenId: aboleth }, change: { kind: 'damage', amount: 2 } } });
+    expect(applied(t.act(aboleth, 'psychic_drain', t.hero))).toBe(true);
+    const healed = t.last('monster_action');
+    if (!healed) throw new Error('cura ausente');
+    const roll = { rolls: [{ sides: 10, value: 10 }], total: 10,
+      diceTerms: [{ sides: 10, count: 1, total: 10, results: [{ face: 10, status: 'kept' }] }] };
+    expect(healed).toMatchObject({ healed: 2, healingRoll: roll });
+    expect(t.token(aboleth).hp?.damage).toBe(0);
+    const viewer = { role: 'player' as const, playerId: ANA.playerId };
+    expect(redactEntry(healed, viewer, t.session.state.tokens)).not.toHaveProperty('healingRoll');
+    expect(redactEntry(healed, viewer, t.session.state.tokens, id => id === aboleth)).toHaveProperty('healingRoll', roll);
+    expect(redactEntry({ ...healed, concealed: [{ tokenId: aboleth, name: 'Aboleth' }] }, viewer, t.session.state.tokens, () => true)).not.toHaveProperty('healingRoll');
+    expect(t.valid()).toBe(true);
   });
 
   it('Swallow with a save: only who the worm grapples; on a failure, swallowed, and the digestion at the start of its turn', () => {
@@ -138,7 +169,20 @@ describe('HostSession: direct effects of monster actions (note 0097)', () => {
     t.session.handle(GM.playerId, { kind: 'save.force', data: { source: { tokenId: remorhaz, actionId: 'swallow' }, targetTokenIds: [t.hero], visibility: 'public' } });
     t.fight(t.hero, remorhaz);
     t.next();
-    expect(t.last('trait_damage')).toMatchObject({ group: { type: 'acid', total: 6 }, more: [{ type: 'fire', total: 6 }], results: [{ total: 12 }] });
+    const digestion = t.last('trait_damage');
+    if (!digestion) throw new Error('Missing digestion roll');
+    const d6 = { sides: 6, count: 3, total: 6, results: Array.from({ length: 3 }, () => ({ face: 2, status: 'kept' })) };
+    expect(digestion).toMatchObject({ group: { type: 'acid', total: 6, diceTerms: [d6] },
+      more: [{ type: 'fire', total: 6, diceTerms: [d6] }], results: [{ total: 12 }] });
+    const viewer = { playerId: ANA.playerId, role: 'player' } as const;
+    const project = (entry: typeof digestion, precise: (id: string) => boolean) =>
+      redactEntry(entry, viewer, t.session.state.tokens, precise);
+    expect(project(digestion, () => true)).toEqual(digestion);
+    const concealed = project(digestion, id => id !== remorhaz);
+    expect(concealed).toMatchObject({ group: { rolls: digestion.group.rolls }, results: digestion.results });
+    expect(concealed).not.toHaveProperty('group.diceTerms');
+    expect(concealed).not.toHaveProperty('more.0.diceTerms');
+    expect(project({ ...digestion, visibility: 'gm', authorId: GM.playerId }, () => true)).toMatchObject({ kind: 'hidden_roll' });
 
     const f = table();
     const frog = f.place('Sapo', 'giant_frog', 11, 10);

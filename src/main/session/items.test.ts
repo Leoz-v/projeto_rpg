@@ -86,6 +86,35 @@ describe('HostSession: using items (note 0074)', () => {
     expect(t.valid()).toBe(true);
   });
 
+  it('heals by campaign scores, and suppresses an unused roll when the target always gets the maximum', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_rune_tonic', name: 'Tônico rúnico', kind: 'gear', activation: 'carried',
+      consumable: true, use: { parts: [{ kind: 'heal', dice: '1dw+3' }] } });
+    const t = table([1], { itemId: homebrew.id, quantity: 2 }, { homebrew, homebrewPatch: { healing: { dice: '1dw+3', temporary: false } } });
+    t.hurt(20);
+    const before = t.session.state;
+    expect(t.use().result).toMatchObject({ code: 'rule_violation' });
+    expect(t.session.state).toEqual(before);
+
+    const values = [-1, 9, 0, -1];
+    expect(applied(t.session.handle(GM.playerId, { kind: 'dice.term_save', data: { denomination: 'w', label: 'Runas', values } }))).toBe(true);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().hp.damage).toBe(18);
+    expect(t.session.state.chat.findLast(e => e.kind === 'spell_applied')?.healing).toMatchObject({ total: 2,
+      rolls: [{ sides: 4, value: 1, custom: { score: -1, values } }], diceTerms: [{ total: -1 }],
+    });
+
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.id, name: 'Cura sempre máxima', effects: [{ type: 'max_healing' }],
+    } }))).toBe(true);
+    expect(applied(t.use())).toBe(true);
+    expect(t.character().hp.damage).toBe(6);
+    const latest = t.session.state.chat.findLast(e => e.kind === 'spell_applied');
+    expect(latest?.healing?.rollUnused).toBe(true);
+    expect(latest?.healing?.diceTerms).toBeUndefined();
+    expect(latest?.results[0]?.notes).toContain('+12 PV');
+    expect(t.valid()).toBe(true);
+  });
+
   it('works without a token on the map, and on another creature', () => {
     const alone = table([4], { itemId: 'potion_of_healing', variantId: 'healing' }, { token: false });
     alone.hurt(20);
@@ -277,6 +306,28 @@ describe('Published homebrew item execution', () => {
 });
 
 describe('Published offensive homebrew consumables', () => {
+  it('uses campaign face scores, snapshots faces, and refuses missing dice without consuming the item', () => {
+    const homebrew = ItemSchema.parse({ id: 'homebrew_rune_jar', name: 'Runic jar', kind: 'gear', activation: 'carried',
+      consumable: true, use: { parts: [{ kind: 'damage', damage: [{ dice: '1dw+6', type: 'acid' }] }] } });
+    const t = table([2], { itemId: homebrew.id, quantity: 2 }, { homebrew });
+    const use = () => t.use({ self: false, targetTokenIds: [t.target] });
+    const before = t.session.state;
+    const rejected = use().result;
+    expect(rejected.status).toBe('rejected');
+    if (rejected.status !== 'rejected') throw new Error('Missing custom die was accepted');
+    expect(rejected.code).toBe('rule_violation');
+    expect(rejected.message).toContain('dw');
+    expect(t.session.state).toEqual(before);
+    const values = [0, -2, -2, 8];
+    expect(applied(t.session.handle(GM.playerId, { kind: 'dice.term_save', data: { denomination: 'w', label: 'Runas', values } }))).toBe(true);
+    expect(applied(use())).toBe(true);
+    const damage = t.session.viewFor(ANA.playerId).chat.findLast(entry => entry.kind === 'spell_damage');
+    expect(damage?.results[0]).toMatchObject({ total: 4, groups: [{ rolls: [{ sides: 4, value: 2, custom: { denomination: 'w', score: -2, values } }],
+      diceTerms: [{ sides: 4, count: 1, total: -2 }] }] });
+    expect(t.character().inventory.items[0]?.quantity).toBe(1);
+    expect(t.valid()).toBe(true);
+  });
+
   it('proposes damage without directly changing HP and consumes one unit', () => {
     const homebrew = ItemSchema.parse({ id: 'homebrew_direct_damage', name: 'Test acid', kind: 'gear', activation: 'carried',
       consumable: true, use: { parts: [{ kind: 'damage', damage: [{ dice: '1d6', type: 'acid' }] }] } });

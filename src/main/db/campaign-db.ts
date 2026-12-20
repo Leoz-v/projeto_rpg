@@ -175,6 +175,20 @@ export const CAMPAIGN_DB_MIGRATIONS = [
    ALTER TABLE campaign DROP COLUMN published_item_definitions_json;`,
   `ALTER TABLE campaign ADD COLUMN spell_areas_json TEXT NOT NULL DEFAULT '{}';`,
   `ALTER TABLE maps ADD COLUMN pins TEXT NOT NULL DEFAULT '[]';`,
+  `ALTER TABLE campaign ADD COLUMN shared_dice_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE campaign ADD COLUMN shared_dice_access TEXT;`,
+  `ALTER TABLE campaign ADD COLUMN shared_dice_default_finish TEXT;`,
+  `ALTER TABLE campaign ADD COLUMN shared_dice_default_effect TEXT;`,
+  `ALTER TABLE campaign ADD COLUMN custom_dice_terms_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE campaign ADD COLUMN dice_roll_finishes_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE players ADD COLUMN shared_roll_finish TEXT;`,
+  `ALTER TABLE campaign ADD COLUMN dice_roll_effects_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE tokens ADD COLUMN dice_finish TEXT;`,
+  `ALTER TABLE campaign ADD COLUMN dice_role_styles_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE campaign ADD COLUMN world_dice_designs_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE tokens ADD COLUMN dice_styles TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE campaign ADD COLUMN pending_tray_rolls_json TEXT NOT NULL DEFAULT 'null';`,
+  `ALTER TABLE campaign ADD COLUMN interactive_dice_policy TEXT;`,
 ] as const;
 
 export const CAMPAIGN_DB_SCHEMA_VERSION = CAMPAIGN_DB_MIGRATIONS.length;
@@ -187,8 +201,8 @@ export class CampaignDbError extends Error {
 }
 
 const ContentRow = z.object({ id: z.string(), record: z.string() });
-const CampaignRow = z.object({ id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), spell_areas_json: z.string(), banked_inspiration_json: z.string() });
-const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string() });
+const CampaignRow = z.object({ interactive_dice_policy: z.string().nullable(), pending_tray_rolls_json: z.string(), world_dice_designs_json: z.string(), dice_role_styles_json: z.string(), dice_roll_effects_json: z.string(), dice_roll_finishes_json: z.string(), custom_dice_terms_json: z.string(), shared_dice_default_effect: z.string().nullable(), shared_dice_default_finish: z.string().nullable(), shared_dice_access: z.string().nullable(), shared_dice_json: z.string(), id: z.string(), name: z.string(), active_map_id: z.string().nullable(), combat: z.string().nullable(), rest: z.string().nullable(), travel: z.string().nullable(), groups_json: z.string(), vehicles_json: z.string(), factions_json: z.string(), bastions_json: z.string(), bastion_catalog_json: z.string(), sheet_preferences_json: z.string(), encounters_json: z.string(), spell_areas_json: z.string(), banked_inspiration_json: z.string() });
+const PlayerRow = z.object({ id: z.string(), display_name: z.string(), role: z.string(), shared_roll_finish: z.string().nullable() });
 const MapRow = z.object({ id: z.string(), name: z.string(), width: z.number(), height: z.number(), background: z.string().nullable(), cell_px: z.number().nullable(), scene_3d: z.string().nullable(), fog: z.string().nullable(), walls: z.string(), lighting: z.string(), lights: z.string(), prop_light_overrides: z.string(), prop_light_settings: z.string().nullable(), traps: z.string(), pins: z.string() });
 const TokenRow = z.object({
   id: z.string(),
@@ -220,6 +234,8 @@ const TokenRow = z.object({
   npc_journal: z.string(),
   npc_inventory: z.string(),
   npc_biography: z.string(),
+  dice_finish: z.string().nullable(),
+  dice_styles: z.string(),
 });
 const ChatRow = z.object({ entry: z.string() });
 const CharacterRow = z.object({ id: z.string(), owner_id: z.string(), name: z.string(), build: z.string(), inventory: z.string(), adjustments: z.string(), hp: z.string(), conditions: z.string(), death_saves: z.string(), concentration: z.string(), hit_dice_spent: z.string(), spell_slots_spent: z.string(), resources_spent: z.string(), inspiration: z.string(), marks: z.string(), heroic_inspiration: z.number(), form: z.string(), portrait: z.string().nullable(), crafting: z.string(), biography: z.string(), journal: z.string(), movement_encumbrance: z.number(), wizard_preparation: z.string() });
@@ -308,17 +324,17 @@ export class CampaignDb {
    * num estado carregado: as conexões são da sessão, não da campanha.
    */
   load(): SessionState {
-    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, groups_json, vehicles_json, factions_json, bastions_json, bastion_catalog_json, sheet_preferences_json, encounters_json, spell_areas_json, banked_inspiration_json FROM campaign').get();
+    const campaignRow = this.db.prepare('SELECT id, name, active_map_id, combat, rest, travel, interactive_dice_policy, pending_tray_rolls_json, world_dice_designs_json, dice_role_styles_json, dice_roll_effects_json, dice_roll_finishes_json, custom_dice_terms_json, shared_dice_default_effect, shared_dice_default_finish, shared_dice_access, shared_dice_json, groups_json, vehicles_json, factions_json, bastions_json, bastion_catalog_json, sheet_preferences_json, encounters_json, spell_areas_json, banked_inspiration_json FROM campaign').get();
     if (!campaignRow) throw new CampaignDbError('Arquivo sem campanha');
     const campaign = CampaignRow.parse(campaignRow);
 
     const players = Object.fromEntries(
       this.db
-        .prepare('SELECT id, display_name, role FROM players')
+        .prepare('SELECT id, display_name, role, shared_roll_finish FROM players')
         .all()
         .map((row) => {
           const p = PlayerRow.parse(row);
-          return [p.id, { displayName: p.display_name, role: p.role, connected: false }];
+          return [p.id, { displayName: p.display_name, role: p.role, connected: false, ...(p.shared_roll_finish === null ? {} : { sharedRollFinish: p.shared_roll_finish }) }];
         }),
     );
     const maps = Object.fromEntries(
@@ -337,7 +353,7 @@ export class CampaignDb {
     );
     const tokens = Object.fromEntries(
       this.db
-        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography FROM tokens')
+        .prepare('SELECT id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles FROM tokens')
         .all()
         .map((row) => {
           const t = TokenRow.parse(row);
@@ -370,6 +386,8 @@ export class CampaignDb {
               resized: JSON.parse(t.resized) as unknown,
               hidden: t.hidden !== 0,
               dead: t.dead !== 0,
+              ...(t.dice_finish === null ? {} : { diceFinish: t.dice_finish }),
+              ...(t.dice_styles === 'null' ? {} : { diceStyles: JSON.parse(t.dice_styles) as unknown }),
               ...(t.character_id === null && t.monster_id !== null ? { npcJournal: JSON.parse(t.npc_journal) as unknown, npcBiography: JSON.parse(t.npc_biography) as unknown, ...(t.npc_inventory === 'null' ? {} : { npcInventory: JSON.parse(t.npc_inventory) as unknown }) } : {}),
             },
           ];
@@ -404,7 +422,7 @@ export class CampaignDb {
     const contentRows = this.db.prepare('SELECT id, record FROM content').all().map((row) => ContentRow.parse(row));
     const content = contentRows.length === 0 ? undefined
       : Object.fromEntries(contentRows.map((row) => [row.id, JSON.parse(row.record) as unknown]));
-    const parsed = SessionStateSchema.safeParse({ campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, vehicles: JSON.parse(campaign.vehicles_json) as unknown, factions: JSON.parse(campaign.factions_json) as unknown, bastions: JSON.parse(campaign.bastions_json) as unknown, bastionCatalog: JSON.parse(campaign.bastion_catalog_json) as unknown, sheetPreferences: JSON.parse(campaign.sheet_preferences_json) as unknown, encounters: JSON.parse(campaign.encounters_json) as unknown, ...(content === undefined ? {} : { content }), ...(campaign.banked_inspiration_json === 'null' ? {} : {bankedInspiration: JSON.parse(campaign.banked_inspiration_json) as unknown}), proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: JSON.parse(campaign.spell_areas_json) as unknown, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
+    const parsed = SessionStateSchema.safeParse({ ...(campaign.interactive_dice_policy === null ? {} : { interactiveDicePolicy: campaign.interactive_dice_policy }), ...(campaign.pending_tray_rolls_json === 'null' ? {} : { pendingTrayRolls: JSON.parse(campaign.pending_tray_rolls_json) as unknown }), ...(campaign.world_dice_designs_json === 'null' ? {} : { worldDiceDesigns: JSON.parse(campaign.world_dice_designs_json) as unknown }), ...(campaign.dice_role_styles_json === 'null' ? {} : { diceRoleStyles: JSON.parse(campaign.dice_role_styles_json) as unknown }), ...(campaign.dice_roll_effects_json === 'null' ? {} : { diceRollEffects: JSON.parse(campaign.dice_roll_effects_json) as unknown }), ...(campaign.dice_roll_finishes_json === 'null' ? {} : { diceRollFinishes: JSON.parse(campaign.dice_roll_finishes_json) as unknown }), ...(campaign.custom_dice_terms_json === 'null' ? {} : { customDiceTerms: JSON.parse(campaign.custom_dice_terms_json) as unknown }), ...(campaign.shared_dice_default_effect === null ? {} : { sharedDiceDefaultEffect: campaign.shared_dice_default_effect }), ...(campaign.shared_dice_default_finish === null ? {} : { sharedDiceDefaultFinish: campaign.shared_dice_default_finish }), ...(campaign.shared_dice_access === null ? {} : { sharedDiceAccess: campaign.shared_dice_access }), ...(campaign.shared_dice_json === 'null' ? {} : { sharedDice: JSON.parse(campaign.shared_dice_json) as unknown }), campaign: { id: campaign.id, name: campaign.name }, players, chat, maps, activeMapId: campaign.active_map_id, tokens, characters, groups: JSON.parse(campaign.groups_json) as unknown, vehicles: JSON.parse(campaign.vehicles_json) as unknown, factions: JSON.parse(campaign.factions_json) as unknown, bastions: JSON.parse(campaign.bastions_json) as unknown, bastionCatalog: JSON.parse(campaign.bastion_catalog_json) as unknown, sheetPreferences: JSON.parse(campaign.sheet_preferences_json) as unknown, encounters: JSON.parse(campaign.encounters_json) as unknown, ...(content === undefined ? {} : { content }), ...(campaign.banked_inspiration_json === 'null' ? {} : {bankedInspiration: JSON.parse(campaign.banked_inspiration_json) as unknown}), proposals: {}, pendingSaves: {}, pendingAttacks: {}, pendingInspirations: {}, pendingZeroHp: {}, templates: JSON.parse(campaign.spell_areas_json) as unknown, combat: campaign.combat === null ? null : (JSON.parse(campaign.combat) as unknown), rest: campaign.rest === null ? null : (JSON.parse(campaign.rest) as unknown), travel: campaign.travel === null ? null : (JSON.parse(campaign.travel) as unknown) });
     if (!parsed.success) throw new CampaignDbError(`Arquivo da campanha inválido: ${parsed.error.issues[0]?.message ?? 'erro desconhecido'}`);
     return parsed.data;
   }
@@ -439,9 +457,9 @@ export class CampaignDb {
 
       if (!changes || changes.rows.players.size > 0) {
         const upsertPlayer = db.prepare(
-          'INSERT INTO players (id, display_name, role) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, role = excluded.role',
+          'INSERT INTO players (id, display_name, role, shared_roll_finish) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, role = excluded.role, shared_roll_finish = excluded.shared_roll_finish',
         );
-        for (const [id, p] of affectedRows(state.players, changes?.rows.players)) upsertPlayer.run(id, p.displayName, p.role);
+        for (const [id, p] of affectedRows(state.players, changes?.rows.players)) upsertPlayer.run(id, p.displayName, p.role, p.sharedRollFinish ?? null);
       }
 
       if (!changes || changes.rows.maps.size > 0) {
@@ -455,13 +473,13 @@ export class CampaignDb {
       if (!changes || changes.rows.tokens.size > 0) {
         this.removeDeleted('tokens', state.tokens, changes?.rows.tokens);
         const upsertToken = db.prepare(
-          `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO tokens (id, map_id, name, x, y, size, monster_id, image, owner_ids, character_id, hp, conditions, vision_feet, rotation, elevation, spell_effects, uses, concentration, summon, form, shift, mounted, underwater, resized, hidden, dead, npc_journal, npc_inventory, npc_biography, dice_finish, dice_styles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (id) DO UPDATE SET map_id = excluded.map_id, name = excluded.name, x = excluded.x, y = excluded.y, size = excluded.size,
              monster_id = excluded.monster_id, image = excluded.image, owner_ids = excluded.owner_ids, character_id = excluded.character_id, hp = excluded.hp,
-             conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography`,
+             conditions = excluded.conditions, vision_feet = excluded.vision_feet, rotation = excluded.rotation, elevation = excluded.elevation, spell_effects = excluded.spell_effects, uses = excluded.uses, concentration = excluded.concentration, summon = excluded.summon, form = excluded.form, shift = excluded.shift, mounted = excluded.mounted, underwater = excluded.underwater, resized = excluded.resized, hidden = excluded.hidden, dead = excluded.dead, npc_journal = excluded.npc_journal, npc_inventory = excluded.npc_inventory, npc_biography = excluded.npc_biography, dice_finish = excluded.dice_finish, dice_styles = excluded.dice_styles`,
         );
         for (const [, t] of affectedRows(state.tokens, changes?.rows.tokens)) {
-          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}));
+          upsertToken.run(t.id, t.mapId, t.name, t.position.x, t.position.y, t.size, t.monsterId, t.image, JSON.stringify(t.ownerIds), t.characterId, t.hp === null ? null : JSON.stringify(t.hp), JSON.stringify(t.conditions), t.visionFeet, t.rotation, t.elevation, JSON.stringify(t.spellEffects), JSON.stringify(t.uses), JSON.stringify(t.concentration), JSON.stringify(t.summon), JSON.stringify(t.form), JSON.stringify(t.shift), JSON.stringify(t.mounted), t.underwater ? 1 : 0, JSON.stringify(t.resized), t.hidden ? 1 : 0, t.dead ? 1 : 0, JSON.stringify(t.npcJournal ?? { text: '', revision: 0 }), JSON.stringify(t.npcInventory ?? null), JSON.stringify(t.npcBiography ?? {}), t.diceFinish ?? null, JSON.stringify(t.diceStyles ?? null));
         }
       }
 
@@ -482,7 +500,7 @@ export class CampaignDb {
              adjustments = excluded.adjustments, hp = excluded.hp, conditions = excluded.conditions, death_saves = excluded.death_saves, concentration = excluded.concentration, hit_dice_spent = excluded.hit_dice_spent, spell_slots_spent = excluded.spell_slots_spent, resources_spent = excluded.resources_spent, inspiration = excluded.inspiration, marks = excluded.marks, heroic_inspiration = excluded.heroic_inspiration, form = excluded.form, portrait = excluded.portrait, crafting = excluded.crafting, biography = excluded.biography, journal = excluded.journal, movement_encumbrance = excluded.movement_encumbrance, wizard_preparation = excluded.wizard_preparation`,
         );
         for (const [, c] of affectedRows(state.characters, changes?.rows.characters)) {
-          upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps, spellClassSources: c.spellClassSources, druidPreparation: c.druidPreparation }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks), c.heroicInspiration ? 1 : 0, JSON.stringify(c.form), c.portrait, JSON.stringify(c.crafting), JSON.stringify(c.biography ?? {}), JSON.stringify(c.journal ?? []), c.movementEncumbrance ? 1 : 0, JSON.stringify(c.wizardPreparation ?? null));
+          upsertCharacter.run(c.id, c.ownerId, c.name, JSON.stringify({ baseScores: c.baseScores, rolledScores: c.rolledScores, steps: c.steps, spellClassSources: c.spellClassSources, druidPreparation: c.druidPreparation, diceFinish: c.diceFinish, diceStyles: c.diceStyles }), JSON.stringify(c.inventory), JSON.stringify(c.adjustments), JSON.stringify(c.hp), JSON.stringify(c.conditions), JSON.stringify(c.deathSaves), JSON.stringify(c.concentration), JSON.stringify(c.hitDiceSpent), JSON.stringify(c.spellSlotsSpent), JSON.stringify(c.resourcesSpent), JSON.stringify(c.inspiration), JSON.stringify(c.marks), c.heroicInspiration ? 1 : 0, JSON.stringify(c.form), c.portrait, JSON.stringify(c.crafting), JSON.stringify(c.biography ?? {}), JSON.stringify(c.journal ?? []), c.movementEncumbrance ? 1 : 0, JSON.stringify(c.wizardPreparation ?? null));
         }
       }
 

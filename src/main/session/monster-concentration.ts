@@ -1,3 +1,4 @@
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { concentrationDc, d20StepNotes, effectiveConditions, rollD20 } from 'rules-engine';
 import { type ChatEntry, type ConditionState, type PatchOp, type Token, toPointer } from '../../shared/protocol';
 import { saveOf } from './attacks';
@@ -26,13 +27,15 @@ export function endTokenConcentration(
   token: Token,
   reason: NonNullable<Extract<ChatEntry, { kind: 'concentration' }>['reason']>,
   own: ConditionState = token.conditions,
+  revealWith?: string,
 ): PatchOp[] {
   if (!token.concentration) return [];
   const { spellId, name, castingId } = token.concentration;
+  const base = ctx.entryBase(playerId);
   return [
     { op: 'replace', path: toPointer('tokens', token.id, 'concentration'), value: null },
-    ctx.appendChat({ kind: 'concentration', ...ctx.entryBase(playerId), tokenId: token.id, characterName: token.name, spellName: name, event: 'ended', reason, notes: [] }),
-    ...liftSpellConditions(ctx, playerId, { tokenId: token.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, own),
+    ctx.appendChat({ kind: 'concentration', ...base, ...(revealWith ? { revealWith } : {}), tokenId: token.id, characterName: token.name, spellName: name, event: 'ended', reason, notes: [] }),
+    ...liftSpellConditions(ctx, playerId, { tokenId: token.id, spellId, ...(castingId !== undefined ? { castingId } : {}) }, name, own, revealWith ? base.id : undefined),
   ];
 }
 
@@ -65,6 +68,8 @@ export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token
       dc,
       mode: save.input.mode,
       dice: result.dice,
+      ...modifierDiceFields(result.steps),
+      ...recordedSheetDiceTerms(result, save.input.mode),
       natural: result.natural,
       modifier: save.input.modifier,
       total: result.total,
@@ -87,6 +92,6 @@ export function tokenDamaged(ctx: SessionContext, playerId: string, token: Token
         ]
       : success
         ? []
-        : endTokenConcentration(ctx, playerId, token, 'failed_save')),
+        : endTokenConcentration(ctx, playerId, token, 'failed_save', undefined, base.id)),
   ];
 }

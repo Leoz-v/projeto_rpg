@@ -113,6 +113,7 @@ describe('HostSession: curses and magical contagions (note 0133)', () => {
     t.queue.push(3);
     t.expose('cackle_fever', ['Herói'], { noSave: true });
     expect(t.state('cackle_fever')).toEqual({ id: 'cackle_fever', incubating: 3 });
+    expect(t.last('affliction')).toMatchObject({ event: 'infected', roll: { rolls: [{ sides: 4, value: 3 }], total: 3 } });
     t.dawn();
     t.dawn();
     expect(t.state('cackle_fever')?.incubating).toBe(1);
@@ -217,6 +218,9 @@ describe('HostSession: curses and magical contagions (note 0133)', () => {
     t.dawn();
     expect(t.character().conditions.exhaustion).toBe(0);
     expect(t.state('sewer_plague')).toBeUndefined();
+    expect(t.session.state.chat.findLast(e => e.kind === 'affliction' && e.event === 'fight'))
+      .toMatchObject({ roll: { rolls: [{ sides: 20, value: 20 }] } });
+    expect(t.last('affliction')).not.toHaveProperty('roll');
     expect(t.valid()).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { addAction } from './turn-attacks';
 import { applyDamage, availableHitDice, availableUses, CONDITION_NAME, damageNotes, type DerivedSheet, currentHitPoints, halvedHitDieHealing, hitDieHealing, featureEnded, recoverChosenSlots, recoverPactSlots, withCreatedSlot, isMonkWeapon, rollActionDamage, isPoolUse, UNARMED_INSTANCE_ID, poolConditions, type ResolvedFeaturePart, type SheetFeatureUse, type SheetRiderOption, type TurnExpiry, wearsHeavyArmor } from 'rules-engine';
 import { type Combat, HitDieSchema, type IntentData, MAX_ADJUSTMENTS, type PatchOp, type TimedEffect, type Role, sameCaster, type SessionCharacter, type SessionState, type Token, toPointer } from '../../shared/protocol';
@@ -397,7 +398,8 @@ function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: str
     .sort((a, b) => b.die - a.die)[0];
   const die = HitDieSchema.safeParse(pool?.die);
   if (!pool || !die.success) throw violation(`${use.name}: ${character.name} não tem Dados de Vida disponíveis`);
-  const roll = sheet.hitDieHealing.maximum ? die.data : ctx.deps.rng.roll(die.data);
+  const fixedMaximum = sheet.hitDieHealing.maximum;
+  const roll = fixedMaximum ? die.data : ctx.deps.rng.roll(die.data);
   const conModifier = sheet.abilities.con.modifier;
   // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
   const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
@@ -407,7 +409,7 @@ function hitDie(ctx: SessionContext, using: Using): { ops: PatchOp[]; notes: str
   return {
     ops: [
       { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },
-      ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: die.data, roll, conModifier, healed: healed.result.hpChange, ...(weak ? { halved: true as const } : {}) }),
+      ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: die.data, roll, conModifier, healed: healed.result.hpChange, ...(fixedMaximum ? { fixedMaximum: true as const } : recordedDiceTerms(`1d${die.data}`, [{ sides: die.data, value: roll }])), ...(weak ? { halved: true as const } : {}) }),
       ...healed.ops,
     ],
     notes: [`Gastou um d${die.data} de Vida`],

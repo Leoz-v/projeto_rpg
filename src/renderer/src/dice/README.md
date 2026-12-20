@@ -13,7 +13,8 @@ Develop independently from behavioral requirements, public mathematical material
 - [x] M1a: mathematically generated geometry, predetermined face orientation, indexed CPU mesh and per-face UVs.
 - [ ] M1b: actual renderer adapter, numerals, label placement (including d4), and visible preview.
 - [ ] M2: bounded physics, collision playback and visual settle; no outcome generation.
-- [ ] M3: Host roll contracts, once-only playback, chat reveal and visibility.
+- [x] M3a: recovered original Host rules, protocol, database, networking, and local chat reveal controls (see RECOVERED-HOST.md).
+- [ ] M3b: connect the native renderer to Host roll lifecycle; verify graphical once-only playback and visibility in two packaged clients.
 - [ ] M4: appearance, quality, lighting, audio and local preferences.
 - [ ] M5: custom dice, editor, profiles and import/export.
 - [ ] M6: shared persistent tray, gestures and authorized manual rolls.

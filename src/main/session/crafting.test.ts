@@ -116,19 +116,23 @@ describe('HostSession: crafting (note 0135)', () => {
     // Sem os materiais (d100 acima de 25 no povoado): nada é pago.
     t.queue.push(60);
     expect(applied(t.start({ kind: 'magic', itemId: 'wand_of_magic_missiles' }, { place: 'settlement' }))).toBe(true);
-    expect(t.last('crafting')).toMatchObject({ event: 'unavailable', notes: ['Materiais no povoado: d100 = 60 (até 25 acha)', 'Sem os materiais: espere pelo menos 7 dias antes de procurar de novo. Nada foi pago.'] });
+    expect(t.last('crafting')).toMatchObject({ event: 'unavailable', materialsRoll: 60, notes: ['Materiais no povoado: d100 = 60 (até 25 acha)', 'Sem os materiais: espere pelo menos 7 dias antes de procurar de novo. Nada foi pago.'] });
     expect(t.character().crafting).toEqual([]);
     expect(t.gold()).toBe(2000);
     t.queue.push(60);
     expect(applied(t.start({ kind: 'magic', itemId: 'wand_of_magic_missiles' }, { place: 'city' }))).toBe(true);
+    expect(t.last('crafting')).toMatchObject({ event: 'started', materialsRoll: 60 });
+    expect(t.valid()).toBe(true);
     expect(t.project()).toMatchObject({ kind: 'magic', name: 'Wand of Magic Missiles', daysTotal: 10, paidCp: 20000, requirements: { tools: ['woodcarvers_tools'], arcana: 'required', spells: ['magic_missile'] } });
     t.work(10);
+    expect(t.last('crafting')).not.toHaveProperty('materialsRoll');
     expect(t.character().inventory.items.at(-1)).toMatchObject({ itemId: 'wand_of_magic_missiles' });
   });
 
   it('adds the base item price to a magic weapon, or takes the base from the pack; consumables take half', () => {
     const t = table();
     t.start({ kind: 'magic', itemId: 'weapon_plus', variantId: 'plus_1', baseItemId: 'longsword' }, { override: true }, 'Maga', GM.playerId);
+    expect(t.last('crafting')).not.toHaveProperty('materialsRoll');
     expect(t.project()).toMatchObject({ name: 'Weapon, +1 (Longsword)', daysTotal: 10, paidCp: 20000 + 1500 });
     t.give('longsword', 'Bruno');
     const sword = t.character('Bruno').inventory.items.find((e) => e.itemId === 'longsword')?.instanceId ?? '';

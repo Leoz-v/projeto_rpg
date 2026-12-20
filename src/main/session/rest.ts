@@ -1,5 +1,6 @@
+import { recordedDiceTerms } from './damage-playback';
 import { availableHitDice, currentHitPoints, exhaustionAfterLongRest, halvedHitDieHealing, lockedExhaustion, hitDieHealing, MIN_HP_TO_REST, OVERCHANNEL_COUNTER, resourcesAfterRest, spellSlotsAfterRest, wanedPenalty } from 'rules-engine';
-import { type IntentData, type PatchOp, type Role, type SessionCharacter, toPointer } from '../../shared/protocol';
+import { type IntentData, type PatchOp, type Role, type SessionCharacter, type SharedDieFlick, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation } from './context';
 import { afflictionsAfterLongRest, maxHpBackAfterLongRest, restRules } from './afflictions';
 import { expireInspirations } from './inspiration';
@@ -199,15 +200,22 @@ export function cancelRest(ctx: SessionContext, playerId: string, note: string):
   ];
 }
 
-/** Gasta um Dado de Vida no descanso curto: o Host rola o dado e soma CON (mínimo 1). */
-export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'hit_dice.spend'>): PatchOp[] {
+export function prepareHitDie(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'hit_dice.spend'>, requireRoll = false) {
   const { character, sheet } = ctx.sheetOf(playerId, role, data.characterId);
   const rest = ctx.current.rest;
   if (rest?.kind !== 'short' || !rest.characterIds.includes(character.id)) throw violation('Dados de Vida só se gastam num descanso curto');
   const pool = availableHitDice(sheet.hitDice, character.hitDiceSpent).find((h) => h.die === data.die);
   if (!pool || pool.available === 0) throw violation(`${character.name} não tem d${data.die} de Vida disponível`);
   // O dado no máximo (Potion of Vitality) e o dobro (Periapt of Wound Closure; nota 0116).
-  const roll = sheet.hitDieHealing.maximum ? data.die : ctx.deps.rng.roll(data.die);
+  const fixedMaximum = sheet.hitDieHealing.maximum;
+  if (requireRoll && fixedMaximum) throw violation('Este Dado de Vida concede a cura máxima sem rolagem. Use Gastar na ficha.');
+  return { character, sheet, fixedMaximum };
+}
+
+/** Gasta um Dado de Vida no descanso curto: o Host rola o dado e soma CON (mínimo 1). */
+export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, data: IntentData<'hit_dice.spend'>, manual?: { flick: SharedDieFlick | undefined }): PatchOp[] {
+  const { character, sheet, fixedMaximum } = prepareHitDie(ctx, playerId, role, data, manual !== undefined);
+  const roll = fixedMaximum ? data.die : ctx.deps.rng.roll(data.die);
   const conModifier = sheet.abilities.con.modifier;
   // Weakness (Sewer Plague; nota 0133): metade da cura com Exaustão.
   const full = hitDieHealing(roll, conModifier, sheet.hitDieHealing.double);
@@ -216,7 +224,7 @@ export function spendHitDie(ctx: SessionContext, playerId: string, role: Role, d
   const key = String(data.die) as keyof SessionCharacter['hitDiceSpent'];
   return [
     { op: 'replace', path: toPointer('characters', character.id, 'hitDiceSpent'), value: { ...character.hitDiceSpent, [key]: (character.hitDiceSpent[key] ?? 0) + 1 } },
-    ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), characterId: character.id, characterName: character.name, die: data.die, roll, conModifier, healed: healed.result.hpChange, ...(weak ? { halved: true as const } : {}) }),
+    ctx.appendChat({ kind: 'hit_die', ...ctx.entryBase(playerId), ...(manual?.flick ? { sheetLaunch: manual.flick } : {}), characterId: character.id, characterName: character.name, die: data.die, roll, conModifier, healed: healed.result.hpChange, ...(fixedMaximum ? { fixedMaximum: true as const } : recordedDiceTerms(`1d${data.die}`, [{ sides: data.die, value: roll }])), ...(weak ? { halved: true as const } : {}) }),
     ...healed.ops,
   ];
 }

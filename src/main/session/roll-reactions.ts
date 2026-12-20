@@ -11,6 +11,8 @@ import { pendingDamage, proposalOp } from './proposals';
 import { changeResource } from './resources';
 import { ConditionLedger, liftConditions } from './spell-effects';
 import { redactEntry } from './visibility';
+import { recordedDiceTerms } from './damage-playback';
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { inCombat } from './vitality';
 
 /**
@@ -86,6 +88,8 @@ export function reactToRoll(ctx: SessionContext, playerId: string, role: Role, d
       visibility: 'visibility' in entry ? entry.visibility : 'public',
       dice: changed.dice,
       rolled: changed.rolled,
+      ...(changed.diceTerms ? { diceTerms: changed.diceTerms } : {}),
+      ...(changed.modifierDice ? { modifierDice: changed.modifierDice } : {}),
       value: changed.value,
       before: changed.before,
       after: changed.after,
@@ -121,6 +125,8 @@ interface Changed {
   ops: PatchOp[];
   notes: string[];
   target?: { tokenId: string; name: string; before: boolean; after: boolean };
+  diceTerms?: Extract<ChatEntry, { kind: 'roll_reaction' }>['diceTerms'];
+  modifierDice?: Extract<ChatEntry, { kind: 'roll_reaction' }>['modifierDice'];
   reroll?: { mode: 'normal' | 'advantage' | 'disadvantage'; natural: number };
 }
 
@@ -129,7 +135,9 @@ function withDice(ctx: SessionContext, use: Pick<SheetRollReaction, 'name' | 'di
   if (use.dice === undefined) throw violation(`${use.name} só vale numa salvaguarda que falhou`);
   const rolled = rollDice(use.dice, ctx.deps.rng);
   const value = sign === 'bonus' ? rolled.total : -rolled.total;
-  return { dice: use.dice, rolled: rolled.rolls.map((r) => r.value), value, ...apply(value) };
+  const terms = recordedDiceTerms(rolled.expression, rolled.rolls).diceTerms;
+  const diceTerms = sign === 'bonus' ? terms : terms?.map(term => ({ ...term, sign: term.sign === -1 ? 1 as const : -1 as const }));
+  return { dice: use.dice, rolled: rolled.rolls.map((r) => r.value), value, ...apply(value), ...(diceTerms ? { diceTerms } : {}) };
 }
 
 /** O d20 com o valor: no ataque, o Host confere de novo contra a CA do alvo (o 20 e o 1 naturais continuam valendo). */
@@ -218,7 +226,7 @@ export function changeSave(
   }
 
   let after: { total: number; success: boolean };
-  let rolled: Pick<Changed, 'dice' | 'rolled' | 'value' | 'reroll'>;
+  let rolled: Pick<Changed, 'dice' | 'rolled' | 'value' | 'reroll' | 'diceTerms' | 'modifierDice'>;
   const notes: string[] = [];
   if (use.apply === 'reroll') {
     if (current.success) throw violation('Só depois de uma falha');
@@ -226,7 +234,7 @@ export function changeSave(
     const save = saveOf(ctx, token, entry.ability, entry.against, declared);
     const roll = rollD20({ ...save.input, dc: entry.dc }, ctx.deps.rng);
     after = { total: roll.total, success: roll.success === true };
-    rolled = { dice: '1d20', rolled: roll.dice, value: roll.total - current.total, reroll: { mode: save.input.mode, natural: roll.natural } };
+    rolled = { dice: '1d20', rolled: roll.dice, value: roll.total - current.total, reroll: { mode: save.input.mode, natural: roll.natural }, ...recordedSheetDiceTerms(roll, save.input.mode), ...modifierDiceFields(roll.steps) };
     notes.push(...d20StepNotes(roll.steps));
   } else {
     if (use.apply === 'subtract' && !current.success) throw violation('Só depois de um sucesso');
@@ -236,7 +244,7 @@ export function changeSave(
     const { input } = saveOf(ctx, token, entry.ability, entry.against, entry.declared);
     const success = input.autoFail?.[0] !== undefined ? false : input.rules?.some((r) => r.rule === 'auto_success') === true ? true : total >= entry.dc;
     after = { total, success };
-    rolled = { dice: dice.dice, rolled: dice.rolled, value: dice.value };
+    rolled = { dice: dice.dice, rolled: dice.rolled, value: dice.value, ...('diceTerms' in dice && dice.diceTerms ? { diceTerms: dice.diceTerms } : {}) };
   }
 
   const target = { tokenId: token.id, name: token.name, before: current.success, after: after.success };

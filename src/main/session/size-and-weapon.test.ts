@@ -105,6 +105,7 @@ describe('HostSession: Enlarge/Reduce (note 0143)', () => {
     expect(hit?.hit).toBe(true);
     expect(hit?.damage?.total).toBe(1);
     expect(hit?.notes.some((n) => n.includes('−2 no dano (1d4: 4, o dano não fica abaixo de 1)'))).toBe(true);
+    expect(hit?.damage?.penaltyRolls).toEqual([{ rolls: [{ sides: 4, value: 4 }], total: 4 }]);
   });
 
   it('Enlarge on a monster: 1d4 more on its attacks', () => {

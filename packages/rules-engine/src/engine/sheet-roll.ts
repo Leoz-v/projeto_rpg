@@ -3,7 +3,7 @@ import type { Predicate } from '../schemas/predicate';
 import { criticalDice } from './attack';
 import { CONDITION_NAME } from './names';
 import type { D20RollInput, D20Step } from './d20';
-import { type Rng, rollDice } from './dice';
+import { type DiceRoll, type Rng, rollDice } from './dice';
 import type { Contribution, DerivedSheet, RollState, RollStat, SourceLabel, SpellCaster, ToolCheckTarget, WeaponAttack } from './types';
 
 /**
@@ -228,7 +228,7 @@ export interface DamageGroup {
   type: DamageType;
   /** Fonte do dano extra (Radiant Strikes), ausente no dano da arma. */
   source?: string | undefined;
-  rolls: { sides: number; value: number; rolled?: number | undefined }[];
+  rolls: DiceRoll['rolls'];
   /** Soma dos dados do grupo (o bônus entra só no primeiro, o da arma). */
   total: number;
 }
@@ -240,7 +240,7 @@ export interface WeaponDamageRoll {
   /** Mínimo por dado aplicado (Great Weapon Fighting), com a fonte. */
   dieMinimum?: { value: number; source: string } | undefined;
   /** Com `twice`: os dois totais dos dados da arma, o que ficou primeiro. */
-  twice?: { kept: number; discarded: number } | undefined;
+  twice?: { kept: number; discarded: number; discardedRolls: DamageGroup['rolls'] } | undefined;
 }
 
 export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, rng: Rng): WeaponDamageRoll {
@@ -265,6 +265,6 @@ export function rollWeaponDamage(attack: WeaponAttack, options: DamageOptions, r
     bonus,
     total,
     ...(minimum ? { dieMinimum: { value: minimum.value, source: minimum.source.name } } : {}),
-    ...(discarded ? { twice: { kept: weapon.total, discarded: discarded.total } } : {}),
+    ...(discarded ? { twice: { kept: weapon.total, discarded: discarded.total, discardedRolls: discarded.rolls } } : {}),
   };
 }

@@ -1,0 +1,37 @@
+{
+  "midnight": {
+    "label": "Azul noturno",
+    "diceColor": "#344a70",
+    "labelColor": "#ffffff",
+    "outlineColor": "#0d1828",
+    "edgeColor": "#26344d"
+  },
+  "ember": {
+    "label": "Brasa",
+    "diceColor": "#943a25",
+    "labelColor": "#fff4db",
+    "outlineColor": "#32100c",
+    "edgeColor": "#632013"
+  },
+  "jade": {
+    "label": "Jade",
+    "diceColor": "#206550",
+    "labelColor": "#f0ffd8",
+    "outlineColor": "#102e23",
+    "edgeColor": "#153d33"
+  },
+  "ivory": {
+    "label": "Marfim",
+    "diceColor": "#e7d8b4",
+    "labelColor": "#211b1a",
+    "outlineColor": "#fff2cb",
+    "edgeColor": "#ac9879"
+  },
+  "amethyst": {
+    "label": "Ametista",
+    "diceColor": "#593c83",
+    "labelColor": "#fff2ff",
+    "outlineColor": "#231338",
+    "edgeColor": "#352451"
+  }
+}

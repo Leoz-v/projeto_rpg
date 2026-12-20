@@ -79,7 +79,7 @@ export function inspirationRollOf(target: { kind: 'ability' | 'skill' | 'tool' |
 export function addInspirationDie(roll: D20RollResult, dice: string, source: SourceLabel, rng: Rng, dc?: number): D20RollResult {
   const rolled = rollDice(dice, rng);
   const total = roll.total + rolled.total;
-  const steps = [...roll.steps, { kind: 'bonus_dice' as const, dice, subtract: false, rolls: rolled.rolls.map((r) => r.value), value: rolled.total, total, source }];
+  const steps = [...roll.steps, { kind: 'bonus_dice' as const, dice, subtract: false, rolls: rolled.rolls.map((r) => r.value), faces: rolled.rolls, value: rolled.total, total, source }];
   let { success } = roll;
   if (dc !== undefined) {
     const auto = roll.steps.find((s) => s.kind === 'auto_fail' || s.kind === 'auto_success');
@@ -120,6 +120,8 @@ export interface OwnRollResult {
   value: number;
   /** Os d20 da nova rolagem (dois com Vantagem ou Desvantagem). */
   dice: number[];
+  /** Faces de um modificador somado, quando ele rolou dados. */
+  faces?: ReturnType<typeof rollDice>['rolls'];
   /** A expressão para o registro ("1d6", "2d20", "20"). */
   expression: string;
 }
@@ -143,7 +145,7 @@ export function applyOwnUse(roll: OwnRoll, use: Pick<SheetSelfInspiration, 'use'
     return { total: roll.total - roll.natural + natural + use.bonus, natural, value: natural, dice, expression: `${String(count)}d20` };
   }
   const rolled = rollDice(use.dice ?? '0', rng);
-  return { total: roll.total + rolled.total, natural: roll.natural, value: rolled.total, dice: [], expression: use.dice ?? '0' };
+  return { total: roll.total + rolled.total, natural: roll.natural, value: rolled.total, dice: [], expression: use.dice ?? '0', ...(rolled.rolls.length ? { faces: rolled.rolls } : {}) };
 }
 
 /** O botão do uso: "Peerless Skill (1d6)", "Indomitable (rolar de novo, +9)", "Stroke of Luck (vira 20)". */

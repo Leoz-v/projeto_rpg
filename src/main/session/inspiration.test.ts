@@ -69,6 +69,26 @@ function table() {
 }
 
 describe('HostSession: Bardic Inspiration (note 0079)', () => {
+  it('records both faces of a Heroic Inspiration reroll without revealing a secret check', () => {
+    const t = table();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'heroic.set', data: { characterId: t.fighter, value: true } }))).toBe(true);
+    t.queue.push(3, 4);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'roll.d20', data: {
+      characterId: t.fighter, target: { kind: 'ability', ability: 'str' }, visibility: 'gm', advantage: true,
+    } }))).toBe(true);
+    const entryId = t.last('d20_roll')?.id ?? '';
+    t.queue.push(7, 15);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'inspiration.use', data: {
+      characterId: t.fighter, entryId, selfId: 'heroic_inspiration',
+    } }))).toBe(true);
+    const reroll = t.last('inspiration_roll');
+    expect(reroll).toMatchObject({ entryOf: entryId, visibility: 'gm', value: 15, recordedDice: [
+      { sides: 20, value: 7, discarded: true }, { sides: 20, value: 15 },
+    ] });
+    expect(t.session.viewFor(ANA.playerId).chat.find(e => e.id === reroll?.id)?.kind).toBe('hidden_roll');
+    expect(t.valid()).toBe(true);
+  });
+
   it('the Bard gives a d8 to another character, who keeps one at a time', () => {
     const t = table();
     expect(applied(t.inspire())).toBe(true);
@@ -99,29 +119,62 @@ describe('HostSession: Bardic Inspiration (note 0079)', () => {
     expect(reason(t.session.handle(ANA.playerId, use))).toBe('Este personagem não é seu');
     t.queue.push(5);
     expect(applied(t.session.handle(BRUNO.playerId, use))).toBe(true);
-    expect(t.last('inspiration_roll')).toMatchObject({ entryOf: roll?.id, characterName: 'Tordek', featureName: 'Bardic Inspiration', giverName: 'Lia', dice: '1d8', value: 5, total: 10 });
+    expect(t.last('inspiration_roll')).toMatchObject({ entryOf: roll?.id, characterName: 'Tordek', featureName: 'Bardic Inspiration', giverName: 'Lia', dice: '1d8', value: 5, total: 10, recordedDice: [{ sides: 8, value: 5 }],
+      diceTerms: [{ sides: 8, count: 1, total: 5, results: [{ face: 5, status: 'kept' }] }] });
     expect(t.character(t.fighter).inspiration).toBeNull();
     expect(reason(t.session.handle(BRUNO.playerId, use))).toBe('Esta rolagem já recebeu um dado de inspiração');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('keeps the original manual trajectory when Bardic Inspiration changes only the total', () => {
+    const t = table();
+    t.inspire();
+    const requestId = randomUUID();
+    const flick = { position: { x: .2, y: .3 }, direction: { x: .8, y: .4 } };
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'roll.manual_attack_prepare', data: {
+      requestId, attacker: { characterId: t.fighter, instanceId: t.sword }, targetTokenId: t.token('Goblin'), visibility: 'public',
+    } }))).toBe(true);
+    t.queue.push(3);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'roll.manual_throw', data: { requestId, flick } }))).toBe(true);
+    const [waiting] = t.pending();
+    if (!waiting) throw new Error('Ataque não aguardou inspiração');
+    expect(waiting.sheetLaunch).toEqual(flick);
+    expect(t.session.viewFor(ANA.playerId).pendingAttacks[waiting.id]?.sheetLaunch).toBeUndefined();
+    expect(t.last('attack_roll')).toBeUndefined();
+    t.queue.push(8, 4);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'attack.resolve', data: { pendingId: waiting.id, inspiration: {} } }))).toBe(true);
+    expect(t.last('attack_roll')).toMatchObject({ natural: 3, sheetLaunch: flick, hit: true });
     expect(t.valid()).toBe(true);
   });
 
   it('a missed attack waits: with the die it hits and rolls the damage', () => {
     const t = table();
     t.inspire();
-    // d20 3 + 7 = 10 contra CA 15.
-    expect(applied(t.attack(3))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.fighter, name: 'Fortune', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'attack.all' }],
+    } }))).toBe(true);
+    // d20 3 + 7 + 2 = 12 contra CA 15.
+    expect(applied(t.attack(3, 2))).toBe(true);
     expect(t.last('attack_roll')).toBeUndefined();
     const [waiting] = t.pending();
-    expect(waiting).toMatchObject({ characterName: 'Tordek', targetName: 'Goblin', roll: { natural: 3, total: 10 } });
+    expect(waiting).toMatchObject({ characterName: 'Tordek', targetName: 'Goblin', roll: { natural: 3, total: 12, modifierDice: [{ rolls: [{ sides: 4, value: 2 }], subtract: false }] } });
     // Outros jogadores veem o ataque esperando.
-    expect(Object.keys(viewOf(t.session.state, { playerId: ANA.playerId, role: 'player' }).pendingAttacks)).toEqual([waiting?.id]);
+    const playerPending = viewOf(t.session.state, { playerId: ANA.playerId, role: 'player' }).pendingAttacks;
+    expect(Object.keys(playerPending)).toEqual([waiting?.id]);
+    expect(Object.values(playerPending)[0]?.roll).not.toHaveProperty('modifierDice');
+    expect(Object.values(playerPending)[0]?.roll).not.toHaveProperty('diceTerms');
+    expect(waiting?.roll.diceTerms).toMatchObject([{ sides: 20, count: 1, total: 3 }, { sides: 4, count: 1, total: 2 }]);
     const resolve = { kind: 'attack.resolve' as const, data: { pendingId: waiting?.id ?? '', inspiration: {} } };
     expect(reason(t.session.handle(ANA.playerId, resolve))).toBe('Só quem atacou (ou o mestre) decide');
-    // Dado 6: 16 acerta; dano 1d8 = 4, +4.
+    // Dado 6: 18 acerta; dano 1d8 = 4, +4.
     t.queue.push(6, 4);
     expect(applied(t.session.handle(BRUNO.playerId, resolve))).toBe(true);
     const entry = t.last('attack_roll');
-    expect(entry).toMatchObject({ hit: true, total: 16, dice: [3] });
+    expect(entry).toMatchObject({ hit: true, total: 18, dice: [3], modifierDice: [
+      { rolls: [{ sides: 4, value: 2 }], subtract: false },
+      { rolls: [{ sides: 8, value: 6 }], subtract: false },
+    ] });
+    expect(entry?.diceTerms).toMatchObject([{ sides: 20, count: 1, total: 3 }, { sides: 4, count: 1, total: 2 }, { sides: 8, count: 1, total: 6 }]);
     expect(entry?.notes).toContain('Bardic Inspiration (Lia): +6 (1d8)');
     expect(entry?.damage?.total).toBeGreaterThan(0);
     expect(t.pending()).toEqual([]);
@@ -171,7 +224,10 @@ describe('HostSession: Bardic Inspiration (note 0079)', () => {
     expect(views.get(BRUNO.playerId)?.pendingAttacks).toEqual({});
     expect(views.get(GM.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
     advance({ kind: 'fog.manual.paint', data: { mapId, mode: 'reveal', cells } });
-    expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
+    const { diceTerms, ...visibleRoll } = waiting.roll;
+    expect(diceTerms).toBeDefined();
+    const visibleWaiting = { ...waiting, roll: visibleRoll };
+    expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]).toEqual(visibleWaiting);
     advance({ kind: 'condition.add', data: { target: { tokenId: targetId }, condition: 'invisible' } });
     expect(views.get(BRUNO.playerId)?.tokens[targetId]?.detectionLevel).toBe('imprecise');
     expect(views.get(BRUNO.playerId)?.pendingAttacks[waiting.id]).toMatchObject({
@@ -180,7 +236,7 @@ describe('HostSession: Bardic Inspiration (note 0079)', () => {
     expect(views.get(ANA.playerId)?.pendingAttacks).toEqual({});
     advance({ kind: 'condition.remove', data: { target: { tokenId: targetId }, condition: 'invisible' } });
     advance({ kind: 'lighting.config', data: { mapId, environment: 'exterior', timeOfDay: 'day' } });
-    expect(views.get(ANA.playerId)?.pendingAttacks[waiting.id]).toEqual(waiting);
+    expect(views.get(ANA.playerId)?.pendingAttacks[waiting.id]).toEqual(visibleWaiting);
   });
 
   it('accepting the miss keeps the die; without a die the attack does not wait', () => {
@@ -372,18 +428,57 @@ describe('HostSession: saves waiting for the inspiration (note 0080)', () => {
 
   it('Death Saving Throw: a simple failure waits, and the die turns it into a success', () => {
     const t = table();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.fighter, name: 'Fortune', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all' }],
+    } }))).toBe(true);
     t.inspire();
     t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { characterId: t.fighter }, change: { kind: 'damage', amount: 54 } } });
     const roll = () => t.session.handle(BRUNO.playerId, { kind: 'roll.d20', data: { characterId: t.fighter, target: { kind: 'death_save' }, visibility: 'public' } });
-    t.queue.push(6);
+    t.queue.push(4, 2);
     expect(applied(roll())).toBe(true);
     expect(t.last('death_save')).toBeUndefined();
     const [waiting] = waits(t);
-    expect(waiting).toMatchObject({ dc: 10, roll: { natural: 6, total: 6 }, wait: { kind: 'death' } });
+    expect(waiting).toMatchObject({ dc: 10, roll: { natural: 4, total: 6, modifierDice: [{ rolls: [{ sides: 4, value: 2 }], subtract: false }] }, wait: { kind: 'death' } });
+    expect(Object.values(t.session.viewFor(ANA.playerId).pendingInspirations)[0]?.roll).not.toHaveProperty('modifierDice');
+    expect(waiting?.roll.diceTerms).toMatchObject([{ sides: 20, count: 1, total: 4 }, { sides: 4, count: 1, total: 2 }]);
+    expect(Object.values(t.session.viewFor(BRUNO.playerId).pendingInspirations)[0]?.roll).not.toHaveProperty('diceTerms');
     t.queue.push(5);
     expect(applied(t.session.handle(BRUNO.playerId, { kind: 'inspiration.save', data: { pendingId: waiting?.id ?? '', inspiration: {} } }))).toBe(true);
-    expect(t.last('death_save')).toMatchObject({ total: 11, outcome: 'success', deathSaves: { successes: 1, failures: 0 } });
+    expect(t.last('death_save')?.diceTerms).toMatchObject([
+      { sides: 20, count: 1, total: 4 }, { sides: 4, count: 1, total: 2 }, { sides: 8, count: 1, total: 5 },
+    ]);
+    expect(t.last('death_save')).toMatchObject({
+      total: 11, outcome: 'success', deathSaves: { successes: 1, failures: 0 },
+      modifierDice: [
+        { rolls: [{ sides: 4, value: 2 }], subtract: false },
+        { rolls: [{ sides: 8, value: 5 }], subtract: false },
+      ],
+    });
     expect(t.last('death_save')?.notes).toContain('Bardic Inspiration (Lia): +5 (1d8)');
+    expect(t.valid()).toBe(true);
+  });
+
+  it('a paused death save replaces the d20 and keeps the original bonus dice', () => {
+    const t = table();
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.fighter, name: 'Fortune', effects: [{ type: 'd20_bonus', dice: '1d4', target: 'save.all' }],
+    } }))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'heroic.set', data: { characterId: t.fighter, value: true } }))).toBe(true);
+    t.session.handle(GM.playerId, { kind: 'hp.change', data: { target: { characterId: t.fighter }, change: { kind: 'damage', amount: 54 } } });
+    t.queue.push(4, 2);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'roll.d20', data: {
+      characterId: t.fighter, target: { kind: 'death_save' }, visibility: 'public',
+    } }))).toBe(true);
+    const [waiting] = waits(t);
+    if (!waiting) throw new Error('Salvaguarda ausente');
+    t.queue.push(16);
+    expect(applied(t.session.handle(BRUNO.playerId, { kind: 'inspiration.save', data: {
+      pendingId: waiting.id, inspiration: { selfId: 'heroic_inspiration' },
+    } }))).toBe(true);
+    expect(t.last('death_save')).toMatchObject({
+      dice: [16], total: 18,
+      diceTerms: [{ sides: 20, count: 1, total: 16, results: [{ face: 16, status: 'kept' }] }, { sides: 4, count: 1, total: 2 }],
+    });
     expect(t.valid()).toBe(true);
   });
 

@@ -160,6 +160,8 @@ describe('HostSession: hidden tokens and dead indicator', () => {
     expect(ana().chat.some((e) => e.kind === 'hidden_roll' && e.silent === true)).toBe(true);
     const save = ana().chat.find((e) => e.kind === 'save_roll');
     expect(save?.kind === 'save_roll' ? save.results.map((r) => r.targetTokenId) : []).toEqual([guard]);
+    expect(save).toMatchObject({ results: [{ diceTerms: [{ sides: 20 }] }] });
+    expect(save).not.toHaveProperty('rollView');
 
     // A vez passa pelos dois: só a do oculto chega como `hiddenTurn`.
     const turns = [0, 1].map(() => {
@@ -177,6 +179,15 @@ describe('HostSession: hidden tokens and dead indicator', () => {
     gm({ kind: 'token.hidden', data: { tokenId: assassin, hidden: true } });
     gm({ kind: 'token.hidden', data: { tokenId: guard, hidden: true } });
     expect(ana().combat).toBeNull();
+    const current = ana().chat.find(entry => entry.id === save?.id);
+    expect(current).toMatchObject({ results: [{ targetTokenId: guard }] });
+    expect(current).not.toHaveProperty('results.0.diceTerms');
+    for (const chat of [session.snapshotFor(ANA.playerId).state.chat,
+      session.chatHistory(ANA.playerId, session.state.chat.length, 50).entries]) {
+      expect(chat.find(entry => entry.id === save?.id)).toEqual(current);
+    }
+    const gmSave = session.state.chat.find(entry => entry.id === save?.id);
+    expect(gmSave?.kind === 'save_roll' && gmSave.results.find(row => row.targetTokenId === guard)).toHaveProperty('diceTerms');
   });
 
   it('masks a hidden actor and keeps the visible target', () => {

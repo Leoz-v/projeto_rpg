@@ -85,6 +85,7 @@ describe('HostSession: uses on the rolls of others (note 0090)', () => {
     expect(applied(t.react('cutting_words', entry.id, 'roll'))).toBe(true);
     expect(t.proposals()).toEqual([]);
     expect(t.last('roll_reaction')).toMatchObject({ entryOf: entry.id, part: 'roll', featureName: 'Cutting Words', characterName: 'Tordek', dice: '1d6', rolled: [3], value: -3, before: t.ac, after: t.ac - 3 });
+    expect(t.last('roll_reaction')?.diceTerms).toMatchObject([{ sides: 6, count: 1, total: 3, sign: -1 }]);
     expect(t.last('roll_reaction')?.notes).toContain('Agora erra: o dano proposto saiu');
     expect(t.char().resourcesSpent['cw']).toBe(1);
     expect(reason(t.react('cutting_words', entry.id, 'roll'))).toBe('Esta rolagem já foi mudada');
@@ -218,6 +219,8 @@ describe('HostSession: uses on the forced saves of others (note 0091)', () => {
     expect(t.conditions('Tordek')).toEqual([]);
     // Nada no sucesso: a proposta sai.
     expect(t.proposalOf(entry, 'Tordek')).toBeUndefined();
+    expect(t.last('roll_reaction')?.diceTerms).toEqual([{ sides: 20, count: 2, total: 20, keep: 'kh1',
+      results: [{ face: 2, status: 'discarded' }, { face: 20, status: 'kept' }] }]);
     expect(t.last('roll_reaction')).toMatchObject({ entryOf: entry.id, part: 'roll', dice: '1d20', rolled: [2, 20], reroll: { mode: 'advantage', natural: 20 }, target: { name: 'Tordek', before: false, after: true } });
     expect(t.char().resourcesSpent).toEqual({});
     expect(reason(t.reactSave('countercharm', entry, 'Tordek'))).toBe('Esta rolagem já foi mudada');

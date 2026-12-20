@@ -3,8 +3,8 @@ import { saveOf } from './attacks';
 import { npcRollPreviews } from './npc-rolls';
 import { tokenEquipmentRollEffects } from './token-block';
 import { abilityModifier, creatureD20, loadSrdCompendium, seededRng } from 'rules-engine';
-import { describe, expect, it } from 'vitest';
-import { itemDrafts, publishedItems, applyPatch, DraftItemDefinitionSchema, type Intent, IntentSchema, MAX_COINS, MAX_COMBATANTS, SessionStateSchema } from '../../shared/protocol';
+import { describe, expect, it, vi } from 'vitest';
+import { itemDrafts, publishedItems, applyPatch, DraftItemDefinitionSchema, type Intent, IntentSchema, MAX_COINS, MAX_COMBATANTS, ChatEntrySchema, SessionStateSchema } from '../../shared/protocol';
 import { CharacterSchema } from 'rules-engine/schemas';
 import { characterSheet } from '../character-sheet';
 import { campaignCompendium } from '../campaign-compendium';
@@ -18,6 +18,7 @@ import orcBarbarian from '../../../packages/rules-engine/tests/fixtures/orc-barb
 import dragonbornPaladin from '../../../packages/rules-engine/tests/fixtures/dragonborn-paladin-6.json';
 import type { SessionCharacter } from '../../shared/protocol';
 import { cryptoRng } from './rng';
+import { redactEntry } from './visibility';
 
 const compendium = loadSrdCompendium();
 const CAMPAIGN = { id: randomUUID(), name: 'A Mina Perdida' };
@@ -26,6 +27,93 @@ const ANA = { playerId: randomUUID(), displayName: 'Ana' };
 const BRUNO = { playerId: randomUUID(), displayName: 'Bruno' };
 const KNOWN_IMAGE = 'a'.repeat(64);
 const UNKNOWN_IMAGE = 'b'.repeat(64);
+
+it('rolls only current description markers for the owner, with no resource spend', () => {
+  const spell = compendium.spells.find(entry => entry.id === 'fire_bolt');
+  if (!spell) throw new Error('Missing fixture spell');
+  const marker = '[[/gr 1d6+2]]{Resultado reservado}';
+  let description = 'Descrição. ' + marker;
+  const roll = vi.fn(() => 3);
+  const session = setup({ rng: { roll }, spell: id => id === spell.id ? { ...spell, description } : undefined });
+  session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } });
+  const characterId = Object.keys(session.state.characters)[0];
+  if (!characterId) throw new Error('Missing fixture character');
+  const fixture = CharacterSchema.parse(elfWizard.character);
+  session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+  const intent = { kind: 'dice.inline_roll', data: { characterId, source: { kind: 'spell', spellId: spell.id }, marker } } as const;
+  const before = session.state.characters[characterId];
+  expect(rejection(session.handle(BRUNO.playerId, intent))).toBe('not_allowed');
+  expect(roll).not.toHaveBeenCalled();
+  expect(applied(session.handle(ANA.playerId, intent))).toBe(true);
+  expect(roll).toHaveBeenCalledExactlyOnceWith(6);
+  expect(session.state.characters[characterId]).toEqual(before);
+  const entry = session.state.chat.at(-1);
+  if (!entry) throw new Error('Missing roll');
+  expect(entry).toMatchObject({ kind: 'roll', formula: '1d6+2', visibility: 'gm', total: 5, label: 'Resultado reservado', rolls: [{ sides: 6, value: 3 }] });
+  expect(redactEntry(entry, { playerId: BRUNO.playerId, role: 'player' }, {})).toMatchObject({ kind: 'hidden_roll' });
+  description = 'Descrição revisada: [[/r 1d8]]';
+  expect(rejection(session.handle(ANA.playerId, intent))).toBe('rule_violation');
+  expect(roll).toHaveBeenCalledTimes(1);
+  expect(session.state.chat).toHaveLength(1);
+});
+
+it('resolves an inline feature roll from the actual feature and its source', () => {
+  const marker = '[[/r 1d4]]{Dado da característica}';
+  const session = setup({ characterSheet: character => {
+    const sheet = characterSheet(character, compendium).sheet;
+    return sheet ? { ...sheet, features: sheet.features.map(entry => ({
+      ...entry, feature: { ...entry.feature, description: marker },
+    })) } : undefined;
+  } });
+  session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } });
+  const characterId = Object.keys(session.state.characters)[0];
+  if (!characterId) throw new Error('Missing fixture character');
+  const fixture = CharacterSchema.parse(elfWizard.character);
+  session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores: fixture.baseScores, steps: fixture.steps } });
+  const { sheet } = session.sheetOf(ANA.playerId, 'player', characterId);
+  const first = sheet.features.find(entry => sheet.features.filter(candidate => candidate.feature.id === entry.feature.id
+    && candidate.source.id === entry.source.id && candidate.source.kind === entry.source.kind).length === 1);
+  if (!first) throw new Error('Missing fixture feature');
+  const source = { kind: 'feature', featureId: first.feature.id, sourceKind: first.source.kind, sourceId: first.source.id } as const;
+  expect(applied(session.handle(ANA.playerId, { kind: 'dice.inline_roll', data: { characterId, source, marker } }))).toBe(true);
+  expect(session.state.chat.at(-1)).toMatchObject({ kind: 'roll', formula: '1d4', visibility: 'public', label: 'Dado da característica' });
+});
+
+it('rolls inventory description dice without using the item and invalidates a removed copy', () => {
+  const character = CharacterSchema.parse(elfWizard.character);
+  const item = compendium.items.find(entry => entry.id === 'rope');
+  if (!item) throw new Error('Missing fixture item');
+  const marker = '[[/r 1d6+1]]{Ensaio da corda}';
+  let description = marker;
+  const roll = vi.fn(() => 4);
+  const session = setup({ rng: { roll }, item: id => id === item.id ? { ...item, description } : undefined });
+  expect(applied(session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Elara' } }))).toBe(true);
+  const characterId = Object.keys(session.state.characters)[0];
+  if (!characterId) throw new Error('Missing fixture character');
+  expect(applied(session.handle(ANA.playerId, { kind: 'character.update', data: {
+    characterId, baseScores: character.baseScores, steps: character.steps,
+  } }))).toBe(true);
+  expect(applied(session.handle(ANA.playerId, { kind: 'inventory.add', data: { characterId, itemId: item.id, quantity: 2 } }))).toBe(true);
+  const entry = session.state.characters[characterId]?.inventory.items.find(row => row.itemId === item.id);
+  if (!entry) throw new Error('Missing inventory copy');
+  const source = { kind: 'inventory', instanceId: entry.instanceId, itemId: item.id } as const;
+  const data = { characterId, source, marker };
+  expect(rejection(session.handle(BRUNO.playerId, { kind: 'dice.inline_roll', data }))).toBe('not_allowed');
+  expect(rejection(session.handle(ANA.playerId, { kind: 'dice.inline_roll', data: {
+    ...data, source: { ...source, itemId: 'longsword' },
+  } }))).toBe('rule_violation');
+  expect(roll).not.toHaveBeenCalled();
+  expect(applied(session.handle(ANA.playerId, { kind: 'dice.inline_roll', data }))).toBe(true);
+  expect(roll).toHaveBeenCalledExactlyOnceWith(6);
+  expect(session.state.chat.at(-1)).toMatchObject({ kind: 'roll', formula: '1d6+1', total: 5, label: 'Ensaio da corda' });
+  expect(session.state.characters[characterId]?.inventory.items.find(row => row.instanceId === entry.instanceId)).toEqual(entry);
+  description = 'Descrição revista';
+  expect(rejection(session.handle(ANA.playerId, { kind: 'dice.inline_roll', data }))).toBe('rule_violation');
+  description = marker;
+  expect(applied(session.handle(ANA.playerId, { kind: 'inventory.remove', data: { characterId, instanceId: entry.instanceId } }))).toBe(true);
+  expect(rejection(session.handle(ANA.playerId, { kind: 'dice.inline_roll', data }))).toBe('rule_violation');
+  expect(roll).toHaveBeenCalledTimes(1);
+});
 
 function setup(overrides: Partial<SessionDeps> = {}): HostSession {
   const session = new HostSession(CAMPAIGN, GM, {
@@ -83,6 +171,66 @@ describe('HostSession: connections', () => {
     expect(rejection(session.handle(randomUUID(), { kind: 'chat.message', data: { text: 'oi' } }))).toBe('not_allowed');
     session.disconnect(ANA.playerId);
     expect(rejection(session.handle(ANA.playerId, { kind: 'chat.message', data: { text: 'oi' } }))).toBe('not_allowed');
+  });
+});
+
+describe('HostSession: manual sheet checks', () => {
+  it('validates ownership before prepare, then resolves the original options exactly once', () => {
+    const values = [4, 17];
+    const roll = vi.fn(() => values.shift() ?? 1);
+    const session = setup({ rng: { roll } });
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const { baseScores, steps } = CharacterSchema.parse(dwarfFighter.character);
+    session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores, steps } });
+    const requestId = randomUUID();
+    const prepare = { kind: 'roll.manual_prepare', data: {
+      requestId, characterId, target: { kind: 'ability', ability: 'dex' }, advantage: true, visibility: 'gm',
+    } } as const;
+    const flick = { position: { x: .2, y: .5 }, direction: { x: .8, y: .2 } };
+    const finalize = { kind: 'roll.manual_throw', data: { requestId, flick } } as const;
+    expect(IntentSchema.safeParse({ ...finalize, data: { requestId, flick, face: 20 } }).success).toBe(false);
+    expect(IntentSchema.safeParse({ ...prepare, data: { ...prepare.data, target: { kind: 'death_save' } } }).success).toBe(false);
+    expect(rejection(session.handle(BRUNO.playerId, prepare))).toBe('not_allowed');
+    const rev = session.rev;
+    const before = session.state;
+    expect(session.handle(ANA.playerId, prepare)).toEqual({ result: { status: 'applied', rev } });
+    expect(applied(session.handle(ANA.playerId, prepare))).toBe(true);
+    expect(session.state).toEqual(before);
+    expect(roll).not.toHaveBeenCalled();
+    expect(rejection(session.handle(BRUNO.playerId, finalize))).toBe('rule_violation');
+    const result = session.handle(ANA.playerId, finalize);
+    expect(applied(result)).toBe(true);
+    expect(session.state.chat.at(-1)).toMatchObject({ kind: 'd20_roll', visibility: 'gm', mode: 'advantage', dice: [4, 17], natural: 17, sheetLaunch: flick });
+    expect(session.viewFor(BRUNO.playerId).chat.at(-1)).toMatchObject({ kind: 'hidden_roll' });
+    if (!result.change) throw new Error('No public state delta from the completed roll');
+    expect(JSON.stringify(session.patchFor(result.change, BRUNO.playerId).ops)).not.toContain('sheetLaunch');
+    expect(rejection(session.handle(ANA.playerId, finalize))).toBe('rule_violation');
+    expect(rejection(session.handle(ANA.playerId, prepare))).toBe('rule_violation');
+    expect(roll).toHaveBeenCalledTimes(2);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('cancels an expired, dismissed or disconnected preparation without rolling', () => {
+    let now = 1;
+    const roll = vi.fn(() => 7);
+    const session = setup({ now: () => now, rng: { roll } });
+    session.handle(ANA.playerId, { kind: 'character.create', data: { name: 'Thorin' } });
+    const characterId = Object.keys(session.state.characters)[0] ?? '';
+    const { baseScores, steps } = CharacterSchema.parse(dwarfFighter.character);
+    session.handle(ANA.playerId, { kind: 'character.update', data: { characterId, baseScores, steps } });
+    for (const reason of ['cancel', 'disconnect', 'expire']) {
+      const requestId = randomUUID();
+      expect(applied(session.handle(ANA.playerId, { kind: 'roll.manual_prepare', data: {
+        requestId, characterId, target: { kind: 'skill', skill: 'acrobatics' }, visibility: 'public',
+      } }))).toBe(true);
+      if (reason === 'cancel') session.handle(ANA.playerId, { kind: 'roll.manual_cancel', data: { requestId } });
+      if (reason === 'disconnect') { session.disconnect(ANA.playerId); session.connect(ANA); }
+      if (reason === 'expire') now += 60_001;
+      expect(rejection(session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId } }))).toBe('rule_violation');
+    }
+    expect(roll).not.toHaveBeenCalled();
+    expect(session.state.chat).toEqual([]);
   });
 });
 
@@ -153,8 +301,43 @@ describe('HostSession: chat and dice', () => {
           { sides: 4, value: 4 },
         ],
         total: 15,
+        diceTerms: [
+          { count: 2, sides: 6, total: 12, results: [{ face: 6, status: 'kept' }, { face: 6, status: 'kept' }] },
+          { count: 1, sides: 4, total: 4, results: [{ face: 4, status: 'kept' }] },
+        ],
       },
     ]);
+  });
+
+  it('lets only the GM manage terms and rolls custom scores separately from physical faces', () => {
+    const rng = { roll: vi.fn((sides: number) => sides === 4 ? 2 : 5) };
+    const session = setup({ rng });
+    const data = { denomination: 'w', label: 'Runas', values: [0, -3, -3, 7] };
+    const save = { kind: 'dice.term_save', data } as const;
+    expect(rejection(session.handle(ANA.playerId, save))).toBe('not_allowed');
+    const change = session.handle(GM.playerId, save).change;
+    if (!change) throw new Error('esperava um patch');
+    expect(session.patchFor(change, ANA.playerId).ops).toContainEqual({ op: 'add', path: '/customDiceTerms', value: [data] });
+    expect(session.viewFor(ANA.playerId).customDiceTerms).toEqual([data]);
+
+    expect(session.handle(ANA.playerId, { kind: 'dice.roll', data: { formula: '1d6-1dw+2', visibility: 'public' } }).result.status).toBe('applied');
+    const entry = session.viewFor(ANA.playerId).chat.at(-1);
+    expect(entry).toMatchObject({ kind: 'roll', total: 10, rolls: [
+      { sides: 6, value: 5 }, { sides: 4, value: 2, custom: { denomination: 'w', score: -3, values: [0, -3, -3, 7] } },
+    ] });
+    expect(rng.roll.mock.calls).toEqual([[6], [4]]);
+
+    const secret = session.handle(GM.playerId, { kind: 'dice.roll', data: { formula: '1dw', visibility: 'gm' } }).change;
+    if (!secret) throw new Error('esperava um patch');
+    expect(session.patchFor(secret, ANA.playerId).ops[0]).toMatchObject({ value: { kind: 'hidden_roll' } });
+    expect(session.viewFor(ANA.playerId).chat.at(-1)).not.toHaveProperty('rolls');
+
+    expect(session.handle(GM.playerId, { kind: 'dice.term_remove', data: { denomination: 'w' } }).result.status).toBe('applied');
+    expect(session.viewFor(ANA.playerId).customDiceTerms).toEqual([]);
+    expect(session.viewFor(ANA.playerId).chat.at(0)).toEqual(entry);
+    const calls = rng.roll.mock.calls.length;
+    expect(session.handle(ANA.playerId, { kind: 'dice.roll', data: { formula: '1d6+1dw', visibility: 'public' } }).result.status).toBe('rejected');
+    expect(rng.roll).toHaveBeenCalledTimes(calls);
   });
 
   it('hides GM rolls from players at the same log position', () => {
@@ -779,8 +962,53 @@ describe('HostSession: rolls from the sheet', () => {
     session.handle(ANA.playerId, { kind: 'roll.damage', data: { characterId: id, instanceId: sword, critical: true, visibility: 'public' } });
     const damage = last(session);
     if (damage?.kind !== 'damage_roll') throw new Error('sem dano');
-    expect(damage.groups[0]).toMatchObject({ dice: '2d8', type: 'slashing', total: 8 });
+    expect(damage.groups[0]).toMatchObject({ dice: '2d8', type: 'slashing', total: 8,
+      diceTerms: [{ sides: 8, count: 2, total: 8, results: [{ face: 6, status: 'kept' }, { face: 2, status: 'kept' }] }],
+    });
     expect(damage.total).toBe(8 + damage.bonus);
+  });
+
+  it('stages a weapon damage roll without rolling or publishing until release', () => {
+    const { session, id } = withFighter([9, 3, 7, 1]);
+    const instanceId = session.state.characters[id]?.inventory.items.find(e => e.itemId === 'longsword')?.instanceId ?? '';
+    const requestId = randomUUID();
+    const prepare = { kind: 'roll.manual_damage_prepare', data: { requestId, characterId: id, instanceId, visibility: 'gm', critical: true, versatile: true } } as const;
+    const flick = { position: { x: .2, y: .5 }, direction: { x: 1, y: 0 } };
+    const launch = { kind: 'roll.manual_throw', data: { requestId, flick } } as const;
+    expect(IntentSchema.safeParse(prepare).success).toBe(true);
+    expect(IntentSchema.safeParse({ ...prepare, data: { ...prepare.data, face: 10 } }).success).toBe(false);
+    expect(rejection(session.handle(BRUNO.playerId, prepare))).toBe('not_allowed');
+    const rev = session.rev;
+    expect(session.handle(ANA.playerId, prepare)).toEqual({ result: { status: 'applied', rev } });
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.manual_cancel', data: { requestId } }))).toBe(true);
+    expect(rejection(session.handle(ANA.playerId, launch))).toBe('rule_violation');
+    const nextId = randomUUID();
+    expect(applied(session.handle(ANA.playerId, { ...prepare, data: { ...prepare.data, requestId: nextId } }))).toBe(true);
+    const release = { ...launch, data: { ...launch.data, requestId: nextId } };
+    const result = session.handle(ANA.playerId, release);
+    expect(applied(result)).toBe(true);
+    expect(last(session)).toMatchObject({ kind: 'damage_roll', visibility: 'gm', critical: true, sheetLaunch: flick,
+      groups: [{ dice: '2d10', diceTerms: [{ sides: 10, results: [{ face: 9 }, { face: 3 }] }] }],
+    });
+    expect(session.viewFor(BRUNO.playerId).chat.at(-1)).toMatchObject({ kind: 'hidden_roll' });
+    if (!result.change) throw new Error('No state change after release');
+    expect(JSON.stringify(session.patchFor(result.change, BRUNO.playerId).ops)).not.toContain('sheetLaunch');
+    expect(rejection(session.handle(ANA.playerId, release))).toBe('rule_violation');
+    expect(Object.keys(session.state.proposals)).toHaveLength(0);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+
+  it('revalidates the equipped weapon before rolling staged damage', () => {
+    const { session, id } = withFighter([4]);
+    const instanceId = session.state.characters[id]?.inventory.items.find(e => e.itemId === 'longsword')?.instanceId ?? '';
+    const requestId = randomUUID();
+    expect(applied(session.handle(ANA.playerId, { kind: 'roll.manual_damage_prepare', data: {
+      requestId, characterId: id, instanceId, visibility: 'public',
+    } }))).toBe(true);
+    expect(applied(session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: id, instanceId, equipped: false } }))).toBe(true);
+    const chat = session.state.chat.length;
+    expect(rejection(session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId } }))).toBe('rule_violation');
+    expect(session.state.chat).toHaveLength(chat);
   });
 
   it('checks ownership and that the attack is on the sheet', () => {
@@ -838,6 +1066,53 @@ describe('HostSession: attacks against a target', () => {
     if (entry?.kind !== 'attack_roll') throw new Error('sem ataque');
     return entry;
   };
+
+  it('stages weapon attacks without rolling, then makes one native damage proposal', () => {
+    const a = arena([8, 5, 1]);
+    const requestId = randomUUID();
+    const prepare = { kind: 'roll.manual_attack_prepare', data: {
+      requestId, attacker: { characterId: a.hero, instanceId: a.sword }, targetTokenId: a.goblin, visibility: 'public',
+    } } as const;
+    const flick = { position: { x: .2, y: .3 }, direction: { x: .8, y: .4 } };
+    const finish = { kind: 'roll.manual_throw', data: { requestId, flick } } as const;
+    expect(IntentSchema.safeParse({ ...prepare, data: { ...prepare.data, attacker: { tokenId: a.goblin, actionId: 'scimitar' } } }).success).toBe(false);
+    expect(rejection(a.session.handle(BRUNO.playerId, prepare))).toBe('not_allowed');
+    const initial = a.session.state;
+    expect(a.session.handle(ANA.playerId, prepare)).toEqual({ result: { status: 'applied', rev: a.session.rev } });
+    expect(a.session.state).toEqual(initial);
+    expect(applied(a.session.handle(ANA.playerId, finish))).toBe(true);
+    const entry = attackEntry(a.session);
+    expect(entry).toMatchObject({ targetTokenId: a.goblin, natural: 8, hit: true, sheetLaunch: flick, damage: { total: 9 } });
+    expect(Object.values(a.session.state.proposals)).toHaveLength(1);
+    expect(a.session.state.tokens[a.goblin]?.hp?.damage).toBe(0);
+    expect(a.session.viewFor(BRUNO.playerId).chat.at(-1)).toMatchObject({ kind: 'attack_roll', sheetLaunch: flick, natural: 8 });
+    expect(rejection(a.session.handle(ANA.playerId, finish))).toBe('rule_violation');
+    expect(Object.values(a.session.state.proposals)).toHaveLength(1);
+    expect(SessionStateSchema.safeParse(a.session.state).success).toBe(true);
+  });
+
+  it('cancels a prepared attack and rejects stale equipment or a removed target at release', () => {
+    const a = arena([8, 5, 1]);
+    const start = (requestId: string) => a.session.handle(ANA.playerId, { kind: 'roll.manual_attack_prepare', data: {
+      requestId, attacker: { characterId: a.hero, instanceId: a.sword }, targetTokenId: a.goblin, visibility: 'public',
+    } });
+    const finish = (requestId: string) => a.session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId } });
+    const canceled = randomUUID(), unequipped = randomUUID(), staleTarget = randomUUID();
+    expect(applied(start(canceled))).toBe(true);
+    const before = a.session.state;
+    expect(applied(a.session.handle(ANA.playerId, { kind: 'roll.manual_cancel', data: { requestId: canceled } }))).toBe(true);
+    expect(a.session.state).toEqual(before);
+    expect(rejection(finish(canceled))).toBe('rule_violation');
+    expect(applied(start(unequipped))).toBe(true);
+    a.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: a.hero, instanceId: a.sword, equipped: false } });
+    expect(rejection(finish(unequipped))).toBe('rule_violation');
+    a.session.handle(ANA.playerId, { kind: 'inventory.update', data: { characterId: a.hero, instanceId: a.sword, equipped: true } });
+    expect(applied(start(staleTarget))).toBe(true);
+    a.session.handle(GM.playerId, { kind: 'token.remove', data: { tokenId: a.goblin } });
+    expect(rejection(finish(staleTarget))).toBe('not_allowed');
+    expect(a.session.state.chat.some(entry => entry.kind === 'attack_roll')).toBe(false);
+    expect(a.session.state.proposals).toEqual({});
+  });
 
   it('hits on AC or more and proposes the damage without touching hit points', () => {
     // d20 = 8 (+7 = 15 contra CA 15): acerta; 1d8 = 5 (Savage Attacker: 1 na segunda, fica o 5), +4.
@@ -1191,6 +1466,8 @@ describe('HostSession: combat and initiative', () => {
     const rolled = a.session.state.chat.at(-1);
     if (rolled?.kind !== 'initiative_roll') throw new Error('sem iniciativa');
     expect(rolled.results[1]).toMatchObject({ name: 'Goblin 1', mode: 'disadvantage', dice: [15, 4], total: 6 });
+    expect(rolled.results[1]?.diceTerms).toEqual([{ sides: 20, count: 2, total: 4, keep: 'kl1',
+      results: [{ face: 15, status: 'discarded' }, { face: 4, status: 'kept' }] }]);
     expect(rolled.results[1]?.notes).toContain('Desvantagem: Surpresa');
   });
 
@@ -2028,6 +2305,7 @@ describe('HostSession: concentration (note 0045)', () => {
     t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.hero } });
     expect(t.character().concentration).toBeNull();
     expect(t.last('concentration')).toMatchObject({ event: 'ended', reason: 'ended' });
+    expect(t.last('concentration')).not.toHaveProperty('revealWith');
     expect(rejection(t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.hero } }))).toBe('rule_violation');
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
@@ -2042,7 +2320,20 @@ describe('HostSession: concentration (note 0045)', () => {
     t.damage(30);
     expect(t.last('concentration_save')).toMatchObject({ dc: 15, dice: [2], success: false });
     expect(t.character().concentration).toBeNull();
-    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'concentration', event: 'ended', reason: 'failed_save' });
+    const save = t.last('concentration_save');
+    if (!save) throw new Error('Missing concentration save');
+    const ended = t.last('concentration');
+    if (!ended || ended.kind !== 'concentration') throw new Error('Missing concentration end');
+    expect(ended).toMatchObject({ event: 'ended', reason: 'failed_save', revealWith: save.id });
+    const effect = { kind: 'spell_effect_ended', id: randomUUID(), at: ended.at, authorId: ended.authorId,
+      characterId: t.hero, characterName: 'Elara', effectName: 'An effect', reason: 'concentration', revealWith: ended.id } as const;
+    const viewer = { playerId: BRUNO.playerId, role: 'player' } as const;
+    const project = (end: typeof ended, visible: boolean) =>
+      redactEntry(effect, viewer, t.session.state.tokens, () => false, undefined,
+        id => id === end.id ? end : visible && id === save.id ? save : undefined);
+    expect(project(ended, true)).toMatchObject({ revealWith: ended.id });
+    expect(project(ended, false)).not.toHaveProperty('revealWith');
+    expect(project({ ...ended, tokenId: randomUUID() }, true)).not.toHaveProperty('revealWith');
   });
 
   it('dropping to 0 HP (Unconscious) ends it without a save', () => {
@@ -2086,7 +2377,9 @@ describe('HostSession: concentration (note 0045)', () => {
     const t = table([3, 14], [{ type: 'advantage', target: 'save.con', when: { against: { concentration: true } } }]);
     t.concentrate('hunters_mark');
     t.damage(4);
-    expect(t.last('concentration_save')).toMatchObject({ mode: 'advantage', dice: [3, 14], success: true, advantage: ['Bênção'] });
+    expect(t.last('concentration_save')).toMatchObject({ mode: 'advantage', dice: [3, 14], success: true, advantage: ['Bênção'],
+      diceTerms: [{ sides: 20, count: 2, total: 14, keep: 'kh1', results: [{ face: 3, status: 'discarded' }, { face: 14, status: 'kept' }] }],
+    });
   });
 });
 
@@ -2160,6 +2453,79 @@ describe('HostSession: rests and Hit Point Dice (note 0050)', () => {
     expect(t.session.state.rest).toBeNull();
     expect(t.character().hitDiceSpent).toEqual({ '10': 5 });
     expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'rest', event: 'finished', rest: 'short' });
+  });
+
+  it('only heals and spends a manual Hit Die once, when the owner releases it', () => {
+    const t = table([7, 2, 4, 5]);
+    t.damage(30);
+    t.start('short');
+    const requestId = randomUUID();
+    const prepare = { kind: 'roll.manual_hit_die_prepare', data: { requestId, characterId: t.hero, die: 10 } } as const;
+    const flick = { position: { x: .2, y: .5 }, direction: { x: 1, y: 0 } };
+    const rev = t.session.rev;
+    expect(rejection(t.session.handle(BRUNO.playerId, prepare))).toBe('not_allowed');
+    expect(t.session.handle(ANA.playerId, prepare)).toEqual({ result: { status: 'applied', rev } });
+    expect(t.character().hp.damage).toBe(30);
+    expect(t.character().hitDiceSpent).toEqual({});
+    expect(t.session.state.chat.some(e => e.kind === 'hit_die')).toBe(false);
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'roll.manual_cancel', data: { requestId } }))).toBe(true);
+    expect(rejection(t.session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId, flick } }))).toBe('rule_violation');
+    const secondId = randomUUID();
+    expect(applied(t.session.handle(ANA.playerId, { ...prepare, data: { ...prepare.data, requestId: secondId } }))).toBe(true);
+    const launch = { kind: 'roll.manual_throw', data: { requestId: secondId, flick } } as const;
+    expect(rejection(t.session.handle(BRUNO.playerId, launch))).toBe('rule_violation');
+    expect(applied(t.session.handle(ANA.playerId, launch))).toBe(true);
+    expect(rejection(t.session.handle(ANA.playerId, launch))).toBe('rule_violation');
+    expect(t.character().hp.damage).toBe(20);
+    expect(t.character().hitDiceSpent).toEqual({ '10': 1 });
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'hit_die', roll: 7, healed: 10, sheetLaunch: flick,
+      diceTerms: [{ sides: 10, count: 1, results: [{ face: 7 }] }],
+    });
+    expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
+  it('rejects a manual Hit Die from an ended rest, even after a new rest starts', () => {
+    const t = table([7]);
+    t.damage(30);
+    t.start('short');
+    const requestId = randomUUID();
+    expect(applied(t.session.handle(ANA.playerId, { kind: 'roll.manual_hit_die_prepare', data: {
+      requestId, characterId: t.hero, die: 10,
+    } }))).toBe(true);
+    t.finish();
+    t.start('short');
+    expect(rejection(t.session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId } }))).toBe('rule_violation');
+    expect(t.character().hitDiceSpent).toEqual({});
+    expect(t.character().hp.damage).toBe(30);
+    expect(applied(t.spend())).toBe(true);
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'hit_die', roll: 7, healed: 10 });
+  });
+
+  it('rejects manual Hit Dice when healing becomes fixed or the pool is exhausted', () => {
+    const t = table([1]);
+    t.damage(30);
+    t.start('short');
+    const manual = (requestId: string) => ({ kind: 'roll.manual_hit_die_prepare', data: { requestId, characterId: t.hero, die: 10 } } as const);
+    const requestId = randomUUID();
+    expect(applied(t.session.handle(ANA.playerId, manual(requestId)))).toBe(true);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.hero, name: 'Maximum', effects: [{ type: 'hit_die_healing', maximum: true }],
+    } }))).toBe(true);
+    expect(rejection(t.session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId } }))).toBe('rule_violation');
+    expect(rejection(t.session.handle(ANA.playerId, manual(randomUUID())))).toBe('rule_violation');
+    expect(t.character().hitDiceSpent).toEqual({});
+    expect(t.character().hp.damage).toBe(30);
+    expect(applied(t.spend())).toBe(true);
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'hit_die', roll: 10, fixedMaximum: true });
+    const id = t.character().adjustments.find(a => a.name === 'Maximum')?.id;
+    if (!id) throw new Error('Missing fixed-healing adjustment');
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.remove', data: { characterId: t.hero, adjustmentId: id } }))).toBe(true);
+    const anotherId = randomUUID();
+    expect(applied(t.session.handle(ANA.playerId, manual(anotherId)))).toBe(true);
+    for (let i = 0; i < 4; i++) expect(applied(t.spend())).toBe(true);
+    expect(rejection(t.session.handle(ANA.playerId, { kind: 'roll.manual_throw', data: { requestId: anotherId } }))).toBe('rule_violation');
+    expect(t.character().hitDiceSpent).toEqual({ '10': 5 });
+    expect(t.session.state.chat.filter(e => e.kind === 'hit_die')).toHaveLength(5);
   });
 
   it('a Long Rest restores HP and every Hit Point Die and lowers Exhaustion by 1', () => {
@@ -2593,6 +2959,7 @@ describe('HostSession: structured spell effects (note 0055)', () => {
     const save = a.session.state.chat.at(-1);
     expect(save).toMatchObject({ kind: 'save_roll', actorName: 'Elara', label: 'Fireball', ability: 'dex', dc: 15, spellOf: { entryId, part: 0 } });
     if (save?.kind !== 'save_roll') throw new Error('sem salvaguarda');
+    expect(save.damage?.groups[0]?.diceTerms).toMatchObject([{ sides: 6, count: 9, total: 27 }]);
     expect(save.results.map((r) => [r.success, r.damage?.total])).toEqual([
       [false, 27],
       [true, 13],
@@ -2608,6 +2975,7 @@ describe('HostSession: structured spell effects (note 0055)', () => {
     const entry = a.session.state.chat.at(-1);
     expect(entry).toMatchObject({ kind: 'spell_damage', casterName: 'Elara', label: 'Magic Missile', spellOf: { entryId, part: 0 } });
     if (entry?.kind !== 'spell_damage') throw new Error('sem dano');
+    expect(entry.results.map(r => r.groups[0]?.diceTerms?.[0]?.total)).toEqual([2, 3, 4]);
     expect(entry.results.map((r) => [r.targetName, r.total])).toEqual([
       ['Goblin 1', 3],
       ['Goblin 1', 4],
@@ -2685,12 +3053,61 @@ describe('HostSession: spell healing and conditions (note 0058)', () => {
     const link = { characterId: t.id, spellId: 'hold_person' };
     expect(t.conditionsOf(t.goblin1)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
     expect(t.conditionsOf(t.goblin2)).toMatchObject([{ condition: 'paralyzed', spell: link, fromSave: expect.any(String) as unknown }]);
-    expect(t.session.state.chat.filter((e) => e.kind === 'condition_changed')).toHaveLength(2);
+    const save = t.session.state.chat.findLast(e => e.kind === 'save_roll');
+    if (!save) throw new Error('Missing spell save');
+    const imposed = t.session.state.chat.filter(e => e.kind === 'condition_changed');
+    expect(imposed).toHaveLength(2);
+    expect(imposed.map(e => e.revealWith)).toEqual([save.id, save.id]);
     expect(applied(t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } }))).toBe(true);
     expect(t.conditionsOf(t.goblin1)).toEqual([]);
     expect(t.conditionsOf(t.goblin2)).toEqual([]);
     expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'condition_changed', targetName: 'Goblin 2', change: { kind: 'removed', condition: 'paralyzed' }, notes: ['Fim de Hold Person'] });
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
+  });
+
+  it('links spell conditions in visible snapshots, patches and history without linking hidden results', () => {
+    const t = table([2, 2]);
+    t.session.handle(GM.playerId, { kind: 'token.hidden', data: { tokenId: t.goblin2, hidden: true } });
+    const { entryId } = t.cast('hold_person', { slot: 'pact' });
+    const result = t.session.handle(GM.playerId, { kind: 'spell.effect', data: { entryId, part: 0, targetTokenIds: [t.goblin1, t.goblin2] } });
+    if (!result.change) throw new Error('Spell did not apply');
+    const save = t.session.state.chat.findLast(entry => entry.kind === 'save_roll');
+    if (!save) throw new Error('Missing spell save');
+    const condition = t.session.state.chat.find(entry => entry.kind === 'condition_changed' && entry.targetName === 'Goblin 1');
+    if (!condition) throw new Error('Missing visible condition');
+    const patch = t.session.patchFor(result.change, BRUNO.playerId);
+    const projectedCondition = patch.ops.flatMap(op => {
+      if (op.op !== 'add' || !op.path.startsWith('/chat/')) return [];
+      const parsed = ChatEntrySchema.safeParse(op.value);
+      return parsed.success ? [parsed.data] : [];
+    }).find(entry => entry.id === condition.id);
+    expect(projectedCondition).toMatchObject({ revealWith: save.id });
+    for (const chat of [t.session.snapshotFor(BRUNO.playerId).state.chat, t.session.chatHistory(BRUNO.playerId, t.session.state.chat.length, 25).entries]) {
+      expect(chat.find(entry => entry.id === condition.id)).toMatchObject({ revealWith: save.id });
+      expect(chat.find(entry => entry.id === save.id)).toMatchObject({ results: [{ targetTokenId: t.goblin1 }] });
+      expect(chat.some(entry => entry.kind === 'condition_changed' && entry.targetName === 'Goblin 2')).toBe(false);
+    }
+    const viewer = { role: 'player', playerId: BRUNO.playerId } as const;
+    const project = (source: typeof save) => redactEntry(condition, viewer, t.session.state.tokens, undefined, undefined, () => source);
+    expect(project({ ...save, visibility: 'gm', authorId: GM.playerId })).not.toHaveProperty('revealWith');
+    expect(project({ ...save, concealed: [{ tokenId: t.goblin1, name: 'Goblin 1' }] })).not.toHaveProperty('revealWith');
+    expect(redactEntry(condition, viewer, t.session.state.tokens)).not.toHaveProperty('revealWith');
+  });
+
+  it('links an on-hit spell condition to its attack rather than the casting message', () => {
+    const t = table([20, 1, 1, 1, 1]);
+    expect(applied(t.session.handle(GM.playerId, { kind: 'adjustment.add', data: {
+      characterId: t.id, name: 'Ataque de teste', effects: [{ type: 'grant_spell', spellId: 'ray_of_sickness', ability: 'cha', uses: 'at_will' }],
+    } }))).toBe(true);
+    const { entryId, outcome } = t.cast('ray_of_sickness', 'free');
+    expect(applied(outcome)).toBe(true);
+    expect(applied(t.use(entryId, [t.goblin1]))).toBe(true);
+    const attack = t.session.state.chat.findLast(entry => entry.kind === 'attack_roll');
+    if (!attack) throw new Error('Missing spell attack');
+    expect(t.session.state.chat.findLast(entry => entry.kind === 'condition_changed')).toMatchObject({
+      revealWith: attack.id, targetName: 'Goblin 1', change: { kind: 'added', condition: 'poisoned' },
+    });
+    expect(attack.id).not.toBe(entryId);
   });
 
   it('a successful save imposes nothing; a condition the target already has is not linked again', () => {
@@ -2814,7 +3231,8 @@ describe('HostSession: spell buffs on the sheet (note 0060)', () => {
       },
     ]);
     t.session.handle(ANA.playerId, { kind: 'roll.d20', data: { characterId: t.id, target: { kind: 'save', ability: 'wis' }, visibility: 'public' } });
-    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'd20_roll', notes: ['Bless (Morg): +3 (1d4)'] });
+    expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'd20_roll', notes: ['Bless (Morg): +3 (1d4)'],
+      modifierDice: [{ rolls: [{ sides: 4, value: 3 }], subtract: false }] });
     t.session.handle(ANA.playerId, { kind: 'concentration.end', data: { characterId: t.id } });
     expect(t.character().adjustments).toEqual([]);
     expect(t.session.state.chat.at(-1)).toMatchObject({ kind: 'spell_effect_ended', characterName: 'Morg', effectName: 'Bless (Morg)', reason: 'concentration' });
@@ -3399,9 +3817,35 @@ describe('HostSession: NPC item spells and charges', () => {
     expect(token().npcInventory?.inventory.items[0]?.chargesSpent).toBe(0);
     const recovery = session.state.chat.findLast(e => e.kind === 'monster_action' && e.privateInventory);
     expect(recovery).toMatchObject({ actionName: 'Cargas ao amanhecer', tokenId });
+    expect(recovery).not.toHaveProperty('inventoryRolls'); // Circlet recovers a fixed amount.
     expect(session.viewFor(BRUNO.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('hidden_roll');
     expect(session.viewFor(ANA.playerId).chat.find(e => e.id === recovery?.id)?.kind).toBe('monster_action');
     expect(applied(run(cast, ANA.playerId))).toBe(true);
+    expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
+  });
+  it('records the exact last charge roll for a cast and for a manual spend, without exposing inventory dice', () => {
+    const { session, token, run, add } = fixture();
+    const instanceId = add('wand_of_magic_missiles');
+    expect(applied(run({ kind: 'item.charges', instanceId, change: 'spend', amount: 6 }))).toBe(true);
+    expect(session.state.chat.findLast(e => e.kind === 'monster_action')?.inventoryRolls).toBeUndefined();
+    expect(applied(run({ kind: 'item.cast', instanceId, spellId: 'magic_missile', charges: 1 }, ANA.playerId))).toBe(true);
+    const cast = session.state.chat.findLast(e => e.kind === 'spell_cast');
+    const charge = cast?.itemChargeRoll;
+    expect(charge?.rolls).toEqual([{ sides: 20, value: charge?.total }]);
+    expect(cast?.notes).toContain(`Última carga: d20 = ${charge?.total}`);
+    expect(session.viewFor(ANA.playerId).chat.find(e => e.id === cast?.id)).toHaveProperty('itemChargeRoll');
+    expect(session.viewFor(BRUNO.playerId).chat.find(e => e.id === cast?.id)).not.toHaveProperty('itemChargeRoll');
+
+    if (token().npcInventory?.inventory.items.some(item => item.instanceId === instanceId)) {
+      expect(applied(run({ kind: 'remove', instanceId }))).toBe(true);
+    }
+    const manualId = add('wand_of_magic_missiles');
+    expect(applied(run({ kind: 'item.charges', instanceId: manualId, change: 'spend', amount: 7 }))).toBe(true);
+    const manual = session.state.chat.findLast(e => e.kind === 'monster_action');
+    const roll = manual?.inventoryRolls?.[0];
+    expect(roll?.rolls).toEqual([{ sides: 20, value: roll?.total }]);
+    expect(session.viewFor(ANA.playerId).chat.find(e => e.id === manual?.id)).toHaveProperty('inventoryRolls');
+    expect(session.viewFor(BRUNO.playerId).chat.find(e => e.id === manual?.id)?.kind).toBe('hidden_roll');
     expect(SessionStateSchema.safeParse(session.state).success).toBe(true);
   });
   it('requires attunement, preserves concentration and supports GM charge corrections', () => {
@@ -3458,6 +3902,7 @@ describe('HostSession: contextual NPC d20', () => {
     expect(session.state.chat.at(-1)).toMatchObject({ modifier: preview?.modifier, mode: preview?.mode, parts: preview?.parts });
     expect(session.state.chat.at(-1)).toMatchObject({
       kind: 'npc_d20_roll', tokenId, mode: 'disadvantage',
+      diceTerms: [{ sides: 20, count: 2, keep: 'kl1' }],
       modifier: (creature.skills.stealth ?? abilityModifier(creature.abilities.dex)) - 2,
     });
     expect(applied(roll(ANA.playerId, { kind: 'ability', ability: 'str' }, true, 'gm'))).toBe(true);

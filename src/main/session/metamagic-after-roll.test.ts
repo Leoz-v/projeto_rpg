@@ -95,7 +95,7 @@ describe('HostSession: Seeking Spell (note 0110)', () => {
     t.queue.push(15, 7);
     expect(applied(t.meta({ entryId: miss?.id ?? '', option: 'seeking' }))).toBe(true);
     const again = t.last('attack_roll');
-    expect(again).toMatchObject({ rerollOf: miss?.id, natural: 15, total: 20, hit: true, damage: { total: 7 } });
+    expect(again).toMatchObject({ rerollOf: miss?.id, natural: 15, total: 20, hit: true, damage: { total: 7 }, diceTerms: [{ sides: 20, count: 1, total: 15 }] });
     expect(again?.notes).toEqual(expect.arrayContaining(['Seeking Spell: d20 de novo (era 2, total 7)', 'Sorcery Points: 2/3']));
     expect(t.proposal(again?.id).map((p) => p.amount)).toEqual([7]);
     expect(t.points()).toBe(1);
@@ -141,6 +141,7 @@ describe('HostSession: Empowered Spell (note 0110)', () => {
     expect(t.last('metamagic_roll')).toMatchObject({
       entryOf: save?.id,
       name: 'Empowered Spell',
+      diceTerms: [{ sides: 6, count: 2, total: 11, results: [{ face: 6, status: 'kept' }, { face: 5, status: 'kept' }] }],
       rerolled: [
         { group: 0, die: 0, sides: 6, before: 1, after: 6 },
         { group: 0, die: 1, sides: 6, before: 1, after: 5 },
@@ -184,6 +185,16 @@ describe('HostSession: Empowered Spell (note 0110)', () => {
 });
 
 describe('HostSession: Overchannel (note 0110)', () => {
+  it('records fixed faces for each direct projectile without changing damage', () => {
+    const t = table([OVERCHANNEL]);
+    expect(applied(t.cast('magic_missile', { slot: { level: 1 } }, { overchannel: true }))).toBe(true);
+    const ogre = t.tokenId('Ogre');
+    expect(applied(t.effect([ogre, ogre, ogre]))).toBe(true);
+    expect(t.last('spell_damage')?.results).toMatchObject(Array.from({ length: 3 }, () => ({
+      groups: [{ rolls: [{ sides: 4, value: 4, fixed: true }] }], total: 5,
+    })));
+    expect(t.valid()).toBe(true);
+  });
   it('maximum damage; the second use deals Necrotic damage to the caster, ignoring Resistance; a Long Rest resets the count', () => {
     const t = table([OVERCHANNEL, { type: 'resistance', damageType: 'necrotic' }]);
     expect(reason(t.cast('fire_bolt', 'free', { overchannel: true }))).toBe('Teste: só conjurando com um espaço de magia');
@@ -195,7 +206,10 @@ describe('HostSession: Overchannel (note 0110)', () => {
     expect(first?.notes).toEqual(expect.arrayContaining(['Teste: dano máximo no turno em que conjura', 'Teste: 1º uso desde o descanso longo']));
     t.queue.push(2);
     expect(applied(t.effect([t.tokenId('Ogre')]))).toBe(true);
-    expect(t.last('save_roll')?.damage?.total).toBe(18);
+    expect(t.last('save_roll')).toMatchObject({
+      results: [{ dice: [2] }],
+      damage: { total: 18, groups: [{ rolls: Array.from({ length: 3 }, () => ({ sides: 6, value: 6, fixed: true })) }] },
+    });
 
     // Segundo uso: 2d12 por círculo, sem a Resistência a Necrótico.
     t.queue.push(5, 7);
@@ -224,7 +238,9 @@ describe('HostSession: Overchannel (note 0110)', () => {
     const ogre = t.tokenId('Ogre');
     expect(applied(t.effect([ogre, ogre, ogre]))).toBe(true);
     const rays = t.session.state.chat.filter((e): e is Extract<ChatEntry, { kind: 'attack_roll' }> => e.kind === 'attack_roll');
-    expect(rays[0]).toMatchObject({ hit: true, damage: { total: 12 } });
+    expect(rays[0]).toMatchObject({ hit: true, dice: [15], damage: {
+      total: 12, groups: [{ rolls: [{ sides: 6, value: 6, fixed: true }, { sides: 6, value: 6, fixed: true }] }],
+    } });
     expect(rays[0]?.notes).toContain('Overchannel: dano máximo');
     // Depois do turno, o raio rolado de novo causa o dano normal.
     t.session.handle(GM.playerId, { kind: 'combat.next', data: {} });
@@ -232,6 +248,7 @@ describe('HostSession: Overchannel (note 0110)', () => {
     expect(applied(t.meta({ entryId: rays[1]?.id ?? '', option: 'seeking' }))).toBe(true);
     expect(t.last('attack_roll')).toMatchObject({ rerollOf: rays[1]?.id, hit: true, damage: { total: 2 } });
     expect(t.last('attack_roll')?.notes).toContain('Overchannel: fora do turno em que foi conjurada, dano normal');
+    expect(t.last('attack_roll')?.damage?.groups[0]?.rolls).toEqual([{ sides: 6, value: 1 }, { sides: 6, value: 1 }]);
     expect(t.valid()).toBe(true);
   });
 });

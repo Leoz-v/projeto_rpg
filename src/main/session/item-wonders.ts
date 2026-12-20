@@ -1,3 +1,4 @@
+import { recordedDiceTerms } from './damage-playback';
 import { CONDITION_NAME, rollDice } from 'rules-engine';
 import type { ItemTableRow } from 'rules-engine/schemas';
 import { type ChatEntry, type PatchOp, type Token, toPointer } from '../../shared/protocol';
@@ -45,12 +46,19 @@ export function destroyCreature(ctx: SessionContext, playerId: string, target: T
 
 /** Rola na tabela do item (Wand of Wonder): a linha e, se ela tiver, a sub-rolagem. */
 export function rollItemTable(ctx: SessionContext, dice: string, rows: readonly ItemTableRow[]): NonNullable<Extract<ChatEntry, { kind: 'item_used' }>['table']> | undefined {
-  const roll = rollDice(dice, ctx.deps.rng).total;
+  const result = rollDice(dice, ctx.deps.rng);
+  const roll = result.total;
   const row = rows.find((r) => roll >= r.min && roll <= r.max);
   if (!row) return undefined;
-  const subRoll = row.sub ? rollDice(row.sub.dice, ctx.deps.rng).total : undefined;
+  const subResult = row.sub ? rollDice(row.sub.dice, ctx.deps.rng) : undefined;
+  const subRoll = subResult?.total;
   const subRow = row.sub && subRoll !== undefined ? row.sub.rows.find((r) => subRoll >= r.min && subRoll <= r.max) : undefined;
-  return { roll, text: row.text, ...(subRoll !== undefined && subRow ? { sub: { roll: subRoll, text: subRow.text } } : {}) };
+  const faces = ({ expression, rolls }: typeof result) => rolls.length > 0 && rolls.length <= 200
+    ? { rolls, ...recordedDiceTerms(expression, rolls) } : {};
+  return {
+    roll, text: row.text, ...faces(result),
+    ...(subResult && subRow ? { sub: { roll: subResult.total, text: subRow.text, ...faces(subResult) } } : {}),
+  };
 }
 
 /** A criatura não tem Deslocamento: Agarrada, Impedida, Paralisada, Petrificada, Atordoada ou Inconsciente. */

@@ -1,3 +1,4 @@
+import { modifierDiceFields, recordedSheetDiceTerms } from './d20-playback';
 import { abilityCheckD20, d20StepNotes, rollD20, scrollOf, scrollReading } from 'rules-engine';
 import { type IntentData, type PatchOp, type Role, toPointer } from '../../shared/protocol';
 import { inventoryEntry } from './characters';
@@ -46,6 +47,8 @@ export function readScroll(ctx: SessionContext, playerId: string, role: Role, da
         dc: reading.checkDc,
         mode: d20.input.mode,
         dice: result.dice,
+        ...modifierDiceFields(result.steps),
+        ...recordedSheetDiceTerms(result, d20.input.mode),
         natural: result.natural,
         modifier: d20.input.modifier,
         total: result.total,

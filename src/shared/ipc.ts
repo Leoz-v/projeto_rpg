@@ -393,11 +393,12 @@ export interface TableView {
   rev: number;
   state: SessionState;
   chatFrom: number;
+  chatEpoch?: number;
 }
 
 export type TableEvent =
   | { kind: 'mapPing'; ping: MapPing }
-  | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; persistence?: CampaignPersistence }
+  | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; chatEpoch?: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
   | { kind: 'closed'; message: string };
 

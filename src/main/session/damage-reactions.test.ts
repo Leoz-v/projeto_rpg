@@ -109,7 +109,7 @@ describe('HostSession: damage reactions (note 0088)', () => {
     t.queue.push(5);
     expect(applied(t.react(proposal.id, 'stones_endurance'))).toBe(true);
     expect(t.session.state.proposals[proposal.id]?.amount).toBe(4);
-    expect(t.last('damage_reaction')).toMatchObject({ before: 12, after: 4, roll: { dice: '1d12', values: [5], total: 5 } });
+    expect(t.last('damage_reaction')).toMatchObject({ before: 12, after: 4, roll: { dice: '1d12', values: [5], total: 5, diceTerms: [{ sides: 12, count: 1, total: 5 }] } });
     expect(t.char().resourcesSpent['giant_ancestry']).toBe(1);
     expect(reason(t.react(t.blast().id, 'stones_endurance'))).toBe("Stone's Endurance: sem usos de Giant Ancestry");
   });

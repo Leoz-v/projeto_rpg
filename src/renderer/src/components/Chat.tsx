@@ -1,6 +1,8 @@
+import { PendingTrayRollEntry } from './PendingTrayRollEntry';
 import { sendIntent } from '../store/table';
 import { Icon } from './Icon';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import { createDiceChatReveal, type DiceChatReveal } from '../dice/chat-reveal';
 import { type ChatEntry, MAX_CHAT_HISTORY, type Role, type SessionState } from '../../../shared/protocol';
 import { ChatAuthor, chatAuthors } from './ChatAuthor';
 import { ChatHistory } from './ChatHistory';
@@ -42,7 +44,10 @@ import { TrinketRolledBody } from './Trinkets';
 /** Log da sessão (mensagens e rolagens) e campo de envio. */
 
 function Die({ part }: { part: RollPart }) {
-  const { sides, value, negative } = part;
+  const { sides, value, negative, custom } = part;
+  if (custom) return <span className="die" title={`d${custom.denomination} · d${sides}, face ${value}`}>
+    {negative ? `−(${custom.score})` : custom.score}
+  </span>;
   const mark = sides === 20 && value === 20 ? ' crit' : sides === 20 && value === 1 ? ' fumble' : '';
   return (
     <span className={`die${mark}`} title={`d${sides}${negative ? ' (subtrai)' : ''}`}>
@@ -51,7 +56,7 @@ function Die({ part }: { part: RollPart }) {
   );
 }
 
-function RollResult({ formula, rolls, total }: { formula: string; rolls: { sides: number; value: number }[]; total: number }) {
+function RollResult({ formula, rolls, total }: { formula: string; rolls: Omit<RollPart, 'negative'>[]; total: number }) {
   const { dice, modifier } = rollParts(formula, rolls);
   return (
     <p className="roll-result">
@@ -114,6 +119,7 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
           <RollResult formula={entry.formula} rolls={entry.rolls} total={entry.total} />
         </li>
       );
+    case 'tray_throw': return null;
     case 'hidden_roll':
       if (entry.silent) return null;
       return (
@@ -421,10 +427,15 @@ function Entry({ entry, context }: { entry: ChatEntry; context: EntryContext }) 
   }
 }
 
+// Until the native 3D adapter is connected, text results reveal immediately.
+const immediateReveal = createDiceChatReveal();
+
 interface ChatProps {
+  diceReveal?: DiceChatReveal;
   visible: boolean;
   state: SessionState;
   chatFrom: number;
+  chatEpoch?: number;
   viewer: ChatViewer;
 }
 
@@ -448,13 +459,14 @@ export function Chat(props: ChatProps) {
       </h2>
       {error && <p className="error" role="alert">{error}</p>}
       {/* Ao limpar, descarte também as páginas em trânsito, preservando o rascunho. */}
-      <Conversation key={state.campaign.id + (state.chat.length ? ':log' : ':empty')} {...props} />
+      <Conversation key={state.campaign.id + ':' + String(props.chatEpoch ?? 0) + (state.chat.length ? ':log' : ':empty')} {...props} />
       <ChatComposer />
     </section>
   );
 }
 
-function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
+function Conversation({ state, chatFrom, viewer, visible, diceReveal = immediateReveal }: ChatProps) {
+  const awaitingDice = useSyncExternalStore(diceReveal.subscribe, diceReveal.snapshot);
   const authors = useMemo(() => chatAuthors(state.players), [state.players]);
   const [error, setError] = useState<string | null>(null);
   // Páginas antigas do chat carregadas sob demanda, por campanha; a janela vem do estado (nota 0047).
@@ -469,7 +481,7 @@ function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
   const casters = useAfterRollCasters(state, viewer);
   const recent = useMemo(() => new Set(entries.slice(-10).map((e) => e.id)), [entries]);
   const context: EntryContext = { authors, state, viewer, masteryUsed, reactors, monsters, casters, recent };
-  const messages = useMemo(() => entries.filter((entry) => entry.kind !== 'hidden_roll' || !entry.silent), [entries]);
+  const messages = useMemo(() => entries.filter((entry) => entry.kind !== 'tray_throw' && (entry.kind !== 'hidden_roll' || !entry.silent)), [entries]);
 
   const loadOlder = async (): Promise<void> => {
     setError(null);
@@ -485,6 +497,10 @@ function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
   };
 
   const pending = [
+    ...(state.pendingTrayRolls ?? []).map(roll => <PendingTrayRollEntry key={roll.id} roll={roll}
+      name={state.players[roll.authorId]?.displayName ?? 'Jogador'} own={viewer.playerId === roll.authorId} gm={viewer.role === 'gm'}
+      canUseParked={diceReveal !== immediateReveal && (viewer.role === 'gm' || state.sharedDiceAccess !== 'gm')}
+      ownedDice={(state.sharedDice ?? []).filter(die => die.ownerId === viewer.playerId)} />),
     ...Object.values(state.pendingAttacks).map((p) => <PendingAttackEntry key={p.id} pending={p} state={state} viewer={viewer} />),
     ...Object.values(state.pendingInspirations).map((p) => <PendingInspirationEntry key={p.id} pending={p} state={state} viewer={viewer} />),
     ...Object.values(state.pendingZeroHp).map((p) => <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />),
@@ -497,7 +513,11 @@ function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
         visible={visible}
         messages={messages}
         lastId={messages.at(-1)?.id}
-        renderEntry={(entry) => <Entry entry={entry} context={context} />}
+        renderEntry={(entry) => awaitingDice.has(entry.id) ? (
+          <li className="entry chat-dice-pending">
+            <span role="status">Rolando dados…</span>
+          </li>
+        ) : <Entry entry={entry} context={context} />}
         pending={pending}
         older={first > 0 && (
           <button type="button" className="link" disabled={loadingOlder} onClick={() => void loadOlder()}>
@@ -510,7 +530,7 @@ function Conversation({ state, chatFrom, viewer, visible }: ChatProps) {
             <Icon name="feather-pointed" />
             <strong>Início da conversa</strong>
             <span>Envie uma mensagem ou role um dado.</span>
-            <span><code>/r 2d6+3</code> para a mesa<br /><code>/gr 1d20</code> só para você e o mestre</span>
+            <span><code>/r 2d6+3</code> para a mesa<br /><code>/tray 2d6</code> para arremessar no chat<br /><code>/gr 1d20</code> só para você e o mestre</span>
           </div>
         )}
       </ChatHistory>

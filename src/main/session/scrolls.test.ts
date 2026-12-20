@@ -81,7 +81,7 @@ describe('HostSession: spell scrolls (note 0076)', () => {
     const ok = table([20], { variantId: 'level_6', spellId: 'disintegrate' });
     const modifier = ok.sheet()?.abilities.int.modifier;
     expect(applied(ok.read())).toBe(true);
-    expect(ok.last('scroll_check')).toMatchObject({ ability: 'int', dc: 16, natural: 20, modifier, success: true });
+    expect(ok.last('scroll_check')).toMatchObject({ ability: 'int', dc: 16, natural: 20, modifier, success: true, diceTerms: [{ sides: 20, count: 1, total: 20 }] });
     expect(ok.last('spell_cast')).toMatchObject({ effect: { saveDc: 17 } });
     expect(ok.character().inventory.items).toEqual([]);
 
@@ -207,7 +207,16 @@ describe('HostSession: NPC scrolls', () => {
     expect(applied(t.read())).toBe(true);
     expect(t.token().npcInventory?.inventory.items).toEqual([]);
     expect(t.session.state.chat.some(e => e.kind === 'spell_cast')).toBe(false);
-    expect(t.session.state.chat.findLast(e => e.kind === 'monster_action')?.notes.some(note => note.includes('Falha: pergaminho perdido'))).toBe(true);
+    const check = t.session.state.chat.findLast(e => e.kind === 'monster_action');
+    expect(check?.notes.some(note => note.includes('Falha: pergaminho perdido'))).toBe(true);
+    expect(check?.scrollRoll).toMatchObject({ rolls: [{ sides: 20, value: 1 }], diceTerms: [{ sides: 20, count: 1, total: 1 }] });
+    expect(t.session.viewFor(ANA.playerId).chat.find(e => e.id === check?.id)).toHaveProperty('scrollRoll');
+    expect(t.session.viewFor(BRUNO.playerId).chat.find(e => e.id === check?.id)).toHaveProperty('scrollRoll');
+    const mapId = t.token().mapId;
+    expect(applied(t.session.handle(GM.playerId, {
+      kind: 'fog.manual.paint', data: { mapId, mode: 'cover', cells: [{ x: 1, y: 0 }] },
+    }))).toBe(true);
+    expect(t.session.viewFor(BRUNO.playerId).chat.find(e => e.id === check?.id)).not.toHaveProperty('scrollRoll');
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);
   });
   it('casts after a successful check and uses native concentration', () => {
@@ -215,6 +224,7 @@ describe('HostSession: NPC scrolls', () => {
     expect(applied(t.approve(1))).toBe(true);
     expect(applied(t.read())).toBe(true);
     expect(t.token().concentration?.spellId).toBe('hold_person');
+    expect(t.session.state.chat.findLast(e => e.kind === 'monster_action')?.scrollRoll?.rolls).toEqual([{ sides: 20, value: 20 }]);
     expect(t.session.state.chat.findLast(e => e.kind === 'spell_cast')).toMatchObject({ spellId: 'hold_person', concentration: true });
     expect(t.token().npcInventory?.inventory.items).toEqual([]);
     expect(SessionStateSchema.safeParse(t.session.state).success).toBe(true);

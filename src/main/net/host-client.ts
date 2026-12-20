@@ -110,6 +110,7 @@ export class HostClient {
   private stateError: string | undefined;
   /** Posição de `current.chat[0]` no log do Host (janela do chat, nota 0047). */
   private chatStart: number;
+  private chatViewEpoch = 0;
   /** Pedidos de histórico do chat em andamento, pelo `id` do `ChatHistoryRequest`. */
   private readonly histories = new Map<string, { resolve: (page: ChatHistoryPage) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
   /** Downloads em andamento, pelo `id` do `AssetRequest`. */
@@ -251,6 +252,10 @@ export class HostClient {
   }
 
   /** Posição de `state.chat[0]` no log completo do Host. */
+  get chatEpoch(): number {
+    return this.chatViewEpoch;
+  }
+
   get chatFrom(): number {
     return this.chatStart;
   }
@@ -475,6 +480,7 @@ export class HostClient {
         this.resyncing = false;
         clearTimeout(this.resyncTimer);
         this.chatStart = message.payload.chatFrom;
+        this.chatViewEpoch++;
         this.update(message.payload.state, message.payload.rev);
         return;
       case 'ChatHistory': {
@@ -486,7 +492,7 @@ export class HostClient {
         return;
       }
       case 'StatePatch':
-        this.patch(message.payload.rev, message.payload.baseRev, message.payload.ops);
+        this.patch(message.payload.rev, message.payload.baseRev, message.payload.ops, message.payload.chatViewChanged === true);
         return;
       case 'Ping':
         this.write({ type: 'Pong', replyTo: message.id, payload: { t: message.payload.t } });
@@ -523,15 +529,22 @@ export class HostClient {
     }
   }
 
-  private patch(rev: number, baseRev: number, ops: Parameters<typeof applyPatch>[1]): void {
+  private patch(rev: number, baseRev: number, ops: Parameters<typeof applyPatch>[1], chatViewChanged: boolean): void {
     if (this.resyncing || rev <= this.revision) return;
     if (baseRev !== this.revision) {
       this.resync();
       return;
     }
     try {
-      const next = applyPatch(this.current, ops);
+      const localOps = this.chatStart === 0 ? ops : ops.flatMap(op => {
+        const index = op.op === 'replace' ? /^\/chat\/(\d+)$/.exec(op.path)?.[1] : undefined;
+        if (index === undefined) return [op];
+        const local = Number(index) - this.chatStart;
+        return local < 0 ? [] : [{ ...op, path: '/chat/' + String(local) }];
+      });
+      const next = applyPatch(this.current, localOps);
       if (ops.some((op) => op.path === '/chat')) this.chatStart = 0;
+      if (chatViewChanged) this.chatViewEpoch++;
       this.update(next, rev);
     } catch (err: unknown) {
       if (!(err instanceof PatchError)) throw err;

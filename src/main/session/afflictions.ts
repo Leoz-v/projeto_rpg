@@ -21,6 +21,7 @@ import { conditionHolder, withAfflictions, withCauses, withGuard } from './condi
 import { sessionCompendium } from './content';
 import { type SessionContext, violation } from './context';
 import { gainExhaustion } from './hazards';
+import { createEnvironmentRollBudget, recordDice } from './environment-rolls';
 import { applyItemFailure } from './items';
 import { ConditionLedger, imposeConditions, liftConditions } from './spell-effects';
 import { footprintOf } from './templates';
@@ -47,7 +48,7 @@ const findAffliction = (ctx: SessionContext, id: string): Affliction | undefined
 
 type Entry = Extract<ChatEntry, { kind: 'affliction' }>;
 
-function entry(ctx: SessionContext, playerId: string, character: SessionCharacter, affliction: Affliction, event: Entry['event'], notes: readonly string[]): PatchOp {
+function entry(ctx: SessionContext, playerId: string, character: SessionCharacter, affliction: Affliction, event: Entry['event'], notes: readonly string[], roll?: Entry['roll']): PatchOp {
   return ctx.appendChat({
     kind: 'affliction',
     ...ctx.entryBase(playerId),
@@ -55,6 +56,7 @@ function entry(ctx: SessionContext, playerId: string, character: SessionCharacte
     characterName: character.name,
     afflictionName: affliction.name.slice(0, 100),
     event,
+    ...(roll ? { roll } : {}),
     notes: notes.slice(0, 50).map((n) => n.slice(0, 200)),
   });
 }
@@ -80,14 +82,16 @@ function replaced(conditions: ConditionState, id: string, next: AfflictionState 
 }
 
 /** Uma salvaguarda rolada pelo Host para o personagem, sem esperar ninguém (combater, recuperar, o demônio). */
-function ownSave(ctx: SessionContext, sheet: DerivedSheet, save: { ability: Ability; dc: number }, advantage: boolean): { success: boolean; note: string } {
+function ownSave(ctx: SessionContext, sheet: DerivedSheet, save: { ability: Ability; dc: number }, advantage: boolean): { success: boolean; note: string; roll?: Entry['roll'] } {
   const roll = sheetD20(sheet, { kind: 'save', ability: save.ability }, advantage ? { advantage: true } : {});
   if (!roll) return { success: false, note: 'Sem a salvaguarda na ficha' };
-  const result = rollD20({ ...roll.input, dc: save.dc }, ctx.deps.rng);
+  const recorded = recordDice(ctx.deps.rng);
+  const result = rollD20({ ...roll.input, dc: save.dc }, recorded.rng);
+  const playback = createEnvironmentRollBudget().roll({ rolls: recorded.rolls, total: result.total });
   const success = result.success === true;
   const how = roll.input.mode === 'advantage' ? ' (Vantagem)' : roll.input.mode === 'disadvantage' ? ' (Desvantagem)' : '';
   const steps = d20StepNotes(result.steps);
-  return { success, note: `${ABILITY_SHORT[save.ability]} ${result.total} contra CD ${save.dc}${how}: ${success ? 'sucesso' : 'falha'}${steps.length > 0 ? ` (${steps.join('; ')})` : ''}` };
+  return { success, ...(playback ? { roll: playback } : {}), note: `${ABILITY_SHORT[save.ability]} ${result.total} contra CD ${save.dc}${how}: ${success ? 'sucesso' : 'falha'}${steps.length > 0 ? ` (${steps.join('; ')})` : ''}` };
 }
 
 /** A Exaustão que o contágio prendeu (Cackle Fever) sai com ele. */
@@ -144,14 +148,15 @@ export function infect(ctx: SessionContext, playerId: string, ledger: ConditionL
   if (!holder?.character) return [];
   const { character } = holder;
   if (stateIn(holder.state, affliction.id)) return [];
-  const days = affliction.incubation !== undefined ? Math.max(1, rollDice(affliction.incubation, ctx.deps.rng).total) : undefined;
+  const incubation = affliction.incubation !== undefined ? rollDice(affliction.incubation, ctx.deps.rng) : undefined;
+  const days = incubation ? Math.max(1, incubation.total) : undefined;
   // Quem amaldiçoou, para acabar quando ele morre (nota 0137).
   const source = from !== undefined && affliction.endsWithSource ? { from } : {};
   const state = replaced(holder.state, affliction.id, { id: affliction.id, ...(days !== undefined ? { incubating: Math.min(30, days) } : {}), ...source });
   ledger.set(holder.path, state);
   const ops: PatchOp[] = [{ op: 'replace', path: holder.path, value: state }];
-  if (days !== undefined) {
-    ops.push(entry(ctx, playerId, character, affliction, 'infected', [...notes, `Incubação ${affliction.incubation ?? ''}: os efeitos começam em ${days} dia(s), no amanhecer`]));
+  if (incubation && days !== undefined) {
+    ops.push(entry(ctx, playerId, character, affliction, 'infected', [...notes, `Incubação ${affliction.incubation ?? ''}: os efeitos começam em ${days} dia(s), no amanhecer`], createEnvironmentRollBudget().roll(incubation)));
     return ops;
   }
   const symptoms = startSymptoms(ctx, playerId, ledger, token, affliction);
@@ -361,10 +366,10 @@ export function careForAffliction(ctx: SessionContext, playerId: string, role: R
     if (!sheet) throw violation('O personagem ainda não tem ficha');
     const save = ownSave(ctx, sheet, recuperation, false);
     const notes = [`${recuperation.days} dias de recuperação`, save.note];
-    if (!save.success) return [entry(ctx, playerId, character, affliction, 'care', notes)];
+    if (!save.success) return [entry(ctx, playerId, character, affliction, 'care', notes, save.roll)];
     const state = replaced(holder.state, affliction.id, { ...current, advantage: true });
     notes.push('Vantagem para combater o contágio até o próximo amanhecer');
-    return [{ op: 'replace', path: holder.path, value: state }, entry(ctx, playerId, character, affliction, 'care', notes)];
+    return [{ op: 'replace', path: holder.path, value: state }, entry(ctx, playerId, character, affliction, 'care', notes, save.roll)];
   }
   const { ointment } = affliction;
   if (!ointment) throw violation(`${affliction.name} não se trata com pomada`);
@@ -416,7 +421,7 @@ function fight(ctx: SessionContext, playerId: string, ledger: ConditionLedger, t
     notes.push(`Exaustão ${from} → ${state.exhaustion}`);
   }
   if (outcome.ends) {
-    ops.push(entry(ctx, playerId, character, affliction, 'fight', notes));
+    ops.push(entry(ctx, playerId, character, affliction, 'fight', notes, save.roll));
     ops.push(...endOn(ctx, playerId, ledger, token, affliction, affliction.fight.successes !== undefined && affliction.fight.successes > 1 ? `${affliction.fight.successes} sucessos` : 'Venceu', outcome.immune));
     return ops;
   }
@@ -426,7 +431,7 @@ function fight(ctx: SessionContext, playerId: string, ledger: ConditionLedger, t
   if (outcome.successes !== undefined) next.successes = outcome.successes;
   const state = replaced(after.state, affliction.id, next);
   ledger.set(after.path, state);
-  ops.push({ op: 'replace', path: after.path, value: state }, entry(ctx, playerId, character, affliction, 'fight', notes));
+  ops.push({ op: 'replace', path: after.path, value: state }, entry(ctx, playerId, character, affliction, 'fight', notes, save.roll));
   return ops;
 }
 
@@ -537,11 +542,12 @@ export function afflictionsAtDawn(ctx: SessionContext, playerId: string): PatchO
         continue;
       }
       if (affliction.maxHpLoss !== undefined) {
-        const roll = Math.max(0, rollDice(affliction.maxHpLoss, ctx.deps.rng).total);
+        const result = rollDice(affliction.maxHpLoss, ctx.deps.rng);
+        const roll = Math.max(0, result.total);
         const lost = Math.min(10000, (current.maxHpLost ?? 0) + roll);
         const state = replaced(holder.state, a.id, { ...current, maxHpLost: lost });
         ledger.set(holder.path, state);
-        ops.push({ op: 'replace', path: holder.path, value: state }, loseMaxHp(ctx, character, lost), entry(ctx, playerId, character, affliction, 'symptoms', [`Os PV máximos caem ${roll} (${affliction.maxHpLoss}); ${lost} no total`]));
+        ops.push({ op: 'replace', path: holder.path, value: state }, loseMaxHp(ctx, character, lost), entry(ctx, playerId, character, affliction, 'symptoms', [`Os PV máximos caem ${roll} (${affliction.maxHpLoss}); ${lost} no total`], createEnvironmentRollBudget().roll(result)));
       }
       if (affliction.fight?.at === 'dawn') ops.push(...fight(ctx, playerId, ledger, token, affliction, 'Amanhecer'));
       // A pomada e a Vantagem da recuperação duram até aqui.
@@ -636,15 +642,15 @@ export function afflictionsAtTurnEnd(ctx: SessionContext, playerId: string, toke
           ledger.set(holder.path, state);
           ops.push(...lifted.ops, { op: 'replace', path: holder.path, value: state });
         }
-        ops.push(entry(ctx, playerId, character, affliction, 'laughter_ended', [over ? '1 minuto: sucesso automático' : (save?.note ?? ''), ...lifted.notes]));
+        ops.push(entry(ctx, playerId, character, affliction, 'laughter_ended', [over ? '1 minuto: sucesso automático' : (save?.note ?? ''), ...lifted.notes], save?.roll));
       } else if (save) {
-        ops.push(entry(ctx, playerId, character, affliction, 'fight', ['Fim do turno: continua rindo', save.note]));
+        ops.push(entry(ctx, playerId, character, affliction, 'fight', ['Fim do turno: continua rindo', save.note], save.roll));
       }
     }
     if (a.controlled && affliction.possession) {
       const save = ownSave(ctx, sheet, affliction.possession, false);
       if (!save.success) {
-        ops.push(entry(ctx, playerId, character, affliction, 'fight', ['Fim do turno: o demônio continua no controle', save.note]));
+        ops.push(entry(ctx, playerId, character, affliction, 'fight', ['Fim do turno: o demônio continua no controle', save.note], save.roll));
         continue;
       }
       const holder = ledger.holder(token);
@@ -654,7 +660,7 @@ export function afflictionsAtTurnEnd(ctx: SessionContext, playerId: string, toke
       delete next.controlled;
       const state = replaced(holder.state, a.id, next);
       ledger.set(holder.path, state);
-      ops.push({ op: 'replace', path: holder.path, value: state }, entry(ctx, playerId, character, affliction, 'regained', [save.note]));
+      ops.push({ op: 'replace', path: holder.path, value: state }, entry(ctx, playerId, character, affliction, 'regained', [save.note], save.roll));
     }
   }
   return ops;

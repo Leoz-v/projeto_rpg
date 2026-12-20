@@ -170,5 +170,6 @@ describe('HostSession: spell slots recovered (note 0111)', () => {
     expect(applied(cast(1))).toBe(true);
     expect(t.character().spellSlotsSpent.byLevel).toEqual({ '1': 1 });
     expect(t.last('spell_cast')?.notes).toContain('Teste: d4 = 3');
+    expect(t.last('spell_cast')?.slotRefundDie).toEqual({ sides: 4, value: 3 });
   });
 });

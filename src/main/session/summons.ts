@@ -51,7 +51,8 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
 
   // As criaturas: o bloco dentro da magia (nota 0126), ou as do compêndio, escolhidas (e conferidas pelo motor) ou sorteadas pelo Host.
   const notes: string[] = [];
-  const picked = offer.block ? blockPicks(source, offer.block, data) : compendiumPicks(ctx, source, data, notes);
+  const selection = offer.block ? { picks: blockPicks(source, offer.block, data), die: undefined } : compendiumPicks(ctx, source, data, notes);
+  const picked = selection.picks;
   const ids = picked.map((p) => p.monsterId);
   const sharedOps = offer.block ? sharedResistance(ctx, playerId, source, offer.block, data, own) : [];
   // No máximo tantas ao mesmo tempo (os sete Specters; nota 0120).
@@ -92,6 +93,7 @@ export function placeSummons(ctx: SessionContext, playerId: string, role: Role, 
         summonerName: summoner.name,
         sourceName: source.name.slice(0, 100),
         creatures: created.map((t) => ({ tokenId: t.id, name: t.name })),
+        ...(selection.die ? { randomDraw: { sourceTokenId: own.id, die: selection.die, ...(own.hidden ? { gmOnly: true as const } : {}) } } : {}),
         notes: [...notes, ...(offer.duration !== undefined ? [`Duração: ${offer.duration}`] : [])].slice(0, 50),
       }),
     ],
@@ -106,17 +108,24 @@ interface Picked {
   size: Token['size'];
 }
 
+// Dados com representação na bandeja 3D dentro do limite de opções da oferta.
+const DRAW_DIE_SIDES = new Set([2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 30]);
+
 /** As do compêndio: escolhidas e conferidas pelo motor, ou sorteadas pelo Host (Bag of Tricks). */
-function compendiumPicks(ctx: SessionContext, source: Source, data: IntentData<'summon.place'>, notes: string[]): Picked[] {
+function compendiumPicks(ctx: SessionContext, source: Source, data: IntentData<'summon.place'>, notes: string[]): { picks: Picked[]; die?: { sides: number; value: number } } {
   const { offer } = source;
+  let die: { sides: number; value: number } | undefined;
   if (data.shared !== undefined) throw violation(`${source.name} não dá Resistência a quem invoca`);
   const ids = data.picks.map((pick) => {
     if (pick.variant !== undefined) throw violation(`${source.name} não tem variantes`);
     if (offer.random) {
       if (pick.monsterId !== undefined) throw violation(`${source.name} sorteia a criatura`);
-      const option = offer.options[ctx.deps.rng.roll(offer.options.length) - 1];
+      const sides = offer.options.length;
+      const value = ctx.deps.rng.roll(sides);
+      const option = offer.options[value - 1];
       if (!option) throw violation('Sorteio sem criatura');
-      notes.push(`Sorteio (d${offer.options.length}): ${option.name}`);
+      if (DRAW_DIE_SIDES.has(sides)) die = { sides, value };
+      notes.push(`Sorteio (d${sides}): ${option.name}`);
       return option.monsterId;
     }
     if (pick.monsterId === undefined) throw violation('Escolha a criatura');
@@ -125,11 +134,12 @@ function compendiumPicks(ctx: SessionContext, source: Source, data: IntentData<'
   if (offer.random && ids.length > 1) throw violation(`${source.name}: uma criatura por uso`);
   const checked = checkSummonPicks(offer.options, ids);
   if (!checked.ok) throw violation(checked.error);
-  return ids.map((id) => {
+  const picks = ids.map((id) => {
     const option = offer.options.find((o) => o.monsterId === id);
     if (!option) throw violation('Criatura fora das opções desta invocação');
     return { monsterId: option.monsterId, name: option.name, size: option.size };
   });
+  return { picks, ...(die ? { die } : {}) };
 }
 
 type BlockOffer = NonNullable<SummonOffer['block']>;

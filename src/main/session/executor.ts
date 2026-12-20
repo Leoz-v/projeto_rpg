@@ -1,9 +1,13 @@
 import { addEvent, automateCombat, beginCombat, endCombat, prepareCombat, syncDefeat } from './combat-dock';
-import { areaRestSeconds, currentHitPoints, isDying, previousTurn } from 'rules-engine';
+import { areaRestSeconds, currentHitPoints, InvalidCampaignDice, isDying, previousTurn } from 'rules-engine';
 import { applyPatch, chatBefore, type ChatEntry, chatWindow, type Intent, type IntentData, type PatchOp, type Role, type SessionState, toPointer } from '../../shared/protocol';
-import { opsFor, viewOf, concealEntries, invalidTargetOps, redactEntry } from './visibility';
+import { opsFor, viewOf, concealEntries, invalidTargetOps, projectChatPage } from './visibility';
 import { resolveMapPing } from './map-ping';
 import { transferParty } from './party-transfer';
+import { customDiceTermOps, worldDiceDesignOps } from './custom-dice';
+import { ManualSheetRolls, type ManualSheetRollIntent } from './manual-sheet-rolls';
+import { chatRollOps, expireTrayRolls, trayRollOps } from './pending-tray-rolls';
+import { sharedDiceOps } from './shared-dice';
 import { type Identity, type IntentOutcome, Rejection, SessionContext, type SessionDeps, type StateChange, notAllowed, violation } from './context';
 import { applyProposal, forceSave, makeAttack, proposalOf, rollDamage, rollFromSheet, useMastery } from './attacks';
 import { addAdjustment, setAdjustmentEnabled, updateAdjustment, addItem, createCharacter, removeCharacter, removeItem, rollScores, prepareDruidSpells, prepareWizardSpells, updateBiography, updateNpcBiography, updateCharacter, updateItem } from './characters';
@@ -41,6 +45,7 @@ import { orphanRepeats, repeatSaveNow } from './repeat-saves';
 import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
+import { rollFromDescription } from './inline-rolls';
 import { rollNpcD20 } from './npc-rolls';
 import { rollTrinket } from './trinkets';
 import { advanceTravel, rollTravel, setTravel } from './travel';
@@ -48,7 +53,7 @@ import { cancelCrafting, startCrafting, workOnCrafting } from './crafting';
 import { dismountToken, mountAftermath, mountToken, setUnderwater } from './mounts';
 import { applyHazard, endHazard } from './hazards';
 import { applyAffliction, careForAffliction, cursesOfGoneSources, endAffliction, possessionSeizes } from './afflictions';
-import { createMap, createToken, moveToken, moveTokenRoute, removeToken, roll, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
+import { createMap, createToken, moveToken, moveTokenRoute, removeToken, setPlayerTargets, setTokenDead, setTokenHidden, updateMap, updateToken } from './map-tokens';
 import { castFromItem, changeCharges, dawn } from './item-charges';
 import { endedFeatures, useFeature } from './features';
 import { useItem } from './items';
@@ -76,6 +81,7 @@ export type { Identity, IntentOutcome, IntentResultPayload, SessionDeps, StateCh
  */
 export class HostSession extends SessionContext {
   private revision = 0;
+  private readonly manualRolls = new ManualSheetRolls();
   private previous: SessionState | undefined;
 
   /**
@@ -91,11 +97,22 @@ export class HostSession extends SessionContext {
   ) {
     super(deps);
     const players = Object.fromEntries(
-      Object.entries(restored?.players ?? {}).map(([id, p]) => [id, { displayName: p.displayName, role: 'player' as const, connected: false }]),
+      Object.entries(restored?.players ?? {}).map(([id, p]) => [id, { ...p, role: 'player' as const, connected: false }]),
     );
     this.current = {
       campaign: restored?.campaign ?? campaign,
-      players: { ...players, [gm.playerId]: { displayName: gm.displayName, role: 'gm', connected: true } },
+      players: { ...players, [gm.playerId]: { ...players[gm.playerId], displayName: gm.displayName, role: 'gm', connected: true } },
+      ...(restored?.sharedDice === undefined ? {} : { sharedDice: restored.sharedDice }),
+      ...(restored?.interactiveDicePolicy === undefined ? {} : { interactiveDicePolicy: restored.interactiveDicePolicy }),
+      ...(restored?.sharedDiceAccess === undefined ? {} : { sharedDiceAccess: restored.sharedDiceAccess }),
+      ...(restored?.sharedDiceDefaultFinish === undefined ? {} : { sharedDiceDefaultFinish: restored.sharedDiceDefaultFinish }),
+      ...(restored?.sharedDiceDefaultEffect === undefined ? {} : { sharedDiceDefaultEffect: restored.sharedDiceDefaultEffect }),
+      ...(restored?.customDiceTerms === undefined ? {} : { customDiceTerms: restored.customDiceTerms }),
+      ...(restored?.diceRoleStyles === undefined ? {} : { diceRoleStyles: restored.diceRoleStyles }),
+      ...(restored?.worldDiceDesigns === undefined ? {} : { worldDiceDesigns: restored.worldDiceDesigns }),
+      ...(restored?.diceRollFinishes === undefined ? {} : { diceRollFinishes: restored.diceRollFinishes }),
+      ...(restored?.diceRollEffects === undefined ? {} : { diceRollEffects: restored.diceRollEffects }),
+      ...(restored?.pendingTrayRolls === undefined ? {} : { pendingTrayRolls: restored.pendingTrayRolls }),
       chat: restored?.chat ?? [],
       maps: restored?.maps ?? {},
       activeMapId: restored?.activeMapId ?? null,
@@ -154,34 +171,40 @@ export class HostSession extends SessionContext {
   chatHistory(playerId: string, before: number, limit: number): { from: number; entries: ChatEntry[] } {
     const { from, entries } = chatBefore(this.current.chat, before, limit);
     const viewer = { playerId, role: this.roleOf(playerId) ?? 'player' } as const;
-    return { from, entries: entries.map((entry) => redactEntry(entry, viewer, this.current.tokens)) };
+    return { from, entries: projectChatPage(this.current, viewer, entries, this.vision) };
   }
 
   /** O patch para um jogador: mesmo `rev`, operações filtradas (podem ficar vazias). */
   patchFor(change: StateChange, playerId: string): StateChange {
-    return {
-      ...change,
-      ops: opsFor(
-        change.ops,
-        { playerId, role: this.roleOf(playerId) ?? 'player' },
-        this.current,
-        change.rev === this.revision ? this.previous : undefined,
-        this.vision,
-      ),
-    };
+    const projection: Pick<StateChange, 'chatViewChanged'> = {};
+    const ops = opsFor(
+      change.ops,
+      { playerId, role: this.roleOf(playerId) ?? 'player' },
+      this.current,
+      change.rev === this.revision ? this.previous : undefined,
+      this.vision,
+      () => { projection.chatViewChanged = true; },
+    );
+    return { ...change, ops, ...projection };
   }
 
   /** Conexão aceita no handshake: registra o jogador ou o marca como conectado. */
   connect(identity: Identity): StateChange {
     const known = this.current.players[identity.playerId];
     const role: Role = identity.playerId === this.gm.playerId ? 'gm' : (known?.role ?? 'player');
-    return this.commit([{ op: 'add', path: toPointer('players', identity.playerId), value: { displayName: identity.displayName, role, connected: true } }]);
+    return this.commit([{ op: 'add', path: toPointer('players', identity.playerId), value: { ...known, displayName: identity.displayName, role, connected: true } }]);
   }
 
   /** Conexão caiu. Sem mudança se o jogador não estava conectado. */
   disconnect(playerId: string): StateChange | undefined {
+    this.manualRolls.disconnect(playerId, this.deps.now());
     if (!this.isConnected(playerId)) return undefined;
-    return this.commit([{ op: 'replace', path: toPointer('players', playerId, 'connected'), value: false }]);
+    return this.commit([{ op: 'replace', path: toPointer('players', playerId, 'connected'), value: false }, ...expireTrayRolls(this, playerId)]);
+  }
+
+  settleExpiredTrayRolls(): StateChange | undefined {
+    const ops = expireTrayRolls(this);
+    return ops.length ? this.commit(ops) : undefined;
   }
 
   handle(playerId: string, intent: Intent): IntentOutcome {
@@ -193,9 +216,16 @@ export class HostSession extends SessionContext {
         const mapPing = resolveMapPing(this, playerId, intent.data);
         return { result: { status: 'applied', rev: this.revision }, mapPing };
       }
+      if (intent.kind === 'roll.manual_prepare' || intent.kind === 'roll.manual_attack_prepare' || intent.kind === 'roll.manual_damage_prepare' || intent.kind === 'roll.manual_hit_die_prepare' || intent.kind === 'roll.manual_throw' || intent.kind === 'roll.manual_cancel') {
+        const ops = this.manualRolls.handle(this, playerId, role, intent);
+        if (!ops) return { result: { status: 'applied', rev: this.revision } };
+        const change = this.commit(ops);
+        return { result: { status: 'applied', rev: change.rev }, change };
+      }
       const change = this.commit(this.opsFor(playerId, role, intent));
       return { result: { status: 'applied', rev: change.rev }, change };
     } catch (err: unknown) {
+      if (err instanceof InvalidCampaignDice) return { result: { status: 'rejected', code: 'rule_violation', message: err.message } };
       if (err instanceof Rejection) return { result: { status: 'rejected', code: err.code, message: err.message } };
       return { result: { status: 'rejected', code: 'internal_error', message: 'Erro interno do Host' } };
     }
@@ -225,16 +255,18 @@ export class HostSession extends SessionContext {
     const targetOps = invalidTargetOps(committed, this.vision);
     this.current = applyPatch(committed, targetOps);
     ops.push(...targetOps);
+    if (ops.some(op => op.path === '/rest')) this.manualRolls.restChanged(this.deps.now());
     this.previous = before;
     const baseRev = this.revision;
     this.revision += 1;
     return { rev: this.revision, baseRev, ops };
   }
 
-  private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' | 'map.ping' }>): PatchOp[] {
+  private opsFor(playerId: string, role: Role, intent: Exclude<Intent, { kind: 'session.resync' | 'map.ping' } | ManualSheetRollIntent>): PatchOp[] {
     switch (intent.kind) {
       case 'chat.clear':
         this.requireGm(role);
+        if (this.current.pendingTrayRolls?.length) throw violation('Termine os arremessos pendentes antes de limpar o chat.');
         // As decisões em aberto ainda podem consultar a rolagem de origem.
         if ([this.current.proposals, this.current.pendingSaves, this.current.pendingAttacks,
           this.current.pendingInspirations, this.current.pendingZeroHp].some((pending) => Object.keys(pending).length > 0)) {
@@ -243,8 +275,42 @@ export class HostSession extends SessionContext {
         return [{ op: 'replace', path: '/chat', value: [] }];
       case 'chat.message':
         return [this.appendChat({ kind: 'message', ...this.entryBase(playerId), text: intent.data.text })];
+      case 'dice.world_design_save':
+      case 'dice.world_design_remove':
+        return worldDiceDesignOps(this, role, intent);
+      case 'dice.actor_style':
+      case 'dice.actor_finish':
+      case 'dice.player_finish':
+      case 'dice.roll_effect':
+      case 'dice.role_style':
+      case 'dice.roll_finish':
+      case 'dice.tray_effect':
+      case 'dice.tray_finish':
+      case 'dice.tray_access':
+      case 'dice.place':
+      case 'dice.restyle':
+      case 'dice.effect':
+      case 'dice.move':
+      case 'dice.remove':
+      case 'dice.throw':
+      case 'dice.throw_group':
+        return sharedDiceOps(this, playerId, role, intent);
+      case 'dice.term_save':
+      case 'dice.term_remove':
+        return customDiceTermOps(this, role, intent);
+      case 'dice.inline_roll':
+        return rollFromDescription(this, playerId, role, intent.data);
+      case 'dice.interactive_policy':
+        this.requireGm(role);
+        return [{ op: 'add', path: '/interactiveDicePolicy', value: intent.data.policy }];
+      case 'dice.tray_roll_start':
+      case 'dice.tray_roll_throw':
+      case 'dice.tray_roll_parked':
+      case 'dice.tray_roll_spawn':
+      case 'dice.tray_roll_finish':
+        return trayRollOps(this, playerId, role, intent);
       case 'dice.roll':
-        return [this.appendChat(roll(this, playerId, intent.data))];
+        return chatRollOps(this, playerId, role, intent.data);
       case 'token.route':
         return moveTokenRoute(this, playerId, role, intent.data);
       case 'token.move':

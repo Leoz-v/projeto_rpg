@@ -1,4 +1,4 @@
-import { type Rng, rollDice } from './dice';
+import { type DiceRoll, type Rng, rollDice } from './dice';
 import type { Dice } from '../schemas/common';
 import type { D20Rule, RollMode, SourceLabel } from './types';
 
@@ -34,7 +34,7 @@ export type D20Step =
   | { kind: 'count_as_20'; value: number; source?: SourceLabel | undefined }
   | { kind: 'minimum_die'; from: number; to: number; source?: SourceLabel | undefined }
   | { kind: 'modifier'; value: number; total: number }
-  | { kind: 'bonus_dice'; dice: string; subtract: boolean; rolls: number[]; value: number; total: number; source?: SourceLabel | undefined }
+  | { kind: 'bonus_dice'; dice: string; subtract: boolean; rolls: number[]; faces: DiceRoll['rolls']; value: number; total: number; source?: SourceLabel | undefined }
   | { kind: 'minimum_total'; from: number; to: number; source?: SourceLabel | undefined }
   | { kind: 'auto_success'; source?: SourceLabel | undefined }
   | { kind: 'auto_fail'; source?: SourceLabel | undefined };
@@ -44,6 +44,8 @@ export interface D20RollResult {
   dice: number[];
   /** O d20 mantido, antes de `minimum_die`: decide crítico e falha crítica. */
   natural: number;
+  /** Posição física mantida; em empate, usa o primeiro dado. */
+  keptIndex?: number;
   /** O d20 que entra no total (depois de `minimum_die`). */
   die: number;
   total: number;
@@ -73,7 +75,7 @@ function strongest<R extends D20Rule['rule']>(
   return best;
 }
 
-export function rollD20(input: D20RollInput, rng: Rng): D20RollResult {
+export function rollD20(input: D20RollInput, rng: Rng): D20RollResult & { keptIndex: number } {
   const rules = input.rules ?? [];
   const steps: D20Step[] = [];
 
@@ -114,7 +116,7 @@ export function rollD20(input: D20RollInput, rng: Rng): D20RollResult {
     const roll = rollDice(bonus.dice, rng);
     const value = bonus.subtract ? -roll.total : roll.total;
     total += value;
-    steps.push({ kind: 'bonus_dice', dice: bonus.dice, subtract: bonus.subtract, rolls: roll.rolls.map((r) => r.value), value, total, source: bonus.source });
+    steps.push({ kind: 'bonus_dice', dice: bonus.dice, subtract: bonus.subtract, rolls: roll.rolls.map((r) => r.value), faces: roll.rolls, value, total, source: bonus.source });
   }
   const minimumTotal = strongest(rules, 'minimum_total', (a, b) => a.value > b.value);
   if (minimumTotal && total < minimumTotal.value) {
@@ -136,5 +138,5 @@ export function rollD20(input: D20RollInput, rng: Rng): D20RollResult {
     }
   }
 
-  return { dice, natural, die, total, critical, fumble: natural === 1, success, steps };
+  return { dice, natural, keptIndex: dice.indexOf(natural), die, total, critical, fumble: natural === 1, success, steps };
 }

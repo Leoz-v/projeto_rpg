@@ -2,6 +2,7 @@ import type { Effect, SpellBoostFilter } from '../schemas/effect';
 import type { DamageType, RepeatStage } from '../schemas/common';
 import { isReactionCastingTime, type Spell, type SpellPart } from '../schemas/spell';
 import type { SheetSpellBoost } from './types';
+import type { Rng } from './dice';
 
 type PartOf<K extends SpellPart['kind']> = Extract<SpellPart, { kind: K }>;
 
@@ -28,18 +29,18 @@ export function cantripTier(characterLevel: number): 1 | 2 | 3 | 4 {
 // --- Expressões de dados -------------------------------------------------------
 
 interface Terms {
-  /** Quantidade de dados por número de faces, na ordem em que aparecem. */
-  dice: Map<number, number>;
+  /** Quantidade por denominação, na ordem em que aparece. */
+  dice: Map<string, number>;
   flat: number;
 }
 
 function parseTerms(expression: string): Terms {
   const terms: Terms = { dice: new Map(), flat: 0 };
-  for (const match of expression.matchAll(/([+-]?)(\d+)(?:d(\d+))?/g)) {
+  for (const match of expression.matchAll(/([+-]?)(\d+)(?:d(\d+|[abeg-z]))?/g)) {
     const sign = match[1] === '-' ? -1 : 1;
     const value = sign * Number(match[2]);
     if (match[3] === undefined) terms.flat += value;
-    else terms.dice.set(Number(match[3]), (terms.dice.get(Number(match[3])) ?? 0) + value);
+    else terms.dice.set(match[3], (terms.dice.get(match[3]) ?? 0) + value);
   }
   return terms;
 }
@@ -260,11 +261,29 @@ export function spellDamageWith(damage: readonly ResolvedSpellDamage[], chosen: 
 }
 
 /** O valor máximo da expressão, sem dados: `2d8+3` = `19` (Supreme Healing). */
-export function maxDice(expression: string): string {
-  const terms = parseTerms(expression);
-  let max = terms.flat;
-  for (const [sides, count] of terms.dice) max += sides * count;
-  return String(Math.max(0, max));
+export function maxDice(expression: string, catalog?: Pick<Rng, 'customFaces'>): string {
+  if (!/d[abeg-z]/u.test(expression)) {
+    const terms = parseTerms(expression);
+    let max = terms.flat;
+    for (const [sides, count] of terms.dice) max += Number(sides) * count;
+    return String(Math.max(0, max));
+  }
+  let total = 0;
+  // Keep independent plus/minus terms separate: subtracting one die uses its lowest score.
+  for (const [, operator, amount, denomination] of expression.matchAll(/([+-]?)(\d+)(?:d(\d+|[abeg-z]))?/gu)) {
+    const negative = operator === '-';
+    let value = 1;
+    if (denomination !== undefined && /^[abeg-z]$/u.test(denomination)) {
+      const scores = catalog?.customFaces?.(denomination);
+      // A sheet preview without the die still shows the original formula.
+      if (!scores?.length) return expression;
+      value = negative ? Math.min(...scores) : Math.max(...scores);
+    } else if (denomination !== undefined && !negative) {
+      value = Number(denomination);
+    }
+    total += (negative ? -1 : 1) * Number(amount) * value;
+  }
+  return String(Math.max(0, total));
 }
 
 // --- Reforços ao conjurar (nota 0103) ------------------------------------------
@@ -275,6 +294,7 @@ export interface SpellBoostCast {
   classIds: readonly string[];
   /** Círculo do espaço gasto; ausente sem espaço (truque, ritual, uso gratuito). */
   slotLevel?: number | undefined;
+  campaignDice?: Pick<Rng, 'customFaces'>;
 }
 
 /** O reforço vale para esta magia, conjurada assim. */
@@ -342,7 +362,7 @@ export function applySpellBoosts(spell: Spell, parts: readonly ResolvedSpellPart
         break;
       }
       case 'max_healing': {
-        if (changeParts((part) => (restoring(part) ? { ...part, healing: maxDice(part.healing) } : undefined))) notes.push(`${name}: dados de cura no máximo`);
+        if (changeParts((part) => (restoring(part) ? { ...part, healing: maxDice(part.healing, cast.campaignDice) } : undefined))) notes.push(`${name}: dados de cura no máximo`);
         break;
       }
       case 'healing': {
