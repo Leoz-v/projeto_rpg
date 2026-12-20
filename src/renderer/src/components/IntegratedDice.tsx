@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Role, SessionState } from '../../../shared/protocol';
 import { createNativeDicePreferences } from '../dice/native/table-preferences';
+import { NativeDiceAppearancePanel } from './NativeDiceAppearancePanel';
 import { ActorDicePanel } from './ActorDicePanel';
 import { CustomDiceTermsPanel } from './CustomDiceTermsPanel';
 import { DiceRoleStylesPanel } from './DiceRoleStylesPanel';
@@ -12,6 +13,7 @@ import { WorldDiceDesignPanel } from './WorldDiceDesignPanel';
 import './integrated-dice.css';
 
 const sections = {
+  appearance: 'Aparência',
   shared: 'Dados na mesa', actors: 'Dados por personagem', terms: 'Dados da campanha',
   worldLibrary: 'Biblioteca da mesa', roleStyles: 'Estilos da mesa', rollFinishes: 'Cores por rolagem',
   playerFinish: 'Meu acabamento', campaignEffects: 'Efeitos da mesa',
@@ -44,6 +46,7 @@ export function IntegratedDice({ state, playerId, role, open, onClose }: {
     <div className="vtt-dsn-nav" role="group" aria-label="Configurações dos dados">
       {sectionIds.map(id => <button key={id} type="button" aria-pressed={id === section} onClick={() => { setSection(id); }}>{sections[id]}</button>)}
     </div>
+    {open && section === 'appearance' && <NativeDiceAppearancePanel />}
     {section === 'shared' && <SharedDicePanel key={String(canUseTray)} dice={dice} pending={pending} profile={preferences} access={access}
       policy={state.interactiveDicePolicy ?? 'opt_in'} defaultFinish={state.sharedDiceDefaultFinish ?? 'midnight'}
       defaultEffect={state.sharedDiceDefaultEffect ?? 'none'} isGm={isGm} ownerName={id => state.players[id]?.displayName ?? 'Jogador'} />}

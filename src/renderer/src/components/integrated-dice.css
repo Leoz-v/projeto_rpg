@@ -31,3 +31,6 @@
 .vtt-dsn-shared ul { list-style: none; padding: 0; }
 .vtt-dsn-shared li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .4rem; }
 .vtt-dsn-shared li span { margin-inline-end: auto; }
+
+.vtt-native-dice-preview { margin-block: .5rem; min-block-size: 15rem; }
+.vtt-native-dice-preview canvas { display: block; inline-size: 100%; block-size: 15rem; }

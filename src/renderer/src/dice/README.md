@@ -11,7 +11,7 @@ Develop independently from behavioral requirements, public mathematical material
 ## Milestones
 
 - [x] M1a: mathematically generated geometry, predetermined face orientation, indexed CPU mesh and per-face UVs.
-- [ ] M1b: actual renderer adapter, numerals, label placement (including d4), and visible preview.
+- [x] M1b: Three.js renderer adapter, locally generated face numerals including d4 tip labels, and a visible preview in Sessão → Dados 3D → Aparência. Basic geometric preview only; bevels, materials/textures, percentile pair and live physics remain later milestones.
 - [ ] M2: bounded physics, collision playback and visual settle; no outcome generation.
 - [x] M3a: recovered original Host rules, protocol, database, networking, chat reveal and native session/Quadrone controls (see RECOVERED-HOST.md and RECOVERED-UI.md).
 - [ ] M3b: connect the native renderer to Host roll lifecycle; verify graphical once-only playback and visibility in two packaged clients.
@@ -29,5 +29,8 @@ Develop independently from behavioral requirements, public mathematical material
 | native/geometry.test.ts | Independently authored geometry and orientation assertions (MIT). |
 | native/mesh.ts | Independently authored polygon triangulation, normals and per-face UV projection (MIT). |
 | native/mesh.test.ts | Independently authored index, face mapping, winding, UV and buffer ownership tests (MIT). |
+| native/preview.ts, native/preview.test.ts | Independently authored Three.js adapter, label textures and orientation tests (MIT); official Three.js documentation used for API reference. Three.js 0.184.0 is MIT; its full license is packaged separately. |
 
-The geometry uses normalized convex vertices and outward polygon faces. The d4 result is associated with the vertex above its supporting base; percentile tens are 00, 10, ..., 90. The Host must normalize percentile results and account for the linked ones die. The mesh produces portable indexed buffers without an external renderer dependency. These modules are an internal foundation, not a replacement renderer. Verification: 26 focused tests, per-file ESLint and isolated strict typecheck; full project typecheck passed after geometry.
+The geometry uses normalized convex vertices and outward polygon faces. The d4 result is associated with the vertex above its supporting base; percentile tens are 00, 10, ..., 90. The Host must normalize percentile results and account for the linked ones die. The mesh produces portable indexed buffers without an external renderer dependency. The static preview consumes these buffers in Three.js; the automatic rolling renderer and physics are still pending. Verification: 26 focused tests, per-file ESLint and isolated strict typecheck; full project typecheck passed after geometry.
+
+Preview verification: 45 native dice geometry, mesh, preference and preview tests; actual Windows Electron canvas rendered d20, d4 and percentile tens with two finishes. Closing the preview disposes the renderer and no Host chat roll is created. Captures were visually inspected; the current material is flat-shaded and not a DSN visual parity claim.

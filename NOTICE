@@ -36,3 +36,9 @@ src/renderer/src/styles/visual-active-effects.css and
 src/renderer/src/components/ActiveEffectsHud.tsx are adapted from
 Visual Active Effects (https://git.gay/Zhell/visual-active-effects),
 Copyright (c) 2026 Zhell (zhell9201), licensed under the MIT License.
+
+Three.js
+--------
+The native dice renderer uses Three.js (https://github.com/mrdoob/three.js),
+version 0.184.0, copyright 2010-2026 three.js authors, MIT License. The full
+notice is shipped under licenses/three/LICENSE.
