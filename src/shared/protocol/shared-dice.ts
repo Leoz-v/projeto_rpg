@@ -80,22 +80,6 @@ export const MAX_SHARED_THROW_DICE = 8;
 export const MAX_PENDING_TRAY_ROLLS = 8;
 export const TRAY_ROLL_TTL_MS = 60_000;
 export const SharedDieSidesSchema = z.literal(SHARED_DIE_SIDES);
-
-/** Match each unused slot to a distinct parked die; d3 stays on the roll card. */
-export function missingParkedTrayDice(slots: readonly { sides: number; thrown: boolean }[], available: readonly { sides: number }[]) {
-  const counts = new Map<number, number>();
-  for (const die of available) counts.set(die.sides, (counts.get(die.sides) ?? 0) + 1);
-  const missing: (typeof SHARED_DIE_SIDES)[number][] = [];
-  for (const slot of slots) {
-    if (slot.thrown) continue;
-    const sides = SHARED_DIE_SIDES.find(size => size === slot.sides);
-    if (sides === undefined) continue;
-    const count = counts.get(sides) ?? 0;
-    if (count === 0) missing.push(sides);
-    else counts.set(sides, count - 1);
-  }
-  return missing;
-}
 export const SharedDiePointSchema = z.strictObject({ x: z.number().min(0.05).max(0.95), y: z.number().min(0.05).max(0.95) });
 // Cosmetic launch only. No face, seed, or raw physics state is client-controlled.
 export const SharedDieFlickSchema = z.strictObject({

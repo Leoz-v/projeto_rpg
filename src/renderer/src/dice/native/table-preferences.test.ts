@@ -36,13 +36,9 @@ describe('native local presentation preferences', () => {
     const storage = memoryStorage();
     const me = createNativeDicePreferences('camp', 'me', storage);
     expect(me.getInteractive()).toBe('table');
-    expect(me.getAutoSpawn()).toBe(false);
     await me.setInteractive('always');
-    await me.setAutoSpawn(true);
     expect(createNativeDicePreferences('camp', 'me', storage).getInteractive()).toBe('always');
-    expect(createNativeDicePreferences('camp', 'me', storage).getAutoSpawn()).toBe(true);
     expect(createNativeDicePreferences('camp', 'other', storage).getInteractive()).toBe('table');
-    expect(createNativeDicePreferences('other', 'me', storage).getAutoSpawn()).toBe(false);
   });
 
   it('keeps the current mute setting when storage rejects a change', () => {
@@ -59,11 +55,8 @@ describe('native local presentation preferences', () => {
     const legacy = 'projeto-rpg:dsn:1:' + JSON.stringify(['camp', 'me', ':portable-flags']);
     storage.setItem(legacy, JSON.stringify({ automaticTrayPlacement: true, interactiveDicePreference: 'requested' }));
     const prefs = createNativeDicePreferences('camp', 'me', storage);
-    expect(prefs.getAutoSpawn()).toBe(true);
     expect(prefs.getInteractive()).toBe('requested');
-    await prefs.setAutoSpawn(false);
     await prefs.setInteractive('table');
-    expect(prefs.getAutoSpawn()).toBe(false);
     expect(prefs.getInteractive()).toBe('table');
     expect(JSON.parse(storage.getItem(legacy) ?? '{}')).toEqual({ automaticTrayPlacement: true, interactiveDicePreference: 'requested' });
   });
@@ -73,6 +66,5 @@ describe('native local presentation preferences', () => {
     storage.setItem('projeto-rpg:dsn:1:' + JSON.stringify(['camp', 'me', 'interactiveDicePreference']), '"wrong"');
     const prefs = createNativeDicePreferences('camp', 'me', storage);
     expect(prefs.getInteractive()).toBe('table');
-    expect(prefs.getAutoSpawn()).toBe(false);
   });
 });

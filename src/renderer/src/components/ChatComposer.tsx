@@ -60,7 +60,7 @@ export function ChatComposer({ campaignId, playerId }: { campaignId: string; pla
     const intent = command.intent;
     const presentation = () => {
       const profile = createNativeDicePreferences(campaignId, playerId, localStorage);
-      return { interactive: profile.getInteractive(), ...(profile.getAutoSpawn() ? { autoSpawn: true as const } : {}) };
+      return { interactive: profile.getInteractive() };
     };
     const refused = await sendIntent(
       intent.kind === 'dice.tray_roll_start' ? { ...intent, data: { ...intent.data, ...presentation() } }

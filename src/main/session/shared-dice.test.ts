@@ -57,7 +57,7 @@ describe('interactive presentation preferences', () => {
 
     expect(policy('disabled').result.status).toBe('applied');
     expect(chat(gm.playerId, 'always').result.status).toBe('applied');
-    expect(session.handle(gm.playerId, { kind: 'dice.tray_roll_start', data: { formula: '1d6', interactive: 'always', autoSpawn: true } }).result.status).toBe('applied');
+    expect(session.handle(gm.playerId, { kind: 'dice.tray_roll_start', data: { formula: '1d6', interactive: 'always' } }).result.status).toBe('applied');
     expect(session.state.pendingTrayRolls).toHaveLength(2);
     expect(session.state.sharedDice).toBeUndefined();
     expect(rolls()).toBe(18);
@@ -135,73 +135,6 @@ describe('public tray presentation', () => {
     });
     expect(session.state.pendingTrayRolls).toEqual([]);
     expect(rolls()).toBe(3);
-  });
-
-  it('adds only missing owned parked dice without resolving or disclosing the pending roll', () => {
-    const { session, gm, owner, other, rolls } = table();
-    session.handle(owner.playerId, { kind: 'dice.place', data: { sides: 6 } });
-    session.handle(other.playerId, { kind: 'dice.place', data: { sides: 8 } });
-    session.handle(gm.playerId, { kind: 'dice.tray_finish', data: { finish: 'jade' } });
-    session.handle(gm.playerId, { kind: 'dice.tray_effect', data: { effect: 'max_sparkles' } });
-    expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '2d6+1d8+1d3' } }).result.status).toBe('applied');
-    const pending = session.state.pendingTrayRolls?.[0];
-    if (!pending) throw new Error('Expected pending roll');
-    const spawn = { kind: 'dice.tray_roll_spawn', data: { id: pending.id } } as const;
-    expect(session.handle(other.playerId, spawn).result).toMatchObject({ code: 'not_allowed' });
-    session.handle(gm.playerId, { kind: 'dice.tray_access', data: { access: 'gm' } });
-    expect(session.handle(owner.playerId, spawn).result).toMatchObject({ code: 'not_allowed' });
-    session.handle(gm.playerId, { kind: 'dice.tray_access', data: { access: 'everyone' } });
-    // A slot already thrown on the card no longer needs a parked die.
-    session.handle(owner.playerId, { kind: 'dice.tray_roll_throw', data: { id: pending.id, slot: 0 } });
-    expect(session.handle(owner.playerId, spawn).result.status).toBe('applied');
-    const tray = session.state.sharedDice ?? [];
-    expect(tray.map(die => [die.ownerId, die.sides, die.face])).toEqual([
-      [owner.playerId, 6, null], [other.playerId, 8, null], [owner.playerId, 8, null],
-    ]);
-    expect(tray[2]).toMatchObject({ finish: 'jade', effect: 'max_sparkles', revision: 1 });
-    expect(new Set(tray.map(die => JSON.stringify(die.position))).size).toBe(3);
-    expect(session.handle(owner.playerId, spawn).result.status).toBe('applied');
-    expect(session.state.sharedDice).toEqual(tray);
-    expect(session.state.chat.map(row => row.kind)).toEqual(['tray_throw']);
-    expect(session.viewFor(other.playerId).pendingTrayRolls?.[0]).not.toHaveProperty('result');
-    expect(rolls()).toBe(4);
-  });
-
-  it('automatically places only eligible gaps when requested and otherwise leaves the roll usable', () => {
-    const { session, gm, owner, rolls } = table();
-    session.handle(owner.playerId, { kind: 'dice.place', data: { sides: 6 } });
-    expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '2d6+1d8', autoSpawn: true } }).result.status).toBe('applied');
-    const state = session.viewFor(owner.playerId);
-    expect(state.sharedDice?.map(die => [die.sides, die.face])).toEqual([[6, null], [6, null], [8, null]]);
-    expect(state.pendingTrayRolls?.[0]).not.toHaveProperty('result');
-    expect(state.pendingTrayRolls?.[0]).not.toHaveProperty('autoSpawn');
-    expect(state.chat).toEqual([]);
-    expect(rolls()).toBe(3);
-    const id = state.pendingTrayRolls?.[0]?.id ?? '';
-    session.handle(owner.playerId, { kind: 'dice.tray_roll_finish', data: { id } });
-    session.handle(gm.playerId, { kind: 'dice.tray_access', data: { access: 'gm' } });
-    expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '1d12', autoSpawn: true } }).result.status).toBe('applied');
-    expect(session.state.sharedDice).toEqual(state.sharedDice);
-    const blockedId = session.state.pendingTrayRolls?.[0]?.id ?? '';
-    expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_throw', data: { id: blockedId, slot: 0 } }).result.status).toBe('applied');
-    expect(rolls()).toBe(4);
-  });
-
-  it('leaves the tray untouched if there is not room for every missing die', () => {
-    const { session, owner, rolls } = table();
-    for (let i = 0; i < 7; i++) session.handle(owner.playerId, { kind: 'dice.place', data: { sides: 4 } });
-    session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '2d6' } });
-    const before = session.state.sharedDice;
-    const id = session.state.pendingTrayRolls?.[0]?.id ?? '';
-    const attempt = session.handle(owner.playerId, { kind: 'dice.tray_roll_spawn', data: { id } });
-    expect(attempt.result.status).toBe('rejected');
-    expect(session.state.sharedDice).toEqual(before);
-    expect(session.state.pendingTrayRolls?.[0]?.slots.map(slot => slot.thrown)).toEqual([false, false]);
-    expect(rolls()).toBe(2);
-    session.handle(owner.playerId, { kind: 'dice.tray_roll_finish', data: { id } });
-    expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '2d6', autoSpawn: true } }).result.status).toBe('applied');
-    expect(session.state.sharedDice).toEqual(before);
-    expect(session.state.pendingTrayRolls?.[0]?.slots.map(slot => slot.thrown)).toEqual([false, false]);
   });
 
   it('throws all unplayed slots in formula order when dragging the last die', () => {

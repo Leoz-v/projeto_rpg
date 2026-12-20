@@ -47,7 +47,6 @@ test('native interactive card completes a roll once by keyboard', async ({ table
   const card = chat(player).getByLabel('Arremesso pendente');
   await expect(card).toBeVisible();
   await expect(card.getByRole('status')).toHaveText('0 de 2 dados arremessados.');
-  await expect(card.getByRole('button', { name: /Colocar dados que faltam/ })).toBeVisible();
   await expect.poll(async () => (await entries(gm)).filter(e => e.kind === 'roll').length).toBe(0);
   await card.getByRole('button', { name: 'Arremessar d6 (1)' }).press('Enter');
   await expect(card.getByRole('status')).toHaveText('1 de 2 dados arremessados.');

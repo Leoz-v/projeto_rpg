@@ -20,7 +20,6 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
   const [effect, setEffect] = useState<SharedDieEffect | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [interactive, setInteractive] = useState(() => profile.getInteractive());
-  const [autoSpawn, setAutoSpawn] = useState(() => profile.getAutoSpawn());
   const [preferenceBusy, setPreferenceBusy] = useState(false);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const chosen = dice.filter((die) => die.editable && checked.has(die.id));
@@ -112,15 +111,6 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
       </select>
     </label>
     {policy === 'disabled' && <p className="hint">A mesa não aguarda arremessos. As rolagens continuam funcionando.</p>}
-    <label><input type="checkbox" checked={autoSpawn} disabled={preferenceBusy} onChange={event => {
-      const enabled = event.currentTarget.checked;
-      setPreferenceBusy(true);
-      setError(null);
-      void profile.setAutoSpawn(enabled).then(() => { setAutoSpawn(enabled); }, () => {
-        setError('Não foi possível guardar a preferência.');
-      }).finally(() => { setPreferenceBusy(false); });
-    }} /> Colocar automaticamente os dados que faltam</label>
-    <p className="hint">Só vale para seus próximos arremessos interativos e respeita o acesso e os limites da mesa.</p>
     </fieldset>
     {!canUseTray && <p role="status">Bandeja compartilhada reservada ao mestre. Suas outras rolagens continuam normais.</p>}
     {canUseTray && <fieldset className="vtt-dice-group"><legend>Colocar dados na mesa</legend>

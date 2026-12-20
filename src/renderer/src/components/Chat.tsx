@@ -498,9 +498,7 @@ function Conversation({ state, chatFrom, viewer, visible, diceReveal = immediate
 
   const pending = [
     ...(state.pendingTrayRolls ?? []).map(roll => <PendingTrayRollEntry key={roll.id} roll={roll}
-      name={state.players[roll.authorId]?.displayName ?? 'Jogador'} own={viewer.playerId === roll.authorId} gm={viewer.role === 'gm'}
-      canUseParked={diceReveal !== immediateReveal && (viewer.role === 'gm' || state.sharedDiceAccess !== 'gm')}
-      ownedDice={(state.sharedDice ?? []).filter(die => die.ownerId === viewer.playerId)} />),
+      name={state.players[roll.authorId]?.displayName ?? 'Jogador'} own={viewer.playerId === roll.authorId} gm={viewer.role === 'gm'} />),
     ...Object.values(state.pendingAttacks).map((p) => <PendingAttackEntry key={p.id} pending={p} state={state} viewer={viewer} />),
     ...Object.values(state.pendingInspirations).map((p) => <PendingInspirationEntry key={p.id} pending={p} state={state} viewer={viewer} />),
     ...Object.values(state.pendingZeroHp).map((p) => <PendingZeroHpEntry key={p.id} pending={p} state={state} viewer={viewer} />),

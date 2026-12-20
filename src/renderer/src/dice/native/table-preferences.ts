@@ -63,8 +63,6 @@ export interface NativeDicePreferences {
   subscribePlayback: (listener: () => void) => () => void;
   getInteractive(): InteractiveDicePreference;
   setInteractive(value: InteractiveDicePreference): Promise<void>;
-  getAutoSpawn(): boolean;
-  setAutoSpawn(value: boolean): Promise<void>;
 }
 
 /** Local campaign/player preferences, not part of a portable appearance profile. */
@@ -121,7 +119,5 @@ export function createNativeDicePreferences(campaignId: string, playerId: string
         put('interactiveDicePreference', InteractiveDicePreferenceSchema.parse(value));
       });
     },
-    getAutoSpawn() { return get('automaticTrayPlacement') === true; },
-    setAutoSpawn(value) { return Promise.resolve().then(() => { put('automaticTrayPlacement', value); }); },
   };
 }

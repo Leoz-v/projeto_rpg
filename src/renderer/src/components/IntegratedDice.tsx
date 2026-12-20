@@ -60,7 +60,6 @@ export function IntegratedDice({ state, playerId, role, open, onClose, preferenc
       preferences.setPlayback(defaultPlayback);
       preferences.setMedia(defaultMedia);
       await preferences.setInteractive('table');
-      await preferences.setAutoSpawn(false);
       setVersion(value => value + 1);
       setReset('done');
     } catch { setReset('failed'); }

@@ -1,12 +1,12 @@
 import {
-  chatDiceParts, missingParkedTrayDice, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE, TRAY_ROLL_TTL_MS,
+  chatDiceParts, MAX_PENDING_TRAY_ROLLS, MAX_SHARED_THROW_DICE, TRAY_ROLL_TTL_MS,
   type ChatEntry, type Intent, type IntentData, type PatchOp, type PendingTrayRoll, type Role,
 } from '../../shared/protocol';
 import { notAllowed, type SessionContext, violation } from './context';
 import { roll } from './map-tokens';
-import { parkedTraySelection, placeSharedDice } from './shared-dice';
+import { parkedTraySelection } from './shared-dice';
 
-type TrayIntent = Extract<Intent, { kind: 'dice.tray_roll_start' | 'dice.tray_roll_throw' | 'dice.tray_roll_parked' | 'dice.tray_roll_spawn' | 'dice.tray_roll_finish' }>;
+type TrayIntent = Extract<Intent, { kind: 'dice.tray_roll_start' | 'dice.tray_roll_throw' | 'dice.tray_roll_parked' | 'dice.tray_roll_finish' }>;
 
 function replaceTray(value: PendingTrayRoll[]): PatchOp {
   return { op: 'add', path: '/pendingTrayRolls', value };
@@ -27,12 +27,7 @@ export function expireTrayRolls(ctx: SessionContext, disconnectedId?: string): P
   return [replaceTray(current.filter(p => !ids.has(p.id))), ...ready.flatMap(p => settled(ctx, p))];
 }
 
-function placeMissing(ctx: SessionContext, playerId: string, role: Role, pending: PendingTrayRoll, ifAvailable = false): PatchOp[] {
-  const owned = (ctx.current.sharedDice ?? []).filter(die => die.ownerId === playerId);
-  return placeSharedDice(ctx, playerId, role, missingParkedTrayDice(pending.slots, owned).map(sides => ({ sides })), { ifAvailable });
-}
-
-export function chatRollOps(ctx: SessionContext, playerId: string, role: Role,
+export function chatRollOps(ctx: SessionContext, playerId: string,
   data: IntentData<'dice.roll'>, requested = false): PatchOp[] {
   const policy = ctx.current.interactiveDicePolicy ?? 'opt_in';
   const mode = data.interactive;
@@ -58,13 +53,13 @@ export function chatRollOps(ctx: SessionContext, playerId: string, role: Role,
     id: result.id, authorId: playerId, formula: result.formula, ...(result.label ? { label: result.label } : {}),
     slots: result.rolls.map(die => ({ sides: die.sides, thrown: false })), expiresAt: result.at + TRAY_ROLL_TTL_MS, result,
   };
-  return [replaceTray([...current, pending]), ...(data.autoSpawn ? placeMissing(ctx, playerId, role, pending, true) : [])];
+  return [replaceTray([...current, pending])];
 }
 
 export function trayRollOps(ctx: SessionContext, playerId: string, role: Role, intent: TrayIntent): PatchOp[] {
   const current = ctx.current.pendingTrayRolls ?? [];
   if (intent.kind === 'dice.tray_roll_start') {
-    return chatRollOps(ctx, playerId, role, { ...intent.data, visibility: 'public' }, true);
+    return chatRollOps(ctx, playerId, { ...intent.data, visibility: 'public' }, true);
   }
   const pending = current.find(p => p.id === intent.data.id);
   if (!pending) throw violation('O arremesso já terminou.');
@@ -75,7 +70,6 @@ export function trayRollOps(ctx: SessionContext, playerId: string, role: Role, i
   }
   if (pending.authorId !== playerId) throw notAllowed('Só quem rolou pode arremessar esses dados.');
   if (pending.expiresAt <= ctx.deps.now()) return [replaceTray(rest), ...settled(ctx, pending)];
-  if (intent.kind === 'dice.tray_roll_spawn') return placeMissing(ctx, playerId, role, pending);
   if (intent.kind === 'dice.tray_roll_parked') {
     const selection = parkedTraySelection(ctx, playerId, role, intent.data);
     const indexes: number[] = [];

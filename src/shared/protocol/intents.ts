@@ -179,7 +179,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('dice.move'), data: SharedDieIdentitySchema.extend({ position: SharedDiePointSchema }) }),
   z.strictObject({ kind: z.literal('dice.remove'), data: SharedDieIdentitySchema }),
   z.strictObject({ kind: z.literal('dice.throw_group'), data: SharedDiceGroupDataSchema }),
-  z.strictObject({ kind: z.literal('dice.tray_roll_start'), data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), autoSpawn: z.literal(true).optional(), interactive: InteractiveDicePreferenceSchema.optional() }) }),
+  z.strictObject({ kind: z.literal('dice.tray_roll_start'), data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), interactive: InteractiveDicePreferenceSchema.optional() }) }),
   z.strictObject({ kind: z.literal('dice.tray_roll_throw'), data: z.strictObject({
     id: UuidSchema, slot: z.int().min(0).max(MAX_SHARED_THROW_DICE - 1), flick: SharedDieFlickSchema.optional(),
     allRemaining: z.literal(true).optional(),
@@ -188,13 +188,12 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     id: UuidSchema, dice: z.array(SharedDieIdentitySchema).min(1).max(MAX_SHARED_THROW_DICE)
       .refine(dice => new Set(dice.map(die => die.id)).size === dice.length),
   }) }),
-  z.strictObject({ kind: z.literal('dice.tray_roll_spawn'), data: z.strictObject({ id: UuidSchema }) }),
   z.strictObject({ kind: z.literal('dice.tray_roll_finish'), data: z.strictObject({ id: UuidSchema }) }),
   z.strictObject({ kind: z.literal('dice.throw'), data: SharedDieIdentitySchema.extend({ flick: SharedDieFlickSchema.optional() }) }),
   z.strictObject({ kind: z.literal('dice.inline_roll'), data: InlineRollRequestSchema }),
   z.strictObject({
     kind: z.literal('dice.roll'),
-    data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema, interactive: InteractiveDicePreferenceSchema.optional(), autoSpawn: z.literal(true).optional() }),
+    data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), visibility: VisibilitySchema, interactive: InteractiveDicePreferenceSchema.optional() }),
   }),
   z.strictObject({
     kind: z.literal('token.move'),

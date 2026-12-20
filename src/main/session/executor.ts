@@ -307,11 +307,10 @@ export class HostSession extends SessionContext {
       case 'dice.tray_roll_start':
       case 'dice.tray_roll_throw':
       case 'dice.tray_roll_parked':
-      case 'dice.tray_roll_spawn':
       case 'dice.tray_roll_finish':
         return trayRollOps(this, playerId, role, intent);
       case 'dice.roll':
-        return chatRollOps(this, playerId, role, intent.data);
+        return chatRollOps(this, playerId, intent.data);
       case 'token.route':
         return moveTokenRoute(this, playerId, role, intent.data);
       case 'token.move':

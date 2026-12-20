@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { missingParkedTrayDice, type Intent, type PendingTrayRoll, type SharedDie, type SharedDieFlick } from '../../../shared/protocol';
+import { type Intent, type PendingTrayRoll, type SharedDieFlick } from '../../../shared/protocol';
 import { sendIntent } from '../store/table';
 import './manual-sheet-throw.css';
 
@@ -33,13 +33,12 @@ function TraySlot({ sides, slot, disabled, launch }: {
     }}>d{sides}</button>;
 }
 
-export function PendingTrayRollEntry({ roll, name, own, gm, canUseParked, ownedDice }: {
-  roll: PendingTrayRoll; name: string; own: boolean; gm: boolean; canUseParked: boolean; ownedDice: readonly SharedDie[];
+export function PendingTrayRollEntry({ roll, name, own, gm }: {
+  roll: PendingTrayRoll; name: string; own: boolean; gm: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const completed = roll.slots.filter(die => die.thrown).length;
-  const missing = own && canUseParked ? missingParkedTrayDice(roll.slots, ownedDice) : [];
   function submit(intent: Intent) {
     setBusy(true);
     setError(null);
@@ -58,9 +57,6 @@ export function PendingTrayRollEntry({ roll, name, own, gm, canUseParked, ownedD
         }} />
         : <span key={slot}>d{die.sides}{die.thrown ? ' (feito)' : ''}</span>)}
     </div>
-    {missing.length > 0 && <button type="button" disabled={busy} onClick={() => {
-      submit({ kind: 'dice.tray_roll_spawn', data: { id: roll.id } });
-    }}>Colocar dados que faltam ({missing.length})</button>}{' '}
     {(own || gm) && <button type="button" disabled={busy} onClick={() => {
       submit({ kind: 'dice.tray_roll_finish', data: { id: roll.id } });
     }}>Encerrar arremesso</button>}
