@@ -204,6 +204,20 @@ describe('public tray presentation', () => {
     expect(session.state.pendingTrayRolls?.[0]?.slots.map(slot => slot.thrown)).toEqual([false, false]);
   });
 
+  it('throws all unplayed slots in formula order when dragging the last die', () => {
+    const { session, owner, rolls } = table();
+    session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '1d6+1d8+1d20' } });
+    const id = session.state.pendingTrayRolls?.[0]?.id ?? '';
+    session.handle(owner.playerId, { kind: 'dice.tray_roll_throw', data: { id, slot: 1 } });
+    const flick = { position: { x: 0.4, y: 0.5 }, direction: { x: 1, y: 0 } };
+    const drag = IntentSchema.parse({ kind: 'dice.tray_roll_throw', data: { id, slot: 2, allRemaining: true, flick } });
+    expect(session.handle(owner.playerId, drag).result.status).toBe('applied');
+    expect(session.state.chat.map(entry => entry.kind)).toEqual(['tray_throw', 'tray_throw', 'roll']);
+    expect(session.state.chat[1]).toMatchObject({ flick, rolls: [{ sides: 6, value: 5 }, { sides: 20, value: 19 }] });
+    expect(session.state.chat[2]).toMatchObject({ id, total: 31, revealWith: session.state.chat[1]?.id });
+    expect(rolls()).toBe(3);
+  });
+
   it('plays each slot once and links the final result to the last animation', () => {
     const { session, owner, rolls } = table();
     expect(session.handle(owner.playerId, { kind: 'dice.tray_roll_start', data: { formula: '9d6' } }).result.status).toBe('rejected');

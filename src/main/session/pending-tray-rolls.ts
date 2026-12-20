@@ -94,14 +94,20 @@ export function trayRollOps(ctx: SessionContext, playerId: string, role: Role, i
     };
     return [update, ...present(ctx, current, pending, indexes, part)];
   }
-  const { slot, flick } = intent.data;
-  const index = pending.slots[slot];
-  const die = pending.result?.rolls[slot];
-  if (!index || !die || index.thrown) throw violation('Esse dado não está pendente.');
+  const { slot, flick, allRemaining } = intent.data;
+  if (pending.slots[slot]?.thrown !== false) throw violation('Esse dado não está pendente.');
+  // Preserve formula order even when the player grabs the last die. The Host
+  // owns both the remaining slots and the values already rolled for them.
+  const indexes = allRemaining ? pending.slots.flatMap((item, i) => item.thrown ? [] : [i]) : [slot];
+  const rolls = indexes.map(i => {
+    const die = pending.result?.rolls[i];
+    if (!die) throw violation('Esse dado não está pendente.');
+    return die;
+  });
   const part: Extract<ChatEntry, { kind: 'tray_throw' }> = {
-    kind: 'tray_throw', ...ctx.entryBase(playerId), rolls: [die], ...(flick ? { flick } : {}),
+    kind: 'tray_throw', ...ctx.entryBase(playerId), rolls, ...(flick ? { flick } : {}),
   };
-  return present(ctx, current, pending, [slot], part);
+  return present(ctx, current, pending, indexes, part);
 }
 
 function present(ctx: SessionContext, current: PendingTrayRoll[], pending: PendingTrayRoll, indexes: number[],

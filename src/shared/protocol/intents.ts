@@ -182,6 +182,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('dice.tray_roll_start'), data: z.strictObject({ formula: StyledChatDiceFormulaSchema, label: LabelSchema.optional(), autoSpawn: z.literal(true).optional(), interactive: InteractiveDicePreferenceSchema.optional() }) }),
   z.strictObject({ kind: z.literal('dice.tray_roll_throw'), data: z.strictObject({
     id: UuidSchema, slot: z.int().min(0).max(MAX_SHARED_THROW_DICE - 1), flick: SharedDieFlickSchema.optional(),
+    allRemaining: z.literal(true).optional(),
   }) }),
   z.strictObject({ kind: z.literal('dice.tray_roll_parked'), data: SharedDiceGroupDataSchema.extend({
     id: UuidSchema, dice: z.array(SharedDieIdentitySchema).min(1).max(MAX_SHARED_THROW_DICE)
