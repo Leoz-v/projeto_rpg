@@ -80,13 +80,32 @@ local checkout for parity. Public Git distribution and release authorization
 remain unresolved; do not publish this commit or a release containing these
 files until the necessary recording rights are established.
 
-## Not imported into the MIT source tree
+## Original textures and model restored for local parity
 
-- Foyer HDRI by Joost Vanhoutte, the Thormund animated GLB, original four SFX
-  textures, the bronze theme, current mixed-content texture atlases and
-  modern cubemap/noise maps: an adequate independently redistributable grant
-  for every component was not established. Originals remain in the older
-  evaluation checkout. Source replacements or permission are still needed.
+At the user's request, the remaining relevant original assets are present
+locally in their original form (exact upstream Git blob hashes):
+
+- `effects/textures/dsn/`: glass impact, glow point, magic and sparks.
+- `effects/models/dsn/thormund.glb`: the original static GLB mesh (no embedded animation clips; animate it in the native effect renderer).
+- `textures/atlases/`: dot, standard, PBR maps, Spectrum 0 and 1 WebP atlases
+  and their original frame-coordinate JSON (asset data only).
+- `textures/coin/`: original WebP coin faces and bump maps in addition to the
+  historical PNGs; `textures/cubemap/`: all six cube reflections;
+  `textures/noise-thin-film.webp`: original thin-film texture.
+- `textures/bronze/`: six historical Thylean Bronze source PNGs.
+- `environments/foyer_1k.hdr`: Joost Vanhoutte's original foyer lighting.
+
+Credit original project authors Simone and JDW, Spencer Thayer (Thylean
+Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes), and Joost
+Vanhoutte (Foyer). Some individual creators and rights are not identified.
+The maintainer requested assuming permissive use for local integration; this
+is **not** a verified Unlicense grant or consent by the copyright holder.
+The manifest records the evidence and unresolved rights honestly. All of these
+files are unchanged original media, not AGPL code, and are kept separately
+from the MIT implementation. Public redistribution remains unverified.
+
+## Not imported
+
 - Foundry-branded maps and font, obsolete authoring images, language JSON,
   third-party JS/decoder binaries, and artwork not relevant to the VTT.
   Use the existing native VTT/Three loaders where needed.

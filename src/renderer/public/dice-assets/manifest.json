@@ -677,6 +677,87 @@
       "bytes": 6544
     },
     {
+      "path": "effects/audio/dsn/bright.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/bright.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f06c6e878e266af817e399475d56f1324e8539da",
+      "sha256": "bbf4a6cf90b84618086606b333a6a7a4d48d2b2244801be6cc1b0615b630c9e0",
+      "bytes": 22445
+    },
+    {
+      "path": "effects/audio/dsn/darkness.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/darkness.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "c66cd15902ae601bdf142282e3c1d342b0dab3ea",
+      "sha256": "ebb885eb23d9fafa4d77232ac63810d0130e3f6aff0b5f2e9675e320b6ba205a",
+      "bytes": 44196
+    },
+    {
+      "path": "effects/audio/dsn/doublespiral.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/doublespiral.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f6dcce90ee0a63ac399bb9689327d0085f73d07d",
+      "sha256": "893659bdc95c1d060a279bdba990294935ad5a4d545526f5222329b65b6e53be",
+      "bytes": 42719
+    },
+    {
+      "path": "effects/audio/dsn/epic_fail.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_fail.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "0e08116819402eecb802efeaee057e0af61538ce",
+      "sha256": "d476fe574e70ca8fdb760a25c6bd24230ae04aeb6178d3a8cb9835ec338b8c12",
+      "bytes": 120056
+    },
+    {
+      "path": "effects/audio/dsn/epic_win.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_win.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "93a6d8167dbe93a30b1f482b5851542ade28715d",
+      "sha256": "a1a03252a044a3ce7286fa75d676abe0e8a31075653e9e14bed59fd9cbe2268a",
+      "bytes": 82496
+    },
+    {
+      "path": "effects/audio/dsn/hit_glass.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/hit_glass.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "e4e5383b436f828993c0e8155282473d7d474193",
+      "sha256": "ad1fb028fe03feb0b9deb7c741701f04fe391590cfa33368fc7c8a57055b2d12",
+      "bytes": 10784
+    },
+    {
+      "path": "effects/audio/dsn/sparkles.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/sparkles.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "55e8cb2143607e95172cfa25fc8746a35db9c6dc",
+      "sha256": "c61d549ea0473adb63bf73cdc731af10418b67734d078154523432690140c726",
+      "bytes": 95984
+    },
+    {
+      "path": "effects/audio/dsn/thormund.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/thormund.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "89c6747cd52fdc7b4daf034a5316a4e9e95af80e",
+      "sha256": "a88bfeae913fe99977bad16c43c1f60123e6f5b5407f367a2385ced08c7a5398",
+      "bytes": 67208
+    },
+    {
+      "path": "effects/audio/dsn/vortex.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/vortex.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "a2dd5d06f5e4c3e7917010dd45bb52e22be5615e",
+      "sha256": "5b270de6abdc9f3cdd8f0b132aaa5a530679750ac1ff010885aa9968b94e8c88",
+      "bytes": 72416
+    },
+    {
       "path": "effects/audio/impact-sounds/impactBell_heavy_000.ogg",
       "origin": "https://kenney.nl/assets/impact-sounds",
       "license": "CC0-1.0",
@@ -1577,85 +1658,301 @@
       "bytes": 89322
     },
     {
-      "path": "effects/audio/dsn/thormund.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/thormund.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "89c6747cd52fdc7b4daf034a5316a4e9e95af80e",
-      "sha256": "a88bfeae913fe99977bad16c43c1f60123e6f5b5407f367a2385ced08c7a5398",
-      "bytes": 67208
+      "path": "textures/noise-thin-film.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/noise-thin-film.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "62c78bbf2cf81d360862e138f0f318265af7385f",
+      "sha256": "4125e92093be25bff4f164accfc5686c72da65e58050a5517452f0cb59a1d837",
+      "bytes": 15908
     },
     {
-      "path": "effects/audio/dsn/bright.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/bright.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "f06c6e878e266af817e399475d56f1324e8539da",
-      "sha256": "bbf4a6cf90b84618086606b333a6a7a4d48d2b2244801be6cc1b0615b630c9e0",
-      "bytes": 22445
+      "path": "textures/atlases/pbr-maps.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/pbr-maps.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "ca6dcea78a9bd74caaca10c0d0ab4f0180ebc8da",
+      "sha256": "d730422a9cd9f1105a73d81e75920526589d7efa533e38e9fc67bf91c6853754",
+      "bytes": 4361
     },
     {
-      "path": "effects/audio/dsn/darkness.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/darkness.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "c66cd15902ae601bdf142282e3c1d342b0dab3ea",
-      "sha256": "ebb885eb23d9fafa4d77232ac63810d0130e3f6aff0b5f2e9675e320b6ba205a",
-      "bytes": 44196
+      "path": "textures/atlases/pbr-maps.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/pbr-maps.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "02d2b5ab64f872e234010b90b32f31d6ef6aae29",
+      "sha256": "31687b1b0034edbdc6074dc6b9b8b548d741d4650fae292b670410ecf0dd70a9",
+      "bytes": 1455402
     },
     {
-      "path": "effects/audio/dsn/doublespiral.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/doublespiral.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "f6dcce90ee0a63ac399bb9689327d0085f73d07d",
-      "sha256": "893659bdc95c1d060a279bdba990294935ad5a4d545526f5222329b65b6e53be",
-      "bytes": 42719
+      "path": "textures/atlases/spectrum-0.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-0.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "4b07654ee14e514158b1b2b17d651483791bf7c1",
+      "sha256": "c4af7e39e577637801622d17c3da13dbf5c455fb4b4915c1e8157cae44efe7cb",
+      "bytes": 9549
     },
     {
-      "path": "effects/audio/dsn/epic_fail.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_fail.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "0e08116819402eecb802efeaee057e0af61538ce",
-      "sha256": "d476fe574e70ca8fdb760a25c6bd24230ae04aeb6178d3a8cb9835ec338b8c12",
-      "bytes": 120056
+      "path": "textures/atlases/spectrum-0.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-0.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "ab1554146f48667cffa3e1192e94821a576b8a88",
+      "sha256": "e16a43faa9b2fb85774410f4e2616b7fe30cf0059e0f44fbd42c4a52b7a8584e",
+      "bytes": 180778
     },
     {
-      "path": "effects/audio/dsn/epic_win.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_win.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "93a6d8167dbe93a30b1f482b5851542ade28715d",
-      "sha256": "a1a03252a044a3ce7286fa75d676abe0e8a31075653e9e14bed59fd9cbe2268a",
-      "bytes": 82496
+      "path": "textures/atlases/spectrum-1.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-1.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "fcfae8658f5426e7fc0839360e679bb879f0eff6",
+      "sha256": "fc5837d5476a9da63ff0da0d4e32643fb960d2b83de1124e464259bab1f5d85a",
+      "bytes": 5641
     },
     {
-      "path": "effects/audio/dsn/hit_glass.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/hit_glass.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "e4e5383b436f828993c0e8155282473d7d474193",
-      "sha256": "ad1fb028fe03feb0b9deb7c741701f04fe391590cfa33368fc7c8a57055b2d12",
-      "bytes": 10784
+      "path": "textures/bronze/bronze01.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze01.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "f1a871d1d8c10ec6b67bd4c7b30505e843b8e903",
+      "sha256": "4cfd37aac6ab71e7112f3a252797892bbd1d269f51a8c542b995cbbb212f34d4",
+      "bytes": 706831
     },
     {
-      "path": "effects/audio/dsn/sparkles.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/sparkles.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "55e8cb2143607e95172cfa25fc8746a35db9c6dc",
-      "sha256": "c61d549ea0473adb63bf73cdc731af10418b67734d078154523432690140c726",
-      "bytes": 95984
+      "path": "textures/atlases/standard.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/standard.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "678c0ad1ad7f35bd068322a9db53e3fd12e21e94",
+      "sha256": "9b240f3f20a554f930e1b80247d50360fad3c58378f593aa9cc55e4a67e1b2f5",
+      "bytes": 10788
     },
     {
-      "path": "effects/audio/dsn/vortex.mp3",
-      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/vortex.mp3",
-      "license": "Unresolved third-party audio rights; local evaluation only",
-      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
-      "gitBlob": "a2dd5d06f5e4c3e7917010dd45bb52e22be5615e",
-      "sha256": "5b270de6abdc9f3cdd8f0b132aaa5a530679750ac1ff010885aa9968b94e8c88",
-      "bytes": 72416
+      "path": "textures/atlases/standard.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/standard.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "b23e1ba1fdb6db6be2508fa1bffa59fe7682f595",
+      "sha256": "561fff1b7a41dfac92a9acd3c442c55e78ca74e3590013134b4627d8d4606419",
+      "bytes": 928636
+    },
+    {
+      "path": "environments/foyer_1k.hdr",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/equirectangular/foyer_1k.hdr",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Joost Vanhoutte (Foyer HDRI), credited by Dice So Nice; exact redistribution grant not verified",
+      "gitBlob": "4d32567e161656d93c7385c2e43745d2e9c9b0ba",
+      "sha256": "ca5256fcedc2d1a026e1a09c315cc8b4c6efbf60976adc4442352b678602cf01",
+      "bytes": 1749955
+    },
+    {
+      "path": "textures/bronze/bronze02.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze02.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "d7519fcdb657fa8453aae16c1f96185178e768dc",
+      "sha256": "43ac254540d7e2cb6bb9b3a882cbca7e574741071ba97d65527009d633eff31b",
+      "bytes": 678774
+    },
+    {
+      "path": "textures/bronze/bronze03.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "541841039981fc0ae03f24b838710ecdf8c45f71",
+      "sha256": "b02cd3213efcbb3b070b7c7c92bcf89a569b16b381f1a153e0c867fc5b9f1965",
+      "bytes": 697833
+    },
+    {
+      "path": "textures/bronze/bronze03a.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03a.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "2c4b4e7362e5ec46692bb6a0791c9826acaf2747",
+      "sha256": "b4ab93ed494ec12f1fbec48827e09485bbf549d1f34c03f0e2456c6710dedd52",
+      "bytes": 672140
+    },
+    {
+      "path": "textures/atlases/spectrum-1.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/spectrum-1.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "d4de897487357a6abc65c7e7d05a874af48f41e5",
+      "sha256": "3f3835bbf6ebf658cb8299cb34c6f80a0874b7ae7428c0637e7187b38654f616",
+      "bytes": 119416
+    },
+    {
+      "path": "textures/atlases/dot.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/dot.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "2ea375c9a3fcac75c0118fddf981a7efc9b72706",
+      "sha256": "2b6e42fba4e6b4d687ffcb1590b92241702d0c70ccbed76e01486c7c4dde3c2b",
+      "bytes": 22002
+    },
+    {
+      "path": "textures/cubemap/nz.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/nz.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d160c548fcf69d9d931f37568405a179a0ff0c68",
+      "sha256": "dba34328a78d9a9d1e89554661e108f383e78e03743f2a200e3d3728e9f0f412",
+      "bytes": 3772
+    },
+    {
+      "path": "textures/cubemap/pz.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/pz.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d45bd1a1d6c543e969485aac43901403c88b71cc",
+      "sha256": "fc3cb78d5fa919f759d7d545e2a52802f16a19cbed0fa31571483fec6544ef25",
+      "bytes": 2854
+    },
+    {
+      "path": "textures/bronze/bronze03b.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze03b.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "0124098b13fb068103c526822f16b27e41dd6e97",
+      "sha256": "4f9724f7c4c5fa79109365d39702370f8d16dc18ce95bdc1495ad3098ff10cec",
+      "bytes": 620884
+    },
+    {
+      "path": "effects/models/dsn/thormund.glb",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/models/thormund.glb",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "7135b3bcacd01a15edf51b9c652dbd12d0010e40",
+      "sha256": "ddea21e189e5f74ee3bd6f57fc59cb9982de45fff0e696a180e77f58294a7056",
+      "bytes": 1367848
+    },
+    {
+      "path": "effects/textures/dsn/glassimpact_color.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/glassimpact_color.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "920338b47fc86ce9ba422e7addafbe487bbf83a0",
+      "sha256": "f46573d203b502e7953012bb4113e508b1955de3159addcc79318c112d9ce6a8",
+      "bytes": 103780
+    },
+    {
+      "path": "effects/textures/dsn/glow_point_red_gold.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/glow_point_red_gold.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "51c56f3c7d5872fddd1e881e52f0a80e33d58e7a",
+      "sha256": "fc4829fc20f2f5f15842ceb523ecc9d309f975a2ddfd059f8dea3817b2464f0a",
+      "bytes": 3188
+    },
+    {
+      "path": "effects/textures/dsn/magic01.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/magic01.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "d7dbda68429d5ae1a06c95e83d57a16cb3bb0111",
+      "sha256": "1245b39b835608aa6bb614d9b259ba1b594e3b2d40fcc5787dd1d33d83afa080",
+      "bytes": 2690
+    },
+    {
+      "path": "effects/textures/dsn/sparks_core.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/textures/sparks_core.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "51896ba0928e2f2d441dc6ea1a0f126082472b57",
+      "sha256": "7e9a2a961c43ff573c69c18d7f634e23f54716420be5a22b68b4afff68152e78",
+      "bytes": 734
+    },
+    {
+      "path": "textures/atlases/dot.json",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/dot.json",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice; credits Spencer Thayer (Thylean Bronze), LyncsCwtsh (Spectrum), MajorVictory (other themes); individual atlas entries not separately cleared",
+      "gitBlob": "a249b2b428c84ee257d37c83a535afe4900d53c1",
+      "sha256": "905ceaa4139df7afaf2c9dbe2924c83703deda25e0e7fd0404d38ceb8f6cb66d",
+      "bytes": 3718
+    },
+    {
+      "path": "textures/coin/heads.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/heads.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "ff2fc84d6535a30e52eb395627a361e407a2f004",
+      "sha256": "15126ef0420167a353c1b952eb8be71580b85f2632ccc88f3b04204234d010af",
+      "bytes": 21850
+    },
+    {
+      "path": "textures/coin/tail.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/tail.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "0426a4d5b9c5ee8747f8cd2d989598230f74f101",
+      "sha256": "ddf3d9fffb7076e2d203d120be952002fd892c19b0895e3b7182fceb221e88dd",
+      "bytes": 20294
+    },
+    {
+      "path": "textures/coin/tail_bump.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/tail_bump.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "94cb937dfc23cebd25fcb9e6886379084fa834f9",
+      "sha256": "af3e80ee7ebeb0f7ef391c6900eb3830f112984c50235379dbc86712192546ac",
+      "bytes": 4748
+    },
+    {
+      "path": "textures/cubemap/nx.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/nx.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "b05702d8e6014729a2a5d766baa67a986e3d7bcb",
+      "sha256": "bdf395c2b9ead43055d6c55fa81076feae9219e6252ca85ffbffcaea41dcbdf5",
+      "bytes": 1432
+    },
+    {
+      "path": "textures/cubemap/ny.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/ny.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "38ea1aa6426eb80634b7ebb3e19e7c183f57e85e",
+      "sha256": "cc1dbc6dd06f84ef09ca2bc110910b889d3546286b62e05b2a88dc4a421f5596",
+      "bytes": 4960
+    },
+    {
+      "path": "textures/cubemap/px.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/px.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "211c540aca2e9ef478632dba9ccc10340c5fe5f1",
+      "sha256": "d2ddd263295215fa677af6b660e68044467bb5cf43ae02c7e6809fca90603d25",
+      "bytes": 2842
+    },
+    {
+      "path": "textures/cubemap/py.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/cubemap/py.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "8bbe01042b27fba10c2c1f1c4b3cc98e9cd8494b",
+      "sha256": "fd57d5835f744bf05f7c4b190ab352d08a2a8d1e4026c185196266b7ee5090b4",
+      "bytes": 5352
+    },
+    {
+      "path": "textures/coin/heads_bump.webp",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/textures/coin/heads_bump.webp",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; specific artist and distribution grant not verified",
+      "gitBlob": "099e2b153de724a976b61076f1ca721973c3b752",
+      "sha256": "1e84f3049b05c6ad3a13f1fa0e210a79cd22c3770d7c1f4830dd5d1eaf8bdad7",
+      "bytes": 3396
+    },
+    {
+      "path": "textures/bronze/bronze04.png",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/d8d7322bbfbc3855f61fcda63e20820648fcbb2e/module/textures/bronze04.png",
+      "license": "Unverified third-party rights; local evaluation only",
+      "reference": "Thylean Bronze theme, credited to Spencer Thayer; historical source CC BY 4.0 project grant does not establish individual author permission",
+      "gitBlob": "22db83900a99fa24d073240446ea3fa8269975f1",
+      "sha256": "e6472d564d6d803de7586edfbf6cadb7458d091e8fb523a59e4169d5296ebf9e",
+      "bytes": 698726
     }
   ]
 }
