@@ -39,6 +39,7 @@ import { ResourcesControl } from './Resources';
 import { HitDiceControl } from './Rest';
 import { SaveEffectForm } from './SaveEffect';
 import { RollToolbar, choiceRiders, useRoller } from './SheetRolls';
+import { useManualSheetThrow } from './ManualSheetThrow';
 import { SpellSlotsControl } from './SpellSlots';
 import { WizardPreparationControl } from './WizardPreparationControl';
 import { toTidyIntentResult } from './tidy-intent';
@@ -75,7 +76,8 @@ export function TidyCharacterSheetHost({
   floating?: boolean;
   onClose: () => void;
 }) {
-  const rolls = useRoller(characterId);
+  const manual = useManualSheetThrow();
+  const rolls = useRoller(characterId, manual.prepare);
 
   const rollState = useMemo<TidyRollState>(
     () => ({
@@ -88,13 +90,22 @@ export function TidyCharacterSheetHost({
         attack: (attack) => {
           rolls.roller.attack(attack as unknown as DerivedSheet['attacks'][number]);
         },
+        attackManual: (attack) => { rolls.roller.attackManual?.(attack as unknown as DerivedSheet['attacks'][number]); },
+        rollManual: (target) => {
+          manual.prepare({
+            characterId, target, visibility: rolls.secret ? 'gm' : 'public',
+            ...(rolls.declared === 'advantage' ? { advantage: true } : {}),
+            ...(rolls.declared === 'disadvantage' ? { disadvantage: true } : {}),
+          }, { onRolled: () => { rolls.setDeclared('normal'); } });
+        },
+        damageManual: (instanceId, critical, name) => { rolls.roller.damageManual?.(instanceId, critical, name); },
         damage: (instanceId, critical) => {
           rolls.roller.damage(instanceId, critical);
         },
       },
       error: rolls.error,
     }),
-    [rolls],
+    [characterId, manual, rolls],
   );
 
   const slots = useMemo<TidyHostSlots>(() => {
@@ -150,6 +161,8 @@ export function TidyCharacterSheetHost({
             hitDice={sheet.hitDice}
             state={view.state}
             canEdit={ctx.canEdit}
+            prepareManual={manual.prepare}
+            fixedMaximum={sheet.hitDieHealing.maximum}
           />
         );
       },
@@ -378,9 +391,10 @@ export function TidyCharacterSheetHost({
         </>;
       },
     };
-  }, [characterId, rolls, view]);
+  }, [characterId, manual, rolls, view]);
 
   return (
+    <>
     <TidyCharacterSheet
       view={view}
       characterId={characterId}
@@ -389,6 +403,8 @@ export function TidyCharacterSheetHost({
       slots={slots}
       rollState={rollState}
     />
+    {manual.panel}
+    </>
   );
 }
 

@@ -322,7 +322,7 @@ export function TravelBody({ entry, header }: { entry: Extract<ChatEntry, { kind
         <ul className="hint">
           {entry.checks.map((c) => (
             <li key={c.characterId}>
-              {c.characterName}: {c.total} [{c.dice.join(', ')}]{c.mode === 'advantage' ? ' com Vantagem' : c.mode === 'disadvantage' ? ' com Desvantagem' : ''} contra CD {c.dc}, <RollOutcome success={c.success} />
+              {c.characterName}: {c.total} [{c.dice.join(', ')}]{c.dice.length > 1 && c.natural !== undefined && ` (d20 mantido: ${c.natural})`}{c.mode === 'advantage' ? ' com Vantagem' : c.mode === 'disadvantage' ? ' com Desvantagem' : ''} contra CD {c.dc}, <RollOutcome success={c.success} />
             </li>
           ))}
         </ul>

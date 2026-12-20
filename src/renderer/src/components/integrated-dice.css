@@ -1,0 +1,33 @@
+.vtt-dsn-overlay {
+  grid-row: 2;
+  grid-column: 2;
+  z-index: 24;
+  place-self: center;
+  inline-size: min(100%, 46rem, 93vh);
+  aspect-ratio: 7 / 4;
+  position: relative;
+  pointer-events: none;
+}
+
+/* The map stays below the dice. Native modal dialogs still use the browser top layer. */
+.vtt-dsn-overlay[data-dice-layer="under"] { z-index: 3; }
+.vtt-dsn-overlay[data-dice-layer="over"] { z-index: 9000; }
+.vtt-dsn-overlay[data-moving="true"] { z-index: 34; }
+
+.vtt-dsn-stage { position: absolute; inset: 0; }
+.vtt-dsn-stage canvas { display: block; inline-size: 100% !important; block-size: 100% !important; }
+.vtt-dsn-overlay[data-moving="false"] canvas { pointer-events: none; }
+.vtt-dsn-overlay[data-moving="true"] canvas { pointer-events: auto; }
+.vtt-dsn-overlay[data-moving="true"] { outline: 2px dashed var(--accent); }
+.vtt-dsn-tray-tools { position: absolute; inset-block-end: .25rem; inset-inline-end: .25rem; pointer-events: auto; display: flex; gap: .35rem; }
+.vtt-dsn-throw-ready { display: none; }
+.vtt-dsn-overlay:has(canvas[data-throw-armed="true"]) .vtt-dsn-throw-ready { display: inline; color: var(--accent); }
+.vtt-dsn-dialog { inline-size: min(40rem, 92vw); max-block-size: 90vh; background: var(--panel); color: var(--text); border: 1px solid var(--field-border); border-radius: .6rem; }
+.vtt-dsn-dialog::backdrop { background: #0009; }
+.vtt-dsn-dialog header, .vtt-dsn-nav { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-block-end: .65rem; }
+.vtt-dsn-dialog header { justify-content: space-between; }
+.vtt-dsn-dialog button[aria-pressed="true"] { border-color: var(--accent); }
+.vtt-dsn-dialog form { margin-block-start: .5rem; }
+.vtt-dsn-shared ul { list-style: none; padding: 0; }
+.vtt-dsn-shared li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .4rem; }
+.vtt-dsn-shared li span { margin-inline-end: auto; }

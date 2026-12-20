@@ -2,6 +2,8 @@ import { tokenSide } from '../canvas/geometry';
 import { allowsMapShortcut } from '../canvas/map-keyboard';
 import { Icon } from './Icon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createDiceChatReveal } from '../dice/chat-reveal';
+import { DiceChatRevealContext } from '../dice/chat-reveal-context';
 import type { TableView } from '../../../shared/ipc';
 import type { GameMap } from '../../../shared/protocol';
 import { leaveTable, sendIntent } from '../store/table';
@@ -18,6 +20,7 @@ import {
 import { OpenWindows, TidyWindowLayer, useTidyWindowManager } from './TidyWindowManager';
 import { canInspectToken } from './tidy-actor-access';
 import { TableFrame } from './TableFrame';
+import { IntegratedDice } from './IntegratedDice';
 import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
 import { RegisteredVehicles } from './TidyVehicleSheetHost';
@@ -117,6 +120,8 @@ function SelectedActor({ view, tokenId, onOpen }: { view: TableView; tokenId: st
 
 export function TableScreen({ view }: { view: TableView }) {
   const [tool, selectTool] = useState<TableTool | null>(() => readSectionOpen('tool-drawer', true) ? 'sheets' : null);
+  const [diceSettingsOpen, setDiceSettingsOpen] = useState(false);
+  const [diceReveal] = useState(createDiceChatReveal);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1080px)').matches);
   const [showChat, setShowChat] = useState(() => !compact);
   const chatOpen = showChat && (!compact || !tool);
@@ -294,6 +299,7 @@ export function TableScreen({ view }: { view: TableView }) {
   const saveLabel = persistence?.status === 'saved' ? 'Campanha salva' : persistence?.status === 'failed' ? 'Falha ao salvar' : 'Alterações não salvas';
 
   return (
+    <DiceChatRevealContext.Provider value={diceReveal}>
     <CompendiumDropProvider key={campaignId} view={view}>
     <TableFrame drawer={tool !== null} feed={chatOpen}>
       <header className="table-header">
@@ -335,6 +341,9 @@ export function TableScreen({ view }: { view: TableView }) {
           <HostAddresses view={view} />
           <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
             <Icon name="gear" /> Temas e regras da ficha
+          </button>
+          <button type="button" className="secondary" onClick={() => { setDiceSettingsOpen(true); }}>
+            <Icon name="dice-d20" /> Dados 3D
           </button>
           <AboutButton className="secondary" />
         </div>
@@ -405,17 +414,20 @@ export function TableScreen({ view }: { view: TableView }) {
           {...(view.info.role === 'gm' ? { onEdit3dMap: open3dEditor } : {})}
         />
       )}
+      <IntegratedDice key={campaignId + ':' + view.info.playerId} state={view.state} playerId={view.info.playerId}
+        role={view.info.role} open={diceSettingsOpen} onClose={() => { setDiceSettingsOpen(false); }} />
       {view.state.combat && <CombatTracker view={view} onOpen={openTokenSheet} onTarget={handleTargetToken}
         targeted={targetedIds} selected={selectedIds} onHover={setHovered} onSelect={id => {
           selectSingle(id);
           centerToken(id);
         }} />}
       <aside className="feed" id="table-feed" hidden={!chatOpen} aria-label="Atividade da mesa">
-        <Chat state={view.state} chatFrom={view.chatFrom} viewer={view.info} visible={chatOpen} />
+        <Chat state={view.state} chatFrom={view.chatFrom} chatEpoch={view.chatEpoch ?? 0} viewer={view.info} visible={chatOpen} diceReveal={diceReveal} />
       </aside>
       <TidyWindowLayer view={view} manager={sheetWindows} />
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
     </TableFrame>
     </CompendiumDropProvider>
+    </DiceChatRevealContext.Provider>
   );
 }

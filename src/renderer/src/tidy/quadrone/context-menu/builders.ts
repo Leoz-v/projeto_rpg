@@ -115,6 +115,7 @@ export function buildSkillRollContextMenu(params: {
   onRollNormal: () => void;
   onRollAdvantage?: () => void;
   onRollDisadvantage?: () => void;
+  onRollManual?: () => void;
   onInspect?: () => void;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
@@ -149,6 +150,10 @@ export function buildSkillRollContextMenu(params: {
       onSelect: params.onRollDisadvantage,
     });
   }
+  if (params.onRollManual) items.push({
+    id: 'roll-manual', label: 'Arremessar na bandeja 3D', icon: 'fas fa-dice-d20',
+    group: 'roll', disabled: !params.canRoll, onSelect: params.onRollManual,
+  });
   if (params.onInspect) {
     items.push({
       id: 'inspect',

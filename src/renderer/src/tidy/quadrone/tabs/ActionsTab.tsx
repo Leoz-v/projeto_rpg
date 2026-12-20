@@ -1,4 +1,6 @@
 import { TooltipButton } from '../tooltips/TooltipButton';
+import { useTidyContextMenu } from '../context-menu/FloatingContextMenu';
+import { buildSkillRollContextMenu } from '../context-menu/builders';
 import { useTabPanelAttributes, useTabPanelActive } from '../components/TidyPersistentTab';
 import { applyCustomSections } from '../features/custom-item-sections';
 import { SectionAssignmentAction } from '../components/SectionAssignmentAction';
@@ -31,6 +33,8 @@ function attackSections(ctx:TidyCharacterContext,controls:ItemTableControls) {
 }
 function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; controls: ItemTableControls; section: ReturnType<typeof attackSections>[number] }) {
   const { roller, setDetail, sheet, canEdit } = ctx;
+  const { openMenu } = useTidyContextMenu();
+  const [menusEnabled] = useTidySetting('useContextMenu');
   const canRoll = canEdit && roller !== undefined;
   const { rows } = section;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -40,6 +44,7 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
   return <TidyItemTable sectionKey={section.key} title={<>{section.title}{section.key === 'attacks' && attackAction && attackAction.attacks > 1 ? ' · ' + attackAction.attacks + ' por ação' : ''}</>}
     rows={rows} columns={ATTACK_COLUMNS} controls={controls} actionWidthRems={actionWidth} renderRow={(a, visible) => {
       const damage = attackDamageParts(a);
+      const hasDamageDice = [...damage.map(part => part.formula), a.versatileDice ?? ''].some(formula => /[1-9]\d*d(?:\d+|[abeg-z])/u.test(formula));
       const reach = a.range ? `${a.range.normal}/${a.range.long} ft` : `${a.reach} ft`;
       const favKey = 'attack:' + a.instanceId;
       const mastery = a.mastery?.available ? 'Maestria: ' + humanizeId(a.mastery.property) : undefined;
@@ -54,13 +59,22 @@ function AttackTable({ ctx, controls, section }: { ctx: TidyCharacterContext; co
       const inspectAttack = () => setDetail({ title: 'Ataque: ' + a.name, stat: a.attack, signedTotal: true });
       const inspectDamage = () => setDetail({ title: 'Dano: ' + a.name, stat: a.damage.bonus, signedTotal: true });
       const rollAttack = canRoll ? () => roller?.attack(a) : undefined;
+      const manualAttack = canRoll && roller?.attackManual ? () => roller.attackManual?.(a) : undefined;
       return <TidyItemRow key={a.instanceId} id={a.instanceId} kind="weapon" name={a.name} icon="weapon" subtitle={context}
         onUse={rollAttack} useLabel={'Rolar ataque: ' + a.name} expanded={open} onExpand={() => toggle()}
+        onContextMenu={menusEnabled && manualAttack && rollAttack ? event => {
+          openMenu(event, buildSkillRollContextMenu({ label: a.name, canRoll, onRollNormal: rollAttack, onRollManual: manualAttack, onInspect: inspectAttack }), ctx.theme);
+        } : undefined}
         state={mastery && <i className="fa-solid fa-circle-star color-icon-theme-highlight highlighted mastery item-state-indicator"
           title={mastery} aria-label={mastery} role="img" />}
         summary={<>
           <TooltipButton type="button" className="button button-borderless" title="Ver conta do ataque" onClick={inspectAttack}>Acerto {signed(a.attack.total)}</TooltipButton>
+          {manualAttack && <TooltipButton type="button" className="button button-borderless" onClick={manualAttack}>Arremessar ataque na bandeja 3D</TooltipButton>}
           <TooltipButton type="button" className="button button-borderless" title="Ver conta do dano" onClick={inspectDamage}>Bônus de dano</TooltipButton>
+          {canRoll && hasDamageDice && roller?.damageManual && <>
+            <TooltipButton type="button" className="button button-borderless" onClick={() => roller.damageManual?.(a.instanceId, false, a.name)}>Arremessar dano na bandeja 3D</TooltipButton>
+            <TooltipButton type="button" className="button button-borderless" onClick={() => roller.damageManual?.(a.instanceId, true, a.name)}>Arremessar dano crítico na bandeja 3D</TooltipButton>
+          </>}
           <span> · Alcance {reach}</span>
           <ul>{damage.map(({ formula, type }, index) => <li key={index}>{formula} {type}</li>)}</ul>
         </>}

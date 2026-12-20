@@ -97,7 +97,7 @@ export function DamageRollBody({ entry, header }: { entry: DamageEntry; header: 
           <code>{g.dice}</code>
           {g.rolls.map((r, i) => (
             <span key={i} className="die" title={r.rolled !== undefined ? `rolou ${r.rolled}` : `d${r.sides}`}>
-              {r.value}
+              {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
             </span>
           ))}
           <span className="hint">
@@ -271,7 +271,7 @@ export function AttackRollBody({ entry, header, pending, mastery }: { entry: Att
                 <code>{g.dice}</code>
                 {g.rolls.map((r, i) => (
                   <span key={i} className="die">
-                    {r.value}
+                    {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
                   </span>
                 ))}
                 <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>
@@ -352,7 +352,7 @@ export function TraitDamageBody({ entry, header, proposals }: { entry: TraitDama
             <code>{group.dice}</code>
             {group.rolls.map((roll, i) => (
               <span key={i} className="die">
-                {roll.value}
+                {roll.custom?.effectiveScore ?? roll.custom?.score ?? roll.value}
               </span>
             ))}
             <span className="hint">{DAMAGE_LABEL[group.type].toLowerCase()}</span>
@@ -518,7 +518,7 @@ export function SaveRollBody({
               <code>{g.dice}</code>
               {g.rolls.map((r, i) => (
                 <span key={i} className="die">
-                  {r.value}
+                  {r.custom?.effectiveScore ?? r.custom?.score ?? r.value}
                 </span>
               ))}
               <span className="hint">{DAMAGE_LABEL[g.type].toLowerCase()}</span>

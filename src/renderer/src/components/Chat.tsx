@@ -460,7 +460,7 @@ export function Chat(props: ChatProps) {
       {error && <p className="error" role="alert">{error}</p>}
       {/* Ao limpar, descarte também as páginas em trânsito, preservando o rascunho. */}
       <Conversation key={state.campaign.id + ':' + String(props.chatEpoch ?? 0) + (state.chat.length ? ':log' : ':empty')} {...props} />
-      <ChatComposer />
+      <ChatComposer campaignId={state.campaign.id} playerId={viewer.playerId} />
     </section>
   );
 }

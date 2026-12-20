@@ -739,6 +739,7 @@ export interface TidyItemEffect {
 }
 
 export interface TidyItemSheetData {
+  inlineRollSource?: import('../../../../shared/protocol/inline-rolls').InlineRollSource;
   id: string;
   name: string;
   subtype: TidyItemSubtype;
@@ -1104,8 +1105,11 @@ export interface Roller {
   roll: (target: SheetRollTarget) => void;
   /** Optional one-shot declaration; the host still resolves all rules and visibility. */
   rollWithMode?: (target: SheetRollTarget, mode: DeclaredRollMode) => void;
+  rollManual?: (target: Extract<SheetRollTarget, { kind: 'ability' | 'skill' | 'save' }>) => void;
   attack: (attack: WeaponAttack) => void;
+  attackManual?: (attack: WeaponAttack) => void;
   damage: (instanceId: string, critical: boolean) => void;
+  damageManual?: (instanceId: string, critical: boolean, name: string) => void;
 }
 
 export interface RollState {
@@ -1121,6 +1125,7 @@ export interface ImportedAsset {
 }
 
 export type ProjetoRpgIntent =
+  | Extract<import('../../../../shared/protocol').Intent, { kind: 'dice.inline_roll' }>
   | { kind: 'character.update'; data: { characterId: string; name?: string; portrait?: string | null; baseScores?: { method: 'manual' | 'point_buy'; scores: Record<Ability, number> } } }
   | { kind: 'character.biography'; data: { characterId: string; edits: readonly BiographyEdit[] } }
   | { kind: 'npc.biography'; data: { tokenId: string; edits: readonly BiographyEdit[] } }

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, TableView } from '../../../shared/ipc';
+import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, TableEvent, TableView } from '../../../shared/ipc';
 import type { Intent, MapPing } from '../../../shared/protocol';
 import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
 
@@ -12,6 +12,13 @@ export type TableSnapshot = { status: 'loading' } | { status: 'lobby'; notice?: 
 
 let snapshot: TableSnapshot = { status: 'loading' };
 const listeners = new Set<() => void>();
+// Dice presentation admits new entries before the React snapshot exposes their results.
+const diceListeners = new Set<(event: TableEvent) => void>();
+export function onDiceTableEvent(listener: (event: TableEvent) => void): () => void {
+  diceListeners.add(listener);
+  return () => { diceListeners.delete(listener); };
+}
+
 const pingListeners = new Set<(ping: MapPing) => void>();
 export function onMapPing(listener: (ping: MapPing) => void): () => void {
   pingListeners.add(listener);
@@ -39,6 +46,7 @@ function start(): void {
   started = true;
   window.vtt.onTableEvent((event) => {
     if (event.kind === 'closed') {
+      for (const listener of diceListeners) listener(event);
       set({ status: 'lobby', notice: event.message });
       return;
     }
@@ -57,13 +65,14 @@ function start(): void {
       return;
     }
     if (event.rev < snapshot.view.rev) return;
-    const next={...snapshot.view,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.persistence?{persistence:event.persistence}:{})};
+    const next={...snapshot.view,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.chatEpoch === undefined ? {} : {chatEpoch:event.chatEpoch}),...(event.persistence?{persistence:event.persistence}:{})};
     // Capture every IPC transition before React batches rendering.
     const events=deriveTeleportMist(snapshot.view,next);
     if(events.length){
       const at=performance.now();
       mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
     }
+    for (const listener of diceListeners) listener(event);
     set({ status:'table',view:next });
   });
   void window.vtt.getTable().then((result) => {

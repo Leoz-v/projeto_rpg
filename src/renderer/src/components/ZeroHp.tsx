@@ -51,6 +51,25 @@ export function PendingZeroHpEntry({ pending, state, viewer }: { pending: Pendin
   );
 }
 
+type RecoverySave = NonNullable<Extract<ChatEntry, { kind: 'zero_hp' }>['save']>;
+
+function RecoveryDice({ save }: { save: RecoverySave }) {
+  if (save.diceTerms?.length) return <>{save.diceTerms.flatMap((term, group) => term.results.map((die, i) => {
+    const sign = group === 0 ? '' : term.sign === -1 ? '−' : '+';
+    const label = die.status === 'rerolled' ? 'Dado rolado novamente' : die.status === 'discarded' ? 'Dado descartado' : 'Dado mantido';
+    return <span key={`${group}:${i}`} className={`die${die.status === 'kept' ? '' : ' dropped'}`}
+      title={`${label}: d${term.sides} ${sign}${die.face}${die.effective === undefined ? '' : ` (vale ${die.effective})`}`}>
+      {sign}{die.face}
+    </span>;
+  }))}</>;
+  const kept = save.dice.indexOf(save.natural);
+  return <>
+    {save.dice.map((value, i) => <span key={i} className={`die${i === kept ? '' : ' dropped'}`}>{value}</span>)}
+    {save.modifierDice?.flatMap((group, index) => group.rolls.map((die, i) =>
+      <span key={`${index}:${i}`} className="die">{group.subtract ? '−' : '+'}{die.value}</span>))}
+  </>;
+}
+
 export function ZeroHpBody({ entry, header }: { entry: Extract<ChatEntry, { kind: 'zero_hp' }>; header: ReactNode }) {
   return (
     <li className="entry applied">
@@ -64,11 +83,7 @@ export function ZeroHpBody({ entry, header }: { entry: Extract<ChatEntry, { kind
           <span className="roll-label">
             Salvaguarda de {ABILITY_LABEL[entry.save.ability].short} · CD {entry.save.dc}
           </span>
-          {entry.save.dice.map((value, i) => (
-            <span key={i} className={`die${value !== entry.save?.natural ? ' dropped' : ''}`}>
-              {value}
-            </span>
-          ))}
+          <RecoveryDice save={entry.save} />
           <span className="total">= {entry.save.total}</span>
           <RollOutcome success={entry.save.success}>{entry.save.success ? 'sucesso' : 'falhou'}</RollOutcome>
         </p>

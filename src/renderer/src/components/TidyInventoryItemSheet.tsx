@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { TidyItemSheet, TidySettingsScope, type TidyCharacterContext, type TidyItemSheetData, type InventoryLine as TidyInventoryLine } from '../tidy';
 import type { InventoryLine, DerivedSheet } from 'rules-engine';
 import type { CharacterSheetView } from '../../../shared/ipc';
+import { inlineRolls } from '../../../shared/protocol/inline-rolls';
+import { inventoryDefinitionProse } from '../../../shared/inventory-definition-prose';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
 import { MAX_ITEM_QUANTITY } from '../../../shared/protocol';
 import { ItemChargesControl } from './ItemCharges';
@@ -117,10 +119,18 @@ export function TidyInventoryItemSheet({ ctx, line, onClose }: { ctx: TidyCharac
   const derived = matches.length === 1 ? matches[0] : undefined;
   if (!derived) return null;
   const attack = view.sheet.attacks.find((entry) => entry.instanceId === derived.instanceId);
-  const item = toTidyItemSheetData(ctx.character.id, derived,
-    view.inventoryDetails && Object.hasOwn(view.inventoryDetails, derived.instanceId) ? view.inventoryDetails[derived.instanceId] : undefined,
-    attack);
+  const metadata = view.inventoryDetails && Object.hasOwn(view.inventoryDetails, derived.instanceId)
+    ? view.inventoryDetails[derived.instanceId] : undefined;
+  const item = toTidyItemSheetData(ctx.character.id, derived, metadata, attack);
+  const rollMarkers = new Set(inventoryDefinitionProse(metadata?.definition, metadata?.base)
+    .flatMap(text => text === undefined ? [] : inlineRolls(text).map(action => action.marker)));
+  const rollDescription = ctx.canEdit && metadata && rollMarkers.size ? (marker: string) => sendIntent({
+    kind: 'dice.inline_roll',
+    data: { characterId: ctx.character.id, source: { kind: 'inventory', instanceId: derived.instanceId, itemId: metadata.definition.id }, marker },
+  }) : undefined;
   const extra = {
+    rollDescription,
+    rollMarkers,
     renderActivityControls: (activity: Activity) => ctx.canEdit ? <ItemActivityControls key={activity.id} ctx={ctx} line={derived} attack={attack} activity={activity} /> : null,
     instancePanel: ctx.canEdit ? <ItemInstanceControls key={item.id} character={ctx.character as unknown as SessionCharacter} line={derived} sheet={view.sheet} state={ctx.view.state as unknown as SessionState} onClose={onClose} /> : undefined };
   return createPortal(<TidySettingsScope scope={{ campaignId: ctx.view.state.campaign.id, playerId: ctx.view.info.playerId }}><TidyItemSheet key={item.id} item={item} themeParent={actorThemeParent({ id: ctx.character.id, type: 'character' })} canEdit={false} onClose={onClose} {...extra} /></TidySettingsScope>, document.body);
