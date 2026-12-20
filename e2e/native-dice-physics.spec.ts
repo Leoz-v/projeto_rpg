@@ -124,3 +124,88 @@ test('campaign custom dice preview and public playback preserve signed labels an
   await expect(chat(player).getByText('SecretCustom:', { exact: true })).toHaveCount(0);
   expect(await lastRoll(player)).toEqual(faces);
 });
+
+test('personal materials stay local while published visual materials match on both clients', async ({ table: { gm, player } }, info) => {
+  await openTool(player, 'Sessão');
+  await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  const local = player.page.getByRole('dialog', { name: 'Dados 3D' });
+  await local.getByRole('button', { name: 'Dados personalizados', exact: true }).click();
+  await local.getByLabel('Nome do design').fill('Solar');
+  await local.getByLabel('Formato').selectOption('d6');
+  await local.getByLabel('Cor do dado', { exact: true }).fill('#d29836');
+  await local.getByRole('combobox', { name: 'Material', exact: true }).selectOption('metal');
+  await local.getByRole('combobox', { name: 'Textura', exact: true }).selectOption('marble');
+  const preview = local.getByTestId('native-dice-preview');
+  await expect(preview).toHaveAttribute('data-material', 'metal');
+  await expect(preview).toHaveAttribute('data-texture', 'marble');
+  await expect(preview).toHaveAttribute('data-ready', 'true');
+  await preview.screenshot({ path: info.outputPath('metal-marble-preview.png') });
+  await local.getByRole('button', { name: 'Salvar design' }).click();
+  await local.getByRole('button', { name: 'Equipar Solar' }).click();
+  await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
+  await local.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await openTool(player, 'Sessão');
+  await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  await expect(local.getByRole('button', { name: 'Desequipar Solar' })).toBeVisible();
+  await local.getByRole('button', { name: 'Fechar', exact: true }).click();
+
+  const gmStage = gm.page.getByTestId('dice-3d-stage');
+  const playerStage = player.page.getByTestId('dice-3d-stage');
+  await say(player, '/r 1d6 PersonalMaterial');
+  await Promise.all([gmStage, playerStage].map(stage => expect(stage).toHaveAttribute('data-completed-rolls', '1', { timeout: 20_000 })));
+  await expect(playerStage).toHaveAttribute('data-last-materials', 'metal');
+  await expect(playerStage).toHaveAttribute('data-last-textures', 'marble');
+  await expect(gmStage).toHaveAttribute('data-last-materials', 'plastic');
+  await expect(gmStage).toHaveAttribute('data-last-textures', 'none');
+  expect(await lastRoll(player)).toEqual(await lastRoll(gm));
+  await playerStage.screenshot({ path: info.outputPath('local-metal.png') });
+
+  await openTool(gm, 'Sessão');
+  await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  const host = gm.page.getByRole('dialog', { name: 'Dados 3D' });
+  await host.getByRole('button', { name: 'Biblioteca da mesa', exact: true }).click();
+  await host.getByLabel('Nome', { exact: true }).fill('Nebula');
+  await host.getByLabel('Código', { exact: true }).fill('nebula');
+  await host.getByRole('combobox', { name: 'Dado', exact: true }).selectOption('6');
+  await host.getByRole('combobox', { name: 'Material', exact: true }).selectOption('glass');
+  await host.getByRole('combobox', { name: 'Textura', exact: true }).selectOption('cloudy');
+  await host.getByRole('button', { name: 'Publicar visual' }).click();
+  await expect(host.getByText('Nebula', { exact: true })).toBeVisible();
+  await host.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await say(player, '/r 1d6[die:world:nebula] SharedMaterial');
+  await Promise.all([gmStage, playerStage].map(async stage => {
+    await expect(stage).toHaveAttribute('data-completed-rolls', '2', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-last-materials', 'glass');
+    await expect(stage).toHaveAttribute('data-last-textures', 'cloudy');
+  }));
+  expect(await lastRoll(player)).toEqual(await lastRoll(gm));
+  await gmStage.screenshot({ path: info.outputPath('shared-glass.png') });
+
+  // Link a campaign's six-face term locally; the score labels remain those of the Host.
+  await openTool(gm, 'Sessão');
+  await gm.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  await host.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
+  await host.getByRole('button', { name: 'Novo dado da campanha' }).click();
+  await host.getByLabel('Letra').fill('w');
+  await host.getByLabel('Nome', { exact: true }).fill('Solar Rules');
+  await host.getByLabel('Valores das faces').fill('-2,-2,-2,-2,-2,-2');
+  await host.getByRole('button', { name: 'Salvar dado' }).click();
+  await expect(host.getByText('Solar Rules', { exact: true })).toBeVisible();
+  await host.getByRole('button', { name: 'Fechar', exact: true }).click();
+
+  await openTool(player, 'Sessão');
+  await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+  await local.getByRole('button', { name: 'Dados da campanha', exact: true }).click();
+  const link = local.getByRole('combobox', { name: 'Visual local de dw', exact: true });
+  await link.selectOption({ label: 'Solar' });
+  await expect(local.getByText('Visual local vinculado.', { exact: true })).toBeVisible();
+  await local.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await say(gm, '/r 1dw LinkedMaterial');
+  await Promise.all([gmStage, playerStage].map(async stage => {
+    await expect(stage).toHaveAttribute('data-completed-rolls', '3', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-last-labels', '-2');
+  }));
+  await expect(playerStage).toHaveAttribute('data-last-materials', 'metal');
+  await expect(gmStage).toHaveAttribute('data-last-materials', 'plastic');
+
+});

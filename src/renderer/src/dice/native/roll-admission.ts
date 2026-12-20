@@ -1,11 +1,13 @@
 import {
-  SHARED_DIE_FINISHES, type ActorDiceStyles, type ChatEntry, type DiceStyle,
+  type ActorDiceStyles, type ChatEntry, type DiceStyle,
   type RecordedDiceTerm, type SessionState, type SharedDieFinish, type CustomRollFace,
 } from '../../../../shared/protocol';
 import type { TableEvent, TableView } from '../../../../shared/ipc';
 import type { DieKind } from './geometry';
 import type { NativeDiceAppearance } from './preview';
 import type { PhysicsDie } from './physics';
+import { nativeAppearance } from './native-appearance';
+import type { NativeDiceLibrary } from './design-library';
 
 type RecordedFace = {
   sides: number; value: number; rolled?: number | undefined; fixed?: true | undefined;
@@ -15,6 +17,7 @@ type Role = 'free' | 'attack' | 'check' | 'save' | 'initiative' | 'damage' | 'he
 type VisualFace = RecordedFace & { role: Role; finish?: SharedDieFinish | undefined; actorStyles?: ActorDiceStyles | undefined };
 type DamageGroup = Extract<ChatEntry, { kind: 'damage_roll' }>['groups'][number];
 type D20 = Pick<Extract<ChatEntry, { kind: 'd20_roll' }>, 'dice' | 'diceTerms' | 'modifierDice' | 'diceFinish' | 'diceStyles'>;
+type LocalVisuals = { playerId: string; library: Pick<NativeDiceLibrary, 'styleFor'> };
 type AppearanceState = Pick<SessionState, 'players' | 'diceRoleStyles' | 'diceRollFinishes'>;
 
 export interface NativeRollBatch {
@@ -101,25 +104,24 @@ function facesFor(entry: ChatEntry): VisualFace[] {
   }
 }
 
-function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state: AppearanceState): NativeDiceAppearance {
+function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state: AppearanceState, local?: LocalVisuals): NativeDiceAppearance {
   const isShared = (entry.kind === 'roll' || entry.kind === 'tray_throw') && (entry.sharedThrow !== undefined || entry.sharedGroup !== undefined);
   const finish = isShared ? face.finish ?? 'midnight' : state.diceRollFinishes?.[face.role] ?? face.finish ?? state.players[entry.authorId]?.sharedRollFinish ?? 'midnight';
-  const base = SHARED_DIE_FINISHES[finish];
+  const tableFinish = state.diceRollFinishes?.[face.role] ?? face.finish;
+  const personal = !isShared && tableFinish === undefined && face.worldStyle === undefined
+    ? local?.library.styleFor(kind === 'd10ones' ? 'd100' : kind, face.custom?.denomination, entry.authorId === local.playerId)
+    : undefined;
   const scope = kind === 'd2' || kind === 'd3' ? undefined : kind === 'd10ones' ? 'd100' : kind;
   const roleStyles = state.diceRoleStyles?.[face.role];
   const styles = isShared ? undefined : {
-    ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
+    ...personal, ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
     ...roleStyles?.global, ...(scope && roleStyles?.[scope]), ...face.worldStyle,
   };
-  return {
-    bodyColor: styles?.diceColor ?? base.diceColor,
-    labelColor: styles?.labelColor ?? base.labelColor,
-    edgeColor: styles?.edgeColor || base.edgeColor,
-  };
+  return nativeAppearance(styles, finish);
 }
 
 /** Consumes a projected entry only. Never reconstructs outcomes from totals or formula text. */
-export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState): NativeRollBatch | null {
+export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, local?: LocalVisuals): NativeRollBatch | null {
   const faces = facesFor(entry);
   if (faces.length === 0 || faces.length > 16) return null;
   const dice: PhysicsDie[] = [];
@@ -129,7 +131,7 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState): Nat
     const value = face.rolled ?? face.value;
     if (!kind || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
     const id = entry.id + ':' + String(index);
-    let appearance = appearanceFor(face, kind, entry, state);
+    let appearance = appearanceFor(face, kind, entry, state, local);
     if (face.custom) {
       // The physical face is an index, not its score. Only use the immutable
       // Host snapshot; the campaign definition may have changed or been deleted.

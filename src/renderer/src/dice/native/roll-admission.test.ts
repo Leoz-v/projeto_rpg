@@ -155,6 +155,28 @@ describe('authored native presentation admission', () => {
     expect(cursor.accept(stateEvent(14, [], 0, 3)).reset).toBe(true);
   });
 
+  it('uses local equipped visuals only for the local roller and applies explicit shared overrides', () => {
+    const local = { playerId: 'player', library: { styleFor: () => ({
+      diceColor: '#123456', material: 'metal' as const, texture: 'marble' as const, outlineColor: '', edgeColor: '',
+    }) } };
+    const own = prepareNativeRoll(roll('local'), minimal([]), local);
+    expect(own?.appearances['local:0']).toMatchObject({
+      bodyColor: '#123456', material: 'metal', texture: 'marble', edgeColor: '', outlineColor: '',
+    });
+    const explicit = roll('world', { rolls: [{ sides: 6, value: 4,
+      worldStyle: { diceColor: '#ffeedd', material: 'glass', texture: 'cloudy' } }] });
+    expect(prepareNativeRoll(explicit, minimal([]), local)?.appearances['world:0']).toMatchObject({
+      bodyColor: '#ffeedd', material: 'glass', texture: 'cloudy', edgeColor: '#26344d', outlineColor: '#0d1828',
+    });
+    const state = { ...minimal([]), diceRollFinishes: { free: 'ember' as const } };
+    expect(prepareNativeRoll(roll('role'), state, local)?.appearances['role:0']).toMatchObject({
+      bodyColor: '#943a25', material: 'plastic', texture: 'none',
+    });
+    const other = { ...local, library: { styleFor: (_kind: string, _denomination: string | undefined, own: boolean) => own ? { material: 'metal' as const } : undefined } };
+    expect(prepareNativeRoll(roll('other', { authorId: 'someone' }), minimal([]), other)?.appearances['other:0']?.material).toBe('plastic');
+  });
+
+
   it('uses the recorded visual style for a shared or styled die', () => {
     const entry = roll('style', { rolls: [{ sides: 6, value: 4, worldStyle: { diceColor: '#123456' } }] });
     const prepared = prepareNativeRoll(entry, minimal([]));

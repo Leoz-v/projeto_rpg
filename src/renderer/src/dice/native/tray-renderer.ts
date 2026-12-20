@@ -1,3 +1,4 @@
+import { installDiceStudioLighting } from './studio-lighting'
 import {
   DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, PCFShadowMap,
   PlaneGeometry, Scene, ShadowMaterial, WebGLRenderer
@@ -124,6 +125,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const scene = new Scene()
+  const disposeLighting = installDiceStudioLighting(renderer, scene)
   const dice = new Group()
   scene.add(dice)
   const registry = createTrayVisualRegistry(dice, (kind, appearance) => createNativeDiceVisual(canvas.ownerDocument, kind, appearance))
@@ -193,6 +195,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
       floorGeometry.dispose()
       floorMaterial.dispose()
       key.shadow.dispose()
+      disposeLighting()
       scene.clear()
       renderer.dispose()
       if (canvas.style.pointerEvents === 'none') canvas.style.pointerEvents = originalPointerEvents

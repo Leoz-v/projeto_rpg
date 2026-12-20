@@ -1,8 +1,8 @@
-import { Vector3, Quaternion } from 'three'
+import { LineSegments, Mesh, MeshPhysicalMaterial, Vector3, Quaternion } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { createDieGeometry, type DieKind } from './geometry'
 import { createDieMesh } from './mesh'
-import { createDiceBufferGeometry, nativeDiceAppearanceKey, previewFaceLabels, previewOrientation } from './preview'
+import { createDiceBufferGeometry, createNativeDiceVisual, nativeDiceAppearanceKey, previewFaceLabels, previewOrientation } from './preview'
 
 function required<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) throw new Error('Expected preview geometry element is missing')
@@ -125,5 +125,56 @@ describe('custom indexed face labels', () => {
     expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).not.toBe(nativeDiceAppearanceKey('d6', { faceLabels: b }))
     expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).toBe(nativeDiceAppearanceKey('d6', { faceLabels: [...a] }))
     expect(nativeDiceAppearanceKey('d6', { faceLabels: a })).not.toBe(nativeDiceAppearanceKey('d6'))
+  })
+})
+
+describe('native dice finishes', () => {
+  it('separates each visual property in cache keys and normalizes defaults and colors', () => {
+    const defaultKey = nativeDiceAppearanceKey('d6')
+    expect(nativeDiceAppearanceKey('d6', { material: 'plastic', texture: 'none', outlineColor: '' })).toBe(defaultKey)
+    const keys = [
+      defaultKey,
+      nativeDiceAppearanceKey('d6', { edgeColor: '' }),
+      nativeDiceAppearanceKey('d6', { outlineColor: '#ac0994' }),
+      nativeDiceAppearanceKey('d6', { material: 'metal' }),
+      nativeDiceAppearanceKey('d6', { texture: 'marble' })
+    ]
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(nativeDiceAppearanceKey('d6', { outlineColor: '#AC0994' })).toBe(required(keys[2]))
+  })
+
+  it('builds transmissive glass, genuine outlined decals and optionally omits edge geometry', () => {
+    const context = {
+      createImageData: vi.fn((w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })),
+      putImageData: vi.fn(), fillText: vi.fn(), strokeText: vi.fn(), fillRect: vi.fn(),
+      save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn()
+    }
+    const document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => context })
+    } as unknown as Document
+    const visual = createNativeDiceVisual(document, 'd6', { material: 'glass', texture: 'cloudy', outlineColor: '#000000', edgeColor: '' })
+    const body = visual.group.children[0]
+    const material: unknown = body instanceof Mesh ? body.material : undefined
+    if (!(material instanceof MeshPhysicalMaterial)) throw new Error('Missing dice physical material')
+    expect(material.transmission).toBeGreaterThan(0.6)
+    expect(material.roughness).toBeLessThan(0.2)
+    expect(body?.castShadow).toBe(false)
+    expect(context.putImageData).toHaveBeenCalledTimes(1)
+    expect(context.strokeText).toHaveBeenCalledTimes(6)
+    expect(context.fillText).toHaveBeenCalledTimes(6)
+    expect(visual.group.children.some((child) => child instanceof LineSegments)).toBe(false)
+    const disposeTexture = vi.fn()
+    const disposeMaterial = vi.fn()
+    material.map?.addEventListener('dispose', disposeTexture)
+    material.addEventListener('dispose', disposeMaterial)
+    visual.dispose()
+    expect(disposeTexture).toHaveBeenCalledTimes(1)
+    expect(disposeMaterial).toHaveBeenCalledTimes(1)
+
+    context.strokeText.mockClear()
+    const withEdges = createNativeDiceVisual(document, 'd6', { outlineColor: '' })
+    expect(withEdges.group.children.some((child) => child instanceof LineSegments)).toBe(true)
+    expect(context.strokeText).not.toHaveBeenCalled()
+    withEdges.dispose()
   })
 })

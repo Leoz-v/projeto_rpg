@@ -1,15 +1,21 @@
+import { installDiceStudioLighting } from './studio-lighting'
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, DirectionalLight, EdgesGeometry,
-  Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, EdgesGeometry,
+  Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer
 } from 'three'
 import { createDieGeometry, orientationForValue, type DieGeometry, type DieKind, type DieQuaternion } from './geometry'
 import { createDieMesh, type DieMesh } from './mesh'
+import { makeFinishPixels, NATIVE_SURFACES, type NativeDiceMaterial, type NativeDiceTexture } from './materials'
 
 export interface NativeDiceAppearance {
   readonly bodyColor?: string
   readonly labelColor?: string
+  /** Empty string explicitly hides the edge accent. */
   readonly edgeColor?: string
+  readonly outlineColor?: string
+  readonly material?: NativeDiceMaterial
+  readonly texture?: NativeDiceTexture
   /** Indexed by physical face value minus one; text never changes die orientation. */
   readonly faceLabels?: readonly string[]
 }
@@ -25,7 +31,12 @@ const defaults = { bodyColor: '#214677', labelColor: '#fff3d6', edgeColor: '#83a
 const ART_SIZE = 256
 const FACE_LABEL_LIMIT = 24
 const CUSTOM_FACE_COUNTS: Partial<Record<DieKind, number>> = { d4: 4, d6: 6, d8: 8, d10: 10, d12: 12, d20: 20 }
-type ResolvedAppearance = typeof defaults & { faceLabels: readonly string[] | undefined }
+type ResolvedAppearance = typeof defaults & {
+  outlineColor: string
+  material: NativeDiceMaterial
+  texture: NativeDiceTexture
+  faceLabels: readonly string[] | undefined
+}
 const Y = new Vector3(0, 1, 0)
 const CAMERA = new Vector3(0, 5.3, 2.6)
 
@@ -136,31 +147,47 @@ function resolveAppearance(kind: DieKind, appearance: NativeDiceAppearance | und
   return {
     bodyColor: color(appearance?.bodyColor, defaults.bodyColor),
     labelColor: color(appearance?.labelColor, defaults.labelColor),
-    edgeColor: color(appearance?.edgeColor, defaults.edgeColor),
+    edgeColor: appearance?.edgeColor === '' ? '' : color(appearance?.edgeColor, defaults.edgeColor),
+    outlineColor: color(appearance?.outlineColor, ''),
+    material: appearance?.material && Object.hasOwn(NATIVE_SURFACES, appearance.material) ? appearance.material : 'plastic',
+    texture: appearance?.texture === 'marble' || appearance?.texture === 'paper' || appearance?.texture === 'cloudy' ? appearance.texture : 'none',
     faceLabels: safeFaceLabels(kind, appearance?.faceLabels)
   }
 }
 
-function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], kind: DieKind, appearance: typeof defaults): CanvasTexture | null {
+function canvasTexture(canvas: HTMLCanvasElement): CanvasTexture {
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+function makeSurfaceTexture(document: Document, appearance: ResolvedAppearance): CanvasTexture | null {
   const canvas = document.createElement('canvas')
   canvas.width = ART_SIZE
   canvas.height = ART_SIZE
   const context = canvas.getContext('2d')
   if (!context) return null
-  const glaze = context.createLinearGradient(0, 0, ART_SIZE, ART_SIZE)
-  glaze.addColorStop(0, '#ffffff26')
-  glaze.addColorStop(0.55, '#ffffff00')
-  glaze.addColorStop(1, '#00000045')
-  context.fillStyle = appearance.bodyColor
-  context.fillRect(0, 0, ART_SIZE, ART_SIZE)
-  context.fillStyle = glaze
-  context.fillRect(0, 0, ART_SIZE, ART_SIZE)
+  const image = context.createImageData(ART_SIZE, ART_SIZE)
+  image.data.set(makeFinishPixels(ART_SIZE, appearance.bodyColor, appearance.material, appearance.texture))
+  context.putImageData(image, 0, 0)
+  return canvasTexture(canvas)
+}
 
+function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], kind: DieKind, appearance: ResolvedAppearance): CanvasTexture | null {
+  const canvas = document.createElement('canvas')
+  canvas.width = ART_SIZE
+  canvas.height = ART_SIZE
+  const context = canvas.getContext('2d')
+  if (!context) return null
   const size = kind === 'd4' ? 43 : kind === 'd100' || kind === 'd10' || kind === 'd10ones' ? 84 : 111
   context.font = 'bold ' + String(size) + 'px Georgia, serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillStyle = appearance.labelColor
+  context.strokeStyle = appearance.outlineColor || appearance.labelColor
+  context.lineJoin = 'round'
+  context.lineWidth = Math.max(2, size * 0.085)
   context.shadowColor = '#031928'
   context.shadowBlur = 3
   context.shadowOffsetY = 2
@@ -168,15 +195,14 @@ function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], k
     context.save()
     context.translate(u * ART_SIZE, (1 - v) * ART_SIZE)
     context.rotate(angle)
-    context.fillText(text, 0, 0, ART_SIZE * (kind === 'd4' ? 0.24 : 0.55))
+    const maxWidth = ART_SIZE * (kind === 'd4' ? 0.24 : 0.55)
+    if (appearance.outlineColor) context.strokeText(text, 0, 0, maxWidth)
+    context.fillText(text, 0, 0, maxWidth)
     // Mark the orientation of the potentially ambiguous single digits.
     if (text === '6' || text === '9') context.fillRect(-size * 0.13, size * 0.4, size * 0.26, 3)
     context.restore()
   }
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+  return canvasTexture(canvas)
 }
 
 export interface NativeDiceVisual {
@@ -190,29 +216,51 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
   const data = createDieMesh(geometry)
   const labels = previewFaceLabels(geometry, data, appearance.faceLabels)
   const buffer = createDiceBufferGeometry(data)
-  const edgesGeometry = new EdgesGeometry(buffer, 4)
-  const edgeMaterial = new LineBasicMaterial({ color: appearance.edgeColor, opacity: 0.48, transparent: true, depthWrite: false })
-  const fallback = new MeshStandardMaterial({ color: appearance.bodyColor, roughness: 0.63 })
-  const materials = labels.map((face) => {
-    if (!face.length) return fallback
+  const surfaceMap = makeSurfaceTexture(document, appearance)
+  const surface = new MeshPhysicalMaterial({
+    ...NATIVE_SURFACES[appearance.material],
+    map: surfaceMap,
+    color: surfaceMap ? 0xffffff : appearance.bodyColor,
+    attenuationColor: new Color(appearance.bodyColor).lerp(new Color(0xffffff), 0.54),
+    attenuationDistance: 1.7
+  })
+  const hiddenLabel = new MeshBasicMaterial({ visible: false })
+  const labelMaterials = labels.map((face) => {
+    if (!face.length) return hiddenLabel
     const map = makeLabelTexture(document, face, geometry.kind, appearance)
-    return map ? new MeshStandardMaterial({ map, roughness: 0.56, metalness: 0.04 }) : fallback
+    // The text stays opaque on the visible glass facet, rather than being refracted.
+    return map ? new MeshBasicMaterial({
+      map, transparent: true, depthWrite: false, alphaTest: 0.08,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      toneMapped: false
+    }) : hiddenLabel
   })
   const group = new Group()
-  const body = new Mesh(buffer, materials)
-  body.castShadow = true
+  const body = new Mesh(buffer, surface)
+  body.castShadow = appearance.material !== 'glass'
   body.receiveShadow = true
   group.add(body)
-  const edges = new LineSegments(edgesGeometry, edgeMaterial)
-  edges.scale.setScalar(1.001)
-  group.add(edges)
+  const lettering = new Mesh(buffer, labelMaterials)
+  lettering.renderOrder = 1
+  group.add(lettering)
+  const edgesGeometry = appearance.edgeColor ? new EdgesGeometry(buffer, 4) : null
+  const edgeMaterial = appearance.edgeColor ? new LineBasicMaterial({
+    color: appearance.edgeColor, opacity: 0.48, transparent: true, depthWrite: false
+  }) : null
+  if (edgesGeometry && edgeMaterial) {
+    const edges = new LineSegments(edgesGeometry, edgeMaterial)
+    edges.scale.setScalar(1.001)
+    group.add(edges)
+  }
   return {
     group, geometry, key,
     dispose() {
       buffer.dispose()
-      edgesGeometry.dispose()
-      edgeMaterial.dispose()
-      for (const material of new Set([...materials, fallback])) {
+      edgesGeometry?.dispose()
+      edgeMaterial?.dispose()
+      surfaceMap?.dispose()
+      surface.dispose()
+      for (const material of new Set([...labelMaterials, hiddenLabel])) {
         material.map?.dispose()
         material.dispose()
       }
@@ -221,7 +269,7 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
 }
 
 function resolvedAppearanceKey(kind: DieKind, appearance: ResolvedAppearance): string {
-  return JSON.stringify([kind, appearance.bodyColor, appearance.labelColor, appearance.edgeColor, appearance.faceLabels ?? null])
+  return JSON.stringify([kind, appearance.bodyColor, appearance.labelColor, appearance.edgeColor, appearance.outlineColor, appearance.material, appearance.texture, appearance.faceLabels ?? null])
 }
 
 export function nativeDiceAppearanceKey(kind: DieKind, appearance?: NativeDiceAppearance): string {
@@ -238,6 +286,7 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   const scene = new Scene()
+  const disposeLighting = installDiceStudioLighting(renderer, scene)
   const camera = new OrthographicCamera(-1.2, 1.2, 1.2, -1.2, 0.1, 30)
   camera.position.copy(CAMERA)
   camera.lookAt(0, 0, 0)
@@ -301,6 +350,7 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
       disposed = true
       model?.dispose()
       model = null
+      disposeLighting()
       scene.clear()
       renderer.dispose()
     }

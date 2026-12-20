@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Role, SessionState } from '../../../shared/protocol';
 import { createNativeDicePreferences } from '../dice/native/table-preferences';
 import { NativeDiceAppearancePanel } from './NativeDiceAppearancePanel';
+import { NativeDiceDesignPanel } from './NativeDiceDesignPanel';
+import { createNativeDiceLibrary } from '../dice/native/design-library';
 import { ActorDicePanel } from './ActorDicePanel';
 import { CustomDiceTermsPanel } from './CustomDiceTermsPanel';
 import { DiceRoleStylesPanel } from './DiceRoleStylesPanel';
@@ -13,7 +15,7 @@ import { WorldDiceDesignPanel } from './WorldDiceDesignPanel';
 import './integrated-dice.css';
 
 const sections = {
-  appearance: 'Aparência',
+  appearance: 'Aparência', personal: 'Dados personalizados',
   shared: 'Dados na mesa', actors: 'Dados por personagem', terms: 'Dados da campanha',
   worldLibrary: 'Biblioteca da mesa', roleStyles: 'Estilos da mesa', rollFinishes: 'Cores por rolagem',
   playerFinish: 'Meu acabamento', campaignEffects: 'Efeitos da mesa',
@@ -27,6 +29,7 @@ export function IntegratedDice({ state, playerId, role, open, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<Section>('shared');
   const preferences = useMemo(() => createNativeDicePreferences(state.campaign.id, playerId, localStorage), [state.campaign.id, playerId]);
+  const library = useMemo(() => createNativeDiceLibrary(state.campaign.id, playerId, localStorage), [state.campaign.id, playerId]);
   const isGm = role === 'gm';
   const access = state.sharedDiceAccess ?? 'everyone';
   const canUseTray = isGm || access === 'everyone';
@@ -47,12 +50,13 @@ export function IntegratedDice({ state, playerId, role, open, onClose }: {
       {sectionIds.map(id => <button key={id} type="button" aria-pressed={id === section} onClick={() => { setSection(id); }}>{sections[id]}</button>)}
     </div>
     {open && section === 'appearance' && <NativeDiceAppearancePanel terms={state.customDiceTerms ?? []} />}
+    {open && section === 'personal' && <NativeDiceDesignPanel library={library} />}
     {section === 'shared' && <SharedDicePanel key={String(canUseTray)} dice={dice} pending={pending} profile={preferences} access={access}
       policy={state.interactiveDicePolicy ?? 'opt_in'} defaultFinish={state.sharedDiceDefaultFinish ?? 'midnight'}
       defaultEffect={state.sharedDiceDefaultEffect ?? 'none'} isGm={isGm} ownerName={id => state.players[id]?.displayName ?? 'Jogador'} />}
     {section === 'actors' && <ActorDicePanel state={state} playerId={playerId} isGm={isGm} />}
     {section === 'worldLibrary' && <WorldDiceDesignPanel designs={state.worldDiceDesigns ?? []} isGm={isGm} />}
-    {section === 'terms' && <CustomDiceTermsPanel terms={state.customDiceTerms ?? []} isGm={isGm} />}
+    {section === 'terms' && <CustomDiceTermsPanel terms={state.customDiceTerms ?? []} isGm={isGm} library={library} />}
     {section === 'roleStyles' && <DiceRoleStylesPanel styles={state.diceRoleStyles ?? {}} isGm={isGm} />}
     {section === 'rollFinishes' && <DiceRollFinishesPanel finishes={state.diceRollFinishes ?? {}} isGm={isGm} />}
     {section === 'playerFinish' && <PlayerDiceFinishPanel finish={state.players[playerId]?.sharedRollFinish} />}

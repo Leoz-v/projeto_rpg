@@ -5,6 +5,7 @@ import type { DiceChatReveal, DicePlaybackJob } from '../dice/chat-reveal';
 import { createNativeRollCursor, prepareNativeRoll, type NativeRollBatch } from '../dice/native/roll-admission';
 import { createNativePhysicsWorker } from '../dice/native/physics-worker-client';
 import { createNativeDiceTrayRenderer } from '../dice/native/tray-renderer';
+import { createNativeDiceLibrary } from '../dice/native/design-library';
 
 type Job = { batch: NativeRollBatch; finish: () => void };
 const tray = { width: 16, depth: 11 } as const;
@@ -21,6 +22,7 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [cursor] = useState(() => createNativeRollCursor(view));
+  const [local] = useState(() => ({ playerId: view.info.playerId, library: createNativeDiceLibrary(view.state.campaign.id, view.info.playerId, localStorage) }));
 
   useEffect(() => {
     const element = canvas.current;
@@ -59,6 +61,8 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
       stage.dataset.activeRoll = '';
       stage.dataset.lastFaces = '';
       stage.dataset.lastLabels = '';
+      stage.dataset.lastMaterials = '';
+      stage.dataset.lastTextures = '';
     }
 
     function cancelAll(): void {
@@ -91,6 +95,8 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
         stage.dataset.activeRoll = shown;
         stage.dataset.lastFaces = '';
         stage.dataset.lastLabels = '';
+        stage.dataset.lastMaterials = '';
+        stage.dataset.lastTextures = '';
         stage.dataset.collisions = '0';
         started = performance.now();
         last = started;
@@ -128,6 +134,8 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
         stage.dataset.lastLabels = snapshot.poses.map(pose =>
           job.batch.appearances[pose.id]?.faceLabels?.[pose.value - 1] ??
           (pose.kind === 'd100' ? String(pose.value).padStart(2, '0') : String(pose.value))).join(',');
+        stage.dataset.lastMaterials = snapshot.poses.map(pose => job.batch.appearances[pose.id]?.material ?? 'plastic').join(',');
+        stage.dataset.lastTextures = snapshot.poses.map(pose => job.batch.appearances[pose.id]?.texture ?? 'none').join(',');
         stage.dataset.activeRoll = '';
         job.finish();
         physics.dispose();
@@ -148,7 +156,7 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
       if (!document.hidden && !motion.matches) {
         for (const entry of result.entries) {
           if (queue.length + (active ? 1 : 0) >= maxQueued) break;
-          const batch = prepareNativeRoll(entry, event.state);
+          const batch = prepareNativeRoll(entry, event.state, local);
           if (!batch) continue;
           const job = createJob(batch);
           queue.push(job);
@@ -170,7 +178,7 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
       cancelAll();
       renderer.dispose();
     };
-  }, [cursor, reveal]);
+  }, [cursor, reveal, local]);
 
   return <div ref={surface} className="vtt-dsn-overlay" data-testid="dice-3d-stage" aria-hidden="true">
     <div className="vtt-dsn-stage"><canvas ref={canvas} /></div>

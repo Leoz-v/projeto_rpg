@@ -70,6 +70,23 @@ describe('tray visual registry', () => {
     expect(assets[0]?.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('shares complete material recipes and releases them when texture or outline state changes', () => {
+    const { createAsset, registry, assets } = setupRegistry()
+    const second = { ...origin, id: 'second' }
+    const finish = { material: 'wood', texture: 'paper', outlineColor: '#AB0629', edgeColor: '' } as const
+    registry.render([origin, second], { first: finish, second: { ...finish, outlineColor: '#ab0629' } })
+    expect(createAsset).toHaveBeenCalledTimes(1)
+    registry.render([origin, second], { first: finish, second: { ...finish, texture: 'marble' } })
+    expect(createAsset).toHaveBeenCalledTimes(2)
+    expect(assets[0]?.dispose).not.toHaveBeenCalled()
+    registry.render([second], { second: { ...finish, texture: 'marble', outlineColor: '' } })
+    expect(createAsset).toHaveBeenCalledTimes(3)
+    expect(assets[0]?.dispose).toHaveBeenCalledTimes(1)
+    expect(assets[1]?.dispose).toHaveBeenCalledTimes(1)
+    registry.clear()
+    expect(assets[2]?.dispose).toHaveBeenCalledTimes(1)
+  })
+
   it('replaces assets only when skin or shape changes and discards invalid transforms', () => {
     const { createAsset, registry, scene, assets } = setupRegistry()
     registry.render([origin])
