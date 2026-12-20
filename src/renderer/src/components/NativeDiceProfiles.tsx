@@ -67,7 +67,7 @@ export function NativeDiceProfiles({ library, media }: { library: NativeDiceLibr
       <label>Prévia <select value={kind} onChange={event => { setKind(event.currentTarget.value as NativeDesignKind); }}>
         {NATIVE_DESIGN_KINDS.map(id => <option key={id}>{id}</option>)}
       </select></label>
-      <span>Máximo · {faceEffects[selected.rules[0]!.effect]}</span>
+      {selected.rules[0] && <span>Máximo · {faceEffects[selected.rules[0].effect]}</span>}
       <button type="button" disabled={active === selection} onClick={() => {
         run(() => { library.setTheme(selection); }, 'Conjunto equipado.');
       }}>Equipar conjunto</button>

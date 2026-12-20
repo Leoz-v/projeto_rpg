@@ -166,14 +166,14 @@ export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab,
     const dy = start.y - event.clientY;
     const distance = Math.hypot(dx, dy);
     if (start.throwing) {
-      for (const point of event.nativeEvent.getCoalescedEvents?.() ?? []) sampleMotion(start.trail, point);
+      for (const point of event.nativeEvent.getCoalescedEvents()) sampleMotion(start.trail, point);
       sampleMotion(start.trail, event.nativeEvent);
     }
     if (release) cancelDrag();
     if (!start.moved && distance < 6) {
       if (release) {
         if (die) select(die);
-        else if (slot !== undefined) launchSlot(slot);
+        else launchSlot(slot);
       }
       return;
     }
@@ -185,7 +185,7 @@ export function NativeSharedTray({ view, slots, collapsed, toggle, grab, onGrab,
       const direction = releaseDirection(start, event.timeStamp, Math.min(tray.width, tray.height));
       const flick = { position, direction };
       if (die) roll(die, flick);
-      else if (slot !== undefined) launchSlot(slot, flick, true);
+      else launchSlot(slot, flick, true);
     } else if (die) submit({ kind: 'dice.move', data: { ...identity(die), position } });
   }
 

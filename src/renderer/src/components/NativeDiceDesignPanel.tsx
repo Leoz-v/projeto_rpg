@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DiceStyle } from '../../../shared/protocol';
-import { MAX_NATIVE_DESIGNS, NATIVE_DESIGN_KINDS, type NativeDiceLibrary, type NativeDesignKind, type NativeDieDesign } from '../dice/native/design-library';
+import { MAX_NATIVE_DESIGNS, NATIVE_DESIGN_KINDS, type NativeDiceLibrary, type NativeDieDesign } from '../dice/native/design-library';
 import { nativeAppearance } from '../dice/native/native-appearance';
 import { NativeFaceEditor } from './NativeFaceEditor';
 import { NativeModelEditor } from './NativeModelEditor';

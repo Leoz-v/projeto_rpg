@@ -50,8 +50,8 @@ export function rollingArea(settings: DicePlaybackSettings): RollingArea {
 }
 
 export function areaStyle(area: RollingArea) {
-  return { width: area.width + '%', height: area.height + '%',
-    left: area.x * (100 - area.width) / 100 + '%', top: area.y * (100 - area.height) / 100 + '%' };
+  return { width: String(area.width) + '%', height: String(area.height) + '%',
+    left: String(area.x * (100 - area.width) / 100) + '%', top: String(area.y * (100 - area.height) / 100) + '%' };
 }
 
 type PreferenceStore = Pick<Storage, 'getItem' | 'setItem'>;

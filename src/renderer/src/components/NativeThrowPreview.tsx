@@ -36,7 +36,7 @@ export function NativeThrowPreview({ settings, media, library }: { settings: Dic
     try {
       const tray = createNativeDiceTrayRenderer(element);
       renderer.current = tray;
-      const resize = () => tray.resize(element.clientWidth, element.clientHeight);
+      const resize = () => { tray.resize(element.clientWidth, element.clientHeight); };
       const observer = new ResizeObserver(resize);
       observer.observe(element);
       resize();
@@ -45,7 +45,7 @@ export function NativeThrowPreview({ settings, media, library }: { settings: Dic
         renderer.current = null;
         tray.dispose();
       };
-    } catch { setFailed(true); setRun(0); return; }
+    } catch { queueMicrotask(() => { setFailed(true); setRun(0); }); return; }
   }, [visible]);
   useEffect(() => {
     renderer.current?.setMedia({ ...media, thormund: false });
@@ -87,7 +87,7 @@ export function NativeThrowPreview({ settings, media, library }: { settings: Dic
       };
       void physics.start([
         { id: 'a', kind: 'd20', value: 17 }, { id: 'b', kind: 'd6', value: 4 }, { id: 'c', kind: 'd12', value: 9 },
-      ], { ...tray.bounds(false), seed: 421, force, throwStyle, maxSeconds: 3.2 }).then(snapshot => {
+      ], { ...tray.bounds(), seed: 421, force, throwStyle, maxSeconds: 3.2 }).then(snapshot => {
         if (closed) return;
         tray.render(snapshot.poses, designs);
         last = performance.now();

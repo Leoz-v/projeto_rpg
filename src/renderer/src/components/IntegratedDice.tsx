@@ -95,7 +95,7 @@ export function IntegratedDice({ state, playerId, role, open, onClose, preferenc
         </optgroup>)}
       </select>
     </label>
-    <div ref={content} key={section + version} className="vtt-dice-content">
+    <div ref={content} key={section + String(version)} className="vtt-dice-content">
     {reset !== 'idle' && <div className="vtt-reset-notice" role="status">
       {reset === 'confirm' ? <>
         <p>Restaurar som, movimento, bandeja e preferências pessoais? O conjunto Céu astral será equipado para este jogador em todas as campanhas. Seus designs, perfis, vínculos e configurações da mesa serão mantidos.</p>

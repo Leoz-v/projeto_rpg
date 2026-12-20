@@ -62,15 +62,21 @@ test('playback and contact audio stay local and respect privacy and immediate te
   }
   const hits = (person: Person) => person.page.evaluate(() => (window as unknown as { impactCount(): number }).impactCount());
   const dialog = player.page.getByRole('dialog', { name: 'Dados 3D' });
-  async function settings() {
-    await openTool(player, 'Sessão');
-    await player.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Movimento e som', exact: true }).click();
+  async function settings(person: Person = player) {
+    await openTool(person, 'Sessão');
+    await person.page.getByRole('button', { name: 'Dados 3D', exact: true }).click();
+    const panel = person.page.getByRole('dialog', { name: 'Dados 3D' });
+    await panel.getByRole('button', { name: 'Movimento e som', exact: true }).click();
+    return panel;
   }
-  const close = () => dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  const close = (panel = dialog) => panel.getByRole('button', { name: 'Fechar', exact: true }).click();
+  // Mute GM explicitly so player's audible playback proves volume stays local.
+  const gmDialog = await settings(gm);
+  await gmDialog.getByRole('slider', { name: 'Volume das colisões' }).fill('0');
+  await close(gmDialog);
   await settings();
   const volume = dialog.getByRole('slider', { name: 'Volume das colisões' });
-  await expect(volume).toHaveValue('0');
+  await expect(volume).toHaveValue('75');
   await volume.fill('35');
   await dialog.getByLabel('Força do lançamento').selectOption('2');
   await dialog.getByLabel('Velocidade da animação').selectOption('2');
@@ -113,13 +119,13 @@ test('playback and contact audio stay local and respect privacy and immediate te
   await player.page.emulateMedia({ reducedMotion: 'no-preference' });
   await settings();
   await dialog.getByRole('button', { name: 'Restaurar movimento e som' }).click();
-  await expect(volume).toHaveValue('0');
+  await expect(volume).toHaveValue('75');
   await expect(dialog.getByLabel('Força do lançamento')).toHaveValue('1');
   await expect(dialog.getByLabel('Velocidade da animação')).toHaveValue('1');
   await close();
   await say(player, '/r 1d6 RestoredPlayback');
   await expect(stage).toHaveAttribute('data-completed-rolls', '2');
-  expect(await hits(player)).toBe(audible);
+  expect(await hits(player)).toBeGreaterThan(audible);
 });
 
 test('a stalled worker releases chat and the next throw still plays', async ({ hostedTable: { gm } }) => {

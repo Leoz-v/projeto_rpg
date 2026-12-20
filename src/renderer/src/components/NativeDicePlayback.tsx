@@ -171,10 +171,10 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
         started = performance.now();
         last = started;
         // A stalled worker must not hold chat, even if it never replies.
-        deadline = setTimeout(() => { if (active === next) cancelAll(); }, 4_500);
+        deadline = setTimeout(() => { if (active === next) cancelAll(); }, 7_500);
         const launch = next.batch.launch;
         void physics.start(next.batch.dice, {
-          ...renderer.bounds(!!launch), seed, force: settings.force, throwStyle: settings.throwStyle, launch, maxSeconds: 3.2,
+          ...renderer.bounds(), seed, force: settings.force, throwStyle: settings.throwStyle, launch, maxSeconds: 3.2,
           hand: flight?.hand,
           ...(launch && {
             releasePoint: renderer.atScreen(launch.position.x, 1 - launch.position.y, 1.55),
@@ -200,7 +200,7 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
       const job = active;
       const physics = simulation;
       if (!job || !physics) return;
-      if (document.hidden || motion.matches || now - started > 4_500) { cancelAll(); return; }
+      if (document.hidden || motion.matches || now - started > 7_500) { cancelAll(); return; }
       const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       // Do not request another step until the worker has returned this frame.
@@ -246,7 +246,7 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
         dismissal = controls;
         const pickup: SettledRoll | undefined = job.pickup ? {
           entryId: job.batch.entryId, renderer, poses: snapshot.poses,
-          pin: controls.pin,
+          pin: () => controls.pin(),
           draw(poses) {
             if (dismissal !== controls) return;
             try { renderer.render(poses, job.batch.appearances); } catch { clearVisual(); }
@@ -359,7 +359,7 @@ export function NativeDicePlayback({ view, reveal, preferences }: {
       const position = { x: 0.5 + (index % columns - (count - 1) / 2) * spacing.x, y: (0.6 + row) * spacing.y };
       return { id: pending.id + ':' + String(slot), revision: 0, face: null, slot, position, sides, appearance };
     });
-  }, [pending, freeFinish, freeStyles, playerFinish, local, spacing, display]);
+  }, [pending, freeFinish, freeStyles, playerFinish, local, spacing]);
   useLayoutEffect(() => {
     if (pending && settled?.pickup) settled.dismiss();
   }, [pending, settled]);

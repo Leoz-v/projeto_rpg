@@ -4,11 +4,12 @@ import { mediaBytes } from './media';
 
 function release(group: Group) {
   group.removeFromParent();
-  const textures = new Set<Texture>();
+  const textures = new Set<{ dispose(): void; image: unknown }>();
   group.traverse(object => {
     if (!(object instanceof Mesh)) return;
-    object.geometry.dispose();
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+    const mesh = object as Mesh;
+    mesh.geometry.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value);
       material.dispose();
     }
@@ -25,14 +26,15 @@ export function createThormund(scene: Scene, camera: OrthographicCamera, draw: (
   let loading = false;
   let disposed = false;
   let frame = 0;
+  const isDisposed = () => disposed;
   function prepare() {
     if (model || loading || disposed) return;
     loading = true;
     void Promise.all([import('three/addons/loaders/GLTFLoader.js'), mediaBytes('effects/models/dsn/thormund.glb')])
       .then(async ([{ GLTFLoader }, bytes]) => {
-        if (disposed) return;
+        if (isDisposed()) return;
         const { scene: asset } = await new GLTFLoader().parseAsync(bytes, '');
-        if (disposed) { release(asset); return; }
+        if (isDisposed()) { release(asset); return; }
         const bounds = new Box3().setFromObject(asset);
         asset.position.sub(bounds.getCenter(new Vector3()));
         model = new Group();

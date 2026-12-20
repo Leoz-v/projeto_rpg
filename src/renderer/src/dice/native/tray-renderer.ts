@@ -48,7 +48,7 @@ export interface NativeDiceTrayRenderer {
   project(position: Vec3): { x: number; y: number }
   render(poses: readonly TrayVisualPose[], appearances?: Readonly<Record<string, NativeDiceAppearance>>, media?: DiceMedia): void
   resize(width: number, height: number, zoom?: number): void
-  bounds(aimed: boolean): { width: number; depth: number }
+  bounds(): { width: number; depth: number }
   clear(): void
   dispose(): void
 }
@@ -248,7 +248,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
     return [(x * 2 - 1) * halfX, elevation, (y * 2 - 1) * halfZ]
   }
 
-  function bounds(_aimed: boolean) {
+  function bounds() {
     return {
       width: Math.max(8.12, Math.min(64, halfX * 2)),
       depth: Math.max(8.12, Math.min(64, halfZ * 2)),
@@ -315,7 +315,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
     const { poses, appearances } = drawParked()
     const pieces = ids.flatMap(id => poses.filter(pose => pose.id.startsWith(id + ':')))
     if (!pieces.length) return
-    const grip = createPhysicalGrip(pieces, bounds(true))
+    const grip = createPhysicalGrip(pieces, bounds())
     grab = lifted
     hand = { id: lifted.id, revision: lifted.revision, grip, pieces, appearances,
       others: poses.filter(pose => !pieces.includes(pose)), last: performance.now(), frame: 0 }
@@ -355,7 +355,7 @@ export function createNativeDiceTrayRenderer(canvas: HTMLCanvasElement, options?
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
     floor.scale.set(2 * camera.right / (width + 3), (camera.top - camera.bottom) * 1.2 / (depth + 3), 1)
-    const limits = bounds(false)
+    const limits = bounds()
     key.shadow.camera.left = -limits.width / 2 - 2
     key.shadow.camera.right = limits.width / 2 + 2
     key.shadow.camera.top = limits.depth / 2 + 2

@@ -92,9 +92,9 @@ export function NativeSettledRoll({ roll }: { roll: SettledRoll }) {
     drag.current = null;
     if (Math.hypot(dx * bounds.width, dy * bounds.height) < 8 ||
       Math.hypot(grip.velocity.x, grip.velocity.y) < 0.45) return;
-    let last = performance.now();
+    let last = 0;
     const glide = (now: number) => {
-      const seconds = Math.max(0, now - last) / 1000;
+      const seconds = last ? Math.max(0, now - last) / 1000 : 0;
       last = now;
       const drag = Math.exp(-4 * seconds);
       const step = (1 - drag) / 4;
@@ -135,7 +135,7 @@ export function NativeSettledRoll({ roll }: { roll: SettledRoll }) {
       const label = pose.kind === 'd100' ? 'Dezenas' : pose.kind === 'd10ones' ? 'Unidades' : pose.kind;
       return <button key={pose.id} type="button" className="vtt-settled-die" disabled={busy}
         aria-label={label + ' · ' + String(pose.value)} aria-pressed={!!selected && root(selected) === root(pose)}
-        style={{ left: point.x * 100 + '%', top: point.y * 100 + '%' }}
+        style={{ left: String(point.x * 100) + '%', top: String(point.y * 100) + '%' }}
         title="Arraste para mover ou selecione para rolar outro dado."
         onFocus={() => { roll.pin(); }}
         onPointerDown={event => {

@@ -21,7 +21,7 @@ export function installSurfaceArt(geometry: DieGeometry, style: Artwork, surface
   const { coating } = finish;
   const pattern = texture !== 'none' ? texture : finish.pattern !== 'auto' ? finish.pattern : media.pattern !== 'auto' ? media.pattern
     : material === 'wood' || material === 'metal' ? material : undefined;
-  const canvas = body?.image as HTMLCanvasElement | undefined;
+  const canvas = body?.image;
   const detail = media.quality !== 'economy';
   function load(source: Promise<HTMLImageElement | HTMLCanvasElement>, apply: (image: HTMLImageElement | HTMLCanvasElement) => void) {
     void source.then(image => {
@@ -77,7 +77,8 @@ export function installSurfaceArt(geometry: DieGeometry, style: Artwork, surface
       });
     }
   }
-  if (canvas && body && pattern) {
+  if (body && pattern) {
+    const canvas = body.image;
     const path = pattern === 'bronze' ? 'bronze/bronze01.png' : pattern + '.png';
     const atlas = atlasPatterns.has(pattern);
     load(atlas ? atlasTile(canvas.ownerDocument, 'standard', pattern, 256) : mediaImage('textures/' + path), image => {
@@ -110,7 +111,7 @@ export function installSurfaceArt(geometry: DieGeometry, style: Artwork, surface
       if (!map || value === null) continue;
       const mark = style.faces?.[faceSlot(kind, value)];
       if (mark?.color || mark?.glyph || mark?.pixels) continue;
-      const target = map.image as HTMLCanvasElement;
+      const target = map.image;
       load(spectrumArt(target.ownerDocument, kind, value), image => {
         const ctx = target.getContext('2d');
         if (!ctx) return;
@@ -143,7 +144,7 @@ export function installSurfaceArt(geometry: DieGeometry, style: Artwork, surface
       if (mark?.glyph || mark?.pixels || mark?.color) continue;
       const path = coin ? (value === 1 ? 'coin/heads.webp' : 'coin/tail.webp') : 'pips/d6-' + String(value) + '.png';
       load(mediaImage('textures/' + path), image => {
-        const canvas = map.image as HTMLCanvasElement;
+        const canvas = map.image;
         const art = canvas.ownerDocument.createElement('canvas');
         const n = art.width = art.height = canvas.width;
         const paint = art.getContext('2d');

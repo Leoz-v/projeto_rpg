@@ -34,9 +34,13 @@ export function NativeFaceEditor({ kind, name, appearance, faces, onChange, setL
   function update(next: FaceMark) {
     setError('');
     const edits = { ...faces };
-    if (next.color || next.glyph || next.pixels || next.effect) edits[slot] = next;
-    else delete edits[slot];
-    onChange(Object.keys(edits).length ? edits : undefined);
+    if (next.color || next.glyph || next.pixels || next.effect) {
+      edits[slot] = next;
+      onChange(edits);
+      return;
+    }
+    const remaining = Object.fromEntries(Object.entries(edits).filter(([key]) => Number(key) !== slot));
+    onChange(Object.keys(remaining).length ? remaining : undefined);
   }
   async function upload(file: File) {
     setLoading(true);

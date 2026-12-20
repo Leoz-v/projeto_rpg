@@ -32,11 +32,19 @@ export function fitsDie(kind: DieKind, model?: DieModel): boolean {
   const hull = createDieGeometry(kind);
   const planes = hull.faces.map(face => {
     const normal = new Vector3(...face.normal);
-    const corners = face.indices.map(i => new Vector3(...hull.vertices[i]!));
-    const center = corners.reduce((sum, v) => sum.add(v), new Vector3()).divideScalar(corners.length);
-    const samples = face.value === null ? [] : [center, ...corners.map(p => center.clone().lerp(p, kind === 'd4' ? 0.66 : 0.46))];
+    const corners = face.indices.map(i => {
+      const vertex = hull.vertices[i];
+      if (!vertex) return null;
+      return new Vector3(...vertex);
+    });
+    if (corners.some(corner => corner === null)) return null;
+    const valid = corners.filter((corner): corner is Vector3 => corner !== null);
+    const center = valid.reduce((sum, v) => sum.add(v), new Vector3()).divideScalar(valid.length);
+    const samples = face.value === null ? [] : [center, ...valid.map(p => center.clone().lerp(p, kind === 'd4' ? 0.66 : 0.46))];
     return { normal, distance: center.dot(normal), samples };
   });
+  if (planes.some(plane => plane === null)) return false;
+  const activePlanes = planes.filter((plane): plane is NonNullable<typeof plane> => plane !== null);
   const triangle = new Triangle();
   const direction = new Vector3();
   const nearest = new Vector3();
@@ -45,17 +53,17 @@ export function fitsDie(kind: DieKind, model?: DieModel): boolean {
     triangle.b.fromArray(points, i + 3);
     triangle.c.fromArray(points, i + 6);
     triangle.getNormal(direction);
-    for (const plane of planes) {
+    for (const plane of activePlanes) {
       const { normal, distance, samples } = plane;
       if (Math.max(triangle.a.dot(normal), triangle.b.dot(normal), triangle.c.dot(normal)) > distance + 0.00005) return false;
       if (!samples.length || normal.dot(direction) < 0.998) continue;
       for (let s = samples.length - 1; s >= 0; s--) {
-        const sample = samples[s]!;
-        if (triangle.closestPointToPoint(sample, nearest).distanceToSquared(sample) < 0.000001) samples.splice(s, 1);
+        const sample = samples[s];
+        if (sample && triangle.closestPointToPoint(sample, nearest).distanceToSquared(sample) < 0.000001) samples.splice(s, 1);
       }
     }
   }
-  return planes.every(plane => !plane.samples.length);
+  return activePlanes.every(plane => !plane.samples.length);
 }
 
 export function packModel(kind: DieKind, positions: Float32Array): CustomModel {
@@ -79,8 +87,8 @@ export function customBody(model: CustomModel): BufferGeometry {
   const uv = new Float32Array(positions.length / 3 * 2);
   for (let v = 0; v < normals.count; v++) {
     const x = Math.abs(normals.getX(v)), y = Math.abs(normals.getY(v)), z = Math.abs(normals.getZ(v));
-    uv[v * 2] = 0.5 + positions[v * 3 + (x > Math.max(y, z) ? 2 : 0)]! / 2;
-    uv[v * 2 + 1] = 0.5 + positions[v * 3 + (y >= Math.max(x, z) ? 2 : 1)]! / 2;
+    uv[v * 2] = 0.5 + (positions[v * 3 + (x > Math.max(y, z) ? 2 : 0)] ?? 0) / 2;
+    uv[v * 2 + 1] = 0.5 + (positions[v * 3 + (y >= Math.max(x, z) ? 2 : 1)] ?? 0) / 2;
   }
   body.setAttribute('uv', new BufferAttribute(uv, 2));
   // Leave room for quantization error below the native lettering.

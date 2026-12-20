@@ -32,8 +32,10 @@ function readPositions(bytes: ArrayBuffer) {
   const bin = 20 + jsonLength;
   if (jsonLength > 256 * 1024 || word(bin + 4) !== 0x004e4942 || bin + 8 + word(bin) !== bytes.byteLength) throw new Error();
   const data = glb.parse(JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, jsonLength))) as unknown);
-  const binary = new DataView(bytes, bin + 8, data.buffers[0]!.byteLength);
-  const primitive = data.meshes[0]!.primitives[0]!;
+  const buffer = data.buffers[0];
+  const primitive = data.meshes[0]?.primitives[0];
+  if (!buffer || !primitive) throw new Error();
+  const binary = new DataView(bytes, bin + 8, buffer.byteLength);
   function accessor(index: number, position: boolean) {
     const a = data.accessors[index];
     if (!a || a.count < 1 || a.count > MAX_TRIANGLES * 3) throw new Error();
