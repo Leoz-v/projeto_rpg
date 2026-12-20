@@ -39,6 +39,24 @@ export type Role = z.infer<typeof RoleSchema>;
 export const VisibilitySchema = z.enum(['public', 'gm']);
 export type Visibility = z.infer<typeof VisibilitySchema>;
 
+export const RollRequestTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
+  z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
+  z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
+]);
+
+const RollRequestSchema = z.strictObject({
+  id: UuidSchema,
+  target: RollRequestTargetSchema,
+  visibility: VisibilitySchema,
+  recipients: z.array(z.strictObject({
+    playerId: UuidSchema,
+    characterId: UuidSchema,
+    status: z.enum(['pending', 'rolled', 'cancelled']),
+  })).min(1).max(MAX_COMBATANTS),
+});
+export type RollRequest = z.infer<typeof RollRequestSchema>;
+
 export const PlayerSchema = z.strictObject({
   displayName: NameSchema,
   role: RoleSchema,
@@ -2235,6 +2253,8 @@ export const SessionStateSchema = z.strictObject({
   sheetPreferences: z.record(UuidSchema, SyncedSheetPreferenceRecordSchema).optional(),
   /** Registro e saque do mestre; não compartilhado automaticamente. */
   encounters: z.record(UuidSchema, SavedEncounterSchema).optional(),
+  /** Último pedido da sessão. Cada jogador recebe apenas a própria pendência. */
+  rollRequest: RollRequestSchema.optional(),
   /** Danos propostos por ataques, para o mestre aplicar (estado da sessão: não é gravado na campanha). */
   proposals: z.record(UuidSchema, DamageProposalSchema),
   /** Falhas à espera da Resistência Lendária (nota 0069). Só o mestre vê; não são gravadas. */

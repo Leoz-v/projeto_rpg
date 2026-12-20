@@ -3,6 +3,7 @@ import { adjustmentEnabled, isToggleableAdjustment } from '../../shared/adjustme
 import { validWizardPreparation, chargedItem, NO_DEATH_SAVES, NO_SPELL_SLOTS_SPENT, rollAbilityScores, usesRolledValues } from 'rules-engine';
 import { applyPatch, NO_CONDITIONS, type IntentData, type PatchOp, type Role, type SessionCharacter, MAX_ADJUSTMENTS, MAX_INVENTORY_ITEMS, MAX_ITEM_QUANTITY, toPointer } from '../../shared/protocol';
 import { type SessionContext, violation, notAllowed, EMPTY_INVENTORY, type InventoryEntry } from './context';
+import { cancelCharacterRoll } from './roll-requests';
 import { leaveTravel } from './travel';
 import { dropInspirationWaits } from './inspiration';
 import { recordExploredOps } from './fog';
@@ -165,7 +166,7 @@ export function removeCharacter(ctx: SessionContext, playerId: string, role: Rol
   }));
   const banked: PatchOp[] = ctx.current.bankedInspiration && Object.hasOwn(ctx.current.bankedInspiration.sources, characterId)
     ? [{op:'remove',path:toPointer('bankedInspiration','sources',characterId)}] : [];
-  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...leaveTravel(ctx, characterId), ...banked, { op: 'remove', path: toPointer('characters', characterId) }];
+  return [...unlink, ...groups, ...vehicles, ...factions, ...dropInspirationWaits(ctx, { characterId }), ...cancelCharacterRoll(ctx, characterId), ...leaveTravel(ctx, characterId), ...banked, { op: 'remove', path: toPointer('characters', characterId) }];
 }
 
 export function inventoryEntry(ctx: SessionContext, character: SessionCharacter, instanceId: string): { entry: InventoryEntry; index: number } {

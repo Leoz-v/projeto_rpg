@@ -46,6 +46,7 @@ import { mistyEscapes, shiftMonster } from './monster-shifts';
 import { payService } from './services';
 import { armTrap, placeTrap, removeTrap, triggerTrap } from './traps';
 import { rollFromDescription } from './inline-rolls';
+import { answerRoll, cancelRoll, requestRoll } from './roll-requests';
 import { rollNpcD20 } from './npc-rolls';
 import { rollTrinket } from './trinkets';
 import { advanceTravel, rollTravel, setTravel } from './travel';
@@ -458,6 +459,13 @@ export class HostSession extends SessionContext {
             : []),
         ];
       }
+      case 'roll.request':
+        return requestRoll(this, playerId, role, intent.data);
+      case 'roll.answer':
+        return answerRoll(this, playerId, role, intent.data.requestId);
+      case 'roll.cancel':
+        this.requireGm(role);
+        return cancelRoll(this, intent.data.requestId);
       case 'roll.npc_d20':
         return [this.appendChat(rollNpcD20(this, playerId, role, intent.data))];
       case 'roll.d20': {

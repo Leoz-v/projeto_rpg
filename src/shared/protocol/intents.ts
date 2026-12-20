@@ -1,4 +1,4 @@
-import { AbilitySchema, AreaSchema, SkillSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
+import { AbilitySchema, AreaSchema, BaseScoresSchema, CharacterSchema, ConditionSchema, DamageTypeSchema, DiceSchema, EffectSchema, IdSchema, MetamagicOptionSchema, SizeSchema, CraftChoiceSchema, TravelModeChoiceSchema, TravelSetupSchema, WeaponMasterySchema } from 'rules-engine/schemas';
 import { MAX_TRAVEL_HOURS } from 'rules-engine/travel';
 import { z } from 'zod';
 import { AttackUseSchema, ChatTextSchema, ChosenRiderSchema, CreatureTargetSchema, DeathSavesSchema, HitDieSchema, SpellSlotRefSchema, InstanceIdSchema, TurnEdgeSchema, LabelSchema, MAX_EXHAUSTION_LEVEL, RollAgainstSchema, TableConditionSchema, ManualSheetRollTargetSchema, SheetRollTargetSchema, NpcRollTargetSchema, MapCellPxSchema, MapCellsSchema, NameSchema, PointSchema, Sha256Schema, TokenElevationSchema, TokenRotationSchema, UuidSchema } from './common';
@@ -11,7 +11,7 @@ import { StyledChatDiceFormulaSchema, CustomDiceTermSchema, CustomDieDenominatio
 import { InlineRollRequestSchema } from './inline-rolls';
 import { ContentPayloadSchema } from './content';
 import { DiceStyleRoleSchema, DiceStyleScopeSchema, DiceStyleSchema, DiceRollRoleSchema, InteractiveDicePolicySchema, InteractiveDicePreferenceSchema, SharedDiceAccessSchema, SharedDiceGroupDataSchema, SharedDieEffectSchema, SharedDieFinishSchema, SharedDieFlickSchema, SharedDieIdentitySchema, SharedDiePointSchema, SharedDieSidesSchema, WorldDiceAliasSchema, WorldDieDesignSchema, MAX_SHARED_THROW_DICE } from './shared-dice';
-import { PinContentSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
+import { PinContentSchema, RollRequestTargetSchema, CombatOptionsSchema, WizardPreparationIdsSchema, EncounterDetailsSchema, EncounterBlueprintSchema, SyncedSheetPreferencesSchema, BiographyEditsSchema, JournalDraftSchema, GroupDetailsSchema, VehicleDetailsSchema, FactionDetailsSchema, FactionRelationSchema, BastionFacilityDetailsSchema, BastionOrderSchema, BastionTurnResultSchema, BastionTemplateDetailsSchema, MAX_BASTION_FACILITIES, InitiativeSchema, SelectableVisionModeSchema, ToggleableVisionStatusSchema, VisibilitySchema } from './state';
 
 /** Catálogo de `Intent` (docs/network-protocol.md, seção 3). */
 
@@ -470,6 +470,14 @@ export const IntentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('roll.npc_d20'),
     data: z.strictObject({ tokenId: UuidSchema, target: NpcRollTargetSchema, advantage: z.boolean().optional(), disadvantage: z.boolean().optional(), visibility: VisibilitySchema }),
   }),
+  z.strictObject({ kind: z.literal('roll.request'), data: z.strictObject({
+    previousId: UuidSchema.nullable(),
+    characterIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS),
+    target: RollRequestTargetSchema,
+    visibility: VisibilitySchema,
+  }) }),
+  z.strictObject({ kind: z.literal('roll.answer'), data: z.strictObject({ requestId: UuidSchema }) }),
+  z.strictObject({ kind: z.literal('roll.cancel'), data: z.strictObject({ requestId: UuidSchema }) }),
   z.strictObject({
     kind: z.literal('roll.d20'),
     data: z.strictObject({
@@ -708,11 +716,7 @@ export const IntentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('group.roll'), data: z.strictObject({
     groupId: UuidSchema, expectedRevision: z.int().positive(),
     memberIds: z.array(UuidSchema).min(1).max(MAX_COMBATANTS).refine(ids => new Set(ids).size === ids.length, { message: 'personagem repetido' }),
-    target: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('ability'), ability: AbilitySchema }),
-      z.strictObject({ kind: z.literal('save'), ability: AbilitySchema }),
-      z.strictObject({ kind: z.literal('skill'), skill: SkillSchema }),
-    ]),
+    target: RollRequestTargetSchema,
     mode: z.enum(['normal', 'advantage', 'disadvantage']), visibility: VisibilitySchema,
   }) }),
   z.strictObject({ kind: z.literal('group.rest'), data: z.strictObject({ groupId: UuidSchema, expectedRevision: z.int().positive(), kind: z.enum(['short', 'long']) }) }),

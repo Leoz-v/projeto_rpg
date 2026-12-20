@@ -27,6 +27,7 @@ import { Characters } from './Characters';
 import { PartyGroups } from './TidyGroupSheetHost';
 import { RegisteredVehicles } from './TidyVehicleSheetHost';
 import { RegisteredFactions } from './TidyFactionSheetHost';
+import { RollPrompt, RollRequests } from './RollRequests';
 import { Chat } from './Chat';
 import { CombatTracker } from './CombatTracker';
 import { GmPanel } from './GmPanel';
@@ -342,6 +343,7 @@ export function TableScreen({ view }: { view: TableView }) {
       <ToolDrawer tool={tool} onChange={setTool}>
         <div className="tool-panel" hidden={tool !== 'session'}>
           <Players view={view} />
+          {gm && <RollRequests state={view.state} />}
           <HostAddresses view={view} />
           <button type="button" className="secondary" onClick={sheetWindows.openWorldSettings}>
             <Icon name="gear" /> Temas e regras da ficha
@@ -429,6 +431,7 @@ export function TableScreen({ view }: { view: TableView }) {
       <aside className="feed" id="table-feed" hidden={!chatOpen} aria-label="Atividade da mesa">
         <Chat state={view.state} chatFrom={view.chatFrom} chatEpoch={view.chatEpoch ?? 0} viewer={view.info} visible={chatOpen} diceReveal={diceReveal} />
       </aside>
+      {!gm && view.state.rollRequest && <RollPrompt key={view.state.rollRequest.id} state={view.state} playerId={view.info.playerId} />}
       <TidyWindowLayer view={view} manager={sheetWindows} />
       {is3dEditorOpen && <Map3DEditorModal editingMap={editor3d.map} onClose={close3dEditor} />}
     </TableFrame>
