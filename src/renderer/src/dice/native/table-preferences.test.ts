@@ -7,11 +7,14 @@ function memoryStorage() {
 }
 
 describe('native local presentation preferences', () => {
-  it('saves playback settings per player and campaign, with silent defaults and validated changes', () => {
+  it('saves playback settings per player and campaign, preserving explicit mute and size choices', () => {
     const storage = memoryStorage();
     const prefs = createNativeDicePreferences('camp', 'me', storage);
-    const defaults = { enabled: true, force: 1, speed: 1, volume: 0 };
-    const custom = { enabled: false, force: 2, speed: 1.5, volume: 45 } as const;
+    const defaults = { enabled: true, force: 1, speed: 1, volume: 75, size: 150, throwStyle: 'arc',
+      area: { width: 90, height: 80, x: 50, y: 50 }, celebrations: true, effectVolume: 100,
+      dismissal: { autoHide: true, holdMs: 3500, pickupMs: 6000, fadeMs: 400, clickToDismiss: true } };
+    expect(prefs.getMedia()).toMatchObject({ surface: 'felt', shadows: true, animateTextures: true, sound: 'sparkles' });
+    const custom = { enabled: false, force: 2, speed: 1.5, volume: 45, size: 110, layer: 'over', effectVolume: 35 } as const;
     expect(prefs.getPlayback()).toEqual(defaults);
     const updates: number[] = [];
     const unsubscribe = prefs.subscribePlayback(() => updates.push(prefs.getPlayback().volume));
@@ -23,6 +26,7 @@ describe('native local presentation preferences', () => {
     expect(prefs.getPlayback()).toEqual(custom);
     unsubscribe();
     prefs.setPlayback({ ...custom, volume: 0 });
+    expect(createNativeDicePreferences('camp', 'me', storage).getPlayback().volume).toBe(0);
     expect(updates).toEqual([45]);
     const corrupt = { ...storage, getItem: () => JSON.stringify({ ...custom, speed: 0 }) };
     expect(createNativeDicePreferences('camp', 'me', corrupt).getPlayback()).toEqual(defaults);
@@ -47,7 +51,7 @@ describe('native local presentation preferences', () => {
       setItem() { throw new Error('Unavailable'); },
     });
     expect(() => { prefs.setPlayback({ ...prefs.getPlayback(), volume: 50 }); }).toThrow('Unavailable');
-    expect(prefs.getPlayback().volume).toBe(0);
+    expect(prefs.getPlayback().volume).toBe(75);
   });
 
   it('reads legacy settings without changing them and explicit defaults do not revive old flags', async () => {

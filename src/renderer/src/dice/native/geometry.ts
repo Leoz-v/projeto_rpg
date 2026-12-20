@@ -180,8 +180,8 @@ export function createDieGeometry(kind: DieKind): DieGeometry {
 /** Preserve the original support planes and face order. Each incident face gets
  * its own copy of a corner, inset towards the projection of the solid's center.
  * Paired half-edges form the bevels and a ring closes each former vertex. */
-export function bevelDie(geometry: DieGeometry): DieGeometry {
-  const width = geometry.kind === 'd2' ? 0.035 : geometry.kind === 'd4' ? 0.065 : 0.09
+export function bevelDie(geometry: DieGeometry, profile: 'standard' | 'wide' = 'standard'): DieGeometry {
+  const width = (geometry.kind === 'd2' ? 0.035 : geometry.kind === 'd4' ? 0.065 : 0.09) * (profile === 'wide' ? 2 : 1)
   const vertices: Vec3[] = []
   const corners = geometry.vertices.map((): number[] => [])
   const bridges: number[][] = []

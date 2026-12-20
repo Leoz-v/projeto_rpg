@@ -3,10 +3,10 @@ import type { DiceStyle } from '../../../shared/protocol';
 import { MAX_NATIVE_DESIGNS, NATIVE_DESIGN_KINDS, type NativeDiceLibrary, type NativeDesignKind, type NativeDieDesign } from '../dice/native/design-library';
 import { nativeAppearance } from '../dice/native/native-appearance';
 import { NativeFaceEditor } from './NativeFaceEditor';
-import type { DiceMedia } from '../dice/native/media';
+import { NativeModelEditor } from './NativeModelEditor';
+import { coatings, defaultFinish, motions, patterns, type DiceMedia, type DieFinish } from '../dice/native/media';
 
 const materials = { plastic: 'Plástico', metal: 'Metal', wood: 'Madeira', glass: 'Vidro', stone: 'Pedra' } as const;
-const textures = { none: 'Nenhuma', marble: 'Mármore', paper: 'Papel', cloudy: 'Nuvens' } as const;
 type Draft = Omit<NativeDieDesign, 'id'> & { id?: string };
 const initial = (): Draft => ({ name: '', dieType: 'd20', style: {
   diceColor: '#344a70', labelColor: '#ffffff', outlineColor: '#0d1828', edgeColor: '#26344d', material: 'plastic', texture: 'none',
@@ -17,7 +17,7 @@ export function NativeDiceDesignPanel({ library, media }: { library: NativeDiceL
   const [draft, setDraft] = useState<Draft>(initial);
   const [removing, setRemoving] = useState<string | null>(null);
   const [status, setStatus] = useState('');
-  const [loadingImage, setLoadingImage] = useState(false);
+  const [loading, setLoading] = useState(false);
   function changeStyle(style: Partial<DiceStyle>) {
     setDraft(current => ({ ...current, style: { ...current.style, ...style } }));
   }
@@ -31,12 +31,28 @@ export function NativeDiceDesignPanel({ library, media }: { library: NativeDiceL
     setRemoving(null);
     setStatus('');
   }
-  const appearance = { ...nativeAppearance(draft.style), media };
+  const finish = draft.finish ?? defaultFinish;
+  const pattern = draft.style.texture && draft.style.texture !== 'none' ? draft.style.texture : finish.pattern;
+  function changeFinish(patch: Partial<DieFinish>) {
+    setDraft(current => {
+      const next = { ...defaultFinish, ...current.finish, ...patch };
+      const style = { ...current.style };
+      if (patch.pattern) {
+        // Retain the original VTT material recipes for the three native textures.
+        const id = patch.pattern;
+        style.texture = id === 'marble' || id === 'paper' || id === 'cloudy' ? id : 'none';
+        if (style.texture !== 'none') next.pattern = 'auto';
+      }
+      const plain = !next.spectrum && next.coating === 'base' && next.pattern === 'auto' && next.motion === 'still';
+      return { ...current, style, finish: plain ? undefined : next };
+    });
+  }
+  const appearance = { ...nativeAppearance(draft.style), media, model: draft.model, finish: draft.finish };
 
   return <section className="vtt-dsn-shared" aria-label="Dados personalizados">
     <p className="hint">Visuais locais: não mudam os resultados nem são enviados aos outros jogadores. Estilos da mesa têm prioridade.</p>
     {designs.length === 0 && <p>Nenhum design local salvo.</p>}
-    <ul inert={loadingImage}>{designs.map(design => <li key={design.id}>
+    <ul inert={loading}>{designs.map(design => <li key={design.id}>
       <strong>{design.name}</strong>{' '}{design.dieType}{' '}
       <button type="button" onClick={() => { edit(design); }}>Editar {design.name}</button>{' '}
       {library.equipped(design.dieType) === design.id
@@ -49,16 +65,16 @@ export function NativeDiceDesignPanel({ library, media }: { library: NativeDiceL
     </li>)}</ul>
     <form onSubmit={event => {
       event.preventDefault();
-      if (loadingImage) return;
+      if (loading) return;
       run(() => { const saved = library.save(draft); edit(saved); }, 'Visual salvo.');
     }}>
-      <fieldset disabled={loadingImage} className="vtt-design-editor">
+      <fieldset disabled={loading} className="vtt-design-editor">
         <legend>{draft.id ? 'Editar design' : 'Criar design'}</legend>
         <label>Nome do design <input required maxLength={40} value={draft.name}
           onChange={event => { const name = event.currentTarget.value; setDraft(current => ({ ...current, name })); }} /></label>{' '}
         <label>Formato <select disabled={draft.id !== undefined} value={draft.dieType} onChange={event => {
           const kind = NATIVE_DESIGN_KINDS.find(option => option === event.currentTarget.value);
-          if (kind) setDraft(current => ({ ...current, dieType: kind, faces: undefined }));
+          if (kind) setDraft(current => ({ ...current, dieType: kind, faces: undefined, model: undefined, rules: undefined }));
         }}>{NATIVE_DESIGN_KINDS.map(kind => <option key={kind}>{kind}</option>)}</select></label>{' '}
         <label>Cor do dado <input type="color" value={draft.style.diceColor ?? '#344a70'} onChange={event => { changeStyle({ diceColor: event.currentTarget.value }); }} /></label>{' '}
         <label>Cor dos números <input type="color" value={draft.style.labelColor ?? '#ffffff'} onChange={event => { changeStyle({ labelColor: event.currentTarget.value }); }} /></label>{' '}
@@ -66,16 +82,35 @@ export function NativeDiceDesignPanel({ library, media }: { library: NativeDiceL
         <label>Cor do contorno <input type="color" disabled={draft.style.outlineColor === ''} value={draft.style.outlineColor || '#0d1828'} onChange={event => { changeStyle({ outlineColor: event.currentTarget.value }); }} /></label>{' '}
         <label>Arestas <input type="checkbox" checked={draft.style.edgeColor !== ''} onChange={event => { changeStyle({ edgeColor: event.currentTarget.checked ? '#26344d' : '' }); }} /></label>{' '}
         <label>Cor das arestas <input type="color" disabled={draft.style.edgeColor === ''} value={draft.style.edgeColor || '#26344d'} onChange={event => { changeStyle({ edgeColor: event.currentTarget.value }); }} /></label>{' '}
+        <div className="vtt-dice-playback-fields vtt-design-surface">
         <label>Material <select value={draft.style.material ?? 'plastic'} onChange={event => {
           const material = (Object.keys(materials) as (keyof typeof materials)[]).find(option => option === event.currentTarget.value);
           if (material) changeStyle({ material });
-        }}>{Object.entries(materials).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>{' '}
-        <label>Textura <select value={draft.style.texture ?? 'none'} onChange={event => {
-          const texture = (Object.keys(textures) as (keyof typeof textures)[]).find(option => option === event.currentTarget.value);
-          if (texture) changeStyle({ texture });
-        }}>{Object.entries(textures).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>{' '}
+        }}>{Object.entries(materials).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label>Revestimento <select value={finish.coating} onChange={event => {
+          changeFinish({ coating: event.currentTarget.value as DieFinish['coating'] });
+        }}>{Object.entries(coatings).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label>Textura <select value={pattern} onChange={event => {
+          changeFinish({ pattern: event.currentTarget.value as DieFinish['pattern'] });
+        }}>{Object.entries(patterns).map(([id, label]) => <option key={id} value={id}>{id === 'auto' ? 'Padrão da aparência' : label}</option>)}</select></label>
+        <label>Animação <select value={finish.motion} onChange={event => {
+          changeFinish({ motion: event.currentTarget.value as DieFinish['motion'] });
+        }}>{Object.entries(motions).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        {finish.motion !== 'still' && <label className="vtt-motion-speed">Velocidade da textura · {finish.speed.toLocaleString('pt-BR')}×
+          <input type="range" min="0.25" max="3" step="0.25" value={finish.speed}
+            onChange={event => { changeFinish({ speed: event.currentTarget.valueAsNumber }); }} />
+        </label>}
+        </div>
+        {finish.motion !== 'still' && (!media.animateTextures || media.quality === 'economy' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) &&
+          <p className="hint">A animação está pausada pelas preferências de aparência ou de movimento reduzido.</p>}
+        <label><input type="checkbox" checked={finish.spectrum} onChange={event => {
+          changeFinish({ spectrum: event.currentTarget.checked });
+        }} /> Faces Spectrum</label>
+        <NativeModelEditor key={'model-' + (draft.id ?? draft.dieType)} kind={draft.dieType} model={draft.model}
+          setLoading={setLoading} onChange={model => { setDraft(current => ({ ...current, model })); }} />
         <NativeFaceEditor key={draft.id ?? draft.dieType} kind={draft.dieType} name={draft.name}
-          appearance={appearance} faces={draft.faces} setLoading={setLoadingImage}
+          appearance={appearance} faces={draft.faces} setLoading={setLoading}
+          rules={draft.rules ?? []} setRules={rules => { setDraft(current => ({ ...current, rules: rules.length ? rules : undefined })); }}
           onChange={faces => { setDraft(current => ({ ...current, faces })); }} />
         <button type="submit" disabled={!draft.id && designs.length >= MAX_NATIVE_DESIGNS}>Salvar design</button>{' '}
         <button type="button" onClick={() => { setDraft(initial()); setStatus(''); }}>Novo design</button>

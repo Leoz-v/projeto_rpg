@@ -50,11 +50,11 @@ export function PendingTrayRollEntry({ roll, name, own, gm, canUseParked, ownedD
   return <li className="entry" aria-label="Arremesso pendente">
     <p><strong>{own ? 'Seu arremesso' : 'Arremesso de ' + name}</strong>{roll.label ? ': ' + roll.label : ''} <code>{roll.formula}</code></p>
     <p role="status">{completed} de {roll.slots.length} dados arremessados.</p>
-    {own && <p className="hint">Arraste e solte cada dado, ou clique/pressione Enter para arremessar.</p>}
+    {own && <p className="hint">Arraste um dado para arremessar todos os pendentes. Clique ou pressione Enter para arremessar só um.</p>}
     <div className="pending-tray-slots">
       {roll.slots.map((die, slot) => own && !die.thrown
         ? <TraySlot key={slot} sides={die.sides} slot={slot} disabled={busy} launch={(index, flick) => {
-          submit({ kind: 'dice.tray_roll_throw', data: { id: roll.id, slot: index, ...(flick ? { flick } : {}) } });
+          submit({ kind: 'dice.tray_roll_throw', data: { id: roll.id, slot: index, ...(flick ? { flick, allRemaining: true } : {}) } });
         }} />
         : <span key={slot}>d{die.sides}{die.thrown ? ' (feito)' : ''}</span>)}
     </div>

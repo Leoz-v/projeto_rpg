@@ -15,7 +15,7 @@ export function DiceRollEffectsPanel({ effects, isGm }: { effects: DiceRollEffec
   }
 
   return <section className="vtt-dsn-shared" aria-label="Efeitos da mesa">
-    <p className="hint">Celebrações visuais e silenciosas para rolagens públicas. Não mudam a bandeja nem os efeitos locais e respeitam a preferência de movimento reduzido.</p>
+    <p className="hint">Efeitos para rolagens públicas. Cada jogador pode ajustar o som ou ocultar as comemorações em Movimento e som.</p>
     {!isGm && <p className="hint">Só o mestre pode alterar estes efeitos.</p>}
     <ul>{DiceRollRoleSchema.options.map(role => <li key={role}>
       <label>{DICE_ROLL_ROLES[role]}{' '}

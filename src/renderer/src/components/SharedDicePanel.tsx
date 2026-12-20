@@ -54,7 +54,10 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
   }
 
   return <section className="vtt-dsn-shared" aria-label="Dados na mesa">
-    {isGm && <label>
+    {isGm && <fieldset className="vtt-dice-group">
+    <legend>Configuração do mestre</legend>
+    <div className="vtt-dice-playback-fields">
+    <label>
       Acesso à bandeja compartilhada{' '}
       <select value={access} disabled={busy} onChange={(event) => {
         submit({ kind: 'dice.tray_access', data: { access: SharedDiceAccessSchema.parse(event.target.value) } });
@@ -62,24 +65,24 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
         <option value="everyone">Mestre e jogadores</option>
         <option value="gm">Somente o mestre</option>
       </select>
-    </label>}
-    {isGm && <label>
+    </label>
+    <label>
       Aparência padrão da bandeja{' '}
       <select value={defaultFinish} disabled={busy} onChange={(event) => {
         submit({ kind: 'dice.tray_finish', data: { finish: SharedDieFinishSchema.parse(event.target.value) } });
       }}>
         {finishOptions}
       </select>
-    </label>}
-    {isGm && <label>
+    </label>
+    <label>
       Efeito padrão da bandeja{' '}
       <select value={defaultEffect} disabled={busy} onChange={(event) => {
         submit({ kind: 'dice.tray_effect', data: { effect: SharedDieEffectSchema.parse(event.target.value) } });
       }}>
         {effectOptions}
       </select>
-    </label>}
-    {isGm && <label>
+    </label>
+    <label>
       Arremessos interativos da mesa{' '}
       <select value={policy} disabled={busy} onChange={(event) => {
         submit({ kind: 'dice.interactive_policy', data: { policy: InteractiveDicePolicySchema.parse(event.currentTarget.value) } });
@@ -88,7 +91,10 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
         <option value="opt_in">Permitidos, sem esperar por padrão</option>
         <option value="opt_out">Permitidos, esperar por padrão</option>
       </select>
-    </label>}
+    </label>
+    </div>
+    </fieldset>}
+    <fieldset className="vtt-dice-group"><legend>Preferências pessoais</legend>
     <label>
       Meus arremessos interativos{' '}
       <select value={interactive} disabled={preferenceBusy} onChange={(event) => {
@@ -115,9 +121,14 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
       }).finally(() => { setPreferenceBusy(false); });
     }} /> Colocar automaticamente os dados que faltam</label>
     <p className="hint">Só vale para seus próximos arremessos interativos e respeita o acesso e os limites da mesa.</p>
+    </fieldset>
     {!canUseTray && <p role="status">Bandeja compartilhada reservada ao mestre. Suas outras rolagens continuam normais.</p>}
-    {canUseTray && <>
-    <p className="hint">Estes dados ficam na mesa para todos. Clique nos dados para selecionar um grupo. Arraste para mover ou use Shift + arraste para arremessar. Você também pode rolar pelos botões abaixo.</p>
+    {canUseTray && <fieldset className="vtt-dice-group"><legend>Colocar dados na mesa</legend>
+    <details><summary>Como mover e arremessar</summary>
+    <p className="hint">Estes dados ficam na mesa para todos. Clique para selecionar um grupo. Arraste para mover ou segure Shift para arremessar. No toque, alterne o modo de arraste na bandeja. Solte em movimento para arremessar. Um gesto rápido ou amplo dá mais impulso. Faça uma pausa para soltar de leve.</p>
+    <p className="hint">Com o dado em foco, use as setas para mover, Shift + setas para arremessar, R para rolar e Esc para cancelar. Dados pendentes também podem ser arremessados direto no mapa.</p>
+    </details>
+    <div className="vtt-dice-playback-fields">
     <label>
       Aparência dos novos dados{' '}
       <select value={finish ?? ''} disabled={busy} onChange={(event) => {
@@ -136,11 +147,12 @@ export function SharedDicePanel({ dice, ownerName, access, defaultFinish, defaul
         {effectOptions}
       </select>
     </label>
-    <div className="vtt-dsn-nav" aria-label="Colocar dado na mesa" role="group">
+    </div>
+    <div className="vtt-dice-add" aria-label="Colocar dado na mesa" role="group">
       {SHARED_DIE_SIDES.map((sides) => <button key={sides} type="button" disabled={busy}
         aria-label={`Colocar d${sides}`} onClick={() => { submit({ kind: 'dice.place', data: { sides, ...(finish !== undefined ? { finish } : {}), ...(effect !== undefined ? { effect } : {}) } }); }}>d{sides}</button>)}
     </div>
-    </>}
+    </fieldset>}
     {pending && canUseTray && <p role="status">Este arremesso precisa de: {pending.slots.filter(slot => !slot.thrown).map(slot => 'd' + String(slot.sides)).join(', ')}. Escolha dados do tamanho correspondente.</p>}
     {dice.length === 0 && <p className="hint">Nenhum dado na mesa.</p>}
     {dice.filter((die) => die.editable).length > 1 && <button type="button" disabled={busy || chosen.length < 2 || !fits(chosen)}

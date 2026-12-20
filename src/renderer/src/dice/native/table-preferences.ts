@@ -2,15 +2,57 @@ import { z } from 'zod';
 import { defaultMedia, MediaSchema, type DiceMedia } from './media';
 import { InteractiveDicePreferenceSchema, type InteractiveDicePreference } from '../../../../shared/protocol';
 
+export const MAX_HOLD_MS = 15000;
+export const MAX_FADE_MS = 1500;
+const DismissalSchema = z.object({
+  autoHide: z.boolean(),
+  holdMs: z.int().min(0).max(MAX_HOLD_MS),
+  pickupMs: z.int().min(0).max(MAX_HOLD_MS),
+  fadeMs: z.int().min(0).max(MAX_FADE_MS),
+  clickToDismiss: z.boolean(),
+}).readonly();
+export type DiceDismissal = z.infer<typeof DismissalSchema>;
+export const defaultDismissal: DiceDismissal = Object.freeze({
+  autoHide: true, holdMs: 3500, pickupMs: 6000, fadeMs: 400, clickToDismiss: true,
+});
+
+const AreaSchema = z.object({
+  width: z.int().min(35).max(100), height: z.int().min(35).max(100),
+  x: z.int().min(0).max(100), y: z.int().min(0).max(100),
+}).readonly();
+export type RollingArea = z.infer<typeof AreaSchema>;
+export const defaultArea: RollingArea = Object.freeze({ width: 90, height: 80, x: 50, y: 50 });
+
 const PlaybackSchema = z.object({
+  area: AreaSchema.optional(),
+  size: z.int().min(75).max(200).optional(),
+  layer: z.enum(['under', 'normal', 'over']).optional(),
+  placement: z.enum(['top', 'center', 'bottom']).optional(),
+  celebrations: z.boolean().optional(),
+  effectVolume: z.int().min(0).max(100).optional(),
   enabled: z.boolean(),
   force: z.literal([0.5, 1, 2]),
+  throwStyle: z.enum(['scatter', 'roll', 'arc', 'drop']).optional(),
   // Even two queued throws must fit the existing chat reveal budget at normal speed.
   speed: z.literal([1, 1.5, 2]),
   volume: z.number().int().min(0).max(100),
+  dismissal: DismissalSchema.optional(),
 }).readonly();
 export type DicePlaybackSettings = z.infer<typeof PlaybackSchema>;
-export const defaultPlayback: DicePlaybackSettings = Object.freeze({ enabled: true, force: 1, speed: 1, volume: 0 });
+export const defaultSize = 150;
+export const defaultPlayback: DicePlaybackSettings = Object.freeze({
+  enabled: true, force: 1, speed: 1, volume: 75, size: defaultSize, throwStyle: 'arc',
+  area: defaultArea, celebrations: true, effectVolume: 100, dismissal: defaultDismissal,
+});
+
+export function rollingArea(settings: DicePlaybackSettings): RollingArea {
+  return settings.area ?? { ...defaultArea, y: settings.placement === 'top' ? 0 : settings.placement === 'bottom' ? 100 : 50 };
+}
+
+export function areaStyle(area: RollingArea) {
+  return { width: area.width + '%', height: area.height + '%',
+    left: area.x * (100 - area.width) / 100 + '%', top: area.y * (100 - area.height) / 100 + '%' };
+}
 
 type PreferenceStore = Pick<Storage, 'getItem' | 'setItem'>;
 export interface NativeDicePreferences {

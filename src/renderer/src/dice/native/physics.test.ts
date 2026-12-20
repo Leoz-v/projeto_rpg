@@ -78,8 +78,23 @@ describe('native dice physics', () => {
     expect(b.snapshot().poses).toEqual(first.poses)
     expect(collisionTotal).toBe(first.collisions)
     expect(c.step(0.5).poses).not.toEqual(first.poses)
-    expect(valuesChanged.step(0.5).poses.map(({ position, quaternion }) => ({ position, quaternion })))
-      .toEqual(first.poses.map(({ position, quaternion }) => ({ position, quaternion })))
+    // Different numbers are oriented from launch. The physical hull and
+    // trajectory must still coincide, including after the final bounce.
+    const compare = (original: readonly PhysicsPose[], changed: readonly PhysicsPose[]) => {
+      for (const [i, pose] of original.entries()) {
+        const other = changed[i]
+        if (!other) throw new Error('Missing die')
+        pose.position.forEach((n, axis) => { expect(n).toBeCloseTo(other.position[axis] ?? NaN, 8) })
+        const vertices = createDieGeometry(pose.kind).vertices
+        const hull = vertices.map(vertex => rotated(other.quaternion, vertex))
+        for (const vertex of vertices) {
+          const [x, y, z] = rotated(pose.quaternion, vertex)
+          expect(hull.some(([u, v, w]) => Math.hypot(u - x, v - y, w - z) < 1e-8)).toBe(true)
+        }
+      }
+    }
+    compare(first.poses, valuesChanged.step(0.5).poses)
+    compare(a.step(4).poses, valuesChanged.step(4).poses)
   })
 
   it('changes the launch with force and keeps the same recorded faces at every playback rate', () => {

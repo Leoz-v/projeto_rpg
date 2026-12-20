@@ -1,17 +1,21 @@
 import { installDiceStudioLighting } from './studio-lighting'
-import { defaultMedia, type DiceMedia } from './media'
+import { defaultFinish, defaultMedia, drawScaleFor, type DiceMedia, type DieFinish } from './media'
+import { createSurfaceClock, type SurfaceClock } from './surface-motion'
 import { installSurfaceArt } from './surface-art'
 import { drawFaceImage, faceSlot, type FaceArt, type FaceMark } from './face-art'
+import { customBody, cutGeometry, type DieModel } from './die-model'
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, EdgesGeometry,
   Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer
 } from 'three'
-import { bevelDie, createDieGeometry, orientationForValue, type DieGeometry, type DieKind, type DieQuaternion } from './geometry'
+import { createDieGeometry, orientationForValue, type DieGeometry, type DieKind, type DieQuaternion } from './geometry'
 import { createDieMesh, type DieMesh } from './mesh'
 import { makeFinishPixels, NATIVE_SURFACES, type NativeDiceMaterial, type NativeDiceTexture } from './materials'
 
 export interface NativeDiceAppearance {
+  /** Parked dice have no readable face until their first Host throw. */
+  readonly blank?: boolean
   readonly media?: DiceMedia
   readonly bodyColor?: string
   readonly labelColor?: string
@@ -23,12 +27,16 @@ export interface NativeDiceAppearance {
   /** Indexed by physical face value minus one; text never changes die orientation. */
   readonly faceLabels?: readonly string[]
   readonly faces?: FaceArt
+  readonly model?: DieModel
+  readonly finish?: DieFinish
 }
 
 export interface NativeDicePreview {
   show(kind: DieKind, value: number, appearance?: NativeDiceAppearance): void
   resize(width: number, height: number): void
   setPose(quaternion: DieQuaternion): void
+  rotate(horizontal: number, vertical: number): void
+  resetView(): void
   dispose(): void
 }
 
@@ -37,12 +45,15 @@ const ART_SIZE = 256
 const FACE_LABEL_LIMIT = 24
 const CUSTOM_FACE_COUNTS: Partial<Record<DieKind, number>> = { d4: 4, d6: 6, d8: 8, d10: 10, d12: 12, d20: 20 }
 type ResolvedAppearance = typeof defaults & {
+  blank: boolean
   media: DiceMedia
   outlineColor: string
   material: NativeDiceMaterial
   texture: NativeDiceTexture
   faceLabels: readonly string[] | undefined
   faces: FaceArt | undefined
+  model: DieModel | undefined
+  finish: DieFinish
 }
 const Y = new Vector3(0, 1, 0)
 const CAMERA = new Vector3(0, 5.3, 2.6)
@@ -156,6 +167,7 @@ function color(value: string | undefined, fallback: string): string {
 function resolveAppearance(kind: DieKind, appearance: NativeDiceAppearance | undefined): ResolvedAppearance {
   return {
     media: appearance?.media ?? defaultMedia,
+    blank: appearance?.blank === true,
     bodyColor: color(appearance?.bodyColor, defaults.bodyColor),
     labelColor: color(appearance?.labelColor, defaults.labelColor),
     edgeColor: appearance?.edgeColor === '' ? '' : color(appearance?.edgeColor, defaults.edgeColor),
@@ -163,7 +175,9 @@ function resolveAppearance(kind: DieKind, appearance: NativeDiceAppearance | und
     material: appearance?.material && Object.hasOwn(NATIVE_SURFACES, appearance.material) ? appearance.material : 'plastic',
     texture: appearance?.texture === 'marble' || appearance?.texture === 'paper' || appearance?.texture === 'cloudy' ? appearance.texture : 'none',
     faceLabels: safeFaceLabels(kind, appearance?.faceLabels),
-    faces: appearance?.faces
+    faces: appearance?.faces,
+    model: appearance?.model,
+    finish: appearance?.finish ?? defaultFinish
   }
 }
 
@@ -211,6 +225,20 @@ function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], k
     const tip = kind === 'd4'
     const large = kind === 'd2' || kind === 'd6' || kind === 'd12'
     let numberSize = size
+    if (appearance.finish.spectrum && !appearance.faceLabels && !mark?.glyph && !mark?.pixels && !mark?.color) {
+      const heart = kind === 'd20' && text === '20'
+      numberSize = tip ? 43 : kind === 'd2' ? 49 : kind === 'd6' ? 98 : kind === 'd12' ? 80 : 64
+      if (kind === 'd2' || heart) context.translate(0, heart ? 25 : 77)
+      if (kind === 'd10' || kind === 'd10ones' || kind === 'd100') context.translate(-21, 10)
+      const ink = context.createLinearGradient(-numberSize * 0.38, -numberSize * 0.4, numberSize * 0.38, numberSize * 0.4)
+      ink.addColorStop(0, '#73ffde')
+      ink.addColorStop(0.45, '#f7f1ff')
+      ink.addColorStop(1, '#ff83c9')
+      context.fillStyle = ink
+      context.font = 'bold ' + String(numberSize) + 'px system-ui, sans-serif'
+      context.lineWidth = numberSize * 0.1
+      context.strokeStyle = appearance.outlineColor || '#121329'
+    }
     if (mark?.glyph || mark?.pixels) {
       const extent = tip ? 22 : large ? 64 : 42
       context.save()
@@ -245,10 +273,11 @@ export interface NativeDiceVisual {
   dispose(): void
 }
 
-function makeModel(document: Document, geometry: DieGeometry, appearance: ResolvedAppearance, key: string, redraw: () => void): NativeDiceVisual {
-  const data = createDieMesh(bevelDie(geometry))
-  const labels = previewFaceLabels(geometry, data, appearance.faceLabels, appearance.faces)
+function makeModel(document: Document, geometry: DieGeometry, appearance: ResolvedAppearance, key: string, redraw: () => void, clock?: SurfaceClock): NativeDiceVisual {
+  const data = createDieMesh(cutGeometry(geometry, appearance.model))
+  const labels = appearance.blank ? [] : previewFaceLabels(geometry, data, appearance.faceLabels, appearance.faces)
   const buffer = createDiceBufferGeometry(data)
+  const shell = typeof appearance.model === 'object' ? customBody(appearance.model) : buffer
   // The single body material draws the whole mesh. Only the original facets
   // need groups for the lettering pass, including the tetrahedron tip labels.
   buffer.groups.length = geometry.faces.length
@@ -262,7 +291,7 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
   })
   const hiddenLabel = new MeshBasicMaterial({ visible: false })
   const labelMaps = labels.map(face => face.length ? makeLabelTexture(document, face, geometry.kind, appearance) : null)
-  const disposeArt = installSurfaceArt(geometry, appearance, surface, surfaceMap, labelMaps, redraw)
+  const disposeArt = installSurfaceArt(geometry, appearance, surface, surfaceMap, labelMaps, redraw, clock)
   const labelMaterials = labelMaps.map((map) => {
     // The text stays opaque on the visible glass facet, rather than being refracted.
     return map ? new MeshBasicMaterial({
@@ -272,14 +301,14 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
     }) : hiddenLabel
   })
   const group = new Group()
-  const body = new Mesh(buffer, surface)
-  body.castShadow = appearance.material !== 'glass'
+  const body = new Mesh(shell, surface)
+  body.castShadow = surface.transmission < 0.5
   body.receiveShadow = true
   group.add(body)
   const lettering = new Mesh(buffer, labelMaterials)
   lettering.renderOrder = 1
-  group.add(lettering)
-  const edgesGeometry = appearance.edgeColor ? new EdgesGeometry(buffer, 4) : null
+  if (!appearance.blank) group.add(lettering)
+  const edgesGeometry = appearance.edgeColor ? new EdgesGeometry(shell, 4) : null
   const edgeMaterial = appearance.edgeColor ? new LineBasicMaterial({
     color: appearance.edgeColor, opacity: 0.28, transparent: true, depthWrite: false
   }) : null
@@ -293,6 +322,7 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
     dispose() {
       disposeArt()
       buffer.dispose()
+      if (shell !== buffer) shell.dispose()
       edgesGeometry?.dispose()
       edgeMaterial?.dispose()
       surfaceMap?.dispose()
@@ -306,13 +336,19 @@ function makeModel(document: Document, geometry: DieGeometry, appearance: Resolv
 }
 
 // The editor replaces the face map on every edit. Avoid serializing pixels per frame.
-const artIds = new WeakMap<FaceArt, number>()
+const artIds = new WeakMap<object, number>()
 let nextArtId = 1
+function artId(art: FaceArt | DieModel | undefined) {
+  if (typeof art !== 'object') return art ?? null
+  if (!artIds.has(art)) artIds.set(art, nextArtId++)
+  return artIds.get(art)
+}
 function resolvedAppearanceKey(kind: DieKind, appearance: ResolvedAppearance): string {
-  const faces = appearance.faces
-  if (faces && !artIds.has(faces)) artIds.set(faces, nextArtId++)
   return JSON.stringify([kind, appearance.bodyColor, appearance.labelColor, appearance.edgeColor, appearance.outlineColor, appearance.material, appearance.texture, appearance.faceLabels ?? null,
-    appearance.media.pattern, appearance.media.pips, appearance.media.coin, faces ? artIds.get(faces) : null])
+    appearance.media.pattern, appearance.media.pips, appearance.media.coin, appearance.media.quality,
+    appearance.media.animateTextures, appearance.finish.coating, appearance.finish.pattern, appearance.finish.motion, appearance.finish.speed,
+    appearance.finish.spectrum, appearance.blank,
+    artId(appearance.faces), artId(appearance.model)])
 }
 
 export function nativeDiceAppearanceKey(kind: DieKind, appearance?: NativeDiceAppearance): string {
@@ -320,9 +356,9 @@ export function nativeDiceAppearanceKey(kind: DieKind, appearance?: NativeDiceAp
 }
 
 /** Owns its geometry, materials and canvas textures. Clones borrow those resources until dispose. */
-export function createNativeDiceVisual(document: Document, kind: DieKind, appearance?: NativeDiceAppearance, redraw = () => {}): NativeDiceVisual {
+export function createNativeDiceVisual(document: Document, kind: DieKind, appearance?: NativeDiceAppearance, redraw = () => {}, clock?: SurfaceClock): NativeDiceVisual {
   const resolved = resolveAppearance(kind, appearance)
-  return makeModel(document, createDieGeometry(kind), resolved, resolvedAppearanceKey(kind, resolved), redraw)
+  return makeModel(document, createDieGeometry(kind), resolved, resolvedAppearanceKey(kind, resolved), redraw, clock)
 }
 
 export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePreview {
@@ -341,16 +377,29 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
   fill.position.set(3, 2, -3)
   scene.add(fill)
   let model: NativeDiceVisual | null = null
+  let selectedValue: number | undefined
+  const home = new Quaternion()
+  const inspection = new Quaternion()
+  const screenUp = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+  const screenRight = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+  const turn = new Quaternion()
   let disposed = false
+  let quality = defaultMedia.quality
+  let viewWidth = canvas.clientWidth || canvas.width
+  let viewHeight = canvas.clientHeight || canvas.height
 
+  const clock = createSurfaceClock(canvas.ownerDocument, render)
   function render(): void {
+    if (disposed) return
+    clock.advance()
     renderer.render(scene, camera)
   }
 
   function resize(width: number, height: number): void {
     if (disposed || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return
-    const ratio = Math.min(2, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
-    const drawScale = Math.min(ratio, 2048 / Math.max(width, height))
+    viewWidth = width
+    viewHeight = height
+    const drawScale = drawScaleFor(quality, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1, width, height)
     renderer.setSize(Math.max(1, Math.floor(width * drawScale)), Math.max(1, Math.floor(height * drawScale)), false)
     const aspect = width / height
     camera.right = 1.17 * Math.max(1, aspect)
@@ -361,17 +410,25 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
     render()
   }
 
-  resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height)
+  resize(viewWidth, viewHeight)
   return {
     show(kind, value, appearance) {
       if (disposed) return
       const resolved = resolveAppearance(kind, appearance)
-      lighting.select(resolved.media.environment)
+      if (quality !== resolved.media.quality) {
+        quality = resolved.media.quality
+        resize(viewWidth, viewHeight)
+      }
+      lighting.select(quality === 'economy' ? 'studio' : resolved.media.environment)
       const key = resolvedAppearanceKey(kind, resolved)
       const geometry = model?.geometry.kind === kind ? model.geometry : createDieGeometry(kind)
-      const pose = previewOrientation(geometry, value)
+      if (model?.geometry.kind !== kind || selectedValue !== value) {
+        home.set(...previewOrientation(geometry, value))
+        selectedValue = value
+        inspection.identity()
+      }
       if (model?.key !== key) {
-        const next = makeModel(canvas.ownerDocument, geometry, resolved, key, render)
+        const next = makeModel(canvas.ownerDocument, geometry, resolved, key, render, clock)
         if (model) {
           scene.remove(model.group)
           model.dispose()
@@ -379,10 +436,23 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
         model = next
         scene.add(model.group)
       }
-      model.group.quaternion.set(...pose)
+      model.group.quaternion.multiplyQuaternions(inspection, home)
       render()
     },
     resize,
+    rotate(horizontal, vertical) {
+      if (!model || disposed || !Number.isFinite(horizontal) || !Number.isFinite(vertical)) return
+      inspection.premultiply(turn.setFromAxisAngle(screenUp, horizontal))
+      inspection.premultiply(turn.setFromAxisAngle(screenRight, vertical)).normalize()
+      model.group.quaternion.multiplyQuaternions(inspection, home)
+      render()
+    },
+    resetView() {
+      if (!model || disposed) return
+      inspection.identity()
+      model.group.quaternion.copy(home)
+      render()
+    },
     setPose(quaternion) {
       if (!model || disposed) return
       if (!quaternion.every(Number.isFinite) || Math.hypot(...quaternion) < 1e-9) return
@@ -393,6 +463,7 @@ export function createNativeDicePreview(canvas: HTMLCanvasElement): NativeDicePr
       if (disposed) return
       disposed = true
       model?.dispose()
+      clock.dispose()
       model = null
       lighting.dispose()
       scene.clear()

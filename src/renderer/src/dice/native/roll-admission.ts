@@ -8,7 +8,7 @@ import type { DieKind } from './geometry';
 import type { NativeDiceAppearance } from './preview';
 import type { PhysicsDie } from './physics';
 import { nativeAppearance } from './native-appearance';
-import { faceSlot, type FaceEffect } from './face-art';
+import { faceSlot, triggeredEffect, type FaceEffect } from './face-art';
 import type { NativeDiceLibrary } from './design-library';
 
 type RecordedFace = {
@@ -58,7 +58,7 @@ function termsOf(terms: readonly RecordedDiceTerm[]): RecordedFace[] {
 function recorded(roll: RollRecord | undefined, role: Role): VisualFace[] {
   if (!roll) return [];
   const dice = roll.rolls ?? [];
-  const faces = roll.diceTerms && !dice.some(die => die.custom || die.fixed || die.worldStyle)
+  const faces = roll.diceTerms?.length && !dice.some(die => die.custom || die.fixed || die.worldStyle)
     ? termsOf(roll.diceTerms) : dice.filter(die => !die.fixed);
   return faces.map(face => ({ ...face, role }));
 }
@@ -73,7 +73,7 @@ function damageFaces(groups: readonly (RollRecord & Pick<DamageGroup, 'type'>)[]
 
 function d20Faces(roll: D20, role: Role): VisualFace[] {
   const modifiers = (roll.modifierDice ?? []).flatMap(group => group.rolls);
-  const faces = roll.diceTerms && !modifiers.some(die => die.custom || die.fixed) ? termsOf(roll.diceTerms) : [
+  const faces = roll.diceTerms?.length && !modifiers.some(die => die.custom || die.fixed) ? termsOf(roll.diceTerms) : [
     ...roll.dice.map(value => ({ sides: 20, value })),
     ...modifiers.filter(die => !die.fixed),
   ];
@@ -86,6 +86,7 @@ function facesFor(entry: ChatEntry): VisualFace[] {
     case 'tray_throw': {
       // A completed pending roll has already presented its individual throws.
       if (entry.kind === 'roll' && entry.trayPresented) return [];
+      if (entry.kind === 'roll' && !entry.sharedThrow && !entry.sharedGroup) return recorded(entry, 'free');
       return entry.rolls.map((die, index) => {
         const shared = entry.sharedThrow ?? entry.sharedGroup?.[index];
         return { ...die, role: 'free', finish: shared?.finish, shared };
@@ -179,7 +180,7 @@ function facesFor(entry: ChatEntry): VisualFace[] {
   }
 }
 
-function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state: AppearanceState, local?: LocalVisuals): NativeDiceAppearance {
+function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state: AppearanceState, local?: LocalVisuals) {
   const isShared = (entry.kind === 'roll' || entry.kind === 'tray_throw') && (entry.sharedThrow !== undefined || entry.sharedGroup !== undefined);
   const finish = isShared ? face.finish ?? 'midnight' : state.diceRollFinishes?.[face.role] ?? face.finish ?? state.players[entry.authorId]?.sharedRollFinish ?? 'midnight';
   const tableFinish = state.diceRollFinishes?.[face.role] ?? face.finish;
@@ -189,13 +190,16 @@ function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state:
   const scope = kind === 'd2' || kind === 'd3' ? undefined : kind === 'd10ones' ? 'd100' : kind;
   const roleStyles = state.diceRoleStyles?.[face.role];
   const damageStyles = face.damageType && state.diceRoleStyles?.[face.damageType];
-  const styles = isShared ? undefined : {
-    ...personal, ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
+  const overrides = isShared ? undefined : {
+    ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
     ...roleStyles?.global, ...(scope && roleStyles?.[scope]),
     ...damageStyles?.global, ...(scope && damageStyles?.[scope]), ...face.worldStyle,
   };
-  const appearance = nativeAppearance(styles, finish);
-  return personal?.faces ? { ...appearance, faces: personal.faces } : appearance;
+  const appearance = nativeAppearance({ ...personal, ...overrides }, finish);
+  const customFinish = overrides?.material || overrides?.texture ? undefined : personal?.finish;
+  const visual: NativeDiceAppearance = { ...appearance, ...(personal?.faces && { faces: personal.faces }),
+    ...(personal?.model && { model: personal.model }), ...(customFinish && { finish: customFinish }) };
+  return { visual, rules: personal?.rules };
 }
 
 function celebration(face: VisualFace, value: number, effect?: SharedDieEffect): SharedDiePlayback['effect'] {
@@ -207,13 +211,23 @@ function celebration(face: VisualFace, value: number, effect?: SharedDieEffect):
   return effect === 'max_sparkles' ? 'sparkles' : undefined;
 }
 
-/** Consumes a projected entry only. Never reconstructs outcomes from totals or formula text. */
-export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, local?: LocalVisuals): NativeRollBatch | null {
+// A projection can lose individual dice or actor styles without losing its chat ID.
+export function rollProjection(entry: ChatEntry): string {
+  return JSON.stringify([entry.kind, entry.authorId, 'visibility' in entry && entry.visibility,
+    'sheetLaunch' in entry && entry.sheetLaunch, entry.kind === 'tray_throw' && entry.flick, facesFor(entry)]);
+}
+
+const trayLimit = 16;
+
+/** Validate the entire entry before scheduling any part of it. */
+function prepareEntry(entry: ChatEntry, state: AppearanceState, local: LocalVisuals | undefined, limit: number): NativeRollBatch | null {
   const faces = facesFor(entry);
-  if (faces.length === 0 || faces.length > 16) return null;
+  if (!faces.length || faces.reduce((n, face) => n + (face.sides === 100 ? 2 : 1), 0) > limit) return null;
   const dice: PhysicsDie[] = [];
   const appearances: Record<string, NativeDiceAppearance> = {};
   const batch: NativeRollBatch = { entryId: entry.id, dice, appearances };
+  const publicRoll = !('visibility' in entry && entry.visibility !== 'public');
+  let ruleMatch: NativeRollBatch['celebration'];
   const launch = faces[0]?.shared?.flick ?? ('sheetLaunch' in entry ? entry.sheetLaunch : entry.kind === 'tray_throw' ? entry.flick : undefined);
   if (launch) batch.launch = launch;
   for (const [index, face] of faces.entries()) {
@@ -221,10 +235,17 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, loca
     const value = face.rolled ?? face.value;
     if (!kind || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
     const id = entry.id + ':' + String(index);
-    const effect = 'visibility' in entry && entry.visibility !== 'public' ? undefined
-      : celebration(face, value, state.diceRollEffects?.[face.role]);
-    if (!batch.celebration && effect) batch.celebration = { id: kind === 'd100' ? id + ':tens' : id, effect };
-    let appearance = appearanceFor(face, kind, entry, state, local);
+    const target = kind === 'd100' ? id + ':tens' : id;
+    const { visual, rules } = appearanceFor(face, kind, entry, state, local);
+    if (publicRoll && !batch.celebration) {
+      const effect = celebration(face, value, state.diceRollEffects?.[face.role]);
+      if (effect) batch.celebration = { id: target, effect };
+      else if (!ruleMatch && rules) {
+        const match = triggeredEffect(rules, value, face.sides);
+        if (match) ruleMatch = { id: target, effect: match };
+      }
+    }
+    let appearance = visual;
     if (face.custom) {
       // The physical face is an index, not its score. Only use the immutable
       // Host snapshot; the campaign definition may have changed or been deleted.
@@ -248,10 +269,9 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, loca
       dice.push({ id, kind, value });
       appearances[id] = appearance;
     }
-    if (dice.length > 16) return null;
   }
   // A projected table effect has priority across the entire throw.
-  if (!batch.celebration && !('visibility' in entry && entry.visibility !== 'public')) {
+  if (!batch.celebration && publicRoll) {
     for (const die of dice) {
       const effect = appearances[die.id]?.faces?.[faceSlot(die.kind, die.value)]?.effect;
       if (effect) {
@@ -260,20 +280,34 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, loca
       }
     }
   }
+  if (!batch.celebration && ruleMatch) batch.celebration = ruleMatch;
   return batch;
 }
 
-/** The six ability scores have natural set boundaries. Admit both halves or neither. */
+export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState, local?: LocalVisuals): NativeRollBatch | null {
+  return prepareEntry(entry, state, local, trayLimit);
+}
+
+/** Split near the midpoint, keeping percentile pairs and the six 4d6 sets intact. */
 export function prepareNativeBatches(entry: ChatEntry, state: AppearanceState, local: LocalVisuals): NativeRollBatch[] {
-  if (entry.kind !== 'ability_roll') {
-    const batch = prepareNativeRoll(entry, state, local);
-    return batch ? [batch] : [];
+  const roll = prepareEntry(entry, state, local, 2 * trayLimit);
+  if (!roll) return [];
+  if (roll.dice.length <= trayLimit) return [roll];
+  const dice = [...roll.dice];
+  let cut = Math.ceil(dice.length / 2);
+  if (dice[cut]?.kind === 'd10ones') {
+    if (dice.length === 2 * trayLimit) {
+      // A pair straddles two full trays. The odd prefix must contain a single.
+      const single = dice.findIndex(die => die.kind !== 'd100' && die.kind !== 'd10ones');
+      const moved = dice.splice(single, 1);
+      dice.splice(cut, 0, ...moved);
+    } else cut--;
   }
-  const first = prepareNativeRoll({ ...entry, sets: entry.sets.slice(0, 3) }, state, local);
-  const second = prepareNativeRoll({ ...entry, sets: entry.sets.slice(3) }, state, local);
-  if (!first || !second) return [];
-  if (first.celebration) delete second.celebration;
-  return [first, second];
+  return [dice.slice(0, cut), dice.slice(cut)].map(part => {
+    const batch = { ...roll, dice: part };
+    if (!part.some(die => die.id === roll.celebration?.id)) delete batch.celebration;
+    return batch;
+  });
 }
 
 export type RollWindow = Pick<TableView, 'rev' | 'chatFrom' | 'chatEpoch' | 'state'>;

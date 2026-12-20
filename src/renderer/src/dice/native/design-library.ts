@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { designSlots, FaceArtSchema, type FaceArt } from './face-art';
+import { designSlots, EffectRuleSchema, MAX_EFFECT_RULES, needsValue, FaceArtSchema, type FaceArt, type EffectRule } from './face-art';
+import { diceThemes, ThemeSchema, type DiceTheme } from './dice-themes';
+import { fitsDie, ModelSchema, type DieModel } from './die-model';
+import { FinishSchema, type DieFinish } from './media';
 import { CustomDieDenominationSchema, DiceStyleSchema, type DiceStyle } from '../../../../shared/protocol';
 
 export const NATIVE_DESIGN_KINDS = ['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'] as const;
@@ -10,23 +13,31 @@ const Id = z.uuid();
 const DesignFields = z.strictObject({
   name: z.string().trim().min(1).max(40), dieType: KindSchema, style: DiceStyleSchema,
   faces: FaceArtSchema.optional(),
+  model: ModelSchema.optional(),
+  finish: FinishSchema.optional(),
+  rules: z.array(EffectRuleSchema).max(MAX_EFFECT_RULES).optional(),
 });
 function validSlots(design: z.infer<typeof DesignFields>): boolean {
-  return Object.keys(design.faces ?? {}).every(slot => Number(slot) < designSlots(design.dieType));
+  return Object.keys(design.faces ?? {}).every(slot => Number(slot) < designSlots(design.dieType))
+    && (design.rules ?? []).every(rule => needsValue(rule.when)
+      ? rule.value !== undefined && rule.value <= Number(design.dieType.slice(1)) : rule.value === undefined)
+    && fitsDie(design.dieType, design.model);
 }
 const DesignSchema = DesignFields.extend({ id: Id }).refine(validSlots);
 export type NativeDieDesign = z.infer<typeof DesignSchema>;
 export const MAX_DICE_PROFILES = 16;
-export const MAX_PROFILE_BYTES = 1024 * 1024;
+export const MAX_PROFILE_BYTES = 2 * 1024 * 1024;
 const ProfileSchema = z.strictObject({
   format: z.literal('projeto-rpg/dice-appearance/1'),
   name: z.string().trim().min(1).max(40),
-  designs: z.array(DesignFields.refine(validSlots)).min(1).max(NATIVE_DESIGN_KINDS.length)
+  theme: ThemeSchema.optional(),
+  designs: z.array(DesignFields.refine(validSlots)).max(NATIVE_DESIGN_KINDS.length)
     .refine(list => new Set(list.map(die => die.dieType)).size === list.length),
-});
+}).refine(profile => Boolean(profile.theme || profile.designs.length));
 export type NativeDiceProfile = z.infer<typeof ProfileSchema>;
 const ProfilesSchema = z.array(ProfileSchema).max(MAX_DICE_PROFILES);
 const LibrarySchema = z.strictObject({
+  theme: ThemeSchema.optional(),
   designs: z.array(DesignSchema).max(MAX_NATIVE_DESIGNS).refine(list => new Set(list.map(die => die.id)).size === list.length),
   equipped: z.partialRecord(KindSchema, Id),
 });
@@ -35,6 +46,9 @@ type Library = z.infer<typeof LibrarySchema>;
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
 
 export interface NativeDiceLibrary {
+  theme(): DiceTheme | undefined;
+  setTheme(theme?: DiceTheme): void;
+  resetEquipment(): void;
   profiles(): readonly NativeDiceProfile[];
   snapshotProfile(name: string): void;
   importProfile(text: string): void;
@@ -47,7 +61,7 @@ export interface NativeDiceLibrary {
   equip(kind: NativeDesignKind, id: string | null): void;
   getCampaignLink(denomination: string): string | undefined;
   linkCampaign(denomination: string, type: string, id: string | null): Promise<void>;
-  styleFor(kind: NativeDesignKind, denomination: string | undefined, own: boolean): (DiceStyle & { faces?: FaceArt }) | undefined;
+  styleFor(kind: NativeDesignKind, denomination: string | undefined, own: boolean): (DiceStyle & { faces?: FaceArt; model?: DieModel; finish?: DieFinish; rules?: EffectRule[] }) | undefined;
 }
 
 /** Only local visual data is portable. Campaign bindings stay on this device. */
@@ -63,6 +77,7 @@ export function createNativeDiceLibrary(campaignId: string, playerId: string, st
   function read(): Library {
     try {
       const text = storage.getItem(libraryKey);
+      if (text === null) return { designs: [], equipped: {}, theme: 'celestial' };
       if (text) {
         if (cached?.text === text) return cached.library;
         const library = LibrarySchema.parse(JSON.parse(text) as unknown);
@@ -95,16 +110,19 @@ export function createNativeDiceLibrary(campaignId: string, playerId: string, st
     storage.setItem(profilesKey, JSON.stringify([...list, profile]));
   }
   return {
+    theme() { return read().theme; },
+    setTheme(theme) { put({ ...read(), theme }); },
+    resetEquipment() { put({ ...read(), theme: 'celestial', equipped: {} }); },
     profiles,
     snapshotProfile(name) {
       const library = read();
       const designs = library.designs.filter(die => library.equipped[die.dieType] === die.id)
-        .map(({ name, dieType, style, faces }) => ({ name, dieType, style, faces }));
-      if (!designs.length) throw new Error('Equipe pelo menos um design antes de salvar o perfil.');
-      addProfile(ProfileSchema.parse({ format: 'projeto-rpg/dice-appearance/1', name, designs }));
+        .map(({ name, dieType, style, faces, model, finish, rules }) => ({ name, dieType, style, faces, model, finish, rules }));
+      if (!designs.length && !library.theme) throw new Error('Equipe um conjunto ou design antes de salvar o perfil.');
+      addProfile(ProfileSchema.parse({ format: 'projeto-rpg/dice-appearance/1', name, designs, theme: library.theme }));
     },
     importProfile(text) {
-      if (new TextEncoder().encode(text).length > MAX_PROFILE_BYTES) throw new Error('O perfil excede 1 MB.');
+      if (new TextEncoder().encode(text).length > MAX_PROFILE_BYTES) throw new Error('O perfil excede 2 MB.');
       let parsed: unknown;
       try { parsed = JSON.parse(text) as unknown; }
       catch { throw new Error('Arquivo JSON inválido.'); }
@@ -118,11 +136,12 @@ export function createNativeDiceLibrary(campaignId: string, playerId: string, st
     applyProfile(name) {
       const profile = profiles().find(item => item.name === name);
       if (!profile) throw new Error('Perfil não encontrado.');
-      const library: Library = { designs: [...read().designs], equipped: {} };
+      const library: Library = { designs: [...read().designs], equipped: {}, theme: profile.theme };
       for (const design of profile.designs) {
         const previous = library.designs.find(item => item.dieType === design.dieType &&
           item.name === design.name && JSON.stringify(item.style) === JSON.stringify(design.style) &&
-          JSON.stringify(item.faces) === JSON.stringify(design.faces));
+          JSON.stringify(item.faces) === JSON.stringify(design.faces) && JSON.stringify(item.model) === JSON.stringify(design.model)
+          && JSON.stringify(item.finish) === JSON.stringify(design.finish) && JSON.stringify(item.rules) === JSON.stringify(design.rules));
         const id = previous?.id ?? crypto.randomUUID();
         if (!previous) library.designs.push({ ...design, id });
         library.equipped[design.dieType] = id;
@@ -182,7 +201,11 @@ export function createNativeDiceLibrary(campaignId: string, playerId: string, st
       const linked = denomination === undefined ? undefined : links()[denomination];
       const design = library.designs.find(die => die.id === linked && die.dieType === kind)
         ?? (own ? library.designs.find(die => die.id === library.equipped[kind] && die.dieType === kind) : undefined);
-      return design?.faces ? { ...design.style, faces: design.faces } : design?.style;
+      if (design) return { ...design.style, ...(design.faces && { faces: design.faces }), ...(design.model && { model: design.model }),
+        ...(design.finish && { finish: design.finish }), ...(design.rules && { rules: design.rules }) };
+      if (!own || !library.theme) return undefined;
+      const theme = diceThemes[library.theme];
+      return { ...theme.style, finish: theme.finish, rules: theme.rules };
     },
   };
 }

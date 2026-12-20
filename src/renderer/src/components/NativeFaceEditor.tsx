@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NativeDesignKind } from '../dice/native/design-library';
-import { designSlots, faceEffects, readFaceImage, type FaceArt, type FaceEffect, type FaceMark } from '../dice/native/face-art';
+import { designSlots, faceEffects, readFaceImage, type EffectRule, type FaceArt, type FaceEffect, type FaceMark } from '../dice/native/face-art';
+import { NativeEffectRules } from './NativeEffectRules';
 import type { NativeDiceAppearance } from '../dice/native/preview';
 import { celebrate } from '../dice/native/settlement-effects';
 import { NativeDiceSample } from './NativeDiceSample';
@@ -12,9 +13,11 @@ type Props = {
   faces: FaceArt | undefined;
   onChange: (faces: FaceArt | undefined) => void;
   setLoading: (loading: boolean) => void;
+  rules: EffectRule[];
+  setRules: (rules: EffectRule[]) => void;
 };
 
-export function NativeFaceEditor({ kind, name, appearance, faces, onChange, setLoading }: Props) {
+export function NativeFaceEditor({ kind, name, appearance, faces, onChange, setLoading, rules, setRules }: Props) {
   const percentile = kind === 'd100';
   const count = percentile ? 10 : designSlots(kind);
   const [slot, setSlot] = useState(count - 1);
@@ -41,16 +44,16 @@ export function NativeFaceEditor({ kind, name, appearance, faces, onChange, setL
     catch { setError('Não foi possível abrir a imagem. Use PNG, JPEG ou WebP de até 4 MB.'); }
     finally { setLoading(false); }
   }
-  function play() {
+  function play(effect?: FaceEffect) {
     const element = stage.current;
-    if (!element || !mark?.effect) return;
+    if (!element || !effect) return;
     clear.current();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setError('A prévia está desativada pela preferência de movimento reduzido.');
       return;
     }
     setError('');
-    clear.current = celebrate(element, { x: 0.5, y: 0.5 }, mark.effect);
+    clear.current = celebrate(element, { x: 0.5, y: 0.5 }, effect);
   }
   function choices(title: string, offset: number) {
     return <div role="group" aria-label={title} className="vtt-face-choices">
@@ -95,11 +98,12 @@ export function NativeFaceEditor({ kind, name, appearance, faces, onChange, setL
           <option value="">Nenhum</option>
           {Object.entries(faceEffects).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select></label>
-        {mark?.effect && <button type="button" onClick={play}>Prévia do efeito</button>}
+        {mark?.effect && <button type="button" onClick={() => { play(mark.effect); }}>Prévia do efeito</button>}
         <button type="button" disabled={!mark} onClick={() => { update({}); }}>Restaurar face</button>
       </div>
     </div>
     {error && <p role="status">{error}</p>}
     <p className="hint">O símbolo ou a imagem acompanha o número. Os efeitos aparecem em rolagens públicas.</p>
+    <NativeEffectRules sides={Number(kind.slice(1))} rules={rules} onChange={setRules} preview={play} />
   </section>;
 }

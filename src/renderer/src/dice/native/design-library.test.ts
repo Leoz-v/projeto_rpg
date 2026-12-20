@@ -22,6 +22,8 @@ describe('local dice design library', () => {
     expect(() => one.save({ ...saved, dieType: 'd4' })).toThrow('não pode mudar');
     one.remove(saved.id);
     expect(other.equipped('d6')).toBeUndefined();
+    expect(other.theme()).toBe('celestial');
+    other.setTheme();
     expect(other.styleFor('d6', undefined, true)).toBeUndefined();
   });
 
