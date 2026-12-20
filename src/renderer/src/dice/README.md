@@ -10,7 +10,8 @@ Develop independently from behavioral requirements, public mathematical material
 
 ## Milestones
 
-- [ ] M1: mathematically generated geometry, render mesh, labels, final face orientation and small preview.
+- [x] M1a: mathematically generated geometry, predetermined face orientation, indexed CPU mesh and per-face UVs.
+- [ ] M1b: actual renderer adapter, numerals, label placement (including d4), and visible preview.
 - [ ] M2: bounded physics, collision playback and visual settle; no outcome generation.
 - [ ] M3: Host roll contracts, once-only playback, chat reveal and visibility.
 - [ ] M4: appearance, quality, lighting, audio and local preferences.
@@ -25,5 +26,7 @@ Develop independently from behavioral requirements, public mathematical material
 | --- | --- |
 | native/geometry.ts | Independently authored mathematical construction (MIT): regular solid coordinates, convex supporting planes and quaternion alignment; no copied third-party implementation. |
 | native/geometry.test.ts | Independently authored geometry and orientation assertions (MIT). |
+| native/mesh.ts | Independently authored polygon triangulation, normals and per-face UV projection (MIT). |
+| native/mesh.test.ts | Independently authored index, face mapping, winding, UV and buffer ownership tests (MIT). |
 
-The geometry uses normalized convex vertices and outward polygon faces. The d4 result is associated with the vertex above its supporting base; percentile tens are 00, 10, ..., 90. The Host must normalize percentile results and account for the linked ones die. Current geometry is only an internal foundation, not a replacement renderer.
+The geometry uses normalized convex vertices and outward polygon faces. The d4 result is associated with the vertex above its supporting base; percentile tens are 00, 10, ..., 90. The Host must normalize percentile results and account for the linked ones die. The mesh produces portable indexed buffers without an external renderer dependency. These modules are an internal foundation, not a replacement renderer. Verification: 26 focused tests, per-file ESLint and isolated strict typecheck; full project typecheck passed after geometry.
