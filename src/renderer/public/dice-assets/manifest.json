@@ -677,6 +677,86 @@
       "bytes": 6544
     },
     {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_000.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_000.ogg",
+      "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
+      "bytes": 13915
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_001.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_001.ogg",
+      "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+      "bytes": 15577
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_002.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_002.ogg",
+      "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
+      "bytes": 9252
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_003.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_003.ogg",
+      "sha256": "5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514",
+      "bytes": 9429
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactBell_heavy_004.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactBell_heavy_004.ogg",
+      "sha256": "49fe4fafa2001bd0d312976796824571ca8429851f285997e1327d17bb34fd00",
+      "bytes": 6529
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_000.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_000.ogg",
+      "sha256": "d750cf88097d0c3e69920e6e14496e1444e1a9da01aa4cca8f5ec8cb44c57b4f",
+      "bytes": 6526
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_001.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_001.ogg",
+      "sha256": "05e513fbd42829060eb37855f8c3866722ec5c39a8937c9bfde518cc609effa2",
+      "bytes": 6544
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_002.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_002.ogg",
+      "sha256": "710db7451bb7857b9140dfe6afe4621ea2188ad65eda3919c569d1bb285b933d",
+      "bytes": 6562
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_003.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_003.ogg",
+      "sha256": "765290ce32fa108c939a0dbd6fbacbcd05abde622b57b708eb8a64058ef4225a",
+      "bytes": 6618
+    },
+    {
+      "path": "effects/audio/impact-sounds/impactGlass_light_004.ogg",
+      "origin": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "reference": "Audio/impactGlass_light_004.ogg",
+      "sha256": "f535b7cb7835400d8d28bcf9e1cf047ce3c0eb7a6456bdb1a4a27acbec1ed2cb",
+      "bytes": 6641
+    },
+    {
       "path": "effects/particles/light_01.png",
       "origin": "https://kenney.nl/assets/particle-pack",
       "license": "CC0-1.0",
@@ -1497,220 +1577,85 @@
       "bytes": 89322
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT14.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT14.ogg",
-      "sha256": "1ae8616ed3df0c9c0f154fb65f688f8f45eea165d50f37fdc0b086955270b35f",
-      "bytes": 10099
+      "path": "effects/audio/dsn/thormund.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/thormund.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "89c6747cd52fdc7b4daf034a5316a4e9e95af80e",
+      "sha256": "a88bfeae913fe99977bad16c43c1f60123e6f5b5407f367a2385ced08c7a5398",
+      "bytes": 67208
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT13.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT13.ogg",
-      "sha256": "6673791db0a0ba935f49381ad60008092a4662440c2a973510c440d0a98c1996",
-      "bytes": 8577
+      "path": "effects/audio/dsn/bright.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/bright.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f06c6e878e266af817e399475d56f1324e8539da",
+      "sha256": "bbf4a6cf90b84618086606b333a6a7a4d48d2b2244801be6cc1b0615b630c9e0",
+      "bytes": 22445
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT12.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT12.ogg",
-      "sha256": "4ef863027af0574b7f2e83a48d9cb67922a72f3ea1b361a0f767630e135fb3af",
-      "bytes": 8666
+      "path": "effects/audio/dsn/darkness.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/darkness.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "c66cd15902ae601bdf142282e3c1d342b0dab3ea",
+      "sha256": "ebb885eb23d9fafa4d77232ac63810d0130e3f6aff0b5f2e9675e320b6ba205a",
+      "bytes": 44196
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT11.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT11.ogg",
-      "sha256": "40d6f3fb92225d039a9196c5cda98c9366efdc837c10b9b6d01d94dfafae8ec9",
-      "bytes": 17932
+      "path": "effects/audio/dsn/doublespiral.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/doublespiral.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "f6dcce90ee0a63ac399bb9689327d0085f73d07d",
+      "sha256": "893659bdc95c1d060a279bdba990294935ad5a4d545526f5222329b65b6e53be",
+      "bytes": 42719
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT10.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT10.ogg",
-      "sha256": "8e246cd4099bb170dbd53a9c4c1e2113c57f4c5469abf4fcb7953cd6ae894bff",
-      "bytes": 15019
+      "path": "effects/audio/dsn/epic_fail.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_fail.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "0e08116819402eecb802efeaee057e0af61538ce",
+      "sha256": "d476fe574e70ca8fdb760a25c6bd24230ae04aeb6178d3a8cb9835ec338b8c12",
+      "bytes": 120056
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT09.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT09.ogg",
-      "sha256": "3114537d0d82f83c98037b4867c67dae4faa09e904405e511a9336088d022554",
-      "bytes": 15477
+      "path": "effects/audio/dsn/epic_win.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/epic_win.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "93a6d8167dbe93a30b1f482b5851542ade28715d",
+      "sha256": "a1a03252a044a3ce7286fa75d676abe0e8a31075653e9e14bed59fd9cbe2268a",
+      "bytes": 82496
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT08.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT08.ogg",
-      "sha256": "e82b1d3cf1020b99347acdcf76090150397d06ac90403a2718e7a738bf75f01d",
-      "bytes": 8613
+      "path": "effects/audio/dsn/hit_glass.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/hit_glass.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "e4e5383b436f828993c0e8155282473d7d474193",
+      "sha256": "ad1fb028fe03feb0b9deb7c741701f04fe391590cfa33368fc7c8a57055b2d12",
+      "bytes": 10784
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT07.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT07.ogg",
-      "sha256": "b35d7bea586f6412be312753a50b708e9505ce86c42e5549117c18f8da00a4e6",
-      "bytes": 8707
+      "path": "effects/audio/dsn/sparkles.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/sparkles.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "55e8cb2143607e95172cfa25fc8746a35db9c6dc",
+      "sha256": "c61d549ea0473adb63bf73cdc731af10418b67734d078154523432690140c726",
+      "bytes": 95984
     },
     {
-      "path": "effects/audio/music-jingles/jingles_HIT06.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT06.ogg",
-      "sha256": "a793813952205365f72f45d96d82195b8c3a6fbcc57b338b60c6fc0fc6f7db35",
-      "bytes": 11854
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT05.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT05.ogg",
-      "sha256": "fe67e9e1d8c9da2228cc6c83fe5778c75397f87192e070ce7d956e270743cb30",
-      "bytes": 13868
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT04.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT04.ogg",
-      "sha256": "7c20cd8d6b98e583822e1f58abc596900a07ba75ca690ec599efe5ea58981211",
-      "bytes": 11424
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT03.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT03.ogg",
-      "sha256": "889d4c2b76c7edd63138b3a976c3f7337aaba3de90019d19bca70ec958c93014",
-      "bytes": 13944
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT01.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT01.ogg",
-      "sha256": "ddca9df332d7cdab525bbbe62ca26e9d61aa64bfa626d9516d5c53eb91c45322",
-      "bytes": 11681
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT00.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT00.ogg",
-      "sha256": "e23d8c9e971a4e34484bc834a3ec1d560811ec6f5edd5efa2c61e583c18c504a",
-      "bytes": 8650
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactGlass_light_004.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactGlass_light_004.ogg",
-      "sha256": "f535b7cb7835400d8d28bcf9e1cf047ce3c0eb7a6456bdb1a4a27acbec1ed2cb",
-      "bytes": 6641
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactGlass_light_003.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactGlass_light_003.ogg",
-      "sha256": "765290ce32fa108c939a0dbd6fbacbcd05abde622b57b708eb8a64058ef4225a",
-      "bytes": 6618
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactGlass_light_002.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactGlass_light_002.ogg",
-      "sha256": "710db7451bb7857b9140dfe6afe4621ea2188ad65eda3919c569d1bb285b933d",
-      "bytes": 6562
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactGlass_light_001.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactGlass_light_001.ogg",
-      "sha256": "05e513fbd42829060eb37855f8c3866722ec5c39a8937c9bfde518cc609effa2",
-      "bytes": 6544
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactGlass_light_000.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactGlass_light_000.ogg",
-      "sha256": "d750cf88097d0c3e69920e6e14496e1444e1a9da01aa4cca8f5ec8cb44c57b4f",
-      "bytes": 6526
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactBell_heavy_004.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactBell_heavy_004.ogg",
-      "sha256": "49fe4fafa2001bd0d312976796824571ca8429851f285997e1327d17bb34fd00",
-      "bytes": 6529
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactBell_heavy_003.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactBell_heavy_003.ogg",
-      "sha256": "5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514",
-      "bytes": 9429
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactBell_heavy_002.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactBell_heavy_002.ogg",
-      "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
-      "bytes": 9252
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactBell_heavy_001.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactBell_heavy_001.ogg",
-      "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
-      "bytes": 15577
-    },
-    {
-      "path": "effects/audio/impact-sounds/impactBell_heavy_000.ogg",
-      "origin": "https://kenney.nl/assets/impact-sounds",
-      "license": "CC0-1.0",
-      "reference": "Audio/impactBell_heavy_000.ogg",
-      "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
-      "bytes": 13915
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT15.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT15.ogg",
-      "sha256": "e2929ad1acb0ff929f2367eb06d4a57d3c543be9f5a8b6a7fad7e44e440474e1",
-      "bytes": 19626
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT02.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT02.ogg",
-      "sha256": "1ebd52ba108c0e749d2814c54e44bba6c39d111fa30d025fddfac70538e0e241",
-      "bytes": 11735
-    },
-    {
-      "path": "effects/audio/music-jingles/jingles_HIT16.ogg",
-      "origin": "https://kenney.nl/assets/music-jingles",
-      "license": "CC0-1.0",
-      "reference": "Audio/Hit jingles/jingles_HIT16.ogg",
-      "sha256": "8b17f8af468e06cc158d5afb3853fde2e4baf9dc072b7f65b9a0fe8cb083ef2c",
-      "bytes": 8445
+      "path": "effects/audio/dsn/vortex.mp3",
+      "origin": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/blob/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds/vortex.mp3",
+      "license": "Unresolved third-party audio rights; local evaluation only",
+      "reference": "Dice So Nice by Simone and JDW; additional sound effects credited to ZapSplat; per-file recording author/license unknown",
+      "gitBlob": "a2dd5d06f5e4c3e7917010dd45bb52e22be5615e",
+      "sha256": "5b270de6abdc9f3cdd8f0b132aaa5a530679750ac1ff010885aa9968b94e8c88",
+      "bytes": 72416
     }
   ]
 }

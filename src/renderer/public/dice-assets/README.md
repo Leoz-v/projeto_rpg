@@ -57,20 +57,31 @@ glow, magic, sparks, stars, twirls, smoke, and impact marks. Use tinting and
 a blend mode in the native Three.js effects. These are alternative art.
 
 `effects/audio/impact-sounds/`: 5 light glass and 5 bell impact recordings from
-[Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds).
-`effects/audio/music-jingles/`: 17 short hit jingles from
-[Kenney Music Jingles](https://kenney.nl/assets/music-jingles).
-They are CC0 audition candidates for glass impact, magical sounds and
-critical success/failure. The included pack license texts retain full credits.
-They are not asserted to match the original nine DSN effect recordings, and
-should be auditioned before assigning defaults.
+[Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds), CC0 optional
+alternatives. User rejected Kenney Music Jingles; all 17 were removed rather
+than assigned as defaults.
+
+## Original special-effect audio (local evaluation)
+
+`effects/audio/dsn/` contains all nine byte-identical original MP3s from
+Dice So Nice 6.4.6 by Simone and JDW, pinned at
+[4a580b875fadd7022934d903cc114ed5160e5beb](https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/tree/4a580b875fadd7022934d903cc114ed5160e5beb/module/sfx/sounds).
+The [historical SFX commit](https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/commit/16f74d5e53e98a928be16c9fdb1b1e4aafad7a35)
+introduced the nine sounds and additional audio credit to ZapSplat. The
+current source does not identify which sound is from which contributor;
+hit_glass and sparkles carry Adobe Soundbooth copyright metadata. Files are
+unmodified. Retain credit to Dice So Nice (Simone and JDW) and ZapSplat
+(https://www.zapsplat.com/). No claim of MIT/CC0 relicensing is made.
+
+[ZapSplat standard terms](https://www.zapsplat.com/license-type/standard-license/)
+allow embedded use in completed software, but restrict raw redistribution
+and automated acquisition. The user requested the original media in this
+local checkout for parity. Public Git distribution and release authorization
+remain unresolved; do not publish this commit or a release containing these
+files until the necessary recording rights are established.
 
 ## Not imported into the MIT source tree
 
-- Original DSN special-effect MP3s: source credits ZapSplat, and two files
-  expose Adobe Soundbooth metadata. [ZapSplat's terms](https://www.zapsplat.com/license-type/standard-license/)
-  permit embedded software use but prohibit sharing raw assets; the public
-  source repository is a separate distribution concern.
 - Foyer HDRI by Joost Vanhoutte, the Thormund animated GLB, original four SFX
   textures, the bronze theme, current mixed-content texture atlases and
   modern cubemap/noise maps: an adequate independently redistributable grant
