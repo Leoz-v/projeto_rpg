@@ -13,7 +13,7 @@ const MARGIN = 1.01
 const MIN_TRAY = 2 * MARGIN + 3 * SPACE
 const UP = new Vector(0, 1, 0)
 const FORWARD = new Vector(0, 0, 1)
-const kinds: readonly DieKind[] = ['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100']
+const kinds: readonly DieKind[] = ['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd10ones', 'd12', 'd20', 'd100']
 const geometries = new Map<DieKind, DieGeometry>()
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n))
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDieGeometry, type DieKind, type DieQuaternion, type Vec3 } from './geometry'
 import { createDicePhysics, MAX_PHYSICS_DICE, type PhysicsDie, type PhysicsPose } from './physics'
 
-const kinds: readonly DieKind[] = ['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100']
+const kinds: readonly DieKind[] = ['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd10ones', 'd12', 'd20', 'd100']
 const dice: readonly PhysicsDie[] = [
   { id: 'first', kind: 'd6', value: 6 },
   { id: 'second', kind: 'd4', value: 3 },
@@ -32,7 +32,7 @@ function expectSupported(pose: PhysicsPose, width = 16, depth = 11): void {
 describe('native dice physics', () => {
   it('preserves supplied faces, order and IDs and puts every supported value flat on the tray', () => {
     for (const kind of kinds) {
-      const entries = createDieGeometry(kind).faces.flatMap(({ value }) => value === null ? [] : [{ id: String(value), kind, value }])
+      const entries = createDieGeometry(kind).faces.flatMap(({ value }, index) => value === null ? [] : [{ id: String(value) + ":" + String(index), kind, value }])
       for (let i = 0; i < entries.length; i += MAX_PHYSICS_DICE) {
         const batch = entries.slice(i, i + MAX_PHYSICS_DICE)
         const app = createDicePhysics(batch, { seed: i + 7, maxSeconds: 0.6 })
@@ -105,7 +105,7 @@ describe('native dice physics', () => {
   it('rejects invalid data and treats invalid step deltas and disposal safely', () => {
     expect(() => createDicePhysics([{ id: 'x', kind: 'd6', value: 7 }])).toThrow(RangeError)
     expect(() => createDicePhysics([{ id: 'x', kind: 'd100', value: 100 }])).toThrow(RangeError)
-    expect(() => createDicePhysics([{ id: 'x', kind: 'd3' as DieKind, value: 1 }])).toThrow(RangeError)
+    expect(() => createDicePhysics([{ id: 'x', kind: 'unsupported' as DieKind, value: 1 }])).toThrow(RangeError)
     expect(() => createDicePhysics([...dice, ...dice])).toThrow(RangeError)
     expect(() => createDicePhysics([{ id: ' ', kind: 'd2', value: 1 }])).toThrow(RangeError)
     expect(() => createDicePhysics(Array<PhysicsDie>(MAX_PHYSICS_DICE + 1).fill({ id: 'too-many', kind: 'd6', value: 6 }))).toThrow(RangeError)

@@ -20,6 +20,16 @@ test('native renderer shows a labeled local dice preview without creating a Host
   await dialog.getByLabel('Tipo de dado').selectOption('d100');
   await expect(canvas).toHaveAttribute('data-value', '90');
   await canvas.screenshot({ path: info.outputPath('d100-jade.png') });
+  await dialog.getByLabel('Tipo de dado').selectOption('d10ones');
+  await expect(canvas).toHaveAttribute('data-kind', 'd10ones');
+  await expect(canvas).toHaveAttribute('data-value', '0');
+  await expect(canvas).toHaveAttribute('data-ready', 'true');
+  await canvas.screenshot({ path: info.outputPath('d100-ones.png') });
+  await dialog.getByLabel('Tipo de dado').selectOption('d3');
+  await expect(canvas).toHaveAttribute('data-kind', 'd3');
+  await expect(canvas).toHaveAttribute('data-value', '3');
+  await expect(canvas).toHaveAttribute('data-ready', 'true');
+  await canvas.screenshot({ path: info.outputPath('d3.png') });
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await expect(canvas).toHaveCount(0);
   const count = await gm.page.evaluate(async () => {

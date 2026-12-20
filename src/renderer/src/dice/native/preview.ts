@@ -129,7 +129,7 @@ function makeLabelTexture(document: Document, labels: readonly PreviewLabel[], k
   context.fillStyle = glaze
   context.fillRect(0, 0, ART_SIZE, ART_SIZE)
 
-  const size = kind === 'd4' ? 43 : kind === 'd100' || kind === 'd10' ? 84 : 111
+  const size = kind === 'd4' ? 43 : kind === 'd100' || kind === 'd10' || kind === 'd10ones' ? 84 : 111
   context.font = 'bold ' + String(size) + 'px Georgia, serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'

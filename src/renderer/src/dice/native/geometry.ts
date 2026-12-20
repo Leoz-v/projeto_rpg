@@ -1,6 +1,6 @@
 /** Original mathematical solids for the native dice renderer. All vertices lie on
  * a unit bounding sphere; coordinates are right-handed and +Y is table-up. */
-export type DieKind = 'd2' | 'd4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20' | 'd100'
+export type DieKind = 'd2' | 'd3' | 'd4' | 'd6' | 'd8' | 'd10' | 'd10ones' | 'd12' | 'd20' | 'd100'
 export type Vec3 = readonly [number, number, number]
 export type DieQuaternion = readonly [number, number, number, number]
 
@@ -8,7 +8,7 @@ export interface DieFace {
   /** Counterclockwise when seen from outside the solid. */
   readonly indices: readonly number[]
   readonly normal: Vec3
-  /** Null for the edge facets of the d2. */
+  /** Null for non-result facets (d2 rim, d3 ends). */
   readonly value: number | null
 }
 
@@ -53,6 +53,13 @@ function dieVertices(kind: DieKind): Vec3[] {
         return [Math.cos(angle), y / 8, Math.sin(angle)]
       }))
     }
+    case 'd3':
+      // A long hexagonal prism with three repeated pairs of numbers.
+      // Broad side faces support it stably and the narrow ends carry no result.
+      return SIGNS.flatMap((y) => Array.from({ length: 6 }, (_, i): Vec3 => {
+        const angle = Math.PI * i / 3
+        return [Math.cos(angle), 1.2 * y, Math.sin(angle)]
+      }))
     case 'd4':
       return cubeVertices().filter(([x, y, z]) => x * y * z === 1)
     case 'd6':
@@ -60,6 +67,7 @@ function dieVertices(kind: DieKind): Vec3[] {
     case 'd8':
       return SIGNS.flatMap((s): Vec3[] => [[s, 0, 0], [0, s, 0], [0, 0, s]])
     case 'd10':
+    case 'd10ones':
     case 'd100': {
       // Ten staggered equator vertices and two poles form a pentagonal
       // trapezohedron. Choose h so the two neighbors of a low equator
@@ -143,16 +151,16 @@ function faceValues(kind: DieKind, faces: readonly Face[]): (number | null)[] {
 
   // Mark opposite faces with complementary values on all paired solids.
   // The canonical plane order supplies the low value within each pair.
-  const first = kind === 'd100' ? 0 : 1
+  const first = kind === 'd100' || kind === 'd10ones' ? 0 : 1
   const interval = kind === 'd100' ? 10 : 1
   const values: (number | null)[] = faces.map(() => null)
   let next = 0
   for (const [i, face] of faces.entries()) {
-    if (values[i] !== null) continue
+    if (values[i] !== null || (kind === 'd3' && Math.abs(face.normal[1]) > 0.99)) continue
     const opposite = faces.findIndex((other) => dot(face.normal, other.normal) < -1 + EPSILON)
     if (opposite < 0) throw new Error('Die geometry has no opposite face')
     values[i] = first + next * interval
-    values[opposite] = first + (faces.length - 1 - next) * interval
+    values[opposite] = kind === 'd3' ? next + 1 : first + (faces.length - 1 - next) * interval
     next++
   }
   return values

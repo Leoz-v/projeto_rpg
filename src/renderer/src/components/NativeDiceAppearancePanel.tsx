@@ -3,10 +3,10 @@ import { SHARED_DIE_FINISHES, type SharedDieFinish } from '../../../shared/proto
 import type { DieKind } from '../dice/native/geometry';
 import { createNativeDicePreview } from '../dice/native/preview';
 
-const kinds: readonly DieKind[] = ['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
+const kinds: readonly DieKind[] = ['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100', 'd10ones'];
 
 function sampleValue(kind: DieKind): number {
-  return kind === 'd100' ? 90 : Number(kind.slice(1));
+  return kind === 'd100' ? 90 : kind === 'd10ones' ? 0 : Number(kind.slice(1));
 }
 
 export function NativeDiceAppearancePanel() {
@@ -62,7 +62,7 @@ export function NativeDiceAppearancePanel() {
         const chosen = kinds.find(option => option === event.currentTarget.value);
         if (chosen) setKind(chosen);
       }}>
-        {kinds.map(option => <option key={option} value={option}>{option === 'd100' ? 'd100 (dezenas)' : option}</option>)}
+        {kinds.map(option => <option key={option} value={option}>{option === 'd100' ? 'd100 (dezenas)' : option === 'd10ones' ? 'd100 (unidades)' : option}</option>)}
       </select>
     </label>{' '}
     <label>Acabamento da prévia{' '}

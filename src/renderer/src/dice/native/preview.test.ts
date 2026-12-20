@@ -9,7 +9,7 @@ function required<T>(value: T | undefined | null): T {
   return value
 }
 
-describe.each<DieKind>(['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])('%s preview data', (kind) => {
+describe.each<DieKind>(['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd10ones', 'd12', 'd20', 'd100'])('%s preview data', (kind) => {
   it('adapts indexed mesh attributes and all draw groups, with disposable geometry', () => {
     const data = createDieMesh(createDieGeometry(kind))
     const geometry = createDiceBufferGeometry(data)
@@ -35,7 +35,9 @@ describe.each<DieKind>(['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])('%
         continue
       }
       const pose = new Quaternion(...previewOrientation(geometry, face.value))
-      const normal = new Vector3(...face.normal).applyQuaternion(pose)
+      // Repeated d3 numbers settle using the first member of their opposite pair.
+      const aimed = required(geometry.faces.find((candidate) => candidate.value === face.value))
+      const normal = new Vector3(...aimed.normal).applyQuaternion(pose)
       expect(normal.x).toBeCloseTo(0)
       expect(normal.y).toBeCloseTo(kind === 'd4' ? -1 : 1)
       expect(normal.z).toBeCloseTo(0)
@@ -49,9 +51,9 @@ describe.each<DieKind>(['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])('%
       } else {
         expect(art).toHaveLength(1)
         expect(art[0]?.text).toBe(kind === 'd100' ? String(face.value).padStart(2, '0') : String(face.value))
-        const [a, b] = face.indices
+        const [a, b] = aimed.indices
         const uvRight = new Vector3(...required(geometry.vertices[required(b)])).sub(new Vector3(...required(geometry.vertices[required(a)])))
-        const uvUp = new Vector3(...face.normal).cross(uvRight).normalize().applyQuaternion(pose)
+        const uvUp = new Vector3(...aimed.normal).cross(uvRight).normalize().applyQuaternion(pose)
         expect(uvUp.x).toBeCloseTo(0)
         expect(uvUp.y).toBeCloseTo(0)
         expect(uvUp.z).toBeCloseTo(-1)

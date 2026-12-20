@@ -3,10 +3,12 @@ import { createDieGeometry, orientationForValue, type DieKind, type DieQuaternio
 
 const shapes = [
   ['d2', 24, 14, 36, 2],
+  ['d3', 12, 8, 18, 6],
   ['d4', 4, 4, 6, 4],
   ['d6', 8, 6, 12, 6],
   ['d8', 6, 8, 12, 8],
   ['d10', 12, 10, 20, 10],
+  ['d10ones', 12, 10, 20, 10],
   ['d12', 20, 12, 30, 12],
   ['d20', 12, 20, 30, 20],
   ['d100', 12, 10, 20, 10]
@@ -39,7 +41,8 @@ describe.each(shapes)('%s native geometry', (kind, vertexCount, faceCount, edgeC
     const edges = new Map<string, number>()
     for (const { indices, normal } of faces) {
       const expectedSides = kind === 'd2' ? (Math.abs(normal[1]) > 0.99 ? 12 : 4)
-        : kind === 'd12' ? 5 : ['d6', 'd10', 'd100'].includes(kind) ? 4 : 3
+        : kind === 'd3' ? (Math.abs(normal[1]) > 0.99 ? 6 : 4)
+          : kind === 'd12' ? 5 : ['d6', 'd10', 'd10ones', 'd100'].includes(kind) ? 4 : 3
       expect(indices).toHaveLength(expectedSides)
       expect(new Set(indices).size).toBe(indices.length)
       expect(Math.hypot(...normal)).toBeCloseTo(1, 12)
@@ -66,14 +69,14 @@ describe.each(shapes)('%s native geometry', (kind, vertexCount, faceCount, edgeC
     const geometry = createDieGeometry(kind)
     expect(geometry).toEqual(createDieGeometry(kind))
     const values = geometry.faces.flatMap(({ value }) => value === null ? [] : [value]).sort((a, b) => a - b)
-    expect(values).toEqual(Array.from({ length: valueCount }, (_, i) => kind === 'd100' ? 10 * i : i + 1))
+    expect(values).toEqual(Array.from({ length: valueCount }, (_, i) => kind === 'd100' ? 10 * i : kind === 'd10ones' ? i : kind === 'd3' ? 1 + Math.floor(i / 2) : i + 1))
     for (const { value, normal, indices } of geometry.faces) {
       if (value === null) continue
       const rotation = orientationForValue(geometry, value)
       expect(Math.hypot(...rotation)).toBeCloseTo(1, 12)
       const [x, y, z] = applyRotation(rotation, normal)
       expect(x).toBeCloseTo(0, 12)
-      expect(y).toBeCloseTo(kind === 'd4' ? -1 : 1, 12)
+      expect(kind === 'd3' ? Math.abs(y) : y).toBeCloseTo(kind === 'd4' ? -1 : 1, 12)
       expect(z).toBeCloseTo(0, 12)
       if (kind === 'd4') {
         const tip = requireDefined(geometry.vertices.find((_, i) => !indices.includes(i)))
@@ -83,7 +86,8 @@ describe.each(shapes)('%s native geometry', (kind, vertexCount, faceCount, edgeC
         expect(tipZ).toBeCloseTo(0, 12)
       } else {
         const opposite = requireDefined(geometry.faces.find((face) => dot(face.normal, normal) < -0.99999))
-        expect(value + requireDefined(opposite.value)).toBe(kind === 'd100' ? 90 : valueCount + 1)
+        if (kind === 'd3') expect(opposite.value).toBe(value)
+        else expect(value + requireDefined(opposite.value)).toBe(kind === 'd100' ? 90 : kind === 'd10ones' ? 9 : valueCount + 1)
       }
     }
     expect(() => orientationForValue(geometry, -1)).toThrow(RangeError)

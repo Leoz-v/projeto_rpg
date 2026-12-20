@@ -23,16 +23,18 @@ export interface NativeRollBatch {
   appearances: Readonly<Record<string, NativeDiceAppearance>>;
 }
 
-/** Current native physics shapes. Unsupported/custom/percentile rolls remain text until their visuals exist. */
+/** Native shapes for complete projected results. Unsupported and custom rolls remain text-only. */
 function standardKind(sides: number): DieKind | undefined {
   switch (sides) {
     case 2: return 'd2';
+    case 3: return 'd3';
     case 4: return 'd4';
     case 6: return 'd6';
     case 8: return 'd8';
     case 10: return 'd10';
     case 12: return 'd12';
     case 20: return 'd20';
+    case 100: return 'd100';
     default: return undefined;
   }
 }
@@ -102,7 +104,7 @@ function appearanceFor(face: VisualFace, kind: DieKind, entry: ChatEntry, state:
   const isShared = (entry.kind === 'roll' || entry.kind === 'tray_throw') && (entry.sharedThrow !== undefined || entry.sharedGroup !== undefined);
   const finish = isShared ? face.finish ?? 'midnight' : state.diceRollFinishes?.[face.role] ?? face.finish ?? state.players[entry.authorId]?.sharedRollFinish ?? 'midnight';
   const base = SHARED_DIE_FINISHES[finish];
-  const scope = kind === 'd2' ? undefined : kind;
+  const scope = kind === 'd2' || kind === 'd3' ? undefined : kind === 'd10ones' ? 'd100' : kind;
   const roleStyles = state.diceRoleStyles?.[face.role];
   const styles = isShared ? undefined : {
     ...face.actorStyles?.global, ...(scope && face.actorStyles?.[scope]),
@@ -126,8 +128,21 @@ export function prepareNativeRoll(entry: ChatEntry, state: AppearanceState): Nat
     const value = face.rolled ?? face.value;
     if (!kind || face.custom || !Number.isInteger(value) || value < 1 || value > face.sides) return null;
     const id = entry.id + ':' + String(index);
-    dice.push({ id, kind, value });
-    appearances[id] = appearanceFor(face, kind, entry, state);
+    const appearance = appearanceFor(face, kind, entry, state);
+    if (kind === 'd100') {
+      // Decompose a complete Host result, not the formula or total. The
+      // conventional all-zero pair is the visual representation of 100.
+      const percentile = value % 100;
+      const tens = id + ':tens';
+      const ones = id + ':ones';
+      dice.push({ id: tens, kind, value: percentile - percentile % 10 }, { id: ones, kind: 'd10ones', value: percentile % 10 });
+      appearances[tens] = appearance;
+      appearances[ones] = appearance;
+    } else {
+      dice.push({ id, kind, value });
+      appearances[id] = appearance;
+    }
+    if (dice.length > 16) return null;
   }
   return { entryId: entry.id, dice, appearances };
 }

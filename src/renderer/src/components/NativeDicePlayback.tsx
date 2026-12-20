@@ -3,7 +3,7 @@ import type { TableView } from '../../../shared/ipc';
 import { onDiceTableEvent } from '../store/table';
 import type { DiceChatReveal, DicePlaybackJob } from '../dice/chat-reveal';
 import { createNativeRollCursor, prepareNativeRoll, type NativeRollBatch } from '../dice/native/roll-admission';
-import { createDicePhysics } from '../dice/native/physics';
+import { createNativePhysicsWorker } from '../dice/native/physics-worker-client';
 import { createNativeDiceTrayRenderer } from '../dice/native/tray-renderer';
 
 type Job = { batch: NativeRollBatch; finish: () => void };
@@ -24,8 +24,9 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
 
   useEffect(() => {
     const element = canvas.current;
-    const stage = surface.current;
-    if (!element || !stage) return;
+    const surfaceElement = surface.current;
+    if (!element || !surfaceElement) return;
+    const stage = surfaceElement;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let renderer: ReturnType<typeof createNativeDiceTrayRenderer>;
     try { renderer = createNativeDiceTrayRenderer(element, tray); }
@@ -38,7 +39,8 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
     let hold: ReturnType<typeof setTimeout> | undefined;
     let active: Job | undefined;
     let shown: string | undefined;
-    let simulation: ReturnType<typeof createDicePhysics> | undefined;
+    let simulation: ReturnType<typeof createNativePhysicsWorker> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     const queue: Job[] = [];
     let last = 0;
     let started = 0;
@@ -54,15 +56,14 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
     function clearVisual(): void {
       try { renderer.clear(); } catch { /* A lost graphics context must not block the chat. */ }
       shown = undefined;
-      if (stage) {
-        stage.dataset.activeRoll = '';
-        stage.dataset.lastFaces = '';
-      }
+      stage.dataset.activeRoll = '';
+      stage.dataset.lastFaces = '';
     }
 
     function cancelAll(): void {
       cancelAnimationFrame(frame);
       clearTimeout(hold);
+      clearTimeout(deadline);
       simulation?.dispose();
       simulation = undefined;
       active?.finish();
@@ -82,18 +83,25 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
         // Seed affects only launch presentation, never the recorded values.
         let seed = 2166136261;
         for (const character of next.batch.entryId) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619);
-        simulation = createDicePhysics(next.batch.dice, { ...tray, seed, maxSeconds: 3.2 });
-        renderer.render(simulation.snapshot().poses, next.batch.appearances);
+        const physics = createNativePhysicsWorker();
+        simulation = physics;
         shown = next.batch.entryId;
         collisions = 0;
-        if (stage) {
-          stage.dataset.activeRoll = shown;
-          stage.dataset.lastFaces = '';
-          stage.dataset.collisions = '0';
-        }
+        stage.dataset.activeRoll = shown;
+        stage.dataset.lastFaces = '';
+        stage.dataset.collisions = '0';
         started = performance.now();
         last = started;
-        frame = requestAnimationFrame(tick);
+        // A stalled worker must not hold chat, even if it never replies.
+        deadline = setTimeout(() => { if (active === next) cancelAll(); }, 4_500);
+        void physics.start(next.batch.dice, { ...tray, seed, maxSeconds: 3.2 }).then(snapshot => {
+          if (active !== next || simulation !== physics) return;
+          if (document.hidden || motion.matches) { cancelAll(); return; }
+          renderer.render(snapshot.poses, next.batch.appearances);
+          stage.dataset.physicsWorker = 'true';
+          last = performance.now();
+          frame = requestAnimationFrame(tick);
+        }).catch(() => { if (active === next && simulation === physics) cancelAll(); });
       } catch { cancelAll(); }
     }
 
@@ -102,26 +110,27 @@ export function NativeDicePlayback({ view, reveal }: { view: TableView; reveal: 
       const physics = simulation;
       if (!job || !physics) return;
       if (document.hidden || motion.matches || now - started > 4_500) { cancelAll(); return; }
-      try {
-        const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
-        last = now;
-        const snapshot = physics.step(elapsed);
+      const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      // Do not request another step until the worker has returned this frame.
+      void physics.step(elapsed).then(snapshot => {
+        if (active !== job || simulation !== physics) return;
+        if (document.hidden || motion.matches) { cancelAll(); return; }
         collisions += snapshot.collisions;
         renderer.render(snapshot.poses, job.batch.appearances);
-        if (stage) stage.dataset.collisions = String(collisions);
+        stage.dataset.collisions = String(collisions);
         if (!snapshot.done) { frame = requestAnimationFrame(tick); return; }
-        if (stage) {
-          stage.dataset.completedRolls = String(++completed);
-          stage.dataset.lastFaces = snapshot.poses.map(pose => String(pose.value)).join(',');
-          stage.dataset.activeRoll = '';
-        }
+        clearTimeout(deadline);
+        stage.dataset.completedRolls = String(++completed);
+        stage.dataset.lastFaces = snapshot.poses.map(pose => String(pose.value)).join(',');
+        stage.dataset.activeRoll = '';
         job.finish();
         physics.dispose();
         simulation = undefined;
         active = undefined;
         if (queue.length) startNext();
         else hold = setTimeout(clearVisual, 900);
-      } catch { cancelAll(); }
+      }).catch(() => { if (active === job && simulation === physics) cancelAll(); });
     }
 
     const unsubscribe = onDiceTableEvent(event => {

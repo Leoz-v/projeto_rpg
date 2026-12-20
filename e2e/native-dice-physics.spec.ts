@@ -19,6 +19,7 @@ test('live native physics settles matching public faces for both clients and nev
   expect(await lastRoll(player)).toEqual(faces);
   await Promise.all(stages.map(async stage => {
     await expect(stage).toHaveAttribute('data-completed-rolls', '1', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-physics-worker', 'true');
     await expect(stage).toHaveAttribute('data-last-faces', faces.join(','));
     expect(Number(await stage.getAttribute('data-collisions'))).toBeGreaterThan(0);
   }));
@@ -36,4 +37,49 @@ test('live native physics settles matching public faces for both clients and nev
   await expect(chat(player).getByText('ReducedMotion:', { exact: true })).toBeVisible();
   await expect(playerStage).toHaveAttribute('data-completed-rolls', '1');
   await expect(gmStage).toHaveAttribute('data-completed-rolls', '3', { timeout: 20_000 });
+});
+
+test('a stalled worker releases chat and the next throw still plays', async ({ hostedTable: { gm } }) => {
+  const stage = gm.page.getByTestId('dice-3d-stage');
+  await expect(stage).toHaveAttribute('data-ready', 'true');
+  await gm.page.evaluate(() => {
+    const NativeWorker = window.Worker;
+    // Stall only the next worker: no frame can arrive, so the wall timer must release chat.
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        window.Worker = NativeWorker;
+      }
+      override postMessage(): void { /* intentionally stalled */ }
+    };
+  });
+  await say(gm, '/r 1d6 StalledWorker');
+  await expect(stage).not.toHaveAttribute('data-active-roll', '', { timeout: 2_000 });
+  await expect(chat(gm).getByText('StalledWorker:', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(stage).toHaveAttribute('data-active-roll', '');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '0');
+  await say(gm, '/r 1d6 RecoveredWorker');
+  await expect(stage).toHaveAttribute('data-completed-rolls', '1', { timeout: 20_000 });
+  await expect(stage).toHaveAttribute('data-physics-worker', 'true');
+  await expect(chat(gm).getByText('RecoveredWorker:', { exact: true })).toBeVisible();
+});
+
+test('both clients display percentile pairs and d3 from the same Host faces', async ({ table: { gm, player } }, info) => {
+  const stages = [gm, player].map(person => person.page.getByTestId('dice-3d-stage'));
+  for (const stage of stages) await expect(stage).toHaveAttribute('data-ready', 'true');
+  await say(player, '/r 1d100+1d3+1d10 PercentilePair');
+  await expect.poll(async () => (await lastRoll(gm)).length).toBe(3);
+  const faces = await lastRoll(gm);
+  expect(await lastRoll(player)).toEqual(faces);
+  const [percentile, third, tenth] = faces;
+  if (percentile === undefined || third === undefined || tenth === undefined) throw new Error('Missing Host faces');
+  const pair = percentile % 100;
+  const visual = [pair - pair % 10, pair % 10, third, tenth].join(',');
+  await Promise.all(stages.map(async stage => {
+    await expect(stage).toHaveAttribute('data-completed-rolls', '1', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-physics-worker', 'true');
+    await expect(stage).toHaveAttribute('data-last-faces', visual);
+  }));
+  await stages[0]?.screenshot({ path: info.outputPath('percentile-pair.png') });
+  await expect(chat(player).getByText('PercentilePair:', { exact: true })).toBeVisible();
 });

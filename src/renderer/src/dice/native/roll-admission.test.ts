@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatEntry, SessionState } from '../../../../shared/protocol';
 import { createNativeRollCursor, prepareNativeRoll } from './roll-admission';
+import { createDicePhysics, MAX_PHYSICS_DICE } from './physics';
 
 const roll = (id: string, extra: Partial<Extract<ChatEntry, { kind: 'roll' }>> = {}): ChatEntry =>
   ({ kind: 'roll', id, at: 1, authorId: 'player', visibility: 'public', rolls: [{ sides: 6, value: 4 }], total: 4, formula: '1d6', ...extra });
@@ -22,10 +23,50 @@ describe('authored native presentation admission', () => {
     const hidden: ChatEntry = { kind: 'hidden_roll', id: 'h', authorId: 'gm', at: 1 };
     for (const entry of [
       hidden, roll('done', { trayPresented: true }),
-      roll('d3', { rolls: [{ sides: 3, value: 2 }] }),
-      roll('d100', { rolls: [{ sides: 100, value: 100 }] }),
+      roll('unsupported', { rolls: [{ sides: 7, value: 2 }] }),
+      roll('invalid-percentile', { rolls: [{ sides: 100, value: 0 }] }),
       roll('too-many', { rolls: Array.from({ length: 17 }, () => ({ sides: 6, value: 2 })) }),
     ]) expect(prepareNativeRoll(entry, minimal([]))).toBeNull();
+  });
+
+  it('expands only recorded percentile faces into distinct tens and ones, including 100 = 00 + 0', () => {
+    const entry = roll('percentile', {
+      formula: '47d100',
+      total: 999,
+      rolls: [1, 9, 10, 47, 90, 99, 100].map((value) => ({ sides: 100, value, worldStyle: { diceColor: '#123456' } })),
+    });
+    const prepared = prepareNativeRoll(entry, minimal([]));
+    expect(prepared?.dice.map(({ kind, value }) => [kind, value])).toEqual([
+      ['d100', 0], ['d10ones', 1], ['d100', 0], ['d10ones', 9], ['d100', 10], ['d10ones', 0],
+      ['d100', 40], ['d10ones', 7], ['d100', 90], ['d10ones', 0], ['d100', 90], ['d10ones', 9],
+      ['d100', 0], ['d10ones', 0],
+    ]);
+    expect(prepared?.dice[0]?.id).toBe('percentile:0:tens');
+    expect(prepared?.dice[1]?.id).toBe('percentile:0:ones');
+    expect(prepared?.appearances['percentile:0:tens']?.bodyColor).toBe('#123456');
+    expect(prepared?.appearances['percentile:0:ones']?.bodyColor).toBe('#123456');
+  });
+
+  it('charges two physical slots per percentile and passes the accepted pair to actual physics', () => {
+    const rolls = Array.from({ length: MAX_PHYSICS_DICE / 2 }, () => ({ sides: 100, value: 100 }));
+    const prepared = prepareNativeRoll(roll('eight', { rolls }), minimal([]));
+    if (!prepared) throw new Error('Expected batch at the physical presentation limit');
+    expect(prepared.dice).toHaveLength(MAX_PHYSICS_DICE);
+    const app = createDicePhysics(prepared.dice, { maxSeconds: 0.5 });
+    try {
+      const frame = app.step(0.5);
+      expect(frame.done).toBe(true);
+      expect(frame.poses.map(({ id, kind, value }) => ({ id, kind, value }))).toEqual(prepared.dice);
+    } finally {
+      app.dispose();
+    }
+    const tooMany = roll('seventeen', { rolls: [...rolls, { sides: 3, value: 1 }] });
+    expect(prepareNativeRoll(tooMany, minimal([]))).toBeNull();
+  });
+
+  it('admits recorded d3 results and keeps an ordinary d10 distinct from percentile ones', () => {
+    const prepared = prepareNativeRoll(roll('mixed', { rolls: [{ sides: 3, value: 1 }, { sides: 10, value: 10 }] }), minimal([]));
+    expect(prepared?.dice).toEqual([{ id: 'mixed:0', kind: 'd3', value: 1 }, { id: 'mixed:1', kind: 'd10', value: 10 }]);
   });
 
   it('preserves a historical result and a projected private result as text/animation respectively without exposing a hidden record', () => {
