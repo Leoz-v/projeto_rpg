@@ -1,4 +1,4 @@
-import { spaceSquares } from 'rules-engine';
+import { spaceSquares } from 'rules-engine/space';
 import { type GameMap, type Point, type Token, MAX_PARTY_TRANSFER_TOKENS, WORLD_UNITS_PER_CELL } from './protocol';
 
 const RADIUS = 6;

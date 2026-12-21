@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { CONTAINER_DRAG_TYPE, readContainerDrag, writeContainerDrag } from './container-drag';
-import { CONTAINER_RULES, type DerivedSheet } from 'rules-engine';
+import type { DerivedSheet } from 'rules-engine';
+import { CONTAINER_RULES } from 'rules-engine/containers';
 import { ContainerInspector } from './ContainerInspector';
 import { containerThemeId, inventoryContainerThemeParent } from './tidy-embedded-theme';
 import type { Intent, SessionCharacter, SessionState } from '../../../shared/protocol';
