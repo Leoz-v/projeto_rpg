@@ -43,13 +43,15 @@ export function TeleportDestinationPicker({ map, token, distanceFeet, requiresSi
   }, []);
   const tokens = view?.state.tokens;
   const characters = view?.state.characters;
+  const maps = view?.state.maps;
+  const content = view?.state.content;
   useEffect(() => {
     let current = true;
     void window.vtt.tokenVisionProfiles().then(result => {
       if (current && result.ok) setProfiles(result.value);
     }).catch(() => {});
     return () => { current = false; };
-  }, [tokens, characters]);
+  }, [tokens, characters, maps, content]);
   useEffect(() => {
     if (!stage || !view) return;
     stage.setScene({

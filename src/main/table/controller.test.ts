@@ -7,6 +7,7 @@ import { seededRng } from 'rules-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import type { TableEvent } from '../../shared/ipc';
+import { StateFeed, TableReplica } from '../../shared/table-sync';
 import { HostAddressSchema } from '../../shared/ipc-schemas';
 import { readRecovery } from '../recovery';
 import { AssetStore } from '../assets';
@@ -29,8 +30,29 @@ afterEach(async () => {
 });
 
 /** Um app com o próprio `app.db` e a própria pasta de campanhas, como numa máquina. */
+/** Todo estado emitido também passa pelo caminho da tela (nota 0267) e tem de chegar igual. */
+function screenMirror(): (event: TableEvent) => void {
+  const feed = new StateFeed();
+  const replica = new TableReplica();
+  let entered = false;
+  return (event) => {
+    const wire = structuredClone(feed.encode(event));
+    if (wire.kind === 'closed') entered = false;
+    if (event.kind !== 'state' || (wire.kind !== 'state' && wire.kind !== 'patch')) return;
+    if (!entered) {
+      entered = replica.accept(wire) !== undefined || replica.install({ ...structuredClone(event), info: { mode: 'player', role: 'player', playerId: '', campaignName: '' }, sync: wire.sync });
+      return;
+    }
+    const shown = replica.accept(wire);
+    expect(shown).toEqual(event);
+    // A ordem das chaves de cada campo também conta: a tela lista por ela.
+    for (const [key, value] of Object.entries(event.state)) expect(JSON.stringify(shown?.state[key as keyof typeof event.state])).toBe(JSON.stringify(value));
+  };
+}
+
 function app(prepare3dAssetMetrics?: () => Promise<void>, addresses = () => ['100.64.0.7']): { controller: TableController; events: TableEvent[]; playerId: string; library: CampaignLibrary; assets: AssetStore } {
   const events: TableEvent[] = [];
+  const mirror = screenMirror();
   const dir = mkdtempSync(join(tmpdir(), 'vtt-table-'));
   dirs.push(dir);
   const appDb = AppDb.open(join(dir, 'app.db'));
@@ -55,7 +77,7 @@ function app(prepare3dAssetMetrics?: () => Promise<void>, addresses = () => ['10
     spell: () => undefined,
     ...(prepare3dAssetMetrics ? { prepare3dAssetMetrics } : {}),
     addresses,
-    emit: (e) => events.push(e),
+    emit: (e) => { events.push(e); mirror(e); },
     listenHost: '127.0.0.1',
   });
   controllers.push(controller);

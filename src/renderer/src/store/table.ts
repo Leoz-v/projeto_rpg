@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, TableEvent, TableView } from '../../../shared/ipc';
+import type { HostTableRequest, IntentResultPayload, IpcResult, JoinTableRequest, SyncedTableView, TableEvent, TableView } from '../../../shared/ipc';
 import type { Intent, MapPing } from '../../../shared/protocol';
 import { deriveTeleportMist,type TeleportMistEvent } from '../canvas/teleport-mist-events';
+import { TableReplica } from '../../../shared/table-sync';
 
 /**
- * Estado da mesa na tela: uma cópia do que o processo main informa. A tela
+ * Estado da mesa na tela: uma cópia do que o processo main informa, mantida
+ * com as mudanças que ele manda (`TableReplica`, nota 0267). A tela
  * nunca muda o estado da campanha; só pede (`send`) e espera o novo estado.
  */
 
@@ -26,6 +28,9 @@ export function onMapPing(listener: (ping: MapPing) => void): () => void {
   return () => { pingListeners.delete(listener); };
 }
 
+const replica = new TableReplica();
+let resyncing = false;
+
 let started = false;
 let mistSequence=0;
 let mistEvents:{sequence:number;at:number;event:TeleportMistEvent}[]=[];
@@ -38,7 +43,46 @@ export function readLiveTeleportMist(after:number):TeleportMistEvent[]{
 function set(next: TableSnapshot): void {
   if(next.status!=='table'||snapshot.status!=='table'||next.view.state.campaign.id!==snapshot.view.state.campaign.id)mistEvents=[];
   snapshot = next;
+  if (next.status !== 'table') replica.clear();
   for (const listener of listeners) listener();
+}
+
+/** A mesa recebida, sem o número do estado (só a réplica o usa). */
+const content = ({ rev, state, chatFrom, chatEpoch, persistence }: SyncedTableView): Omit<TableView, 'info'> =>
+  ({ rev, state, chatFrom, ...(chatEpoch === undefined ? {} : { chatEpoch }), ...(persistence ? { persistence } : {}) });
+
+/** Mostra um estado novo da mesa atual. */
+function publish(event: Extract<TableEvent, { kind: 'state' }>, current: TableView): void {
+  const next={...current,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.chatEpoch === undefined ? {} : {chatEpoch:event.chatEpoch}),...(event.persistence?{persistence:event.persistence}:{})};
+  // Capture every IPC transition before React batches rendering.
+  const events=deriveTeleportMist(current,next);
+  if(events.length){
+    const at=performance.now();
+    mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
+  }
+  for (const listener of diceListeners) listener(event, current.state.combat);
+  set({ status:'table',view:next });
+}
+
+/** Perdeu alguma mudança: pede a mesa inteira, uma vez por vez, até alcançar o último estado anunciado. */
+function catchUp(): void {
+  if (resyncing || snapshot.status !== 'table' || !replica.behind) return;
+  resyncing = true;
+  void window.vtt.getTable().then((result) => {
+    resyncing = false;
+    // `null`: a mesa acabou, e o aviso de fechamento cuida da tela.
+    if (!result.ok || !result.value) return;
+    if (snapshot.status === 'table' && replica.install(result.value)) publish({ kind: 'state', ...content(result.value) }, snapshot.view);
+    catchUp();
+  }, () => { resyncing = false; });
+}
+
+/** Entra na mesa recebida inteira; uma mudança que chegou antes dela é buscada em seguida. */
+function open(synced: SyncedTableView): void {
+  replica.clear();
+  replica.install(synced);
+  set({ status: 'table', view: { info: synced.info, ...content(synced) } });
+  catchUp();
 }
 
 /** Liga a tela aos eventos do main e busca a mesa atual (a janela pode ter recarregado). */
@@ -51,6 +95,8 @@ function start(): void {
       set({ status: 'lobby', notice: event.message });
       return;
     }
+    // Fora da mesa, o número anunciado ainda conta: `open` percebe o que faltou.
+    const applied = event.kind === 'state' || event.kind === 'patch' ? replica.accept(event) : undefined;
     if (snapshot.status !== 'table') return;
     if (event.kind === 'mapPing') {
       const { state } = snapshot.view;
@@ -65,28 +111,23 @@ function start(): void {
       }
       return;
     }
-    if (event.rev < snapshot.view.rev) return;
-    const next={...snapshot.view,rev:event.rev,state:event.state,chatFrom:event.chatFrom,...(event.chatEpoch === undefined ? {} : {chatEpoch:event.chatEpoch}),...(event.persistence?{persistence:event.persistence}:{})};
-    // Capture every IPC transition before React batches rendering.
-    const events=deriveTeleportMist(snapshot.view,next);
-    if(events.length){
-      const at=performance.now();
-      mistEvents=[...mistEvents,...events.map(event=>({sequence:++mistSequence,at,event}))].slice(-32);
-    }
-    for (const listener of diceListeners) listener(event, snapshot.view.state.combat);
-    set({ status:'table',view:next });
+    if (applied) publish(applied, snapshot.view);
+    else catchUp();
   });
   void window.vtt.getTable().then((result) => {
     if (snapshot.status !== 'loading') return;
-    set(result.ok && result.value ? { status: 'table', view: result.value } : { status: 'lobby' });
+    if (result.ok && result.value) open(result.value);
+    else set({ status: 'lobby' });
   });
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeTable(listener: () => void): () => void {
   start();
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+export const tableSnapshot = (): TableSnapshot => snapshot;
 
 /** Papel consultado pela ponte Tidy no momento da ação; sem mesa, não é mestre. */
 export function getTableViewerRole(): TableView['info']['role'] {
@@ -94,14 +135,14 @@ export function getTableViewerRole(): TableView['info']['role'] {
 }
 
 export function useTable(): TableSnapshot {
-  return useSyncExternalStore(subscribe, () => snapshot);
+  return useSyncExternalStore(subscribeTable, tableSnapshot);
 }
 
 /** Erro pronto para a tela, ou `null` se deu certo. */
-async function enter(request: Promise<IpcResult<TableView>>): Promise<string | null> {
+async function enter(request: Promise<IpcResult<SyncedTableView>>): Promise<string | null> {
   const result = await request;
   if (!result.ok) return result.error.message;
-  set({ status: 'table', view: result.value });
+  open(result.value);
   return null;
 }
 

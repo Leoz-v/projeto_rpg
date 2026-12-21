@@ -30,6 +30,7 @@ import { publishedItemImpact } from './session/content';
 import { previewMapForToken } from './session/visibility';
 import { createSessionVisionResolver } from './session/vision';
 import { npcRollPreviews } from './session/npc-rolls';
+import { StateFeed } from '../shared/table-sync';
 import { localAddresses, TableController, TableError } from './table';
 import { UpdateError, UpdateService } from './updater/update-service';
 
@@ -116,8 +117,10 @@ const monsterExists = (id: string): boolean => {
   return monsterIds.has(id) || creatureOf(id) !== undefined;
 };
 
+const feed = new StateFeed();
 const emit = (event: TableEvent): void => {
-  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannel.tableEvent, event);
+  const encoded = feed.encode(event);
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannel.tableEvent, encoded);
 };
 
 /**
@@ -323,7 +326,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
       // Não esconda a mesa já aberta, nem sua interface de recuperação.
       console.error('[preferências da mesa]', err);
     }
-    return view;
+    return feed.view(view);
   });
   handle(IpcChannel.joinTable, async (payload) => {
     const request = parse(JoinTableRequestSchema, payload);
@@ -333,7 +336,7 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     } catch (err: unknown) {
       console.error('[preferências da mesa]', err);
     }
-    return view;
+    return feed.view(view);
   });
   handle(IpcChannel.leaveTable, async () => {
     await table.leave();
@@ -392,7 +395,10 @@ function registerIpc(appDb: AppDb, table: TableController, library: CampaignLibr
     }
     return true;
   });
-  handle(IpcChannel.getTable, () => table.viewWhenStable());
+  handle(IpcChannel.getTable, async () => {
+    const view = await table.viewWhenStable();
+    return view && feed.view(view);
+  });
   handle(IpcChannel.sendIntent, (payload) => table.send(parse(IntentSchema, payload)));
   handle(IpcChannel.chatHistory, (payload) => {
     const { before, limit } = parse(z.strictObject({ before: z.int().nonnegative(), limit: z.int().min(1).max(MAX_CHAT_HISTORY) }), payload);
