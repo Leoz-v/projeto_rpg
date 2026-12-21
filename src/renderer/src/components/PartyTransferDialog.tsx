@@ -1,5 +1,5 @@
 import { type MouseEvent, useEffect, useId, useRef, useState } from 'react';
-import { spaceSquares } from 'rules-engine';
+import { spaceSquares } from 'rules-engine/space';
 import { type GameMap, MAX_PARTY_TRANSFER_TOKENS, type Point, type Token, WORLD_UNITS_PER_CELL } from '../../../shared/protocol';
 import type { TableView } from '../../../shared/ipc';
 import { isPartyTransferToken, planPartyArrival } from '../../../shared/party-transfer';

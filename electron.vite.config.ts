@@ -17,6 +17,10 @@ export default defineConfig({
   },
   renderer: {
     build: {
+      // O padrão do electron-vite é não minificar (nota 0266).
+      minify: true,
+      // Os mapas ficam fora do instalador e vão à parte na release, para ler os erros relatados.
+      sourcemap: 'hidden',
       // Preserve local Tidy assets and fonts as files under the renderer CSP.
       assetsInlineLimit: path => /\.(?:woff2?|ttf|otf)$/i.test(path) || path.replaceAll('\\', '/').includes('/src/renderer/src/tidy/assets/') ? false : undefined,
     },

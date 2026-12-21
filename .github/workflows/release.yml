@@ -89,6 +89,18 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: pnpm exec electron-vite build && pnpm exec electron-builder --publish always
 
+      # A tela é minificada (nota 0266): estes mapas traduzem os erros relatados.
+      # Um por sistema: o nome dos arquivos pode mudar entre os builds.
+      - name: Upload renderer source maps
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          file="sourcemaps-${GITHUB_REF_NAME#v}-$RUNNER_OS.tar.gz"
+          (cd out/renderer/assets && tar -czf - ./*.map) > "$file"
+          gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+
   # O electron-builder termina verde mesmo quando um arquivo não sobe.
   check:
     needs: build
@@ -109,7 +121,7 @@ jobs:
           for file in "VTT-Setup-$version.exe" "VTT-Setup-$version.exe.blockmap"; do
             echo "$file"
           done > expected.txt
-          for file in "VTT-$version.AppImage" latest.yml latest-linux.yml; do
+          for file in "VTT-$version.AppImage" latest.yml latest-linux.yml "sourcemaps-$version-Windows.tar.gz" "sourcemaps-$version-Linux.tar.gz"; do
             echo "$file"
           done >> expected.txt
           sort -o expected.txt expected.txt

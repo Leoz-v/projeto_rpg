@@ -1,4 +1,6 @@
-import { effectiveConditions, isPoolUse, wearsHeavyArmor, type DerivedSheet, type SheetFeatureUse } from 'rules-engine';
+import type { DerivedSheet, SheetFeatureUse } from 'rules-engine';
+import { effectiveConditions } from 'rules-engine/conditions';
+import { isPoolUse, wearsHeavyArmor } from 'rules-engine/feature-uses';
 import { availableUses } from 'rules-engine/resources';
 import { availableSpellSlots } from 'rules-engine/spell-slots';
 import type { CharacterSheetView } from '../../../shared/ipc';

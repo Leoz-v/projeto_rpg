@@ -25,6 +25,9 @@
     "./encounters": "./src/engine/encounters.ts",
     "./travel": "./src/engine/travel.ts",
     "./coins": "./src/engine/coins.ts",
+    "./containers": "./src/engine/containers.ts",
+    "./conditions": "./src/engine/conditions.ts",
+    "./feature-uses": "./src/engine/feature-uses.ts",
     "./bastions": "./src/engine/bastions.ts",
     "./convert": "./src/convert/index.ts"
   },
