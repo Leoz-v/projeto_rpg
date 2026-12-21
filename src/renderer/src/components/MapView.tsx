@@ -66,8 +66,8 @@ interface Props {
   onEdit3dMap?: (map: GameMap) => void;
 }
 
-/** PV máximos das fichas dos personagens (calculados no processo main), atualizados quando algum personagem muda. */
-function useHpMaxima(characters: TableView['state']['characters']): Record<string, number> {
+/** PV máximos das fichas dos personagens (calculados no processo main), atualizados quando algum personagem ou o homebrew muda. */
+function useHpMaxima({ characters, content }: TableView['state']): Record<string, number> {
   const [maxima, setMaxima] = useState<Record<string, number>>({});
   useEffect(() => {
     let current = true;
@@ -77,15 +77,12 @@ function useHpMaxima(characters: TableView['state']['characters']): Record<strin
     return () => {
       current = false;
     };
-  }, [characters]);
+  }, [characters, content]);
   return maxima;
 }
 
-/** Perfis de visão derivados pelo processo main (ficha, monstro e condições), atualizados com tokens/personagens. */
-function useTokenVisionProfiles(
-  tokens: TableView['state']['tokens'],
-  characters: TableView['state']['characters'],
-): Record<string, VisionProfile> {
+/** Perfis de visão derivados pelo processo main (ficha, monstro e condições), atualizados com o que entra na conta: tokens, personagens, mapas (alcance da visão) e homebrew. */
+function useTokenVisionProfiles({ tokens, characters, maps, content }: TableView['state']): Record<string, VisionProfile> {
   const [profiles, setProfiles] = useState<Record<string, VisionProfile>>({});
   useEffect(() => {
     let current = true;
@@ -95,7 +92,7 @@ function useTokenVisionProfiles(
     return () => {
       current = false;
     };
-  }, [tokens, characters]);
+  }, [tokens, characters, maps, content]);
   return profiles;
 }
 
@@ -632,8 +629,8 @@ function Map2DView({ view, maxima, visionProfiles, highlightId, selectedIds, tar
 export function MapView({ view, viewerMode, onViewerModeChange, highlightId, selectedIds, targetedIds, targetingSettings, onTargetingSettings, fogTool, onFogTool, onSelect, onToggleTarget, onTargetToken, onTargetTemplate, onClearTargets, onOpenSheet, onStage, onEdit3dMap }: Props) {
   const { state, info } = view;
   const map = state.activeMapId !== null ? (state.maps[state.activeMapId] ?? null) : null;
-  const maxima = useHpMaxima(state.characters);
-  const visionProfiles = useTokenVisionProfiles(state.tokens, state.characters);
+  const maxima = useHpMaxima(state);
+  const visionProfiles = useTokenVisionProfiles(state);
   const bakedPropLights = useBaked3dPropLights(map?.scene3d ?? null);
   if (map !== null && viewerMode === '3d') {
     return (

@@ -22,7 +22,7 @@ const maxima:Record<string,number>={};
 export function TeleportDestinationPicker3D({map,token,distanceFeet,requiresSight,selected,onSelect}:Props){
   const table=useTable();
   const view=table.status==='table'?table.view:undefined;
-  const tokens=view?.state.tokens,characters=view?.state.characters;
+  const tokens=view?.state.tokens,characters=view?.state.characters,maps=view?.state.maps,content=view?.state.content;
   const [profiles,setProfiles]=useState<Record<string,VisionProfile>>({});
   useEffect(()=>{
     let current=true;
@@ -30,7 +30,7 @@ export function TeleportDestinationPicker3D({map,token,distanceFeet,requiresSigh
       if(current&&result.ok)setProfiles(result.value);
     }).catch(()=>{});
     return ()=>{current=false;};
-  },[tokens,characters]);
+  },[tokens,characters,maps,content]);
   if(!view)return null;
   return <Map3DView view={view} map={map} maxima={maxima} visionProfiles={profiles}
     selectedIds={emptyIds} targetedIds={emptyIds} targetingSettings={DEFAULT_TARGETING_SETTINGS}

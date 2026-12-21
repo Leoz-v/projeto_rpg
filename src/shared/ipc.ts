@@ -4,7 +4,7 @@ import type { AppInfo, HostTableRequest, IpcError, JoinTableRequest, Preferences
 import type { CraftPlan, Creature, DerivedSheet } from 'rules-engine';
 import type { Ability, Affliction, Area, Condition, CraftChoice, DamageType, Hazard, Item, Size, Skill, Spell, Trap } from 'rules-engine/schemas';
 import type { VisionProfile } from 'rules-engine/vision';
-import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
+import type { ContentKind, ContentPayload, GameMap, Intent, IntentResultSchema, MapPing, PatchOp, Role, SessionState, SummonOffer, Token, NpcRollTarget } from './protocol';
 import type { z } from 'zod';
 import type { SpellClassOption } from './spell-class-sources';
 
@@ -396,11 +396,25 @@ export interface TableView {
   chatEpoch?: number;
 }
 
+/** A mesa inteira, com o número do estado (nota 0267): as mudanças seguintes partem dele. */
+export interface SyncedTableView extends TableView {
+  sync: number;
+}
+
+/** O que acontece na mesa, com o estado completo. À tela chega como `TableFeedEvent`. */
 export type TableEvent =
   | { kind: 'mapPing'; ping: MapPing }
   | { kind: 'state'; rev: number; state: SessionState; chatFrom: number; chatEpoch?: number; persistence?: CampaignPersistence }
   | { kind: 'persistence'; campaignId: string; persistence: CampaignPersistence }
   | { kind: 'closed'; message: string };
+
+type StateEvent = Extract<TableEvent, { kind: 'state' }>;
+
+/** Os eventos como cruzam o IPC (nota 0267): o estado inteiro ou só o que mudou desde o estado `base`. */
+export type TableFeedEvent =
+  | Exclude<TableEvent, { kind: 'state' }>
+  | (StateEvent & { sync: number })
+  | (Omit<StateEvent, 'kind' | 'state'> & { kind: 'patch'; base: number; sync: number; ops: PatchOp[] });
 
 /** Entradas antigas do chat, com a posição da primeira no log completo. */
 export interface ChatHistoryPage {
@@ -441,14 +455,14 @@ export interface VttApi {
   recoveryIdentity(): Promise<IpcResult<{ playerId: string; publicKey: string }>>;
   recoveryPlayers(campaignId: string): Promise<IpcResult<RecoveryPlayer[]>>;
   approvePlayerKey(request: { campaignId: string; playerId: string; previous: string | null; publicKey: string }): Promise<IpcResult<boolean>>;
-  hostTable(request: HostTableRequest): Promise<IpcResult<TableView>>;
-  joinTable(request: JoinTableRequest): Promise<IpcResult<TableView>>;
+  hostTable(request: HostTableRequest): Promise<IpcResult<SyncedTableView>>;
+  joinTable(request: JoinTableRequest): Promise<IpcResult<SyncedTableView>>;
   leaveTable(): Promise<IpcResult<null>>;
   retryPersistence(): Promise<IpcResult<null>>;
   exportRecovery(): Promise<IpcResult<boolean>>;
   restoreRecovery(): Promise<IpcResult<string | null>>;
   /** A mesa atual, ou `null` (ex.: depois de recarregar a janela). */
-  getTable(): Promise<IpcResult<TableView | null>>;
+  getTable(): Promise<IpcResult<SyncedTableView | null>>;
   sendIntent(intent: Intent): Promise<IpcResult<IntentResultPayload>>;
   /** Até `limit` entradas do chat antes da posição `before` do log. */
   chatHistory(before: number, limit: number): Promise<IpcResult<ChatHistoryPage>>;
@@ -511,8 +525,8 @@ export interface VttApi {
   reload3dAssets(): Promise<IpcResult<null>>;
   get3dAssetCatalogStatus(): Promise<IpcResult<Asset3dCatalogStatus>>;
   on3dAssetCatalogStatus(listener: (status: Asset3dCatalogStatus) => void): () => void;
-  /** Avisa a cada estado novo e quando a mesa fecha. Devolve a função que cancela. */
-  onTableEvent(listener: (event: TableEvent) => void): () => void;
+  /** Avisa a cada mudança e quando a mesa fecha. Devolve a função que cancela. */
+  onTableEvent(listener: (event: TableFeedEvent) => void): () => void;
   getUpdateStatus(): Promise<IpcResult<UpdateStatus>>;
   /** Reinicia e instala a versão baixada (recusa numa mesa). */
   installUpdate(): Promise<IpcResult<null>>;

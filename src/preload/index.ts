@@ -1,5 +1,5 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
-import { IpcChannel, type Asset3dCatalogStatus, type TableEvent, type UpdateStatus, type VttApi } from '../shared/ipc';
+import { IpcChannel, type Asset3dCatalogStatus, type TableFeedEvent, type UpdateStatus, type VttApi } from '../shared/ipc';
 
 const api: VttApi = {
   getAppInfo: () => ipcRenderer.invoke(IpcChannel.getAppInfo),
@@ -68,7 +68,7 @@ const api: VttApi = {
   },
   onTableEvent: (listener) => {
     // O evento do Electron não passa para o renderer: só o payload.
-    const handler = (_event: IpcRendererEvent, payload: TableEvent): void => {
+    const handler = (_event: IpcRendererEvent, payload: TableFeedEvent): void => {
       listener(payload);
     };
     ipcRenderer.on(IpcChannel.tableEvent, handler);
