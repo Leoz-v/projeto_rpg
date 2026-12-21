@@ -136,7 +136,7 @@ export function resolveTokenVisionProfile(
 
   const tokenConditions = outlined(token.conditions.active.map((c) => c.condition), token.spellEffects ?? []);
   if (token.monsterId !== null) {
-    const creature = tokenBlock(deps.creature, token);
+    const creature = tokenBlock((id) => deps.creature(id, state), token);
     if (creature) {
       const raw = creatureVisionProfile(creature, tokenConditions);
       const base =
@@ -181,7 +181,7 @@ export function resolveTargetVisionActor(
   if (token.characterId !== null) {
     creatureType = 'humanoid';
   } else if (token.monsterId !== null) {
-    creatureType = tokenBlock(deps.creature, token)?.type ?? null;
+    creatureType = tokenBlock((id) => deps.creature(id, state), token)?.type ?? null;
   }
   return {
     id: token.id,

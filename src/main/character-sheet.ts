@@ -94,7 +94,29 @@ function referencedIds(sheet: DerivedSheet): string[] {
 /** Chave de `details` para os candidatos de uma escolha: talentos, magias e subclasses. */
 const DETAIL_KIND = { feat: 'feat', spell: 'spell', subclass: 'subclass', beast_form: 'creature' } as const;
 
+const sheetViews = new WeakMap<Compendium, WeakMap<SessionCharacter, CharacterSheetView>>();
+
+/**
+ * A ficha de um registro. O registro é imutável (cada patch gera outro), então
+ * o resultado é guardado por compêndio e registro (nota 0265): quem recebe a
+ * ficha não pode alterá-la. O teste de ferramenta pedido na hora não é guardado.
+ */
 export function characterSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
+  if (requestedToolCheck !== undefined) return computeSheet(record, compendium, requestedToolCheck);
+  let views = sheetViews.get(compendium);
+  if (!views) {
+    views = new WeakMap();
+    sheetViews.set(compendium, views);
+  }
+  let view = views.get(record);
+  if (!view) {
+    view = computeSheet(record, compendium);
+    views.set(record, view);
+  }
+  return view;
+}
+
+function computeSheet(record: SessionCharacter, compendium: Compendium, requestedToolCheck?: ToolCheckTarget): CharacterSheetView {
   if (record.baseScores === null) return { sheet: null, names: {}, details: {} };
   const character: Character = { id: ENGINE_CHARACTER_ID, name: record.name, baseScores: record.baseScores, steps: record.steps };
   // O motor usa ids snake_case; a ordem dos ajustes é estável no estado.
